@@ -7,6 +7,7 @@ using System.Data;
 using System.Linq;
 using System.Reflection;
 using System.Windows.Forms;
+using EhrLaboratories;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using OpenPmsDental.UI;
@@ -102,6 +103,55 @@ namespace BPROCTests {
 			});
 			Assert.AreEqual(1,table.Rows.Count);
 			Assert.AreEqual(patient.PatNum,PIn.Long(table.Rows[0]["PatNum"].ToString()));
+		}
+
+		///<summary>READS-EHR, part 7: without a birth date nobody has an age; the year 1 made such a patient about 2,000 years old.</summary>
+		[TestMethod]
+		public void PatientLists_WithoutABirthDate_AreOfNoAge() {
+			string name=Unique("Sample medication ");
+			Medication medication=new Medication { MedName=name };
+			medication.MedicationNum=Medications.Insert(medication);
+			foreach(Patient patient in new[] { PatientT.CreatePatient(birthDate:DateTime.Today.AddYears(-40).AddDays(-10)),PatientT.CreatePatient(birthDate:DateTime.MinValue) }) {
+				MedicationPats.Insert(new MedicationPat { PatNum=patient.PatNum,MedicationNum=medication.MedicationNum });
+			}
+			Assert.AreEqual(1,EhrPatListElements.GetListOrderBy2014(new List<EhrPatListElement2014> { new EhrPatListElement2014 { Restriction=EhrRestrictionType.Medication,CompareString=name },
+				new EhrPatListElement2014 { Restriction=EhrRestrictionType.Birthdate,CompareString="18",Operand=EhrOperand.GreaterThan } }).Rows.Count);
+		}
+
+		///<summary>READS-EHR, part 7: both days belong to the range. The day of a lab result is a text, "20260621093000-0500", and was compared with "2026-06-21": then only the years counted, and none of the last year's results was found.</summary>
+		[TestMethod]
+		public void PatientLists_ARangeOfDays_HasItsFirstAndItsLastDay() {
+			string code=Unique("L");
+			Patient patient=PatientT.CreatePatient();
+			void AddResult(string dateTime) {
+				EhrLab ehrLab=new EhrLab { PatNum=patient.PatNum };
+				OpenPmsDentalBusiness.Crud.EhrLabResultCrud.Insert(new EhrLabResult { EhrLabNum=OpenPmsDentalBusiness.Crud.EhrLabCrud.Insert(ehrLab),ObservationIdentifierID=code,ValueType=HL70125.ST,ObservationValueText="Sample",
+					ObservationDateTime=dateTime });
+			}
+			foreach(string dateTime in new[] { "20260620235900-0500","20260621","20260621093000-0500","20260630235900-0500","20260701","2026","" }) {
+				AddResult(dateTime);
+			}
+			string GetLabs(DateTime dateStart,DateTime dateEnd) => string.Join(" ",EhrPatListElements.GetListOrderBy2014(new List<EhrPatListElement2014> {
+				new EhrPatListElement2014 { Restriction=EhrRestrictionType.LabResult,CompareString=code,LabValueType=HL70125.ST,StartDate=dateStart,EndDate=dateEnd } }).Rows.Cast<DataRow>().Select(x => x["ObservationDateTime"].ToString())
+				.OrderBy(x => x,StringComparer.Ordinal));
+			DateTime dateFirst=new DateTime(2026,6,21);
+			DateTime dateLast=new DateTime(2026,6,30);
+			Assert.AreEqual("20260621 20260621093000-0500 20260630235900-0500",GetLabs(dateFirst,dateLast));
+			Assert.AreEqual("20260620235900-0500 20260621 20260621093000-0500 20260630235900-0500",GetLabs(DateTime.MinValue,dateLast));
+			Assert.AreEqual("20260621 20260621093000-0500 20260630235900-0500 20260701",GetLabs(dateFirst,DateTime.MinValue));
+			Assert.AreEqual(7,EhrPatListElements.GetListOrderBy2014(new List<EhrPatListElement2014> { new EhrPatListElement2014 { Restriction=EhrRestrictionType.LabResult,CompareString=code,LabValueType=HL70125.ST } }).Rows.Count,"Without a range each counts.");
+			string name=Unique("Sample medication ");
+			foreach(DateTime date in new[] { dateFirst.AddDays(-1),dateFirst,dateLast,dateLast.AddDays(1),DateTime.MinValue }) {
+				MedicationPats.Insert(new MedicationPat { PatNum=patient.PatNum,MedDescript=name,DateStart=date });
+			}
+			Medication medication=new Medication { MedName=name };
+			medication.MedicationNum=Medications.Insert(medication);
+			DataCore.NonQ("UPDATE medicationpat SET MedicationNum="+POut.Long(medication.MedicationNum)+" WHERE PatNum="+POut.Long(patient.PatNum));
+			int CountMedications(DateTime dateStart,DateTime dateEnd) => EhrPatListElements.GetListOrderBy2014(new List<EhrPatListElement2014> {
+				new EhrPatListElement2014 { Restriction=EhrRestrictionType.Medication,CompareString=name,StartDate=dateStart,EndDate=dateEnd } }).Rows.Count;
+			Assert.AreEqual(2,CountMedications(dateFirst,dateLast));
+			Assert.AreEqual(3,CountMedications(DateTime.MinValue,dateLast),"One without a day is in no range.");
+			Assert.AreEqual(5,CountMedications(DateTime.MinValue,DateTime.MinValue));
 		}
 
 		[TestMethod]

@@ -153,12 +153,16 @@ A patient chosen in the window before it is saved is compared by what is known o
 
 # Part 7. What the API doesn't have
 
-The calculation has no operation yet; it comes later. Nothing is taken out.
+The calculation of the measures has no operation yet; it comes later. Nothing is taken out.
 
 | Window | With reading through the API | The words |
 |---|---|---|
 | Measure Calc (`FormEhrMeasureCalc`): the calculation of about 56 measures with the work tables of `EhrMeasures` | opens, with its words where the progress stands; the providers, the stage, the days, Refresh and Print are off; nothing is asked and no work table is made | "The calculation of the measures isn't available through the OpenPMS API yet." |
 | A measure's detail (`FormEhrMeasureCalcDetail`) | can't be opened: Measure Calc has no rows | none |
+
+**The patient list** (`FormPatListResultsEHR2014`, `EhrPatListElements.GetListOrderBy2014`) looks through all patients by any criteria, which no list of one table can answer. It becomes a report of `runReport`, `EhrPatientList`, with the criteria as its conditions; the
+window follows when the specification has it. On the way a fault was found and corrected: the days asked for of a lab result were compared as texts of two forms (`20260621…` with `2026-06-21`), so that only the years counted and the last year's results were left out
+(`ReportBugsDbTests`). Both days belong to every range now, and a row without a day to none; a patient without a birth date has no age.
 
 # Part 8. The plain rows
 

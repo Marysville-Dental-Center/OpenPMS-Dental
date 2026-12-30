@@ -9,6 +9,19 @@ namespace OpenPmsDentalBusiness {
 	///<summary>Used in Ehr patient lists.</summary>
 	public class EhrPatListElements {
 
+		///<summary>The condition for the days asked for, both of them included. A row without a day is in no range, whichever end is given, and in without one. isTextOfLab: the column has the day as a laboratory sends it
+		///(yyyyMMdd, with or without a time after it), not as a date.</summary>
+		private static string GetAndInRange(string column,DateTime dateStart,DateTime dateEnd,bool isTextOfLab) {
+			bool hasStart=dateStart.Year>1880;
+			bool hasEnd=dateEnd.Year>1880;
+			if(!hasStart && !hasEnd) {
+				return "";
+			}
+			string day=isTextOfLab ? "LEFT("+column+",8)" : "DATE("+column+")";
+			string ToText(DateTime date) => isTextOfLab ? "'"+date.ToString("yyyyMMdd",System.Globalization.CultureInfo.InvariantCulture)+"'" : POut.Date(date);
+			return "AND "+(isTextOfLab ? column+" REGEXP '^[0-9]{8}' " : column+">'1880-01-01' ")+(hasStart ? "AND "+day+">="+ToText(dateStart)+" " : "")+(hasEnd ? "AND "+day+"<="+ToText(dateEnd)+" " : "");
+		}
+
 		public static DataTable GetListOrderBy2014(List<EhrPatListElement2014> elementList,List<long> listClinicNums=null) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),elementList,listClinicNums);
@@ -22,6 +35,7 @@ namespace OpenPmsDentalBusiness {
 					case EhrRestrictionType.Birthdate://---------------------------------------------------------------------------------------------------------------------------
 						select+=",patient.BirthDate, ((YEAR(CURDATE())-YEAR(DATE(patient.Birthdate))) - (RIGHT(CURDATE(),5)<RIGHT(DATE(patient.Birthdate),5))) AS Age";
 						from+="";//only selecting from patient table
+						where+="AND patient.Birthdate>'1880-01-01' ";//without a birth date nobody has an age
 						where+="AND ((YEAR(CURDATE())-YEAR(DATE(patient.Birthdate))) - (RIGHT(CURDATE(),5)<RIGHT(DATE(patient.Birthdate),5)))"+GetOperandText(elementList[i].Operand)+POut.Int(PIn.Int(elementList[i].CompareString))+" ";
 						break;
 					case EhrRestrictionType.Gender://------------------------------------------------------------------------------------------------------------------------------
@@ -33,12 +47,7 @@ namespace OpenPmsDentalBusiness {
 						where+="AND ehrlab"+i+".PatNum=patient.PatNum AND ehrlab"+i+".EhrLabNum=ehrlabresult"+i+".EhrLabNum ";//join
 						where+="AND ('"+POut.String(elementList[i].CompareString)+"'=ehrlabresult"+i+".ObservationIdentifierID OR '" 
 							+POut.String(elementList[i].CompareString)+"'=ehrlabresult"+i+".ObservationIdentifierIDAlt) ";//filter, LOINC of lab observation
-						if(elementList[i].StartDate!=null && elementList[i].StartDate.Year>1880) {
-							where+="AND ehrlabresult"+i+".ObservationDateTime >="+POut.Date(elementList[i].StartDate)+" ";//on or after this date
-						}
-						if(elementList[i].EndDate!=null && elementList[i].EndDate.Year>1880) {
-							where+="AND ehrlabresult"+i+".ObservationDateTime <="+POut.Date(elementList[i].EndDate)+" ";//on or before this date
-						}
+						where+=GetAndInRange("ehrlabresult"+i+".ObservationDateTime",elementList[i].StartDate,elementList[i].EndDate,isTextOfLab:true);
 						switch(elementList[i].LabValueType) {
 							//CE and CWE should be SNOMEDCT codes, string compare elementList[i].LabValue to ehrlabresult.ObservationValueCodedElementID or ObservationValueCodedElementIDAlt
 							case HL70125.CE:
@@ -106,36 +115,21 @@ namespace OpenPmsDentalBusiness {
 						//This is unusual.  Part of the join logic is in the code below because medicationPat.MedicationNum might be 0 if it came from newcrop.
 						where+="AND ((medication"+i+".MedicationNum=medicationpat"+i+".MedicationNum AND medication"+i+".MedName LIKE '%"+POut.String(elementList[i].CompareString)+"%') "
 						      +"  OR (medication"+i+".MedicationNum=0 AND medicationpat"+i+".MedDescript LIKE '%"+POut.String(elementList[i].CompareString)+"%')) ";
-						if(elementList[i].StartDate!=null && elementList[i].StartDate.Year>1880) {
-							where+="AND medicationpat"+i+".DateStart>"+POut.Date(elementList[i].StartDate)+" ";//after this date
-						}
-						if(elementList[i].EndDate!=null && elementList[i].EndDate.Year>1880) {
-							where+="AND medicationpat"+i+".DateStart<"+POut.Date(elementList[i].EndDate)+" ";//before this date
-						}
+						where+=GetAndInRange("medicationpat"+i+".DateStart",elementList[i].StartDate,elementList[i].EndDate,isTextOfLab:false);
 						break;
 					case EhrRestrictionType.Problem://-----------------------------------------------------------------------------------------------------------------------------
 						select+=",disease"+i+".DateStart";//Name of problem will be in column title.
 						from+=",disease AS disease"+i+", diseasedef AS diseasedef"+i;
 						where+="AND diseasedef"+i+".DiseaseDefNum=disease"+i+".DiseaseDefNum AND disease"+i+".PatNum=patient.PatNum ";//join
 						where+="AND (diseasedef"+i+".ICD9Code='"+POut.String(elementList[i].CompareString)+"' OR diseasedef"+i+".SnomedCode='"+POut.String(elementList[i].CompareString)+"') ";//filter
-						if(elementList[i].StartDate!=null && elementList[i].StartDate.Year>1880) {
-							where+="AND disease"+i+".DateStart>"+POut.Date(elementList[i].StartDate)+" ";//after this date
-						}
-						if(elementList[i].EndDate!=null && elementList[i].EndDate.Year>1880) {
-							where+="AND disease"+i+".DateStart<"+POut.Date(elementList[i].EndDate)+" ";//before this date
-						}
+						where+=GetAndInRange("disease"+i+".DateStart",elementList[i].StartDate,elementList[i].EndDate,isTextOfLab:false);
 						break;
 					case EhrRestrictionType.Allergy://-----------------------------------------------------------------------------------------------------------------------------
 						select+=",allergy"+i+".DateAdverseReaction";//Name of allergy will be in column title.
 						from+=",allergy AS allergy"+i+", allergydef AS allergydef"+i;
 						where+="AND allergydef"+i+".AllergyDefNum=allergy"+i+".AllergyDefNum AND allergy"+i+".PatNum=patient.PatNum ";//join
 						where+="AND allergydef"+i+".Description='"+POut.String(elementList[i].CompareString)+"' ";//filter
-						if(elementList[i].StartDate!=null && elementList[i].StartDate.Year>1880) {
-							where+="AND allergy"+i+".DateAdverseReaction>"+POut.Date(elementList[i].StartDate)+" ";//after this date
-						}
-						if(elementList[i].EndDate!=null && elementList[i].EndDate.Year>1880) {
-							where+="AND allergy"+i+".DateAdverseReaction<"+POut.Date(elementList[i].EndDate)+" ";//before this date
-						}
+						where+=GetAndInRange("allergy"+i+".DateAdverseReaction",elementList[i].StartDate,elementList[i].EndDate,isTextOfLab:false);
 						break;
 					case EhrRestrictionType.CommPref://----------------------------------------------------------------------------------------------------------------------------
 						select+=",patient.PreferContactConfidential";
