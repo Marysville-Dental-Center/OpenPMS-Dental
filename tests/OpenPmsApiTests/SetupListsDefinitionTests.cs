@@ -413,7 +413,7 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void Phrases_AreCollected_AndSentTogether_AndWaitWhileTheApiIsAway() {
 			Lists.Serve(ApiOperations.CreateLanguages,x => null);
-			PhraseQueue phraseQueue=new PhraseQueue(new ManualTimeProvider());
+			PhraseQueue phraseQueue=new PhraseQueue(new TimersClock());
 			for(int i=0;i<ApiLanguages.PhrasesMax+1;i++) {
 				phraseQueue.Add(new B.Language { ClassType="FormExample",English="Phrase "+i });
 			}

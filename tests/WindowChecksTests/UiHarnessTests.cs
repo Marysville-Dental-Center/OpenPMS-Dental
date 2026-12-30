@@ -475,6 +475,7 @@ namespace WindowChecksTests {
 					listProblems.Add(pair.Key+" is no row's window");
 				}
 				string body=MethodBody(ClassSource(pair.Key),pair.Key+"_Load")??"";
+				body+=string.Concat(Regex.Matches(body,@"\b(\w+)\(\);").Select(x => MethodBody(ClassSource(pair.Key),x.Groups[1].Value)));//and what it calls
 				if(!body.Contains("new "+pair.Value.Window+"(") || !Regex.IsMatch(ClassSource(pair.Value.Window),@"\bClose\(\);")) {
 					listProblems.Add(pair.Key+"_Load does not show "+pair.Value.Window+", or "+pair.Value.Window+" never closes itself");
 				}

@@ -27,7 +27,7 @@ namespace OpenPmsDentalBusiness {
 				+"ORDER BY ItemOrderPlanned,AptNum";
 			DataTable tablePlanned=dcon.GetTable(command);
 			command="SELECT * FROM appointment WHERE PatNum="+POut.Long(patNum)+" AND NextAptNum!=0 ORDER BY AptStatus,AptNum";
-			List<Appointment> listAppointmentsLinked=Crud.AppointmentCrud.SelectMany(command);
+			List<Appointment> listAppointmentsLinked=Crud.AppointmentCrud.TableToList(dcon.GetTable(command));
 			List<Procedure> listProcedures=Procedures.GetProcsMultApts(tablePlanned.Select().Select(x => PIn.Long(x["AptNum"].ToString())).ToList());
 			List<PlannedAptRaw> listPlannedAptRaws=new List<PlannedAptRaw>();
 			foreach(DataRow row in tablePlanned.Rows) {

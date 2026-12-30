@@ -78,7 +78,7 @@ namespace OpenPmsApi.Tests {
 					_procNumGroup=AddGroup(chartDb);
 					AddExams();
 					Serve(practice,ProcedureWindowTests.ProcPractice.MakeEdit(_procNum),ProcedureWindowTests.ProcPractice.MakeGroup(_procNumGroup),PerioWindowTests.PerioPractice.MakeChart(_patNum));
-					new DataConnection().SetDb(readRig.Database,dbName,"root","","","",DatabaseType.MySql,true,DevDbTls.GetSslCa("127.0.0.1"));
+					new DataConnection().SetDb(readRig.Database,ScratchDb.GetDatabase(dbName),"root","","","",DatabaseType.MySql,true,DevDbTls.GetSslCa("127.0.0.1"));
 				}
 				B.Security.CurUser=new B.Userod { UserNum=7,UserName="Example" };
 				PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(TimeZoneInfo.Local,true);

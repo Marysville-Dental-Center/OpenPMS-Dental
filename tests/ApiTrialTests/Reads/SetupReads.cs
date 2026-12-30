@@ -214,7 +214,8 @@ namespace ApiTrialTests.Reads {
 			yield return Make("Database Maintenance, the checks",ApiOperations.ListMaintenanceChecks,new[] { "DatabaseMaintenances.GetForDisplay" },x => After(() => DatabaseMaintenances.GetForDisplay(GetCheckNames()),
 				Ask("hidden, old and last run",() => DatabaseMaintenances.GetForDisplay(GetCheckNames()).FindAll(y => GetCheckNames().Contains(y.MethodName)).OrderBy(y => y.MethodName,StringComparer.Ordinal)
 					.Select(y => y.MethodName+" "+y.IsHidden+" "+y.IsOld+" "+y.DateLastRun.ToString("yyyy-MM-dd HH:mm",CultureInfo.InvariantCulture)).ToList())));
-			foreach((ApiOperation apiOperation,List<string> listChecks) in MaintenanceChecks.GetAll().Where(x => x.apiOperation.OperationId.StartsWith("run",StringComparison.Ordinal))) {//what each check says, by one of the areas alone
+			foreach((ApiOperation apiOperation,List<string> listChecks) in MaintenanceChecks.GetAll().Where(x => x.apiOperation.OperationId.StartsWith("run",StringComparison.Ordinal)
+				&& x.listChecks.Exists(y => MaintenanceChecks.GetOperations(y,DbmMode.Check).Count==1))) {//what each check says, by one of the areas alone
 				yield return Make("Database Maintenance, "+apiOperation.OperationId,apiOperation,Array.Empty<string>(),x => listChecks.Where(y => MaintenanceChecks.GetOperations(y,DbmMode.Check).Count==1)
 					.Select(y => Ask(y,() => RunCheck(y))));
 			}

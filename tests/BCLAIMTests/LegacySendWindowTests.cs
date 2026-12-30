@@ -127,7 +127,7 @@ namespace BCLAIMTests {
 			string confirm=GetMethod(@"OpenPmsDental\Logic\ClaimL.cs","public static UnconfirmedAnswer ConfirmUnconfirmed(","\n\t\t}\n");
 			AssertOrder(confirm,"OpenPmsApiClearinghouse.IsSendingTheApis()","RunWaiting(","LegacySender.GetClaimNumsOpen(listClaimNums)","UnconfirmedSendsAtApi.Read(","unconfirmedSendsAtApi.MarkSent(","UnconfirmedSends.GetQuestion(listClaimSendQueueItems,GetClaimNumsSettled)","UnconfirmedSendsAtApi.MessageTaken","UnconfirmedSendsAtApi.MessageNotMarked","MessageBoxButtons.YesNo","MessageBoxDefaultButton.Button2");
 			string validate=GetMethod(@"OpenPmsDental\Forms\FormClaimsSend.cs","private void ValidateClaims(List<ClaimSendQueueItem>","\n\t\t}\n");
-			AssertOrder(validate,"Eclaims.GetMissingData(","UnconfirmedSends.AddWarnings(","FillGrid(true);");
+			AssertOrder(validate,"Eclaims.GetMissingData(","UnconfirmedSends.AddWarnings(","FillGrid(true,isRefreshRequired:!IsReadThroughApi);");
 		}
 
 		///<summary>LS-4: what may wait long for the OpenPMS API or a receiver runs beside a progress window, in both windows that send; and what the API did not take reaches the screen.</summary>
