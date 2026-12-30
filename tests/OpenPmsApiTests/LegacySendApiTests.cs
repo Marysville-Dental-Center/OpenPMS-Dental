@@ -319,8 +319,10 @@ namespace OpenPmsApi.Tests {
 			ApiClaims.FuncIsLegacyFilesServedOverride=() => true;
 			B.Clearinghouse clearinghouse=new B.Clearinghouse { CommBridge=B.EclaimsCommBridge.EDS,IsAttachmentSendAllowed=true,LoginID="sample",Password="Sample" };
 			B.Claim claim=new B.Claim { ClaimNum=81,ClaimType="P",ClaimStatus="W",Narrative="",AttachmentID="" };
+			FakeAnswer fakeAnswer=null!;
+			Fake.Answer("validateClaims",x => fakeAnswer);//AnswerJson only adds one behind the one before
 			EdsValidationResult Validate(string[] missingData,string[] warnings,object[]? findings) {
-				Fake.AnswerJson("validateClaims",new { Items=new[] { new { ClaimNum=81,CanSend=missingData.Length==0,MissingData=missingData,Warnings=warnings,Findings=findings } } });
+				fakeAnswer=FakeClaimsApi.Json(200,new { Items=new[] { new { ClaimNum=81,CanSend=missingData.Length==0,MissingData=missingData,Warnings=warnings,Findings=findings } } });
 				return EdsClaimValidation.ValidateLocal(claim,clearinghouse,Eclaims.GetMissingData(clearinghouse,new B.ClaimSendQueueItem { ClaimNum=81 }));
 			}
 			string GetRows(EdsValidationResult result) {
@@ -340,7 +342,7 @@ namespace OpenPmsApi.Tests {
 				//An API that does not say the kinds yet
 				result=Validate(new[] { "EDS: The NPI is not valid.","SubscriberID" },new[] { "x" },null);
 				StringAssert.Contains(GetRows(result),"Missing or invalid: EDS: The NPI is not valid., SubscriberID |");
-				Fake.AnswerProblem("validateClaims",403,"clinic_restricted","You cannot see this claim");
+				fakeAnswer=FakeClaimsApi.Problem(403,"clinic_restricted","You cannot see this claim",null);
 				result=EdsClaimValidation.ValidateLocal(claim,clearinghouse,Eclaims.GetMissingData(clearinghouse,new B.ClaimSendQueueItem { ClaimNum=81 }));
 				StringAssert.Contains(GetRows(result),"You cannot see this claim");
 				Assert.IsTrue(result.HasErrors);
@@ -634,7 +636,7 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEquivalent(new long[] { 84,87 },unconfirmedSendsAtApi.ListClaimNumsNotKnown,"Its try may still run; and one without a number.");
 			Assert.AreEqual(4,_server.GetRequests().Count(x => x.PathAndQuery.Contains("/clearinghouse/batches?")),"Once for each batch.");
 			//While the API keeps the claims, it marks them; one it refuses is told.
-			Fake.Answer("getClaim",x => FakeClaimsApi.Json(200,new Claim { ClaimNum=x.Path.Contains("/81") ? 81 : 82,ClaimStatus="W" }));
+			Fake.Answer("getClaim",x => FakeClaimsApi.Json(200,new Claim { ClaimNum=x.Path.Contains("/81") ? 81 : 82,ClaimStatus="W" },"\"7\""));
 			Fake.Answer("saveClaimEdit",x => x.Path.Contains("/81/") ? FakeClaimsApi.Json(200,new Claim { ClaimNum=81 }) : FakeClaimsApi.Problem(409,"claim_in_edit","In edit",null));
 			CollectionAssert.AreEqual(new long[] { 82 },unconfirmedSendsAtApi.MarkSent(isKeptByApi:true,x => null,x => Assert.Fail()));
 			AssertJson("{\"Claim\":{\"ClaimStatus\":\"S\",\"DateSent\":\""+dateTimeNow.AddMinutes(-30).ToString("yyyy-MM-dd")+"\",\"DateSentOrig\":\""+dateTimeNow.AddMinutes(-30).ToString("yyyy-MM-dd")+"\"}}",Fake.Calls.First(x => x.OperationId=="saveClaimEdit"));

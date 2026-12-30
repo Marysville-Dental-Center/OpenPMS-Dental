@@ -274,7 +274,7 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual(1,Claims.GetQueueList(5,2,0).Length);
 				Assert.AreEqual(0,Claims.GetQueueList(5,3,0).Length,"of another clinic");
 				patientsKit.Lists.RefusalNextRead=new FakeSetupListsApi.Refusal(403,"forbidden","");
-				Assert.ThrowsExactly<ApiException>(() => Claims.GetQueueList(5,0,0));
+				Assert.ThrowsExactly<ApiForbiddenException>(() => Claims.GetQueueList(5,0,0));
 			}
 			finally {
 				ClaimListReads.IsByNumbersInTest=false;

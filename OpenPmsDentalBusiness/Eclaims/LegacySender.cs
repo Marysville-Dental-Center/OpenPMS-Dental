@@ -410,7 +410,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		///<summary>A refusal in the API's words. Its detail names each claim with its reason; without one, the reasons are listed.</summary>
 		internal static string GetRefusalText(ApiException apiException) {
-			return apiException.Code==LegacyRequests.CodeClientNotTrusted ? LegacyRequests.GetRefusalText(apiException) : apiException.UserDetail!="" ? ClaimsAreaRouted.GetUserTextFieldErrorsApart(apiException) : ClaimsSendRouted.GetRefusalText(apiException);
+			return apiException.Code==LegacyRequests.CodeClientNotTrusted ? LegacyRequests.GetPlainRefusal(apiException) : apiException.UserDetail!="" ? ClaimsAreaRouted.GetUserTextFieldErrorsApart(apiException) : ClaimsSendRouted.GetRefusalText(apiException);
 		}
 		#endregion Begin
 

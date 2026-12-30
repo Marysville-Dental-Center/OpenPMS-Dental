@@ -187,7 +187,8 @@ namespace CLAIMDCMTests {
 			string write=source.Substring(idxWrite,idxEnd-idxWrite);
 			StringAssert.Contains(save,"arrayBytesAttach=ClaimAttachImage.BuildFileBytes(document,arrayBytesFile);");
 			StringAssert.Contains(save,"string extensionAttach=ClaimAttachImage.GetAttachExtension(document);");
-			StringAssert.Contains(save,"WriteAttachment(arrayBytesAttach,extensionAttach,displayedFileName);");
+			StringAssert.Contains(save,"AttachFile(document,arrayBytesAttach,extensionAttach,document.FileName);");
+			StringAssert.Contains(save,"if(!WriteAttachment(arrayBytesOne,extensionOne,nameOne)) {","AttachFile writes each file that is attached.");
 			Assert.IsFalse(save.Contains("ClaimAttachNew="),"SaveAttachment makes no attachment row of its own: WriteAttachment does, after the file.");
 			StringAssert.Contains(write,"+extensionAttach;");
 			StringAssert.Contains(write,"CloudStorage.Upload(attachPath,newName,arrayBytesAttach)");

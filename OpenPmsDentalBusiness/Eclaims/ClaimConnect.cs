@@ -685,11 +685,12 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		private static readonly Lazy<System.Xml.Serialization.XmlSerializer> _lazySerializerAttachment=new Lazy<System.Xml.Serialization.XmlSerializer>(
 			() => new System.Xml.Serialization.XmlSerializer(typeof(DentalxchangePartnerService.Attachment),new System.Xml.Serialization.XmlRootAttribute("attachment")));
 
-		///<summary>The attachment of openAttachment's envelope as the OpenPMS API writes it, without the sign-in: the credentials go beside it. Throws ODException for a text that is none.</summary>
+		///<summary>The attachment of openAttachment's envelope as the OpenPMS API writes it, without the sign-in: the credentials go beside it. Its line ends stay as they are (Normalization off;
+		///XmlReader.Create makes a CR LF of the narrative an LF), so ClaimConnect gets the same bytes as when the program writes it. Throws ODException for a text that is none.</summary>
 		internal static DentalxchangePartnerService.Attachment ReadAttachmentRequest(string envelope) {
 			try {
 				using StringReader stringReader=new StringReader(envelope);
-				using System.Xml.XmlReader xmlReader=System.Xml.XmlReader.Create(stringReader,new System.Xml.XmlReaderSettings { DtdProcessing=System.Xml.DtdProcessing.Prohibit,XmlResolver=null });
+				using System.Xml.XmlTextReader xmlReader=new System.Xml.XmlTextReader(stringReader) { DtdProcessing=System.Xml.DtdProcessing.Prohibit,XmlResolver=null,Normalization=false };
 				if(xmlReader.ReadToFollowing("attachment")) {
 					return (DentalxchangePartnerService.Attachment)_lazySerializerAttachment.Value.Deserialize(xmlReader);
 				}

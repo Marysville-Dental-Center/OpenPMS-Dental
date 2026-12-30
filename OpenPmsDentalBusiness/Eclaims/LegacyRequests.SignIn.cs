@@ -104,7 +104,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			catch(ApiException ex) {
 				ApiLog.Write("LEGACY-SEND: beginLegacyRequest ("+beginLegacyRequestRequest.Kind+") for clearinghouse "
 					+beginLegacyRequestRequest.ClearinghouseNum.ToString(CultureInfo.InvariantCulture)+" failed: "+ex.ToLogLine());
-				throw new ODException(GetRefusalText(ex),ex);
+				throw new ODException(GetPlainRefusal(ex),ex);
 			}
 			ThrowIfNoSignIn(legacyRequest);
 			return legacyRequest;
@@ -118,8 +118,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 		}
 
-		///<summary>A begin's refusal, for staff.</summary>
-		internal static string GetRefusalText(ApiException apiException) {
+		///<summary>A begin's refusal, for staff, with numbers only: it is an exception's message.</summary>
+		internal static string GetPlainRefusal(ApiException apiException) {
 			return apiException.Code==CodeClientNotTrusted ? Lans.g("Eclaims",TextClientNotTrusted) : ClaimsAreaRouted.GetPlainText(apiException);
 		}
 

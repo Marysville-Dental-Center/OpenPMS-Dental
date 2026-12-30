@@ -63,7 +63,7 @@ namespace InventoryTests {
 			Assert.AreEqual("not-a-secret",Suppliers.GetOneWithSignIn(supplier.SupplierNum).Password);
 			string folder=Path.GetDirectoryName(InvDb.FindRepoFile("OpenDental.Local.slnf"));
 			List<string> listFiles=new[] { "OpenPmsDental","OpenPmsDentalBusiness","CodeBase" }.SelectMany(x => Directory.EnumerateFiles(Path.Combine(folder,x),"*.cs",SearchOption.AllDirectories))
-				.Where(x => !x.Contains(Path.DirectorySeparatorChar+"obj"+Path.DirectorySeparatorChar) && File.ReadAllText(x).Contains("WithSignIn(")).Select(Path.GetFileName).OrderBy(x => x).ToList();
+				.Where(x => !x.Contains(Path.DirectorySeparatorChar+"obj"+Path.DirectorySeparatorChar) && File.ReadAllText(x) is string source && (source.Contains("GetAllWithSignIn(") || source.Contains("GetOneWithSignIn("))).Select(Path.GetFileName).OrderBy(x => x).ToList();
 			Assert.AreEqual("FormSuppliers.cs, Suppliers.cs",string.Join(", ",listFiles));
 		}
 

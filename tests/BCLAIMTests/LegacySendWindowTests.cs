@@ -125,7 +125,7 @@ namespace BCLAIMTests {
 				"!unconfirmedAnswer.ListClaimNumsSent.Contains(x.ClaimNum) && !unconfirmedAnswer.ListClaimNumsNotMarked.Contains(x.ClaimNum)","if(!unconfirmedAnswer.IsConfirmed || listClaimSendQueueItems.Count==0) {",
 				"return listClaimSendQueueItemsRetVal;","listClaimNumsAsked:unconfirmedAnswer.ListClaimNumsAsked","Eclaims.SendBatch(clearinghouseClinic,listClaimSendQueueItemsToSend,");
 			string confirm=GetMethod(@"OpenPmsDental\Logic\ClaimL.cs","public static UnconfirmedAnswer ConfirmUnconfirmed(","\n\t\t}\n");
-			AssertOrder(confirm,"OpenPmsApiClearinghouse.IsSendingTheApis()","RunWaiting(","LegacySender.GetClaimNumsOpen(listClaimNums)","UnconfirmedSendsAtApi.Read(","unconfirmedSendsAtApi.MarkSent(","UnconfirmedSends.GetQuestion(listClaimSendQueueItems,GetClaimNumsSettled)","UnconfirmedSendsAtApi.MessageTaken","UnconfirmedSendsAtApi.MessageNotMarked","MessageBoxButtons.YesNo","MessageBoxDefaultButton.Button2");
+			AssertOrder(confirm,"OpenPmsApiClearinghouse.IsSendingTheApis()","RunWaiting(","LegacySender.GetClaimNumsOpen(listClaimNums)","UnconfirmedSendsAtApi.Read(","unconfirmedSendsAtApi.MarkSent(","UnconfirmedSends.GetQuestion(listClaimSendQueueItems,GetClaimNumsSettled,dictUnconfirmed)","UnconfirmedSendsAtApi.MessageTaken","UnconfirmedSendsAtApi.MessageNotMarked","MessageBoxButtons.YesNo","MessageBoxDefaultButton.Button2");
 			string validate=GetMethod(@"OpenPmsDental\Forms\FormClaimsSend.cs","private void ValidateClaims(List<ClaimSendQueueItem>","\n\t\t}\n");
 			AssertOrder(validate,"Eclaims.GetMissingData(","UnconfirmedSends.AddWarnings(","FillGrid(true,isRefreshRequired:!IsReadThroughApi);");
 		}
@@ -160,7 +160,7 @@ namespace BCLAIMTests {
 			string retrieve=GetMethod(@"OpenPmsDental\Forms\FormClaimReports.cs","private void butRetrieve_Click(","\n\t\t}\n");
 			AssertOrder(retrieve,"claimsSender=OpenPmsDentalBusiness.Api.ApiClaims.GetSender();","claimsSender==OpenPmsDentalBusiness.Api.ClaimsSender.Api","Connect to clearinghouse to retrieve reports?");
 			string print=GetMethod(@"OpenPmsDental\Forms\FormEtrans270Edit.cs","private void butPrint_Click(","\n\t\t}\n");
-			AssertOrder(print,"IsSendingTheApis()","isClaimConnect && isClaimsAreaTheApis && string.IsNullOrEmpty(_htmlResponse)","out html,","else if(isClaimConnect && string.IsNullOrEmpty(_htmlResponse)) {","out etransHtml,");
+			AssertOrder(print,"IsSendingTheApis()","isClaimConnect && isClaimsAreaTheApis && string.IsNullOrEmpty(_htmlResponse)","x270Controller.GetBenefitsPage(","else if(isClaimConnect && string.IsNullOrEmpty(_htmlResponse)) {","out etransHtml,");
 		}
 
 		///<summary>LS-4 (docs/specs/legacy-claims-sending.md, section 8.1): the places that ask who sends, and not whose the area is, and what they tell the send.</summary>

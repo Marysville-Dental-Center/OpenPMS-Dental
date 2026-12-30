@@ -49,7 +49,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("LEGACY-SEND: beginLegacyRequest for claim "+claimNum.ToString(System.Globalization.CultureInfo.InvariantCulture)+" failed: "+ex.ToLogLine());
-				throw new ODException(GetRefusalText(ex),ex);
+				throw new ODException(GetPlainRefusal(ex),ex);
 			}
 			if(isWithSignIn) {
 				ThrowIfNoSignIn(legacyRequest);

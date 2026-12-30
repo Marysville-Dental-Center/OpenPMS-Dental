@@ -305,7 +305,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("Sample message\r\nREF*SY*900112222~",textPrint);
 			StringAssert.Contains(string.Join(" | ",listCalls),"/etranss/"+_etransNumSent+"/Edit?ForPrint=true");
 			Assert.IsNull(textRefused);
-			StringAssert.StartsWith(listMessages.Single(),"Nothing was printed.");
+			StringAssert.Contains(listMessages.Single(),"Nothing was printed.");//the rig gives the texts of all the box's controls
 			string source=ClaimsReviewFailureTests.ReadSource("OpenPmsDental","Forms","FormEtransEdit.cs");
 			StringAssert.Contains(source,"printedItem=null;","One print, one line.");
 		}
