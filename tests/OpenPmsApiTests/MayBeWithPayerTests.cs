@@ -258,7 +258,7 @@ namespace OpenPmsApi.Tests {
 			foreach(string code in new[] { ApiClaims.CodeMayBeWithPayer,"something_new","","Zero_fee_procedures" }) {
 				Assert.IsTrue(ApiClaims.IsQuestionDefaultNo(Question(code)),code);
 			}
-			foreach(string code in new[] { "zero_fee_procedures","era_eob_totals","medical_eob.41","medical_eob_files.41" }) {
+			foreach(string code in new[] { "zero_fee_procedures","zero_fee_procedures_secondary","zero_fee_procedures_tertiary","zero_fee_procedures_medical","zero_fee_procedures_other","era_eob_totals","medical_eob.41","medical_eob_files.41" }) {
 				Assert.IsFalse(ApiClaims.IsQuestionDefaultNo(Question(code)),code+": as the program's own window asks it.");
 			}
 		}

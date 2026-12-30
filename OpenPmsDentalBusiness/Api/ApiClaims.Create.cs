@@ -78,6 +78,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>The questions that are prompts of the program's own windows and keep their default button, the first. The rest have a box of their own (ClaimsApiQuestionL.Ask).
 		///</summary>
 		private static readonly HashSet<string> _hashSetQuestionsOfTheProgram=new HashSet<string>(StringComparer.Ordinal) { "zero_fee_procedure","zero_fee_procedures",
+			"zero_fee_procedures_secondary","zero_fee_procedures_tertiary","zero_fee_procedures_medical","zero_fee_procedures_other",
 			"era_claim_already_entered","era_eob_totals","detach_era_preauths","save_allowed_fees" };
 
 		///<summary>Whether the button that does nothing is the question's default (No, or Cancel): for one this version of the program does not know, and for a claim that may be with the
