@@ -143,7 +143,7 @@ namespace OpenPmsDentalBusiness.ForkMigrations {
 
 		///<summary>Runs every step that has not finished on the connected database, or every step when options.RunAll is set (each step is idempotent,
 		///so a database already in the target state stays unchanged). Throws if a previous run was interrupted, or if a step throws; the step that
-		///failed stays marked as in progress.</summary>
+		///failed stays marked as in progress. Throws ForkMigrationCheckException, with nothing changed, when a step's check finds something in the way (CheckAll).</summary>
 		public static ForkMigrationResult Run(ForkMigrationOptions options=null) {
 			options=options??new ForkMigrationOptions();
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
@@ -170,16 +170,17 @@ namespace OpenPmsDentalBusiness.ForkMigrations {
 			result.DatabaseName=databaseName;
 			int commandTimeoutOld=DataConnection.CommandTimeout;
 			DataConnection.CommandTimeout=43200;//12 hours, like ConvertDatabases: an ALTER on a large table can take long.
+			//An applied SQL step never runs again, RunAll or not: it cannot tell whether an administrator changed its rows since.
+			bool IsSkipped(ForkMigrationStep step) => setApplied.Contains(step.Level) && (!options.RunAll || step is SqlForkMigrationStep);
 			try {
+				CheckAll(listSteps.FindAll(x => !IsSkipped(x)));
 				foreach(ForkMigrationStep step in listSteps) {
-					bool isApplied=setApplied.Contains(step.Level);
-					//An applied SQL step never runs again, RunAll or not: it cannot tell whether an administrator changed its rows since.
-					if(isApplied && (!options.RunAll || step is SqlForkMigrationStep)) {
+					if(IsSkipped(step)) {
 						result.ListStepsSkipped.Add(step);
 						continue;
 					}
 					ODEvent.Fire(ODEventType.ConvertDatabases,"Upgrading database: "+step.Name);
-					step.CheckBeforeRun();//Before the in-progress mark: a refused step changed nothing (UNIQUE-EMAIL, "-- check:").
+					step.CheckBeforeRun();//Again, in case something changed since; before the in-progress mark: a refused step changed nothing (UNIQUE-EMAIL, "-- check:").
 					SetPrefRaw(PrefNameInProgress,step.Level.ToString());
 					context.StepCur=step;
 					int countChangesBefore=context.ListChanges.Count;
@@ -202,6 +203,33 @@ namespace OpenPmsDentalBusiness.ForkMigrations {
 			return result;
 		}
 
+		///<summary>Asks the checks of all these steps before the first of them runs, as the OpenPMS API's db apply does: a refusal half way would leave a database that neither this program nor the one before opens. Names
+		///everything that is in the way. So a check has to be right on the database as it is before the first step.</summary>
+		private static void CheckAll(List<ForkMigrationStep> listSteps) {
+			string problem=GetCheckProblem(listSteps);
+			if(problem!="") {
+				throw new ForkMigrationCheckException(problem);
+			}
+		}
+
+		///<summary>What the checks of the pending steps find on the connected database, a line for each; "" when nothing is in the way. For an adoption, which changes the copy before the steps run (Adoption.Preflight).</summary>
+		public static string GetCheckProblem() {
+			return GetCheckProblem(GetPendingSteps());
+		}
+
+		private static string GetCheckProblem(List<ForkMigrationStep> listSteps) {
+			List<string> listProblems=new List<string>();
+			foreach(ForkMigrationStep step in listSteps) {
+				try {
+					step.CheckBeforeRun();
+				}
+				catch(ApplicationException ex) {
+					listProblems.Add(ex.Message);
+				}
+			}
+			return string.Join("\r\n",listProblems);
+		}
+
 		///<summary>Reads a preference row straight from the table, bypassing the cache. Null if there is no row.</summary>
 		private static string GetPrefRaw(string prefName) {
 			DataTable table=Db.GetTable("SELECT ValueString FROM preference WHERE PrefName='"+POut.String(prefName)+"'");
@@ -220,6 +248,12 @@ namespace OpenPmsDentalBusiness.ForkMigrations {
 				return;
 			}
 			Db.NonQ("UPDATE preference SET ValueString='"+POut.String(value)+"' WHERE PrefName='"+POut.String(prefName)+"'");
+		}
+	}
+
+	///<summary>A step's check found something that has to be corrected first. No step ran: the database is as it was.</summary>
+	public class ForkMigrationCheckException:ApplicationException {
+		public ForkMigrationCheckException(string message):base(message) {
 		}
 	}
 

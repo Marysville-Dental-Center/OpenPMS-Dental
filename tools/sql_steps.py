@@ -221,6 +221,19 @@ def run_check(db, text, name="step"):
         raise SystemExit(f"{name}: {problem}")
 
 
+def check_all(db, todo):
+    """Asks the checks of all pending steps before the first one runs, as the program does, and names everything that is in the way: a refusal
+    half way would leave a database that neither the program nor the one before opens. Each step asks its own again (run_check)."""
+    problems = []
+    for _, path in todo:
+        try:
+            run_check(db, path.read_text(encoding="utf-8-sig"), path.name)
+        except SystemExit as e:
+            problems.append(str(e))
+    if problems:
+        raise SystemExit("\n".join(problems))
+
+
 def run_statements(db, text, name="step", log=print):
     """Runs a step's statements one by one, each as the program runs it, and logs what the program logs: a statement's
     `-- log:` line when it changed rows, else the statement and its row count."""
@@ -292,6 +305,7 @@ def apply_pending(db, steps_dir=STEPS_DIR, log=print, csharp_dir=CSHARP_DIR):
         if missing:
             raise SystemExit(f"the database lacks the program's C# step(s) {missing}, which run before the pending SQL steps: "
                              "upgrade it with the program first")
+    check_all(db, todo)
     ran = []
     for level, path in todo:
         log(f"applying {path.name}")

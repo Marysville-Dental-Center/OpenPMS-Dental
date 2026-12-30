@@ -207,6 +207,40 @@ namespace ForkMigrationTests {
 			}
 		}
 
+		///<summary>The checks of all pending steps are asked before the first step runs, and everything that is in the way is named at once: a refusal half way would leave a database that neither this program nor the
+		///one before opens. A step that is applied already is not asked.</summary>
+		[TestMethod]
+		public void Run_AsksEveryCheckFirst_AndNamesAllThatIsInTheWay() {
+			RequireServer();
+			string database=TestDb.ScratchName("sqlstep_checks");
+			TestDb.Recreate(database);
+			try {
+				TestDb.Connect(database);
+				CreatePreferenceTable();
+				DataCore.NonQ("INSERT INTO preference (PrefName,ValueString) VALUES ('"+ForkMigrationRunner.PrefNameApplied+"','2026120100')");
+				DataCore.NonQ("CREATE TABLE `sqlstepwait` (`Num` int NOT NULL,`Kind` int NOT NULL) ENGINE=MyISAM");
+				DataCore.NonQ("INSERT INTO `sqlstepwait` VALUES (0,0),(5,1),(7,1),(9,2)");
+				List<ForkMigrationStep> listSteps=new List<ForkMigrationStep> {
+					new SqlForkMigrationStep("2026120100_probe_applied.sql","-- check: SELECT `Num` FROM `sqlstepwait` WHERE `Kind`=0\n"),
+					new SqlForkMigrationStep("2026120101_probe_first.sql","CREATE TABLE IF NOT EXISTS `sqlstepdone` (`a` int NOT NULL) ENGINE=MyISAM;\n"),
+					new SqlForkMigrationStep("2026120102_probe_one.sql","-- check: SELECT `Num` FROM `sqlstepwait` WHERE `Kind`=1 ORDER BY `Num`\nINSERT INTO `sqlstepdone` (`a`) VALUES (1);\n"),
+					new SqlForkMigrationStep("2026120103_probe_two.sql","-- check: SELECT `Num` FROM `sqlstepwait` WHERE `Kind`=2\n"),
+				};
+				ForkMigrationCheckException ex=Assert.ThrowsExactly<ForkMigrationCheckException>(() => ForkMigrationRunner.Run(new ForkMigrationOptions { ListSteps=listSteps }));
+				Assert.AreEqual("SQL fork migration step 2026120102_probe_one.sql: its check found 2 row(s) that must be corrected first, so nothing was changed: 5, 7.\r\n"
+					+"SQL fork migration step 2026120103_probe_two.sql: its check found 1 row(s) that must be corrected first, so nothing was changed: 9.",ex.Message);
+				Assert.AreEqual("0",DataCore.GetScalar("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='sqlstepdone'"),"Not even the step before them ran.");
+				Assert.AreEqual("2026120100",Pref(ForkMigrationRunner.PrefNameApplied));
+				Assert.IsTrue(string.IsNullOrEmpty(Pref(ForkMigrationRunner.PrefNameInProgress)));
+				DataCore.NonQ("DELETE FROM `sqlstepwait` WHERE `Kind`>0");
+				Assert.AreEqual(3,ForkMigrationRunner.Run(new ForkMigrationOptions { ListSteps=listSteps }).ListStepsRun.Count,"A step may be a check alone.");
+				Assert.AreEqual("2026120100,2026120101,2026120102,2026120103",Pref(ForkMigrationRunner.PrefNameApplied));
+			}
+			finally {
+				TestDb.Drop(database);
+			}
+		}
+
 		///<summary>A SQL step whose statement fails stops the run with the server's error, stays in progress, and the next run refuses: the statements
 		///before the failing one have run (MyISAM rolls nothing back), so the database needs its backup.</summary>
 		[TestMethod]

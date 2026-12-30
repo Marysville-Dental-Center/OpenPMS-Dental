@@ -136,6 +136,23 @@ class StepsTests(unittest.TestCase):
             db.run("DELETE FROM t WHERE n>1")
             self.assertEqual(sql_steps.apply_pending(db, d, log=lambda m: None, csharp_dir=NO_CSHARP), [2026120101])
 
+    def test_all_checks_are_asked_before_the_first_step_and_name_everything_in_the_way(self):
+        d = step_dir({
+            "2026120101_first.sql": "CREATE TABLE IF NOT EXISTS u (n INT) ENGINE=MyISAM;\n",
+            "2026120102_one.sql": "-- check: SELECT n FROM t WHERE n>1 ORDER BY n\nINSERT INTO u VALUES (1);\n",
+            "2026120103_two.sql": "-- check: SELECT n FROM t WHERE n=1\n",
+        })
+        with Scratch() as db:
+            db.run(PREFS + "CREATE TABLE t (n INT) ENGINE=MyISAM; INSERT INTO t VALUES (1),(5),(7);")
+            with self.assertRaises(SystemExit) as e:
+                sql_steps.apply_pending(db, d, log=lambda m: None, csharp_dir=NO_CSHARP)
+            self.assertIn("2026120102_one.sql: its check found 2 row(s)", str(e.exception))
+            self.assertIn("2026120103_two.sql: its check found 1 row(s)", str(e.exception))
+            self.assertEqual(db.run("SHOW TABLES LIKE 'u'"), [], "not even the step before them ran")
+            self.assertEqual(sql_steps.get_pref(db, "ForkMigrationsApplied"), "2026112451")
+            db.run("DELETE FROM t")
+            self.assertEqual(sql_steps.apply_pending(db, d, log=lambda m: None, csharp_dir=NO_CSHARP), [2026120101, 2026120102, 2026120103])
+
     def test_a_check_line_is_read_as_the_program_reads_it(self):
         self.assertIsNone(sql_steps.check_query("-- no check\nSELECT 1;\n"))
         self.assertEqual(sql_steps.check_query("-- check: SELECT a FROM b \r\nSELECT 1;\n"), "SELECT a FROM b")

@@ -168,6 +168,12 @@ namespace OpenPmsDentalBusiness {
 					adoptionPreflight.CanAdopt=false;
 					adoptionPreflight.Message=adoptionPreflight.ListEmailsShared.Count+" patients have an e-mail address that another patient has too. In this program each patient has a different one, or none. "
 						+"Correct them in Open Dental, in the database that this copy was made from, and restore a new copy.";
+					return adoptionPreflight;
+				}
+				string problem=ForkMigrationRunner.GetCheckProblem();//before anything is changed: the steps would refuse a copy that is half adopted
+				if(problem!="") {
+					adoptionPreflight.CanAdopt=false;
+					adoptionPreflight.Message="This copy can't be adopted yet. Put this right in Open Dental, in the database that this copy was made from, and restore a new copy:\r\n"+problem;
 				}
 			}
 			return adoptionPreflight;

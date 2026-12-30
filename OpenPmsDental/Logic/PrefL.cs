@@ -213,6 +213,14 @@ namespace OpenPmsDental {
 					progressWin.ShowDialog();
 				}
 			}
+			catch(ForkMigrationCheckException ex) {
+				FormOpenDental.ExitCode=ForkVersionGuard.EXIT_CODE_MIGRATION_FAILED;
+				Logger.WriteLine("The update waits; "+ex.Message,"ForkMigrations");
+				if(!isSilent) {
+					MessageBox.Show(Lan.g("Prefs","The database was not updated, and nothing was changed. This has to be put right first:")+"\r\n\r\n"+ex.Message);
+				}
+				return false;
+			}
 			catch(Exception ex) {
 				FormOpenDental.ExitCode=ForkVersionGuard.EXIT_CODE_MIGRATION_FAILED;
 				if(!isSilent) {

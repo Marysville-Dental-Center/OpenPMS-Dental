@@ -25,7 +25,10 @@ A new step that plain SQL can express is a SQL file instead of a class ([cross-p
    step: the applier refuses before it marks the step in progress, so nothing changes, naming the row count and the first column (an
    identifier such as a PatNum, at most 50 of them, nothing else of the rows). The program's runner (`ForkMigrationStep.CheckBeforeRun`),
    `sql_steps.py` and the OpenPMS API's `db apply` all honour it; a second check line, one after a statement, or one that is not a single
-   SELECT refuses the file.
+   SELECT refuses the file. **All checks are asked before the first step runs** (`ForkMigrationRunner`, `sql_steps.py` and the OpenPMS API's
+   `db apply` alike), and a refusal names everything that is in the way; each is asked again at its own step. An adoption asks them before it changes the copy (`Adoption.Preflight`). So a check has to be right on the
+   database as it is before the first pending step, a practice's from the release before as well as an adopted one from Open Dental: it reads no table, column or row
+   that another step makes or corrects. Its first column is a number that a person can look up (a `PatNum`, a `ComputerNum`): the API shows nothing but whole numbers.
 6. Make each statement safe to run again (`CREATE TABLE IF NOT EXISTS`, `INSERT ... SELECT ... WHERE NOT EXISTS`): MyISAM rolls nothing back, and a step cut short is run again after the restore. An applied SQL step never runs again, not even on a `RunAll` rerun, so a row an administrator changed since is left alone.
 7. The schema rule is the same: new tables only (`ForkTableSet`), never a change to Open Dental's tables' structure. The one exception
    (owner, 2026-12-05) is the patient portal column `patient._portal_active_email` and its unique key, exactly as `SchemaVerifier` defines
