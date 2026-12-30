@@ -76,7 +76,7 @@ namespace OpenPmsDentalBusiness.Api.ProgramLinks {
 			if(patient==null || !isPrivateSent) {
 				return patient;
 			}
-			patient.SSN=patientForProgramLink!.SSN??"";
+			PatientEditReads.TellSsn(patient,patientForProgramLink!.SSN??"");//also when there is none, or the program gets none: an empty number then, and no error
 			PatientEditReads.TellBirthdate(patient,patientForProgramLink.Birthdate?.ToDateTime(TimeOnly.MinValue)??DateTime.MinValue);
 			patient.Age=Patients.DateToAge(patient.Birthdate);
 			return patient;

@@ -29,6 +29,7 @@ namespace OpenPmsApi.Tests {
 		private readonly string _fileOut=Path.Combine(Path.GetTempPath(),"opms-link-"+Guid.NewGuid().ToString("N")+".txt");
 		private long _patNumAnswered=5;
 		private string _codeRefused="";
+		private string? _ssnTold=SSN;
 		private JsonArray _cards=new JsonArray();
 
 		[TestInitialize]
@@ -38,7 +39,7 @@ namespace OpenPmsApi.Tests {
 			SetupListsL.ActionShowOverride=_listTold.Add;
 			_kit.Server.FuncRaw=x => {
 				if(x.PathAndQuery.EndsWith("/ForProgramLink",StringComparison.Ordinal)) {
-					return _codeRefused=="" ? Answer(200,new JsonObject { ["PatNum"]=_patNumAnswered,["SSN"]=SSN,["Birthdate"]="1980-02-10",["LeftOut"]=new JsonArray(),["Properties"]=new JsonArray() })
+					return _codeRefused=="" ? Answer(200,new JsonObject { ["PatNum"]=_patNumAnswered,["SSN"]=_ssnTold,["Birthdate"]="1980-02-10",["LeftOut"]=new JsonArray(),["Properties"]=new JsonArray() })
 						: Answer(409,new JsonObject { ["type"]="about:blank",["title"]="The link is switched off.",["status"]=409,["code"]=_codeRefused });
 				}
 				return x.PathAndQuery.Contains("/creditcards",StringComparison.Ordinal) ? Answer(200,new JsonObject { ["Items"]=_cards.DeepClone() }) : null;
@@ -110,6 +111,14 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(new[] { ASKED,"GET /patients/5" },_kit.TakeRequests());
 			Start("[SSN]");
 			CollectionAssert.AreEqual(new[] { ASKED,"GET /patients/5" },_kit.TakeRequests());
+			Assert.AreEqual(0,_listTold.Count);
+		}
+
+		///<summary>The user may not see the number, and the program gets none: an empty one is sent, and the link starts.</summary>
+		[TestMethod]
+		public void ANumberThatTheProgramDoesNotGet_IsSentEmpty() {
+			_ssnTold=null;
+			Assert.AreEqual("Sampleton,,19800210",Start("[LName],[SSN],[Birthdate_yyyyMMdd]"));
 			Assert.AreEqual(0,_listTold.Count);
 		}
 
