@@ -35,6 +35,9 @@ namespace OpenPmsDental {
 		///<summary>Chosen for the other coverage: one that the claim did not name yet is not among the rows that came.</summary>
 		private OpenPmsDentalBusiness.Api.InsuranceSetup.InsPlanChoice? _insPlanChoiceOther;
 
+		///<summary>Those that a row of the claim still names; _listProcedures has none, as when it is read from the database.</summary>
+		private IReadOnlyList<Procedure> _listProceduresDeleted=new List<Procedure>();
+
 		private bool IsReadThroughApi => _claimEditScreen!=null;
 
 		///<summary>The window is open and its claim has not come yet: there is nothing to save or to lose.</summary>
@@ -101,6 +104,7 @@ namespace OpenPmsDental {
 			_claimSeen=new ClaimSeen(_claim);
 			_loadData=claimEditData.LoadData;
 			_listPeople=claimEditData.ListPeople;
+			_listProceduresDeleted=claimEditData.ListProcsDeleted;
 			LoadClaim();
 			if(IsDisposed || DialogResult!=DialogResult.None) {
 				return;//it said why, and closes
@@ -182,6 +186,7 @@ namespace OpenPmsDental {
 			}
 			_listClaimProcs=claimEditData.LoadData.ListClaimProcs;
 			_listProcedures=claimEditData.LoadData.ListProcs;
+			_listProceduresDeleted=claimEditData.ListProcsDeleted;
 			_dataTablePayments=claimEditData.LoadData.TablePayments;
 			_loadData.ListCustomStatusEntries=claimEditData.LoadData.ListCustomStatusEntries;
 			_loadData.ListProcsExtracted=claimEditData.LoadData.ListProcsExtracted;

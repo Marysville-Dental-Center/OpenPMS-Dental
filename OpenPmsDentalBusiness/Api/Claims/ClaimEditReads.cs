@@ -117,8 +117,10 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 		public Claim Facts { get; }
 		///<summary>The claim's own, which saveClaimEdit takes; not the answer's.</summary>
 		public string ETag { get; }
-		///<summary>The claim's rows and those of the same procedures that are not on it. DoShowPatResp is the preference's.</summary>
+		///<summary>The claim's rows and those of the same procedures that are not on it. DoShowPatResp is the preference's. ListProcs: without the deleted ones, as Procedures.Refresh.</summary>
 		public ClaimEdit.LoadData LoadData { get; }
+		///<summary>Deleted procedures that a row of the claim still names. Edit Claim shows such a row without a tooth and with a procedure fee of 0.</summary>
+		public IReadOnlyList<DbProcedure> ListProcsDeleted { get; private set; }=Array.Empty<DbProcedure>();
 		///<summary>The kinds of the attached images that are known, by file name.</summary>
 		public IReadOnlyDictionary<string,ImageType> DictImageTypes { get; }
 		///<summary>The patient first, then the subscribers. They have a number and a name, nothing else.</summary>
@@ -220,7 +222,9 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 			//The answer has the rows in the window's order. The window makes that order itself, as rows that are typed and not saved have to be in it too; so here they are as the database gives them.
 			loadData.ListClaimProcs=ReadRows<DbClaimProc>(jsonObject,"ClaimProcs").OrderBy(x => x.LineNumber).ThenBy(x => x.ClaimProcNum)
 				.Concat(ReadRows<DbClaimProc>(jsonObject,"OtherClaimProcs")).ToList();
-			loadData.ListProcs=ReadRows<DbProcedure>(jsonObject,"Procedures").OrderBy(x => x.ProcDate).ToList();
+			List<DbProcedure> listProcedures=ReadRows<DbProcedure>(jsonObject,"Procedures").OrderBy(x => x.ProcDate).ToList();//deleted ones too
+			loadData.ListProcs=listProcedures.FindAll(x => x.ProcStatus!=ProcStat.D);
+			ListProcsDeleted=listProcedures.FindAll(x => x.ProcStatus==ProcStat.D);
 			loadData.ListClaimValCodes=ReadRows<DbClaimValCodeLog>(jsonObject,"ValueCodes");
 			JsonObject? jsonObjectCodes=NeedOrNull(jsonObject,"ConditionCodes");
 			loadData.ClaimCondCodeLogCur=jsonObjectCodes==null ? null : ReadRow<DbClaimCondCodeLog>(jsonObjectCodes);

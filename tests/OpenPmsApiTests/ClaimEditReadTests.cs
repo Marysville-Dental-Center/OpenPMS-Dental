@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -26,6 +27,7 @@ using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Eclaims;
 using Claim=OpenPmsDentalBusiness.Claim;
 using ClaimEditData=OpenPmsDentalBusiness.Api.ClaimsArea.ClaimEditData;
+using ClaimProc=OpenPmsDentalBusiness.ClaimProc;
 using Patient=OpenPmsDentalBusiness.Patient;
 
 namespace OpenPmsApi.Tests {
@@ -168,6 +170,47 @@ namespace OpenPmsApi.Tests {
 				}
 				arrayBitmaps.SelectMany(x => x).ToList().ForEach(x => x.Dispose());
 			});
+		}
+
+		///<summary>A row of the claim whose procedure was deleted: the API's answer has the procedure. The window shows the row without a tooth and with a procedure fee of 0 either way.
+		///In Canada a click on it, which looks for its labs, closed the program with an error.</summary>
+		[TestMethod]
+		[Timeout(240000)]
+		public void ARowOfADeletedProcedure_LooksTheSame_AndCanBeClicked() {
+			ScratchDb.Connect(_dbName);
+			ClaimProc claimProc=ClaimProcs.RefreshForClaim(_claimEditDb.ClaimNumSent).Single(x => x.CodeSent=="D2740");
+			DataCore.NonQ("UPDATE procedurelog SET ProcStatus="+(int)ProcStat.D+" WHERE ProcNum="+POut.Long(claimProc.ProcNum));
+			try {
+				ClaimEditData claimEditData=ReadData(_claimEditDb.GetFacts(_claimEditDb.ClaimNumSent));
+				Assert.IsFalse(claimEditData.LoadData.ListProcs.Any(x => x.ProcNum==claimProc.ProcNum));
+				Assert.AreEqual(claimProc.ProcNum,claimEditData.ListProcsDeleted.Single().ProcNum);
+				WindowRig.Run(() => {
+					string[] arrayTexts=new string[2];
+					foreach(bool isApi in new[] { false,true }) {
+						using ClaimRig claimRig=new ClaimRig(isApi);
+						claimRig.Show(_claimEditDb.ClaimNumSent);
+						arrayTexts[isApi ? 1 : 0]=claimRig.GetText();
+						GridOD gridProc=WindowRig.Get<GridOD>(claimRig.Window,"gridProc");
+						int index=gridProc.ListGridRows.FindIndex(x => ((ClaimProc)x.Tag).ClaimProcNum==claimProc.ClaimProcNum);
+						Assert.IsTrue(index>=0,"The row is still there.");
+						gridProc.SetSelected(index,true);
+						CultureInfo cultureInfo=CultureInfo.CurrentCulture;
+						try {
+							CultureInfo.CurrentCulture=new CultureInfo("en-CA");
+							WindowRig.Call(claimRig.Window,"SelectLabProcs");
+						}
+						finally {
+							CultureInfo.CurrentCulture=cultureInfo;
+						}
+						CollectionAssert.AreEqual(new[] { index },gridProc.SelectedIndices);
+					}
+					Assert.AreEqual(arrayTexts[0],arrayTexts[1]);
+				});
+			}
+			finally {
+				ScratchDb.Connect(_dbName);
+				DataCore.NonQ("UPDATE procedurelog SET ProcStatus="+(int)ProcStat.C+" WHERE ProcNum="+POut.Long(claimProc.ProcNum));
+			}
 		}
 
 		///<summary>What a batch through the connection to the OpenPMS API is warned about: the kinds of the attachments, the payer and the codes come from the same read.</summary>

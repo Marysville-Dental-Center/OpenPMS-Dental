@@ -169,7 +169,8 @@ namespace OpenPmsDental{
 				automationTrigger=EnumAutomationTrigger.ClaimCreate;
 			}
 			AutomationL.Trigger(automationTrigger,null,_claim.PatNum,triggerObj:listClaimProcsForClaim);
-			List<Procedure> listProcedures=IsReadThroughApi ? _listProcedures.FindAll(x => _listClaimProcsForClaim.Any(y => y.ProcNum==x.ProcNum))
+			//With the deleted ones: they are not complete either.
+			List<Procedure> listProcedures=IsReadThroughApi ? _listProcedures.Concat(_listProceduresDeleted).Where(x => _listClaimProcsForClaim.Any(y => y.ProcNum==x.ProcNum)).ToList()
 				: Procedures.GetManyProc(_listClaimProcsForClaim.Select(x => x.ProcNum).ToList(),false);
 			List<Procedure> listProceduresIncomplete=listProcedures.FindAll(x => x.ProcStatus!=ProcStat.C 
 				&& Procedures.IsAttachedToClaim(x,listClaimProcsForClaim,isPreauthIncluded:false));
@@ -1545,7 +1546,10 @@ namespace OpenPmsDental{
 				if(_listClaimProcsForClaim[index].ProcNum==0) {
 					continue;//current index is associated to a 'Total Payment' row.
 				}
-				Procedure procedure=_listProcedures.FirstOrDefault(x => x.ProcNum==_listClaimProcsForClaim[index].ProcNum);
+				Procedure procedure=Procedures.GetProcFromList(_listProcedures,_listClaimProcsForClaim[index].ProcNum);
+				if(procedure.ProcNum==0) {
+					continue;//deleted: no lab is known to go with it
+				}
 				List<ClaimProc> listClaimProcsForLab=GetListClaimProcsForProcNumLabsParent(procedure.ProcNum);//This Claimproc's Procedure is a Lab
 				//The procedure is a parent procedure (ProcNumLab==0) with one or more child labs who have ClaimProcs on this Claim (listClaimProcsForLab did not return 0)
 				if(procedure.ProcNumLab==0 && listClaimProcsForLab.Count!=0) {
