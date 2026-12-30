@@ -11,6 +11,15 @@ using System.Text;
 
 namespace OpenPmsDentalBusiness.Api {
 	public static class StatementRunText {
+		///<summary>Of the statements that a run made, those that go by e-mail. The run names them; funcGetStatements reads the statements for an API that does not name them yet.</summary>
+		public static List<long> GetStatementNumsForEmail(WorkflowStatementRun workflowStatementRun,Func<List<long>,List<OpenPmsDentalBusiness.Statement>> funcGetStatements) {
+			List<long> listStatementNumsCreated=(workflowStatementRun.StatementNumsCreated??new List<long>()).ToList();
+			if(workflowStatementRun.StatementNumsForEmail!=null || listStatementNumsCreated.Count==0) {
+				return (workflowStatementRun.StatementNumsForEmail??new List<long>()).ToList();
+			}
+			return funcGetStatements(listStatementNumsCreated).Where(x => x.Mode_==OpenPmsDentalBusiness.StatementMode.Email).Select(x => x.StatementNum).ToList();
+		}
+
 		///<summary>The progress window's line for a run: waiting, aging, making or sending, with the count when it is known.</summary>
 		public static string GetProgressText(WorkflowStatementRun workflowStatementRun) {
 			if(workflowStatementRun.State=="Queued") {

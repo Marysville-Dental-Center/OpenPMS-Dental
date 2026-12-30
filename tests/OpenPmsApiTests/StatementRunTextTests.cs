@@ -17,6 +17,29 @@ namespace OpenPmsApi.Tests {
 			return new WorkflowStatementRun { RunNum=5,JobNum=2,Kind="Send",State=state,Step=step };
 		}
 
+		///<summary>No statement is read when the run says which go by e-mail, also when it says that none does.</summary>
+		[TestMethod]
+		public void StatementsForEmail_AreNamedByTheRun_AndReadOnlyWhenItDoesNot() {
+			List<long> listAsked=new List<long>();
+			List<B.Statement> read(List<long> listStatementNums) {
+				listAsked.AddRange(listStatementNums);
+				return new List<B.Statement> { new B.Statement { StatementNum=11,Mode_=B.StatementMode.Mail },new B.Statement { StatementNum=12,Mode_=B.StatementMode.Email } };
+			}
+			WorkflowStatementRun workflowStatementRun=MakeRun("Done");
+			workflowStatementRun.StatementNumsCreated=new List<long> { 11,12,13 };
+			workflowStatementRun.StatementNumsForEmail=new List<long> { 13 };
+			CollectionAssert.AreEqual(new List<long> { 13 },StatementRunText.GetStatementNumsForEmail(workflowStatementRun,read));
+			workflowStatementRun.StatementNumsForEmail=new List<long>();
+			Assert.AreEqual(0,StatementRunText.GetStatementNumsForEmail(workflowStatementRun,read).Count);
+			Assert.AreEqual(0,listAsked.Count);
+			workflowStatementRun.StatementNumsForEmail=null;
+			CollectionAssert.AreEqual(new List<long> { 12 },StatementRunText.GetStatementNumsForEmail(workflowStatementRun,read));
+			CollectionAssert.AreEqual(new List<long> { 11,12,13 },listAsked);
+			workflowStatementRun.StatementNumsCreated=null;
+			Assert.AreEqual(0,StatementRunText.GetStatementNumsForEmail(workflowStatementRun,read).Count);
+			Assert.AreEqual(3,listAsked.Count);
+		}
+
 		[TestMethod]
 		public void MakeBillingOptions_MapsTheWindowsChoices() {
 			WorkflowStatementBillingOptions options=StatementRunText.MakeBillingOptions(new List<long> { 3,0 },true,new DateTime(2026,11,30),2,

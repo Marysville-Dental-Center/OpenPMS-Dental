@@ -16,6 +16,7 @@ These windows are read through [the OpenPMS API](../specs/api-reads.md) once the
 | Statement: the text of the e-mail | `previewStatementEmail`, with `ExcludeTransfers` as the document was drawn and without the autograph, which the e-mail window adds | 1 |
 | Statement: Export CSV | `getStatementCsv`, with `ExcludeTransfers` as the document was drawn; then `uploadDocumentFile` and `createDocument` (`Origin` `StatementCsv`). The e-mail attaches the same bytes | 3 |
 | Accounts for collection (`FormArManager`): the question about outstanding claims before accounts are sent | `HasUnreceivedClaim` of `listReceivableAccounts`: every claim that is not received but pre-authorizations, so capitation claims too, as from the database. The filter boxes keep `HasInsPending`, which leaves them out | none |
+| Billing Options: the new statements that go by e-mail (Statement Send Setup) | `StatementNumsForEmail` of the run | none more |
 | Statement: "since the balance was zero" | `IsSinceBalZero` with the save: the API works out the first day | none more |
 | A payment opened from the portal's payments (`PortalPaymentL`) | the rows of the payment, the patient and the family; then Edit Payment's own | 3 |
 | Finance Charges (`FormFinanceCharges`), Billing Defaults (`FormBillingDefaults`) | nothing to do: the runs are the API's, and the settings are lists in memory | none |
@@ -23,6 +24,11 @@ These windows are read through [the OpenPMS API](../specs/api-reads.md) once the
 `FormPatienteBill` is left as it is: nothing in the program opens it. The lines that did are commented out in `FormBilling.cs`.
 
 **In the code:** `FormRepeatChargeEdit.Reads.cs`, `FormStatementOptions.Reads.cs`, `ControlAccount.Reads.cs` (`SetReads`), `LedgerL.OpenPayment`, and `ApiStatements.Create` and `Update`.
+
+## To come
+
+- **The dunning messages in Billing Options** (and in Dunning Setup): `listDunnings` is specified, and not in the program's API client yet.
+- **The dates of the sheets that show a statement's document**, when Sent is unticked and the API refuses to delete it (`on_a_sheet`): `listSheets` with `ImageDocNum`, not in the client yet either.
 
 ## Not read through the API
 
