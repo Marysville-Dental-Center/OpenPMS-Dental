@@ -320,7 +320,8 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
-		///<summary>What an eForm imports by itself, with the save that first stores it: with everything switched on, no question to the database and no line of the program's own in the Audit Trail.</summary>
+		///<summary>What an eForm imports by itself, with the save that first stores it: with everything switched on, no question to the database and no line of the program's own in the Audit Trail. The API is told
+		///the form and the number of changes (all of it: FormImportToldDbTests).</summary>
 		[TestMethod]
 		public void WhatAnEFormImportsByItself_AsksTheDatabaseNothing_AndTheApiWritesTheLines() {
 			ScratchDb.Connect(_dbName);
@@ -333,6 +334,11 @@ namespace OpenPmsApi.Tests {
 			eFormField.AutoImport=true;
 			ApiRouting.FuncIsRoutedOverride=x => true;
 			ApiRouting.FuncIsReadRoutedOverride=x => true;
+			List<string> listTold=new List<string>();
+			OpenPmsDentalBusiness.Api.SecurityArea.SecurityCalls.FuncAnswerOverride=x => {
+				listTold.Add(x.Operation.OperationId+" "+((JsonObject)x.Body!)["Lines"]!.ToJsonString());
+				return null;
+			};
 			try {
 				using DatabaseGuard.Scope scope=DatabaseGuard.On();
 				List<string> listChanges=EFormImport.ImportAutoFields(new EForm { EFormNum=FORM_NUM,PatNum=_patient.PatNum,Description="Registration",ListEFormFields=new List<EFormField> { eFormField } },out List<string> listNotImported);
@@ -340,8 +346,12 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual((1,0),(listChanges.Count,listNotImported.Count),string.Join(" | ",listChanges.Concat(listNotImported)));
 			}
 			finally {
+				bool isSent=System.Threading.SpinWait.SpinUntil(() => ApiConnection.AuditLines.CountQueued()==0,TimeSpan.FromSeconds(30));
+				OpenPmsDentalBusiness.Api.SecurityArea.SecurityCalls.FuncAnswerOverride=null;
 				ApiRouting.FuncIsReadRoutedOverride=null;
+				Assert.IsTrue(isSent,"The line is on its way still.");
 			}
+			Assert.AreEqual("logAuditLines [{\"Count\":1,\"EFormNum\":71,\"Kind\":\"EFormImported\"}]",listTold.Single());
 			Assert.AreEqual(("EFormAuto","(555)555-0177"),((string?)listBodies.Single()["Source"],(string?)listBodies.Single()["Patient"]!["WirelessPhone"]));
 		}
 

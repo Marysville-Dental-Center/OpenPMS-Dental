@@ -8,6 +8,10 @@ using System.Linq;
 using DataConnectionBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.SecurityArea;
+using ApiArea=OpenPmsDentalBusiness.Api.ApiArea;
+using ApiConnection=OpenPmsDentalBusiness.Api.ApiConnection;
+using ApiRouting=OpenPmsDentalBusiness.Api.ApiRouting;
 
 namespace EFormTests {
 	[TestClass]
@@ -242,6 +246,39 @@ namespace EFormTests {
 			List<string> listChanges=EFormImport.ImportAutoFields(eForm);
 			Assert.AreEqual(1,listChanges.Count);
 			Assert.AreEqual("Auto Carrier",InsPendings.GetForPat(patientGuar.PatNum).Single().CarrierName);
+		}
+
+		///<summary>READS-SETUP: told to the OpenPMS API, new pending insurance is among the changes, and one that can't be imported is no reason of its own: nobody ever wrote a line for it.</summary>
+		[TestMethod]
+		public void AutoImport_InsPick_CountsInTheLineOfTheForm() {
+			Patient patientGuar=InsertPatient("Pat","Toldins");
+			EFormField[] arrayFields=NewInsFields(patientGuar.PatNum,"Self","TOLD1","Told Carrier");
+			EFormField MakeGone() {
+				EFormField eFormField=InsPickLogicTests.InsPick("ins2PlanFromList",EFormInsPick.ToValueInsSub(987654321),"Secondary Insurance");//no longer there
+				eFormField.AutoImport=true;
+				return eFormField;
+			}
+			arrayFields[0].AutoImport=true;
+			EForm eForm=SaveForm(patientGuar.PatNum,arrayFields.Append(MakeGone()).ToArray());
+			EForm eFormWithout=SaveForm(patientGuar.PatNum,MakeGone());
+			List<string> listTold=new List<string>();
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Security;
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Security;
+			SecurityCalls.FuncAnswerOverride=x => {
+				listTold.Add(((System.Text.Json.Nodes.JsonObject)x.Body)["Lines"].ToJsonString());
+				return null;
+			};
+			try {
+				Assert.AreEqual(1,EFormImport.ImportAutoFields(eForm).Count);
+				Assert.AreEqual(0,EFormImport.ImportAutoFields(eFormWithout).Count);
+				Assert.IsTrue(System.Threading.SpinWait.SpinUntil(() => ApiConnection.AuditLines.CountQueued()==0,TimeSpan.FromSeconds(30)));
+			}
+			finally {
+				SecurityCalls.FuncAnswerOverride=null;
+				ApiRouting.FuncIsRoutedOverride=null;
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
+			Assert.AreEqual("[{\"Count\":1,\"EFormNum\":"+eForm.EFormNum+",\"Kind\":\"EFormImported\"}]",string.Join("|",listTold));
 		}
 
 		[TestMethod]
