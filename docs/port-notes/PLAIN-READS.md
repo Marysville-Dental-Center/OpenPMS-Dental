@@ -101,6 +101,7 @@ Some places read rows for a yes or no that the program or the save has already. 
 |---|---|---|
 | Edit Procedure, Save, with another provider | the patient's claim procedures | those that the window shows. The save checks the provider once more and is told which claims the window knew of |
 | Edit Procedure, Save, when somebody else may have saved the note | the notes, which are the Chart's | without the Chart module's right the window's own answer, `getProcedureEditData`, asked once more: the text, the user, and whether it is signed |
+| A card that is saved for the first time (PayConnect, PaySimple, Credit Card Manage) | the patient's saved cards, for its place in their order | nothing: the API puts it after the others |
 | Edit Procedures, for several at once | the patient's claim procedures | those of the chosen procedures, and on Save only when the provider changes |
 | Edit Appointment, quick add; the insurance history of an eligibility answer | the claim procedures | nothing: the API works out the estimates and moves the history rows |
 

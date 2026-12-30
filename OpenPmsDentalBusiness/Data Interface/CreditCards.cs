@@ -66,6 +66,12 @@ namespace OpenPmsDentalBusiness{
 			return RefreshBySource(patNum,listCreditCardSources);
 		}
 
+		///<summary>The place of a new card: after those that the patient has. The API finds it itself when it stores the card, so nothing is asked for then.</summary>
+		public static int GetItemOrderOfNew(long patNum) {
+			Meth.NoCheckMiddleTierRole();
+			return Api.Ledger.LedgerCalls.IsOn() ? 0 : RefreshAll(patNum).Count;
+		}
+
 		///<summary>Get all credit cards by a given list of CreditCardSource(s). Optionally filter by a given patNum.</summary>
 		public static List<CreditCard> RefreshBySource(long patNum,List<CreditCardSource> listCreditCardSources) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

@@ -536,8 +536,7 @@ namespace OpenPmsDental {
 				_creditCard=new CreditCard();
 				_creditCard.IsNew=true;
 				_creditCard.PatNum=_patient.PatNum;
-				List<CreditCard> listCreditCardsItemOrderCount=CreditCards.RefreshAll(_patient.PatNum);
-				_creditCard.ItemOrder=listCreditCardsItemOrderCount.Count;
+				_creditCard.ItemOrder=CreditCards.GetItemOrderOfNew(_patient.PatNum);
 			}
 			if(dateCCExp.Year > 1880) {
 				_creditCard.CCExpiration=dateCCExp;

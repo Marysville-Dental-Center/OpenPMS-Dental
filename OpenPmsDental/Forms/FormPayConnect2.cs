@@ -640,8 +640,7 @@ namespace OpenPmsDental {
 				_creditCard=new CreditCard();
 				_creditCard.IsNew=true;
 				_creditCard.PatNum=_patient.PatNum;
-				List<CreditCard> listCreditCardsItemOrderCount=CreditCards.RefreshAll(_patient.PatNum);
-				_creditCard.ItemOrder=listCreditCardsItemOrderCount.Count;
+				_creditCard.ItemOrder=CreditCards.GetItemOrderOfNew(_patient.PatNum);
 			}
 			DateTime expiryDate;
 			bool didParse=DateTime.TryParseExact(cardPaymentMethod.Expiry,new string[] {"MMyy","yyyyMM"},CultureInfo.CurrentCulture.DateTimeFormat,DateTimeStyles.None,out expiryDate);

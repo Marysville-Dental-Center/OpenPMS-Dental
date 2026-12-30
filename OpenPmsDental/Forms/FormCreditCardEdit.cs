@@ -800,7 +800,7 @@ namespace OpenPmsDental {
 				CreditCardCur.ChargeFrequency=GetFormattedChargeFrequency();
 			}
 			if(CreditCardCur.IsNew) {
-				CreditCardCur.ItemOrder=(SavedCardsRead?.ListAll??CreditCards.RefreshAll(_patient.PatNum)).Count;
+				CreditCardCur.ItemOrder=SavedCardsRead?.ListAll.Count??CreditCards.GetItemOrderOfNew(_patient.PatNum);
 				CreditCardCur.CCSource=CreditCardSource.None;
 				CreditCardCur.ClinicNum=Clinics.ClinicNum;
 				if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER
