@@ -367,7 +367,26 @@ The window's own code fills both grids either way (`FormClaimsSend.Reads.cs`; `A
 
 What staff will see differently once it is switched on: the lists come a moment after the window; they change by themselves; Show Older; one message for claims that left the list, whether they were sent, received, held or deleted; and the history has the transactions of the clinics that the user may use, and of no clinic, where today it has those of all.
 
-Still read from the database: what the checks need of the claims themselves (the providers' last days, attachments, XConnect), for the program's own connections; the carriers of the labels; a transaction that is opened from the history.
+**The clinics of both lists** (owner, 2026-12-27): "All" is the clinics that the user may use, and what has no clinic is everybody's. The trial compares both lists for a user limited to clinics with the direct answer cut to that.
+
+Still read from the database: the carriers of the labels (`getClaimsToSend` has no carrier's number yet) and what follows.
+
+**The checks before sending through the program's own connections.** They stay the program's, as the files do that these connections send, which read the same rows. Once the area is read through the API they may not ask the database. For a selection of claims:
+
+| What | Read by | Operation that has it |
+|---|---|---|
+| The claims, with their attachments | `Claims.GetClaim`, `GetClaimsFromClaimNums`, `GetX12TransactionInfo`, `GetQueueList` | `listClaims` with `ClaimNums`, `listClaimAttaches` with `ClaimNums`; `GetClaim` is routed |
+| Their claim procedures; those of the other insurance's claims for the same procedures | `ClaimProcs.RefreshForClaim`, `Refresh` | `listClaimProcs` with `ClaimNums`, with `ProcNums` |
+| Their procedures | `Procedures.GetProcsFromClaimProcs`, `GetManyProc`, `Refresh` | `listProcedures` with `ProcNums`; no permission of it fits a user who only sends claims |
+| Patients and subscribers | `Patients.GetPat`, `GetMultPats`, `GetLim`, `GetGuarantorsForPatNums` | `listPatients` with `PatNums`; the same |
+| Coverages, subscriptions, plans | `PatPlans.Refresh`, `InsSubs.GetSub`, `GetMany`, `InsPlans.GetPlan`, `GetPlans` | `listPatPlans`, `listInsSubs`, `listInsPlans`, each with the numbers |
+| Missing teeth | `ToothInitials.GetPatientData` | `listToothInitials`, for one patient at a time |
+| Whether a procedure of several visits is still in process | `ProcMultiVisits.IsProcInProcess` | `listProcMultiVisits`, for one procedure at a time, with the permission for the Chart |
+| Whether another claim has the claim identifier | `Claims.IsClaimIdentifierInUse` | `listClaims` with `ClaimIdentifier`, for one at a time |
+| Whether the patient and the subscriber are clones of each other | `Patients.ArePatientsClonesOfEachOther` | `listPatientLinks`, with the permission for the Family module |
+
+Providers, clinics, carriers, employers, sites, referrals, procedure codes and the settings are in memory. Read one by one this is seven calls for a selection and up to four more for each claim, and a user with the permission to
+send claims and no other could not make them all. One operation for the claims of a selection, with the permission to send claims, would serve the checks and the files.
 
 The window does not use the lists of [READS-APPT](READS-APPT.md) that only say that something changed: today it already fills itself when an open send is settled, and what it does with claims goes by the claim and reads them again first.
 

@@ -17,12 +17,31 @@ namespace ApiTrialTests.Reads {
 
 		public static IEnumerable<ReadTrial> Get() {
 			yield return new ReadTrial("Insurance Claims") { Covers=new[] { "Claims.GetQueueList" },Operations=new[] { ApiOperations.GetClaimsToSend },Rights=new[] { EnumPermType.ClaimSend },
-				Cases=x => new[] { new ReadCase("all",() => ToTable(Claims.GetQueueList(0,0,0)),() => ToTable(ClaimListReads.ReadToSend().ListItems)) { Rules=new ReadRules { Keys={ [ReadResult.NAME]="ClaimNum" } } } } };
+				Cases=x => new[] { new ReadCase("all",() => ToTable(Claims.GetQueueList(0,0,0).Where(OfUser<ClaimSendQueueItem>(x,y => y.ClaimNum))),() => ToTable(ClaimListReads.ReadToSend().ListItems)) { Rules=new ReadRules { Keys={ [ReadResult.NAME]="ClaimNum" } } } } };
 			yield return new ReadTrial("Insurance Claims' history") { Covers=new[] { "Etranss.RefreshHistory" },Operations=new[] { ApiOperations.GetClaimHistory },Rights=new[] { EnumPermType.ClaimSend },
-				Cases=x => new[] { 7,365 }.Select(days => new ReadCase(days+" days",() => Etranss.RefreshHistory(DateTime.Today.AddDays(-days),DateTime.Today,_arrayEtransTypes.ToList()),
+				Cases=x => new[] { 7,365 }.Select(days => new ReadCase(days+" days",() => Cut(x,Etranss.RefreshHistory(DateTime.Today.AddDays(-days),DateTime.Today,_arrayEtransTypes.ToList())),
 					() => ReadHistory(DateTime.Today.AddDays(-days),DateTime.Today)) {
 					//Both sort by the time alone, and two transactions can have the same
 					Rules=new ReadRules { Keys={ [ReadResult.NAME]="EtransNum" },TablesWithoutOrder=new[] { ReadResult.NAME } } }) };
+		}
+
+		///<summary>As decided for the API (owner, 2026-12-27: "All" is the clinics that the user may use, and what has no clinic is everybody's): the direct answer has every clinic's.</summary>
+		private static Func<T,bool> OfUser<T>(ReadData readData,Func<T,long> funcGetClaimNum) {
+			List<long> listClinicNums=Clinics.GetClinicNumsOfAll(readData.User);
+			if(listClinicNums.Count==0) {
+				return x => true;
+			}
+			HashSet<long> hashSetClaimNumsOther=new HashSet<long>(readData.GetNums("SELECT ClaimNum FROM claim WHERE NOT "+Clinics.GetInClinics("claim.ClinicNum",listClinicNums)));
+			return x => !hashSetClaimNumsOther.Contains(funcGetClaimNum(x));
+		}
+
+		private static DataTable Cut(ReadData readData,DataTable table) {
+			Func<DataRow,bool> func=OfUser<DataRow>(readData,x => PIn.Long(x["ClaimNum"].ToString()));
+			DataTable tableCut=table.Clone();
+			foreach(DataRow row in table.Rows.Cast<DataRow>().Where(func)) {
+				tableCut.ImportRow(row);
+			}
+			return tableCut;
 		}
 
 		///<summary>With all the older ones, as Show Older brings them.</summary>
