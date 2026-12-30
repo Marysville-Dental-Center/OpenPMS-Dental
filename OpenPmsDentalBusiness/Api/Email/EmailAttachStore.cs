@@ -17,12 +17,6 @@ namespace OpenPmsDentalBusiness.Api.Email {
 	public static class EmailAttachStore {
 		private const string FOLDER="EmailAttachments";
 
-		//FALLBACK until uploadEmailAttach and getEmailAttachFile are in the generated client: the operations written by hand.
-		public static ApiOperation UploadEmailAttach { get; }=new ApiOperation("uploadEmailAttach","POST","/emailattaches/Files","1.0",needsToken:true,takesIdempotencyKey:true,requiresIfMatch:false,
-			permission:"EmailSend",typeRequest:null,typeResponse:typeof(EmailAttachFileStored));
-		public static ApiOperation GetEmailAttachFile { get; }=new ApiOperation("getEmailAttachFile","GET","/emailattaches/{EmailAttachNum}/File","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,
-			permission:"EmailSend,ChartModule",typeRequest:null,typeResponse:null);
-
 		///<summary>Claims keep their attachments in the same folder, so both go together. Wherever the practice keeps its images: the API puts these files there too.</summary>
 		public static bool IsOn => MailboxReads.IsOn() && ClaimAttachStore.IsOn;
 

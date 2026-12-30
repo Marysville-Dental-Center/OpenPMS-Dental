@@ -927,6 +927,9 @@ namespace OpenPmsDental{
 				//The partner identity is a setting of the program's own: ForkSettings.Save writes its security-log entry (no values) and the signal.
 				if(_isPartnerIdentityLoaded) {
 					if(_notShownBoxPartnerClient.IsNotShown) {
+						if(textPartnerClient.Text.Trim()!="" || textPartnerServiceID.Text.Trim()!="") {//emptied on purpose: nothing to tell
+							PreferenceSave.AfterStoredValueReplaced(() => MsgBox.Show(this,"DentalXChange: another Client or Service ID was stored before. It was replaced by what you typed."));
+						}
 						DxcPartnerIdentity.SaveTyped(_notShownBoxPartnerClient.IsKept ? null : textPartnerClient.Text,_notShownBoxPartnerServiceID.IsKept ? null : textPartnerServiceID.Text);
 					}
 					else {

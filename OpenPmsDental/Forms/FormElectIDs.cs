@@ -96,11 +96,7 @@ namespace OpenPmsDental{
 			ElectIDs.RefreshCache();
 			_listElectIDs=ElectIDs.GetDeepCopy();
 			_listElectIDsToShow=_listElectIDs;
-			//FALLBACK until listElectIDs.CommBridge: the API doesn't say which clearinghouse's list a payer is from. All are shown then, without the column.
-			bool isCommBridgeKnown=!_listElectIDs.Exists(x => OpenPmsDentalBusiness.Api.Rows.ApiLeftOut.IsNotKnown(x,nameof(ElectID.CommBridge)));
-			labelCommBridge.Visible=isCommBridgeKnown;
-			comboCommBridge.Visible=isCommBridgeKnown;
-			if(isCommBridgeKnown && !comboCommBridge.IsAllSelected) {
+			if(!comboCommBridge.IsAllSelected) {
 				_listElectIDsToShow=_listElectIDs.FindAll(x => x.CommBridge==comboCommBridge.GetSelected<EclaimsCommBridge>());
 			}
 			gridElectIDs.BeginUpdate();
@@ -111,10 +107,8 @@ namespace OpenPmsDental{
 			gridElectIDs.Columns.Add(col);
 			col=new GridColumn(Lan.g("TableApptProcs","Is Medicaid"),71,HorizontalAlignment.Center);
 			gridElectIDs.Columns.Add(col);
-			if(isCommBridgeKnown) {
-				col=new GridColumn(Lan.g("TableApptProcs","CommBridge"),100,HorizontalAlignment.Center);
-				gridElectIDs.Columns.Add(col);
-			}
+			col=new GridColumn(Lan.g("TableApptProcs","CommBridge"),100,HorizontalAlignment.Center);
+			gridElectIDs.Columns.Add(col);
 			col=new GridColumn(Lan.g("TableApptProcs","Comments"),349);
 			gridElectIDs.Columns.Add(col);
 			gridElectIDs.ListGridRows.Clear();
@@ -125,9 +119,7 @@ namespace OpenPmsDental{
 				row.Cells.Add(_listElectIDsToShow[i].CarrierName);
 				row.Cells.Add(_listElectIDsToShow[i].PayorID);
 				row.Cells.Add(_listElectIDsToShow[i].IsMedicaid?"X":"");
-				if(isCommBridgeKnown) {
-					row.Cells.Add(_listElectIDsToShow[i].CommBridge.ToString());
-				}
+				row.Cells.Add(_listElectIDsToShow[i].CommBridge.ToString());
 				row.Cells.Add(_listElectIDsToShow[i].Comments);
 				gridElectIDs.ListGridRows.Add(row);
 				if(_listElectIDsToShow[i].ElectIDNum==electIDNum) {

@@ -93,12 +93,14 @@
         "updateEmailTemplate"
       ],
       "reads": [
+        "getEmailAttachFile",
         "getEmailMessage",
         "getProgramStatus",
         "listEmailAttaches",
         "listEmailContacts",
         "searchEmailMessages",
-        "streamEvents"
+        "streamEvents",
+        "uploadEmailAttach"
       ],
       "readFeatures": []
     },
@@ -1924,6 +1926,7 @@
         "listCreditCardsStoredAtXCharge",
         "listPostcardDesigns",
         "listPostcardOrders",
+        "listPreferences",
         "openPdmpReport",
         "openPostcardDesign",
         "orderPostcards",

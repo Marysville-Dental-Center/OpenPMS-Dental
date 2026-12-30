@@ -39,7 +39,7 @@ namespace OpenPmsApi.Tests {
 		///<summary>uploadEmailAttach: a name of its own for each file; the same key is the same file.</summary>
 		private void ServeUpload() {
 			Dictionary<string,string> dictNames=new Dictionary<string,string>();
-			_kit.Api.Serve(EmailAttachStore.UploadEmailAttach,call => {
+			_kit.Api.Serve(ApiOperations.UploadEmailAttach,call => {
 				string fileKey=(string)call.Body["FileKey"]!;
 				if(!dictNames.TryGetValue(fileKey,out string? name)) {
 					name="Out/20260304_"+Guid.NewGuid().ToString("N")+"_"+(string)call.Body["DisplayedFileName"]!;

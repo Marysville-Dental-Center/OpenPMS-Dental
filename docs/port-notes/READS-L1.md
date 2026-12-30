@@ -58,7 +58,6 @@ Two tests hold the code to this: `LeftOutReadersTests` finds every class of the 
 | `Userod.Password`, `DomainUser`, `BadgeId`, `FailedAttempts`, `DateTFail`, `IsPasswordResetRequired`, `PasswordIsStrong`, `DateTLastLogin` | the sign-in, Edit User, badges | the sign-in ([section 8](../specs/api-reads.md#8-signing-in)): with Windows accounts only nobody has a password, and the API says whose account or badge it is; the setup windows: own operation |
 | `EmailAddress.EmailPassword`, `AccessToken`, `RefreshToken` | sending and receiving e-mail from this computer | the API sends and receives |
 | `Ebill.ElectUserName`, `ElectPassword` | electronic statements and their setup | the operations of statements; the setup window: own operation |
-| `ElectID.CommBridge`, `Attributes` | Electronic IDs, the payer lists of a connection, the check of claims to EDS | **open:** the next client of the API brings both, to read. Until then Payer IDs shows every payer without the column; the check of a claim to EDS needs them |
 | `ProcMultiVisit.PatNum` | the claims of a group of visits | the save, which the API does |
 | `ProviderErx.AccountId`, `UserId`, `IsSentToHq`, `PatNum` | electronic prescriptions (NewCrop) | not asked: which providers are enabled comes with the list. The account and its patient only a distributor's own database has |
 | `HL7Def.SftpPassword` | Edit HL7 Definition, the service that moves the files | own operation |

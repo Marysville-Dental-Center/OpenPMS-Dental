@@ -197,13 +197,13 @@ namespace OpenPmsDentalBusiness.Api.Email {
 
 		///<summary>A new attachment's file, which the API names and stores (EmailAttachStore).</summary>
 		public EmailAttachFileStored UploadAttach(string displayedFileName,byte[] arrayFile,Guid fileKey) {
-			return ImagesArea.ImagesCalls.SendFile<EmailAttachFileStored>(_funcSession(),ImagesArea.ImagesCalls.MakeFileCall(EmailAttachStore.UploadEmailAttach,"Attach",
+			return ImagesArea.ImagesCalls.SendFile<EmailAttachFileStored>(_funcSession(),ImagesArea.ImagesCalls.MakeFileCall(ApiOperations.UploadEmailAttach,"Attach",
 				new System.Text.Json.Nodes.JsonObject { ["DisplayedFileName"]=displayedFileName },arrayFile,fileKey,null)).Value!;
 		}
 
 		///<summary>An attachment's file, as it is stored.</summary>
 		public void GetAttachFile(long emailAttachNum,System.IO.Stream stream) {
-			_funcSession().SendForFile(new ApiCall(EmailAttachStore.GetEmailAttachFile) { PathValues=Path("EmailAttachNum",emailAttachNum),Timeout=TimeSpan.FromMinutes(10) },stream,long.MaxValue);
+			_funcSession().SendForFile(new ApiCall(ApiOperations.GetEmailAttachFile) { PathValues=Path("EmailAttachNum",emailAttachNum),Timeout=TimeSpan.FromMinutes(10) },stream,long.MaxValue);
 		}
 
 		public ApiResponse<EmailAttach> GetAttach(long emailAttachNum) {

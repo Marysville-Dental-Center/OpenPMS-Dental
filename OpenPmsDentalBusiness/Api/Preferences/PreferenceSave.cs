@@ -220,6 +220,9 @@ namespace OpenPmsDentalBusiness.Api.PreferencesArea {
 				action();
 			}
 			NoteSignalledByApi();//the window signals as it closes
+			if(collected.IsStoredValueReplaced) {
+				collected.ListActionsReplaced.ForEach(x => x());
+			}
 			return true;
 		}
 
@@ -231,6 +234,11 @@ namespace OpenPmsDentalBusiness.Api.PreferencesArea {
 				return;
 			}
 			_collected.ListActionsAfter.Add(action);
+		}
+
+		///<summary>While a save is collected: what is done after it when a setting that came without its value (IsValueOldKnown) took the place of another one. Else nothing.</summary>
+		public static void AfterStoredValueReplaced(Action action) {
+			_collected?.ListActionsReplaced.Add(action);
 		}
 		#endregion Saves
 
@@ -376,6 +384,7 @@ namespace OpenPmsDentalBusiness.Api.PreferencesArea {
 		///<summary>Saved: this computer has what was sent and what followed from it, then reads the preferences again.</summary>
 		private static void TakeSaved(Collected collected,PreferencesSaved preferencesSaved) {
 			Interlocked.Exchange(ref _isSignalledByApi,1);
+			collected.IsStoredValueReplaced=preferencesSaved.StoredValueReplaced==true;
 			Dictionary<string,string> dictValues=collected.ListItems.ToDictionary(x => x.PrefName,x => x.ValueNew,StringComparer.Ordinal);
 			foreach(PreferencesSavedChangedItem preferencesSavedChangedItem in preferencesSaved.Changed.Where(x => x.ValueString!=null)) {
 				dictValues[preferencesSavedChangedItem.PrefName]=preferencesSavedChangedItem.ValueString!;
@@ -450,6 +459,8 @@ namespace OpenPmsDentalBusiness.Api.PreferencesArea {
 			public List<Item> ListItems { get; }=new List<Item>();
 			public List<Item> ListSettings { get; }=new List<Item>();
 			public List<Action> ListActionsAfter { get; }=new List<Action>();
+			public List<Action> ListActionsReplaced { get; }=new List<Action>();
+			public bool IsStoredValueReplaced { get; set; }
 
 			public Collected(PrefsShown? prefsShown) {
 				PrefsShown_=prefsShown;

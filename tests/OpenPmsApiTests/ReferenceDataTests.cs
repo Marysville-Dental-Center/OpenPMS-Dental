@@ -495,10 +495,11 @@ namespace OpenPmsApi.Tests {
 			_server.SetupLists=fakeSetupListsApi;
 			ApiRows.FuncGetSessionOverride=() => _apiSession;
 			List<JsonObject> listBodies=new List<JsonObject>();
+			bool? isReplaced=null;
 			PreferenceSave.ActionReadAgainOverride=() => { };
 			PreferenceSave.FuncAnswerOverride=x => {
 				listBodies.Add(x);
-				return new PreferencesSaved { Changed=new List<PreferencesSavedChangedItem>() };
+				return new PreferencesSaved { Changed=new List<PreferencesSavedChangedItem>(),StoredValueReplaced=isReplaced };
 			};
 			try {
 				//An employee's payroll number: every row in the order of the list, in one question
@@ -511,8 +512,14 @@ namespace OpenPmsApi.Tests {
 				CollectionAssert.AreEqual(listEmployees.Select(x => "P"+x.EmployeeNum).ToList(),B.Employees.GetWhole().Select(x => x.PayrollID).ToList());
 				Assert.AreEqual(1,_server.GetRequests().Count);
 				//The practice's bank number, which is no credential
-				fakeSetupListsApi.Serve(PreferenceReads.ListPreferences,call => new JsonObject { ["Items"]=new JsonArray(new JsonObject { ["PrefNum"]=5,["PrefName"]=call.Query["PrefName"],["ValueString"]="000111" }) });
+				string? bankNumber=null;
+				fakeSetupListsApi.Serve(ApiRowTables.Get<B.Pref>().List!,call => new JsonObject { ["Items"]=new JsonArray(new JsonObject { ["PrefNum"]=5,["PrefName"]=call.Query["PrefName"],["ValueString"]=bankNumber,["Comments"]="" }) });
+				Assert.AreEqual("invalid_answer",Assert.ThrowsExactly<ApiException>(() => PreferenceReads.Get(B.PrefName.PracticeBankNumber)).Code,"Without the value it is no empty one.");
+				bankNumber="000111";
 				Assert.AreEqual("000111",PreferenceReads.Get(B.PrefName.PracticeBankNumber));
+				//A payer's connection and what it takes come with the list: Payer IDs, and the check of a claim to EDS
+				Assert.IsTrue(B.ElectIDs.GetDeepCopy().Count>0);
+				Assert.IsTrue(B.ElectIDs.GetDeepCopy().TrueForAll(x => Enum.IsDefined(x.CommBridge) && x.Attributes!=null));
 				ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Preferences;
 				Assert.IsFalse(PreferenceReads.Save(B.PrefName.PracticeBankNumber,"000111","000111"),"as it was shown");
 				Assert.IsFalse(PreferenceReads.Save(B.PrefName.PracticeBankNumber,"",null),"it could not be shown");
@@ -533,11 +540,21 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual("",B.ReportServerSettings.FromPrefCache().MySqlPassHash);
 				Assert.IsFalse(B.VendorDirect.DentalXChange.DxcPartnerIdentity.IsKnown());
 				//Of these only what was typed is sent, and without the value from before, which nobody was told: null would say that there was none
-				Assert.IsTrue(PreferenceSave.Run(null,new object(),() => {
-					typeof(PreferenceSave).GetMethod("CollectProgramSettings",BindingFlags.Static|BindingFlags.NonPublic)!.Invoke(null,new object[] {
-						new List<B.ForkSetting> { new B.ForkSetting { SettingKey=B.VendorDirect.DentalXChange.DxcPartnerIdentity.KEY_SERVICE_ID,SettingValue="SAMPLE-0002" } },"" });
-					return true;
-				},null));
+				//and the window says so when another one was there (a server that doesn't tell it yet: nothing is said)
+				int countTold=0;
+				foreach((bool? isReplacedNow,int countExpected) in new[] { ((bool?)null,0),(false,0),(true,1) }) {
+					isReplaced=isReplacedNow;
+					Fill(Read());
+					Assert.IsTrue(PreferenceSave.Run(null,new object(),() => {
+						PreferenceSave.AfterStoredValueReplaced(() => countTold++);
+						typeof(PreferenceSave).GetMethod("CollectProgramSettings",BindingFlags.Static|BindingFlags.NonPublic)!.Invoke(null,new object[] {
+							new List<B.ForkSetting> { new B.ForkSetting { SettingKey=B.VendorDirect.DentalXChange.DxcPartnerIdentity.KEY_SERVICE_ID,SettingValue="SAMPLE-0002" } },"" });
+						return true;
+					},null));
+					Assert.AreEqual(countExpected,countTold);
+				}
+				PreferenceSave.AfterStoredValueReplaced(() => countTold++);
+				Assert.AreEqual(1,countTold,"No save is collected.");
 				Assert.AreEqual("[{\"SettingKey\":\""+B.VendorDirect.DentalXChange.DxcPartnerIdentity.KEY_SERVICE_ID+"\",\"SettingValue\":\"SAMPLE-0002\"}]",listBodies.Last()["ProgramSettings"]!.ToJsonString());
 			}
 			finally {

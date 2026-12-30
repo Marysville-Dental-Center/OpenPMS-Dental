@@ -297,14 +297,14 @@ A list in memory from the API is without passwords, keys and some numbers ([READ
 |---|---|---|
 | Lists, Employees with Edit Employee; Setup Wizard, Employees | payroll number, wireless phone, own e-mail address | `listEmployees`, once at the opening and after each change (`Employees.GetWhole`), under the progress window. Without an answer the reason is shown, and what the window shows stays |
 | Setup Wizard, its list and Providers | tax number | `listProviders` (`Providers.GetWhole`), once for each, under the progress window. Without an answer the list takes their status from the list in memory. One that the user may not see is "(not shown)" and doesn't count as missing |
-| Practice; the Swiss payment slip | the practice's bank number | `listPreferences`, written by hand until its rows are in the generated client (`PreferenceReads`). When it doesn't answer, the box is blank, which keeps the number |
+| Practice; the Swiss payment slip | the practice's bank number | `listPreferences` (`PreferenceReads`). When it doesn't answer, the box is blank, which keeps the number |
 | Preferences, Main Window: Miscellaneous; Server Connections; Report Setup; Edit HL7 Definition; Edit Clearinghouse, DentalXChange; eRx Setup with its clinics | sync code, passwords, keys | not told at all: the box is empty and says "(not shown)" (`NotShownBox`). Blank keeps what is stored, the Delete key in the empty box (for the sync code the button Clear) takes it away, and a value leaves the window only when somebody typed it |
 | Preferences, Enterprise | whether the update password is set | the line, which nobody could change there, is not shown |
-| Payer IDs | which clearinghouse's list a payer is from | no operation tells it yet: every payer is shown, without the column and the choice |
 
 - **"(not shown)", not "(set)":** the API doesn't say whether there is one.
 - **The test of DoseSpot** takes the server's keys for those that are not shown, and asks for them when another environment is chosen. The test of NewCrop needs the password typed.
-- **The two values of DentalXChange:** `savePreferences` compares each setting with the value that was read. These two were not told, so `ValueOld` is left out for them (null says that there was none). Only what somebody typed is sent.
+- **The two values of DentalXChange:** `savePreferences` compares each setting with the value that was read. These two were not told, so `ValueOld` is left out for them (null says that there was none). Only what somebody typed is sent. When another value was stored (`StoredValueReplaced`), Edit Clearinghouse
+  says after the save that it was replaced.
 - **A report server or read-only server that is turned off,** or reached another way, loses its password with the save, as before.
 - A record that is only being added has the number 0, and is not asked for (the links of a new recall type).
 

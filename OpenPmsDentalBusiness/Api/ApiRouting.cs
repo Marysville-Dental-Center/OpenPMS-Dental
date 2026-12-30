@@ -217,7 +217,7 @@ namespace OpenPmsDentalBusiness.Api {
 			switch(apiArea) {
 				case ApiArea.ReferenceData:
 					//the settings of the program links come without their credentials: with the lists go the calls that need them (READS-L1)
-					arrayOperationIds=new[] { "getReferenceData","getRecordNames",ApiOperations.ShowProgramLinkCredentials.OperationId,ApiOperations.ListCreditCardsStoredAtXCharge.OperationId,
+					arrayOperationIds=new[] { "getReferenceData","getRecordNames","listPreferences",ApiOperations.ShowProgramLinkCredentials.OperationId,ApiOperations.ListCreditCardsStoredAtXCharge.OperationId,
 						ApiOperations.ShowCreditCardXChargeToken.OperationId }.Concat(Ledger.QuickBooksOnlineCalls.Operations.Concat(Clinical.PdmpCalls.Operations).Concat(ProgramLinks.PostcardCalls.Operations).Select(x => x.OperationId)).ToArray();
 					break;
 				case ApiArea.Appointments://READS-APPT: the schedule, Edit Appointment with the patient's commlogs, the lists beside the schedule, Lab Cases, and Schedule with Edit Day; from listAppointments on READS-SETUP. ReadAreaTests compares it with the code
@@ -229,7 +229,7 @@ namespace OpenPmsDentalBusiness.Api {
 						"getPatient","getAppointment","getCommlog" };
 					break;
 				case ApiArea.Email:
-					arrayOperationIds=new[] { "searchEmailMessages","getEmailMessage","listEmailAttaches","listEmailContacts" };
+					arrayOperationIds=new[] { "searchEmailMessages","getEmailMessage","listEmailAttaches","listEmailContacts","uploadEmailAttach","getEmailAttachFile" };//the last two: EmailAttachStore
 					break;
 				case ApiArea.Statements://READS-RECALLS, sections 4 and 5
 					arrayOperationIds=new[] { "listDunnings","getStatement","getBillingList","getStatementEdit","listStatementMailings","previewStatementEmail","getStatementCsv" };
