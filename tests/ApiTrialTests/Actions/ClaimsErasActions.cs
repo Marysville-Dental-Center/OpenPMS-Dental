@@ -72,6 +72,26 @@ namespace ApiTrialTests.Actions {
 				ClaimsPaymentsActions.SayBesides(x);
 				ClaimsPaymentsActions.SayShares(x,"After the ERA");
 			}) { Permission=EnumPermType.InsPayCreate,User=TrialUser.Administrator },
+			new TrialAction("An ERA is processed by one click for a claim that waits, with a snapshot at the payment and a schedule of allowed fees",x => ClaimsPaymentsActions.ArrangeBesides(x,ArrangeEra),x => {
+				Open(x,form => Press(form,"butAutoProcess_Click"),"");
+				ClaimsPaymentsActions.SayBesides(x);
+				SayRows(x);
+			}) { Permission=EnumPermType.InsPayCreate,User=TrialUser.Administrator },
+			new TrialAction("An ERA with a further payment is processed by one click for a claim that an ERA paid, with a snapshot at the payment and a schedule of allowed fees",x => ArrangeLaterEra(x,false,false),x => {
+				Open(x,form => Press(form,"butAutoProcess_Click"),"");
+				ClaimsPaymentsActions.SayBesides(x);
+				SayRows(x);
+			}) { Permission=EnumPermType.InsPayCreate,User=TrialUser.Administrator },
+			new TrialAction("An ERA that takes back and corrects what an ERA paid is processed by one click, with a snapshot at the payment and a schedule of allowed fees",x => ArrangeLaterEra(x,true,false),x => {
+				Open(x,form => Press(form,"butAutoProcess_Click"),"");
+				ClaimsPaymentsActions.SayBesides(x);
+				SayRows(x);
+			}) { Permission=EnumPermType.InsPayCreate,User=TrialUser.Administrator },
+			new TrialAction("An ERA with a further payment is processed by one click for a claim that an ERA paid, a total payment of it too, which was spread",x => ArrangeLaterEra(x,false,true),x => {
+				Open(x,form => Press(form,"butAutoProcess_Click"),"");
+				ClaimsPaymentsActions.SayBesides(x);
+				SayRows(x);
+			}) { Permission=EnumPermType.InsPayCreate,User=TrialUser.Administrator },
 			#endregion An ERA for a claim whose total payment was spread over its procedures
 			#region A split, and the total payment that the ERA then has for the procedure that left
 			new TrialAction("A procedure that an ERA denies is split off in Edit Claim, and then the payment is entered, as staff are told",x => ArrangeEra(x,100,0),x => {
@@ -325,6 +345,11 @@ namespace ApiTrialTests.Actions {
 			if(!isCorrection) {
 				return;
 			}
+			TakeBackFirst(trialContext);
+		}
+
+		///<summary>The ERA tells first that 60.00 and 400.00 are taken back (claim status 22), and only then what it pays, 575.00.</summary>
+		private static void TakeBackFirst(TrialContext trialContext) {
 			Patient patient=Patients.GetPat(trialContext.Keys["patient"]);
 			string dayDone=DateTime.Today.AddDays(-DAYS_AGO).ToString("yyyyMMdd",CultureInfo.InvariantCulture);
 			string[] arrayTakenBack=new[] { "CLP*"+IDENTIFIER+"*22*-1400*-460*0*12*EXAMPLECONTROL*11","NM1*QC*1*"+patient.LName.ToUpperInvariant()+"*"+patient.FName.ToUpperInvariant()+"****MI*1234",
@@ -332,6 +357,28 @@ namespace ApiTrialTests.Actions {
 			string start="~CLP*"+IDENTIFIER+"*1*";
 			ChangeMessage(trialContext,x => x.Replace(start,"~"+string.Join("~",arrayTakenBack)+start).Replace("BPR*I*575*","BPR*I*115*")
 				.Replace("~SE*"+CountSegments(x)+"*","~SE*"+(CountSegments(x)+arrayTakenBack.Length)+"*"));
+		}
+
+		///<summary>An ERA paid 60.00 and 400.00 (isSpread: and 240.00 as a total, which was spread), and another one is there now: it pays 20.00 and 30.00 more, or takes the two back and pays 75.00 and 500.00 in their place.</summary>
+		private static void ArrangeLaterEra(TrialContext trialContext,bool isCorrection,bool isSpread) {
+			ClaimsPaymentsActions.ArrangeBesides(trialContext,x => {
+				if(isSpread) {
+					ClaimsPaymentsActions.ArrangeSpread(x,60,400,240);
+					return;
+				}
+				ArrangeSent(x);
+				SetPaid(x.Keys["claim"],60,400);
+			});
+			AddEra(trialContext,60,400);
+			Attach(trialContext);
+			DataCore.NonQ("UPDATE claimproc SET Etrans835AttachNum=(SELECT MAX(Etrans835AttachNum) FROM etrans835attach WHERE ClaimNum="+POut.Long(trialContext.Keys["claim"])+") WHERE IsTransfer=0 AND ClaimNum="+POut.Long(trialContext.Keys["claim"]));
+			DataCore.NonQ("UPDATE etrans SET DateTimeTrans=CURDATE()-INTERVAL 2 DAY WHERE EtransNum="+POut.Long(trialContext.Keys["era"]));
+			trialContext.Keys["earlier_era"]=trialContext.Keys["era"];
+			AddEra(trialContext,isCorrection ? 75 : 20,isCorrection ? 500 : 30);
+			ChangeMessage(trialContext,x => x.Replace("*EXAMPLECHECK*","*EXAMPLECHECK2*"));
+			if(isCorrection) {
+				TakeBackFirst(trialContext);
+			}
 		}
 
 		private static void ArrangeEraPaid(TrialContext trialContext) {
@@ -475,6 +522,10 @@ namespace ApiTrialTests.Actions {
 		///<summary>What the lists of ERAs say of both, and the claim's rows.</summary>
 		private static void SayEras(TrialContext trialContext) {
 			trialContext.Say("Statuses",GetEra(trialContext).GetStatus()+", "+GetEra(trialContext,SECOND_ERA).GetStatus());
+			SayRows(trialContext);
+		}
+
+		private static void SayRows(TrialContext trialContext) {
 			foreach(ClaimProc claimProc in ClaimProcs.RefreshForClaim(trialContext.Keys["claim"]).OrderBy(x => x.CodeSent,StringComparer.Ordinal).ThenBy(x => x.ClaimProcNum)) {//supplemental rows are made in no fixed order
 				trialContext.Say("Row",claimProc.CodeSent+" "+claimProc.Status+", paid "+Text(claimProc.InsPayAmt)+", write-off "+Text(claimProc.WriteOff)+", deductible "+Text(claimProc.DedApplied));
 			}
