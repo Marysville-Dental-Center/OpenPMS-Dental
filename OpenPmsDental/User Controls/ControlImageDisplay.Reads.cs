@@ -567,6 +567,41 @@ namespace OpenPmsDental {
 			return isThere;
 		}
 
+		private InsSub? _insSubOfText;
+		private (long patNum,long mountNum) _askedInsSubOfText;
+
+		///<summary>The patient's first subscription, whose number a text of the mount names. Painting waits for no answer: the mount is drawn again when it is there.</summary>
+		private InsSub? GetInsSubForText() {
+			long patNum=PatientCur!.PatNum;
+			if(!IsReadThroughApi) {
+				PatPlan? patPlan=PatPlans.GetPatPlan(patNum,1);
+				return patPlan==null ? null : InsSubs.GetOne(patPlan.InsSubNum);
+			}
+			(long,long) asked=(patNum,_mountShowing?.MountNum??0);
+			if(_askedInsSubOfText!=asked) {
+				_askedInsSubOfText=asked;
+				_insSubOfText=null;
+				_=ReadInsSubForText(asked);
+			}
+			return _insSubOfText;
+		}
+
+		private async Task ReadInsSubForText((long patNum,long mountNum) asked) {
+			try {
+				InsSub? insSub=await Task.Run(() => {
+					PatPlan? patPlan=PatPlans.GetPatPlan(asked.patNum,1);
+					return patPlan==null ? null : InsSubs.GetOne(patPlan.InsSubNum);
+				});
+				if(!IsDisposed && _askedInsSubOfText==asked) {
+					_insSubOfText=insSub;
+					panelMain.Invalidate();
+				}
+			}
+			catch(ApiException ex) {//the text stays without the number
+				ApiLog.Write("Images: the subscriber's number of a mount's text was not read: "+ex.ToLogLine());
+			}
+		}
+
 		///<summary>A copy with the file's own name, for the clipboard. Null when there is none, which was said.</summary>
 		private string? GetCopyForClipboard(Document document) {
 			string? path=null;

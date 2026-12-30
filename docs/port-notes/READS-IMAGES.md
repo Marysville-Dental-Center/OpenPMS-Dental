@@ -480,6 +480,20 @@ claims. One answer serves them all: with the images read and saved through the A
 give a copy of the document's file on this computer, or a path at which there is none when the file is gone. So a place that opens, reads, prints or copies a file needs no change. Changed were those that took a blank folder
 for "no pictures" (Family, Attach Images, Attachments for the Claim) and the merged letter, which Word opens as a copy that can't be saved over.
 
+**What a capture needs besides, as built.**
+
+| The program read | Through the API |
+|---|---|
+| The device's `Setup` lines in the security log: which settings were saved on which computer, and the last test capture | `getImagingDeviceSettings` with `Checks`. `CaptureChecksRouted` makes the lines of it that say the same, so the program compares as before. A save and a test capture go to `saveCaptureChecks`, which writes the line too; both switch together |
+| The device's shared settings | the same operation; its rows give the signature that the save compares |
+| Which images kept on this computer are filed already: the patient's documents and their lines in the security log | `findCaptures`, up to 500 at once. Without an answer nothing is offered |
+| An analysis by its image | `getDocumentView` (`PearlRequests.GetOneByDocNum`) |
+| The practice's own presets of the filters | `listImageAdjustPresets` |
+| Attachments for the Claim: the patient's pictures, their teeth, small pictures and previews | the list of Attach Images (`getImagesToChoose` for a claim). It needs the right to see claims, which a provider in the Chart may lack: a word of its own in `For` is asked for |
+
+Two images copied within the program are told apart by the API's address in place of the database's name. The number of a subscription in a mount's text is asked for once for each mount, not with each drawing.
+Search for the tasks of an image still reads the database (`FALLBACK until listTaskAttachments`).
+
 ## 16. The measure
 
 What [api-reads.md, 15.4](../specs/api-reads.md#154-the-measure) asks for, as [for the day of the schedule](READS-S2.md#g-the-measure) and with the same limits: the stand-in answers at once, and drawing is not in the times.

@@ -32,7 +32,7 @@ namespace OpenPmsDentalBusiness {
 		#endregion
 
 		///<summary></summary>
-		public static Document[] GetAllWithPat(long patNum) {//FALLBACK until listDocuments: in the specification, and not in this client
+		public static Document[] GetAllWithPat(long patNum) {//FALLBACK until listDocuments: in the specification, and not in this client. Without the database left: FormEhrLabImageEdit
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Document[]>(MethodBase.GetCurrentMethod(),patNum);
 			}

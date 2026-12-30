@@ -49,14 +49,14 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>On a background thread.</summary>
-		private static Bitmap Reads_MakeThumbnail(ClaimAttachPictureRow claimAttachPictureRow,long claimNum,int sizePicture,Color colorBack) {
+		internal static Bitmap Reads_MakeThumbnail(ClaimAttachPictureRow claimAttachPictureRow,long claimNum,int sizePicture,Color colorBack) {
 			using IDisposable access=ClaimAttachPictureReads.UseAccess(claimAttachPictureRow.Document.PatNum,claimNum);
 			using Bitmap bitmap=claimAttachPictureRow.GetSmallPicture();
 			return FitInSquare(bitmap,sizePicture,colorBack);
 		}
 
 		///<summary>As the claim would get it. On a background thread. Null when it cannot be read or is no picture.</summary>
-		private static Bitmap? Reads_MakePreview(long patNum,long claimNum,long docNum) {
+		internal static Bitmap? Reads_MakePreview(long patNum,long claimNum,long docNum) {
 			try {
 				ClaimAttachPictureFile claimAttachPictureFile=ClaimAttachPictureReads.Read(patNum,claimNum,docNum);
 				if(claimAttachPictureFile.FileBytes==null || !ImageHelper.HasImageExtension("file"+claimAttachPictureFile.Extension)) {

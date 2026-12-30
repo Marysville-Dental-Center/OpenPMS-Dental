@@ -276,7 +276,10 @@ namespace OpenPmsDental {
 			if(inputBox.IsDialogCancel || string.IsNullOrWhiteSpace(inputBox.StringResult)){
 				return;
 			}
-			List<ImageAdjustPreset> listPresets=ImageAdjustPresets.GetAll();
+			List<ImageAdjustPreset> listPresets=null;
+			if(!SetupListsL.TrySave(() => listPresets=ImageAdjustPresets.GetAll())){
+				return;
+			}
 			ImageAdjustPreset imageAdjustPreset=new ImageAdjustPreset();
 			imageAdjustPreset.Description=inputBox.StringResult.Trim();
 			imageAdjustPreset.ItemOrder=listPresets.Count==0 ? 0 : listPresets.Max(x => x.ItemOrder)+1;

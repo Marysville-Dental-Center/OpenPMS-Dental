@@ -2,6 +2,7 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 
 namespace OpenPmsDentalBusiness {
@@ -13,6 +14,9 @@ namespace OpenPmsDentalBusiness {
 		public static List<ImageAdjustPreset> GetAll() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ImageAdjustPreset>>(MethodBase.GetCurrentMethod());
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-IMAGES
+				return Api.Rows.ApiRows.List<ImageAdjustPreset>().OrderBy(x => x.ItemOrder).ThenBy(x => x.ImageAdjustPresetNum).ToList();
 			}
 			return Crud.ImageAdjustPresetCrud.SelectMany("SELECT * FROM imageadjustpreset ORDER BY ItemOrder,ImageAdjustPresetNum");
 		}

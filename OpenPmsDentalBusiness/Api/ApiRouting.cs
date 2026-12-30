@@ -259,7 +259,7 @@ namespace OpenPmsDentalBusiness.Api {
 					arrayOperationIds=new[] { "getProcedureEditData","getProcedureGroupNote","listProcNotes","listClaimProcs","listPaySplits","listProcedures","listProcedureGroupNotes","listAppointments","listOrthoCases" };
 					break;
 				case ApiArea.SetupLists://READS-SETUP; listEquipments RD-7
-					arrayOperationIds=new[] { "getProcButtonWhole","listEquipments","listContacts","listCounties","listPharmClinics","listProcButtonQuicks","listQuestionDefs","listScheduledProcesses","getServerInfo",
+					arrayOperationIds=new[] { "getProcButtonWhole","listEquipments","listImageAdjustPresets","listContacts","listCounties","listPharmClinics","listProcButtonQuicks","listQuestionDefs","listScheduledProcesses","getServerInfo",
 						"listStudentRequirements","getRxDef","listRxDefs","getDefLink","listDefLinks","getHL7Msg","listHL7Msgs","getDashboardGroup",
 						//Database Maintenance (MaintenanceChecks)
 						"listMaintenanceChecks","listMaintenanceRuns","cleanInvalidCharacters","cleanNotesWhiteSpace","clearOldTransactionTexts","listConversionIncomeTransfers",
@@ -273,7 +273,7 @@ namespace OpenPmsDentalBusiness.Api {
 					break;
 				case ApiArea.Images://READS-IMAGES; the screenings READS-SCHOOL
 					arrayOperationIds=new[] { "getImagesModule","getDocumentView","getMountView","getImagesToChoose","getDocumentFile","getDocumentThumbnail","getMountThumbnail",
-						"getRecordsForSheet","getLetterToothChart","saveDocumentThumbnail","saveMountThumbnail","listDocumentPairs","listSheets","getScreenGroup","listScreenGroups","getScreen","listScreens","listScreenPats","getScreenGroupEdit","getLetterMergeData","getChartLetter","listChartLetters","getPatientForms","getSheetWhole","getEFormWhole","fillSheet","fillEForm","listFrontdeskKiosks","getFrontdeskKiosk","getPatientKioskForms" };
+						"getImagingDeviceSettings","getRecordsForSheet","getLetterToothChart","saveDocumentThumbnail","saveMountThumbnail","listDocumentPairs","listSheets","getScreenGroup","listScreenGroups","getScreen","listScreens","listScreenPats","getScreenGroupEdit","getLetterMergeData","getChartLetter","listChartLetters","getPatientForms","getSheetWhole","getEFormWhole","fillSheet","fillEForm","listFrontdeskKiosks","getFrontdeskKiosk","getPatientKioskForms" };
 					break;
 				case ApiArea.Accounting://RD-7
 					arrayOperationIds=new[] { "listAccountChoices","getAccountRegister","getNextCheckNumber","getTransactionEdit","getTransactionInvoice","listReconcilesShown","getReconcileEdit" };

@@ -35,8 +35,14 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetObject<PearlRequest>(MethodBase.GetCurrentMethod(),docNum);
 			}
-			string command="SELECT * FROM pearlrequest WHERE DocNum="+POut.Long(docNum)+" ORDER BY DateTSent DESC";
-			PearlRequest pearlRequest=Crud.PearlRequestCrud.SelectOne(command);
+			PearlRequest pearlRequest;
+			if(ImageFiles.IsOn) {//READS-IMAGES
+				pearlRequest=docNum<=0 ? null : ImageViewReads.Get(docNum,0,0)?.GetAnalysis(docNum);
+			}
+			else {
+				string command="SELECT * FROM pearlrequest WHERE DocNum="+POut.Long(docNum)+" ORDER BY DateTSent DESC";
+				pearlRequest=Crud.PearlRequestCrud.SelectOne(command);
+			}
 			if(pearlRequest!=null && pearlRequest.RequestStatus.In(EnumPearlStatus.Polling,EnumPearlStatus.Uploading) && ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES
 				try {
 					pearlRequest.RequestStatus=AnalysisSaves.GetStatus(pearlRequest);//timed out, when nobody waits for it any more
@@ -48,10 +54,13 @@ namespace OpenPmsDentalBusiness{
 			return pearlRequest;
 		}
 
-		///<summary>Gets the most recently sent PearlRequest from the db that matches the given RequestId.</summary>
+		///<summary>Gets the most recently sent PearlRequest from the db that matches the given RequestId. Through the OpenPMS API null: it is asked for by its image (GetOneByDocNum).</summary>
 		public static PearlRequest GetOneByRequestId(string requestId){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetObject<PearlRequest>(MethodBase.GetCurrentMethod(),requestId);
+			}
+			if(ImageFiles.IsOn) {//READS-IMAGES
+				return null;
 			}
 			string command="SELECT * FROM pearlrequest WHERE RequestId=\'"+POut.String(requestId)+"\' ORDER BY DateTSent DESC";
 			return Crud.PearlRequestCrud.SelectOne(command);

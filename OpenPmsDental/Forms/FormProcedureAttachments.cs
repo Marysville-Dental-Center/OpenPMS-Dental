@@ -198,10 +198,12 @@ namespace OpenPmsDental {
 				}
 				listPickerGroups.Add(group);
 			}
+			thumbnailPicker.TextEmpty=_data.ErrorPictures!="" ? Lan.g(this,"The images cannot be shown now.")+"\r\n"+_data.ErrorPictures
+				: Lan.g(this,"This patient has no pictures in the folders chosen for claims (Setup, Definitions, Image Categories).");
 			_isFilling=true;
 			thumbnailPicker.SetGroups(listPickerGroups);
 			_isFilling=false;
-			if(_data.PatFolder!="" || OpenPmsDentalBusiness.Api.ImagesArea.ImageFiles.IsOn) {
+			if(_data.PatFolder!="" || _data.DictPictureRows!=null) {
 				_=LoadThumbnailsAsync(thumbnailPicker.ListTiles.ToList(),thumbnailPicker.SizePicture);//its own catch
 			}
 		}
@@ -222,14 +224,15 @@ namespace OpenPmsDental {
 			try {
 				CancellationToken cancellationToken=_cancellationTokenSource.Token;
 				string patFolder=_data.PatFolder;
+				Dictionary<long,OpenPmsDentalBusiness.Api.ClaimsArea.ClaimAttachPictureRow>? dictPictureRows=_data.DictPictureRows;
 				Color colorBack=UiTheme.SurfaceSubtle;
 				foreach(ThumbnailPicker.Tile tile in listTiles) {
 					if(cancellationToken.IsCancellationRequested) {
 						return;
 					}
 					Document document=(Document)tile.Tag!;
-					Bitmap? bitmapFitted=await System.Threading.Tasks.Task.Run(() => FormImageSelectClaimAttach.MakeThumbnail(document,patFolder,sizePicture,colorBack),
-						cancellationToken);
+					Bitmap? bitmapFitted=await System.Threading.Tasks.Task.Run(() => dictPictureRows==null ? FormImageSelectClaimAttach.MakeThumbnail(document,patFolder,sizePicture,colorBack)
+						: FormImageSelectClaimAttach.Reads_MakeThumbnail(dictPictureRows[document.DocNum],0,sizePicture,colorBack),cancellationToken);
 					if(cancellationToken.IsCancellationRequested || IsDisposed) {
 						bitmapFitted?.Dispose();
 						return;
@@ -443,13 +446,15 @@ namespace OpenPmsDental {
 		private async System.Threading.Tasks.Task ShowPreviewAsync(Document document,string caption) {
 			int countPreview=++_countPreviews;
 			string patFolder=_data.PatFolder;
-			if(patFolder=="" && !OpenPmsDentalBusiness.Api.ImagesArea.ImageFiles.IsOn) {
+			bool isReadThroughApi=_data.DictPictureRows!=null;
+			if(patFolder=="" && !isReadThroughApi) {
 				SetPreview(null,caption);
 				return;
 			}
 			try {
 				CancellationToken cancellationToken=_cancellationTokenSource.Token;
-				Bitmap? bitmap=await System.Threading.Tasks.Task.Run(() => FormImageSelectClaimAttach.MakePreview(document,patFolder),cancellationToken);
+				Bitmap? bitmap=await System.Threading.Tasks.Task.Run(() => isReadThroughApi ? FormImageSelectClaimAttach.Reads_MakePreview(document.PatNum,0,document.DocNum)
+					: FormImageSelectClaimAttach.MakePreview(document,patFolder),cancellationToken);
 				if(countPreview!=_countPreviews || IsDisposed || cancellationToken.IsCancellationRequested) {
 					bitmap?.Dispose();
 					return;

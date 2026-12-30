@@ -11,6 +11,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.ImagesArea;
 using OpenPmsDentalBusiness.Api.PatientsArea;
+using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.SetupLists;
 using Carrier=OpenPmsDentalBusiness.Carrier;
 using InsPlan=OpenPmsDentalBusiness.InsPlan;
@@ -40,6 +41,12 @@ namespace ApiTrialTests.Reads {
 			yield return new ReadTrial("A new sheet, filled") { Covers=new[] { "SheetFiller.FillFields" },Operations=new[] { ApiOperations.FillSheet },Rights=_arrayRights,Cases=MakeFilled };
 			yield return new ReadTrial("A new eForm, filled") { Covers=new[] { "EFormFiller.TranslateAndFill" },Operations=new[] { ApiOperations.FillEForm },Rights=_arrayRights,Cases=MakeFilledEForms };
 			yield return new ReadTrial("The import of a form, what the patient's records say") { Operations=new[] { ApiOperations.GetPatientFormImport },Rights=_arrayRights,Cases=MakeImports };
+			yield return new ReadTrial("Exam Sheets, the list") { Operations=new[] { ApiRowTables.Get<Sheet>().List! },Rights=new[] { EnumPermType.FamilyModule,EnumPermType.ChartModule },
+				Cases=x => x.GetNums("SELECT PatNum FROM sheet WHERE SheetType="+(int)SheetTypeEnum.ExamSheet+" AND PatNum>0 GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT 5").Append(NONE).Select(patNum => new ReadCase("PatNum "+patNum,
+					() => ImagesReads.MakeRows("Sheets",Sheets.GetExamSheetsTable(patNum,DateTime.MinValue,DateTime.MaxValue).OrderBy(y => y.DateTimeSheet).ThenBy(y => y.SheetNum)),
+					() => ImagesReads.MakeRows("Sheets",FormReads.GetExamSheets(patNum))) { Rules=new ReadRules { Keys={ [ReadResult.NAME]="SheetNum" } } }) };
+			yield return new ReadTrial("Images, the practice's own presets of the filters") { Covers=new[] { "ImageAdjustPresets.GetAll" },Operations=new[] { ApiRowTables.Get<ImageAdjustPreset>().List! },
+				Rights=Array.Empty<EnumPermType>(),Cases=_ => new[] { new ReadCase("all",() => ImagesReads.MakeRows("Presets",ImageAdjustPresets.GetAll())) } };
 			yield return new ReadTrial("A whole eForm") { Covers=new[] { "EForms.GetEForm" },Operations=new[] { ApiOperations.GetEFormWhole },Rights=_arrayRights,
 				Cases=x => x.GetNums("SELECT EFormNum FROM eformfield GROUP BY EFormNum ORDER BY COUNT(*) DESC,EFormNum LIMIT 5").Concat(x.GetNums("SELECT EFormNum FROM eform ORDER BY EFormNum DESC LIMIT 5")).Append(NONE).Distinct()
 					.Select(eFormNum => new ReadCase("EFormNum "+eFormNum,() => ShowEForm(EForms.GetEForm(eFormNum))) { Rules=new ReadRules { Keys={ [TABLE+"Fields"]="EFormFieldNum" } } }) };

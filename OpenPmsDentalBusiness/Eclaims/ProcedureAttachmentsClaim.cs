@@ -14,6 +14,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ClaimsArea;
 using OpenPmsDentalBusiness.Api.Clearinghouse;
 using CodeBase;
 
@@ -133,7 +134,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 			//What was read is carried all the same: the message says to add what is missing.
 			procedureAttachmentsCopy.Message=ApplyToClaim(claim,listProcNums,x => dictRead.TryGetValue(x,out ProcedureAttachments? value) ? value : null,
-				MakeClaimFile);
+				x => MakeClaimFile(x,claim.ClaimNum));
 			return procedureAttachmentsCopy;
 		}
 
@@ -214,16 +215,28 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///as an 8-bit JPEG copy (ClaimAttachDicom), written under a new name into the attachments folder, local or in cloud storage. Null, logged with
 		///the document's number, when it cannot be read or written, or the images are kept in the database.</summary>
 		public static ProcedureAttachmentsClaimFile? MakeClaimFile(Document document) {
-			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
+			return MakeClaimFile(document,0);
+		}
+
+		///<summary>claimNum: the claim it is for, 0 while that is not known.</summary>
+		public static ProcedureAttachmentsClaimFile? MakeClaimFile(Document document,long claimNum) {
+			bool isReadThroughApi=ClaimAttachPictureReads.IsOn;
+			if(!isReadThroughApi && PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
 				ApiLog.Write("CH-AUTO-3: image "+document.DocNum+" was not carried: the images are kept in the database.");
 				return null;
 			}
 			try {
-				string patFolder=ImageStore.GetPatientFolder(Patients.GetPat(document.PatNum),ImageStore.GetPreferredAtoZpath());
+				string patFolder=isReadThroughApi ? "" : ImageStore.GetPatientFolder(Patients.GetPat(document.PatNum),ImageStore.GetPreferredAtoZpath());
 				byte[]? arrayBytes;
 				string displayedFileName=document.FileName;
 				string extension;
-				if(ClaimAttachDicom.IsDicomFileName(document.FileName)) {
+				if(isReadThroughApi) {//READS-IMAGES: as Attach Images gets it
+					ClaimAttachPictureFile claimAttachPictureFile=ClaimAttachPictureReads.Read(document.PatNum,claimNum,document.DocNum);
+					arrayBytes=claimAttachPictureFile.FileBytes;
+					extension=claimAttachPictureFile.Extension;
+					displayedFileName=claimAttachPictureFile.DisplayedFileName;
+				}
+				else if(ClaimAttachDicom.IsDicomFileName(document.FileName)) {
 					ClaimAttachDicomFile? claimAttachDicomFile=ClaimAttachDicom.BuildClaimAttachFile(document,patFolder,DocumentAdjusts.GetSettings(document));
 					arrayBytes=claimAttachDicomFile?.FileBytes;
 					displayedFileName=claimAttachDicomFile?.DisplayedFileName??document.FileName;
@@ -258,7 +271,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					ImageType=ClaimAttachKinds.GetKindOfDocument(document.ImgType,document.FileName),
 				};
 			}
-			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException || ex is ODException || ex is ApplicationException
+			catch(Exception ex) when(ex is ApiException || ex is IOException || ex is UnauthorizedAccessException || ex is ODException || ex is ApplicationException
 				|| ex is ArgumentException || ex is OutOfMemoryException || ex is System.Runtime.InteropServices.ExternalException)
 			{
 				ApiLog.Write("CH-AUTO-3: image "+document.DocNum+" was not carried: "+ex.GetType().Name);

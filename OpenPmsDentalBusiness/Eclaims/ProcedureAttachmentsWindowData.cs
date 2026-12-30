@@ -10,6 +10,7 @@ using System.IO;
 using System.Linq;
 using CodeBase;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ClaimsArea;
 using OpenPmsDentalBusiness.Api.Clearinghouse;
 
 namespace OpenPmsDentalBusiness.Eclaims {
@@ -26,6 +27,10 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public List<long> ListFolderNumsChosen=new List<long>();
 		///<summary>The patient's images folder, "" when the pictures are kept in the database or it was not found (no thumbnails then).</summary>
 		public string PatFolder="";
+		///<summary>READS-IMAGES: the pictures by DocNum, when the images are read through the OpenPMS API; null from the database.</summary>
+		public Dictionary<long,ClaimAttachPictureRow>? DictPictureRows;
+		///<summary>Why there are no pictures now; "" when they were read.</summary>
+		public string ErrorPictures="";
 		///<summary>Why nothing is shown ("" when the window can open): the API not set up, not answering or not serving the feature.</summary>
 		public string Error="";
 
@@ -148,6 +153,20 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///<summary>PROC-ATTACH-UX: Refresh (off the UI thread): the patient's pictures, mount positions, folders and images folder read again (a picture
 		///taken since in Imaging is shown); the choices are left as they are (ProcedureAttachmentsRows.Refresh).</summary>
 		public void ReadPicturesAgain() {
+			if(ClaimAttachPictureReads.IsOn) {//READS-IMAGES: each has its teeth in the list, so no mount is asked for. FALLBACK until getImagesToChoose.For Procedure: it needs the right to see claims, which a provider may lack
+				ListDefsFolders=Defs.GetDefsForCategory(DefCat.ImageCats);
+				ListFolderNumsChosen=ClaimAttachImageCats.GetDefNums();
+				try {
+					DictPictureRows=ClaimAttachPictureReads.GetRows(PatNum,0).ToDictionary(x => x.Document.DocNum);
+					ListDocuments=DictPictureRows.Values.Select(x => x.Document).ToList();
+					ErrorPictures="";
+				}
+				catch(ApiException ex) {//those of before stay
+					ApiLog.Write("CH-AUTO-3: the pictures of patient "+PatNum+" could not be read: "+ex.ToLogLine());
+					ErrorPictures=ex.Message;
+				}
+				return;
+			}
 			ListDocuments=Documents.GetAllWithPat(PatNum).ToList();
 			DictMountItems=new Dictionary<long,MountItem>();
 			if(ListDocuments.Any(x => x.MountItemNum>0)) {

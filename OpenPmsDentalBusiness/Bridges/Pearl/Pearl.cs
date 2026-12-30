@@ -232,7 +232,7 @@ Examples:
 				if(string.IsNullOrWhiteSpace(requestId)) {
 					throw new Exception("An image failed to upload.");
 				}
-				pearlRequest=PearlRequests.GetOneByRequestId(requestId);
+				pearlRequest=OpenPmsDentalBusiness.Api.ImagesArea.ImageFiles.IsOn ? PearlRequests.GetOneByDocNum(Document_.DocNum) : PearlRequests.GetOneByRequestId(requestId);
 			}
 			finally {
 				_pearlRequest=pearlRequest;

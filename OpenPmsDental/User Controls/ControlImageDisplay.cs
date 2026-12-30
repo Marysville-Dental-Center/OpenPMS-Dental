@@ -2520,17 +2520,21 @@ Here is the desired behavior:
 			CopyToClipboard(includeDrawings:false);
 		}
 
+		///<summary>Whose images these are: the database's name, or the address of the Middle Tier or of the OpenPMS API.</summary>
+		private static string GetPracticeForClipboard() {
+			if(IsReadThroughApi) {
+				return OpenPmsDentalBusiness.Api.ApiConnection.GetAddressText();
+			}
+			return RemotingClient.MiddleTierRole==MiddleTierRole.ClientDirect ? DataConnectionBase.DataConnection.GetDatabaseName() : RemotingClient.ServerURI;
+		}
+
 		///<summary>Up to three objects will end up on clipboard: 1:NodeTypeAndKey with the database name (NodeTypeAndKeyClipboard), 2:Bitmap(if it's an image type), 3:FileDrop. For images, the filedrop will point to a temp copy of the saved bitmap.  For non-images, filedrop will point to the original file. With includeDrawings false, the bitmap and the file have no drawings. Pasting inside this program uses NodeTypeAndKey, which says whether the drawings were left out.</summary>
 		private void CopyToClipboard(bool includeDrawings){
 			//not enabled when pdf selected
 			NodeTypeAndKey nodeTypeAndKey=null;
 			Bitmap bitmapCopy=null;
 			string fileName="";
-			string dbNameOrUri="";//Used to prevent issues with copying images across different databases.
-			dbNameOrUri=DataConnectionBase.DataConnection.GetDatabaseName();
-			if(RemotingClient.MiddleTierRole!=MiddleTierRole.ClientDirect) {//using Middle Tier
-				dbNameOrUri=RemotingClient.ServerURI;
-			}
+			string dbNameOrUri=GetPracticeForClipboard();//Used to prevent issues with copying images across different databases.
 			Cursor=Cursors.WaitCursor;
 			Document documentCopied=IsMountItemSelected() ? GetDocumentShowing(_idxSelectedInMount) : IsMountShowing() ? null : GetDocumentShowing(0);
 			if(documentCopied!=null && !PathInside.IsFileName(documentCopied.FileName)) {//the file on the clipboard is named after it
@@ -3060,6 +3064,7 @@ Here is the desired behavior:
 			if(!IsDocumentShowing()) {
 				return;
 			}
+			//FALLBACK until listTaskAttachments: in the specification with DocNum, and not in this client
 			List<long> listTaskNums=TaskAttachments.GeyManyByDocNum(GetDocumentShowing(0).DocNum).Select(x => x.TaskNum).ToList();
 			if(listTaskNums.IsNullOrEmpty()) {
 				//No TaskNums found for the selected document. Pass null to FormTaskSearch to display no tasks.
@@ -3096,10 +3101,7 @@ Here is the desired behavior:
 				ex.DoNothing();
 				nodeTypeAndKey=null;
 			}
-			string dbNameOrUri=DataConnectionBase.DataConnection.GetDatabaseName();
-			if(RemotingClient.MiddleTierRole!=MiddleTierRole.ClientDirect) {//using Middle Tier
-				dbNameOrUri=RemotingClient.ServerURI;
-			}
+			string dbNameOrUri=GetPracticeForClipboard();
 			if(dbNameOrUri==dbNameOrUriCopied && nodeTypeAndKey!=null){
 				ToolBarPasteTypeAndKey(nodeTypeAndKey);
 				ThumbnailRefresh();
@@ -5708,12 +5710,7 @@ Here is the desired behavior:
 				str=Patients.ReplacePatient(str,PatientCur,isLast:false);//This method makes a db call, but only when the tag that requires it is present.
 				str=Mounts.ReplaceMount(str,_mountShowing,isLast:false);
 				if(str.Contains("[SubscriberID]")) {//Only make db calls if the tag is used.
-					PatPlan patPlan=PatPlans.GetPatPlan(PatientCur.PatNum,1);
-					InsSub insSub=null;
-					if(patPlan!=null){
-						insSub=InsSubs.GetOne(patPlan.InsSubNum);
-					}
-					str=InsSubs.ReplaceInsSub(str,insSub,isLast:false);
+					str=InsSubs.ReplaceInsSub(str,GetInsSubForText(),isLast:false);
 				}
 				Clinic clinic=Clinics.GetClinic(PatientCur.ClinicNum);
 				str=Clinics.ReplaceOffice(str,clinic);//finishes the text
