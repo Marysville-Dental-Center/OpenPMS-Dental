@@ -125,7 +125,9 @@ Switched off, with [LedgerListsTests.Payment](../../tests/OpenPmsApiTests/Ledger
 - **Saved cards** come without tokens. The token comes with the start of the transaction (P10).
 - **Different from the database:** a stored split whose amount was changed on the screen counts with the new amount at once; the adjustments that are on nothing are set against the charges before the splits of the screen; a procedure that is neither planned nor completed shows its fee only.
 - **An online payment that is voided or given back** goes by what the window's answer has of it: company, number, amount, clinic. A voided one of Card Transactions goes by the list's row.
-- **Still read from the database:** the rows of PaySimple's cards; whether a payment must be allocated, and what was given back of it; the check before a card is charged.
+- **Before a card is charged** the start of its transaction refuses what the window looked up: a locked accounting transaction, or one that can't be changed.
+- **A payment without splits,** and money paid ahead that is given back, go by the plain readers of payments, splits, patients and claim procedures ([PLAIN-READS](PLAIN-READS.md)).
+- **Still read from the database:** the rows of PaySimple's cards.
 - **Who of `Patients` is in the super family** is in the answer (`IsInSuperFamily`).
 - **The order of charges of one day** decides which one the automatic split pays first, and it is the same as before (compared with the service for new payments). Splits of one day, which only a transfer lists, can come in another order: the program's own sorting leaves them in any, and no split is made by it.
 

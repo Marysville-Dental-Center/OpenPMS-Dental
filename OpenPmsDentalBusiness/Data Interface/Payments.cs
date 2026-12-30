@@ -828,6 +828,9 @@ namespace OpenPmsDentalBusiness{
 		#region Misc Methods
 		///<summary>Called just before Allocate in FormPayment.butOK click.  If true, then it will prompt the user before allocating.</summary>
 		public static bool AllocationRequired(double payAmt,long patNum) {
+			if(Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS
+				return payAmt>Api.Ledger.LedgerRows.GetEstBalances(patNum,isFamily:false,isInsuranceSubtracted:!PrefC.GetBool(PrefName.BalancesDontSubtractIns)).Sum(x => x.EstBalance);
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),payAmt,patNum);
 			}
@@ -856,6 +859,9 @@ namespace OpenPmsDentalBusiness{
 
 		/// <summary>Only Called only from FormPayment.butOK click.  Only called if the user did not enter any splits.  Usually just adds one split for the current patient.  But if that would take the balance negative, then it loops through all other family members and creates splits for them.  It might still take the current patient negative once all other family members are zeroed out.</summary>
 		public static List<PaySplit> Allocate(Payment pay){//double amtTot,int patNum,Payment payNum){
+			if(Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS
+				return Allocate(pay,Api.Ledger.LedgerRows.GetEstBalances(pay.PatNum,isFamily:true,isInsuranceSubtracted:!PrefC.GetBool(PrefName.BalancesDontSubtractIns)));
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PaySplit>>(MethodBase.GetCurrentMethod(),pay);
 			}
@@ -903,6 +909,14 @@ namespace OpenPmsDentalBusiness{
 				}
 				pat.PriProv   = PIn.Long   (table.Rows[i][2].ToString());
 				pats.Add(pat.Copy());
+			}
+			return Allocate(pay,pats);
+		}
+
+		///<summary>pats: the payment's patient first, with what each owes.</summary>
+		private static List<PaySplit> Allocate(Payment pay,List<Patient> pats) {
+			if(pats.Count==0) {
+				return new List<PaySplit>();
 			}
 			//first calculate all the amounts
 			double amtRemain=pay.PayAmt;//start off with the full amount

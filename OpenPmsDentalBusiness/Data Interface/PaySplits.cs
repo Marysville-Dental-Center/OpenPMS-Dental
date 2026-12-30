@@ -121,6 +121,9 @@ namespace OpenPmsDentalBusiness{
 			if(listPayNums.IsNullOrEmpty()) {
 				return new List<PaySplit>();
 			}
+			if(Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS
+				return Api.Ledger.LedgerRows.GetPaySplitsOfPayments(listPayNums);
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PaySplit>>(MethodBase.GetCurrentMethod(),listPayNums);
 			}

@@ -295,6 +295,7 @@ namespace ApiTrialTests.Reads {
 			yield return MakeByPatient("PaySplits.GetForPats","SplitNum",new[] { ApiRowTables.Get<PaySplit>().List! },arrayRights,x => PaySplits.GetForPats(new List<long> { x }).OrderBy(y => y.SplitNum));
 			yield return MakeByKeys("PaySplits.GetForPayPlanCharges","payplancharge","PayPlanChargeNum",ApiRowTables.Get<PaySplit>().List!,arrayRights,x => PaySplits.GetForPayPlanCharges(x).OrderBy(y => y.SplitNum),"SplitNum");
 			yield return MakeByRow("PaySplits.GetForPayment","paysplit","PayNum",ApiRowTables.Get<PaySplit>().List!,arrayRights,x => PaySplits.GetForPayment(x).OrderBy(y => y.SplitNum),"SplitNum");
+			yield return MakeByKeys("PaySplits.GetForPayments","payment","PayNum",ApiRowTables.Get<PaySplit>().List!,arrayRights,x => PaySplits.GetForPayments(x).OrderBy(y => y.SplitNum),"SplitNum");
 			yield return MakeByKey("PayPlanCharges.GetOne","payplancharge","PayPlanChargeNum",ApiRowTables.Get<PayPlanCharge>().Get!,arrayRights,PayPlanCharges.GetOne);
 			yield return MakeByKeys("PayPlanCharges.GetMany","payplancharge","PayPlanChargeNum",ApiRowTables.Get<PayPlanCharge>().List!,arrayRights,x => PayPlanCharges.GetMany(x).OrderBy(y => y.PayPlanChargeNum));
 			yield return MakeByKeys("PayPlanCharges.GetForPayPlans","payplan","PayPlanNum",ApiRowTables.Get<PayPlanCharge>().List!,arrayRights,

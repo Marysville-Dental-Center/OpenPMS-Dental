@@ -70,6 +70,9 @@ namespace OpenPmsDental {
 			if(!IsDateAuthorized(datePay)) {
 				return false;
 			}
+			if(Reads_IsCheckedByApi()) {//startCardTransaction refuses a locked accounting transaction and one that can't be changed before the card is run
+				return true;
+			}
 			//The type the payment will have: staff's, or the one of the processor's setup, which is selected with the charge. Its account is the one Save would use.
 			long accountNum=GetAccountNumForPayType(GetPayTypeForRun(creditCardSource));
 			double amount=PIn.Double(textAmount.Text);

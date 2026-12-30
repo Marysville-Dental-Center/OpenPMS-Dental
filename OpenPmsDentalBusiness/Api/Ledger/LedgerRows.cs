@@ -6,6 +6,7 @@ using System.Collections.Generic;
 using System.Linq;
 using OpenPmsDentalBusiness.Api.Rows;
 using DbAdjustment=OpenPmsDentalBusiness.Adjustment;
+using DbClaimProc=OpenPmsDentalBusiness.ClaimProc;
 using DbPayment=OpenPmsDentalBusiness.Payment;
 using DbPayPlan=OpenPmsDentalBusiness.PayPlan;
 using DbPayPlanCharge=OpenPmsDentalBusiness.PayPlanCharge;
@@ -46,6 +47,28 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 
 		public static List<DbPaySplit> GetPaySplitsOfPayment(long payNum) {
 			return payNum<=0 ? new List<DbPaySplit>() : ListPaySplits(new PaySplitFilter { PayNum=payNum });
+		}
+
+		public static List<DbPaySplit> GetPaySplitsOfPayments(IEnumerable<long> enumerablePayNums) {
+			return ListPaySplits(new PaySplitFilter { PayNums=ToKeys(enumerablePayNums) });
+		}
+
+		///<summary>What a payment without splits is divided by: this patient and then the rest of the family by number, EstBalance without what insurance is expected to pay and write off on claims that were
+		///sent (isInsuranceSubtracted). Empty when there is no such patient. isFamily: false for the patient alone.</summary>
+		public static List<Patient> GetEstBalances(long patNum,bool isFamily,bool isInsuranceSubtracted) {
+			Patient? patient=patNum<=0 ? null : ApiRows.Get<Patient>(patNum);
+			if(patient==null) {
+				return new List<Patient>();
+			}
+			List<Patient> listPatients=new List<Patient> { patient };
+			if(isFamily) {
+				listPatients.AddRange(ApiRows.List(new PatientFilter { Guarantor=patient.Guarantor }).Where(x => x.PatNum!=patNum).OrderBy(x => x.PatNum));
+			}
+			if(isInsuranceSubtracted) {
+				ILookup<long,DbClaimProc> lookupClaimProcs=ApiRows.List(new ClaimProcFilter { PatNums=ToKeys(listPatients.Select(x => x.PatNum)),Statuses=new[] { ClaimProcStatus.NotReceived } }).ToLookup(x => x.PatNum);
+				listPatients.ForEach(x => x.EstBalance-=lookupClaimProcs[x.PatNum].Sum(y => y.InsPayEst+y.WriteOff));
+			}
+			return listPatients;
 		}
 
 		public static List<DbPaySplit> GetPaySplitsOfPatients(IEnumerable<long> enumerablePatNums) {

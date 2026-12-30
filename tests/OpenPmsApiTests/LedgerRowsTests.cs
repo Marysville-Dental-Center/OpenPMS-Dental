@@ -8,6 +8,7 @@ using System.Text.Json.Nodes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Ledger;
 using Adjustment=OpenPmsDentalBusiness.Adjustment;
 using Payment=OpenPmsDentalBusiness.Payment;
 using PayPlan=OpenPmsDentalBusiness.PayPlan;
@@ -66,9 +67,29 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(new[] { splitNum },PaySplits.GetForPayment(payNum).Select(x => x.SplitNum).ToList());
 			CollectionAssert.AreEqual(new[] { splitNum,splitNumTransfer },PaySplits.GetForPats(new List<long> { PATIENT,GUARANTOR }).Select(x => x.SplitNum).ToList());
 			CollectionAssert.AreEqual(new[] { splitNum },PaySplits.GetForPayPlanCharges(new List<long> { 61 }).Select(x => x.SplitNum).ToList());
-			Assert.AreEqual(5,_kit.TakeRequests().Count);
+			CollectionAssert.AreEqual(new[] { splitNum,splitNumTransfer },PaySplits.GetForPayments(new List<long> { payNumTransfer,payNum }).Select(x => x.SplitNum).ToList());
+			Assert.AreEqual(6,_kit.TakeRequests().Count);
 			Assert.AreEqual(0,PaySplits.GetForPayment(0).Count+PaySplits.GetForPayPlanCharges(new List<long> { 0 }).Count+Payments.Refresh(0).Count);
 			Assert.AreEqual(0,_kit.TakeRequests().Count,"0 is nobody's.");
+		}
+
+		///<summary>What a payment without splits is divided by: the patient first, then the family by number; insurance counts only while its claim is out.</summary>
+		[TestMethod]
+		public void WhatAFamilyOwes_LessWhatInsuranceIsExpectedToPay() {
+			long patNum=_kit.Add<Patient>(new JsonObject { ["LName"]="Sampleton",["FName"]="Anna",["EstBalance"]=100 });
+			long patNumChild=_kit.Add<Patient>(new JsonObject { ["LName"]="Sampleton",["FName"]="Ben",["Guarantor"]=patNum,["EstBalance"]=40 });
+			_kit.Add<Patient>(new JsonObject { ["LName"]="Fictional",["FName"]="Carl",["Guarantor"]=77,["EstBalance"]=9 });
+			long patNumThird=_kit.Add<Patient>(new JsonObject { ["LName"]="Sampleton",["FName"]="Dora",["Guarantor"]=patNum,["EstBalance"]=12 });
+			foreach((string status,double insPayEst) in new[] { ("NotReceived",25.5),("NotReceived",4.5),("Received",60.0),("Estimate",7.0) }) {
+				_kit.Add<OpenPmsDentalBusiness.ClaimProc>(new JsonObject { ["PatNum"]=patNumChild,["Status"]=status,["InsPayEst"]=insPayEst,["WriteOff"]=1 });
+			}
+			string Read(bool isFamily,bool isInsuranceSubtracted) => string.Join(" ",LedgerRows.GetEstBalances(patNumChild,isFamily,isInsuranceSubtracted).Select(x => x.PatNum+":"+x.EstBalance));
+			_kit.TakeRequests();
+			Assert.AreEqual(patNumChild+":8",Read(false,true));
+			Assert.AreEqual(2,_kit.TakeRequests().Count);
+			Assert.AreEqual(patNumThird+":12 "+patNumChild+":40",string.Join(" ",LedgerRows.GetEstBalances(patNumThird,true,false).Select(x => x.PatNum+":"+x.EstBalance)),"The one who pays comes first.");
+			Assert.AreEqual(patNumChild+":40",Read(false,false));
+			Assert.AreEqual(0,LedgerRows.GetEstBalances(0,true,true).Count+LedgerRows.GetEstBalances(999999,true,true).Count);
 		}
 
 		[TestMethod]
