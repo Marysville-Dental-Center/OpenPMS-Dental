@@ -76,6 +76,7 @@ namespace ApiTrialTests.Reads {
 			["LedgerL.IsReadThroughApi"]=OPEN+"the windows of payments, payment plans and cards (READS-PAYMENTS)",
 			["MedLabReads.IsOn"]=OPEN+"the list of Medical Labs",
 			["ControlAccount.IsReadThroughApi"]=OPEN+"getAccountModule is timed only (TimeReads)",
+			["FormRpServiceDateView.IsReadThroughApi"]=OPEN+"getAccountModule with the part ServiceDateView; its rows are held against the program's query by AccountModulePartsTests (BACCTTests)",
 			["FormOrthoPat.IsReadThroughApi"]=OPEN+"the patient's name and their completed procedures (getPatient, listProcedures)",
 			["FormRecallList.IsReadThroughApi"]=OPEN+"listRecallList, listReactivationList, listRecallReminders",
 			["FormRecallListUndo.odDatePicker_DateTextChanged"]=OPEN+"getRecallUndoCount",
