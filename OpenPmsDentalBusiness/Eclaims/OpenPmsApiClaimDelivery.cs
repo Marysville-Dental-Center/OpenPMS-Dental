@@ -467,8 +467,11 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.Delivery,deliveryNum))+" failed at the OpenPMS API; set to Waiting to Send to send again.";
 		}
 
-		///<summary>Writes Send Later's and Send Now's security log line for the saved claim, while the lines are the program's; else the save through the OpenPMS API has it.</summary>
+		///<summary>Send Later's and Send Now's security log line for the claim that the program saved. While the OpenPMS API keeps the claims, it wrote the line with the save.</summary>
 		public static void LogSendAgain(EnumPermType enumPermType,Claim claim,long deliveryNum,DateTime dateTimeClaimPrevious) {
+			if(OpenPmsApiClearinghouse.IsClaimsAreaTheApis()) {
+				return;
+			}
 			Api.SecurityArea.AuditTrailLines.EnterOwn(() => SecurityLogs.MakeLogEntry(enumPermType,claim.PatNum,MakeSendAgainLogText(deliveryNum),claim.ClaimNum,dateTimeClaimPrevious));
 		}
 

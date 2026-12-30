@@ -250,8 +250,7 @@ namespace OpenPmsDental {
 			}
 			try {
 				ShowDialPrefix(await _softphoneService.DialPrefixStore.SaveAsync(prefix,_dialPrefixRead.ETag,System.Threading.CancellationToken.None));
-				OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.EnterOwn(() => SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Softphone dial prefix of this workstation changed in the OpenPMS API."));
-				return true;
+				return true;//the API wrote the line of the Audit Trail with it
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiPreconditionFailedException) {
 				//412: someone else changed the record since it was read. It is read again, and the user checks the prefix and saves again.

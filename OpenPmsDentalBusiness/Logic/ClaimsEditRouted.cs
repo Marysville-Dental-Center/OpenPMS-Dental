@@ -686,7 +686,8 @@ namespace OpenPmsDentalBusiness {
 			if((!isNew && !isChanged) || Eclaims.OpenPmsApiClearinghouse.IsClaimsAreaTheApis()) {
 				return;
 			}
-			SecurityLogs.MakeLogEntry(isNew ? EnumPermType.InsPayCreate : EnumPermType.InsPayEdit,0,RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.InsPayment,claimPaymentNum)));//NAMES-2
+			Api.SecurityArea.AuditTrailLines.EnterOwn(() => SecurityLogs.MakeLogEntry(isNew ? EnumPermType.InsPayCreate : EnumPermType.InsPayEdit,0,
+				RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.InsPayment,claimPaymentNum))));//NAMES-2
 		}
 
 		private static void CopyApiColumns(Api.ClaimPayment claimPaymentApi,ClaimPayment claimPayment) {

@@ -24,6 +24,8 @@ namespace OpenPmsDentalBusiness {
 		private string _attachmentID="";
 		private string _narrative="";
 		private List<ClaimAttach> _listClaimAttaches=new List<ClaimAttach>();
+		///<summary>The last save went through the OpenPMS API, which writes the lines of the Audit Trail.</summary>
+		private bool _isSavedByApi;
 
 		public ClaimAttachmentSave(Claim claim) {
 			_claim=claim;
@@ -49,7 +51,8 @@ namespace OpenPmsDentalBusiness {
 		///knows them by and which nothing else on this computer keeps. isAtClearinghouse false: the attachments go only after this save (EDS), so when it fails nothing was sent.</summary>
 		public void Save(bool isAtClearinghouse=true) {
 			try {
-				if(!ApiClaims.IsClaimsAreaServed()) {
+				_isSavedByApi=ApiClaims.IsClaimsAreaServed();
+				if(!_isSavedByApi) {
 					Claim claimOld=ReadStored(isAtClearinghouse,out Claim claimToSave);
 					Claims.Update(claimToSave,claimOld);
 					ClaimAttaches.SaveChanges(claimOld,claimToSave);
@@ -78,6 +81,15 @@ namespace OpenPmsDentalBusiness {
 				throw new ODException(MakeText(ClaimsAreaRouted.GetPlainText(ex),isAtClearinghouse),ex);
 			}
 			Remember();
+		}
+
+		///<summary>After the save that took the clearinghouse's attachment ID off the claim: the line of the Audit Trail, unless the OpenPMS API wrote it with that save.</summary>
+		public void LogRemoved(string attachmentIDRemoved,System.DateTime dateTimeClaimPrevious) {
+			if(_isSavedByApi) {
+				return;
+			}
+			Api.SecurityArea.AuditTrailLines.EnterOwn(() => SecurityLogs.MakeLogEntry(EnumPermType.ClaimEdit,_claim.PatNum
+				,$"Removed attachment {attachmentIDRemoved} from {RecordReferenceText.Of(RecordKind.Claim,_claim.ClaimNum)}",_claim.ClaimNum,dateTimeClaimPrevious));
 		}
 
 		///<summary>The claim as it is stored now. claimNew: the same with what the window changed.</summary>

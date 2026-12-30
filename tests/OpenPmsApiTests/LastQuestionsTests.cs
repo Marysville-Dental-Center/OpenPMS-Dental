@@ -228,14 +228,12 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void TheLinesOfASave_AreEnteredAsSuch() {
 			foreach((string[] arrayPath,string line) in new[] {
-				(new[] { "OpenPmsDental","Forms","FormClaimPayBatch.cs" },"IsNew ? EnumPermType.InsPayCreate : EnumPermType.InsPayEdit"),
-				(new[] { "OpenPmsDental","Forms","FormClaimAttachHistory.cs" },"$\"Removed attachment {"),
-				(new[] { "OpenPmsDental","Forms","FormClaimAttachment.cs" },"$\"Removed attachment {"),
+				(new[] { "OpenPmsDentalBusiness","Logic","ClaimsEditRouted.cs" },"isNew ? EnumPermType.InsPayCreate : EnumPermType.InsPayEdit"),
+				(new[] { "OpenPmsDentalBusiness","Logic","ClaimAttachmentSave.cs" },"$\"Removed attachment {"),
 				(new[] { "OpenPmsDental","Forms","FormEtrans835Edit.cs" },"\"ERA EOB window opened for \""),
 				(new[] { "OpenPmsDental","Forms","FormHL7DefEdit.cs" },": patients can be added in this program."),
 				(new[] { "OpenPmsDental","Forms","FormMedLabEdit.cs" }," pdf was created"),
 				(new[] { "OpenPmsDental","Forms","FormOrthoAutoClaims.cs" },"\"Automatic ortho procedure and claim generated for\""),
-				(new[] { "OpenPmsDental","Forms","FormSoftphoneSettings.cs" },"\"Softphone dial prefix of this workstation changed"),
 				(new[] { "OpenPmsDental","Forms","FormTransworldSetup.cs" },"stringBuilderLogText.ToString()"),
 				(new[] { "OpenPmsDental","Forms Reports","FormRpUdsPlus.cs" },"\"UDS+ Dental Services patient-level file saved for \""),
 				(new[] { "OpenPmsDentalBusiness","Data Interface","PredetPreAuths.cs" },"\"Predetermination sent by Open PMS as the provider decided.\""),

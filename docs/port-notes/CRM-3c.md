@@ -21,7 +21,8 @@ the fork's own (no Open Dental code); it builds on CRM-3a's softphone ([port not
   Setup > Softphone's **Dial prefix** row reads it when the window opens and saves only `DialPrefix` with the ETag read; read-only with the
   reason for a user without Setup or Phone Extension; a 412 reads it again and says so. When the API has no record for the workstation (404),
   such a user types the prefix and OK creates the record: `updateCommSoftphone` sent without If-Match (`ApiCall.IsCreatingWithoutIfMatch`,
-  only after the 404; with a record, If-Match always). Nothing of it goes into `softphone.xml`.
+  only after the 404; with a record, If-Match always). Nothing of it goes into `softphone.xml`. The API writes the change's line in the Audit
+  Trail with the save, the program none.
 - **The softphone window:** "Extension 45" under the call and **Send ext.** (tones, enabled while connected) in the free place beside Transfer;
   a click while a call is up places nothing and shows the number with "End or hold the current call, then press Call."
   (`ISoftphoneWindowHost.ShowExtension`, `ShowNumberWhileBusy`).

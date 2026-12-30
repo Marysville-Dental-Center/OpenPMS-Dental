@@ -759,8 +759,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			textNarrative.Text="";
-			OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.EnterOwn(() => SecurityLogs.MakeLogEntry(EnumPermType.ClaimEdit,_claim.PatNum//else the OpenPMS API's, with the save
-				,$"Removed attachment {oldAttachmentID} from {RecordReferenceText.Of(RecordKind.Claim,_claim.ClaimNum)}",_claim.ClaimNum,claimSecDateTEdit));
+			_claimAttachmentSave.LogRemoved(oldAttachmentID,claimSecDateTEdit);
 		}
 
 		///<summary>Saves all images in the grid to the patient on the claim's directory in the images module. Also creates
