@@ -35,6 +35,8 @@ namespace ProjectFileTests {
 			["FormDepositEdit.Reads.cs"]=1,//0 is all to the OpenPMS API, which knows what the user may see
 			["FormDeposits.Reads.cs"]=1,//no clinics are sent for All, for the same reason
 			["FormEtrans835s.cs"]=3,//EtransL.GetEraDataFiltered
+			["FormEtrans835s.Reads.cs"]=1,//no clinics are sent for All: 0 is all to the OpenPMS API, which knows what the user may see
+			["FormTsiHistory.cs"]=1,//no clinics for All, but those of the user for one who is limited (ListClinicNumsToShow)
 			["FormRpEraAutoProcessed.cs"]=3,//EtransL.GetEraDataFiltered
 			["FormRpInsPayPlansPastDue.cs"]=5,//two of them for the rows of the OpenPMS API, which knows what the user may see
 			["FormTrackNext.SchedulingReleases.cs"]=1,//0 is every clinic to the OpenPMS API; the list of planned appointments limits it

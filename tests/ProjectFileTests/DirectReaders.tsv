@@ -54,7 +54,7 @@ childparent	4	0
 childparentlink	5	0
 childroom	4	0
 childroomlog	10	0
-claim	14	86
+claim	14	89
 claimattach	2	2
 claimattachkind	0	1
 claimcondcodelog	1	1
@@ -87,7 +87,7 @@ cpt	5	7
 creditcard	13	20
 custrefentry	3	3
 custreference	1	1
-cvx	7	8
+cvx	8	9
 dashboardar	2	1
 dashboardcell	2	1
 dashboardlayout	3	2
@@ -156,7 +156,7 @@ eobattach	4	8
 equipment	1	5
 erxlog	3	2
 eservicelog	0	2
-etrans	12	42
+etrans	12	43
 etrans835	3	6
 etrans835attach	2	11
 etransmessagetext	1	6
@@ -209,7 +209,7 @@ insfilingcodesubtype	1	1
 inspending	4	3
 insplan	17	139
 insplanpreference	4	5
-inssub	11	109
+inssub	11	112
 installmentplan	3	4
 insverify	8	17
 insverifyhist	3	2
@@ -267,7 +267,7 @@ orthoschedule	3	2
 patfield	9	18
 patfielddef	3	3
 patfieldpickitem	2	1
-patient	32	541
+patient	32	542
 patientlink	3	11
 patientnote	1	7
 patientrace	2	9

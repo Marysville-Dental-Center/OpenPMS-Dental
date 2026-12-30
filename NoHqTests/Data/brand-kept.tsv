@@ -230,7 +230,7 @@ ServiceManager/FormWebConfigSettings.cs	OpenDentalServiceConfig.xml	File, folder
 ServiceManager/FormWebConfigSettings.cs	OpenDentalWebConfig.xml	File, folder or service name of an Open Dental program or config file that the program looks for; a name on disk, not a text
 ServiceManager/FormWebConfigSettings.cs	opendental	Database name: the default database is still called opendental
 SharedAssemblyInfo.cs	Jordan Sparks, D.M.D., Open Dental Software, Inc. and	GPL attribution and copyright notice (required)
-WpfControlsOD/Bridges/DemandForce.cs	Open Dental	Third-party bridge field or identifier that the vendor program expects; kept until the vendor confirms another name (the owner's answer, docs/port-notes/UI-BRAND.md section 10)
+OpenPmsDentalBusiness/Api/ProgramLinks/DemandForceExport.cs	Open Dental	Third-party bridge field or identifier that the vendor program expects; kept until the vendor confirms another name (the owner's answer, docs/port-notes/UI-BRAND.md section 10)
 WpfControlsOD/Bridges/DexisIntegrator.cs	.FormOpenDental	Code identifier (class, method, hook, Lans category or settings name), never shown as text
 WpfControlsOD/Bridges/Oryx.cs	/api/auth/opendental/v1/login	Third-party bridge field or identifier that the vendor program expects
 WpfControlsOD/Bridges/Sirona.cs	OpenDental	Third-party bridge field or identifier that the vendor program expects; kept until the vendor confirms another name (the owner's answer, docs/port-notes/UI-BRAND.md section 10)

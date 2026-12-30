@@ -12,6 +12,8 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 namespace ProjectFileTests {
 	[TestClass]
 	public class RoutingOverrideTests {
+		///<summary>The tool that watches a test run for questions to the database: it reads which areas a test has switched on, and no program loads it.</summary>
+		private const string FILE_WATCH="tools/NoDatabaseWatch/KnownProgram.cs";
 		private static readonly string[] _arrayFoldersOfTests=new[] { "tests","UnitTests","UnitTestsCore","NoHqTests" };
 		private static readonly Regex _regexCommentLine=new Regex(@"^\s*//.*$",RegexOptions.Compiled|RegexOptions.Multiline);
 		///<summary>An assignment by its full name, a way to assign it without that name, or its name as a text (reflection).</summary>
@@ -39,7 +41,7 @@ namespace ProjectFileTests {
 						continue;
 					}
 					countFiles++;
-					if(IsAssigning(Path.GetFileName(path),File.ReadAllText(path))) {
+					if(pathRelative!=FILE_WATCH && IsAssigning(Path.GetFileName(path),File.ReadAllText(path))) {
 						listProblems.Add(pathRelative);
 					}
 				}

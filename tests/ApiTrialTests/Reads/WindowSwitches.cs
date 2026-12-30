@@ -30,6 +30,8 @@ namespace ApiTrialTests.Reads {
 			["FormRxEdit.GetToOpen"]="Clinical, Edit Rx",
 			["FormRxEdit.Reads_Open"]="Clinical, Edit Rx",
 			["FamilyPopupList.IsOn"]="Clinical, pop-ups of a family",
+			["DashboardReads.IsOn"]="Clinical, the patient dashboard",
+			["TransworldHistoryReads.IsOn"]="Messages to the collection agency",
 			["ControlFamily.IsReadThroughApi"]="Family, a patient as the module shows them",
 			["FrmPatientSelect.ReadsLoad"]="Select Patient, the list of a search",
 			["ImageFiles.IsOn"]=ImagesReads.DOCUMENT,//the files themselves are looked at in the module, not here
@@ -97,6 +99,12 @@ namespace ApiTrialTests.Reads {
 			["FormPerio.Reads_Open"]=OPEN+"getPerioChart",
 			["FormMaintBoard.RefreshData"]=OPEN+"getMaintBoard",
 			["FormMaintBoard.GiveFromBoard"]=OPEN+"getMaintBoard",//hands on the day and the work days of that answer
+			["FormCCDPrint.Init"]=OPEN+"what the Canadian form needs of a claim; the API has nothing for it yet, and the window says so",
+			["FormLabCaseSelect.FillGrid"]=OPEN+"the lab cases of a patient to choose from",
+			["FormRxSelect.RxSelected"]=OPEN+"what is asked when a prescription was chosen",
+			["FormScheduleBlockEdit.IsReadThroughApi"]=OPEN+"one blockout",
+			["FormStatementOptions.IsReadThroughApi"]=OPEN+"getStatementEdit",
+			["Patients.GetPatBySSN"]=OPEN+"searchPatients by the number, for a bridge that hands it over",
 			["FormOperatoryEdit.ButUpdateProvs_Click"]=OPEN+"appointments by their numbers (AppointmentConflicts.Get)",
 			["FormReqStudentEdit.FormReqStudentEdit_Load"]=OPEN+"appointments by their numbers (AppointmentConflicts.Get)",
 		};

@@ -57,6 +57,8 @@ namespace ApiTrialTests.Reads {
 					.Concat(x.GetNums("SELECT DiseaseNum FROM disease ORDER BY DiseaseNum LIMIT 3").Select(y => new ReadCase("DiseaseNum "+y,() => FamilyReads.MakeRows("Exams",Vitalsigns.GetListFromPregDiseaseNum(y))))) };
 			yield return new ReadTrial(NAME+"when a pop-up was changed last") { Covers=new[] { "Popups.GetLastEditDateTimeForPopup" },Operations=new[] { ApiRowTables.Get<Popup>().List! },
 				Cases=x => x.GetNums("SELECT PopupNum FROM popup WHERE PopupNumArchive=0 ORDER BY PopupNum LIMIT 5").Select(y => new ReadCase("PopupNum "+y,() => ReadResult.ToText(Popups.GetLastEditDateTimeForPopup(y)))) };
+			yield return new ReadTrial(NAME+"the pop-ups to show for a patient") { Covers=new[] { "Popups.GetForPatient" },Operations=new[] { ApiRowTables.Get<Popup>().List! },
+				Cases=x => x.GetNums("SELECT DISTINCT PatNum FROM popup WHERE PatNum>0 ORDER BY PatNum LIMIT 5").Select(y => new ReadCase("PatNum "+y,() => FamilyReads.MakeRows("PopUps",Popups.GetForPatient(Patients.GetPat(y)).OrderBy(z => z.PopupNum)))) };
 			yield return new ReadTrial(NAME+"an allergy's definition by its UNII") { Covers=new[] { "AllergyDefs.GetByUnii" },Operations=new[] { ApiRowTables.Get<AllergyDef>().List! },
 				Cases=x => x.GetNums("SELECT AllergyDefNum FROM allergydef WHERE UniiCode!='' ORDER BY AllergyDefNum LIMIT 3").Select(y => AllergyDefs.GetOne(y).UniiCode).Append("TESTUNII09").Distinct()
 					.Select(y => new ReadCase("UniiCode "+y,() => FamilyReads.MakeRows("Definitions",new[] { AllergyDefs.GetByUnii(y,"") }))) };
