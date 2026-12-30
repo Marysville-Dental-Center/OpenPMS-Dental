@@ -83,6 +83,27 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 				IsAutomatic=isAutomatic },timeout:InsuranceCalls.TimeoutMany);
 		}
 
+		///<summary>Tests only: whether the specification has ListText.</summary>
+		public static Func<bool>? FuncIsCanadianListKeptOverride { get; set; }
+
+		///<summary>READS-SIGNALS: whether the API keeps the text of the Canadian list itself (importCanadianCarriers with ListText, DateTimeList and ClearingHouseNum), as the entry of type ItransNcpl. FALLBACK
+		///until importCanadianCarriers.ListText: true by itself once the client has it. Until then the program looks into the database for the list imported last, and stores the new one there.</summary>
+		public static bool IsCanadianListKept() {
+			return InsuranceCalls.IsRouted() && (FuncIsCanadianListKeptOverride?.Invoke()??typeof(ImportCanadianCarriersRequest).GetProperty(LIST_TEXT)!=null);
+		}
+
+		private const string LIST_TEXT="ListText";
+
+		///<summary>The same with the text of the list. False: nothing was imported, for an automatic import brought the text that was imported last.</summary>
+		public static bool ImportCanadianCarriers(List<CanadianCarrierEntry> listEntries,List<string> listImport,bool isAutomatic,string listText,DateTime dateTimeList,long clearinghouseNum) {
+			JsonObject jsonObject=InsuranceCalls.ToBody(new ImportCanadianCarriersRequest { Carriers=listEntries,Import=listImport,IsAutomatic=isAutomatic });
+			jsonObject[LIST_TEXT]=listText;
+			jsonObject["DateTimeList"]=PracticeClock.ToApiText(dateTimeList);
+			jsonObject["ClearingHouseNum"]=clearinghouseNum;
+			JsonObject jsonObjectAnswer=InsuranceCalls.Post<JsonObject>(ApiOperations.ImportCanadianCarriers,jsonObject,timeout:InsuranceCalls.TimeoutMany);
+			return (bool?)jsonObjectAnswer["IsUnchanged"]!=true;
+		}
+
 		///<summary>InsPendings.Convert. Throws ApplicationException when it was refused.</summary>
 		public static InsPendingConvertResult ConvertPending(long insPendingNum,long carrierNum,long planNum,int ordinal,List<long> listInsPendingNumsAlso) {
 			JsonObject jsonObject=InsuranceCalls.Refusing(() => InsuranceCalls.Post<JsonObject>(ApiOperations.ConvertInsPending,new ConvertInsPendingRequest {

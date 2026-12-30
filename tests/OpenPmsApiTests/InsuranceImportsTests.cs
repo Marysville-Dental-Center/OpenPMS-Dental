@@ -156,6 +156,35 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("ClaimAckEmbedded_11e",(string?)carrier["SupportedTypes"]!.AsArray().Single());
 			Assert.IsFalse((bool)body["IsAutomatic"]!);
 		}
+
+		///<summary>With ListText, which the specification does not have yet: the API keeps the list and says that it was imported last, so nothing is asked of a database, which this suite does not have.</summary>
+		[TestMethod]
+		public void CanadianList_IsKeptByTheApi_OnceItTakesItsText() {
+			const string JSON="{\"Carriers\":[{\"Name\":{\"En\":\"Example Life\"},\"Bin\":\"000001\",\"Versions\":[\"04\"]}]}";
+			bool isUnchanged=false;
+			List<JsonObject> listBodies=new List<JsonObject>();
+			_kit.Server.FuncRaw=x => {
+				if(!x.PathAndQuery.EndsWith("/carriers/ImportCanadian",StringComparison.Ordinal)) {
+					return null;
+				}
+				listBodies.Add(JsonNode.Parse(x.Body)!.AsObject());
+				return new FakeRawAnswer { Body=System.Text.Encoding.UTF8.GetBytes("{\"Created\":0,\"Updated\":1,\"Skipped\":0,\"IsUnchanged\":"+(isUnchanged ? "true" : "false")+"}") };
+			};
+			PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(ApiPracticeTime.FromName("America/Toronto").TimeZone,true);
+			ImportCalls.FuncIsCanadianListKeptOverride=() => true;
+			try {
+				Assert.AreEqual("",ItransNCpl.ImportList(JSON,new DateTime(2026,9,1,8,0,0),7,isAutomatic:true,ItransImportFields.None));
+				Assert.AreEqual((JSON,"2026-09-01T08:00:00-04:00",7L,true),((string)listBodies[0]["ListText"]!,(string)listBodies[0]["DateTimeList"]!,(long)listBodies[0]["ClearingHouseNum"]!,(bool)listBodies[0]["IsAutomatic"]!));
+				Assert.AreEqual(1,listBodies[0]["Carriers"]!.AsArray().Count);
+				isUnchanged=true;
+				StringAssert.Contains(ItransNCpl.ImportList(JSON,new DateTime(2026,9,1,9,0,0),7,isAutomatic:true,ItransImportFields.None),"has not changed");
+			}
+			finally {
+				ImportCalls.FuncIsCanadianListKeptOverride=null;
+				PracticeClock.FuncGetPracticeTimeOverride=null;
+			}
+			Assert.IsFalse(ImportCalls.IsCanadianListKept(),"Not yet: this fails once the client has ListText. Then the way through the database goes, with its FALLBACK.");
+		}
 		#endregion Trojan and the Canadian list
 
 		#region Database Maintenance

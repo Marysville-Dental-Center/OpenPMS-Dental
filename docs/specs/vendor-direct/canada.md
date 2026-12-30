@@ -53,7 +53,7 @@ Two pieces of this used HQ.
   - **hourly** on every workstation whose culture name ends in `CA`, with no clearinghouse check (`BeginCanadianItransCarrierThread`, `OpenDental/Main Modules/FormOpenDentalThreads.cs:156-170`). Only the ITRANS2 branch of `TryCarrierUpdate` limits automatic runs to the `WebServiceServerName` host (`ItransNCpl.cs:46`)
   - on demand from **Setup > Insurance > Carriers > Update Carriers** (`FormCarriers.butItransUpdateCarriers_Click`, `OpenDental/Forms/FormCarriers.cs:219`). That button sits in the `groupItrans` box ("Itrans Web Import"), which is shown only when the culture ends in `CA` and the default clearinghouse uses `ElectronicClaimFormat.Canadian` (`FormCarriers.cs:58-60`)
 - Today's ITRANS2 branch runs `ITRANS Claims Director.exe --getncpl`, waits with no timeout, then reads `<ResponsePath>\n-cpl.json` (`ItransNCpl.cs:42-60`). It never reads `ICD.ini`.
-- Each import is saved as an `etrans` row of type `ItransNcpl`. An automatic run skips the import when the text matches the newest such row; a manual run imports anyway.
+- Each import is saved as an `etrans` row of type `ItransNcpl`. An automatic run skips the import when the text matches the newest such row; a manual run imports anyway. Through the OpenPMS API the service is to keep the row and make the comparison (`importCanadianCarriers` with the list's text), which its specification does not have yet; until then the program does both in the database.
 
 **B. Vendor certificate provisioning** (`Canadian.PassToIca`, lines 1533-1657):
 - For ClaimStream sends to ABC or TELUS A/B, it works out the network sub-folder and a hard-coded certificate file name. If the file is missing, it **downloads it from HQ** and writes it there.

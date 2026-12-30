@@ -44,12 +44,15 @@ namespace OpenPmsDentalBusiness {
 			if(!string.IsNullOrEmpty(errorMsg)) {
 				return errorMsg;
 			}
-			//FALLBACK until importCanadianCarriers.ListText: the API keeps the list itself, and says that it is the one imported last. So does the entry below.
-			EtransMessageText msgTextPrev=EtransMessageTexts.GetMostRecentForType(EtransType.ItransNcpl);
-			if(msgTextPrev!=null && msgTextPrev.MessageText==json) {
-				if(isAutomatic) {
-					return Lans.g("Clearinghouse","Carrier list has not changed since last checked.");//json has not changed since we last checked, no need to update.
-				}
+			return ImportList(json,dateTimeTrans,clearinghouse.HqClearinghouseNum,isAutomatic,fieldsToImport);
+		}
+
+		///<summary>TryCarrierUpdate, once the list was read from its file.</summary>
+		public static string ImportList(string json,DateTime dateTimeTrans,long hqClearinghouseNum,bool isAutomatic,ItransImportFields fieldsToImport) {
+			string textUnchanged=Lans.g("Clearinghouse","Carrier list has not changed since last checked.");
+			bool isListKeptByApi=ImportCalls.IsCanadianListKept();
+			if(isAutomatic && !isListKeptByApi && EtransMessageTexts.GetMostRecentForType(EtransType.ItransNcpl)?.MessageText==json) {
+				return textUnchanged;//json has not changed since we last checked, no need to update.
 			}
 			ItransNCpl iTransNCpl=null;
 			try {
@@ -64,6 +67,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			int countFailed;
 			try {
+				if(isListKeptByApi) {
+					return ImportCalls.ImportCanadianCarriers(iTransNCpl.GetEntries(),GetNames(fieldsToImport),isAutomatic,json,dateTimeTrans,hqClearinghouseNum) ? "" : textUnchanged;
+				}
 				countFailed=UpdateCarriersFromJsonList(iTransNCpl,isAutomatic,fieldsToImport);
 			}
 			catch(Api.ApiException ex) {//MA-ROUTE-INS
@@ -73,7 +79,7 @@ namespace OpenPmsDentalBusiness {
 				return Lans.g("Clearinghouse","Some carriers of the list could not be saved:")+" "+countFailed.ToString(CultureInfo.CurrentCulture)+". "+Lans.g("Clearinghouse","Import the list again.");
 			}
 			//Save json as new etrans entry. Last: a list that is there is not imported again by itself, so one that was imported only in part must not be there.
-			Etrans etrans=Etranss.CreateEtrans(dateTimeTrans,clearinghouse.HqClearinghouseNum,json,0);
+			Etrans etrans=Etranss.CreateEtrans(dateTimeTrans,hqClearinghouseNum,json,0);
 			etrans.Etype=EtransType.ItransNcpl;
 			Etranss.Insert(etrans);
 			return "";//Blank string represents a completed update.
@@ -151,9 +157,7 @@ namespace OpenPmsDentalBusiness {
 		///</summary>
 		public static int UpdateCarriersFromJsonList(ItransNCpl iTransNCpl,bool isAutomatic=true,ItransImportFields fieldsToImport=ItransImportFields.None) {
 			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
-				ImportCalls.ImportCanadianCarriers(iTransNCpl.ListCarriers.Where(x => IsWhole(x)).Select(ToEntry).ToList(),
-					Enum.GetValues(typeof(ItransImportFields)).Cast<ItransImportFields>().Where(x => x!=ItransImportFields.None && fieldsToImport.HasFlag(x)).Select(x => x.ToString()).ToList(),
-					isAutomatic);
+				ImportCalls.ImportCanadianCarriers(iTransNCpl.GetEntries(),GetNames(fieldsToImport),isAutomatic);
 				return 0;
 			}
 			int countFailed=0;
@@ -241,6 +245,14 @@ namespace OpenPmsDentalBusiness {
 			carrier.City=FitCarrier(address.City,nameof(carrier.City));
 			carrier.State=FitCarrier(address.Province,nameof(carrier.State));
 			carrier.Zip=FitCarrier(address.Postal_Code,nameof(carrier.Zip));
+		}
+
+		private List<Api.CanadianCarrierEntry> GetEntries() {
+			return ListCarriers.Where(x => IsWhole(x)).Select(ToEntry).ToList();
+		}
+
+		private static List<string> GetNames(ItransImportFields fieldsToImport) {
+			return Enum.GetValues(typeof(ItransImportFields)).Cast<ItransImportFields>().Where(x => x!=ItransImportFields.None && fieldsToImport.HasFlag(x)).Select(x => x.ToString()).ToList();
 		}
 
 		///<summary>MA-ROUTE-INS: a carrier of the list as the OpenPMS API takes it, which does with it what UpdateCarriersFromJsonList does here.</summary>
