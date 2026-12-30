@@ -9,6 +9,7 @@ using System.Linq;
 using System.Text.Json.Nodes;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Clearinghouse;
+using ApiClaim=OpenPmsDentalBusiness.Api.Claim;
 
 namespace OpenPmsDentalBusiness.Eclaims {
 	///<summary>What is left to do with claims of which some may have gone out before (ClaimL.ConfirmUnconfirmed).</summary>
@@ -131,9 +132,17 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///answer the claim would not be marked as sent, and it would be sent again.</summary>
 		private static bool MarkSentByApi(Etrans etrans) {
 			try {
-				return ApiClaims.SaveClaimEdit(etrans.ClaimNum,new JsonObject { ["Claim"]=new JsonObject { ["ClaimStatus"]="S",
-					["DateSent"]=etrans.DateTimeTrans.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture) } },
-					x => ClaimsNextInsurance.IsNextInsuranceQuestion(x) ? ClaimsNextInsurance.GetCancelAnswer(x) : null)!=null;
+				ApiResponse<ApiClaim> apiResponseClaim=ApiClaims.GetClaimRead(etrans.ClaimNum);
+				if(apiResponseClaim.Value?.ClaimStatus!="W" && apiResponseClaim.Value?.ClaimStatus!="P") {
+					return true;//somebody marked it as sent, or received it, meanwhile
+				}
+				string dateSent=etrans.DateTimeTrans.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
+				JsonObject jsonObjectClaim=new JsonObject { ["ClaimStatus"]="S",["DateSent"]=dateSent };
+				if(apiResponseClaim.Value.DateSentOrig==null) {
+					jsonObjectClaim["DateSentOrig"]=dateSent;//its first send
+				}
+				return ApiClaims.SaveClaimEditAnswered(etrans.ClaimNum,new JsonObject { ["Claim"]=jsonObjectClaim },
+					x => ClaimsNextInsurance.IsNextInsuranceQuestion(x) ? ClaimsNextInsurance.GetCancelAnswer(x) : null,eTagRead:apiResponseClaim.ETag)!=null;
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("LEGACY-SEND: claim "+etrans.ClaimNum.ToString(CultureInfo.InvariantCulture)+" that was in doubt was not marked as sent: "+ex.ToLogLine());

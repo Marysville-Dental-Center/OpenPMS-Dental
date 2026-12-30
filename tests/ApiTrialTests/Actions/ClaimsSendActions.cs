@@ -152,7 +152,10 @@ namespace ApiTrialTests.Actions {
 				Send(x,() => Edit(x,form => Press(form,"butSend_Click"),""));
 				x.Say("Sends after the second",Etranss.GetHistoryOneClaim(x.Keys["claim"]).Count);
 			}) { Permission=EnumPermType.ClaimSend },
-			new TrialAction("A claim whose send was in doubt was sent, and is marked so",ArrangeToSend,x => {
+			new TrialAction("A claim whose send was in doubt was sent, and is marked so",x => {
+				ArrangeToSend(x);
+				SetAssigned(x);//one whose benefits the patient gets is received at once through the API, as after every send; the program's own way only marks it (UnconfirmedSendsAtApi)
+			},x => {
 				DateTime dateTimeSent=DateTime.Today.AddDays(-1).AddHours(10);
 				Etrans etrans=new Etrans { ClaimNum=x.Keys["claim"],PatNum=x.Keys["patient"],DateTimeTrans=dateTimeSent };
 				if(ApiRouting.IsRouted(ApiArea.Claims)) {

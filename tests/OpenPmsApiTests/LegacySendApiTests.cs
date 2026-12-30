@@ -634,10 +634,10 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEquivalent(new long[] { 84,87 },unconfirmedSendsAtApi.ListClaimNumsNotKnown,"Its try may still run; and one without a number.");
 			Assert.AreEqual(4,_server.GetRequests().Count(x => x.PathAndQuery.Contains("/clearinghouse/batches?")),"Once for each batch.");
 			//While the API keeps the claims, it marks them; one it refuses is told.
-			Fake.Answer("getClaim",x => FakeClaimsApi.Json(200,new Claim { ClaimNum=long.Parse(x.Path.Split('/').Last()) },"\"1\""));//the version that a save names; never a row of another test's database
+			Fake.Answer("getClaim",x => FakeClaimsApi.Json(200,new Claim { ClaimNum=x.Path.Contains("/81") ? 81 : 82,ClaimStatus="W" }));
 			Fake.Answer("saveClaimEdit",x => x.Path.Contains("/81/") ? FakeClaimsApi.Json(200,new Claim { ClaimNum=81 }) : FakeClaimsApi.Problem(409,"claim_in_edit","In edit",null));
 			CollectionAssert.AreEqual(new long[] { 82 },unconfirmedSendsAtApi.MarkSent(isKeptByApi:true,x => null,x => Assert.Fail()));
-			AssertJson("{\"Claim\":{\"ClaimStatus\":\"S\",\"DateSent\":\""+dateTimeNow.AddMinutes(-30).ToString("yyyy-MM-dd")+"\"}}",Fake.Calls.First(x => x.OperationId=="saveClaimEdit"));
+			AssertJson("{\"Claim\":{\"ClaimStatus\":\"S\",\"DateSent\":\""+dateTimeNow.AddMinutes(-30).ToString("yyyy-MM-dd")+"\",\"DateSentOrig\":\""+dateTimeNow.AddMinutes(-30).ToString("yyyy-MM-dd")+"\"}}",Fake.Calls.First(x => x.OperationId=="saveClaimEdit"));
 			_session=null!;
 			unconfirmedSendsAtApi=UnconfirmedSendsAtApi.Read(new OpenPmsDentalBusiness.Api.Clearinghouse.ClearinghouseApiClient(() => throw new ApiUnavailableException("x","Synthetic.")),listDoubts,dateTimeNow);
 			CollectionAssert.AreEquivalent(new long[] { 81,82,83,84,85,87 },unconfirmedSendsAtApi.ListClaimNumsNotKnown);
@@ -658,15 +658,38 @@ namespace OpenPmsApi.Tests {
 			UnconfirmedSendsAtApi unconfirmedSendsAtApi=UnconfirmedSendsAtApi.Read(new OpenPmsDentalBusiness.Api.Clearinghouse.ClearinghouseApiClient(() => _session),
 				new List<B.Etrans> { new B.Etrans { EtransNum=81,ClaimNum=81,BatchNumber=41,ClearingHouseNum=3,DateTimeTrans=new DateTime(2026,12,16,9,0,0) } },new DateTime(2026,12,16,9,30,0));
 			CollectionAssert.AreEqual(new long[] { 81 },unconfirmedSendsAtApi.ListClaimNumsTaken);
-			Fake.Answer("getClaim",x => FakeClaimsApi.Json(200,new Claim { ClaimNum=long.Parse(x.Path.Split('/').Last()) },"\"1\""));//the version that a save names; never a row of another test's database
 			B.ClaimsNextInsurance.ActionPrintProgram=x => Assert.Fail("Nothing printed.");
 			B.ClaimsNextInsurance.ActionSendProgram=x => Assert.Fail("Nothing sent.");
 			Fake.AnswerProblem("saveClaimEdit",409,ApiClaims.CodeQuestion,"A question.",new ProblemQuestion { Code=B.ClaimsNextInsurance.CodeNextInsuranceClaims,Text="Unsent claims.",
 				Choices=new[] { "WaitingToSend","Send","Print" }.Concat(isDoNothingOffered ? new[] { "DoNothing" } : new string[0]).Select(x => new ProblemQuestionChoicesItem { Label=x,Value=x }).ToList(),
 				ClaimNums=new List<long> { 91 } });
 			Fake.AnswerJson("saveClaimEdit",new Claim { ClaimNum=81 });
+			Fake.AnswerJson("getClaim",new Claim { ClaimNum=81,ClaimStatus="W" },"\"7\"");
 			Assert.AreEqual(0,unconfirmedSendsAtApi.MarkSent(isKeptByApi:true,x => null,x => Assert.Fail()).Count);
-			AssertJson("{\"Claim\":{\"ClaimStatus\":\"S\",\"DateSent\":\"2026-12-16\"},\"Answers\":{\"next_insurance_claims\":\""+answer+"\"}}",Fake.Calls.Last(x => x.OperationId=="saveClaimEdit"));
+			AssertJson("{\"Claim\":{\"ClaimStatus\":\"S\",\"DateSent\":\"2026-12-16\",\"DateSentOrig\":\"2026-12-16\"},\"Answers\":{\"next_insurance_claims\":\""+answer+"\"}}",Fake.Calls.Last(x => x.OperationId=="saveClaimEdit"));
+		}
+
+		///<summary>The day of the first send is written with the first send only; a claim that somebody marked as sent or received meanwhile stays as it is, as without the API.</summary>
+		[DataTestMethod]
+		[DataRow("P","2026-11-02","{\"Claim\":{\"ClaimStatus\":\"S\",\"DateSent\":\"2026-12-16\"}}")]
+		[DataRow("W","","{\"Claim\":{\"ClaimStatus\":\"S\",\"DateSent\":\"2026-12-16\",\"DateSentOrig\":\"2026-12-16\"}}")]
+		[DataRow("R","","")]
+		[DataRow("S","2026-12-16","")]
+		public void AClaimInDoubtAtTheApi_KeepsItsFirstDay_AndWhatOthersDid(string claimStatus,string dateSentOrig,string bodyExpected) {
+			FakeClearinghouseApi fakeClearinghouseApi=new FakeClearinghouseApi();
+			_server.Clearinghouse=fakeClearinghouseApi;
+			fakeClearinghouseApi.ListBatchesTaken.Add(new ClearinghouseBatch { BatchNum=41,GroupControlNumber="41",InterchangeControlNumber="1",AckCode="Accepted",
+				DateTimeReceived=new DateTimeOffset(new DateTime(2026,12,16,9,1,0)),ImplementationGuide="005010X224A2",State="Received",
+				Claims=new List<ClearinghouseBatchClaimsItem> { new ClearinghouseBatchClaimsItem { ClaimIdentifier="SYN81",ClaimNum=81 } } });
+			UnconfirmedSendsAtApi unconfirmedSendsAtApi=UnconfirmedSendsAtApi.Read(new OpenPmsDentalBusiness.Api.Clearinghouse.ClearinghouseApiClient(() => _session),
+				new List<B.Etrans> { new B.Etrans { EtransNum=81,ClaimNum=81,BatchNumber=41,ClearingHouseNum=3,DateTimeTrans=new DateTime(2026,12,16,9,0,0) } },new DateTime(2026,12,16,9,30,0));
+			Fake.AnswerJson("getClaim",new Claim { ClaimNum=81,ClaimStatus=claimStatus,DateSentOrig=dateSentOrig=="" ? (DateOnly?)null : DateOnly.Parse(dateSentOrig,System.Globalization.CultureInfo.InvariantCulture) },"\"7\"");
+			Fake.AnswerJson("saveClaimEdit",new Claim { ClaimNum=81 });
+			Assert.AreEqual(0,unconfirmedSendsAtApi.MarkSent(isKeptByApi:true,x => null,x => Assert.Fail()).Count);
+			Assert.AreEqual(bodyExpected=="" ? 0 : 1,Fake.Calls.Count(x => x.OperationId=="saveClaimEdit"));
+			if(bodyExpected!="") {
+				AssertJson(bodyExpected,Fake.Calls.Last(x => x.OperationId=="saveClaimEdit"));
+			}
 		}
 
 		///<summary>Not even the session's renewal between two tries loses it.</summary>
