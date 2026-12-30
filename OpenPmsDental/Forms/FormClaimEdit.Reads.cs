@@ -220,12 +220,14 @@ namespace OpenPmsDental {
 		private void Reads_TakeRows(ClaimEditData? claimEditData) {
 			if(claimEditData==null) {//deleted meanwhile
 				_listClaimProcs=new List<ClaimProc>();
+				_claimRowsKnown.Read(_listClaimProcs);
 				_dataTablePayments.Clear();
 				_loadData.ListCustomStatusEntries=new List<OpenPmsDentalBusiness.ClaimTracking>();
 				return;
 			}
 			_eTagRows=claimEditData.ETag;
 			_listClaimProcs=claimEditData.LoadData.ListClaimProcs;
+			_claimRowsKnown.Read(GetClaimProcsShown());
 			_listProcedures=claimEditData.LoadData.ListProcs;
 			_listProceduresDeleted=claimEditData.ListProcsDeleted;
 			_dataTablePayments=claimEditData.LoadData.TablePayments;
@@ -237,6 +239,7 @@ namespace OpenPmsDental {
 		private void RefreshRows() {
 			if(!IsReadThroughApi) {
 				_listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
+				_claimRowsKnown.Read(GetClaimProcsShown());
 				return;
 			}
 			if(Reads_TryGetNow(out ClaimEditData? claimEditData)) {
@@ -264,6 +267,7 @@ namespace OpenPmsDental {
 			_claimSeen=new ClaimSeen(claim);
 			if(!IsReadThroughApi) {
 				_listClaimProcs=ClaimProcs.Refresh(_patient.PatNum);
+				_claimRowsKnown.Read(GetClaimProcsShown());
 			}
 			return true;
 		}

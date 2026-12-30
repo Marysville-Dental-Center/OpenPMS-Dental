@@ -150,6 +150,20 @@ splits made. At a save it reads the ETag, then the row, and compares:
 | another value | as shown | keeps the database's value |
 | another value | changed too, to something else | refused, naming the column; nothing written |
 
+**The claim's rows** (`ClaimRowsKnown`, 2026-12-30). `ClaimSeen` compares the claim's own columns only, and the version (ETag) that is read just before the save says nothing of the rows. So a payment that arrived while the
+window was open (somebody else's, an ERA's, or the window's own whose answer was lost) was written over by Mark All Received, or by a changed clinic, with the rows as the window had read them: the procedure was received with
+0.00. Edit Claim now knows every row of the claim with its `SecDateTEdit`, as it read them last or as its own writes left them. After the ETag is read, the stored rows are compared: when one is new, gone or another,
+nothing is written, the window shows the rows as they are now, what was typed elsewhere stays, and staff read why. A 412, or a 409 `row_changed`, between that look and the save says the same and is not repeated. Recalculate
+does the same, and Mark All Received after By Procedure and Pay in Place (`updateClaimProc`), which also leaves each row that is not waiting any more.
+
+| What the window does | How its rows are known after it |
+|---|---|
+| By Total, By Procedure, Supplemental, Pay in Place; Mark All Received after them | read again after each, also after No to a payment without an answer |
+| Its save (before Batch, Preview, Print, Send, Split, attachments, the seat buttons), Recalculate, Batch, the ortho rows set to 0.00 | the write's own change is taken over; a row that somebody else had changed before stays unknown |
+| Split, Edit Claim Procedure, Overpaid and Underpaid, the payment's window, Preview, the seat buttons, a preauthorization's rows set to Preauth | read again after each |
+| Status history, attachments, the narrative, Send Later, an adjustment | write no row |
+| A payment entered from the ERA that View ERA opens beside the window | somebody else's: the save says so once |
+
 A payment or a split counts as the window's own only when it was done (`ClaimSeen.OwnWrite`, 2026-12-26). After a refused one, what changed
 meanwhile is somebody else's, and the save keeps it. Known is only the last value a column had by the window's own doing: when an earlier one stands there again after a save of the window, somebody else
 put it back, and it stays (2026-12-26; two people split one claim, and the second Save marked the claim without its crown as a prosthesis again).

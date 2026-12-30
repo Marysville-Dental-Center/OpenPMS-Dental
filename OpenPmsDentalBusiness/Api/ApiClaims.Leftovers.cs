@@ -11,11 +11,14 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>updateClaimProc with the row's ETag read now (getClaimProc): only the fields set in claimProcUpdate change. context (CLAIMS-MOVE-11):
 		///the caller's case when the program checks other permissions in it (ContextPreauthClaimCheck); null for the update as published. Throws
 		///ApiException (403 without the permission, 422 for a row the operation does not change). isInsEditLog (MA-ROUTE-INS): the API writes the coverage's edit log too,
-		///for an insurance adjustment without a context alone.</summary>
+		///for an insurance adjustment without a context alone. With ContextMarkAllReceived a row that is not waiting any more, for example because its payment arrived, is left as it is.</summary>
 		public static ClaimProc? UpdateClaimProc(long claimProcNum,ClaimProcUpdate claimProcUpdate,string? context=null,bool isInsEditLog=false) {
 			Dictionary<string,long> dictPath=PathClaimProc(claimProcNum);
-			string eTag=Send<ClaimProc>(new ApiCall(ApiOperations.GetClaimProc) { PathValues=dictPath }).ETag;
-			return Send<ClaimProc>(new ApiCall(ApiOperations.UpdateClaimProc) { PathValues=dictPath,IfMatch=eTag,Body=claimProcUpdate,
+			ApiResponse<ClaimProc> apiResponseRead=Send<ClaimProc>(new ApiCall(ApiOperations.GetClaimProc) { PathValues=dictPath });
+			if(context==ContextMarkAllReceived && !string.IsNullOrEmpty(apiResponseRead.Value?.Status) && apiResponseRead.Value!.Status!=nameof(ClaimProcStatus.NotReceived)) {
+				return apiResponseRead.Value;
+			}
+			return Send<ClaimProc>(new ApiCall(ApiOperations.UpdateClaimProc) { PathValues=dictPath,IfMatch=apiResponseRead.ETag,Body=claimProcUpdate,
 				Query=QueryContext(context,isInsEditLog:isInsEditLog) }).Value;
 		}
 

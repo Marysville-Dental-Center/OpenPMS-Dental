@@ -382,7 +382,8 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 
 ### Claims
 
-- Edit Claim: OK no longer undoes what happened to the claim while the window was open, such as Sent, Received or the payer's claim number. When a claim could not be sent, nothing says it was.
+- Edit Claim: OK no longer undoes what happened to the claim while the window was open, such as Sent, Received or the payer's claim number, and Mark All Received no longer sets a payment that arrived meanwhile back to 0.00: Edit Claim says so, shows the claim as it is
+  now, and keeps what you typed. When a claim could not be sent, nothing says it was.
 - **Attachments** are added, cleared or commented without saving the whole claim. From the Account, Select Image lists the images of the claim's patient. When they can't be saved after the clearinghouse took them, the program says so.
 - **A filled-in PDF form** attached to a claim has what was typed or ticked in it. A text file is taken too, and a PDF that can't be attached says why.
 - **A claim is held, with the reason,** when a name, a procedure code or an address that the payer needs is missing, or a tooth range names no tooth. An old range such as "1-4" goes out with its teeth.

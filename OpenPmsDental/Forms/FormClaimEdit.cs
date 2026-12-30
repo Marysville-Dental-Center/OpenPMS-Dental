@@ -327,6 +327,7 @@ namespace OpenPmsDental{
 				comboPatRelat2.Items.Add(Lan.g("enumRelat",stringArrayEnumRelat[i]));
 			}
 			_listClaimProcs=_loadData.ListClaimProcs;
+			_claimRowsKnown.Read(GetClaimProcsShown());
 			_listProcedures=_loadData.ListProcs;
 			_listInsSubs=_loadData.ListInsSubs;
 			_listInsPlans=_loadData.ListInsPlans;
@@ -3966,6 +3967,7 @@ namespace OpenPmsDental{
 				case ClaimIsValidState.False:
 					return false;
 				case ClaimIsValidState.FalseClaimProcsChanged:
+					RefreshRows();//with their new times, so that the next save doesn't take the change for somebody else's
 					FillGrids();//Fill grid because of status change.
 					return false;
 				case ClaimIsValidState.True:
@@ -4621,6 +4623,9 @@ namespace OpenPmsDental{
 				for(int j=0;j < listClaimProcsForLab.Count;j++) {
 					if(listClaimProcsForLab[j].ClaimNum!=_listClaimProcsForClaim[i].ClaimNum) {
 						continue;
+					}
+					if(listClaimProcsForLab[j].Status!=ClaimProcStatus.NotReceived) {
+						continue;//Open PMS: one that is received or supplemental keeps its status and the date of its payment
 					}
 					listClaimProcsForLab[j].Status=ClaimProcStatus.Received;
 					listClaimProcsForLab[j].DateCP=DateTime.Today;

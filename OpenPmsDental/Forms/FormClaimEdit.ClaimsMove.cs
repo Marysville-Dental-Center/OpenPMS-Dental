@@ -87,12 +87,26 @@ namespace OpenPmsDental {
 		///else's change when it refuses a payment.</summary>
 		private bool OwnRowsWrite(System.Func<bool> funcWrite,System.Func<bool>? funcIsClosing=null) {
 			using(Reads_BeginSaves()) {
-				bool isWritten=ClaimProcsSeen.OwnWrite(GetClaimProcsShown().Union(_listClaimProcsForClaim),ReadRowsSeen,funcWrite,funcIsClosing,x => _actionStaysOpen=x);
+				bool isWritten=ClaimProcsSeen.OwnWrite(GetClaimProcsShown().Union(_listClaimProcsForClaim),ReadRowsSeen,funcWrite,funcIsClosing,x => _actionStaysOpen=x,_claimRowsKnown);
 				if(isWritten) {
 					TakeETagAfterSave();
 				}
 				return isWritten;
 			}
+		}
+
+		///<summary>The claim's rows as the window read them last, or as its own writes left them: its save does not go over others.</summary>
+		private readonly ClaimRowsKnown _claimRowsKnown=new ClaimRowsKnown();
+
+		///<summary>After a save that did not go because the claim is not as the window read it: its rows are shown as they are now, so that they are seen behind the message. What was typed elsewhere stays.</summary>
+		private void ShowRowsAfterRefusal() {
+			if(!_claimRowsKnown.IsSaveRefused) {
+				return;
+			}
+			_claimRowsKnown.IsSaveRefused=false;
+			_listClaimProcsReceivedPending.Clear();//Mark All Received was of the rows as they were
+			RefreshRows();
+			FillGrids();
 		}
 
 		private void TakeETagAfterSave() {
@@ -195,7 +209,7 @@ namespace OpenPmsDental {
 			bool SaveClaim(System.Action? actionSaved) {
 				return ClaimsEditRouted.SaveClaim(_claim,_listClaimValCodeLogs,_claimCondCodeLog,dictClaimProcs.Values.ToList(),_dictImageTypesPending,
 					ClaimsApiQuestionL.Ask,out errorTextSave,out _eTagSaved,isNew:IsNew && _isOkSave,claimSeen:_claimSeen,actionSaved:actionSaved,
-					claimToSendOfSave:claimToSendOfSave);
+					claimToSendOfSave:claimToSendOfSave,claimRowsKnown:_claimRowsKnown);
 			}
 			bool isSaved=OwnRowsWrite(() => {
 				if(!OpenPmsDentalBusiness.Api.Procs.ProceduresArea.IsOn()) {//the place of service before the next insurance's claims are printed or sent
@@ -208,6 +222,7 @@ namespace OpenPmsDental {
 			},() => claimToSendOfSave?.Item!=null);
 			if(!isSaved) {
 				_isClaimSaveRefused=true;
+				ShowRowsAfterRefusal();
 				ShowRefusal(errorTextSave);
 				return null;
 			}
@@ -236,10 +251,11 @@ namespace OpenPmsDental {
 			string errorText="";
 			bool SaveClaim() {
 				return ClaimsEditRouted.SaveClaim(claim,null,null,null,isThisClaim ? _dictImageTypesPending : null,ClaimsApiQuestionL.Ask,out errorText,
-					out _,isRecalculate:isRecalculate,context:context,claimSeen:isThisClaim ? _claimSeen : null);
+					out _,isRecalculate:isRecalculate,context:context,claimSeen:isThisClaim ? _claimSeen : null,claimRowsKnown:isThisClaim && isRecalculate ? _claimRowsKnown : null);
 			}
 			if(!(isThisClaim ? OwnRowsWrite(SaveClaim) : SaveClaim())) {
 				if(isThisClaim) {
+					ShowRowsAfterRefusal();
 					ShowRefusal(errorText);
 				}
 				else if(errorText!="") {
@@ -278,9 +294,16 @@ namespace OpenPmsDental {
 
 		///<summary>CLAIMS-MOVE-13 (S6, F24): Mark All Received from By Procedure and Pay in Place, written at once as the program writes each row:
 		///updateClaimProc with Context MarkAllReceived (Status Received; the API sets today's DateCP and DateEntry now), for the row and its labs.
-		///A refusal is shown once in the API's words and the rest are left; the rows are read again so the window shows what was saved.</summary>
+		///A refusal is shown once in the API's words and the rest are left; the rows are read again so the window shows what was saved. When they are not as the window read them last, for example since a payment
+		///arrived while its question was open, nothing is marked: UpdateClaimProc looks at each one's status once more, with the version that it goes with.</summary>
 		private void MarkAllReceivedRouted(List<ClaimProc> listClaimProcsToMark) {
 			using ApiSaveScope? apiSaveScope=Reads_BeginSaves();
+			if(_claimRowsKnown.IsChanged(ReadRowsSeen())) {
+				RefreshRows();
+				FillGrids();
+				MsgBox.Show(this,"This claim was changed after this window read it, for example by a payment that arrived, so nothing was marked received. The window shows it as it is now.");
+				return;
+			}
 			foreach(ClaimProc claimProc in listClaimProcsToMark) {
 				if(!ClaimsEditRouted.UpdateClaimProcFields(claimProc.ClaimProcNum,new ClaimProcUpdate { Status=nameof(ClaimProcStatus.Received) },
 					ApiClaims.ContextMarkAllReceived,out string errorText))

@@ -113,12 +113,19 @@ namespace OpenPmsDentalBusiness {
 			return jsonArrayAttachments;
 		}
 
+		///<summary>409: a row is not stored as the window read it.</summary>
+		private const string CodeRowChanged="row_changed";
+		private const string NameRowRead="SecDateTEdit";
+		///<summary>UNTIL saveClaimEdit.ClaimProcs.SecDateTEdit is in the generated client: an API that does not know the member refuses the whole save because of it. The program's own look at the rows
+		///(ClaimRowsKnown.IsChanged) comes before it either way.</summary>
+		private static readonly bool IsRowReadTaken=typeof(ClaimEditSaveClaimProcsItem).GetProperty(NameRowRead)!=null;
+
 		///<summary>What Edit Claim's save writes (ClaimEdit.UpdateClaim): the claim, its attached images (all of them, each with the kind recorded
 		///while the window was open, else left as recorded), the value codes and condition codes when the window has them (null leaves them), and the
 		///claim procedures the window changed. IsNew (G14) only at the OK of a window opened on a new claim: the API then logs "New claim created",
 		///as SaveCleanup does.</summary>
 		public static JsonObject MakeClaimEditSaveJson(Claim claim,List<ClaimValCodeLog>? listClaimValCodeLogs,ClaimCondCodeLog? claimCondCodeLog,
-			List<ClaimProc>? listClaimProcs,IReadOnlyDictionary<string,ImageType>? dictImageTypes,bool isNew=false,bool isRecalculate=false)
+			List<ClaimProc>? listClaimProcs,IReadOnlyDictionary<string,ImageType>? dictImageTypes,bool isNew=false,bool isRecalculate=false,ClaimRowsKnown? claimRowsKnown=null)
 		{
 			JsonObject jsonObject=new JsonObject { ["Claim"]=MakeClaimUpdateJson(claim) };
 			if(isNew) {
@@ -158,6 +165,10 @@ namespace OpenPmsDentalBusiness {
 				foreach(ClaimProc claimProc in listClaimProcs) {
 					JsonObject jsonObjectClaimProc=MakeClaimProcUpdateJson(claimProc);
 					jsonObjectClaimProc["ClaimProcNum"]=claimProc.ClaimProcNum;
+					DateTime? dateTimeRead=claimRowsKnown?.GetTime(claimProc.ClaimProcNum);
+					if(IsRowReadTaken && dateTimeRead?.Year>1880) {//another one stored: 409 row_changed, and nothing is written
+						jsonObjectClaimProc[NameRowRead]=JsonValue.Create(PracticeClock.ToApiOrByThisComputer(dateTimeRead.Value));
+					}
 					jsonArrayClaimProcs.Add(jsonObjectClaimProc);
 				}
 				jsonObject["ClaimProcs"]=jsonArrayClaimProcs;
@@ -205,15 +216,20 @@ namespace OpenPmsDentalBusiness {
 		///make their call with it (docs/specs/seat-date-claims.md, section 9). claimSeen (CLAIM-SEEN): what the window knows of the row, so that a column
 		///other work changed meanwhile is kept (in claim too), or the save refused when the window changed it as well. A claim set to Sent that the API receives as no payment asks about the next
 		///insurance's claims first (next_insurance_claims, primary_claims): what a Print or Send answer names, the program prints or sends once the claim is saved (ClaimsNextInsurance), after
-		///actionSaved, what the window still writes itself. claimToSendOfSave: for a claim that waits to be sent, whose row and check the save brings; claimSeen.AfterOwnWrite is then the caller's.</summary>
+		///actionSaved, what the window still writes itself. claimToSendOfSave: for a claim that waits to be sent, whose row and check the save brings; claimSeen.AfterOwnWrite is then the caller's.
+		///claimRowsKnown: the claim's rows as the window read them; when the stored ones are others, nothing is saved (ClaimRowsKnown.IsSaveRefused).</summary>
 		public static bool SaveClaim(Claim claim,List<ClaimValCodeLog>? listClaimValCodeLogs,ClaimCondCodeLog? claimCondCodeLog,List<ClaimProc>? listClaimProcs,
 			IReadOnlyDictionary<string,ImageType>? dictImageTypes,Func<ApiQuestion,string?> funcAsk,out string errorText,out string eTagSaved,bool isNew=false,
-			bool isRecalculate=false,string? context=null,ClaimSeen? claimSeen=null,Action? actionSaved=null,Api.ClaimsArea.ClaimToSendOfSave? claimToSendOfSave=null)
+			bool isRecalculate=false,string? context=null,ClaimSeen? claimSeen=null,Action? actionSaved=null,Api.ClaimsArea.ClaimToSendOfSave? claimToSendOfSave=null,
+			ClaimRowsKnown? claimRowsKnown=null)
 		{
 			string errorTextSave="";
 			string eTag="";
+			if(claimRowsKnown!=null) {
+				claimRowsKnown.IsSaveRefused=false;
+			}
 			Claim? claimSaved=ClaimsNextInsurance.SendAsking(funcAskUsed => {
-				if(!SaveClaimAsking(claim,listClaimValCodeLogs,claimCondCodeLog,listClaimProcs,dictImageTypes,funcAskUsed,out errorTextSave,out eTag,isNew,isRecalculate,context,claimSeen,claimToSendOfSave)) {
+				if(!SaveClaimAsking(claim,listClaimValCodeLogs,claimCondCodeLog,listClaimProcs,dictImageTypes,funcAskUsed,out errorTextSave,out eTag,isNew,isRecalculate,context,claimSeen,claimToSendOfSave,claimRowsKnown)) {
 					return null;
 				}
 				actionSaved?.Invoke();
@@ -226,27 +242,42 @@ namespace OpenPmsDentalBusiness {
 
 		private static bool SaveClaimAsking(Claim claim,List<ClaimValCodeLog>? listClaimValCodeLogs,ClaimCondCodeLog? claimCondCodeLog,List<ClaimProc>? listClaimProcs,
 			IReadOnlyDictionary<string,ImageType>? dictImageTypes,Func<ApiQuestion,string?> funcAsk,out string errorText,out string eTagSaved,bool isNew,
-			bool isRecalculate,string? context,ClaimSeen? claimSeen,Api.ClaimsArea.ClaimToSendOfSave? claimToSendOfSave,bool isReadAgain=false)
+			bool isRecalculate,string? context,ClaimSeen? claimSeen,Api.ClaimsArea.ClaimToSendOfSave? claimToSendOfSave,ClaimRowsKnown? claimRowsKnown,bool isReadAgain=false)
 		{
 			errorText="";
 			eTagSaved="";
 			bool isKept=claimSeen!=null && Api.ClaimsArea.ClaimReads.IsOn() && Api.ClaimsArea.ClaimReads.IsKept(claim.ClaimNum);
 			Api.Claim? claimApi;
 			Claim claimShown=claim.Copy();
+			string RefuseChanged() {
+				ApiLog.Write("CLAIM-SEEN: claim "+claim.ClaimNum.ToString(CultureInfo.InvariantCulture)+" not saved: it is not as the window read it.");
+				claimRowsKnown!.IsSaveRefused=true;
+				return Lans.g("FormClaimEdit","This claim was changed after this window read it, for example by a payment that arrived, so nothing was saved.")+"\r\n\r\n"
+					+Lans.g("FormClaimEdit","The window shows its procedures and payments as they are now, and what you typed is still there. Look at them, then press the button again.");
+			}
 			try {
 				string? eTagRead=null;
 				if(claimSeen!=null) {
 					Claim? claimNow;
+					List<ClaimProc>? listClaimProcsNow=null;//read after the ETag as well, and all of them before anything is compared
 					if(Api.ClaimsArea.ClaimReads.IsOn()) {//READS-RD6: row and ETag are of one answer
 						Api.ClaimsArea.ClaimEditData? claimEditData=Api.ClaimsArea.ClaimReads.Read(claim.ClaimNum);
 						eTagRead=claimEditData?.ETag;
 						claimNow=claimEditData?.Claim;
+						listClaimProcsNow=claimEditData?.LoadData.ListClaimProcs.FindAll(x => x.ClaimNum==claim.ClaimNum);
 					}
 					else {
 						eTagRead=ApiClaims.GetClaimETag(claim.ClaimNum);//first: a change after the row is read below is then refused by the API
 						claimNow=ClaimsAreaRouted.ReadClaim(claim.ClaimNum);
+						if(claimRowsKnown!=null) {
+							listClaimProcsNow=FuncReadClaimProcsOverride!=null ? FuncReadClaimProcsOverride(claim.ClaimNum) : ClaimProcs.RefreshForClaims(new List<long> { claim.ClaimNum });
+						}
 					}
 					if(claimNow!=null) {//gone: the API says so
+						if(claimRowsKnown!=null && listClaimProcsNow!=null && claimRowsKnown.IsChanged(listClaimProcsNow)) {
+							errorText=RefuseChanged();
+							return false;
+						}
 						List<string> listBoth=claimSeen.Merge(claim,claimNow);
 						if(listBoth.Count>0) {
 							ApiLog.Write("CLAIM-SEEN: claim "+claim.ClaimNum.ToString(CultureInfo.InvariantCulture)+" not saved: changed meanwhile and in the window: "
@@ -260,7 +291,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				//The API refuses the whole save when the recalculation of the next insurance's claims brings anything beside it.
 				JsonObject jsonObjectSave=context==ApiClaims.ContextNextInsuranceRecalc ? new JsonObject { ["Recalculate"]=true }
-					: MakeClaimEditSaveJson(claim,listClaimValCodeLogs,claimCondCodeLog,listClaimProcs,dictImageTypes,isNew,isRecalculate);
+					: MakeClaimEditSaveJson(claim,listClaimValCodeLogs,claimCondCodeLog,listClaimProcs,dictImageTypes,isNew,isRecalculate,claimRowsKnown);
 				ApiResponse<Api.Claim>? apiResponse=ApiClaims.SaveClaimEditAnswered(claim.ClaimNum,jsonObjectSave,funcAsk,context,eTagRead,
 					claimToSendOfSave?.GetNamed(claim.ClaimNum));
 				claimApi=apiResponse==null ? null : (apiResponse.Value ?? new Api.Claim());
@@ -268,7 +299,11 @@ namespace OpenPmsDentalBusiness {
 				claimToSendOfSave?.Take(apiResponse?.Screen,claim.ClaimNum);
 			}
 			catch(ApiPreconditionFailedException) when(isKept && !isReadAgain) {//CLICKS: it is not as shown any more. Nothing was saved, and now it is read: what is somebody else's is kept, or the save is refused
-				return SaveClaimAsking(claim,listClaimValCodeLogs,claimCondCodeLog,listClaimProcs,dictImageTypes,funcAsk,out errorText,out eTagSaved,isNew,isRecalculate,context,claimSeen,claimToSendOfSave,isReadAgain:true);
+				return SaveClaimAsking(claim,listClaimValCodeLogs,claimCondCodeLog,listClaimProcs,dictImageTypes,funcAsk,out errorText,out eTagSaved,isNew,isRecalculate,context,claimSeen,claimToSendOfSave,claimRowsKnown,isReadAgain:true);
+			}
+			catch(ApiException ex) when(claimRowsKnown!=null && (ex is ApiPreconditionFailedException || ex.Code==CodeRowChanged)) {//changed between the reading and the save
+				errorText=RefuseChanged();
+				return false;
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("CLAIMS-MOVE: saveClaimEdit for claim "+claim.ClaimNum.ToString(CultureInfo.InvariantCulture)+" refused: "+ex.ToLogLine());
