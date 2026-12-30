@@ -163,6 +163,11 @@ namespace OpenPmsApi.Tests {
 		#endregion When it is asked
 
 		#region The status
+		///<summary>The same members with the same values, in any order.</summary>
+		private static void AssertBody(string expected,JsonObject jsonObject) {
+			Assert.IsTrue(JsonNode.DeepEquals(JsonNode.Parse(expected),jsonObject),"expected "+expected+", sent "+jsonObject.ToJsonString());
+		}
+
 		private static FakeSetupListsApi.Refusal MakeFutureAppointments() {
 			return new FakeSetupListsApi.Refusal(409,"future_appointments","This patient has scheduled appointments in the future",x => {
 				x["AptNums"]=new JsonArray(61,62);
@@ -176,7 +181,7 @@ namespace OpenPmsApi.Tests {
 			List<JsonObject> listBodies=_kit.Serve(ApiOperations.SetPatientStatus,PatientsKit.ToJson(PatientsKit.MakePatient()));
 			Add(EnumAutomationTrigger.PatientOpen,automationAction:AutomationAction.ChangePatStatus,patientStatus:PatientStatus.Inactive);
 			Assert.AreEqual("",Trigger(EnumAutomationTrigger.PatientOpen));
-			Assert.AreEqual("{\"PatStatus\":\"Inactive\",\"Reason\":\"Automation\"}",listBodies.Single().ToJsonString());
+			AssertBody("{\"PatStatus\":\"Inactive\",\"Reason\":\"Automation\"}",listBodies.Single());
 			_kit.AssertRequests("POST /patients/10/SetStatus");
 			_kit.Lists.RefusalNext=new FakeSetupListsApi.Refusal(409,"patient_merged","The patient was merged");
 			StringAssert.Contains(Trigger(EnumAutomationTrigger.PatientOpen),"The patient was merged");
@@ -214,7 +219,7 @@ namespace OpenPmsApi.Tests {
 			});
 			Trigger(EnumAutomationTrigger.PatientOpen,isYes:true);
 			Assert.AreEqual(1,_listShown.Count);
-			Assert.AreEqual("{\"PatStatus\":\"Deceased\",\"Reason\":\"Automation\",\"DeleteFutureAppointments\":true}",listBodies.Single().ToJsonString());
+			AssertBody("{\"PatStatus\":\"Deceased\",\"Reason\":\"Automation\",\"DeleteFutureAppointments\":true}",listBodies.Single());
 			Assert.AreEqual(aptNumNamed,listBodiesDelete.Single()["AptNums"]!.AsArray().Single()!.GetValue<long>());
 		}
 		#endregion The status
