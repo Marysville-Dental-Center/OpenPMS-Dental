@@ -231,7 +231,7 @@ nothing but lists and answers that are routed already.
 
 ## 13. The summary of care
 
-`EhrCCD` makes the document of a patient's whole record (summary of care, clinical summary, electronic copy, patient export) and reads a received one. It reads each list of the patient once (the problems for each of their two sections), through the readers that the windows use; what was asked row by row is asked at once:
+`EhrCCD` makes the document of a patient's whole record (summary of care, clinical summary, electronic copy, patient export) and reads a received one. It reads each list of the patient once, through the readers that the windows use; what was asked row by row is asked at once:
 
 - **Codes.** SNOMED CT, LOINC and ICD-10 codes of a section are asked for in one call before they are looked up, and a code that several places name is asked for once in a document (`CodeSystemReads.Remember`, `Prepare`). CPT and HCPCS have no question for several codes.
 - **Laboratory results** take their orders from one list, and the list of units is read once instead of for each number.

@@ -431,7 +431,8 @@ namespace OpenPmsApi.Tests {
 					using Rig rig=new Rig(i==1);
 					if(i==1) {
 						ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Images || x==ApiArea.Clinical;
-						listSheetNums.ForEach(x => rig.Practice.DictLists["/api/v1/sheets/"+x+"/Whole"]=_ => MakeSheet(x));
+						//All three: the first in the list, whose page is shown, is the practice's own, of the same moment as "First exam".
+						Crud.SheetCrud.SelectMany("SELECT * FROM sheet WHERE PatNum="+_patient.PatNum+" AND SheetType="+(int)SheetTypeEnum.ExamSheet).ForEach(x => rig.Practice.DictLists["/api/v1/sheets/"+x.SheetNum+"/Whole"]=_ => MakeSheet(x.SheetNum));
 					}
 					CollectionAssert.AreEqual(Array.Empty<string>(),InWindow(() => {
 						System.Threading.SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());

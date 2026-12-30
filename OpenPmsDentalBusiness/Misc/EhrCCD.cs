@@ -3311,9 +3311,14 @@ Vital Signs
 			return "";
 		}
 
+		///<summary>READS-CLINICAL: read once for a document, two sections of which have problems.</summary>
+		private static List<Disease> GetProblems(Patient patCur) {
+			return Api.SetupLists.CodeSystemReads.GetWholeIfRemembering(() => Diseases.Refresh(patCur.PatNum))??Diseases.Refresh(patCur.PatNum);
+		}
+
 		///<summary>The functional and cognitive problems and results, whatever their type (diagnosis, finding, ...).</summary>
 		private static void FilterFunctionalStatus(Patient patCur) {
-			List<Disease> listProblemsAll=Diseases.Refresh(patCur.PatNum);
+			List<Disease> listProblemsAll=GetProblems(patCur);
 			List<Disease> listProblemsFiltered=new List<Disease>();
 			for(int i=0;i<listProblemsAll.Count;i++) {
 				if(listProblemsAll[i].FunctionStatus==FunctionalStatus.Problem) {
@@ -3421,7 +3426,7 @@ Vital Signs
 
 		///<summary>The standard problems, whatever their type (diagnosis, finding, ...).</summary>
 		private static void FilterProblem(Patient patCur) {
-			List<Disease> listProblemsAll=Diseases.Refresh(patCur.PatNum);
+			List<Disease> listProblemsAll=GetProblems(patCur);
 			List<Disease> listProblemsFiltered=new List<Disease>();
 			for(int i=0;i<listProblemsAll.Count;i++) {
 				if(listProblemsAll[i].FunctionStatus!=FunctionalStatus.Problem) {

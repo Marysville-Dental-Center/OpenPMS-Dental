@@ -57,7 +57,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			listCodes.ForEach(x => dictRemembered[(typeof(T),x)]=listRows.Find(y => DatabaseText.IsSame(funcCode(y),x)));
 		}
 
-		///<summary>For a short list whose service has no question for several codes: read whole, once while somebody remembers. Null while nobody does.</summary>
+		///<summary>For a short list whose service has no question for several codes, and for the patient's problems in a document: read whole, once while somebody remembers. Null while nobody does.</summary>
 		public static List<T>? GetWholeIfRemembering<T>(Func<List<T>> funcRead) where T:TableBase {
 			Dictionary<Type,object>? dictLists=_dictListsRemembered;
 			if(dictLists==null) {

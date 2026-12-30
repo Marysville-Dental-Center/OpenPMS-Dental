@@ -195,7 +195,6 @@ namespace OpenPmsApi.Tests {
 				}
 				List<string> listRequests=areaKit.TakeRequests();
 				Assert.IsTrue(listRequests.Count>0,message);
-				listRequests.Remove("GET /diseases?PatNum="+arrayPatNums[i]);//for each of the two sections that have problems
 				Assert.AreEqual("",string.Join("\n",listRequests.GroupBy(x => x).Where(x => x.Count()>1).Select(x => x.Count()+" times "+x.Key)),message);
 			}
 		}
