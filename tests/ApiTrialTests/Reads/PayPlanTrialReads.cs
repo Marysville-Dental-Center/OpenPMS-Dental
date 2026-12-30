@@ -25,20 +25,22 @@ namespace ApiTrialTests.Reads {
 		private const string TABLE=ReadResult.NAME+".";
 		///<summary>A plan whose patient is gone is on no account, so no window opens it.</summary>
 		private const string OF_PATIENT="AND payplan.PatNum IN (SELECT PatNum FROM patient) ";
-		private static readonly EnumPermType[] _arrayRightsModules={ EnumPermType.AccountModule,EnumPermType.ChartModule,EnumPermType.TPModule,EnumPermType.AppointmentsModule };
+		private static readonly EnumPermType[] _arrayRightsPlan={ EnumPermType.AccountModule };
+		private static readonly EnumPermType[] _arrayRightsCharges={ EnumPermType.AccountModule,EnumPermType.ChartModule,EnumPermType.TPModule,EnumPermType.AppointmentsModule,EnumPermType.PaymentCreate,EnumPermType.PaymentEdit,
+			EnumPermType.SplitCreatePastLockDate,EnumPermType.AdjustmentCreate,EnumPermType.PayPlanEdit };
 
 		public static IEnumerable<ReadTrial> Get() {
-			yield return new ReadTrial(PLAN) { Operations=new[] { ApiOperations.GetPayPlanEdit },Rights=_arrayRightsModules,Cases=x => GetPlans(x).Select(y => MakeCase(y,0)) };
-			yield return new ReadTrial(PLAN_NEW) { Operations=new[] { ApiOperations.GetNewPayPlanEdit },Rights=_arrayRightsModules,Cases=x => GetPatients(x).Select(y => MakeCase(0,y)) };
-			yield return new ReadTrial(CREDITS) { Operations=new[] { ApiOperations.GetAccountCharges },Rights=_arrayRightsModules,Cases=x => GetPlans(x,"PlanNum=0 AND ").SelectMany(MakeCreditsCases) };
+			yield return new ReadTrial(PLAN) { Operations=new[] { ApiOperations.GetPayPlanEdit },Rights=_arrayRightsPlan,Cases=x => GetPlans(x).Select(y => MakeCase(y,0)) };
+			yield return new ReadTrial(PLAN_NEW) { Operations=new[] { ApiOperations.GetNewPayPlanEdit },Rights=_arrayRightsPlan,Cases=x => GetPatients(x).Select(y => MakeCase(0,y)) };
+			yield return new ReadTrial(CREDITS) { Operations=new[] { ApiOperations.GetAccountCharges },Rights=_arrayRightsCharges,Cases=x => GetPlans(x,"PlanNum=0 AND ").SelectMany(MakeCreditsCases) };
 			foreach(ReadTrial readTrial in GetDynamic()) {
 				yield return readTrial;
 			}
 		}
 
 		private static IEnumerable<ReadTrial> GetDynamic() {
-			yield return new ReadTrial(DYNAMIC) { Operations=new[] { ApiOperations.GetPayPlanEdit,ApiRowTables.Get<DbProcedure>().List! },Rights=_arrayRightsModules,Cases=x => GetDynamicPlans(x).Select(MakeDynamicCase) };
-			yield return new ReadTrial(UNATTACHED) { Operations=new[] { ApiOperations.GetAccountCharges },Rights=_arrayRightsModules,Cases=x => GetDynamicPlans(x).Select(MakeUnattachedCase) };
+			yield return new ReadTrial(DYNAMIC) { Operations=new[] { ApiOperations.GetPayPlanEdit,ApiRowTables.Get<DbProcedure>().List! },Rights=_arrayRightsPlan,Cases=x => GetDynamicPlans(x).Select(MakeDynamicCase) };
+			yield return new ReadTrial(UNATTACHED) { Operations=new[] { ApiOperations.GetAccountCharges },Rights=_arrayRightsCharges,Cases=x => GetDynamicPlans(x).Select(MakeUnattachedCase) };
 		}
 
 		///<summary>Those with the most charges, with the most payments, with the most insurance payments, a closed one, and one of a guarantor of another family.</summary>
