@@ -191,6 +191,7 @@ namespace OpenPmsApi.Tests {
 				B.Task task=MakeTask(31);
 				UserControlTasks userControlTasks=Get<UserControlTasks>(formTasks,"userControlTasks1");
 				userControlTasks.TaskObjectTypeGoTo=B.TaskObjectType.Patient;
+				_kit.Api.Delete("/patients/7");//else the stand-in looks for them in the database that a class before this one may have left
 				userControlTasks.KeyNumGoTo=7;
 				using MessageBoxesClosed messageBoxesClosed=new MessageBoxesClosed();
 				formTasks.GetType().GetMethod("userControlTasks1_GoToChanged",FLAGS)!.Invoke(formTasks,new object?[] { null,EventArgs.Empty });
