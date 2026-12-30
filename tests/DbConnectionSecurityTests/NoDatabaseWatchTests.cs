@@ -75,6 +75,7 @@ namespace DbConnectionSecurityTests {
 			question=DatabaseQuestion.Judge(new[] { driver,connection,unknown,reader,reader,caller })!;
 			Assert.AreEqual((QuestionKind.Thread,"Patients.GetPat","Patients.GetPat < Patients.GetNameFL"),(question.Kind,question.AskedBy,question.Way));
 			Assert.IsTrue(question.IsOfProgram);
+			Assert.IsNull(DatabaseQuestion.OfApiCall(new System.Diagnostics.StackTrace(false)),"A test's own call of the API");
 		}
 
 		///<summary>A list in memory is filled from the database behind CacheAbs.FillFromApi, which asks whether the lists are the API's.</summary>

@@ -29,7 +29,8 @@ One `.tsv` file for each process, written again at each new row.
 | `Thread` | a thread of the program asked, with no window on its stack | the same |
 | `AreaOff` | as these, but on the way stands a question about an area that the test has not switched on; the column names it | switch the area on in the test, or leave it to the area's own tests |
 | `Test` | the test called a method of the program itself: it arranges, checks, or tries that method | nothing; for a reader that is itself the subject, a look |
-| `Direct` | a window asked while the test reads nothing through the API: today's way | nothing. It shows that the tests work with this window; one with `Direct` rows and no `Window` row asks nothing any more in these tests |
+| `Direct` | a window asked while the test reads nothing through the API: today's way | nothing. It shows that the tests work with this window; one with `Direct` rows and no `Window` row asks nothing any more in these tests, if it also has `Api` rows |
+| `Api` | a window made a call of the OpenPMS API while something is read through it | nothing. It shows that the tests came through this method with reading on |
 | `Unclear` | the stack could not be read | the column "Asked by" has the error |
 
 `Way` goes from the method that asked up to the window's. The tables are named, never a value.

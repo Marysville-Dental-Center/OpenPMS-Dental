@@ -16,6 +16,8 @@ namespace NoDatabaseWatch {
 		public const string VARIABLE_STOP="OPMS_NO_DATABASE_STOP";
 		///<summary>By the assembly: the tests of the watch have it compiled in, and may themselves run under the watch.</summary>
 		private static readonly string PROPERTY="NoDatabaseWatch "+typeof(Watch).Assembly.GetName().Name;
+		///<summary>.NET's own name for the calls of HttpClient.</summary>
+		private const string SOURCE_HTTP="System.Net.Http";
 		private static readonly object _lock=new object();
 		private static readonly Dictionary<string,Row> _dictRows=new Dictionary<string,Row>(StringComparer.Ordinal);
 		private static ActivityListener? _activityListener;
@@ -35,7 +37,7 @@ namespace NoDatabaseWatch {
 			_folder=folder;
 			_isStopping=isStopping;
 			_activityListener=new ActivityListener {
-				ShouldListenTo=x => x.Name=="MySqlConnector",
+				ShouldListenTo=x => x.Name=="MySqlConnector" || x.Name==SOURCE_HTTP,
 				Sample=(ref ActivityCreationOptions<ActivityContext> x) => ActivitySamplingResult.AllData,
 				ActivityStarted=OnStarted,
 				ActivityStopped=OnStopped,
@@ -46,13 +48,14 @@ namespace NoDatabaseWatch {
 
 		///<summary>On the thread that asks, so the stack is still there.</summary>
 		private static void OnStarted(Activity activity) {
-			if(activity.OperationName!="Execute" || _isJudging) {
+			bool isHttp=activity.Source.Name==SOURCE_HTTP;
+			if((!isHttp && activity.OperationName!="Execute") || _isJudging) {
 				return;
 			}
 			DatabaseQuestion? question;
 			_isJudging=true;//what this looks at may itself ask something
 			try {
-				question=DatabaseQuestion.FromStack(new StackTrace(false));
+				question=isHttp ? DatabaseQuestion.OfApiCall(new StackTrace(false)) : DatabaseQuestion.FromStack(new StackTrace(false));
 			}
 			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
 				question=new DatabaseQuestion { Kind=QuestionKind.Unclear,AskedBy=ex.GetType().Name+": "+ex.Message };
@@ -61,6 +64,10 @@ namespace NoDatabaseWatch {
 				_isJudging=false;
 			}
 			if(question==null) {
+				return;
+			}
+			if(question.Kind==QuestionKind.Api) {
+				Add(question,"");
 				return;
 			}
 			if(_isStopping && question.IsOfProgram) {

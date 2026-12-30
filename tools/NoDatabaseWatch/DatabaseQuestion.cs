@@ -19,6 +19,8 @@ namespace NoDatabaseWatch {
 		Test,
 		///<summary>A window asked while nothing is read through the API: today's way. It says that the tests work with this window at all, and what it had to lose.</summary>
 		Direct,
+		///<summary>A window made a call of the OpenPMS API while something is read through it: with reading on, the tests came through this method. No question to the database.</summary>
+		Api,
 		Unclear,
 	}
 
@@ -43,6 +45,18 @@ namespace NoDatabaseWatch {
 			bool isAnythingRead=KnownProgram.IsAnythingRead();
 			DatabaseQuestion? question=Judge(stackTrace.GetFrames().Select(x => (x.GetMethod(),x.GetILOffset())),isAnythingRead);
 			return isAnythingRead || question?.Kind==QuestionKind.Direct ? question : null;
+		}
+
+		///<summary>For a call of the API: the window's method that made it. Null without one, and while nothing is read through the API.</summary>
+		public static DatabaseQuestion? OfApiCall(StackTrace stackTrace) {
+			if(!KnownProgram.IsAnythingRead()) {
+				return null;
+			}
+			DatabaseQuestion? question=Judge(stackTrace.GetFrames().Select(x => (x.GetMethod(),x.GetILOffset())),isAnythingRead:false);
+			if(question?.Kind!=QuestionKind.Direct) {
+				return null;
+			}
+			return new DatabaseQuestion { Kind=QuestionKind.Api,Window=question.Window };//how the call was made does not matter
 		}
 
 		///<summary>The methods of a stack, the innermost first, each with its place (offset in its IL; below 0 when it is not known).</summary>

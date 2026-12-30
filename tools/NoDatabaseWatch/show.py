@@ -17,6 +17,7 @@ def main():
     windows = collections.defaultdict(lambda: collections.defaultdict(set))
     others = collections.Counter()
     worked = set()
+    api = set()
     for path in sorted(pathlib.Path(sys.argv[1]).rglob('*.tsv')):
         with open(path, encoding='utf-8', newline='') as file:
             for row in csv.DictReader(file, delimiter='\t', quoting=csv.QUOTE_NONE):
@@ -27,13 +28,16 @@ def main():
                     windows[place.split('.')[0]][(place, row['Asked by'])].add(row['Tables'])
                 elif row['Kind'] == 'Direct':
                     worked.add(place.split('.')[0])
+                elif row['Kind'] == 'Api':
+                    api.add(place.split('.')[0])
                 else:
                     others[row['Kind'] + (' (' + row['Area that is off in the test'] + ')' if row['Area that is off in the test'] else '')] += 1
     for window in sorted(windows, key=lambda x: (-len(windows[x]), x)):
         print(window + ': ' + str(len(windows[window])))
         for (place, asked), tables in sorted(windows[window].items()):
             print('  ' + place.partition('.')[2] + ' < ' + asked + '  [' + '; '.join(sorted(x for x in tables if x)) + ']')
-    print('Asked nothing any more: ' + (', '.join(sorted(worked - set(windows))) or 'none'))
+    print('Asked nothing any more, with reading on: ' + (', '.join(sorted(api - set(windows))) or 'none'))
+    print('Only seen without reading through the API: ' + (', '.join(sorted(worked - api - set(windows))) or 'none'))
     print(str(sum(len(x) for x in windows.values())) + ' questions of ' + str(len(windows)) + ' windows; besides: ' + (', '.join(f'{x} {n}' for x, n in others.most_common()) or 'none'))
 
 
