@@ -86,7 +86,7 @@ INSERT INTO `vitalsign` (`VitalsignNum`,`PatNum`,`Height`,`Weight`,`BpSystolic`,
 --
 -- One lab panel and its results. ehrlabresult is read without ORDER BY (WHERE EhrLabNum IN (...)): the rows are inserted in the
 -- order 9, 2, 14, 1, ... below, and MariaDB 10.11 returns them in that order (written), not by key. ValueType is
--- parsed with Enum.Parse: NM writes ObservationValueNumeric (ToStringNetFx: 15 significant digits, E notation, no sign on zero),
+-- parsed with Enum.Parse: NM writes ObservationValueNumeric (EhrCCD.GetPlainNumber: 15 significant digits, written out, no sign on zero),
 -- "4" and " NM " parse as NM too; "nm", "XX" and "" fall back to CE. A type that says nothing about where the value is takes the
 -- first one there is (coded, text, date, a number other than 0). A number is a quantity (PQ) only when its unit stands in the ucum
 -- rows below, letter for letter; "U" does not, so it is text (ST). The laboratory names no code system for its tests: TEST-L01 to

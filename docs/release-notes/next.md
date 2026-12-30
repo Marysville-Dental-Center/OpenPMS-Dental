@@ -1481,6 +1481,9 @@ An old database can hold an empty date in another form than Open PMS writes toda
   refused, and a message says which order has it.
 - Lab Orders: a new result, imported or typed, no longer gets the notes of other lab orders, which could be another patient's. Results stored before may have such notes: compare a note that does not fit with the
   laboratory's report. (How many there may be: [port note](../port-notes/BUGS-CHART.md#notes-of-other-orders-on-a-lab-result-91).)
+- Lab Orders: a result that is a number is stored with up to eight decimal places. Before, it was rounded to two when it was typed or imported: 0.004 was stored as 0.00. Results stored before stay as they are: compare a small
+  number that matters with the laboratory's report. The EHR patient list compares with the same places.
+- Summary of care: a laboratory result that is a very small or very large number is written out, 0.00001 and not 1E-05.
 - Lab Orders: Delete in the window of a new order stores nothing; it left an empty order in the chart and counted it as ordered.
 - Lab Orders, Import: when a provider imports, the imported order is marked as entered by the provider, not another one of the list.
 - Lab import: a message with the number of an order in another patient's chart moves that order to the patient you chose, as before. Now a message says from whose chart it was taken and how many of its images stayed there (look at

@@ -118,7 +118,8 @@ namespace OpenPmsApi.Tests {
 				rig.Kit!.Lists.Serve(ApiOperations.ListChartLetters,call => {
 					dictQuery=call.Query;
 					return new JsonObject { ["Items"]=new JsonArray(new[] { (71L,"aa","Replaced"),(72L,"bb","Current") }.Select(x => (JsonNode?)System.Text.Json.JsonSerializer.SerializeToNode(new ChartLetter { DocNum=x.Item1,
-						ChartLetterHash=x.Item2,Status=x.Item3,PatNum=_chartDb.Anna.PatNum,DateCreated=DateTimeOffset.Now,ETag="\"d\"" },OpenPmsDentalBusiness.Api.ApiJson.Options)).ToArray()) };
+						ChartLetterHash=x.Item2,Status=x.Item3,PatNum=_chartDb.Anna.PatNum,DateCreated=DateTimeOffset.Now,ETag="\"d\"" },
+						new System.Text.Json.JsonSerializerOptions(OpenPmsDentalBusiness.Api.ApiJson.Options) { DefaultIgnoreCondition=System.Text.Json.Serialization.JsonIgnoreCondition.Never })).ToArray()) };
 				});
 				System.Data.DataTable? table=null;
 				Assert.AreEqual("",string.Join("\n",GetCommands(() => table=B.ChartLetters.GetHashTableForPatient(_chartDb.Anna.PatNum))));

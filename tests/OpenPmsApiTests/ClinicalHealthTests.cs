@@ -84,9 +84,9 @@ namespace OpenPmsApi.Tests {
 			}
 			Assert.AreEqual(0,_kit.TakeRequests().Count);
 			string source=ApiAreaTests.ReadSource("OpenPmsDentalBusiness","Data Interface","EhrProvKeys.cs");
-			int index=source.IndexOf("if(ClinicalCalls.IsRouted()) {",StringComparison.Ordinal);
+			int index=source.LastIndexOf("if(ClinicalCalls.IsRouted()) {",source.IndexOf("HealthSaves.SaveRow(ehrProvKey,",StringComparison.Ordinal),StringComparison.Ordinal);//the window's save
 			string routed=source.Substring(index,source.IndexOf("return \"\";",index,StringComparison.Ordinal)-index);
-			StringAssert.Contains(routed,"HealthSaves.SaveRow(ehrProvKey,");
+			StringAssert.Contains(routed,"HealthSaves.SaveRow(ehrProvKey,","in the same block, before its return");
 			Assert.IsFalse(routed.Contains("MakeLogEntry"));
 		}
 

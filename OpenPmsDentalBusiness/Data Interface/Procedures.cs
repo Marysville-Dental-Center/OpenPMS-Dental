@@ -1093,8 +1093,8 @@ namespace OpenPmsDentalBusiness {
 			if(listProcNums.Count==0) {
 				return new List<Procedure>();
 			}
-			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Procedures)) {//READS-CLINICAL: the list has no deleted ones
-				return ApiRows.List(new ProcedureFilter { ProcNumLabs=listProcNums.Where(x => x>0).Distinct().ToList() });
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Procedures)) {//READS-CLINICAL: the list has the deleted ones too
+				return ApiRows.List(new ProcedureFilter { ProcNumLabs=listProcNums.Where(x => x>0).Distinct().ToList() }).FindAll(x => x.ProcStatus!=ProcStat.D);
 			}
 			return Crud.ProcedureCrud.SelectMany("SELECT * FROM procedurelog WHERE ProcStatus<>"+POut.Int((int)ProcStat.D)+" AND ProcNumLab IN ("+string.Join(",",listProcNums)+")");
 		}

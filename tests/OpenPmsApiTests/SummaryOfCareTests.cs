@@ -125,7 +125,11 @@ namespace OpenPmsApi.Tests {
 			JsonObject MakePage(IEnumerable<JsonObject> enumerableRows) => new JsonObject { ["Items"]=new JsonArray(enumerableRows.Select(x => x.DeepClone()).ToArray()),["Next"]=null,["ServerDateTime"]="2026-03-04T10:00:00-08:00" };
 			//The results of a patient are those of the patient's orders.
 			Dictionary<long,long> dictPatNums=Crud.EhrLabCrud.SelectMany("SELECT * FROM ehrlab").ToDictionary(x => x.EhrLabNum,x => x.PatNum);
-			ILookup<string,JsonObject> lookupResults=Crud.EhrLabResultCrud.SelectMany("SELECT * FROM ehrlabresult").ToLookup(x => dictPatNums[x.EhrLabNum].ToString(CultureInfo.InvariantCulture),x => ClinicalKit.ToJson(x));
+			ILookup<string,JsonObject> lookupResults=Crud.EhrLabResultCrud.SelectMany("SELECT * FROM ehrlabresult").ToLookup(x => dictPatNums[x.EhrLabNum].ToString(CultureInfo.InvariantCulture),x => {
+				JsonObject jsonObject=ClinicalKit.ToJson(x);//has numbers as a save rounds them; the service answers what is stored
+				(jsonObject["ObservationValueNumeric"],jsonObject["ObservationValueNumber1"],jsonObject["ObservationValueNumber2"])=(x.ObservationValueNumeric,x.ObservationValueNumber1,x.ObservationValueNumber2);
+				return jsonObject;
+			});
 			areaKit.Api.Serve(ApiRowTables.Get<EhrLabResult>().List!,call => MakePage(lookupResults[call.Query["PatNum"]]));
 			ILookup<string,JsonObject> lookupRaces=Crud.PatientCrud.SelectMany("SELECT * FROM patient").SelectMany(x => PatientRaces.GetForPatient(x.PatNum)).ToLookup(x => x.PatNum.ToString(CultureInfo.InvariantCulture),
 				x => new JsonObject { ["PatientRaceNum"]=x.PatientRaceNum,["PatNum"]=x.PatNum,["CdcrecCode"]=x.CdcrecCode,["Description"]=x.Description??"",["HeirarchicalCode"]=x.HeirarchicalCode??"",["IsEthnicity"]=x.IsEthnicity });
@@ -145,6 +149,26 @@ namespace OpenPmsApi.Tests {
 			xml=Regex.Replace(xml,@"\b(\d{14})[+-]\d{4}\b",x => DateTime.TryParseExact(x.Groups[1].Value,"yyyyMMddHHmmss",CultureInfo.InvariantCulture,DateTimeStyles.None,out DateTime dateTime)
 				&& dateTime>=dateTimeBefore && dateTime<=dateTimeAfter ? "now" : x.Value);
 			return xml+"\n"+warnings;
+		}
+
+		///<summary>A laboratory's number is stored as it is, not rounded as an amount of money, from the database as through the API, and it is written out.</summary>
+		[TestMethod]
+		public void ASmallResult_IsNotRounded_AndIsWrittenOut() {
+			EhrLabResult ehrLabResult=new EhrLabResult { EhrLabNum=987654,ObservationValueNumeric=0.004,ObservationValueNumber1=0.00125,ObservationValueNumber2=128 };
+			long ehrLabResultNum=Crud.EhrLabResultCrud.Insert(ehrLabResult);
+			try {
+				EhrLabResult ehrLabResultStored=Crud.EhrLabResultCrud.SelectOne(ehrLabResultNum);
+				Assert.AreEqual((0.004,0.00125,128.0),(ehrLabResultStored.ObservationValueNumeric,ehrLabResultStored.ObservationValueNumber1,ehrLabResultStored.ObservationValueNumber2));
+				ehrLabResultStored.ObservationValueNumeric=0.0005;
+				Crud.EhrLabResultCrud.Update(ehrLabResultStored);
+				Assert.AreEqual(0.0005,Crud.EhrLabResultCrud.SelectOne(ehrLabResultNum).ObservationValueNumeric);
+				Assert.AreEqual(0.00125,ClinicalKit.ToJson(ehrLabResultStored)["ObservationValueNumber1"]!.GetValue<double>(),"what a save through the API sends");
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM ehrlabresult WHERE EhrLabResultNum="+ehrLabResultNum);
+			}
+			Assert.AreEqual("0.00001|0.004|-0.00025|128|0|150000000000000000000|1E+40|1E-40",
+				string.Join("|",new[] { 0.00001,0.004,-0.00025,128,0,1.5E+20,1E+40,1E-40 }.Select(x => EhrCCD.GetPlainNumber(x))));
 		}
 
 		///<summary>PatNum 1 has something of everything; the others are the charts of the rules (Rule-*.xml), with codes and rows that are gone; 6 is empty.</summary>

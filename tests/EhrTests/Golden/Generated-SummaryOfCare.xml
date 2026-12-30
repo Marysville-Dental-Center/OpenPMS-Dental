@@ -600,21 +600,21 @@ Laboratory Test Results
                         <tr>
                            <td>TEST-L03</td>
                            <td>TEST short three</td>
-                           <td>1.5E+20 /L</td>
+                           <td>150000000000000000000 /L</td>
                            <td />
                            <td>20250301</td>
                         </tr>
                         <tr>
                            <td>TEST-L04</td>
                            <td>TEST eighteen digits</td>
-                           <td>1.23456789012346E+17</td>
+                           <td>123456789012346000</td>
                            <td />
                            <td>202503</td>
                         </tr>
                         <tr>
                            <td>TEST-L05</td>
                            <td>TEST small</td>
-                           <td>1E-05 g</td>
+                           <td>0.00001 g</td>
                            <td />
                            <td>2025</td>
                         </tr>
@@ -792,7 +792,7 @@ Laboratory Test Results
                            <code code="TEST0023" displayName="TEST display" codeSystem="2.16.840.1.113883.6.1" codeSystemName="LOINC" />
                            <statusCode code="completed" />
                            <effectiveTime value="20250301" />
-                           <value xsi:type="PQ" value="1.5E+20" unit="/L" />
+                           <value xsi:type="PQ" value="150000000000000000000" unit="/L" />
                            <referenceRange>
                               <observationRange>
                                  <text nullFlavor="UNK" />
@@ -820,7 +820,7 @@ Laboratory Test Results
                            </code>
                            <statusCode code="completed" />
                            <effectiveTime value="202503" />
-                           <value xsi:type="ST">1.23456789012346E+17</value>
+                           <value xsi:type="ST">123456789012346000</value>
                            <referenceRange>
                               <observationRange>
                                  <text nullFlavor="UNK" />
@@ -848,7 +848,7 @@ Laboratory Test Results
                            </code>
                            <statusCode code="completed" />
                            <effectiveTime value="2025" />
-                           <value xsi:type="PQ" value="1E-05" unit="g" />
+                           <value xsi:type="PQ" value="0.00001" unit="g" />
                            <referenceRange>
                               <observationRange>
                                  <text nullFlavor="UNK" />

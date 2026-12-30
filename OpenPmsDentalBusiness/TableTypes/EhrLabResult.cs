@@ -71,14 +71,17 @@ namespace OpenPmsDentalBusiness {
 		///<summary>OBX.5.1</summary>
 		public string ObservationValueComparator;
 		///<summary>OBX.5.2</summary>
+		[CrudColumn(SpecialType=CrudSpecialColType.Double,DecimalPlaces=8)]
 		public double ObservationValueNumber1;
 		///<summary>OBX.5.3</summary>
 		public string ObservationValueSeparatorOrSuffix;
 		///<summary>OBX.5.4</summary>
+		[CrudColumn(SpecialType=CrudSpecialColType.Double,DecimalPlaces=8)]
 		public double ObservationValueNumber2;
 		#endregion
 		#region if NM (Numeric)
 		///<summary>OBX.5.1</summary>
+		[CrudColumn(SpecialType=CrudSpecialColType.Double,DecimalPlaces=8)]
 		public double ObservationValueNumeric;
 		#endregion
 		#region if FT, ST, or TX (Text/String Data)

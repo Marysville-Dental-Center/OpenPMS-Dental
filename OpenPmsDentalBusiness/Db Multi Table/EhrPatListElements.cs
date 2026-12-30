@@ -83,7 +83,7 @@ namespace OpenPmsDentalBusiness {
 								break;
 							case HL70125.NM:
 								select+=",ehrlabresult"+i+".ObservationValueNumeric";
-								where+="AND ehrlabresult"+i+".ObservationValueNumeric"+GetOperandText(elementList[i].Operand)+POut.Double(PIn.Double(elementList[i].LabValue))+" "
+								where+="AND ehrlabresult"+i+".ObservationValueNumeric"+GetOperandText(elementList[i].Operand)+POut.Double(PIn.Double(elementList[i].LabValue),decimalPlaces:8)+" "
 									+"AND ehrlabresult"+i+".ValueType='NM' ";
 								break;
 							case HL70125.FT:

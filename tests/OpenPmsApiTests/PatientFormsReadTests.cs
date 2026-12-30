@@ -438,7 +438,7 @@ namespace OpenPmsApi.Tests {
 						return new FormExamSheets { PatNum=_patient.PatNum };
 					},"FormExamSheets_Load",form => {
 						GridOD grid=WindowRig.Get<GridOD>(form,"gridMain");
-						WaitUntil(() => grid.ListGridRows.Count==2,"the sheets");
+						WaitUntil(() => grid.ListGridRows.Count==3,"the sheets");
 						arrayTexts[i]=form.Text+"\n"+string.Join("\n",GetRows(grid));
 						if(isApiOn()) {
 							WaitUntil(() => typeof(FormExamSheets).GetField("_bitmapPreview",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(form)!=null,"the page");
@@ -450,6 +450,7 @@ namespace OpenPmsApi.Tests {
 				}
 				Assert.AreEqual(arrayTexts[0],arrayTexts[1]);
 				StringAssert.Contains(arrayTexts[1],"First exam");
+				StringAssert.Contains(arrayTexts[1],"Not in this list","The practice's own, which Patient Forms has not: it is an exam sheet too.");
 				StringAssert.Contains(arrayTexts[1],"First question=Sample answer,Second question=Sample answer");
 			}
 			finally {

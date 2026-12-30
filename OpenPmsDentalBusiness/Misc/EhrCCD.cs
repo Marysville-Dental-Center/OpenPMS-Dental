@@ -2077,13 +2077,13 @@ Laboratory Test Results
 					value=text;
 					break;
 				case EhrLaboratories.HL70125.NM:
-					return ehrLabResult.ObservationValueNumeric.ToStringNetFx();
+					return GetPlainNumber(ehrLabResult.ObservationValueNumeric);
 				case EhrLaboratories.HL70125.SN:
-					value=ehrLabResult.ObservationValueComparator+ehrLabResult.ObservationValueNumber1.ToStringNetFx();
+					value=ehrLabResult.ObservationValueComparator+GetPlainNumber(ehrLabResult.ObservationValueNumber1);
 					if(!string.IsNullOrWhiteSpace(ehrLabResult.ObservationValueSeparatorOrSuffix)) {
 						value+=ehrLabResult.ObservationValueSeparatorOrSuffix;
 						if(ehrLabResult.ObservationValueSeparatorOrSuffix!="+" || ehrLabResult.ObservationValueNumber2!=0) {//2+
-							value+=ehrLabResult.ObservationValueNumber2.ToStringNetFx();
+							value+=GetPlainNumber(ehrLabResult.ObservationValueNumber2);
 						}
 					}
 					break;
@@ -2097,9 +2097,19 @@ Laboratory Test Results
 			//The type says nothing about where the value is (a laboratory's own type is read as CE).
 			value=new[] { coded,text,dateTime }.FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))??"";
 			if(value=="" && ehrLabResult.ObservationValueNumeric!=0) {
-				value=ehrLabResult.ObservationValueNumeric.ToStringNetFx();
+				value=GetPlainNumber(ehrLabResult.ObservationValueNumeric);
 			}
 			return value;
+		}
+
+		///<summary>As a person reads and another program takes it, with a period: 0.00001 and not 1E-05.  What is too small or too large to be written out keeps its exponent.</summary>
+		public static string GetPlainNumber(double number) {
+			string text=number.ToStringNetFx(CultureInfo.InvariantCulture);
+			if(!text.Contains('E') || !decimal.TryParse(text,NumberStyles.Float,CultureInfo.InvariantCulture,out decimal plain) || plain==0) {
+				return text;
+			}
+			string textPlain=plain.ToString("0."+new string('#',28),CultureInfo.InvariantCulture);
+			return double.Parse(textPlain,CultureInfo.InvariantCulture)==double.Parse(text,CultureInfo.InvariantCulture) ? textPlain : text;
 		}
 
 		private static string GetLabValueCoded(EhrLabResult ehrLabResult) {

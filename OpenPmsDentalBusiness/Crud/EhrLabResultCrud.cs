@@ -274,10 +274,10 @@ namespace OpenPmsDentalBusiness.Crud{
 					            ehrLabResult.ObservationValueDateTime,
 					POut.Time  (ehrLabResult.ObservationValueTime,false),
 					            ehrLabResult.ObservationValueComparator,
-					POut.Double(ehrLabResult.ObservationValueNumber1),
+					POut.Double(ehrLabResult.ObservationValueNumber1, decimalPlaces:8),
 					            ehrLabResult.ObservationValueSeparatorOrSuffix,
-					POut.Double(ehrLabResult.ObservationValueNumber2),
-					POut.Double(ehrLabResult.ObservationValueNumeric),
+					POut.Double(ehrLabResult.ObservationValueNumber2, decimalPlaces:8),
+					POut.Double(ehrLabResult.ObservationValueNumeric, decimalPlaces:8),
 					            ehrLabResult.ObservationValueText,
 					            ehrLabResult.UnitsID,
 					            ehrLabResult.UnitsText,
@@ -361,10 +361,10 @@ namespace OpenPmsDentalBusiness.Crud{
 				+"'"+POut.String(ehrLabResult.ObservationValueDateTime)+"',"
 				+    POut.Time  (ehrLabResult.ObservationValueTime)+","
 				+"'"+POut.String(ehrLabResult.ObservationValueComparator)+"',"
-				+		 POut.Double(ehrLabResult.ObservationValueNumber1)+","
+				+		 POut.Double(ehrLabResult.ObservationValueNumber1, decimalPlaces:8)+","
 				+"'"+POut.String(ehrLabResult.ObservationValueSeparatorOrSuffix)+"',"
-				+		 POut.Double(ehrLabResult.ObservationValueNumber2)+","
-				+		 POut.Double(ehrLabResult.ObservationValueNumeric)+","
+				+		 POut.Double(ehrLabResult.ObservationValueNumber2, decimalPlaces:8)+","
+				+		 POut.Double(ehrLabResult.ObservationValueNumeric, decimalPlaces:8)+","
 				+"'"+POut.String(ehrLabResult.ObservationValueText)+"',"
 				+"'"+POut.String(ehrLabResult.UnitsID)+"',"
 				+"'"+POut.String(ehrLabResult.UnitsText)+"',"
@@ -453,10 +453,10 @@ namespace OpenPmsDentalBusiness.Crud{
 				+"'"+POut.String(ehrLabResult.ObservationValueDateTime)+"',"
 				+    POut.Time  (ehrLabResult.ObservationValueTime)+","
 				+"'"+POut.String(ehrLabResult.ObservationValueComparator)+"',"
-				+	   POut.Double(ehrLabResult.ObservationValueNumber1)+","
+				+	   POut.Double(ehrLabResult.ObservationValueNumber1, decimalPlaces:8)+","
 				+"'"+POut.String(ehrLabResult.ObservationValueSeparatorOrSuffix)+"',"
-				+	   POut.Double(ehrLabResult.ObservationValueNumber2)+","
-				+	   POut.Double(ehrLabResult.ObservationValueNumeric)+","
+				+	   POut.Double(ehrLabResult.ObservationValueNumber2, decimalPlaces:8)+","
+				+	   POut.Double(ehrLabResult.ObservationValueNumeric, decimalPlaces:8)+","
 				+"'"+POut.String(ehrLabResult.ObservationValueText)+"',"
 				+"'"+POut.String(ehrLabResult.UnitsID)+"',"
 				+"'"+POut.String(ehrLabResult.UnitsText)+"',"
@@ -528,10 +528,10 @@ namespace OpenPmsDentalBusiness.Crud{
 				+"ObservationValueDateTime                                   = '"+POut.String(ehrLabResult.ObservationValueDateTime)+"', "
 				+"ObservationValueTime                                       =  "+POut.Time  (ehrLabResult.ObservationValueTime)+", "
 				+"ObservationValueComparator                                 = '"+POut.String(ehrLabResult.ObservationValueComparator)+"', "
-				+"ObservationValueNumber1                                    =  "+POut.Double(ehrLabResult.ObservationValueNumber1)+", "
+				+"ObservationValueNumber1                                    =  "+POut.Double(ehrLabResult.ObservationValueNumber1, decimalPlaces:8)+", "
 				+"ObservationValueSeparatorOrSuffix                          = '"+POut.String(ehrLabResult.ObservationValueSeparatorOrSuffix)+"', "
-				+"ObservationValueNumber2                                    =  "+POut.Double(ehrLabResult.ObservationValueNumber2)+", "
-				+"ObservationValueNumeric                                    =  "+POut.Double(ehrLabResult.ObservationValueNumeric)+", "
+				+"ObservationValueNumber2                                    =  "+POut.Double(ehrLabResult.ObservationValueNumber2, decimalPlaces:8)+", "
+				+"ObservationValueNumeric                                    =  "+POut.Double(ehrLabResult.ObservationValueNumeric, decimalPlaces:8)+", "
 				+"ObservationValueText                                       = '"+POut.String(ehrLabResult.ObservationValueText)+"', "
 				+"UnitsID                                                    = '"+POut.String(ehrLabResult.UnitsID)+"', "
 				+"UnitsText                                                  = '"+POut.String(ehrLabResult.UnitsText)+"', "
@@ -663,7 +663,7 @@ namespace OpenPmsDentalBusiness.Crud{
 			}
 			if(ehrLabResult.ObservationValueNumber1 != oldEhrLabResult.ObservationValueNumber1) {
 				if(command!="") { command+=",";}
-				command+="ObservationValueNumber1 = "+POut.Double(ehrLabResult.ObservationValueNumber1)+"";
+				command+="ObservationValueNumber1 = "+POut.Double(ehrLabResult.ObservationValueNumber1, decimalPlaces:8)+"";
 			}
 			if(ehrLabResult.ObservationValueSeparatorOrSuffix != oldEhrLabResult.ObservationValueSeparatorOrSuffix) {
 				if(command!="") { command+=",";}
@@ -671,11 +671,11 @@ namespace OpenPmsDentalBusiness.Crud{
 			}
 			if(ehrLabResult.ObservationValueNumber2 != oldEhrLabResult.ObservationValueNumber2) {
 				if(command!="") { command+=",";}
-				command+="ObservationValueNumber2 = "+POut.Double(ehrLabResult.ObservationValueNumber2)+"";
+				command+="ObservationValueNumber2 = "+POut.Double(ehrLabResult.ObservationValueNumber2, decimalPlaces:8)+"";
 			}
 			if(ehrLabResult.ObservationValueNumeric != oldEhrLabResult.ObservationValueNumeric) {
 				if(command!="") { command+=",";}
-				command+="ObservationValueNumeric = "+POut.Double(ehrLabResult.ObservationValueNumeric)+"";
+				command+="ObservationValueNumeric = "+POut.Double(ehrLabResult.ObservationValueNumeric, decimalPlaces:8)+"";
 			}
 			if(ehrLabResult.ObservationValueText != oldEhrLabResult.ObservationValueText) {
 				if(command!="") { command+=",";}
