@@ -443,7 +443,7 @@ namespace OpenPmsDental{
 		///<summary>The addresses of the appointments, and the appointments as they are now. False, having said why, when they cannot be read.</summary>
 		private bool ReadAddresses(List<long> listAptNums) {
 			bool isGrouped=checkGroupFamilies.Checked;
-			if(_apiList==null) {
+			if(!ApiListWindow.IsReadThroughApi) {
 				_tableAddresses=Appointments.GetAddrTable(listAptNums,isGrouped);
 				_listAppointmentsAddresses=Appointments.GetMultApts(_tableAddresses.Select().Select(x => PIn.Long(x["AptNum"].ToString())).ToList());
 				return true;
@@ -454,7 +454,7 @@ namespace OpenPmsDental{
 		///<summary>The appointments chosen as they are now, for the messages about them: the list can be older. Null, having said why, when they cannot be read.</summary>
 		private List<Appointment> GetAppointmentsForMessages() {
 			List<long> listAptNums=gridMain.SelectedIndices.Select(x => PIn.Long(_tableAppointments.Rows[x]["AptNum"].ToString())).ToList();
-			if(_apiList==null) {
+			if(!ApiListWindow.IsReadThroughApi) {
 				return Appointments.GetMultApts(listAptNums);//Get all appointments with one query rather than looping.
 			}
 			List<Appointment> listAppointments=null;

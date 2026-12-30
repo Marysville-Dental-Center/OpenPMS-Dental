@@ -856,8 +856,8 @@ namespace OpenPmsDentalBusiness{
 				return fee.FeeNum;
 			}
 			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
-				if(!Api.ApiRouting.IsReadInThisBuild(Api.ApiArea.InsuranceSetup)) {//else the API's own check answers (InsuranceCalls.CheckFirst)
-					InsuranceCalls.CheckFirst(() => ThrowIfDuplicateInDb(fee));
+				if(InsuranceCalls.IsCheckedFirst()) {
+					ThrowIfDuplicateInDb(fee);
 				}
 				return InsuranceCalls.Refusing(() => InsuranceCalls.Rows<Fee>().Insert(fee));
 			}

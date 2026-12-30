@@ -1493,7 +1493,9 @@ namespace OpenPmsDentalBusiness {
 		public static void DeleteAndUpdateAppts(InsPlan insPlan,long patNumWindow=0) {
 			Meth.NoCheckMiddleTierRole();
 			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
-				InsuranceCalls.CheckFirst(() => ThrowIfCannotDelete(insPlan.PlanNum));
+				if(InsuranceCalls.IsCheckedFirst()) {
+					ThrowIfCannotDelete(insPlan.PlanNum);
+				}
 				CoverageCalls.DeletePlan(insPlan.PlanNum,patNumWindow);//the appointments too
 				return;
 			}

@@ -297,7 +297,9 @@ namespace OpenPmsDentalBusiness{
 				return;
 			}
 			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
-				InsuranceCalls.CheckFirst(() => ThrowIfInUse(carrier));
+				if(InsuranceCalls.IsCheckedFirst()) {
+					ThrowIfInUse(carrier);
+				}
 				InsuranceCalls.Refusing(() => InsuranceCalls.Delete<Carrier>(carrier.CarrierNum));
 				return;
 			}

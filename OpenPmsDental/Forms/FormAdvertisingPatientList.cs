@@ -182,7 +182,7 @@ namespace OpenPmsDental {
 		private DataTable GetPatientDataTable() {
 			DataTable tablePatientInfoRaw=new DataTable();
 			List<long> listClinicNums=new List<long>();
-			if(checkUserQuery.Checked) { //If we are using a custom query, return a DataTable based on those patnums
+			if(checkUserQuery.Checked && FormUserQuery.AreQueriesOffered()) { //If we are using a custom query, return a DataTable based on those patnums
 				List<long> listPatNums=GetPatNumsFromUserQuery();
 				if(listPatNums.IsNullOrEmpty()) {
 					return tablePatientInfoRaw;

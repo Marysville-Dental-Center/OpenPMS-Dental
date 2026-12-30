@@ -450,7 +450,25 @@ namespace OpenPmsDentalBusiness {
 		///Set isAssigning to false to return only users who have an insurance already assigned.</summary>
 		public static List<Userod> GetUsersForVerifyList(List<long> listClinicNums,bool isAssigning,bool includeHiddenUsers=false) {
 			Meth.NoCheckMiddleTierRole();
-			List<long> listUserNumsInInsVerify=isAssigning ? new List<long>() : InsVerifies.GetAllInsVerifyUserNums();
+			return isAssigning ? GetUsersToAssignVerify(listClinicNums,includeHiddenUsers) : GetUsersAssignedVerify(listClinicNums,includeHiddenUsers);
+		}
+
+		///<summary>All who may work with the Insurance Verification List, limited by their clinics. Out of the lists in memory.</summary>
+		public static List<Userod> GetUsersToAssignVerify(List<long> listClinicNums,bool includeHiddenUsers=false) {
+			Meth.NoCheckMiddleTierRole();
+			List<Userod> listUserodsWithPerm=GetUsersByPermission(EnumPermType.InsPlanVerifyList,includeHiddenUsers);
+			if(listClinicNums.Count==0) {
+				return listUserodsWithPerm;
+			}
+			HashSet<long> hashSetUserNumsInClinic=listClinicNums.SelectMany(x => UserClinics.GetForClinic(x)).Select(x => x.UserNum).ToHashSet();
+			hashSetUserNumsInClinic.UnionWith(GetUsers().FindAll(x => !x.ClinicIsRestricted).Select(x => x.UserNum));//Always add unrestricted users into the list.
+			return listUserodsWithPerm.FindAll(x => hashSetUserNumsInClinic.Contains(x.UserNum));
+		}
+
+		///<summary>Those of them to whom an insurance is assigned already.</summary>
+		private static List<Userod> GetUsersAssignedVerify(List<long> listClinicNums,bool includeHiddenUsers) {
+			Meth.NoCheckMiddleTierRole();
+			List<long> listUserNumsInInsVerify=InsVerifies.GetAllInsVerifyUserNums();
 			List<long> listUserNumsInClinic=new List<long>();
 			if(listClinicNums.Count>0) {
 				List<UserClinic> listUserClinics=new List<UserClinic>();
@@ -466,13 +484,6 @@ namespace OpenPmsDentalBusiness {
 				listUserNumsInInsVerify=listUserNumsInInsVerify.Distinct().ToList();
 			}
 			List<Userod> listUserodsWithPerm=GetUsersByPermission(EnumPermType.InsPlanVerifyList,includeHiddenUsers);
-			if(isAssigning) {
-				if(listClinicNums.Count==0) {
-					return listUserodsWithPerm;//Return unfiltered list of users with permission
-				}
-				//Don't limit user list to already assigned insurance verifications.
-				return listUserodsWithPerm.FindAll(x => listUserNumsInClinic.Contains(x.UserNum));//Return users with permission, limited by their clinics
-			}
 			return listUserodsWithPerm.FindAll(x => listUserNumsInInsVerify.Contains(x.UserNum));//Return users limited by permission, clinic, and having an insurance already assigned.
 		}
 

@@ -5076,8 +5076,8 @@ namespace OpenPmsDentalBusiness {
 			return patient.EmployerNum;//no change
 		}
 
-		///<summary>isCheckedBySave: READS-EDITPAT: the save refuses a chart number or an e-mail address that somebody else has, and the status of a merged patient, so nothing is asked here.</summary>
-		public static Result ValidatePatientEdit(Patient patient,EhrPatient ehrPatient,Patient patientOld,bool isNew,string site,bool isCheckedBySave=false) {
+		///<summary>READS-EDITPAT: through the OpenPMS API the save refuses a chart number or an e-mail address that somebody else has, and the status of a merged patient, so nothing is asked here.</summary>
+		public static Result ValidatePatientEdit(Patient patient,EhrPatient ehrPatient,Patient patientOld,bool isNew,string site) {
 			Result result=new Result() { IsSuccess=false };
 			DateTime dateTimeDeceased=DateTime.MinValue;
 			if(string.IsNullOrEmpty(patient.LName)){
@@ -5085,7 +5085,7 @@ namespace OpenPmsDentalBusiness {
 				return result;
 			}
 			//see if chartNum is a duplicate
-			if(!isCheckedBySave && !PrefC.GetBool(PrefName.OmhNy) && !string.IsNullOrEmpty(patient.ChartNumber)){
+			if(!PatientEditReads.IsOn() && !PrefC.GetBool(PrefName.OmhNy) && !string.IsNullOrEmpty(patient.ChartNumber)){
 				//the patNum will be 0 for new
 				string usedBy=Patients.ChartNumUsedBy(patient.ChartNumber,patient.PatNum);
 				if(!string.IsNullOrEmpty(usedBy)){
@@ -5096,7 +5096,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			//UNIQUE-EMAIL (owner, 2026-12-05): each patient has a different e-mail address, or none; Non-patient, Archived and Deleted charts are
 			//exempt. The message is already translated and names the patient who has the address, so it goes in Msg2.
-			string emailProblem=isCheckedBySave ? "" : PatientEmailRule.GetSaveProblem(patient.Email,patient.PatNum,patient.PatStatus);
+			string emailProblem=PatientEditReads.IsOn() ? "" : PatientEmailRule.GetSaveProblem(patient.Email,patient.PatNum,patient.PatStatus);
 			if(emailProblem!="") {
 				result.Msg="";
 				result.Msg2=emailProblem;
@@ -5131,7 +5131,7 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			//Don't allow changing status from Archived if this is a merged patient.
-			if(!isCheckedBySave && patientOld.PatStatus!=patient.PatStatus && patientOld.PatStatus==PatientStatus.Archived && 
+			if(!PatientEditReads.IsOn() && patientOld.PatStatus!=patient.PatStatus && patientOld.PatStatus==PatientStatus.Archived && 
 				PatientLinks.WasPatientMerged(patientOld.PatNum)) 
 			{
 				result.Msg="Not allowed to change the status of a merged patient.";

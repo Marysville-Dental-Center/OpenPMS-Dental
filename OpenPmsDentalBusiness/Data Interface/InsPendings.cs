@@ -354,7 +354,9 @@ namespace OpenPmsDentalBusiness {
 		public static InsPendingConvertResult Convert(InsPending insPending,long carrierNum,long planNum,int ordinal,List<InsPending> listInsPendingsAlso=null) {
 			Meth.NoCheckMiddleTierRole();
 			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
-				InsuranceCalls.CheckFirst(() => ThrowIfCannotConvert(insPending,carrierNum,planNum));
+				if(InsuranceCalls.IsCheckedFirst()) {
+					ThrowIfCannotConvert(insPending,carrierNum,planNum);
+				}
 				InsPendingConvertResult insPendingConvertResult=ImportCalls.ConvertPending(insPending.InsPendingNum,carrierNum,planNum,ordinal,
 					(listInsPendingsAlso??new List<InsPending>()).Select(x => x.InsPendingNum).ToList());
 				if(insPendingConvertResult.IsCarrierCreated) {

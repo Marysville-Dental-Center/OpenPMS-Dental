@@ -377,7 +377,7 @@ namespace OpenPmsDental {
 				InsuranceReadsL.TryRead(this,() => request=funcRead());
 				return request;
 			}
-			return EtransMessageTexts.GetMessageText(EtransCur.EtransMessageTextNum);
+			return _benefitRequestData.RequestText;//read from the database when the window opened
 		}
 
 		///<summary>Default to show HTML in browser if we have a HTML response. Otherwise, it will just print gridMain. ClaimConnect cannot request both EDI and HTML before
@@ -408,7 +408,7 @@ namespace OpenPmsDental {
 					frmFriendlyException.Show();
 				}
 			}
-			else if(isClaimConnect && string.IsNullOrEmpty(_htmlResponse)) {
+			else if(isClaimConnect && !OpenPmsDentalBusiness.Eclaims.OpenPmsApiClearinghouse.IsClaimsAreaTheApis() && string.IsNullOrEmpty(_htmlResponse)) {
 				Etrans etransHtml=null;
 				string x12response="";
 				try {//Similar to x270Controller.RequestBenefits().

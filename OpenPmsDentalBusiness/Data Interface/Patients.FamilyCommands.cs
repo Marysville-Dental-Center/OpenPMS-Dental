@@ -282,6 +282,9 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The API copies the demographics and the coverage to every chart of the clone group. What changed is worded as when the program copied them: from the
 		///charts as they were before, and the coverage's lines as the API gives them.</summary>
 		private static string SynchClonesRouted(Patient patient,List<long>? listPatNumsGroup) {
+			if(listPatNumsGroup==null && FamilyRows.IsOn()) {
+				throw new ArgumentNullException(nameof(listPatNumsGroup));//the module that is read through the API has them
+			}
 			if(listPatNumsGroup==null) {
 				long patNumOriginal=PatientLinks.IsPatientAClone(patient.PatNum) ? PatientLinks.GetOriginalPatNumFromClone(patient.PatNum) : patient.PatNum;
 				listPatNumsGroup=PatientLinks.GetPatNumsLinkedFromRecursive(patNumOriginal,PatientLinkType.Clone);

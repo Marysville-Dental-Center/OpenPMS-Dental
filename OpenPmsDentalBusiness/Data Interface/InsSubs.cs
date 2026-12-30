@@ -281,7 +281,9 @@ namespace OpenPmsDentalBusiness{
 		public static void DeleteAndUpdateAppts(long insSubNum,long patNumWindow=0) {
 			Meth.NoCheckMiddleTierRole();
 			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
-				InsuranceCalls.CheckFirst(() => ThrowIfInUse(insSubNum));
+				if(InsuranceCalls.IsCheckedFirst()) {
+					ThrowIfInUse(insSubNum);
+				}
 				CoverageCalls.DeleteSubscription(insSubNum,patNumWindow);//the appointments too
 				return;
 			}
@@ -535,7 +537,9 @@ namespace OpenPmsDentalBusiness{
 				return Meth.GetLong(MethodBase.GetCurrentMethod(),insPlanNumFrom,insPlanNumTo);
 			}
 			if(InsuranceCalls.IsRouted()) {//MA-ROUTE-INS
-				InsuranceCalls.CheckFirst(() => ThrowIfClaimsToday(GetListForPlanNum(insPlanNumFrom),insPlanNumFrom));
+				if(InsuranceCalls.IsCheckedFirst()) {
+					ThrowIfClaimsToday(GetListForPlanNum(insPlanNumFrom),insPlanNumFrom);
+				}
 				return PlanTools.MoveSubscribers(insPlanNumFrom,insPlanNumTo);
 			}
 			List<InsSub> listInsSubsFrom=GetListForPlanNum(insPlanNumFrom);

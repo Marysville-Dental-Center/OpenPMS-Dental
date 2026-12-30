@@ -329,7 +329,7 @@ namespace OpenPmsDental{
 				ModuleSelected(_patient.PatNum);
 				return;
 			}
-			if(_discountPlanSub!=null) {
+			if(_discountPlanSub!=null && !FormDiscountPlanSubEdit.IsReadThroughApi) {
 				DiscountPlanSub discountPlanSub=DiscountPlanSubs.GetSubForPat(_patient.PatNum);
 				if(discountPlanSub==null) {
 					MsgBox.Show(this,"Discount plan removed by another user.");
@@ -809,7 +809,7 @@ namespace OpenPmsDental{
 			List<Def> listDefsMiscColor=Defs.GetDefsForCategory(DefCat.MiscColors,true);
 			DateTime dateDischarge=DateTime.MinValue;
 			if(listDisplayFields.Exists(x=>x.InternalName=="DischargeDate")) {
-				dateDischarge=_loadData.DischargeDate??EhrPatients.Refresh(_patient.PatNum).DischargeDate;
+				dateDischarge=_loadData.DischargeDate??(IsReadThroughApi ? DateTime.MinValue : EhrPatients.Refresh(_patient.PatNum).DischargeDate);
 			}
 			//CHART-PATNUM (patient-number-shown.md; owner, 2026-12-20: "patinet number needs to be more obvious, should be the first one, then patient
 			//last name and so on"): the patient number is always the first row, in bold, whatever the practice's display fields
@@ -1447,7 +1447,11 @@ namespace OpenPmsDental{
 				ShowDeleteBlockers(Patients.GetDeleteBlockers(ex));
 				return;
 			}
-			catch(OpenPmsDentalBusiness.Api.ApiInUseException ex) when(!IsReadThroughApi) {//Something was added on another computer since the check above.
+			catch(OpenPmsDentalBusiness.Api.ApiInUseException ex) {//Something was added on another computer since the check above.
+				if(IsReadThroughApi) {
+					SetupListsL.ShowRefusal(ex);
+					return;
+				}
 				MessageBox.Show(ex.Message+"\r"+string.Join("\r",Patients.GetDeleteBlockers(_patient,_family))+"\r");
 				return;
 			}

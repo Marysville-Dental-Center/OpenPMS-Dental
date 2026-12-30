@@ -286,7 +286,7 @@ namespace OpenPmsDental {
 				//This will get every clinic associated to any of the currently selected regions.
 				listClinicNums=Clinics.GetListByRegion(_listDefNumsVerifyRegionsFilter);
 			}
-			_listUserodsInRegion=Userods.GetUsersForVerifyList(listClinicNums,isAssigning:true,includeHiddenUsers:true);
+			_listUserodsInRegion=Userods.GetUsersToAssignVerify(listClinicNums,includeHiddenUsers:true);
 			_listUserodsInRegionWithAssignedIns=InsuranceLists.IsOn() ? GetUsersToFilter() : Userods.GetUsersForVerifyList(listClinicNums,isAssigning:false);
 			for(int i=0;i<_listUserodsInRegionWithAssignedIns.Count;i++) {
 				comboVerifyUser.Items.Add(GetUserText(_listUserodsInRegionWithAssignedIns[i]));

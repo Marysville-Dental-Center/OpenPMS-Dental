@@ -2299,7 +2299,7 @@ End of Checklist================================================================
 		}
 
 		private void butGuardianDefaults_Click(object sender,EventArgs e) {
-			if(_listGuardiansForFamNew==null ? Guardians.ExistForFamily(Patient.Guarantor) : _listGuardiansForFamNew.Count>0) {
+			if(PatientCalls.IsDirect() ? Guardians.ExistForFamily(Patient.Guarantor) : _listGuardiansForFamNew.Count>0) {
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Replace existing relationships with default relationships for entire family?")) {
 					return;
 				}
@@ -2307,7 +2307,7 @@ End of Checklist================================================================
 				//Guardians.DeleteForFamily(PatCur.Guarantor);
 			}
 			List<Guardian> listGuardiansDefault=null;
-			Result result=_listGuardiansForFamNew==null ? Patients.SetDefaultRelationships(Patient,Family,(PatientPosition)listPosition.SelectedIndex)
+			Result result=PatientCalls.IsDirect() ? Patients.SetDefaultRelationships(Patient,Family,(PatientPosition)listPosition.SelectedIndex)
 				: Patients.GetDefaultRelationships(Patient,Family,(PatientPosition)listPosition.SelectedIndex,out listGuardiansDefault);
 			if(result.IsFailure()) {
 				MsgBox.Show(this,result.Msg);
@@ -2770,8 +2770,9 @@ End of Checklist================================================================
 				patientForDoseSpot.Country=textCountry.Text;
 				patientForDoseSpot.Zip=textZip.Text.Trim();
 				try {
-					_isConsentToShare=ErxServer.IsByServer();//the server tells DoseSpot of the patient as they are stored: after the save (FinishSave)
-					if(_isConsentToShare) {
+					_isConsentToShare=false;
+					if(ErxServer.IsByServer()) {//the server tells DoseSpot of the patient as they are stored: after the save (FinishSave)
+						_isConsentToShare=true;
 						if(patientForDoseSpot.IsBirthdateTold) {//else the server looks alone
 							DoseSpot.ValidatePatientData(patientForDoseSpot);
 						}
@@ -2946,7 +2947,7 @@ End of Checklist================================================================
 			Patient.HasSignedTil=checkBoxSignedTil.Checked;//Update Signed Truth in Lending State
 			#endregion FillFromUI
 			#region ValidateData
-			Result result=Patients.ValidatePatientEdit(Patient,_ehrPatient,_patientOld,IsNew,textSite.Text,isCheckedBySave:IsReadThroughApi);
+			Result result=Patients.ValidatePatientEdit(Patient,_ehrPatient,_patientOld,IsNew,textSite.Text);
 			if(result.IsFailure()) {
 				MsgBox.Show(Lan.g(this,result.Msg)+result.Msg2);
 				return;
@@ -2997,7 +2998,12 @@ End of Checklist================================================================
 				if(PrefC.HasClinicsEnabled && !PrefC.GetBool(PrefName.ElectronicRxClinicUseSelected)) {
 					clinicNum=Patient.ClinicNum;
 				}
-				ErxServer.Run(() => ErxServer.ShareHistory(Patient.PatNum,Clinics.ClinicNum),() => DoseSpot.SetMedicationHistConsent(Patient,clinicNum));
+				if(ErxServer.IsAlwaysByServer()) {
+					ErxServer.ShareHistory(Patient.PatNum,Clinics.ClinicNum);
+				}
+				else {
+					ErxServer.Run(() => ErxServer.ShareHistory(Patient.PatNum,Clinics.ClinicNum),() => DoseSpot.SetMedicationHistConsent(Patient,clinicNum));
+				}
 				PatientNote patientNote=PatientNotes.Refresh(Patient.PatNum,Patient.Guarantor);
 				PatientNote patientNoteOld=patientNote.Copy();
 				patientNote.Consent=PatConsentFlags.ShareMedicationHistoryErx;
