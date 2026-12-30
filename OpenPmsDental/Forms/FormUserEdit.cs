@@ -158,7 +158,10 @@ namespace OpenPmsDental{
 			_isAddedByRestrictedUser=isAddedWithoutAdmin && PrefC.HasClinicsEnabled && Security.CurUser.ClinicIsRestricted;
 			_listClinics=Clinics.GetDeepCopy(true);
 			_listClinicsToGive=_isAddedByRestrictedUser ? Clinics.GetForUserod(Security.CurUser) : _listClinics;
-			_listAlertSubsUserTypesOld=AlertSubs.GetAllForUser(UserodCur.UserNum);
+			if(!InsuranceL.TrySave(() => _listAlertSubsUserTypesOld=AlertSubs.GetAllForUser(UserodCur.UserNum))) {//READS-SETUP: not known, so not to be saved as none
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
 			if(!_isFromCentralUserEdit) {//Hidden clinics that are the user's stay in the lists, or a save would take them from the user, or ask for another default clinic.
 				List<long> listClinicNumsOfUser=_listAlertSubsUserTypesOld.Select(x => x.ClinicNum).ToList();
 				if(UserodCur.ClinicIsRestricted) {//Rows left from before say nothing about a user who sees every clinic, and shown they would restrict the user.

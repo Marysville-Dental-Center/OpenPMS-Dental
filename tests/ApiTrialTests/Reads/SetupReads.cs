@@ -268,6 +268,8 @@ namespace ApiTrialTests.Reads {
 			yield return Make("Database Maintenance, conversion payment dates",ApiOperations.ListConversionIncomeTransfers,new[] { "DatabaseMaintenances.GetConversionPaymentDateRows" },x => new[] {
 				Ask("since 2000",() => DatabaseMaintenances.GetConversionPaymentDateRows(new DateTime(2000,1,1)).Select(y => string.Join("|",y.PayNum,y.PatNum,y.PayDate.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture),
 					y.DateEntry.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture),y.CountSplits,y.CountSplitsConverted,y.CountSplitsAfterConversion,y.CountSplitsPayPlan,y.CountSplitsUnattached)).ToList()) });//without the name (the port note)
+			yield return Make("Alert categories of a user",ApiOperations.ListAlertSubs,new[] { "AlertSubs.GetAllForUser" },x => Each(x,"alertsub","UserNum",y => AlertSubs.GetAllForUser(y))
+				.Concat(Each(x,"alertsub","UserNum",y => AlertSubs.GetAllForUser(y,0),"headquarters")));
 			yield return Make("CareCredit's numbers",ApiOperations.ListCareCreditMerchants,new[] { "CareCredit.GetMerchantStateByProv","ProviderClinics.GetProvNumsWithCareCreditMerchantNums" },x =>
 				Each(x,"providerclinic","ProvNum",y => CareCredit.GetMerchantStateByProv(y,0).ToString()).Concat(EachClinic(x,y => ProviderClinics.GetProvNumsWithCareCreditMerchantNums(y).OrderBy(z => z).ToList())));
 			#endregion Counts, uses and lists of their own

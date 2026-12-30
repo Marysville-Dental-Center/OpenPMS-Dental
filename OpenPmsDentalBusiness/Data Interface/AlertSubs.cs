@@ -22,6 +22,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<AlertSub>>(MethodBase.GetCurrentMethod(),userNum,clinicNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.TasksCommlog)) {//READS-SETUP
+				return Api.TasksArea.AlertSubReads.GetForUser(userNum).FindAll(x => clinicNum==-1 || x.ClinicNum==clinicNum);
+			}
 			string command="SELECT * FROM alertsub WHERE UserNum="+POut.Long(userNum);
 			if(clinicNum!=-1) {
 				command+=" AND ClinicNum="+POut.Long(clinicNum);

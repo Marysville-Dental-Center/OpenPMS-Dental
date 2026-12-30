@@ -212,5 +212,19 @@ namespace OpenPmsApi.Tests {
 			}
 			Assert.AreEqual(0,ServerBackups.GetLines(Read(MakeStatus("NotSetUp",isRecentEnough:false))).Count);
 		}
+
+		///<summary>Edit User: every page, each once, and -1 for every clinic.</summary>
+		[TestMethod]
+		public void AlertCategoriesOfAUser_EveryPage() {
+			JsonObject Sub(long num,long? clinicNum) => new JsonObject { ["AlertSubNum"]=num,["UserNum"]=20,["ClinicNum"]=clinicNum,["Type"]="Generic",["AlertCategoryNum"]=5 };
+			_kit.Api.Serve(ApiOperations.ListAlertSubs,call => new JsonObject { ["Items"]=call.Query.ContainsKey("Offset") ? new JsonArray(Sub(2,null),Sub(3,4)) : new JsonArray(Sub(1,-1),Sub(2,null)),
+				["Next"]=call.Query.ContainsKey("Offset") ? null : "/api/v1/next",["ServerDateTime"]="2026-12-29T10:00:00Z" });
+			Assert.AreEqual("1:-1,2:0,3:4",string.Join(",",AlertSubs.GetAllForUser(20).Select(x => x.AlertSubNum+":"+x.ClinicNum)));
+			_kit.AssertRequests("GET /alertsubs?UserNum=20","GET /alertsubs?UserNum=20&Offset=2");
+			Assert.AreEqual("2:0",string.Join(",",AlertSubs.GetAllForUser(20,0).Select(x => x.AlertSubNum+":"+x.ClinicNum)));
+			_kit.TakeRequests();
+			Assert.AreEqual(0,AlertSubs.GetAllForUser(0).Count);
+			_kit.AssertRequests();
+		}
 	}
 }
