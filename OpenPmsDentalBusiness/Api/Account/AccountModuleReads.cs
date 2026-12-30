@@ -243,10 +243,13 @@ namespace OpenPmsDentalBusiness.Api.AccountArea {
 			AddOlderCommLog();
 		}
 
-		///<summary>The entries as somebody chooses among them for a statement: with last names, and with the notes that statements have. Only when all entries are here.</summary>
+		///<summary>The entries as somebody chooses among them for a statement: with last names except for payments, and with the notes that statements have. Only when all entries are here.</summary>
 		public DataTable MakeEntriesForStatement() {
 			DataTable table=AccountModuleTables.MakeEntries(_listEntries,_accountPatientNames,Question.Has(AccountModuleParts.Breakdown),PrefC.GetBool(PrefName.StatementShowNotes),PrefC.GetBool(PrefName.StatementShowAdjNotes));
 			foreach(DataRow dataRow in table.Rows) {
+				if(dataRow["PayNum"].ToString()!="0" || (dataRow["ClaimNum"].ToString()!="0" && dataRow["ClaimPaymentNum"].ToString()=="0")) {
+					continue;//a payment and a claim have the first name alone, as AccountModules has it
+				}
 				dataRow["patient"]=_accountPatientNames.Get((long)dataRow["PatNum"]).GetNameLF();
 			}
 			return table;
