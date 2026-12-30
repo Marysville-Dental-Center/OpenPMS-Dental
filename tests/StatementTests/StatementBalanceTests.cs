@@ -309,7 +309,7 @@ namespace StatementTests {
 			}
 			Assert.IsFalse(window.Contains(".BalTotal",StringComparison.Ordinal),"One place fills the balances: Statements.AgeAndSetBalances.");
 			string module=File.ReadAllText(TestDb.FindRepoFile(Path.Combine("OpenPmsDental","Main Modules","ControlAccount.cs")));
-			int idxPrint=module.IndexOf("private void PrintStatement(Statement statement)",StringComparison.Ordinal);
+			int idxPrint=module.IndexOf("private void PrintStatement(Statement statement,bool isSinceBalZero=false)",StringComparison.Ordinal);
 			int idxFillModule=module.IndexOf("Statements.AgeAndSetBalances(statement);",idxPrint,StringComparison.Ordinal);
 			Assert.IsTrue(idxFillModule>idxPrint && idxFillModule<module.IndexOf("Statements.Insert(statement);",idxPrint,StringComparison.Ordinal));
 			foreach(string source in new[] { window,module }) {

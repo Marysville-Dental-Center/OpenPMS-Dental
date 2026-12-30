@@ -355,6 +355,13 @@ namespace OpenPmsApi.Tests {
 					enumerableRows=enumerableRows.Where(x => hashSetTexts.Contains(x[name.Substring(0,name.Length-1)]?.GetValue<string>()??""));
 					continue;
 				}
+				Type? typeProperty=typeFilter.GetProperty(name)?.PropertyType;
+				if(typeProperty?.IsGenericType==true && typeProperty.GetGenericTypeDefinition()==typeof(IReadOnlyCollection<>) && typeProperty.GetGenericArguments()[0].IsEnum) {//Statuses: Status is one of them
+					string column=apiRowTable.Columns.FirstOrDefault(x => x.Name+"es"==name || x.Name+"s"==name)?.Name??throw new Refusal(501,"not_implemented","The stand-in does not know this filter.",name);
+					HashSet<string> hashSetValues=value.Split(',').ToHashSet(StringComparer.Ordinal);
+					enumerableRows=enumerableRows.Where(x => hashSetValues.Contains(x[column]?.GetValue<string>()??""));
+					continue;
+				}
 				if(apiRowTable.TypeRow==typeof(OpenPmsDentalBusiness.HL7Msg) && (name=="DateStart" || name=="DateEnd")) {//by the day of DateTStamp
 					enumerableRows=enumerableRows.Where(x => string.CompareOrdinal(x["DateTStamp"]?.GetValue<string>().Substring(0,10)??"",value)*(name=="DateStart" ? 1 : -1)>=0);
 					continue;

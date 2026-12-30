@@ -64,8 +64,23 @@ namespace ODOPTSTests {
 				}
 				StringAssert.Contains(UserRules.GetRefusalOfBadge(userodAdmin,null),"This user has Security Admin.");
 				StringAssert.Contains(Assert.ThrowsExactly<ApplicationException>(() => Store(userodAdmin,"")).Message,"This user has Security Admin.");
-				StringAssert.Contains(Assert.ThrowsExactly<ApplicationException>(() => Store(Security.CurUser,"4711")).Message,"This badge belongs to a user with Security Admin.");
 				Assert.AreEqual(0,_listOperationIds.Count);
+				if(isRouted) {//whose a number is only the API knows: its refusal is what the user reads
+					SecurityCalls.FuncAnswerOverride=x => throw new ApiException(x.Operation.OperationId,409,"badge_in_use","","Another user has this badge.");
+					List<string> listShown=new List<string>();
+					SecurityAreaL.ActionShowOverride=listShown.Add;
+					try {
+						Assert.IsFalse(SecurityAreaL.TrySave(() => Store(Security.CurUser,"4711")));
+					}
+					finally {
+						SecurityAreaL.ActionShowOverride=null;
+						SwitchOn();
+					}
+					Assert.AreEqual("Another user has this badge.",listShown.Single());
+				}
+				else {
+					StringAssert.Contains(Assert.ThrowsExactly<ApplicationException>(() => Store(Security.CurUser,"4711")).Message,"This badge belongs to a user with Security Admin.");
+				}
 				Assert.AreEqual("",UserRules.GetRefusalOfBadge(userod,null));
 				Store(userod,"816");
 			}

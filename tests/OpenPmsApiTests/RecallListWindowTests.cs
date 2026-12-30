@@ -379,16 +379,25 @@ namespace OpenPmsApi.Tests {
 					rig.Practice.DictLists[ListsPractice.REACTIVATIONS]=MakeReactivations;
 				}
 				string asked="";
-				listShown.Add(string.Join("\n",InWindow(() => new FormRecallList(),"FormRecallList_Load",form => {
+				WindowRig.Run(() => {
+					using FormRecallList form=new FormRecallList();
+					Assert.AreNotEqual(IntPtr.Zero,form.Handle);
+					WindowRig.Call(form,"FormRecallList_Load");
 					GridOD grid=OpenReactivations(form);
 					rig.Kit?.Server.ClearRequests();
 					WindowRig.CallWith(form,"gridReactivations_CellDoubleClick",new ODGridClickEventArgs(0,GetRows(grid).FindIndex(x => x.Contains("Cleo")),MouseButtons.Left));
 					asked=isApi ? rig.TakeAsked() : "";
-				})));
+				},form => {
+					listShown.Add(form is FormReactivationEdit ? WindowRig.Get<Control>(form,"textPatName").Text+"|"+WindowRig.Get<Control>(form,"textDateLastContacted").Text+"|"+WindowRig.Get<Control>(form,"textNote").Text
+						: form.GetType().Name);
+					return false;//closed, as with Cancel
+				});
 				Assert.AreEqual("",asked);
 			}
+			Assert.AreEqual(2,listShown.Count,string.Join("\n",listShown));
 			Assert.AreEqual(listShown[0],listShown[1]);
-			StringAssert.Contains(listShown[0],"Cleo Sampleton");
+			StringAssert.StartsWith(listShown[0],"Cleo Sampleton|");
+			StringAssert.EndsWith(listShown[0],"|Moved");
 			StringAssert.Contains(listShown[0],_commlogReact.CommDateTime.ToString());
 			using Rig rigDatabase=new Rig(isApi:false);
 			try {

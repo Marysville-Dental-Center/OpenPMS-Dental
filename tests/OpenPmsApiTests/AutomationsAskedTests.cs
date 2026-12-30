@@ -31,7 +31,7 @@ namespace OpenPmsApi.Tests {
 		public void TestInitialize() {
 			_kit=new PatientsKit();
 			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Patients || x==ApiArea.Appointments;
-			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Clinical || x==ApiArea.Patients;
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Clinical || x==ApiArea.Patients || x==ApiArea.ReferenceData;
 			AutomationsAsked.IsOnInTest=true;
 			_kit.Lists.Serve(AutomationsAsked.Operation,call => new JsonObject { ["Items"]=new JsonArray(_listAutomationNumsMet.Select(x => (JsonNode)new JsonObject { ["AutomationNum"]=x,["ReferralNum"]=x*10 }).ToArray()) });
 		}
@@ -40,15 +40,25 @@ namespace OpenPmsApi.Tests {
 		public void TestCleanup() {
 			AutomationsAsked.IsOnInTest=false;
 			ApiRouting.FuncIsReadRoutedOverride=null;
+			ApiLists.ListsOverride=null;
 			_listAutomations.Clear();
 			_listAutomationConditions.Clear();
 			FillCaches();
 			_kit.Dispose();
 		}
 
+		///<summary>The conditions are a list in memory that comes from the API (AutomationConditions.GetListByAutomationNum), here from a stand-in that has no other list.</summary>
 		private void FillCaches() {
 			Automations.FillCacheFromTable(Crud.AutomationCrud.ListToTable(_listAutomations,"Automation"));
 			AutomationConditions.FillCacheFromTable(Crud.AutomationConditionCrud.ListToTable(_listAutomationConditions,"AutomationCondition"));
+			if(ApiRouting.FuncIsReadRoutedOverride==null) {
+				return;
+			}
+			ListsStandIn listsStandIn=new ListsStandIn();
+			listsStandIn.Add(nameof(AutomationConditions),false,"automationcondition.*");
+			listsStandIn.Set(nameof(AutomationConditions),_listAutomationConditions.ToArray());
+			ApiLists.ListsOverride=new ListsInMemory(listsStandIn,() => null);
+			ApiLists.ListsOverride.Use(nameof(AutomationConditions),isAnew:true);
 		}
 
 		private Automation Add(EnumAutomationTrigger automationTrigger,AutoCondField? autoCondField=null,string procCodes="",AutomationAction automationAction=AutomationAction.PopUp,

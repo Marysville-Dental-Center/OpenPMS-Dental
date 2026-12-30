@@ -467,6 +467,16 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(_kit.GetLog().Contains("4720"));
 		}
 
+		///<summary>A number that another user has: only the API can tell, and its words are what the user reads.</summary>
+		[TestMethod]
+		public void ABadgeOfAnotherUser_IsRefusedInTheApisWords() {
+			_kit.Api.Serve(ApiOperations.SetUserodBadgeId,call => new JsonObject { ["UserNum"]=20 });
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(409,"badge_in_use","The badge is taken.",x => x["detail"]="Another user has this badge number already.");
+			_userod.BadgeId="4720";
+			ApiException exception=Assert.ThrowsExactly<ApiException>(() => Userods.UpdateBadgeId(_userod));
+			Assert.AreEqual("Another user has this badge number already.",OpenPmsDental.SecurityAreaL.GetText(exception));
+		}
+
 		///<summary>Setup, Security Badges: the list in memory is without the numbers. An empty box says nothing about the badge, so it is not taken away without a question.</summary>
 		[TestMethod]
 		public void ABadgeWhoseNumberIsNotTold_IsTakenAwayOnlyAfterAQuestion() {

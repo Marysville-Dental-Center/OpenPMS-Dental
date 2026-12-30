@@ -92,7 +92,7 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void FutureAppointments_AreScheduledOnesAfterNow() {
 			DateTime dateTimeNow=MiscData.GetNowDateTime();
-			long add(DateTime dateTime,string status,long patNum=PATIENT) => _kit.Add<Appointment>(new JsonObject { ["PatNum"]=patNum,["AptStatus"]=status,["AptDateTime"]=PracticeClock.ToApiText(dateTime) });
+			long add(DateTime dateTime,string status,long patNum=PATIENT) => _kit.Add<Appointment>(new JsonObject { ["PatNum"]=patNum,["AptStatus"]=status,["AptDateTime"]=PracticeClock.ToMoment(dateTime,TimeZoneInfo.Local).ToString("yyyy-MM-ddTHH:mm:sszzz",System.Globalization.CultureInfo.InvariantCulture) });
 			long aptNumLater=add(dateTimeNow.AddDays(9),"Scheduled");
 			long aptNumSoon=add(dateTimeNow.AddDays(2),"Scheduled");
 			add(dateTimeNow.AddHours(-1),"Scheduled");

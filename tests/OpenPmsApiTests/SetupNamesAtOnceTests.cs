@@ -110,6 +110,9 @@ namespace OpenPmsApi.Tests {
 			areaKit.Api.Serve(ApiOperations.ListRxAlertMatches,call => new JsonObject { ["Items"]=new JsonArray(listRxAlerts
 				.Where(x => x.RxDefNum==long.Parse(call.Values[0]) && lookupActive[long.Parse(call.Query["PatNum"])].Contains(x.AllergyDefNum)).Select(x => (JsonNode)new JsonObject { ["RxAlertNum"]=x.RxAlertNum,
 					["Kind"]="Allergy",["DefNum"]=x.AllergyDefNum,["RowNum"]=1,["Name"]=dictNames.GetValueOrDefault(x.AllergyDefNum),["NotificationMsg"]="",["IsHighSignificance"]=false }).ToArray()) });
+			List<ReminderRule> listReminderRules=OpenPmsDentalBusiness.Crud.ReminderRuleCrud.SelectMany("SELECT * FROM reminderrule ORDER BY ReminderRuleNum");
+			areaKit.Api.Serve(ApiOperations.ListReminderRulesForPatient,call => new JsonObject { ["Items"]=new JsonArray(listReminderRules
+				.Where(x => lookupActive[long.Parse(call.Query["PatNum"])].Contains(x.CriterionFK)).Select(x => (JsonNode)ClinicalKit.ToJson(x)).ToArray()) });
 			areaKit.Api.Serve(ApiOperations.MatchEhrTriggers,call => {
 				List<long> listActive=lookupActive[(long)call.Body["PatNum"]!].ToList();
 				JsonArray jsonArrayRules=new JsonArray();
