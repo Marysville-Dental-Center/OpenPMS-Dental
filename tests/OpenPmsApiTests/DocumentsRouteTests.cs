@@ -15,6 +15,7 @@ using System.Text.RegularExpressions;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.ImagesArea;
+using OpenPmsDentalBusiness.Api.Rows;
 using B=OpenPmsDentalBusiness;
 
 namespace OpenPmsApi.Tests {
@@ -562,6 +563,40 @@ namespace OpenPmsApi.Tests {
 			Refuse("on_a_task");
 			Assert.Throws<ApiException>(() => DocumentSaves.Delete(new[] { document },funcGetSheetDates:funcGetSheetDates));
 			Assert.AreEqual(2,countAsked);
+		}
+
+		///<summary>READS-BILLING: the dates come from listSheets: of the image, else of the other one of its pair. When they cannot be read, the API's own words stay.</summary>
+		[TestMethod]
+		public void TheDatesOfTheSheets_ComeFromTheApi() {
+			JsonObject MakeSheet(long sheetNum,DateTime date,long patNum=11,bool isDeleted=false) {
+				return ApiRowValues.ToJson(ApiRowTables.Get<B.Sheet>(),new B.Sheet { SheetNum=sheetNum,PatNum=patNum,DateTimeSheet=date,FontName="Arial",InternalNote="",Description="Letter",IsDeleted=isDeleted });
+			}
+			Dictionary<string,JsonObject[]> dictSheets=new Dictionary<string,JsonObject[]>();
+			_kit.Api.Serve(ApiRowTables.Get<B.Sheet>().List!,call => {
+				string filter=string.Join("&",call.Query.Where(x => x.Key.StartsWith("Image",StringComparison.Ordinal)).Select(x => x.Key+"="+x.Value));
+				return new JsonObject { ["Items"]=new JsonArray(dictSheets.GetValueOrDefault(filter,Array.Empty<JsonObject>()).Select(x => (JsonNode)x.DeepClone()).ToArray()),["Next"]=null,["ServerDateTime"]="2026-03-04T10:15:00-08:00" };
+			});
+			_kit.Api.Serve(ApiOperations.ListDocumentPairs,call => new JsonObject { ["Items"]=new JsonArray(new JsonObject { ["DocumentPairNum"]=1,["DocNumOriginal"]=82,["DocNumDisplay"]=81 }),["Next"]=null,["ServerDateTime"]="2026-03-04T10:15:00-08:00" });
+			B.Document document=Stored();
+			_kit.Api.Serve(ApiOperations.DeleteDocument,call => throw new FakeSetupListsApi.Refusal(409,"on_a_sheet","A sheet shows this document"),call => "/documents/81");
+			string Delete() => Assert.Throws<ApiException>(() => DocumentSaves.Delete(new[] { document })).Message;
+			DateTime date=new DateTime(2026,1,5);
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Images;
+			try {
+				dictSheets["ImageDocNum=81"]=new[] { MakeSheet(1,date),MakeSheet(2,date.AddDays(1),isDeleted:true) };
+				dictSheets["ImageDocNum=82"]=new[] { MakeSheet(3,date.AddDays(2)),MakeSheet(4,date.AddDays(3),patNum:12) };
+				Assert.AreEqual("Cannot delete image, it is referenced by sheets with the following dates:\r\n"+date.ToShortDateString(),Delete());
+				dictSheets.Remove("ImageDocNum=81");
+				Assert.AreEqual("Cannot delete image, it is referenced by sheets with the following dates:\r\n"+date.AddDays(2).ToShortDateString(),Delete());
+				dictSheets.Clear();
+				StringAssert.StartsWith(Delete(),"A sheet shows this document");
+				_kit.Api.Serve(ApiRowTables.Get<B.Sheet>().List!,call => throw new FakeSetupListsApi.Refusal(403,"forbidden",""));
+				StringAssert.StartsWith(Delete(),"A sheet shows this document","without a right for sheets");
+				Assert.AreEqual(0,SheetRows.GetDatesOfMount(5).Count);
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
 		}
 
 		[TestMethod]

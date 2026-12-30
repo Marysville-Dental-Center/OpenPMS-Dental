@@ -213,7 +213,7 @@ namespace OpenPmsDentalBusiness.Api {
 					arrayOperationIds=new[] { "searchEmailMessages","getEmailMessage","listEmailAttaches","listEmailContacts" };
 					break;
 				case ApiArea.Statements://READS-RECALLS, sections 4 and 5
-					arrayOperationIds=new[] { "getStatement","getBillingList","getStatementEdit","listStatementMailings","previewStatementEmail","getStatementCsv" };
+					arrayOperationIds=new[] { "listDunnings","getStatement","getBillingList","getStatementEdit","listStatementMailings","previewStatementEmail","getStatementCsv" };
 					break;
 				case ApiArea.Recalls://READS-RECALLS, sections 1 to 3; READS-SETUP
 					arrayOperationIds=new[] { "getRecall","listRecallList","listRecallReminders","listReactivationList","getRecallUndoCount","listCommlogs","listRecordUses","listRecalls" };
@@ -273,7 +273,7 @@ namespace OpenPmsDentalBusiness.Api {
 					break;
 				case ApiArea.Images://READS-IMAGES; the screenings READS-SCHOOL
 					arrayOperationIds=new[] { "getImagesModule","getDocumentView","getMountView","getImagesToChoose","getDocumentFile","getDocumentThumbnail","getMountThumbnail",
-						"getRecordsForSheet","getLetterToothChart","saveDocumentThumbnail","saveMountThumbnail","listDocumentPairs","getScreenGroup","listScreenGroups","getScreen","listScreens","listScreenPats","getScreenGroupEdit","getLetterMergeData","getChartLetter","listChartLetters","getPatientForms","getSheetWhole","getEFormWhole","fillSheet","fillEForm","listFrontdeskKiosks","getFrontdeskKiosk","getPatientKioskForms" };
+						"getRecordsForSheet","getLetterToothChart","saveDocumentThumbnail","saveMountThumbnail","listDocumentPairs","listSheets","getScreenGroup","listScreenGroups","getScreen","listScreens","listScreenPats","getScreenGroupEdit","getLetterMergeData","getChartLetter","listChartLetters","getPatientForms","getSheetWhole","getEFormWhole","fillSheet","fillEForm","listFrontdeskKiosks","getFrontdeskKiosk","getPatientKioskForms" };
 					break;
 				case ApiArea.Accounting://RD-7
 					arrayOperationIds=new[] { "listAccountChoices","getAccountRegister","getNextCheckNumber","getTransactionEdit","getTransactionInvoice","listReconcilesShown","getReconcileEdit" };

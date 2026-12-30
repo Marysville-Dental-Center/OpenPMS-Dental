@@ -281,6 +281,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Sheet>>(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(Api.ImagesArea.SheetRows.IsOn()) {//PLAIN-READS
+				return Api.ImagesArea.SheetRows.GetForPatientForToday(patNum);
+			}
 			string dateSQL="CURDATE()";
 			if(DataConnection.DBtype==DatabaseType.Oracle){
 				dateSQL="(SELECT CURRENT_DATE FROM dual)";
@@ -306,6 +309,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Sheet>>(MethodBase.GetCurrentMethod(),docNum);
 			}
+			if(Api.ImagesArea.SheetRows.IsOn()) {//PLAIN-READS
+				return Api.ImagesArea.SheetRows.GetForDocument(docNum);
+			}
 			string command="";
 			command="SELECT sheet.* FROM sheetfield "
 				+"LEFT JOIN sheet ON sheet.SheetNum = sheetfield.SheetNum "
@@ -326,6 +332,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<Sheet> GetForMount(long mountNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Sheet>>(MethodBase.GetCurrentMethod(),mountNum);
+			}
+			if(Api.ImagesArea.SheetRows.IsOn()) {//PLAIN-READS
+				return Api.ImagesArea.SheetRows.GetForMount(mountNum);
 			}
 			string command="SELECT sheet.* FROM sheetfield "
 				+"INNER JOIN sheet ON sheet.SheetNum=sheetfield.SheetNum "

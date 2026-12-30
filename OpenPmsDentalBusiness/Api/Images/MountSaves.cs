@@ -259,7 +259,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		}
 
 		///<summary>Deletes the mount with the images in it as the user sees it, and the other images of their pairs. One that is gone already is no error. funcGetSheetDates: the
-		///dates of the sheets that show an image, or with null the mount, asked for only when that is why it is refused; null reads them from the database.</summary>
+		///dates of the sheets that show an image, or with null the mount, asked for only when that is why it is refused; null: SheetRows.</summary>
 		public static void Delete(long mountNum,IEnumerable<Document> enumerableDocuments,Func<Document?,List<DateTime>>? funcGetSheetDates=null) {
 			List<Document> listDocuments=enumerableDocuments.ToList();
 			try {
@@ -276,7 +276,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 				if(apiException!=null) {
 					throw apiException;
 				}
-				List<DateTime> listDates=funcGetSheetDates?.Invoke(null)??Sheets.GetForMount(mountNum).Select(x => x.DateTimeSheet).ToList();
+				List<DateTime> listDates=funcGetSheetDates?.Invoke(null)??SheetRows.GetDatesOfMount(mountNum);
 				throw listDates.Count==0 ? ex
 					: ImagesCalls.MakeOnASheet(ex,Lans.g("ControlImageDisplay","Cannot delete mount, it is referenced by sheets with the following dates"),listDates);
 			}

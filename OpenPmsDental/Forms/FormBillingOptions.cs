@@ -18,6 +18,8 @@ namespace OpenPmsDental{
 		private readonly PrefsShown _prefsShown=new PrefsShown();
 		//private FormQuery FormQuery2;
 		private List<Dunning> _listDunnings;
+		///<summary>Of every clinic, read when the window opens and after they were changed from here. Null: not read yet.</summary>
+		private List<Dunning> _listDunningsAll;
 		public List<long> ListClinicNumsSelected=new List<long>();
 		/// <summary>This is used to pass information from comboClinic to formBilling</summary>
 		public bool IsAllSelected=false;
@@ -410,7 +412,23 @@ namespace OpenPmsDental{
 			UpdateGenMsgUI(comboClinic.ListClinicNumsSelected);
 		}
 
-		private void FillDunning(){
+		///<summary>READS-BILLING. Without an answer of the OpenPMS API, which is said, the list stays empty: the statements are made there, with the messages it has.</summary>
+		private List<Dunning> ReadDunnings() {
+			List<Dunning> listDunnings=new List<Dunning>();
+			Action actionRead=() => listDunnings=Dunnings.Refresh(null);
+			if(OpenPmsDentalBusiness.Api.ApiRouting.IsReadInThisBuild(OpenPmsDentalBusiness.Api.ApiArea.Statements)) {
+				ApiListWindow.TryRead(this,actionRead);
+			}
+			else {
+				actionRead();
+			}
+			return listDunnings;
+		}
+
+		private void FillDunning(bool isReadAgain=false) {
+			if(isReadAgain) {
+				_listDunningsAll=null;
+			}
 			List<long> listClinicNums=comboClinic.ListClinicNumsSelected;
 			if(comboClinic.IsAllSelected) {
 				listClinicNums=new List<long>();//Empty list to allow query to run for all clinics.
@@ -418,7 +436,10 @@ namespace OpenPmsDental{
 			else {
 				//Running for specific clinic(s), can include unassigned (0).
 			}
-			_listDunnings=Dunnings.Refresh(listClinicNums);
+			if(_listDunningsAll==null) {
+				_listDunningsAll=ReadDunnings();
+			}
+			_listDunnings=_listDunningsAll.FindAll(x => listClinicNums.Count==0 || listClinicNums.Contains(x.ClinicNum));//they keep their order
 			gridDunning.BeginUpdate();
 			gridDunning.Columns.Clear();
 			GridColumn column=new GridColumn("Billing Type",80);
@@ -474,7 +495,7 @@ namespace OpenPmsDental{
 		private void gridDun_CellDoubleClick(object sender, OpenPmsDental.UI.ODGridClickEventArgs e) {
 			using FormDunningEdit formDunningEdit=new FormDunningEdit(_listDunnings[e.Row]);
 			formDunningEdit.ShowDialog();
-			FillDunning();
+			FillDunning(isReadAgain:true);
 		}
 
 		private void checkSuperFam_CheckedChanged(object sender,EventArgs e) {
@@ -491,7 +512,7 @@ namespace OpenPmsDental{
 		private void butDunningSetup_Click(object sender, System.EventArgs e) {
 			using FormDunningSetup formDunningSetup=new FormDunningSetup();
 			formDunningSetup.ShowDialog();
-			FillDunning();
+			FillDunning(isReadAgain:true);
 		}
 
 		private void butDefaults_Click(object sender,EventArgs e) {

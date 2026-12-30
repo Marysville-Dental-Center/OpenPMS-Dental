@@ -214,6 +214,19 @@ The run that makes and sends predeterminations (`PredetPreAuths.Run`, also at si
 Insurance Claims offers three: outstanding transactions, payment reconciliation and summary reconciliation (`FormCanadaOutstandingTransactions`, `FormCanadaPaymentReconciliation`, `FormCanadaSummaryReconciliation`).
 Each sends a message and stores the transactions with their answers, and the API has no operation for them. While the claims are read through the API the menu says that they aren't available yet (`CanadaL`), before a window opens.
 
+## Sheets that show an image
+
+`SheetRows` asks `listSheets` once for each, and leaves out deleted ones:
+
+| Reader | Asks | Who |
+|---|---|---|
+| `Sheets.GetForDocument` | by `ImageDocNum`: in an image field, or as the document of a referral letter | an image that is deleted or moved, a laboratory report's documents |
+| `Sheets.GetForMount` | by `ImageMountNum` | a mount that is deleted or moved |
+| `Sheets.GetForPatientForToday` | by patient; those of the server's today | automations, while the API doesn't look at their conditions yet |
+
+When the API refuses to delete an image, a mount or a statement's document because a sheet shows it, the program says the dates of the sheets, as always. For an X-ray that is kept twice it looks at the other image too
+(`listDocumentPairs`). When the dates cannot be read, for example without the right for sheets, the API's own words are shown.
+
 ## Rights
 
 The operations ask these rights, any one of which is enough. A user without them is refused, where the database gave every user every row:
@@ -230,6 +243,7 @@ The operations ask these rights, any one of which is enough. A user without them
 | `getAppointment` | Appointments or Chart module |
 | `listAppointments` | Appointments module |
 | `listRefAttachs` | Family or Chart module |
+| `listSheets` | Family or Chart module |
 | `listBenefits` | Family module, Treatment Plan module or Claims View |
 | `listSubstitutionLinks` | Family or Treatment Plan module |
 | `listClaims`, `listEtrans` | Claims View |
@@ -259,6 +273,7 @@ The operations ask these rights, any one of which is enough. A user without them
 | Which automations are met: each condition, also what fails without a word | `tests/ODOPTSTests/AutomationCasesTests.cs`, `AutomationCases.json` |
 | When that is asked, what is sent; the status and its refusals | `tests/OpenPmsApiTests/AutomationsAskedTests.cs` |
 | The readers beside it: their rows, and the questions counted | `tests/OpenPmsApiTests/AutomationReadsTests.cs` |
+| The dates of the sheets after a refusal; a patient's sheets of today | `DocumentsRouteTests.TheDatesOfTheSheets_...`, `SheetRowsTests` in `tests/OpenPmsApiTests` |
 | The newest note, many notes in one question, deleted procedures, the order of each list | `tests/OpenPmsApiTests/ProcedureRowsTests.cs` |
 | An enrollment file's members: one question for a file, in parts for a long one, once more at Import, an answer without matches is refused | `tests/OpenPmsApiTests/MemberMatchesTests.cs` |
 | `PatientData`: the questions counted, what stands on procedures in one, the history of the benefits, appointments that would be empty | `tests/OpenPmsApiTests/PatientDataTests.cs` |

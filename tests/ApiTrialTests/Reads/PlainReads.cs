@@ -25,6 +25,7 @@ using PatientLink=OpenPmsDentalBusiness.PatientLink;
 using ProcNote=OpenPmsDentalBusiness.ProcNote;
 using Procedure=OpenPmsDentalBusiness.Procedure;
 using RefAttach=OpenPmsDentalBusiness.RefAttach;
+using Sheet=OpenPmsDentalBusiness.Sheet;
 
 namespace ApiTrialTests.Reads {
 	public static class PlainReads {
@@ -33,7 +34,7 @@ namespace ApiTrialTests.Reads {
 		private static readonly EnumPermType[] _arrayRightsPatient={ EnumPermType.FamilyModule,EnumPermType.AppointmentsModule,EnumPermType.ChartModule,EnumPermType.AccountModule,EnumPermType.TPModule };
 
 		public static IEnumerable<ReadTrial> Get() {
-			return GetPatients().Concat(GetInsurance()).Concat(GetProcedures()).Concat(GetLedger()).Concat(GetOfAutomations());
+			return GetPatients().Concat(GetInsurance()).Concat(GetProcedures()).Concat(GetLedger()).Concat(GetOfAutomations()).Concat(GetSheets());
 		}
 
 		#region Patients
@@ -332,6 +333,20 @@ namespace ApiTrialTests.Reads {
 			});
 		}
 		#endregion What the automations ask
+
+		#region Sheets that show an image
+		private static IEnumerable<ReadTrial> GetSheets() {
+			EnumPermType[] arrayRights={ EnumPermType.FamilyModule,EnumPermType.ChartModule };
+			ApiOperation[] arrayOperations={ ApiRowTables.Get<Sheet>().List! };
+			yield return new ReadTrial("Sheets.GetForDocument") { Covers=new[] { "SheetRows.IsOn" },Operations=arrayOperations,Rights=arrayRights,
+				Cases=x => x.GetNums("(SELECT DISTINCT CAST(FieldValue AS SIGNED) FROM sheetfield WHERE FieldType="+(int)SheetFieldType.PatImage+" AND FieldValue REGEXP '^[1-9][0-9]*$' ORDER BY SheetFieldNum DESC LIMIT 10) "
+					+"UNION (SELECT DISTINCT DocNum FROM sheet WHERE DocNum>0 ORDER BY SheetNum DESC LIMIT 5)").Append(NOBODY).Distinct().Select(y => MakeRowsCase("DocNum "+y,"SheetNum",() => Sheets.GetForDocument(y))) };
+			yield return new ReadTrial("Sheets.GetForMount") { Operations=arrayOperations,Rights=arrayRights,
+				Cases=x => x.GetNums("SELECT DISTINCT CAST(SUBSTRING(FieldValue,10) AS SIGNED) FROM sheetfield WHERE FieldType="+(int)SheetFieldType.PatImage+" AND FieldValue REGEXP '^MountNum:[1-9][0-9]*$' LIMIT 5")
+					.Append(NOBODY).Select(y => MakeRowsCase("MountNum "+y,"SheetNum",() => Sheets.GetForMount(y))) };
+			yield return MakeByPatient("Sheets.GetForPatientForToday","SheetNum",arrayOperations,arrayRights,Sheets.GetForPatientForToday);
+		}
+		#endregion Sheets that show an image
 
 		#region Any table
 		private static ReadCase MakeRowsCase<T>(string name,string key,Func<IEnumerable<T>> funcRead) where T:TableBase {

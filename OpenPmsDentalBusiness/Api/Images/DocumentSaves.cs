@@ -334,7 +334,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		#region Delete
 		///<summary>Deletes the documents, each with its file, its drawings and the other image of its pair. isCancelled: the user made it just now and closed the window that asks
 		///for its details without saving. One that is gone already is no error. Throws ApiException at the first that is refused. funcGetSheetDates: the dates of the sheets that
-		///show an image or the other one of its pair, asked for only when that is why; null reads them from the database.</summary>
+		///show an image or the other one of its pair, asked for only when that is why; null: SheetRows.</summary>
 		public static void Delete(IEnumerable<Document> enumerableDocuments,bool isCancelled=false,Func<Document,List<DateTime>>? funcGetSheetDates=null) {
 			foreach(Document document in enumerableDocuments.Where(x => x!=null)) {
 				try {
@@ -353,15 +353,11 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 
 		///<summary>As ImageStore.DeleteDocuments says it: the sheets of the first of these images that is on one. Null when none is, any more.</summary>
 		internal static ApiException? MakeOnASheet(ApiException ex,IEnumerable<Document> enumerableDocuments,Func<Document,List<DateTime>>? funcGetSheetDates) {
-			List<DateTime>? listDates=enumerableDocuments.Select(funcGetSheetDates??GetSheetDates).FirstOrDefault(x => x.Count>0);
+			List<DateTime>? listDates=enumerableDocuments.Select(funcGetSheetDates??SheetRows.GetDates).FirstOrDefault(x => x.Count>0);
 			return listDates==null ? null
 				: ImagesCalls.MakeOnASheet(ex,Lans.g("ContrImages","Cannot delete image, it is referenced by sheets with the following dates"),listDates);
 		}
 
-		private static List<DateTime> GetSheetDates(Document document) {
-			return new[] { document }.Concat(DocumentPairs.GetPartners(new[] { document })).Select(x => Sheets.GetForDocument(x.DocNum)).FirstOrDefault(x => x.Count>0)
-				?.Select(x => x.DateTimeSheet).ToList()??new List<DateTime>();
-		}
 		#endregion Delete
 
 		///<summary>After a refusal: gives the document the window shows back what it was before the gesture.</summary>
