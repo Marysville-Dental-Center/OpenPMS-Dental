@@ -82,6 +82,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),taskNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.TasksCommlog)) {//READS-TASKS
+				return GetOne(taskNum)==null;
+			}
 			string command = "SELECT COUNT(*) FROM task WHERE TaskNum="+POut.Long(taskNum)+"";
 			return Db.GetCount(command)=="0";
 		}
@@ -211,6 +214,9 @@ namespace OpenPmsDentalBusiness{
 		public static Task GetOne(long TaskNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Task>(MethodBase.GetCurrentMethod(),TaskNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.TasksCommlog)) {//READS-TASKS
+				return TaskNum<=0 ? null : TaskClickReads.AskTask(TaskNum)?.Task;
 			}
 			string command="SELECT * FROM task WHERE TaskNum = "+POut.Long(TaskNum);
 			return Crud.TaskCrud.SelectOne(command);

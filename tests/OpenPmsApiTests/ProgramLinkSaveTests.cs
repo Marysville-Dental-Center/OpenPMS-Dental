@@ -562,6 +562,7 @@ namespace OpenPmsApi.Tests {
 				//A user's own setting, compared and set.
 				string key="DictationShowFirst"+Security.CurUser.UserNum;
 				Assert.IsTrue(ForkSettings.UpdateValueIfUnchanged(key,null,"Text"));
+				Assert.AreEqual("Text",ForkSettings.GetCachedOrDefault(key,null),"This computer reads the new value.");
 				Assert.AreEqual("{\"Setting\":\"DictationShowFirst\",\"SettingValue\":\"Text\",\"ValueOld\":null}",GetBodySent().ToJsonString());
 				_server.SetupWholes!.NextRefusal=FakeSetupWholesApi.MakeProblem(409,"changed_elsewhere","Changed.");
 				Assert.IsFalse(ForkSettings.UpdateValueIfUnchanged(key,"Text","Note"));

@@ -98,6 +98,18 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,_standIn.ListFills.Count);
 		}
 
+		///<summary>GetValues asked the database each time, for the CRM and the dictation. There is none here.</summary>
+		[TestMethod]
+		public void SettingsOfTheProgram_ComeFromTheListInMemory() {
+			_standIn.Set(nameof(ForkSettings),new ForkSetting { ForkSettingNum=1,SettingKey="CrmRefreshSeconds",SettingValue="90" },new ForkSetting { ForkSettingNum=2,SettingKey="DictationHoldToTalk7",SettingValue="1" });
+			Assert.AreEqual(90,OpenPmsDentalBusiness.Api.Comm.CrmRefreshSetting.Read().Seconds);
+			int countCalls=_standIn.CountCalls;
+			Assert.IsTrue(OpenPmsDentalBusiness.Api.Speech.DictationComputerSettings.GetIsHoldToTalk(7));
+			Assert.IsFalse(OpenPmsDentalBusiness.Api.Speech.DictationComputerSettings.GetIsHoldToTalk(8));
+			Assert.AreEqual("90",ForkSettings.GetValue("CRMREFRESHSECONDS"),"The key's letter case does not count.");
+			Assert.AreEqual(countCalls,_standIn.CountCalls);
+		}
+
 		///<summary>The budget of the start (docs/specs/api-reads.md, 15.2): one call in place of a question for each list.</summary>
 		[TestMethod]
 		public void TheStart_IsOneCall_AndNoListIsMadeIntoRowsBeforeItIsUsed() {

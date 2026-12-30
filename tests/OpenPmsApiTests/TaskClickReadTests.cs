@@ -91,6 +91,26 @@ namespace OpenPmsApi.Tests {
 			_kit.AssertRequests("GET /patients/5","GET /patients/6","GET /appointments/8","GET /tasks/31/Edit");
 		}
 
+		///<summary>The data layer's own readers, for every window that has only a number: the Chart, a note of a task, an attachment that is imported.</summary>
+		[TestMethod]
+		public void ATaskOrACommlogByItsNumber_IsOneQuestion_AndNullWhenItIsGone() {
+			B.Task task=MakeTask(31);
+			task.ObjectType=B.TaskObjectType.Patient;
+			task.KeyNum=5;
+			_kit.Server.FuncRaw=x => x.PathAndQuery!="/api/v1/tasks/31/Edit" ? null
+				: new FakeRawAnswer { Body=System.Text.Encoding.UTF8.GetBytes(FakeTasksApi.MakeEdit(task,null,5).ToJsonString()),DictHeaders=new Dictionary<string,string> { ["Openpms-As-Of"]="s1.1" } };
+			_kit.Store(new B.Commlog { CommlogNum=41,PatNum=5,CommDateTime=_day,Note="Synthetic",Signature="" });
+			Assert.AreEqual("Synthetic 31",B.Tasks.GetOne(31).Descript);
+			Assert.IsTrue(B.Tasks.IsStoredForPatient(31,5));
+			Assert.IsFalse(B.Tasks.IsTaskDeleted(31));
+			Assert.IsTrue(B.Tasks.IsTaskDeleted(32));
+			Assert.IsNull(B.Tasks.GetOne(0));
+			Assert.AreEqual("Synthetic",B.Commlogs.GetOne(41).Note);
+			Assert.IsNull(B.Commlogs.GetOne(42));
+			Assert.IsNull(B.Commlogs.GetOne(0));
+			_kit.AssertRequests("GET /tasks/31/Edit","GET /tasks/31/Edit","GET /tasks/31/Edit","GET /tasks/32/Edit","GET /commlogs/41","GET /commlogs/42");
+		}
+
 		///<summary>A reminder that is due later comes on the tab of the reminders alone. Without it a list that holds nothing else would look empty.</summary>
 		[TestMethod]
 		public void WhatIsInAList_IsAskedOnBothTabs_WithoutAFilter() {

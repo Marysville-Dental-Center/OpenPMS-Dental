@@ -42,8 +42,17 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>Asks for each entry whether to open it now. No keeps it for the next sign-in.</summary>
+		///<summary>Asks for each entry whether to open it now. No keeps it for the next sign-in, as an OpenPMS API that does not answer does.</summary>
 		public static void Offer(CommlogsKept commlogsKept,List<CommlogKept> listKept) {
+			try {
+				OfferEach(commlogsKept,listKept);
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("Commlogs kept on this computer could not be offered: "+ex.ToLogLine());
+			}
+		}
+
+		private static void OfferEach(CommlogsKept commlogsKept,List<CommlogKept> listKept) {
 			foreach(CommlogKept commlogKept in listKept) {
 				string name=commlogKept.PatNum==0 ? "" : Patients.GetLim(commlogKept.PatNum)?.GetNameLF()??"";
 				if(!Ask(Lans.g("FrmCommItem","A commlog could not be saved when the program closed, and was kept on this computer:")+"\r\n"

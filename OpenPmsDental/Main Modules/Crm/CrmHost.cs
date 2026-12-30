@@ -283,13 +283,13 @@ namespace OpenPmsDental {
 			return CrmRefreshSetting.IsUserActive(Security.DateTimeLastActivity,DateTime.Now,_crmRefreshValues.ActiveMinutes);
 		}
 
-		///<summary>Reads the refresh settings (one query). When the database does not answer, logs it once and keeps the values read last.</summary>
+		///<summary>Reads the refresh settings (one query, or the list in memory). When the database does not answer, logs it once and keeps the values read last.</summary>
 		private void ReadRefreshValues() {
 			try {
 				_crmRefreshValues=CrmRefreshSetting.Read();
 				_isSettingsReadFailing=false;
 			}
-			catch(Exception ex) when(ex is MySqlConnector.MySqlException || ex is InvalidOperationException || ex is ApplicationException) {
+			catch(Exception ex) when(ex is MySqlConnector.MySqlException || ex is ApiException || ex is InvalidOperationException || ex is ApplicationException) {
 				if(!_isSettingsReadFailing) {
 					ApiLog.Write("The CRM's refresh settings could not be read; the last ones stay in use: "+ex.GetType().Name);
 				}

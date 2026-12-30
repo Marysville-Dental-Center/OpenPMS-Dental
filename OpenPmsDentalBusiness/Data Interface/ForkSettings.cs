@@ -22,7 +22,7 @@ namespace OpenPmsDentalBusiness {
 	///refreshed and cleared with InvalidType.Prefs, so a preference signal reloads it on every workstation and on the Middle Tier server). It is
 	///the program's established cache mechanism, used because five settings are read on hot paths (every patient change, every chart paint, every
 	///signal check, every recall sync and every procedure completion; FORKSET-2). GetValue and GetValues read the database directly (the CRM,
-	///which reads at each refresh).</para></summary>
+	///which reads at each refresh), or the cache where the lists in memory come from the OpenPMS API: an event brings each change there.</para></summary>
 	public class ForkSettings {
 		///<summary>The longest key this class writes (the column holds 255).</summary>
 		public const int KEY_LENGTH_MAX=64;
@@ -184,7 +184,7 @@ namespace OpenPmsDentalBusiness {
 			return null;
 		}
 
-		///<summary>The stored values of the keys that have a row, by key (without case, as the column compares them). One query.</summary>
+		///<summary>The stored values of the keys that have a row, by key (without case, as the column compares them). One query, or none (the class).</summary>
 		public static Dictionary<string,string> GetValues(IReadOnlyCollection<string> keys) {
 			Meth.NoCheckMiddleTierRole();
 			Dictionary<string,string> dictValues=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
@@ -203,6 +203,12 @@ namespace OpenPmsDentalBusiness {
 			List<string> listKeysValid=ValidateKeys(listKeys);
 			if(listKeysValid.Count==0) {
 				return new List<ForkSetting>();
+			}
+			if(Api.ApiRouting.IsReadInThisBuild(Api.ApiArea.ReferenceData)) {//READS-SIGNALS: the list in memory follows every change
+				if(_forkSettingCache.DictIsNull()) {
+					GetTableFromCache(false);
+				}
+				return listKeysValid.Where(x => _forkSettingCache.GetContainsKey(x)).Select(x => _forkSettingCache.GetOne(x)).OrderBy(x => x.ForkSettingNum).ToList();
 			}
 			using(MySqlConnection mySqlConnection=OpenConnection()) {
 				return SelectRows(mySqlConnection,listKeysValid);
@@ -286,7 +292,14 @@ namespace OpenPmsDentalBusiness {
 				throw new ApplicationException(problem);
 			}
 			if(Api.SetupLists.ProgramSettingsSave.IsOwnSetting(key)) {
-				return Api.SetupLists.ProgramSettingsSave.SaveOwn(key,valueOld,valueNew);
+				bool isSaved=Api.SetupLists.ProgramSettingsSave.SaveOwn(key,valueOld,valueNew);
+				if(isSaved) {
+					UpdateCache(new List<ForkSetting> { new ForkSetting { SettingKey=key,SettingValue=valueNew } },new List<string> { key });
+				}
+				else if(Api.ApiRouting.IsReadInThisBuild(Api.ApiArea.ReferenceData)) {
+					GetTableFromCache(true);//the value of another computer, which GetValue gives next
+				}
+				return isSaved;
 			}
 			using(MySqlConnection mySqlConnection=OpenConnection()) {
 				if(valueOld==null) {

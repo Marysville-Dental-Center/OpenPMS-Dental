@@ -104,6 +104,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Commlog>(MethodBase.GetCurrentMethod(),commlogNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.TasksCommlog)) {//READS-TASKS
+				return Api.Rows.ApiRows.Get<Commlog>(commlogNum);
+			}
 			return Crud.CommlogCrud.SelectOne(commlogNum);
 		}
 

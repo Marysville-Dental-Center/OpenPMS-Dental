@@ -33,6 +33,11 @@ namespace ApiTrialTests.Reads {
 				: x.GetNums("SELECT TaskListNum FROM tasklist ORDER BY (SELECT COUNT(*) FROM task WHERE task.TaskListNum=tasklist.TaskListNum) DESC,TaskListNum LIMIT 5").Select(taskListNum =>
 					new ReadCase("TaskListNum "+taskListNum,() => ShowContents(TaskClickReads.GetContents(taskListNum))) {
 						Rules=new ReadRules { Keys={ [ReadResult.NAME]="Kind,Num" },TablesWithoutOrder=new[] { ReadResult.NAME } } }) };
+			//Not for a user who is limited to clinics: the API doesn't tell of others' patients
+			yield return new ReadTrial("Tasks.GetOne") { Operations=new[] { ApiOperations.GetTaskEdit },Cases=x => MakeByNumber(x,"task","TaskNum",Tasks.GetOne) };
+			yield return new ReadTrial("Commlogs.GetOne") { Operations=new[] { OpenPmsDentalBusiness.Api.Rows.ApiRowTables.Get<Commlog>().Get! },
+				Rights=new[] { EnumPermType.FamilyModule,EnumPermType.ChartModule,EnumPermType.AccountModule,EnumPermType.AppointmentsModule,EnumPermType.TPModule },
+				Cases=x => MakeByNumber(x,"commlog","CommlogNum",Commlogs.GetOne) };
 			yield return new ReadTrial("Tasks, the messages of the lights") { Operations=new[] { OpenPmsDentalBusiness.Api.Rows.ApiRowTables.Get<SigMessage>().List! },Cases=x => new[] { new ReadCase("not acknowledged",() => SigMessages.RefreshCurrentButState()),
 				new ReadCase("since yesterday",() => SigMessages.GetSigMessagesSinceDateTime(DateTime.Today.AddDays(-1))),
 				new ReadCase("some",() => SigMessages.GetSigMessages(x.GetNums("SELECT SigMessageNum FROM sigmessage ORDER BY SigMessageNum LIMIT 3"))) } };
@@ -63,6 +68,15 @@ namespace ApiTrialTests.Reads {
 			yield return new ReadTrial("E-mail, a template's attachments") { Covers=new[] { "EmailAttaches.GetForTemplate" },Operations=new[] { ApiOperations.ListEmailAttaches },Rights=new[] { EnumPermType.EmailSend,EnumPermType.ChartModule },
 				Cases=x => EmailTemplates.GetDeepCopy().Take(12).Select(y => new ReadCase("EmailTemplateNum "+y.EmailTemplateNum,() => EmailAttaches.GetForTemplate(y.EmailTemplateNum)) {
 					Rules=new ReadRules { TablesWithoutOrder=new[] { ReadResult.NAME } } }) };
+		}
+
+		///<summary>The first and the last ones, and one that is not there: every column.</summary>
+		private static IEnumerable<ReadCase> MakeByNumber<T>(ReadData readData,string tableName,string columnName,Func<long,T?> funcRead) where T:TableBase {
+			if(readData.User.ClinicIsRestricted) {
+				return Array.Empty<ReadCase>();
+			}
+			return new[] { "","DESC" }.SelectMany(x => readData.GetNums("SELECT "+columnName+" FROM "+tableName+" ORDER BY "+columnName+" "+x+" LIMIT 5")).Append(999999999).Distinct()
+				.Select(x => new ReadCase(columnName+" "+x,() => FamilyReads.MakeRows(tableName,new[] { funcRead(x) })) { Rules=new ReadRules { Keys={ [ReadResult.NAME]=columnName } } });
 		}
 
 		///<summary>These methods have no other way, and no window waits here.</summary>
