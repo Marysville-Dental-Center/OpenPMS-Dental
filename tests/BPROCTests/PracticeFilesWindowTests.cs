@@ -210,13 +210,19 @@ namespace BPROCTests {
 							comboBox.Items.AddDefs(Defs.GetDefsForCategory(DefCat.ImageCats,true).Take(1).ToList());
 							comboBox.SetSelected(0);
 						}
-						if(way=="PrintLetter") {
-							letterMerge.ImageFolder=0;
-							WindowRig.CallThis(formLetterMerges,way,letterMerge,File.ReadAllBytes(Path.Combine(_letters,"sample.doc")),"Sample printer");
+						try {
+							if(way=="PrintLetter") {
+								letterMerge.ImageFolder=0;
+								WindowRig.CallThis(formLetterMerges,way,letterMerge,File.ReadAllBytes(Path.Combine(_letters,"sample.doc")),"Sample printer");
+							}
+							else {
+								WindowRig.Call(formLetterMerges,way);
+							}
 						}
-						else {
-							WindowRig.Call(formLetterMerges,way);
+						finally {//the window was never shown, so nothing closes it: only then it lets go of the data that a template is edited with
+							WindowRig.CallWith(formLetterMerges,"FormLetterMerges_Closing",new System.ComponentModel.CancelEventArgs());
 						}
+						Assert.AreEqual(0,Directory.GetDirectories(Path.Combine(_folder,"Work")).Length,what+": the merge's files are gone with the window.");
 					});
 					Assert.IsTrue(fakeWord.ListCalls.Contains(methodThatFails),what+": "+string.Join(" | ",listMessages));
 					Assert.AreEqual(1,listMessages.Count,what+": "+string.Join(" | ",listMessages));
