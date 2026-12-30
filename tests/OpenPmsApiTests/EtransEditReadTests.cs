@@ -285,7 +285,7 @@ namespace OpenPmsApi.Tests {
 					Assert.AreEqual(DialogResult.Cancel,form.ShowDialog());
 					form.Dispose();
 				}
-			});
+			},form => form is FormEtransEdit || form is FormEtrans277Edit);//they close by themselves; closed by the rig before the answer is there, one would say nothing
 			Assert.AreEqual(2,listMessages.Count(x => x.Contains("could not be found",StringComparison.Ordinal)),string.Join(" | ",listMessages));
 		}
 

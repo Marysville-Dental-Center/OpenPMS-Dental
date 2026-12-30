@@ -334,7 +334,11 @@ namespace OpenPmsApi.Tests {
 			string Open() {
 				rig.TakeAsked();
 				string shown="";
-				List<string> listMessages=InWindow(() => new FormRecallListUndo(),"FormRecallListUndo_Load",form => shown=WindowRig.Get<Control>(form,"labelCount").Text);
+				List<string> listMessages=InWindow(() => {
+					FormRecallListUndo formRecallListUndo=new FormRecallListUndo();
+					WindowRig.Call(WindowRig.Get<Control>(formRecallListUndo,"odDatePicker"),"ODDatePicker_Load");//as in a window that is shown: the picker is loaded first, and listens to its text from then on
+					return formRecallListUndo;
+				},"FormRecallListUndo_Load",form => shown=WindowRig.Get<Control>(form,"labelCount").Text);
 				return shown+"|"+rig.TakeAsked()+"|"+string.Join(";",listMessages);
 			}
 			Assert.IsTrue(Security.IsAuthorized(EnumPermType.SecurityAdmin,true),"The practice's first user is its administrator.");
