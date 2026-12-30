@@ -219,6 +219,28 @@ namespace OpenPmsDental {
 			_indexAttaching=gridOut.GetSelectedIndex();
 			_claimNumAttaching=gridOut.SelectedTags<ClaimPaySplit>().Select(x => x.ClaimNum).FirstOrDefault();
 		}
+
+		///<summary>Attaches the claims below the attached ones: all in one call. textNone: what is said when one of them has nothing to attach. False: not this way, nothing was done.</summary>
+		private bool Reads_TryAttach(List<long> listClaimNums,string textNone) {
+			if(!IsReadThroughApi) {
+				return false;
+			}
+			try {
+				if(!ApiClaims.IsClaimsAreaServed()) {
+					return false;
+				}
+				List<long> listAttached=ClaimsEditRouted.AttachClaimsInOne(_claimPayment.ClaimPaymentNum,listClaimNums,gridAttached.ListGridRows.Count+1,
+					() => InsurancePaymentReads.Read(_claimPayment.ClaimPaymentNum).ListClaims.Select(x => x.ClaimNum));
+				if(listAttached.Count<listClaimNums.Distinct().Count()) {
+					MsgBox.Show(this,textNone);
+				}
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("CLAIMS-MOVE: attachClaimsToClaimPayment to payment "+_claimPayment.ClaimPaymentNum+" refused: "+ex.ToLogLine());
+				MessageBox.Show(this,ClaimsAreaRouted.GetUserText(ex));
+			}
+			return true;
+		}
 		#endregion The outstanding claims
 
 		#region Closing

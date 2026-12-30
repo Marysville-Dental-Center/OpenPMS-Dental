@@ -82,6 +82,7 @@ namespace ApiTrialTests.Reads {
 
 		///<summary>Class.Method or Class.Property, and why no read compares it.</summary>
 		public static readonly IReadOnlyDictionary<string,string> NotCompared=new Dictionary<string,string>(StringComparer.Ordinal) {
+			["ClaimsEditRouted.GetNoteToSend"]="reads nothing: the service takes card numbers out of the note of an insurance payment",
 			["InsuranceCalls.CheckFirst"]="reads nothing: through the API the save checks it",
 			["FormProviderSetup.butReassign_Click"]="reads nothing: through the API the save finds the patients",
 			["FormStatementOptions.SaveToDb"]="a save",

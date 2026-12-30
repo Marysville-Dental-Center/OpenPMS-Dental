@@ -348,6 +348,10 @@ namespace OpenPmsDental{
 			List<ClaimPaySplit> listClaimPaySplits=gridOut.SelectedTags<ClaimPaySplit>();
 			using ApiSaveScope apiSaveScope=Reads_BeginSaves();
 			Reads_BeginAttach();
+			if(Reads_TryAttach(listClaimPaySplits.Select(x => x.ClaimNum).ToList(),"There was at least one outstanding claim selected with no valid received payments.")) {
+				FillGrids();
+				return;
+			}
 			for(int i=0;i<listClaimPaySplits.Count;i++){
 				if(ClaimProcs.AttachToPayment(listClaimPaySplits[i].ClaimNum,_claimPayment.ClaimPaymentNum,_claimPayment.CheckDate,paymentRow) > 0) {
 					paymentRow++;//Only increment the paymentRow if there were claimprocs attached to the payment.
@@ -504,6 +508,10 @@ namespace OpenPmsDental{
 			}
 			using ApiSaveScope apiSaveScope=Reads_BeginSaves();
 			Reads_BeginAttach();
+			if(Reads_TryAttach(new List<long> { claimPaySplit.ClaimNum },"There are no valid received payments for this claim.")) {
+				FillGrids(doRefreshOutstandingClaims:false);
+				return;
+			}
 			if(ClaimProcs.AttachToPayment(claimPaySplit.ClaimNum,_claimPayment.ClaimPaymentNum,_claimPayment.CheckDate,gridAttached.ListGridRows.Count+1)==0) {
 				MsgBox.Show(this,"There are no valid received payments for this claim.");
 			}

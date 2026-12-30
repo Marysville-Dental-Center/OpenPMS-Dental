@@ -167,13 +167,19 @@ namespace OpenPmsDentalBusiness {
 		///for an update (isUpdate) DepositNum always, as ClaimPayments.Update writes the whole row (G21); the API keeps IsPartial, partial when the amount no longer equals the attached rows'.</summary>
 		public static JsonObject MakeClaimPaymentJson(ClaimPayment claimPayment,bool isUpdate=false) {
 			ClaimPaymentToUpdate claimPaymentUpdate=new ClaimPaymentToUpdate { CheckDate=Date(claimPayment.CheckDate),CheckAmt=Money(claimPayment.CheckAmt),
-				CheckNum=claimPayment.CheckNum,BankBranch=claimPayment.BankBranch,Note=ClaimPayments.GetNoteToStore(claimPayment),ClinicNum=claimPayment.ClinicNum,
+				CheckNum=claimPayment.CheckNum,BankBranch=claimPayment.BankBranch,Note=GetNoteToSend(claimPayment),ClinicNum=claimPayment.ClinicNum,
 				CarrierName=claimPayment.CarrierName,DateIssued=Date(claimPayment.DateIssued),PayType=claimPayment.PayType,PayGroup=claimPayment.PayGroup };
 			//CLAIMS-MOVE-13 (S7): createClaimPayment takes the deposit too (the automatic deposit Edit Insurance Payment's OK inserted first).
 			if(isUpdate || claimPayment.DepositNum!=0) {
 				claimPaymentUpdate.DepositNum=claimPayment.DepositNum;
 			}
 			return ToJson(claimPaymentUpdate,new[] { ("CheckDate",claimPayment.CheckDate),("DateIssued",claimPayment.DateIssued) });
+		}
+
+		///<summary>The API takes card numbers out of a changed note as the program does (updateClaimPayment), and knows itself which numbers are the payment's own. So with the claims read there, a stored payment's note
+		///goes as it was typed, and those numbers are not looked up here. A new payment has none to look up.</summary>
+		private static string GetNoteToSend(ClaimPayment claimPayment) {
+			return claimPayment.ClaimPaymentNum!=0 && ApiRouting.IsReadInThisBuild(ApiArea.Claims) ? claimPayment.Note : ClaimPayments.GetNoteToStore(claimPayment);
 		}
 		#endregion The rows as the API's update bodies
 
@@ -434,6 +440,25 @@ namespace OpenPmsDentalBusiness {
 				SetPaymentRowOrderLogged(claimPaymentNum,new List<(long,int)> { (claimNum,paymentRow) });
 			}
 			return countAttached;
+		}
+
+		///<summary>As AttachToPayment for all the claims that were selected, in one call each for the attaching, for what is on the payment then and for the order, however many claims there are. funcReadAttached: the
+		///claims on the payment now. Returns those of listClaimNums that are on it, in their order. Throws ApiException when the API refused to attach them; what comes after that is only logged.</summary>
+		public static List<long> AttachClaimsInOne(long claimPaymentNum,IReadOnlyList<long> listClaimNums,int paymentRowFirst,Func<IEnumerable<long>> funcReadAttached) {
+			ApiClaims.AttachClaimsToClaimPayment(claimPaymentNum,listClaimNums.ToList());
+			List<long> listAttached;
+			try {
+				HashSet<long> hashSetAttached=funcReadAttached().ToHashSet();
+				listAttached=listClaimNums.Where(hashSetAttached.Contains).Distinct().ToList();
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("CLAIMS-MOVE: the claims of payment "+claimPaymentNum.ToString(CultureInfo.InvariantCulture)+" not read after claims were attached: "+ex.ToLogLine());
+				return listClaimNums.Distinct().ToList();//they are attached; the window shows them as soon as it has an answer
+			}
+			if(listAttached.Count>0) {
+				SetPaymentRowOrderLogged(claimPaymentNum,listAttached.Select((x,i) => (x,paymentRowFirst+i)).ToList());
+			}
+			return listAttached;
 		}
 
 		///<summary>CLAIMS-MOVE-12 (F9): ClaimProcs.SetPaymentRow through setClaimPaymentRowOrder: the order is cosmetic (the batch window's rows), so a

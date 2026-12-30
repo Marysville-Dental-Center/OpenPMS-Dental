@@ -648,6 +648,40 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(Fake.Calls.Any(x => x.OperationId=="setClaimPaymentRowOrder"));
 		}
 
+		///<summary>READS-REPORTS: however many claims are attached, one call attaches them and one gives their order, after those that are there; one with nothing to attach is left out.</summary>
+		[TestMethod]
+		public void AttachClaimsInOne_OneCallForAll_AndOneForTheOrder() {
+			Fake.AnswerJson("getClaimPayment",new ClaimPayment { ClaimPaymentNum=90 },"\"2\"");
+			Fake.AnswerJson("attachClaimsToClaimPayment",new ClaimPayment { ClaimPaymentNum=90 });
+			Fake.AnswerJson("setClaimPaymentRowOrder",new { });
+			CollectionAssert.AreEqual(new long[] { 83,81 },B.ClaimsEditRouted.AttachClaimsInOne(90,new long[] { 83,82,81 },4,() => new long[] { 70,81,83 }));
+			Assert.AreEqual("83,82,81",string.Join(",",Fake.Calls.Single(x => x.OperationId=="attachClaimsToClaimPayment").BodyJson!["ClaimNums"]!.AsArray()));
+			Assert.AreEqual("83:4,81:5",string.Join(",",Fake.Calls.Single(x => x.OperationId=="setClaimPaymentRowOrder").BodyJson!["Rows"]!.AsArray().Select(x => x!["ClaimNum"]+":"+x["PaymentRow"])));
+			//nothing attached: no order
+			Assert.AreEqual(0,B.ClaimsEditRouted.AttachClaimsInOne(90,new long[] { 82 },4,() => new long[] { 70 }).Count);
+			Assert.AreEqual(1,Fake.Calls.Count(x => x.OperationId=="setClaimPaymentRowOrder"));
+			//attached, but what is on the payment has no answer: no claim is said to have nothing
+			CollectionAssert.AreEqual(new long[] { 82 },B.ClaimsEditRouted.AttachClaimsInOne(90,new long[] { 82 },4,() => throw new ApiException("getClaimPaymentEdit",0,"","","No answer.")));
+			//refused: told, never taken for "nothing to attach"
+			Fake.AnswerProblem("attachClaimsToClaimPayment",409,"conflict","The payment is on a deposit.");
+			Assert.ThrowsExactly<ApiException>(() => B.ClaimsEditRouted.AttachClaimsInOne(90,new long[] { 82 },4,() => throw new InvalidOperationException("not read")));
+		}
+
+		///<summary>READS-REPORTS: the API masks a changed note by the numbers that it knows as the payment's own. Nothing is looked up for it here (this class has no database).</summary>
+		[TestMethod]
+		public void ANoteWithACardNumber_IsMaskedByTheApi_WhenTheClaimsAreReadThere() {
+			const string note="Paid by 4111 1111 1111 1111";
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Claims;
+			try {
+				Assert.AreEqual(note,(string)B.ClaimsEditRouted.MakeClaimPaymentJson(new B.ClaimPayment { ClaimPaymentNum=90,Note=note },isUpdate:true)["Note"]!);
+				StringAssert.EndsWith((string)B.ClaimsEditRouted.MakeClaimPaymentJson(new B.ClaimPayment { Note=note })["Note"]!,"1111");
+				Assert.AreNotEqual(note,(string)B.ClaimsEditRouted.MakeClaimPaymentJson(new B.ClaimPayment { Note=note })["Note"]!,"a new payment has no numbers of its own to look up");
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
+		}
+
 		[TestMethod]
 		public void DetachAndRowOrder_Served_OneCallEach() {
 			Fake.AnswerJson("detachClaimsFromClaimPayment",new ClaimPayment { ClaimPaymentNum=90 });
