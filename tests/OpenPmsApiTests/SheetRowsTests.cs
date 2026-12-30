@@ -17,10 +17,12 @@ namespace OpenPmsApi.Tests {
 		[TestInitialize]
 		public void TestInitialize() {
 			_kit=new PlainRowsKit(ApiArea.Images);
+			PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(TimeZoneInfo.Local,true);//the session is not the sign-in's
 		}
 
 		[TestCleanup]
 		public void TestCleanup() {
+			PracticeClock.FuncGetPracticeTimeOverride=null;
 			_kit.Dispose();
 		}
 

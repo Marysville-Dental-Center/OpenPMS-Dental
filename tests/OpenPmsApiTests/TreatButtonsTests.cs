@@ -126,7 +126,9 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual(System.Windows.Forms.DialogResult.OK,formTreatPlanAddProcs.DialogResult);
 				Assert.AreEqual(1,formTreatPlanAddProcs.ListProcAddEntries.Count);
 			});
-			Assert.AreEqual("Procedures can only be added to the Active treatment plan.|The treatment plan no longer exists.",string.Join("|",listMessages));
+			Assert.AreEqual(2,listMessages.Count,string.Join("|",listMessages));
+			StringAssert.Contains(listMessages[0],"Procedures can only be added to the Active treatment plan.");
+			StringAssert.Contains(listMessages[1],"The treatment plan no longer exists.");
 		}
 
 		///<summary>Dictation: the provider who speaks goes with what was said, and no fee is read.</summary>

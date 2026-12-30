@@ -449,6 +449,7 @@ namespace OpenPmsApi.Tests {
 		public void SavedRow_NothingDone_LeavesNoLine() {
 			//as the boxes of a window that was not filled have it
 			B.ProcTP procTP=new B.ProcTP { ProcTPNum=71,TreatPlanNum=PLAN,PatNum=5,ProcNumOrig=41,ToothNumTP="",Surf="",ProcCode="",Descript="",Prognosis="",Dx="",ProcAbbr="",FeeAllowed=-1 };
+			_kit.Api.Delete("/proctps/71");//else the stand-in looks for the row in a scratch database, which the guard sees too
 			WindowRig.Run(() => {
 				foreach(string button in new[] { "butSave_Click","butDelete_Click" }) {
 					using OpenPmsDental.FormProcTPEdit formProcTPEdit=new OpenPmsDental.FormProcTPEdit(procTP,DateTime.Today,false);

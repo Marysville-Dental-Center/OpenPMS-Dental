@@ -97,7 +97,7 @@ namespace BTPTests {
 			Patient patient=NewPatient("Delete");
 			TreatPlan treatPlan=TreatPlanT.CreateTreatPlan(patient.PatNum,"Option A",treatPlanStatus:TreatPlanStatus.Saved);
 			treatPlan=TreatPlans.GetOne(treatPlan.TreatPlanNum);
-			ProcTPs.InsertOrUpdate(new ProcTP { TreatPlanNum=treatPlan.TreatPlanNum,PatNum=patient.PatNum,Descript="Crown",ProcCode="Z7201",ToothNumTP="",Surf="",
+			ProcTPs.InsertOrUpdate(new ProcTP { TreatPlanNum=treatPlan.TreatPlanNum,PatNum=patient.PatNum,Descript="Crown",ProcCode="Z7301",ToothNumTP="",Surf="",
 				Prognosis="",Dx="",ProcAbbr="" },true);
 			foreach(bool isPractice in new[] { false,true }) {
 				TreatPlan treatPlanSigned=treatPlan.Copy();//signed after the caller read it
@@ -144,8 +144,8 @@ namespace BTPTests {
 		[TestMethod]
 		public void UpdatePriorities_KeepsWhatWasAttachedSince() {
 			Patient patient=NewPatient("Priority");
-			Procedure procedure=ProcedureT.CreateProcedure(patient,"Z7201",ProcStat.TPi,"",50);
-			Procedure procedureSince=ProcedureT.CreateProcedure(patient,"Z7201",ProcStat.TPi,"",50);
+			Procedure procedure=ProcedureT.CreateProcedure(patient,"Z7301",ProcStat.TPi,"",50);
+			Procedure procedureSince=ProcedureT.CreateProcedure(patient,"Z7301",ProcStat.TPi,"",50);
 			TreatPlan treatPlan=TreatPlanT.CreateTreatPlan(patient.PatNum,"Option A",new List<Procedure> { procedure },TreatPlanStatus.Inactive);
 			TreatPlan treatPlanOther=TreatPlanT.CreateTreatPlan(patient.PatNum,"Option B",new List<Procedure> { procedure },TreatPlanStatus.Inactive);
 			List<TreatPlanAttach> listTreatPlanAttaches=TreatPlanAttaches.GetAllForTreatPlan(treatPlan.TreatPlanNum);
@@ -163,14 +163,14 @@ namespace BTPTests {
 		[TestMethod]
 		public void AuditPlans_DiscountAmountsFollowThePriorities() {
 			Patient patient=NewPatient("Discount");
-			ProcedureCode procedureCode=ProcedureCodeT.CreateProcCode("Z7202");
+			ProcedureCode procedureCode=ProcedureCodeT.CreateProcCode("Z7302");
 			long feeSchedNum=FeeSchedT.CreateFeeSched(FeeScheduleType.Normal,"Discount, synthetic",false);
 			FeeT.CreateFee(feeSchedNum,procedureCode.CodeNum,60);
 			Def def=DefT.CreateDefinition(DefCat.AdjTypes,"Discount, synthetic","-");
 			DiscountPlan discountPlan=DiscountPlanT.CreateDiscountPlan("Synthetic plan",defNum:def.DefNum,feeSchedNum:feeSchedNum,annualMax:50);
 			DiscountPlanSubT.CreateDiscountPlanSub(patient.PatNum,discountPlan.DiscountPlanNum);
-			Procedure procedureLater=ProcedureT.CreateProcedure(patient,"Z7202",ProcStat.TP,"",100,priority:1);
-			Procedure procedureFirst=ProcedureT.CreateProcedure(patient,"Z7202",ProcStat.TP,"",100,priority:0);
+			Procedure procedureLater=ProcedureT.CreateProcedure(patient,"Z7302",ProcStat.TP,"",100,priority:1);
+			Procedure procedureFirst=ProcedureT.CreateProcedure(patient,"Z7302",ProcStat.TP,"",100,priority:0);
 			TreatPlans.AuditPlans(patient.PatNum,TreatPlanType.Discount);
 			Assert.AreEqual(40,Procedures.GetOneProc(procedureFirst.ProcNum,false).DiscountPlanAmt);
 			Assert.AreEqual(10,Procedures.GetOneProc(procedureLater.ProcNum,false).DiscountPlanAmt);
@@ -180,7 +180,7 @@ namespace BTPTests {
 		[TestMethod]
 		public void DiscountAmounts_FollowThePlansOrder_AlsoWithAHiddenPriority() {
 			Patient patient=NewPatient("Hidden");
-			ProcedureCode procedureCode=ProcedureCodeT.CreateProcCode("Z7203");
+			ProcedureCode procedureCode=ProcedureCodeT.CreateProcCode("Z7303");
 			long feeSchedNum=FeeSchedT.CreateFeeSched(FeeScheduleType.Normal,"Discount, synthetic",false);
 			FeeT.CreateFee(feeSchedNum,procedureCode.CodeNum,60);
 			Def def=DefT.CreateDefinition(DefCat.AdjTypes,"Discount, synthetic","-");
@@ -194,8 +194,8 @@ namespace BTPTests {
 			}
 			SetDef(defFirst,9001,false);
 			SetDef(defLater,9002,false);
-			Procedure procedureLater=ProcedureT.CreateProcedure(patient,"Z7203",ProcStat.TP,"",100);
-			Procedure procedureFirst=ProcedureT.CreateProcedure(patient,"Z7203",ProcStat.TP,"",100);
+			Procedure procedureLater=ProcedureT.CreateProcedure(patient,"Z7303",ProcStat.TP,"",100);
+			Procedure procedureFirst=ProcedureT.CreateProcedure(patient,"Z7303",ProcStat.TP,"",100);
 			DataCore.NonQ("UPDATE procedurelog SET Priority="+POut.Long(defLater.DefNum)+" WHERE ProcNum="+POut.Long(procedureLater.ProcNum));
 			DataCore.NonQ("UPDATE procedurelog SET Priority="+POut.Long(defFirst.DefNum)+" WHERE ProcNum="+POut.Long(procedureFirst.ProcNum));
 			string GetStored() {
@@ -233,7 +233,7 @@ namespace BTPTests {
 		[TestMethod]
 		public void MissingDiscountPlan_DoesNotStopTheModule() {
 			Patient patient=NewPatient("Missing");
-			ProcedureT.CreateProcedure(patient,"Z7201",ProcStat.TP,"",100);
+			ProcedureT.CreateProcedure(patient,"Z7301",ProcStat.TP,"",100);
 			foreach(long discountPlanNum in new long[] { 0,987654321 }) {
 				DataCore.NonQ("DELETE FROM discountplansub WHERE PatNum="+POut.Long(patient.PatNum));
 				DiscountPlanSubT.CreateDiscountPlanSub(patient.PatNum,discountPlanNum);
