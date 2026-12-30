@@ -18,6 +18,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetObject<EForm>(MethodBase.GetCurrentMethod(),eFormNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Images)) {//READS-FORMS
+				return FormReads.GetEForm(eFormNum);
+			}
 			EForm eForm=Crud.EFormCrud.SelectOne(eFormNum);
 			if(eForm==null) {
 				return null;//eForm was deleted.

@@ -803,7 +803,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(_dataSetMain.Tables["Commlog"].Rows[row]["SheetNum"].ToString()!="0") {
-				Sheet sheet=Sheets.GetSheet(PIn.Long(_dataSetMain.Tables["Commlog"].Rows[row]["SheetNum"].ToString()));
+				if(!FormOpenL.TryGetSheet(PIn.Long(_dataSetMain.Tables["Commlog"].Rows[row]["SheetNum"].ToString()),out Sheet sheet)) {
+					return;
+				}
 				SheetUtilL.ShowSheet(sheet,GetPatientWhole(_patient),FormSheetFillEdit_FormClosing);
 			}
 		}

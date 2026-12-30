@@ -87,14 +87,7 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),patNum);
 			}
-			DataTable table=new DataTable("PatientFormStatus");
-			table.Columns.Add("FormType");
-			table.Columns.Add("FormNum",typeof(long));
-			table.Columns.Add("IsKiosk",typeof(bool));
-			table.Columns.Add("IsWebForm",typeof(bool));
-			table.Columns.Add("IsImportable",typeof(bool));
-			table.Columns.Add("EFormStatus",typeof(int));
-			table.Columns.Add("IsImported",typeof(bool));
+			DataTable table=MakeStatusTable();
 			string command="SELECT SheetNum,SheetType,ShowInTerminal,IsWebForm FROM sheet WHERE IsDeleted=0 AND PatNum="+POut.Long(patNum);
 			DataTable tableSheets=Db.GetTable(command);
 			command="SELECT EFormNum,Status FROM eform WHERE PatNum="+POut.Long(patNum);
@@ -122,30 +115,34 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			for(int i=0;i<tableSheets.Rows.Count;i++) {
-				DataRow dataRow=table.NewRow();
 				long sheetNum=PIn.Long(tableSheets.Rows[i]["SheetNum"].ToString());
-				dataRow["FormType"]=EnumPatientFormRowType.Sheet.ToString();
-				dataRow["FormNum"]=sheetNum;
-				dataRow["IsKiosk"]=PIn.Int(tableSheets.Rows[i]["ShowInTerminal"].ToString())>0;
-				dataRow["IsWebForm"]=PIn.Bool(tableSheets.Rows[i]["IsWebForm"].ToString());
-				dataRow["IsImportable"]=SheetDefs.IsWebFormAllowed((SheetTypeEnum)PIn.Int(tableSheets.Rows[i]["SheetType"].ToString()));
-				dataRow["EFormStatus"]=0;
-				dataRow["IsImported"]=hashSetSheetNumsImported.Contains(sheetNum);
-				table.Rows.Add(dataRow);
+				AddStatus(table,EnumPatientFormRowType.Sheet,sheetNum,PIn.Int(tableSheets.Rows[i]["ShowInTerminal"].ToString())>0,PIn.Bool(tableSheets.Rows[i]["IsWebForm"].ToString()),
+					SheetDefs.IsWebFormAllowed((SheetTypeEnum)PIn.Int(tableSheets.Rows[i]["SheetType"].ToString())),EnumEFormStatus.None,hashSetSheetNumsImported.Contains(sheetNum));
 			}
 			for(int i=0;i<tableEForms.Rows.Count;i++) {
-				DataRow dataRow=table.NewRow();
 				long eFormNum=PIn.Long(tableEForms.Rows[i]["EFormNum"].ToString());
-				dataRow["FormType"]=EnumPatientFormRowType.EForm.ToString();
-				dataRow["FormNum"]=eFormNum;
-				dataRow["IsKiosk"]=false;
-				dataRow["IsWebForm"]=false;
-				dataRow["IsImportable"]=true;
-				dataRow["EFormStatus"]=(int)EFormStatusCompat.FromDb(PIn.Int(tableEForms.Rows[i]["Status"].ToString()));
-				dataRow["IsImported"]=hashSetEFormNumsImported.Contains(eFormNum);
-				table.Rows.Add(dataRow);
+				AddStatus(table,EnumPatientFormRowType.EForm,eFormNum,false,false,true,EFormStatusCompat.FromDb(PIn.Int(tableEForms.Rows[i]["Status"].ToString())),
+					hashSetEFormNumsImported.Contains(eFormNum));
 			}
 			return table;
+		}
+
+		///<summary>The columns of GetStatusTable.</summary>
+		internal static DataTable MakeStatusTable() {
+			DataTable table=new DataTable("PatientFormStatus");
+			table.Columns.Add("FormType");
+			table.Columns.Add("FormNum",typeof(long));
+			table.Columns.Add("IsKiosk",typeof(bool));
+			table.Columns.Add("IsWebForm",typeof(bool));
+			table.Columns.Add("IsImportable",typeof(bool));
+			table.Columns.Add("EFormStatus",typeof(int));
+			table.Columns.Add("IsImported",typeof(bool));
+			return table;
+		}
+
+		///<summary>A row of GetStatusTable.</summary>
+		internal static void AddStatus(DataTable table,EnumPatientFormRowType rowType,long formNum,bool isKiosk,bool isWebForm,bool isImportable,EnumEFormStatus eFormStatus,bool isImported) {
+			table.Rows.Add(rowType.ToString(),formNum,isKiosk,isWebForm,isImportable,(int)eFormStatus,isImported);
 		}
 
 		///<summary>Adds the Status and importable columns to the patient forms table from GetStatusTable. A row with no status row (a document, or a

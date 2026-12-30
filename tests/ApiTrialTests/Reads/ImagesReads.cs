@@ -101,7 +101,7 @@ namespace ApiTrialTests.Reads {
 		#endregion The patients, images and mounts
 
 		#region What is shown
-		private static DataTable MakeRows<T>(string name,IEnumerable<T?> rows) where T:TableBase {
+		internal static DataTable MakeRows<T>(string name,IEnumerable<T?> rows) where T:TableBase {
 			DataTable table=new DataTable(name);
 			List<FieldInfo> listFields=ApiRowTable.GetDbFields(typeof(T)).Where(x => !_arrayNotShown.Contains(x.Name)).ToList();
 			listFields.ForEach(x => table.Columns.Add(x.Name,typeof(object)));

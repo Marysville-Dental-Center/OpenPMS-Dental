@@ -2370,13 +2370,13 @@ namespace OpenPmsDental {
 					}
 					break;
 				case ProgNotesRowType.Sheet:
-					Sheet sheet=Sheets.GetSheet(rowPk);
+					if(!FormOpenL.TryGetSheet(rowPk,out Sheet sheet)) {
+						return;
+					}
 					SheetUtilL.ShowSheet(sheet,GetPatientWhole(),FormSheetFillEdit_FormClosing);
 					break;
 				case ProgNotesRowType.EForm:
-					EForm eForm=EForms.GetEForm(rowPk);
-					if(eForm==null) {
-						MsgBox.Show("EForms","Error opening eForm.");
+					if(!FormOpenL.TryGetEForm(rowPk,out EForm eForm)) {
 						return;
 					}
 					FrmEFormFillEdit frmEFormFillEdit=new FrmEFormFillEdit();

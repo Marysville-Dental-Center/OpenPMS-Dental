@@ -25,6 +25,9 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Gets a single sheet from the database.  Then, gets all the fields and parameters for it.  So it returns a fully functional sheet. Returns null if the sheet isn't found in the database.</summary>
 		public static Sheet GetSheet(long sheetNum) {
 			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Images)) {//READS-FORMS
+				return FormReads.GetSheet(sheetNum);
+			}
 			Sheet sheet=GetOne(sheetNum);
 			if(sheet==null) {
 				return null;//Sheet was deleted.
@@ -659,10 +662,52 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),patNum);
 			}
-			//DataConnection dcon=new DataConnection();
+			DataTable table=MakePatientFormsTable();
+			//sheet---------------------------------------------------------------------------------------
+			string command="SELECT DateTimeSheet,SheetNum,Description,ShowInTerminal,DateTSheetEdited "
+				+"FROM sheet WHERE IsDeleted=0 "
+				+"AND PatNum ="+POut.Long(patNum)+" "
+				+"AND (SheetType="+POut.Long((int)SheetTypeEnum.PatientForm)+" OR SheetType="+POut.Long((int)SheetTypeEnum.MedicalHistory);
+			if(PrefC.GetBool(PrefName.PatientFormsShowConsent)) {
+				command+=" OR SheetType="+POut.Long((int)SheetTypeEnum.Consent);//Show consent forms if pref is true.
+			}
+			command+=")";
+				//+"ORDER BY ShowInTerminal";//DATE(DateTimeSheet),ShowInTerminal,TIME(DateTimeSheet)";
+			DataTable tableRawSheet=Db.GetTable(command);
+			for(int i=0;i<tableRawSheet.Rows.Count;i++) {
+				DataRow dataRowRaw=tableRawSheet.Rows[i];
+				AddPatientForm(table,PIn.DateT(dataRowRaw["DateTimeSheet"].ToString()),PIn.DateT(dataRowRaw["DateTSheetEdited"].ToString()),dataRowRaw["Description"].ToString(),
+					PIn.Long(dataRowRaw["SheetNum"].ToString()),0,0,"",PIn.Int(dataRowRaw["ShowInTerminal"].ToString()));
+			}
+			//document---------------------------------------------------------------------------------------
+			command="SELECT DateCreated,DocCategory,DocNum,Description,document.DateTStamp "
+				+"FROM document,definition "
+				+"WHERE document.DocCategory=definition.DefNum"
+				+" AND PatNum ="+POut.Long(patNum)
+				+" AND definition.ItemValue LIKE '%F%'";
+				//+" ORDER BY DateCreated";
+			DataTable tableRawDoc=Db.GetTable(command);
+			for(int i=0;i<tableRawDoc.Rows.Count;i++) {
+				DataRow dataRowRaw=tableRawDoc.Rows[i];
+				AddPatientForm(table,PIn.DateT(dataRowRaw["DateCreated"].ToString()),PIn.DateT(dataRowRaw["DateTStamp"].ToString()),dataRowRaw["Description"].ToString(),
+					0,PIn.Long(dataRowRaw["DocNum"].ToString()),0,Defs.GetName(DefCat.ImageCats,PIn.Long(dataRowRaw["DocCategory"].ToString())),0);
+			}
+			//eForms---------------------------------------------------------------------------------------
+			command="SELECT EFormNum,DateTimeShown,Description,DateTEdited "
+				+"FROM eform "
+				+"WHERE PatNum ="+POut.Long(patNum);
+			DataTable tableRawEForm=Db.GetTable(command);
+			for(int i=0;i<tableRawEForm.Rows.Count;i++) {
+				DataRow dataRowRaw=tableRawEForm.Rows[i];
+				AddPatientForm(table,PIn.DateT(dataRowRaw["DateTimeShown"].ToString()),PIn.DateT(dataRowRaw["DateTEdited"].ToString()),dataRowRaw["Description"].ToString(),
+					0,0,PIn.Long(dataRowRaw["EFormNum"].ToString()),"",0);
+			}
+			return SortPatientForms(table);
+		}
+
+		///<summary>The columns of GetPatientFormsTable. Those that start with lowercase are altered for display rather than being raw data.</summary>
+		internal static DataTable MakePatientFormsTable() {
 			DataTable table=new DataTable("");
-			DataRow dataRow;
-			//columns that start with lowercase are altered for display rather than being raw data.
 			table.Columns.Add("date");
 			table.Columns.Add("dateOnly",typeof(DateTime));//to help with sorting
 			table.Columns.Add("dateTime",typeof(DateTime));
@@ -675,105 +720,33 @@ namespace OpenPmsDentalBusiness{
 			table.Columns.Add("showInTerminal");
 			table.Columns.Add("time");
 			table.Columns.Add("timeOnly",typeof(TimeSpan));//to help with sorting
-			//but we won't actually fill this table with rows until the very end.  It's more useful to use a List<> for now.
-			List<DataRow> listDataRows=new List<DataRow>();
-			//sheet---------------------------------------------------------------------------------------
-			string command="SELECT DateTimeSheet,SheetNum,Description,ShowInTerminal,DateTSheetEdited "
-				+"FROM sheet WHERE IsDeleted=0 "
-				+"AND PatNum ="+POut.Long(patNum)+" "
-				+"AND (SheetType="+POut.Long((int)SheetTypeEnum.PatientForm)+" OR SheetType="+POut.Long((int)SheetTypeEnum.MedicalHistory);
-			if(PrefC.GetBool(PrefName.PatientFormsShowConsent)) {
-				command+=" OR SheetType="+POut.Long((int)SheetTypeEnum.Consent);//Show consent forms if pref is true.
-			}
-			command+=")";
-				//+"ORDER BY ShowInTerminal";//DATE(DateTimeSheet),ShowInTerminal,TIME(DateTimeSheet)";
-			DataTable tableRawSheet=Db.GetTable(command);
-			DateTime dateT;
-			for(int i=0;i<tableRawSheet.Rows.Count;i++) {
-				dataRow=table.NewRow();
-				dateT=PIn.DateT(tableRawSheet.Rows[i]["DateTimeSheet"].ToString());
-				dataRow["date"]=dateT.ToShortDateString();
-				dataRow["dateOnly"]=dateT.Date;
-				dataRow["dateTime"]=dateT;
-				dataRow["DateTSheetEdited"]=PIn.DateT(tableRawSheet.Rows[i]["DateTSheetEdited"].ToString());
-				dataRow["description"]=tableRawSheet.Rows[i]["Description"].ToString();
-				dataRow["DocNum"]="0";
-				dataRow["EFormNum"]="0";
-				dataRow["imageCat"]="";
-				dataRow["SheetNum"]=tableRawSheet.Rows[i]["SheetNum"].ToString();
-				if(tableRawSheet.Rows[i]["ShowInTerminal"].ToString()=="0") {
-					dataRow["showInTerminal"]="";
-				}
-				else {
-					dataRow["showInTerminal"]=tableRawSheet.Rows[i]["ShowInTerminal"].ToString();
-				}
-				if(dateT.TimeOfDay!=TimeSpan.Zero) {
-					dataRow["time"]=dateT.ToString("h:mm")+dateT.ToString("%t").ToLower();
-				}
-				dataRow["timeOnly"]=dateT.TimeOfDay;
-				listDataRows.Add(dataRow);
-			}
-			//document---------------------------------------------------------------------------------------
-			command="SELECT DateCreated,DocCategory,DocNum,Description,document.DateTStamp "
-				+"FROM document,definition "
-				+"WHERE document.DocCategory=definition.DefNum"
-				+" AND PatNum ="+POut.Long(patNum)
-				+" AND definition.ItemValue LIKE '%F%'";
-				//+" ORDER BY DateCreated";
-			DataTable tableRawDoc=Db.GetTable(command);
-			long docCat;
-			for(int i=0;i<tableRawDoc.Rows.Count;i++) {
-				dataRow=table.NewRow();
-				dateT=PIn.DateT(tableRawDoc.Rows[i]["DateCreated"].ToString());
-				dataRow["date"]=dateT.ToShortDateString();
-				dataRow["dateOnly"]=dateT.Date;
-				dataRow["dateTime"]=dateT;
-				dataRow["DateTSheetEdited"]=PIn.DateT(tableRawDoc.Rows[i]["DateTStamp"].ToString());
-				dataRow["description"]=tableRawDoc.Rows[i]["Description"].ToString();
-				dataRow["DocNum"]=tableRawDoc.Rows[i]["DocNum"].ToString();
-				dataRow["EFormNum"]="0";
-				docCat=PIn.Long(tableRawDoc.Rows[i]["DocCategory"].ToString());
-				dataRow["imageCat"]=Defs.GetName(DefCat.ImageCats,docCat);
-				dataRow["SheetNum"]="0";
-				dataRow["showInTerminal"]="";
-				if(dateT.TimeOfDay!=TimeSpan.Zero) {
-					dataRow["time"]=dateT.ToString("h:mm")+dateT.ToString("%t").ToLower();
-				}
-				dataRow["timeOnly"]=dateT.TimeOfDay;
-				listDataRows.Add(dataRow);
-			}
-			//eForms---------------------------------------------------------------------------------------
-			command="SELECT EFormNum,DateTimeShown,Description,DateTEdited "
-				+"FROM eform "
-				+"WHERE PatNum ="+POut.Long(patNum);
-			DataTable tableRawEForm=Db.GetTable(command);
-			for(int i=0;i<tableRawEForm.Rows.Count;i++) {
-				dataRow=table.NewRow();
-				dateT=PIn.DateT(tableRawEForm.Rows[i]["DateTimeShown"].ToString());
-				dataRow["date"]=dateT.ToShortDateString();
-				dataRow["dateOnly"]=dateT.Date;
-				dataRow["dateTime"]=dateT;
-				dataRow["DateTSheetEdited"]=PIn.DateT(tableRawEForm.Rows[i]["DateTEdited"].ToString());
-				dataRow["description"]=tableRawEForm.Rows[i]["Description"].ToString();
-				dataRow["DocNum"]="0";
-				dataRow["EFormNum"]=tableRawEForm.Rows[i]["EFormNum"].ToString();
-				dataRow["imageCat"]="";
-				dataRow["SheetNum"]="0";
-				dataRow["showInTerminal"]="";
-				if(dateT.TimeOfDay!=TimeSpan.Zero) {
-					dataRow["time"]=dateT.ToString("h:mm")+dateT.ToString("%t").ToLower();
-				}
-				dataRow["timeOnly"]=dateT.TimeOfDay;
-				listDataRows.Add(dataRow);
-			}
-			//Sorting
-			for(int i=0;i<listDataRows.Count;i++) {
-				table.Rows.Add(listDataRows[i]);
-			}
-			DataView dataView = table.DefaultView;
-			dataView.Sort = "dateOnly,showInTerminal,timeOnly";
-			table = dataView.ToTable();
 			return table;
+		}
+
+		///<summary>A row of GetPatientFormsTable. One of the three numbers is not 0.</summary>
+		internal static void AddPatientForm(DataTable table,DateTime dateT,DateTime dateTEdited,string description,long sheetNum,long docNum,long eFormNum,string imageCat,int showInTerminal) {
+			DataRow dataRow=table.NewRow();
+			dataRow["date"]=dateT.ToShortDateString();
+			dataRow["dateOnly"]=dateT.Date;
+			dataRow["dateTime"]=dateT;
+			dataRow["DateTSheetEdited"]=dateTEdited;
+			dataRow["description"]=description;
+			dataRow["DocNum"]=docNum.ToString();
+			dataRow["EFormNum"]=eFormNum.ToString();
+			dataRow["imageCat"]=imageCat;
+			dataRow["SheetNum"]=sheetNum.ToString();
+			dataRow["showInTerminal"]=showInTerminal==0 ? "" : showInTerminal.ToString();
+			if(dateT.TimeOfDay!=TimeSpan.Zero) {
+				dataRow["time"]=dateT.ToString("h:mm")+dateT.ToString("%t").ToLower();
+			}
+			dataRow["timeOnly"]=dateT.TimeOfDay;
+			table.Rows.Add(dataRow);
+		}
+
+		internal static DataTable SortPatientForms(DataTable table) {
+			DataView dataView=table.DefaultView;
+			dataView.Sort="dateOnly,showInTerminal,timeOnly";
+			return dataView.ToTable();
 		}
 
 		///<summary>Returns all sheets for the given patient in the given date range which have a description matching the examDescript in a case insensitive manner. If examDescript is blank, then sheets with any description are returned.</summary>

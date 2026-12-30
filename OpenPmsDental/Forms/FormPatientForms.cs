@@ -8,6 +8,7 @@ using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.ImagesArea;
+using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.SheetFramework;
 
 namespace OpenPmsDental {
@@ -21,6 +22,12 @@ namespace OpenPmsDental {
 		private DataTable _tablePatientForms;
 		///<summary>The toolbar buttons by action, so they can be enabled for the selected row (Open Dental 25.2 window improvements).</summary>
 		private Dictionary<EnumPatientFormAction,ODToolBarButton> _dictToolBarButtons;
+		///<summary>FormSubmittedDates.GetForPatient, for the rows of _tablePatientForms.</summary>
+		private DataTable _tableSubmitted;
+		///<summary>READS-FORMS: null when the list is read from the database.</summary>
+		private ApiListWindow<PatientFormsData> _apiList;
+		///<summary>A sheet that was just added, to be selected when it is in the list.</summary>
+		private long _sheetNumToSelect;
 
 		public FormPatientForms() {
 			InitializeComponent();
@@ -31,12 +38,28 @@ namespace OpenPmsDental {
 
 		private void FormPatientForms_Load(object sender,EventArgs e) {
 			//Add eForm and Setup > Forms and Notes > eForms show in Release builds too (Open Dental 24.4): eForms are filled in the office on a workstation.
-			_patient=Patients.GetPat(PatNum);
-			Text=Lan.g(this,"Patient Forms for")+" "+_patient.GetNameFL();
+			ReadPatient();
 			LayoutMenu();
 			LayoutToolBar();
 			LoadView();
 			FillGrid(refreshFromDb:true);
+		}
+
+		///<summary>For the title, which names the patient as soon as they are read. The forms do not wait for it.</summary>
+		private async void ReadPatient() {
+			if(!PatientFormsReads.IsOn) {
+				ShowPatient(Patients.GetPat(PatNum));
+				return;
+			}
+			(Patient patient,string textFailed)=await ImageSaveL.TryReadAsync(() => ApiRows.GetMany<Patient>(new[] { PatNum }).FirstOrDefault());
+			if(!IsDisposed && patient!=null) {//without a name the title stays as it is; the main window's names the patient
+				ShowPatient(patient);
+			}
+		}
+
+		private void ShowPatient(Patient patient) {
+			_patient=patient;
+			Text=Lan.g(this,"Patient Forms for")+" "+patient.GetNameFL();
 		}
 
 		///<summary>The actions in a fixed order (Open Dental 25.2 improvements, our design). Each button runs the handler the old buttons used. Buttons
@@ -154,11 +177,68 @@ namespace OpenPmsDental {
 		}
 
 		private void FillGrid(bool refreshFromDb){
-			//js This is an edge case pattern because we are not normally dealing with a table.
-			DataTable table=new DataTable();
-			if(refreshFromDb || _tablePatientForms==null){
-				_tablePatientForms=PatientFormsList.GetTable(PatNum);//adds the Status column (Open Dental 25.2 window improvements)
+			if(PatientFormsReads.IsOn) {//READS-FORMS
+				_apiList??=new ApiListWindow<PatientFormsData>(gridMain,LayoutManager,"Patient Forms",(x,y) => PatientFormsReads.Read(y),x => DrawGrid(x.TableForms,x.TableSubmitted),ClearGrid,GetKey,
+					ListDrawn,isFollowed:true);
+				if(refreshFromDb) {
+					_apiList.Ask(PatientFormsReads.Ask(PatNum));
+				}
+				else {
+					_apiList.Redraw();
+				}
+				return;
 			}
+			if(refreshFromDb || _tablePatientForms==null) {
+				DrawGrid(PatientFormsList.GetTable(PatNum),FormSubmittedDates.GetForPatient(PatNum));//adds the Status column (Open Dental 25.2 window improvements)
+			}
+			else {
+				DrawGrid(_tablePatientForms,_tableSubmitted);
+			}
+			SelectAdded();
+		}
+
+		///<summary>After a form that is no longer there: the list is asked for again in any case.</summary>
+		private void ReadAgain() {
+			_apiList?.Forget();
+			FillGrid(refreshFromDb:true);
+		}
+
+		private void ClearGrid() {
+			_tablePatientForms=null;
+			gridMain.BeginUpdate();
+			gridMain.ListGridRows.Clear();
+			gridMain.EndUpdate();
+			UpdateToolBar();
+		}
+
+		///<summary>Of a row of the grid: the three kinds number their records independently.</summary>
+		private long GetKey(int index) {
+			DataRow dataRow=(DataRow)gridMain.ListGridRows[index].Tag;
+			EnumPatientFormRowType rowType=PatientFormsList.GetRowType(dataRow);
+			return PIn.Long(dataRow[rowType==EnumPatientFormRowType.Sheet ? "SheetNum" : rowType==EnumPatientFormRowType.EForm ? "EFormNum" : "DocNum"].ToString())*3+(long)rowType;
+		}
+
+		private void ListDrawn() {
+			SelectAdded();
+			UpdateToolBar();
+		}
+
+		private void SelectAdded() {
+			int index=_sheetNumToSelect==0 ? -1 : gridMain.ListGridRows.FindIndex(x => ((DataRow)x.Tag)["SheetNum"].ToString()==_sheetNumToSelect.ToString());
+			if(index==-1) {
+				return;
+			}
+			_sheetNumToSelect=0;
+			gridMain.SetAll(false);
+			gridMain.SetSelected(index,true);
+			UpdateToolBar();
+		}
+
+		private void DrawGrid(DataTable tablePatientForms,DataTable tableSubmitted) {
+			//js This is an edge case pattern because we are not normally dealing with a table.
+			_tablePatientForms=tablePatientForms;
+			_tableSubmitted=tableSubmitted;
+			DataTable table;
 			//Not rebuilt from the grid's rows, because rows hidden by the Show filter are not in the grid.
 			table=PatientFormsList.Filter(_tablePatientForms,GetShowSelected());
 			//Sort DataTable.
@@ -201,7 +281,6 @@ namespace OpenPmsDental {
 			gridMain.Columns.Add(col);
 			col=new GridColumn(Lan.g(this,"Submitted"),115,GridSortingStrategy.DateParse);//Open Dental 25.4 sheet/eform.DateTimeSubmitted
 			gridMain.Columns.Add(col);
-			DataTable tableSubmitted=FormSubmittedDates.GetForPatient(PatNum);
 			gridMain.ListGridRows.Clear();
 			GridRow row;
 			for(int i=0;i<table.Rows.Count;i++){
@@ -260,14 +339,22 @@ namespace OpenPmsDental {
 			//Sheets
 			long sheetNum=PIn.Long(dataRow["SheetNum"].ToString());
 			if(sheetNum!=0){
-				Sheet sheet=Sheets.GetSheet(sheetNum);
-				FormSheetFillEdit.ShowForm(sheet,FormSheetFillEdit_FormClosing);
+				if(FormOpenL.TryGetSheet(sheetNum,out Sheet sheet)) {
+					FormSheetFillEdit.ShowForm(sheet,FormSheetFillEdit_FormClosing);
+				}
+				else {
+					ReadAgain();
+				}
 				return;
 			}
 			//EForms
 			long eFormNum=PIn.Long(dataRow["EFormNum"].ToString());
 			if(eFormNum!=0){
-				EForm eForm=EForms.GetEForm(eFormNum);
+				using IDisposable saves=_apiList?.Saves();//READS-FORMS: a save brings the list
+				if(!FormOpenL.TryGetEForm(eFormNum,out EForm eForm)) {
+					ReadAgain();
+					return;
+				}
 				FrmEFormFillEdit frmEFormFillEdit=new FrmEFormFillEdit();
 				frmEFormFillEdit.EFormCur=eForm;
 				frmEFormFillEdit.ShowDialog();
@@ -351,6 +438,7 @@ namespace OpenPmsDental {
 			if(!frmSheetPicker.IsDialogOK) {
 				return;
 			}
+			using IDisposable saves=_apiList?.Saves();
 			SheetDef sheetDef;
 			Sheet sheet=null;//only useful if not Terminal
 			List<Sheet> listSheetsKiosk=new List<Sheet>();
@@ -405,11 +493,12 @@ namespace OpenPmsDental {
 			if(frmEFormPicker.IsDialogCancel){
 				return;
 			}
+			using IDisposable saves=_apiList?.Saves();
 			EFormDef eFormDef=frmEFormPicker.EFormDefSelected;
 			//fields already attached
 			EForm eForm=EForms.CreateEFormFromEFormDef(eFormDef,PatNum,EnumEFormStatus.None);//sets IsNew=true
 			eForm.DateTimeShown=DateTime.Now;
-			EFormFiller.TranslateAndFill(eForm,_patient.Language);
+			EFormFiller.TranslateAndFill(eForm,_patient?.Language??"");
 			FrmEFormFillEdit frmEFormFillEdit=new FrmEFormFillEdit();
 			frmEFormFillEdit.EFormCur=eForm;
 			frmEFormFillEdit.ShowDialog();
@@ -431,6 +520,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Cannot open kiosk unless process signal interval is set. To set it, go to Setup > Preferences > Main Window - General > Miscellaneous.");
 				return;
 			}
+			using IDisposable saves=_apiList?.Saves();
 			using FormTerminal formTerminal=new FormTerminal();
 			formTerminal.IsSimpleMode=true;
 			formTerminal.PatNum=PatNum;
@@ -449,9 +539,9 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Must select a sheet.");
 				return;
 			}
-			Sheet sheet=Sheets.GetSheet(sheetNum);
-			if(sheet==null) {
-				MsgBox.Show(this,"The selected sheet has been deleted by another workstation.");
+			using IDisposable saves=_apiList?.Saves();
+			if(!FormOpenL.TryGetSheet(sheetNum,out Sheet sheet)) {
+				ReadAgain();
 				return;
 			}
 			SheetDef sheetDefOriginal=SheetDefs.GetSheetDef(sheet.SheetDefNum,hasExceptions:false);
@@ -483,15 +573,8 @@ namespace OpenPmsDental {
 			//If they press ok, the form is inserted, so refresh the grid, make a security log, and select the new entry.
 			if(formSheetFillEdit.DialogResult==DialogResult.OK) {
 				SecurityLogs.MakeLogEntry(EnumPermType.Copy,PatNum,"Patient form "+sheet.Description+" from "+sheet.DateTimeSheet.ToString()+" copied via Pre-Fill");
+				_sheetNumToSelect=sheetNew.SheetNum;
 				FillGrid(refreshFromDb:true);
-				//Select the newly added sheet.
-				for(int i=0;i<gridMain.ListGridRows.Count;i++) {
-					dataRow=(DataRow)gridMain.ListGridRows[i].Tag;
-					if(dataRow["SheetNum"].ToString()==sheetNew.SheetNum.ToString()) {
-						gridMain.SetSelected(i,true);
-						break;
-					}
-				}
 			}
 		}
 
@@ -506,7 +589,11 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Must select a sheet.");
 				return;
 			}
-			Sheet sheet=Sheets.GetSheet(sheetNum);
+			using IDisposable saves=_apiList?.Saves();
+			if(!FormOpenL.TryGetSheet(sheetNum,out Sheet sheet)) {
+				ReadAgain();
+				return;
+			}
 			Sheet sheet2=sheet.Copy();
 			sheet2.DateTimeSheet=DateTime.Now;
 			sheet2.SheetFields=new List<SheetField>(sheet.SheetFields);
@@ -522,13 +609,8 @@ namespace OpenPmsDental {
 			formSheetFillEdit.SheetCur=sheet2;
 			formSheetFillEdit.ShowDialog();
 			if(formSheetFillEdit.DialogResult==DialogResult.OK || formSheetFillEdit.DidChangeSheet) {
+				_sheetNumToSelect=sheet2.SheetNum;
 				FillGrid(refreshFromDb:true);
-				for(int i=0;i<gridMain.ListGridRows.Count;i++){
-					dataRow=(DataRow)gridMain.ListGridRows[i].Tag;
-					if(dataRow["SheetNum"].ToString()==sheet2.SheetNum.ToString()){
-						gridMain.SetSelected(i,true);
-					}
-				}
 				SecurityLogs.MakeLogEntry(EnumPermType.Copy,PatNum,"Patient form "+sheet.Description+" from "+sheet.DateTimeSheet.ToString()+" copied");
 			}
 		}
@@ -554,9 +636,13 @@ namespace OpenPmsDental {
 			}
 			long sheetNum=PIn.Long(dataRow["SheetNum"].ToString());
 			long eFormNum=PIn.Long(dataRow["EFormNum"].ToString());
+			using IDisposable saves=_apiList?.Saves();
 			Sheet sheet=null;
 			if(sheetNum!=0) {
-				sheet=Sheets.GetSheet(sheetNum);
+				if(!FormOpenL.TryGetSheet(sheetNum,out sheet)) {
+					ReadAgain();
+					return;
+				}
 				if(!SheetDefs.IsWebFormAllowed(sheet.SheetType)) {
 					MsgBox.Show(this,"For now, only sheets of type 'PatientForm' and 'MedicalHistory' can be imported.");
 					return;
@@ -568,8 +654,9 @@ namespace OpenPmsDental {
 				//	return;
 			//}
 			EForm eForm=null;
-			if(eFormNum!=0){
-				eForm=EForms.GetEForm(eFormNum);
+			if(eFormNum!=0 && !FormOpenL.TryGetEForm(eFormNum,out eForm)) {
+				ReadAgain();
+				return;
 			}
 			using FormSheetImport formSheetImport=new FormSheetImport();
 			formSheetImport.SheetCur=sheet;

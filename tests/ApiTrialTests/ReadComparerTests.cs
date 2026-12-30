@@ -467,9 +467,9 @@ namespace ApiTrialTests {
 					if((apiOperation==ApiOperations.GetRecordAuditTrail || apiOperation==ApiOperations.RunReport) && readTrial.Rights.Length>0 && readTrial.Rights.All(x => apiOperation.Permission.Split(',').Contains(x.ToString()))) {
 						continue;//some of them by the kind of the record or by the report's definition, in words too
 					}
-					if((apiOperation==ApiOperations.GetDocumentView || apiOperation==ApiOperations.GetMountView || apiOperation==ApiOperations.GetImagesToChoose)
+					if((apiOperation==ApiOperations.GetDocumentView || apiOperation==ApiOperations.GetMountView || apiOperation==ApiOperations.GetImagesToChoose || apiOperation==ApiOperations.GetSheetWhole)
 						&& readTrial.Rights.Length>0 && readTrial.Rights.All(x => apiOperation.Permission.Split(',').Contains(x.ToString()))) {
-						continue;//some of them by what the image is opened or chosen for, in words too
+						continue;//some of them by what the image is opened or chosen for, or by the kind of the sheet, in words too
 					}
 					if(apiOperation==ApiOperations.ListRecordUses && (rights==nameof(EnumPermType.FeeSchedEdit) || rights==nameof(EnumPermType.Setup))) {
 						continue;//by the kind of the record, in words too

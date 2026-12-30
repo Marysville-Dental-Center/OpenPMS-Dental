@@ -218,7 +218,9 @@ namespace OpenPmsDental {
 			long patNum=PatNum;
 			long sheetNum=_listSheets?.FirstOrDefault()?.SheetNum??0;//defaults to 0, if 0 no sheet will display
 			while(patNum==PatNum && sheetNum>0) {//if patient is changed or no more sheets to display, break out of loop
-				Sheet sheet=Sheets.GetSheet(sheetNum);//we want the very freshest copy of the sheet, so we go straight to the database for it
+				if(!FormOpenL.TryGetSheet(sheetNum,out Sheet sheet)) {//we want the very freshest copy of the sheet
+					break;
+				}
 				_formSheetFillEdit=new FormSheetFillEdit();
 				_formSheetFillEdit.SheetCur=sheet;
 				_formSheetFillEdit.IsInTerminal=true;
@@ -238,7 +240,10 @@ namespace OpenPmsDental {
 			if(listForms.SelectedIndex==-1) {
 				return;
 			}
-			Sheet sheet=Sheets.GetSheet(_listSheets[listForms.SelectedIndex].SheetNum);
+			if(!FormOpenL.TryGetSheet(_listSheets[listForms.SelectedIndex].SheetNum,out Sheet sheet)) {
+				LoadPatient(true);
+				return;
+			}
 			_formSheetFillEdit=new FormSheetFillEdit();
 			_formSheetFillEdit.SheetCur=sheet;
 			_formSheetFillEdit.IsInTerminal=true;

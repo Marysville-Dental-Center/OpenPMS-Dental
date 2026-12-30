@@ -1,8 +1,10 @@
-// READS-FORMS (docs/port-notes/READS-FORMS.md): a sheet or label that a window makes: filled from the records, and why it is not when the OpenPMS API gives no answer or refuses.
+// READS-FORMS (docs/port-notes/READS-FORMS.md): a sheet or an eForm as it is stored now, for a window that opens it; and a sheet or label that a window makes: filled from the
+// records, and why it is not when the OpenPMS API gives no answer or refuses.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
@@ -12,6 +14,43 @@ using MedLab=OpenPmsDentalBusiness.MedLab;
 
 namespace OpenPmsDental {
 	public static partial class FormOpenL {
+		///<summary>With its fields. False, having said why, when somebody else deleted it from the database or when there is no answer.</summary>
+		public static bool TryGetSheet(long sheetNum,[NotNullWhen(true)] out Sheet? sheet) {
+			return TryGetSheet(sheetNum,out sheet,out _);
+		}
+
+		///<summary>isGone: it was deleted.</summary>
+		public static bool TryGetSheet(long sheetNum,[NotNullWhen(true)] out Sheet? sheet,out bool isGone) {
+			Sheet? sheetRead=null;
+			bool isRead=TryReadStored(() => sheetRead=Sheets.GetSheet(sheetNum));
+			sheet=sheetRead;
+			isGone=isRead && sheet==null;
+			return isRead && IsThere(sheet!=null);
+		}
+
+		///<summary>With its fields. False, having said why, when somebody else deleted it or when there is no answer.</summary>
+		public static bool TryGetEForm(long eFormNum,[NotNullWhen(true)] out EForm? eForm) {
+			EForm? eFormRead=null;
+			bool isRead=TryReadStored(() => eFormRead=EForms.GetEForm(eFormNum));
+			eForm=eFormRead;
+			return isRead && IsThere(eForm!=null);
+		}
+
+		private static bool IsThere(bool isThere) {
+			if(!isThere) {
+				SetupListsL.Tell(Lans.g("FormOpenL","This form was deleted by someone else."));
+			}
+			return isThere;
+		}
+
+		private static bool TryReadStored(Action actionRead) {
+			bool isRead=TryRead(actionRead,out ApiException? apiException);
+			if(apiException!=null) {
+				SetupListsL.ShowRefusal(apiException);
+			}
+			return isRead;
+		}
+
 		///<summary>As SheetFiller.FillFields: for each new sheet and label that a window opens or prints. False when it is not filled: then nothing is opened or printed. Why was shown, or goes into formsLeftOut.
 		///Read from the database, it is always true.</summary>
 		///<param name="refAttachProvNum">Of a referral slip: the provider of the referral.</param>
