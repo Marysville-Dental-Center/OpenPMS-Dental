@@ -280,8 +280,13 @@ namespace ApiTrialTests.Windows {
 
 		///<summary>The window does something of its own when the box is clicked, as asking for a payment plan: then its mark alone says nothing.</summary>
 		private static bool IsClickHandled(Control control) {
+			return IsHandled(control,"s_clickEvent");
+		}
+
+		///<summary>By the field in which Windows Forms keeps the event's key.</summary>
+		private static bool IsHandled(Control control,string field) {
 			System.Reflection.BindingFlags bindingFlags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.Static;
-			object? key=typeof(Control).GetField("s_clickEvent",bindingFlags)?.GetValue(null);
+			object? key=typeof(Control).GetField(field,bindingFlags)?.GetValue(null);
 			return key!=null && ((System.ComponentModel.EventHandlerList)typeof(System.ComponentModel.Component).GetProperty("Events",bindingFlags)!.GetValue(control)!)[key]!=null;
 		}
 
@@ -377,6 +382,15 @@ namespace ApiTrialTests.Windows {
 						yield return (gridOD.Name+"|"+string.Join("|",gridOD.ListGridRows[i].Cells.Select(x => x.Text)),() => DoubleClickRow(gridOD,row));
 					}
 				}
+				else if(control is OpenPmsDental.UI.ListBox listBox && IsHandled(listBox,"s_doubleClickEvent")) {
+					for(int i=0;i<Math.Min(listBox.Items.Count,MAX_ROWS_READ);i++) {
+						int item=i;
+						yield return (listBox.Name+"|"+listBox.Items.GetTextShowingAt(i),() => {
+							listBox.SelectedIndex=item;
+							Ui.Call(listBox,"OnDoubleClick",EventArgs.Empty);
+						});
+					}
+				}
 				else if(control is ElementHost elementHost && elementHost.Child!=null) {
 					foreach(WpfControls.UI.Grid grid in GetWpf(elementHost.Child).OfType<WpfControls.UI.Grid>().Where(x => Ui.GetField(x,"CellDoubleClick")!=null).ToList()) {
 						for(int i=0;i<Math.Min(grid.ListGridRows.Count,MAX_ROWS_READ);i++) {
@@ -398,15 +412,11 @@ namespace ApiTrialTests.Windows {
 			return GetRows(root).Select(x => x.row).ToList();
 		}
 
-		///<summary>The first row that was not there before; null for none.</summary>
-		public static Clickable? FindNewRow(Control root,List<string> listRowsBefore) {
+		///<summary>The rows that were not there before, one with the text that was typed first: a new record can change others too, as the balance beside each.</summary>
+		public static List<Clickable> FindNewRows(Control root,List<string> listRowsBefore,string text) {
 			List<string> listLeft=listRowsBefore.ToList();
-			foreach((string row,Action press) in GetRows(root)) {
-				if(!listLeft.Remove(row)) {
-					return new Clickable { Key="the new row of "+row.Split('|')[0],Kind=ClickKind.Row,Press=press };
-				}
-			}
-			return null;
+			List<(string row,Action press)> listNew=GetRows(root).Where(x => !listLeft.Remove(x.row)).ToList();
+			return listNew.OrderBy(x => text!="" && CleanText(x.row).Contains(text,StringComparison.Ordinal) ? 0 : 1).Select(x => new Clickable { Key="the new row of "+x.row.Split('|')[0],Kind=ClickKind.Row,Press=x.press }).ToList();
 		}
 		#endregion The row of a new record
 
@@ -430,9 +440,128 @@ namespace ApiTrialTests.Windows {
 			(string name,Func<string> get,Action<string> set,int maxLength) found=FindTexts(root).FirstOrDefault(x => x.name==name);
 			if(found.get==null) {
 				(string name,Func<bool> get,Action<bool> set) check=FindChecks(root).FirstOrDefault(x => x.name==name);
-				return check.get?.Invoke().ToString();
+				string? chosen=check.get?.Invoke().ToString()??ReadChosen(root,name);
+				return chosen==null ? null : CleanText(chosen);
 			}
 			return CleanText(found.get());
+		}
+
+		///<summary>Of typed.tsv: the window, the name of one of its controls, and what goes into it. For a window that saves nothing, or says no, until it has just that.</summary>
+		public static List<(string window,string name,string value)> Typed=new List<(string window,string name,string value)>();
+		///<summary>As a value of typed.tsv: the button is pressed, and in the list that opens the first row is chosen.</summary>
+		public const string PICK="pick";
+
+		///<summary>Puts one value of typed.tsv into the control. Null when the window does not show it, or it does not take the value; else what it showed before and shows now.</summary>
+		public static (string before,string after)? Type(Control root,string name,string value) {
+			string? before=ReadText(root,name);
+			string text=value.Replace("{today}",DateTime.Today.ToShortDateString()).Replace("{yesterday}",DateTime.Today.AddDays(-1).ToShortDateString()).Replace("{nextmonth}",DateTime.Today.AddMonths(1).ToShortDateString())
+				.Replace("{word}","Trial"+DateTime.Now.ToString("HHmmss",System.Globalization.CultureInfo.InvariantCulture));
+			Match matchCell=Regex.Match(name,@"^(\w+)\[(.+)\]$");
+			if(matchCell.Success) {
+				if(before==null) {
+					return null;
+				}
+				GridOD gridOD=Ui.AllControls(root).OfType<GridOD>().First(x => x.Visible && x.Name==matchCell.Groups[1].Value);
+				int column=gridOD.Columns.ToList().FindIndex(x => x.Heading==matchCell.Groups[2].Value);
+				gridOD.ListGridRows[0].Cells[column].Text=text;
+				(Ui.GetField(gridOD,"CellLeave") as Delegate)?.DynamicInvoke(gridOD,new ODGridClickEventArgs(column,0,MouseButtons.Left));
+				return (before,ReadText(root,name)??"");
+			}
+			(string name,Func<string> get,Action<string> set,int maxLength) box=FindTexts(root).FirstOrDefault(x => x.name==name);
+			if(box.set!=null) {
+				box.set(text);
+				return (before??"",ReadText(root,name)??"");
+			}
+			object? control=FindNamed(root,name);
+			int index=value.StartsWith("#",StringComparison.Ordinal) ? int.Parse(value.Substring(1),System.Globalization.CultureInfo.InvariantCulture) : -1;
+			switch(control) {
+				case OpenPmsDental.UI.CheckBox checkBox:
+					checkBox.Checked=value=="other" ? !checkBox.Checked : value=="on";
+					break;
+				case System.Windows.Forms.CheckBox checkBox:
+					checkBox.Checked=value=="other" ? !checkBox.Checked : value=="on";
+					break;
+				case WpfControls.UI.CheckBox checkBox:
+					checkBox.Checked=value=="other" ? checkBox.Checked!=true : value=="on";
+					break;
+				case RadioButton radioButton:
+					radioButton.Checked=true;
+					break;
+				case OpenPmsDental.UI.ComboBox comboBox when index>=0 && index<comboBox.Items.Count:
+					comboBox.SelectedIndex=index;
+					break;
+				case WpfControls.UI.ComboBox comboBox when index>=0 && index<comboBox.Items.Count:
+					comboBox.SelectedIndex=index;
+					break;
+				case OpenPmsDental.UI.ListBox listBox when index>=0 && index<listBox.Items.Count:
+					listBox.SelectedIndex=index;
+					break;
+				case WpfControls.UI.ListBox listBox when index>=0 && index<listBox.Items.Count:
+					listBox.SelectedIndex=index;
+					break;
+				case GridOD gridOD when index>=0 && index<gridOD.ListGridRows.Count:
+					gridOD.SetSelected(index,true);
+					(Ui.GetField(gridOD,"CellClick") as Delegate)?.DynamicInvoke(gridOD,new ODGridClickEventArgs(0,index,MouseButtons.Left));
+					break;
+				default:
+					return null;
+			}
+			(Ui.GetField(control,"SelectionChangeCommitted") as EventHandler)?.Invoke(control,EventArgs.Empty);//as the mouse does; setting it from code does not say so
+			return (before??"",ReadText(root,name)??"");
+		}
+
+		private static object? FindNamed(Control root,string name) {
+			foreach(Control control in Ui.AllControls(root).Where(x => x.Visible && x.Enabled).ToList()) {
+				if(control.Name==name) {
+					return control;
+				}
+				if(control is ElementHost elementHost && elementHost.Child!=null) {
+					object? found=GetWpf(elementHost.Child).FirstOrDefault(x => x is System.Windows.FrameworkElement frameworkElement && frameworkElement.Name==name);
+					if(found!=null) {
+						return found;
+					}
+				}
+			}
+			return null;
+		}
+
+		///<summary>What a list or a cell shows; null for any other control.</summary>
+		private static string? ReadChosen(Control root,string name) {
+			Match matchCell=Regex.Match(name,@"^(\w+)\[(.+)\]$");
+			if(matchCell.Success) {
+				GridOD? gridOD=Ui.AllControls(root).OfType<GridOD>().FirstOrDefault(x => x.Visible && x.Name==matchCell.Groups[1].Value);
+				int column=gridOD?.Columns.ToList().FindIndex(x => x.Heading==matchCell.Groups[2].Value)??-1;
+				return gridOD==null || column<0 || gridOD.ListGridRows.Count==0 || column>=gridOD.ListGridRows[0].Cells.Count ? null : gridOD.ListGridRows[0].Cells[column].Text;
+			}
+			switch(FindNamed(root,name)) {
+				case OpenPmsDental.UI.CheckBox checkBox:
+					return checkBox.Checked.ToString();
+				case System.Windows.Forms.CheckBox checkBox:
+					return checkBox.Checked.ToString();
+				case WpfControls.UI.CheckBox checkBox:
+					return (checkBox.Checked==true).ToString();
+				case RadioButton radioButton:
+					return radioButton.Checked.ToString();
+				case OpenPmsDental.UI.ComboBox comboBox:
+					return comboBox.GetStringSelectedItems();
+				case WpfControls.UI.ComboBox comboBox:
+					return comboBox.GetStringSelectedItems();
+				case OpenPmsDental.UI.ListBox listBox:
+					return listBox.GetStringSelectedItems();
+				case WpfControls.UI.ListBox listBox:
+					return listBox.GetStringSelectedItems();
+			}
+			return null;
+		}
+
+		///<summary>Of a window that was opened again: what is not on the page it opens with stands on the first one, where it was typed.</summary>
+		public static string? ReadTextAgain(Control root,string name) {
+			string? text=ReadText(root,name);
+			if(text!=null) {
+				return text;
+			}
+			ShowFirstTabs(root);
+			return ReadText(root,name);
 		}
 
 		///<summary>What stands in the window's other boxes, by which one record is told from another.</summary>

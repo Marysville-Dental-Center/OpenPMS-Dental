@@ -1,0 +1,39 @@
+# What the complete run (docs/specs/complete-run.md) puts into a window before its Save, for one that saves nothing, or only says what is missing, until it has just that: the window, the control, the value.
+# The first value that changed something is compared when the window is opened again. #n: the row of a list, from 0. other: the other mark of a box. pick: the button is pressed, and in the list that opens the first row is chosen.
+# name[Heading]: the cell of a grid's first row. {today}, {yesterday}, {nextmonth}: a day; {word}: a made-up word.
+FormInsPlan	textSubscriberID	T{word}
+FormInsAdj	textInsUsed	12.34
+FormClaimOverpay	gridMain[Ins Overpaid]	1.00
+FormSubscriberMove	butPickInsPlanFrom	pick
+FormDiscountPlanEdit	textDescript	{word}
+FormDiscountPlanEdit	butFeeSched	pick
+FormDiscountPlanEdit	comboBoxAdjType	#0
+FormInstallmentPlanEdit	textMonthlyPayment	50.00
+FormInstallmentPlanEdit	textDateAgreement	{today}
+FormInstallmentPlanEdit	textDateFirstPay	{nextmonth}
+FormInstallmentPlanEdit	textAPR	0
+FormCreditCardEdit	textAddress	{word}
+FormCreditCardEdit	textCardNumber	XXXXXXXXXXXX1234
+FormCreditCardEdit	textExpDate	0131
+FormAdjMulti	textAmt	5.00
+FormAdjMulti	listTypePos	#0
+FormPayPlanChargeEdit	textPrincipal	12.34
+FormUnschedListSetup	textDaysFuture	120
+FormTrackNextSetup	textDaysFuture	120
+FormPatFieldEdit	textValue	{word}
+FormEhrPatientConfidentialPrefEdit	comboConfidentialContact	#2
+FormPayorTypeEdit	comboSopCode	#0
+FrmGuardianEdit	butPick	pick
+FrmGuardianEdit	comboRelationship	#1
+FormEhrAmendmentEdit	comboSource	#1
+FormEhrAptObsEdit	listValueType	#4
+FormEhrAptObsEdit	textValue	{word}
+FormInterventionEdit	gridMain	#0
+FormEncounterEdit	butCdt	pick
+FormEhrCarePlanEdit	butSnomedGoalSelect	pick
+FormClockEventEdit	textTimeDisplayed1	{yesterday} 8:00 AM
+FormClockEventEdit	textTimeDisplayed2	{yesterday} 11:00 AM
+FormTimeAdjustEdit	textHours	1:30
+FrmUserSetting	textLogOffAfterMinutes	33
+FormTaskOptions	checkCollapsed	other
+FormEbillSetup	checkIncludeAdjust	other

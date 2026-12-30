@@ -92,6 +92,38 @@ namespace ApiTrialTests.Windows {
 			}
 		}
 
+		///<summary>As Ask, for what types into a window: one may ask something at once, as whether an unknown number is right, and is answered as somebody who goes on.</summary>
+		private T AskTyping<T>(CrawlLine crawlLine,Func<T> func) {
+			List<IntPtr> listBefore=GetWindows();
+			T result=default!;
+			Ui.Posted posted=_ui.Post("typing",() => result=func());
+			Stopwatch stopwatch=Stopwatch.StartNew();
+			bool isAnsweredYes=IsAnsweredYes;
+			IsAnsweredYes=true;
+			try {
+				while(!posted.Wait(20)) {
+					IntPtr hwndNew=GetWindows().FirstOrDefault(x => !listBefore.Contains(x));
+					if(hwndNew!=IntPtr.Zero && IsSaying(hwndNew)) {
+						crawlLine.Messages.Add("While typing: "+Shorten(Say(hwndNew)));
+						Answer(hwndNew);
+					}
+					else if(hwndNew!=IntPtr.Zero) {
+						Close(hwndNew);
+					}
+					if(stopwatch.ElapsedMilliseconds>LIMIT_PRESS) {
+						throw new WindowLostException("Typing did not end within a minute.");
+					}
+				}
+			}
+			finally {
+				IsAnsweredYes=isAnsweredYes;
+			}
+			if(posted.Exception!=null) {
+				crawlLine.Exceptions.Add(Shorten("Typing: "+posted.Exception.GetBaseException().GetType().Name+": "+posted.Exception.GetBaseException().Message+" "+Ui.Frames(posted.Exception.GetBaseException())));
+			}
+			return result;
+		}
+
 		///<summary>Instead of Run: the windows that no run reached, one after the other (DirectOpen). True when nothing is left.</summary>
 		public bool RunDirect(List<Clickable> listClickables) {
 			foreach(Clickable clickable in listClickables.Where(x => !_hashSetDone.Contains(CrawlJournal.GetName(DirectOpen.WINDOW,x.Key)))) {
@@ -277,14 +309,21 @@ namespace ApiTrialTests.Windows {
 			(string name,string before,string after) changed=("","","");
 			List<string> listRowsBefore=crawlLine.IsSave || clickable.Kind==ClickKind.Tab ? new List<string>() : Ask(() => ReadRows(hwnd));
 			if(crawlLine.IsSave && window!=MAIN) {
-				changed=Ask(() => ChangeText(hwnd,crawlLine));
+				changed=TypeValues(hwnd,window,crawlLine,listKeep);
+				if(!Native.IsWindowVisible(hwnd)) {
+					_crawlJournal.Add(crawlLine);
+					return;
+				}
+				if(changed.name=="") {
+					changed=AskTyping(crawlLine,() => ChangeText(hwnd,crawlLine));
+				}
 				_othersAtSave=Ask(() => ReadOthers(hwnd,changed.name));
 			}
 			IntPtr hwndOpened=PressChosen(hwnd,window,clickable,crawlLine);
 			bool isNamed=false;
 			//First with a name, then with everything that is still empty, then with Yes to what it asks.
 			for(int i=0;i<3 && hwndOpened==IntPtr.Zero && window!=MAIN && IsTurnedDown(crawlLine);i++) {
-				if(i<2 && !Ask(() => i==0 ? FillNames(hwnd,crawlLine) : FillEverything(hwnd,crawlLine))) {
+				if(i<2 && !AskTyping(crawlLine,() => i==0 ? FillNames(hwnd,crawlLine) : FillEverything(hwnd,crawlLine))) {
 					continue;
 				}
 				isNamed=isNamed || i<2;
@@ -353,6 +392,9 @@ namespace ApiTrialTests.Windows {
 		///<summary>A window whose Save closed it with a new record, or with another name, until the one that opened it was looked through for its row.</summary>
 		private (string window,string name,string after) _newToCheck=("","","");
 
+		///<summary>So many of them are opened to find the record.</summary>
+		private const int NEW_ROWS=6;
+
 		private static List<string> ReadRows(IntPtr hwnd) {
 			try {
 				return Control.FromHandle(hwnd) is Control control ? Clickables.ReadRows(control) : new List<string>();
@@ -374,7 +416,8 @@ namespace ApiTrialTests.Windows {
 				return;
 			}
 			WaitUntilQuiet(Stopwatch.StartNew());
-			Clickable? clickableRow=Ask(() => Control.FromHandle(hwnd) is Control control ? Clickables.FindNewRow(control,listRowsBefore) : null);
+			List<Clickable> listNew=Ask(() => Control.FromHandle(hwnd) is Control control ? Clickables.FindNewRows(control,listRowsBefore,after) : new List<Clickable>());
+			Clickable? clickableRow=listNew.FirstOrDefault();
 			CrawlLine crawlLine=new CrawlLine { Kind=CrawlLineKind.SaveChecked,Window=saved,Key=name,Text=after,Way=new List<CrawlStep> { new CrawlStep { Window=window,Key=clickableRow?.Key??"" } } };
 			if(clickableRow==null) {
 				crawlLine.Why="no new row in "+window+" to open it from";
@@ -383,18 +426,27 @@ namespace ApiTrialTests.Windows {
 			}
 			CrawlLine crawlLineAgain=new CrawlLine();
 			IntPtr hwndOpened=PressChosen(hwnd,window,clickableRow,crawlLineAgain);
+			string? ReadShown() {
+				return name=="" ? null : Ask(() => Control.FromHandle(hwndOpened) is Control control ? Clickables.ReadTextAgain(control,name) : null);
+			}
+			//Another row can have changed too: it is the record only when it has the text. When none has, the last one that is such a record is what is told.
+			for(int i=1;i<Math.Min(listNew.Count,NEW_ROWS) && (hwndOpened==IntPtr.Zero || GetTypeName(hwndOpened)!=saved || (name!="" && ReadShown()!=after)) && Native.IsWindowVisible(hwnd) && !IsTimeUp;i++) {
+				CloseBut(listKeep);
+				crawlLineAgain=new CrawlLine();
+				hwndOpened=PressChosen(hwnd,window,listNew[i],crawlLineAgain);
+			}
 			crawlLine.Requests=crawlLineAgain.Requests;
 			crawlLine.Messages=crawlLineAgain.Messages;
 			if(hwndOpened==IntPtr.Zero || GetTypeName(hwndOpened)!=saved) {
 				crawlLine.Why="the new row opens "+(hwndOpened==IntPtr.Zero ? "nothing" : GetTypeName(hwndOpened));
 			}
 			else {
-				string? shown=name=="" ? null : Ask(() => Control.FromHandle(hwndOpened) is Control control ? Clickables.ReadText(control,name) : null);
+				string? shown=ReadShown();
 				string others=Ask(() => ReadOthers(hwndOpened,name));
 				List<string> listOthers=others.Split('|').ToList();
 				string different=string.Join(", ",_othersAtSave.Split('|').Where(x => !x.EndsWith("=",StringComparison.Ordinal) && !listOthers.Contains(x)).Select(x => x.Split('=')[0]+": "+Shorten(x.Substring(x.IndexOf('=')+1))
 					+" -> "+Shorten(listOthers.FirstOrDefault(y => y.Split('=')[0]==x.Split('=')[0])?.Split('=').Last()??"not shown")).Take(6));
-				crawlLine.Why=name!="" && shown!=after ? "NOT KEPT in the new record, it shows: "+Shorten(shown??"nothing") : different=="" ? CrawlJournal.KEPT : name!="" ? CrawlJournal.KEPT+", but other fields differ: "+different
+				crawlLine.Why=name!="" && shown!=after ? "NOT KEPT in the new record"+(listNew.Count>1 ? " (or in "+(Math.Min(listNew.Count,NEW_ROWS)-1)+" other new rows)" : "")+", it shows: "+Shorten(shown??"nothing") : different=="" ? CrawlJournal.KEPT : name!="" ? CrawlJournal.KEPT+", but other fields differ: "+different
 					: "opens; fields differ: "+different;
 			}
 			_crawlJournal.Add(crawlLine);
@@ -439,6 +491,53 @@ namespace ApiTrialTests.Windows {
 			}
 		}
 
+		///<summary>What typed.tsv has for the window, one after the other. Returns the first one that shows something else now: that is compared after the Save. What could not be done is said in the line.</summary>
+		private (string name,string before,string after) TypeValues(IntPtr hwnd,string window,CrawlLine crawlLine,List<IntPtr> listKeep) {
+			(string name,string before,string after) changed=("","","");
+			foreach((string _,string name,string value) in Clickables.Typed.Where(x => x.window==window)) {
+				if(value==Clickables.PICK) {
+					Pick(hwnd,window,name,crawlLine,listKeep);
+					if(!Native.IsWindowVisible(hwnd)) {
+						return changed;
+					}
+					continue;
+				}
+				(string before,string after)? typed=AskTyping(crawlLine,() => {
+					try {
+						return Control.FromHandle(hwnd) is Control control ? Clickables.Type(control,name,value) : null;
+					}
+					catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+						crawlLine.Exceptions.Add(Shorten("Typing into "+name+": "+ex.GetType().Name+": "+ex.Message+" "+Ui.Frames(ex)));
+						return null;
+					}
+				});
+				if(typed==null) {
+					crawlLine.Why+=(crawlLine.Why=="" ? "" : "; ")+"nothing typed into "+name;
+				}
+				else if(changed.name=="" && typed.Value.before!=typed.Value.after) {
+					changed=(name,typed.Value.before,typed.Value.after);
+				}
+			}
+			return changed;
+		}
+
+		///<summary>As staff do who choose from a list that a button opens: the first row, and OK.</summary>
+		private void Pick(IntPtr hwnd,string window,string key,CrawlLine crawlLine,List<IntPtr> listKeep) {
+			Clickable? clickable=FindIn(hwnd).FirstOrDefault(x => x.Key==key);
+			CrawlLine crawlLinePick=new CrawlLine();
+			IntPtr hwndList=clickable==null ? IntPtr.Zero : PressChosen(hwnd,window,clickable,crawlLinePick);
+			string list=hwndList==IntPtr.Zero ? "" : GetTypeName(hwndList);
+			Clickable? clickableSave=hwndList!=IntPtr.Zero && Ask(() => ChooseFirst(hwndList,crawlLinePick)) ? FindIn(hwndList).FirstOrDefault(x => x.Kind==ClickKind.Save) : null;
+			if(clickableSave!=null && Native.IsWindowVisible(hwndList)) {
+				PressChosen(hwndList,list,clickableSave,crawlLinePick);
+			}
+			if(clickableSave==null || Native.IsWindowVisible(hwndList)) {
+				crawlLine.Why+=(crawlLine.Why=="" ? "" : "; ")+"nothing picked with "+key+(list=="" ? "" : ": "+list+" has nothing to choose, or did not take it");
+			}
+			crawlLine.Exceptions.AddRange(crawlLinePick.Exceptions);
+			CloseBut(listKeep);
+		}
+
 		private static (string name,string before,string after) ChangeText(IntPtr hwnd,CrawlLine crawlLine) {
 			try {
 				return Control.FromHandle(hwnd) is Control control ? Clickables.ChangeText(control) : ("","","");
@@ -460,11 +559,11 @@ namespace ApiTrialTests.Windows {
 			}
 			CrawlLine crawlLineAgain=new CrawlLine();
 			IntPtr hwndOpened=PressChosen(hwnd,window,clickableAgain,crawlLineAgain);
-			string? shown=hwndOpened==IntPtr.Zero || GetTypeName(hwndOpened)!=saved ? null : Ask(() => Control.FromHandle(hwndOpened) is Control control ? Clickables.ReadText(control,name) : null);
+			string? shown=hwndOpened==IntPtr.Zero || GetTypeName(hwndOpened)!=saved ? null : Ask(() => Control.FromHandle(hwndOpened) is Control control ? Clickables.ReadTextAgain(control,name) : null);
 			string others=shown==null ? "" : Ask(() => Control.FromHandle(hwndOpened) is Control control ? Clickables.ReadOtherTexts(control,name) : "");
 			_crawlJournal.Add(new CrawlLine { Kind=CrawlLineKind.SaveChecked,Window=saved,Key=name,Text=after,Requests=crawlLineAgain.Requests,Messages=crawlLineAgain.Messages,
 				Way=new List<CrawlStep> { new CrawlStep { Window=window,Key=clickableAgain.ToString() } },
-				Why=shown==after ? CrawlJournal.KEPT : shown==null ? "did not open again" : crawlLineAgain.Requests.Any(x => x.StartsWith("getNew",StringComparison.Ordinal) || x.StartsWith("fill",StringComparison.Ordinal))
+				Why=shown==after ? CrawlJournal.KEPT : shown==null ? (hwndOpened==IntPtr.Zero ? "did not open again" : "opened again without the box in which it was typed") : crawlLineAgain.Requests.Any(x => x.StartsWith("getNew",StringComparison.Ordinal) || x.StartsWith("fill",StringComparison.Ordinal))
 					? "a new one opened, not the saved one" : shown==before ? (others==_othersAtSave ? "NOT KEPT, it shows what was there before" : "other fields are different too, so perhaps another record") : "another text, so perhaps another record: "+Shorten(shown) });
 			CloseBut(listKeep);
 		}

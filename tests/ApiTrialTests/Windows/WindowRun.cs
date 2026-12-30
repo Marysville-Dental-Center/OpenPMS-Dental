@@ -98,7 +98,8 @@ namespace ApiTrialTests.Windows {
 			PrepareDatabase();
 			WindowCrawlOrder windowCrawlOrder=new WindowCrawlOrder { Database=IsWithoutDatabase ? new TrialDatabaseAddress { Port=0 } : _trialDatabaseAddress,PathSettings=_pathSettings,UserName=UserName,Password=PASSWORD,IsWithoutDatabase=IsWithoutDatabase,PatNum=FindPatient(),
 				PathNotPressed=RepoFile.Find("tests","ApiTrialTests","Windows","notpressed.tsv"),
-				PathEveryRow=RepoFile.Find("tests","ApiTrialTests","Windows","everyrow.tsv"),Folder=_folder,Words=Words,Limit=_dateTimeLimit };
+				PathEveryRow=RepoFile.Find("tests","ApiTrialTests","Windows","everyrow.tsv"),
+				PathTyped=RepoFile.Find("tests","ApiTrialTests","Windows","typed.tsv"),Folder=_folder,Words=Words,Limit=_dateTimeLimit };
 			GiveRows(windowCrawlOrder.PatNum);
 			(windowCrawlOrder.AptNum,windowCrawlOrder.AptDate,windowCrawlOrder.ApptViewNum)=FindAppointment(windowCrawlOrder.PatNum);
 			string pathDirect=Environment.GetEnvironmentVariable(VARIABLE_DIRECT)??"";
