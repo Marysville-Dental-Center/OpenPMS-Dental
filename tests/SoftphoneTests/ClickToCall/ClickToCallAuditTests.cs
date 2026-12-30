@@ -141,7 +141,7 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 			return value;
 		}
 
-		///<summary>True when the window of file (its .cs for a designer file or XAML) attaches the call control.</summary>
+		///<summary>True when the window of file (its .cs for another part of it or XAML) attaches the call control.</summary>
 		public static bool IsCovered(string root,string file) {
 			foreach(string candidate in GetCodeFiles(file)) {
 				string path=Path.Combine(root,candidate.Replace('/',Path.DirectorySeparatorChar));
@@ -161,10 +161,11 @@ namespace OpenPmsDentalBusiness.Softphone.Tests {
 			if(file.EndsWith(".xaml",StringComparison.OrdinalIgnoreCase)) {
 				yield return file+".cs";
 			}
-			foreach(string suffix in new[] { ".Designer.cs",".designer.cs" }) {
-				if(file.EndsWith(suffix,StringComparison.Ordinal)) {
-					yield return file.Substring(0,file.Length-suffix.Length)+".cs";
-				}
+			//Another part of the window (.designer.cs, .Reads.cs): the window itself attaches the control to its boxes
+			string name=file.Substring(file.LastIndexOf('/')+1);
+			int index=name.IndexOf('.');
+			if(file.EndsWith(".cs",StringComparison.Ordinal) && index!=name.Length-".cs".Length) {
+				yield return file.Substring(0,file.Length-name.Length+index)+".cs";
 			}
 		}
 

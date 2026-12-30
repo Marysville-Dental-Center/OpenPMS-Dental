@@ -71,6 +71,7 @@ OpenPmsDental/Forms/FormInsPlans.cs	["Phone"]	value	covered
 OpenPmsDental/Forms/FormInsPlans.cs	column "Phone"	list grid	covered	
 OpenPmsDental/Forms/FormInsPlansMerge.cs	.Phone	value	covered	
 OpenPmsDental/Forms/FormInsPlansMerge.cs	column "Phone"	list grid	covered	
+OpenPmsDental/Forms/FormInsVerificationList.Reads.cs	textCarrierPhoneNumber	field	covered	
 OpenPmsDental/Forms/FormInsVerificationList.cs	.Phone	value	covered	
 OpenPmsDental/Forms/FormInsVerificationList.cs	textCarrierPhoneNumber	field	covered	
 OpenPmsDental/Forms/FormInsVerificationList.designer.cs	ValidPhone	field	covered	
@@ -117,6 +118,7 @@ OpenPmsDental/Forms/FormPatientEdit.cs	textHmPhone	field	covered
 OpenPmsDental/Forms/FormPatientEdit.cs	textIcePhone	field	covered	
 OpenPmsDental/Forms/FormPatientEdit.cs	textWirelessPhone	field	covered	
 OpenPmsDental/Forms/FormPatientEdit.cs	textWkPhone	field	covered	
+OpenPmsDental/Forms/FormPayConnectSetup.cs	.Phone	value	exempt	the office's own number: not called from the program (A.3); the answer to Test
 OpenPmsDental/Forms/FormPayConnectSetup.cs	TelephoneNumbers.ReFormat	formatting	exempt	the office's own number: not called from the program (A.3)
 OpenPmsDental/Forms/FormPharmacies.cs	.Phone	value	covered	
 OpenPmsDental/Forms/FormPharmacies.cs	PlaceCall	DentalTek	covered	
@@ -216,6 +218,7 @@ WpfControlsOD/Bridges/DentalTek.cs	.HmPhone	value	exempt	the DentalTek bridge it
 WpfControlsOD/Bridges/DentalTek.cs	.WirelessPhone	value	exempt	the DentalTek bridge itself: it dials while this workstation's softphone is off; its places are gated in the windows (section 5)
 WpfControlsOD/Bridges/DentalTek.cs	.WkPhone	value	exempt	the DentalTek bridge itself: it dials while this workstation's softphone is off; its places are gated in the windows (section 5)
 WpfControlsOD/Bridges/DentalTek.cs	PlaceCall	DentalTek	exempt	the DentalTek bridge itself: it dials while this workstation's softphone is off; its places are gated in the windows (section 5)
+WpfControlsOD/Bridges/DivvyPostcardSending.cs	.Phone	value	exempt	the clinic's number in recall postcards and letters (A.3)
 WpfControlsOD/Bridges/EzDenti.cs	.HmPhone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
 WpfControlsOD/Bridges/EzDenti.cs	.WirelessPhone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)
 WpfControlsOD/Bridges/HdxWill.cs	.HmPhone	value	exempt	a program link passes the patient's number to another program; not shown on screen (A.3)

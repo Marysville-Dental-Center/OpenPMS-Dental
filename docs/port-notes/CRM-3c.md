@@ -78,7 +78,7 @@ API), `CommSoftphoneDialPrefixTests` (4, in `tests/OpenPmsApiTests` against the 
 Extension, a prefix that is not valid), `CrmWindowGallery.ClickToCall` (2: the contact window's Call button in each state, and the CRM windows'
 layout audit with click to call ready), `ClickToCallHelperTests` (6: the WinForms field in each state with Ctrl+Enter and no listener left, the list grid's menu order, the
 details cell button, a phone column, the WPF field and grid menu), `ClickToCallAuditTests` (2: every phone place of the source in
-`phone-places.tsv`, 324 rows: covered or exempt with the reason; a pending row fails since slice 6), `SoftphoneWindowTests` (the layout
+`phone-places.tsv`, 330 rows: covered or exempt with the reason; a pending row fails since slice 6), `SoftphoneWindowTests` (the layout
 audit and gallery with five new states). `tests/UiRefreshTests/ClickToCallGallery` (the gallery, opt-in; the fields' fit). No window of appendix A
 used Ctrl+Enter before.
 
