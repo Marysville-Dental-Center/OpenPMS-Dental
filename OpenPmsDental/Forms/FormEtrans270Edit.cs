@@ -44,6 +44,9 @@ namespace OpenPmsDental {
 		private long _patNum;
 		private bool _isConinsuranceInverted;
 		private string _htmlResponse=null;
+		private MessageShown _messageShown;
+		private MessageShown _messageShownAck;
+		private MessageShown _pageShown;
 
 		public FormEtrans270Edit(long patPlanNum,long planNum,long subNum,bool isDependent,long subPatNum,bool isCoinsuranceInverted) {
 			InitializeComponent();
@@ -340,13 +343,13 @@ namespace OpenPmsDental {
 		}
 
 		private void butShowRequest_Click(object sender,EventArgs e) {
-			using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(MessageTextShown.GetShown(_msgText,EtransCur)) { TextPrint=_msgText };
-			msgBoxCopyPaste.ShowDialog();
+			_messageShown??=new MessageShown(_msgText,EtransCur);
+			_messageShown.Open(this);
 		}
 
 		private void butShowResponse_Click(object sender,EventArgs e) {
-			using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(MessageTextShown.GetShown(_msgTextAck,EtransCur)) { TextPrint=_msgTextAck };
-			msgBoxCopyPaste.ShowDialog();
+			_messageShownAck??=new MessageShown(_msgTextAck,EtransCur);
+			_messageShownAck.Open(this);
 		}
 
 		///<summary>Default to show HTML in browser if we have a HTML response. Otherwise, it will just print gridMain. ClaimConnect cannot request both EDI and HTML before
@@ -395,10 +398,16 @@ namespace OpenPmsDental {
 			}
 			if(!string.IsNullOrEmpty(_htmlResponse)) {
 				//The clearinghouse's HTML benefits page: shown as a page of its own, with scripts off and links opening in the default browser.
-				FormWebView formWebView=new FormWebView();
-				formWebView.HtmlContent=_htmlResponse;
-				formWebView.Title=Lan.g(this,"Benefits");
-				formWebView.Show();
+				_pageShown??=new MessageShown(_htmlResponse,EtransCur,isPage:true);//PII-MASK
+				_pageShown.OpenWhenThere(this,page => {
+					FormWebView formWebView=new FormWebView();
+					formWebView.HtmlContent=page;
+					if(page!=_htmlResponse) {
+						formWebView.FuncGetHtmlPrint=() => _htmlResponse;//paper has it whole
+					}
+					formWebView.Title=Lan.g(this,"Benefits");
+					formWebView.Show();
+				});
 				return;
 			}
 			PrintoutOrientation printoutOrientation=PrintoutOrientation.Portrait;

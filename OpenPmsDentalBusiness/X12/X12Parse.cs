@@ -9,6 +9,9 @@ namespace OpenPmsDentalBusiness{
 			if(element.Length < 8) {
 				return DateTime.MinValue;
 			}
+			if(IsMasked(element)) {
+				return DateTime.MinValue;
+			}
 			int year=PIn.Int(element.Substring(0,4));
 			if(year < 1880 || year>=DateTime.MaxValue.Year) {
 				return DateTime.MinValue;
@@ -17,6 +20,11 @@ namespace OpenPmsDentalBusiness{
 			int day=PIn.Int(element.Substring(6,2));
 			DateTime dt=new DateTime(year,month,day);
 			return dt;
+		}
+
+		///<summary>A date whose digits a mask hides (xxxxxxxx, MessageTextShown): it is shown as it stands, and no date is made of it.</summary>
+		public static bool IsMasked(string date) {
+			return date!=null && date.Contains("x");
 		}
 
 		public static string UrlDecode(string t) {

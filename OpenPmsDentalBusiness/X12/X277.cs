@@ -134,6 +134,16 @@ namespace OpenPmsDentalBusiness
 			return DateTime.MinValue;
 		}
 
+		///<summary>As a window shows it: empty when the message has none, and a masked one as it stands.</summary>
+		public string GetInformationSourceReceiptDateShown() {
+			string dateStr=segNumInfoSourceNM101!=-1 && segNumInfoSourceNM101+2<segments.Count ? segments[segNumInfoSourceNM101+2].Get(3) : "";
+			if(X12Parse.IsMasked(dateStr)) {
+				return dateStr;
+			}
+			DateTime date=GetInformationSourceReceiptDate();
+			return date.Year<1880 ? "" : date.ToShortDateString();
+		}
+
 		///<summary>DTP03 of loop 2200A.</summary>
 		public DateTime GetInformationSourceProcessDate() {
 			if(segNumInfoSourceNM101!=-1) {
@@ -148,6 +158,16 @@ namespace OpenPmsDentalBusiness
 				}
 			}
 			return DateTime.MinValue;
+		}
+
+		///<summary>As a window shows it: empty when the message has none, and a masked one as it stands.</summary>
+		public string GetInformationSourceProcessDateShown() {
+			string dateStr=segNumInfoSourceNM101!=-1 && segNumInfoSourceNM101+3<segments.Count ? segments[segNumInfoSourceNM101+3].Get(3) : "";
+			if(X12Parse.IsMasked(dateStr)) {
+				return dateStr;
+			}
+			DateTime date=GetInformationSourceProcessDate();
+			return date.Year<1880 ? "" : date.ToShortDateString();
 		}
 
 		///<summary>Last STC segment in loop 2200B. Returns -1 on error.</summary>
@@ -344,16 +364,10 @@ namespace OpenPmsDentalBusiness
 					//The DTP segment for the date of service will not be present when an invalid date was originally sent to the carrier (even though the specifications have it marked as a required segment).
 					if(seg.SegmentID=="DTP") {
 						string dateServiceStr=seg.Get(3);
-						int dateServiceStartYear=PIn.Int(dateServiceStr.Substring(0,4));
-						int dateServiceStartMonth=PIn.Int(dateServiceStr.Substring(4,2));
-						int dateServiceStartDay=PIn.Int(dateServiceStr.Substring(6,2));
-						result[6]=(new DateTime(dateServiceStartYear,dateServiceStartMonth,dateServiceStartDay)).ToShortDateString();
+						result[6]=GetDateShown(dateServiceStr.Substring(0,8));
 						result[7]=result[6];//End date equals start date if the end date is not specifically defined.
 						if(dateServiceStr.Length==17) { //Date range.
-							int dateServiceEndYear=PIn.Int(dateServiceStr.Substring(9,4));
-							int dateServiceEndMonth=PIn.Int(dateServiceStr.Substring(13,2));
-							int dateServiceEndDay=PIn.Int(dateServiceStr.Substring(15,2));
-							result[7]=(new DateTime(dateServiceEndYear,dateServiceEndMonth,dateServiceEndDay)).ToShortDateString();
+							result[7]=GetDateShown(dateServiceStr.Substring(9,8));
 						}
 					}
 				}
@@ -381,6 +395,14 @@ namespace OpenPmsDentalBusiness
 				result+=Environment.NewLine;
 			}
 			return result;
+		}
+
+		///<summary>YYYYMMDD as a date of this computer; a masked one (xxxxxxxx) as it stands. Throws for one that is no date, as before.</summary>
+		private static string GetDateShown(string date) {
+			if(X12Parse.IsMasked(date)) {
+				return date;
+			}
+			return new DateTime(PIn.Int(date.Substring(0,4)),PIn.Int(date.Substring(4,2)),PIn.Int(date.Substring(6,2))).ToShortDateString();
 		}
 
 		///<summary>Code source 507. Since we only send batches, we can only get status codes starting with "A" returned to us.  Returns empty string if no matches. 

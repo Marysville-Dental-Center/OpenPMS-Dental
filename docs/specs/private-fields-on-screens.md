@@ -36,7 +36,14 @@ Raw Message, Send Claims' history, eligibility, the HL7 windows and a collection
 - **By pattern: every other text**, such as a clearinghouse's plain report, an acknowledgment, or an X12 message that was cut off. Whoever sends claims must be able to read why one was refused, also without these rights, and nobody can say by fields what such a
   text holds; so it is shown, and what looks private in it is masked: `###-##-####`; nine digits after a word such as SSN, Social, Subscriber ID or Member ID, on the line or in the column below it; a date after DOB, Birth or Date of birth, likewise; and
   the same number elsewhere. This can miss a number that no word names, and mask another one that looks the same.
-- **The patient's own values:** where the transaction names a claim or a patient (Send Claims' history, eligibility), the numbers and birth dates of that patient and of the subscribers are masked wherever they stand, also in a CDAnet message.
+- **The patient's own values:** where the transaction names a claim or a patient (Send Claims' history, eligibility), the numbers and birth dates of that patient and of the subscribers, and those of the other claims in the same message or with the same answer, are masked wherever they stand, also in a CDAnet message, and
+  however they are written: 000-45-1234, 000 45 1234 or 000.45.1234; 3/17/1984, 84-03-17, 031784, Mar 17, 1984 or 17 March 1984.
+- **An acknowledgment, a claim status response or a report** names nobody: the persons are the patients and the subscribers of the claims that it answers (`Etranss.GetPersons`). Without any, by pattern alone. The window opens at once: persons and text are read and masked behind it, once for each message (`MessageShown`), and a text that could not be masked is not shown.
+- **A message that was cut off** within a number or a birth date: what is there of it is masked whole. One that is also wrapped, at 80 characters for example, is shown in one line, as a whole one is.
+- **The sign-in for the clearinghouse** in a message (ISA02, ISA04, and REF with the qualifier 4A) is the practice's own: shown as x's to everybody, on the screen and on paper (`HideSignIn`). What is stored and sent has it.
+- **A page** (the benefits page of a clearinghouse, HTML): by pattern and by the patient's own values, in what the page shows alone: its text, the value of an input or a button, and the texts of title, alt, placeholder and label. No other attribute, address, style or script changes. A value is found with tags or entities within it (000-45-`<b>`1234`</b>`), beside its
+  word, below the heading of its column, or in the line below its word. **Print** (and Ctrl+P) prints the page itself, from a browser that no window shows (`FormWebView.FuncGetHtmlPrint`, `ODWebView2.PrintHtmlAsync`). A user with both rights sees and prints the page as before.
+- **A date that is masked** in a claim status response or an eligibility response is shown as it stands (xxxxxxxx); no date is made of it (`X12Parse.IsMasked`).
 
 ## 3. The places
 
@@ -59,7 +66,7 @@ Raw Message, Send Claims' history, eligibility, the HL7 windows and a collection
 | Patient dashboards | both | no |
 | Audit Trail, the audit trail of one item, the orthodontic chart's, and their prints | the lines "birthdate changed from ... to ..." and "SSN changed from ... to ...", by the right alone | no |
 | The windows, lists and messages of electronic EOBs (ERAs): the person's identification with the qualifier 34, a Social Security number | number, for everybody, also with the right | no: the message may have no patient whose Audit Trail could take the look |
-| A message or a report as its text: Raw Message of an ERA and of a claim status answer, Send Claims' history, Show Request and Show Response of eligibility, HL7 Message Edit, MedLab's Show HL7, TSI Message History | both, by the right alone (section 2a) | no |
+| A message or a report as its text: Raw Message of an ERA and of a claim status answer, Send Claims' history, Show Request and Show Response of eligibility, the benefits page of a clearinghouse, HL7 Message Edit, MedLab's Show HL7, TSI Message History | both, by the right alone (section 2a) | no |
 | Central Manager's lists of patients | both | no: the look would be in the Audit Trail of the wrong database |
 
 **As they were** (owner, 2026-12-27, and their like): the banner of an X-ray capture or a camera, merging patients, matching a contact or an insurance company's member, what a patient wrote in a form, a new family's own entries, report pages (but for the number in Capitation Utilization, section 3b) and the window of the report Outstanding Insurance Claims, a patient's clinical documents (CCD) and the laboratory message made for a public health agency, also as text to copy, an e-mail as it was received, a User

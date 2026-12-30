@@ -54,7 +54,7 @@ namespace OpenPmsDental{
 		}
 
 		private void FillWindow(string textClaim) {
-			textMessageText.Text=MessageTextShown.GetShown(_msgText,EtransCur);
+			new MessageShown(_msgText,EtransCur).Fill(textMessageText);
 			textDateTimeTrans.Text=EtransCur.DateTimeTrans.ToString();
 			textClaimNum.Text=textClaim;
 			textBatchNumber.Text=EtransCur.BatchNumber.ToString();
@@ -76,7 +76,7 @@ namespace OpenPmsDental{
 			}
 			if(EtransCur.AckEtransNum>0){
 				if(_etransAck!=null){
-					textAckMessage.Text=MessageTextShown.GetShown(_msgTextAck,EtransCur);
+					new MessageShown(_msgTextAck,EtransCur).Fill(textAckMessage);
 					textAckDateTime.Text=_etransAck.DateTimeTrans.ToString();
 					textAckNote.Text=_etransAck.Note;
 				}
@@ -90,9 +90,9 @@ namespace OpenPmsDental{
 			}
 		}
 
-		///<summary>The message itself, for paper.</summary>
+		///<summary>The message itself, for paper: whole but the sign-in for the clearinghouse.</summary>
 		private string[] GetLinesPrint() {
-			return string.IsNullOrEmpty(_msgText) ? new string[0] : _msgText.Replace("\r\n","\n").Replace('\r','\n').Split('\n');
+			return string.IsNullOrEmpty(_msgText) ? new string[0] : MessageTextShown.HideSignIn(_msgText).Replace("\r\n","\n").Replace('\r','\n').Split('\n');
 		}
 
 		///<summary>The strip over the message, when it is a report with payments that are not among the ERAs. Read off the window's thread; without an answer the window is as it was.</summary>

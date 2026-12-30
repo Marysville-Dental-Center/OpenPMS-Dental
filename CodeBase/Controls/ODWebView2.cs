@@ -675,6 +675,34 @@ namespace CodeBase.Controls {
 			CoreWebView2.ShowPrintUI(CoreWebView2PrintDialogKind.System);
 		}
 
+		///<summary>Prints html that no window shows, such as the whole of a page that is masked on the screen, with the printer, the copies and the pages of printerSettings. As NavigateToHtml: from memory, scripts off, nothing from the web. False when the printer did not take
+		///it. Throws when the browser cannot start (Init has told the user) or the page does not load.</summary>
+		public static Task<bool> PrintHtmlAsync(string html,System.Drawing.Printing.PrinterSettings printerSettings) {
+			return UseHiddenPageAsync(html,async coreWebView2 => {
+				CoreWebView2PrintSettings coreWebView2PrintSettings=coreWebView2.Environment.CreatePrintSettings();
+				coreWebView2PrintSettings.PrinterName=printerSettings.PrinterName;
+				coreWebView2PrintSettings.Copies=printerSettings.Copies;
+				coreWebView2PrintSettings.Collation=printerSettings.Collate ? CoreWebView2PrintCollation.Collated : CoreWebView2PrintCollation.Uncollated;
+				if(printerSettings.PrintRange==System.Drawing.Printing.PrintRange.SomePages) {
+					coreWebView2PrintSettings.PageRanges=FormattableString.Invariant($"{printerSettings.FromPage}-{printerSettings.ToPage}");
+				}
+				return await coreWebView2.PrintAsync(coreWebView2PrintSettings)==CoreWebView2PrintStatus.Succeeded;
+			});
+		}
+
+		///<summary>Loads html in a browser that no window shows, and closes it when func has ended.</summary>
+		internal static async Task<T> UseHiddenPageAsync<T>(string html,Func<CoreWebView2,Task<T>> func) {
+			using ODWebView2 odWebView2=new ODWebView2();
+			await odWebView2.Init();
+			TaskCompletionSource<bool> taskCompletionSource=new TaskCompletionSource<bool>();
+			odWebView2.NavigationCompleted+=(sender,e) => taskCompletionSource.TrySetResult(e.IsSuccess);
+			odWebView2.NavigateToHtml(html);
+			if(!await taskCompletionSource.Task) {
+				throw new ODException("The page did not load.");
+			}
+			return await func(odWebView2.CoreWebView2);
+		}
+
 		///<summary>The scroll position of the page from its top, in CSS pixels. 0 before initialization or when it cannot be read. Works while the
 		///page's own scripts are off: scripts the program runs always run.</summary>
 		public async Task<int> GetScrollTopAsync() {

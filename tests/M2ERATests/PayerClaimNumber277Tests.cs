@@ -80,6 +80,27 @@ namespace M2ERATests {
 			Assert.AreEqual("SYN26123400002X",arrayInfo2[4]);
 		}
 
+		///<summary>A 277 as a window may get it, with dates masked (MessageTextShown): it opens and shows them as they stand, and no date is made of them.</summary>
+		[TestMethod]
+		public void Parse_The277_ShowsAMaskedDateAsItStands() {
+			string text=Build277(new Status277 { Trn="SYNCLAIM1",Fee=150 });
+			string[] arrayInfo=new X277(text).GetClaimInfo("SYNCLAIM1");
+			Assert.AreEqual(_dateService.ToShortDateString(),arrayInfo[6]);
+			X277 x277Masked=new X277(System.Text.RegularExpressions.Regex.Replace(text,"(?<=\\*D8\\*)[0-9]{8}","xxxxxxxx"));
+			arrayInfo=x277Masked.GetClaimInfo("SYNCLAIM1");
+			Assert.AreEqual("xxxxxxxx",arrayInfo[6]);
+			Assert.AreEqual("xxxxxxxx",arrayInfo[7]);
+			Assert.AreEqual("xxxxxxxx",x277Masked.GetInformationSourceReceiptDateShown());
+			Assert.AreEqual("xxxxxxxx",x277Masked.GetInformationSourceProcessDateShown());
+			Assert.AreEqual(DateTime.MinValue,x277Masked.GetInformationSourceReceiptDate());
+			X277 x277Range=new X277(System.Text.RegularExpressions.Regex.Replace(text,"DTP\\*472\\*D8\\*[0-9]{8}","DTP*472*RD8*xxxxxxxx-20260903"));
+			arrayInfo=x277Range.GetClaimInfo("SYNCLAIM1");
+			Assert.AreEqual("xxxxxxxx",arrayInfo[6]);
+			Assert.AreEqual(new DateTime(2026,9,3).ToShortDateString(),arrayInfo[7]);
+			Assert.AreEqual(DateTime.MinValue,X12Parse.ToDate("xxxxxxxx"),"A 271's date too.");
+			Assert.AreEqual(new DateTime(2026,9,3),X12Parse.ToDate("20260903"));
+		}
+
 		[TestMethod]
 		public void Import_Accepted277_FillsTheEmptyNumber_AndALaterDifferentNumberIsNotTaken() {
 			EraDb.Begin();

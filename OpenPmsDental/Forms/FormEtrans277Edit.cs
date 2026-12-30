@@ -16,6 +16,7 @@ namespace OpenPmsDental {
 
 		public Etrans EtransCur;
 		private string _msgText;
+		private MessageShown _messageShown;
 		private X277 _x277;
 
 		public FormEtrans277Edit() {
@@ -65,8 +66,8 @@ namespace OpenPmsDental {
 			//Set the title of the window to include he reponding entity type and name (i.e. payor delta, clearinghouse emdeon, etc...)
 			Text+=_x277.GetInformationSourceType()+" "+_x277.GetInformationSourceName();
 			//Fill the textboxes in the upper portion of the window.
-			textReceiptDate.Text=_x277.GetInformationSourceReceiptDate().ToShortDateString();
-			textProcessDate.Text=_x277.GetInformationSourceProcessDate().ToShortDateString();
+			textReceiptDate.Text=_x277.GetInformationSourceReceiptDateShown();
+			textProcessDate.Text=_x277.GetInformationSourceProcessDateShown();
 			//textQuantityAccepted.Text=x277.GetQuantityAccepted().ToString();
 			//textQuantityRejected.Text=x277.GetQuantityRejected().ToString();
 			//textAmountAccepted.Text=x277.GetAmountAccepted().ToString("F");
@@ -170,8 +171,8 @@ namespace OpenPmsDental {
 		}
 
 		private void butRawMessage_Click(object sender,EventArgs e) {
-			using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(MessageTextShown.GetShown(_msgText)) { TextPrint=_msgText };
-			msgBoxCopyPaste.ShowDialog();
+			_messageShown??=new MessageShown(_msgText,EtransCur);
+			_messageShown.Open(this);
 		}
 		
 	}

@@ -35,6 +35,8 @@ namespace OpenPmsDental {
 		public string Title="";
 		///<summary>HTML to show when UrlBrowseTo is blank, for example a clearinghouse's benefits page.</summary>
 		public string HtmlContent;
+		///<summary>Gives the page to print when HtmlContent shows it masked; asked at the click on Print, and kept nowhere. Null: what is shown is printed.</summary>
+		public Func<string> FuncGetHtmlPrint;
 
 		///<summary>Used when opening a new browser window via a link or to display html content.
 		///If html content and url specified, url will be used and given content ignored. postData and additionalHeaders will only be used if url is
@@ -69,6 +71,7 @@ namespace OpenPmsDental {
 				if(!string.IsNullOrEmpty(HtmlContent)) {
 					webViewMain.LinkClicked+=WebViewMain_LinkClicked;
 					webViewMain.AreBrowserKeysEnabled=true;//Ctrl+F finds text in the response, as in the old browser window.
+					webViewMain.KeyDown+=WebViewMain_KeyDown;
 					try {
 						//Html from outside the office (a clearinghouse's response): no file but its own, nothing from the web.
 						webViewMain.NavigateToHtml(HtmlContent);
@@ -192,10 +195,43 @@ namespace OpenPmsDental {
 					webViewMain.Reload();
 					break;
 				case "Print":
-					webViewMain.ShowPrintDialog();
+					Print();
 					break;
 			}
 			Cursor=Cursors.Default;
+		}
+
+		///<summary>Ctrl+P of the browser prints what it shows: as the button when the page is masked.</summary>
+		private void WebViewMain_KeyDown(object sender,KeyEventArgs e) {
+			if(FuncGetHtmlPrint==null || !e.Control || e.KeyCode!=Keys.P) {
+				return;
+			}
+			e.Handled=true;
+			BeginInvoke((Action)Print);//not within the browser's own event
+		}
+
+		private async void Print() {
+			if(FuncGetHtmlPrint==null) {
+				webViewMain.ShowPrintDialog();
+				return;
+			}
+			try {
+				using PrintDialog printDialog=new PrintDialog { AllowSomePages=true,UseEXDialog=true };
+				printDialog.PrinterSettings.FromPage=1;
+				printDialog.PrinterSettings.ToPage=1;
+				if(printDialog.ShowDialog(this)!=DialogResult.OK) {
+					return;
+				}
+				if(!await ODWebView2.PrintHtmlAsync(FuncGetHtmlPrint(),printDialog.PrinterSettings)) {
+					MsgBox.Show(this,"The printer did not take the page. Nothing was printed.");
+				}
+			}
+			catch(ODWebView2InitException ex) {
+				ex.DoNothing();//Init told the user what is missing.
+			}
+			catch(Exception ex) {
+				FriendlyException.Show(Lan.g(this,"The page could not be printed."),ex);
+			}
 		}
 
 		private void menuItemClearCache_Click(object sender,EventArgs e) {

@@ -512,6 +512,58 @@ namespace BPROCTests {
 			Assert.AreEqual(text,MessageTextShown.GetShown(text,new Etrans { ClaimNum=claim.ClaimNum }));
 		}
 
+		///<summary>An acknowledgment, a claim status response or a report names nobody: the persons are those of the claims that it answers. So with a claim's transaction whose message or answer is of a whole batch.</summary>
+		[TestMethod]
+		public void AnAnswerToABatch_IsMaskedByThePersonsOfItsClaims() {
+			SignInWithoutTheRights();
+			Patient patientOther=PatientT.CreatePatient(lName:"Sample",fName:"Lee",birthDate:new DateTime(1950,11,2));
+			Patient patientOld=patientOther.Copy();
+			patientOther.SSN="000459876";
+			Patients.Update(patientOther,patientOld);
+			InsSub insSub=new InsSub { Subscriber=_patient.PatNum,SubscriberID="W1",PlanNum=0,BenefitNotes="",SubscNote="" };
+			InsSubs.Insert(insSub);
+			Claim claim=new Claim { PatNum=patientOther.PatNum,InsSubNum2=insSub.InsSubNum,ClaimStatus="S",ClaimType="S",DateService=new DateTime(2026,12,1) };
+			Claims.Insert(claim);
+			string text="IK4 000451234, 000459876, 3/17/1984, 19501102, 123456789";
+			string shown="IK4 xxxxx1234, xxxxx9876, x/xx/xxxx, xxxxxxxx, 123456789";
+			EtransMessageText etransMessageText=new EtransMessageText { MessageText=text };
+			EtransMessageTexts.Insert(etransMessageText);
+			Etrans etransAck=new Etrans { Etype=EtransType.Acknowledge_999,EtransMessageTextNum=etransMessageText.EtransMessageTextNum,DateTimeTrans=DateTime.Now,Note="",AckCode="" };
+			Etranss.Insert(etransAck);
+			//A transaction without a message or an answer has 0 for it: that is no batch, else every person of the table would count.
+			Etranss.Insert(new Etrans { Etype=EtransType.ClaimSent,ClaimNum=claim.ClaimNum,PatNum=patientOther.PatNum,DateTimeTrans=DateTime.Now,Note="",AckCode="" });
+			Assert.AreEqual(0,Etranss.GetPersons(new Etrans()).Count);
+			Etrans etransAlone=new Etrans { Etype=EtransType.ClaimSent,PatNum=_patient.PatNum,DateTimeTrans=DateTime.Now,Note="",AckCode="" };
+			Etranss.Insert(etransAlone);
+			CollectionAssert.AreEqual(new[] { _patient.PatNum },Etranss.GetPersons(etransAlone).Select(x => x.PatNum).ToArray());
+			Assert.AreEqual(text,MessageTextShown.GetShown(text,etransAck),"It answers nothing that is known.");
+			Etrans etransClaim=new Etrans { Etype=EtransType.ClaimSent,ClaimNum=claim.ClaimNum,PatNum=patientOther.PatNum,AckEtransNum=etransAck.EtransNum,DateTimeTrans=DateTime.Now,Note="",AckCode="" };
+			Etranss.Insert(etransClaim);
+			Etrans etransSameBatch=new Etrans { Etype=EtransType.ClaimSent,AckEtransNum=etransAck.EtransNum,DateTimeTrans=DateTime.Now,Note="",AckCode="" };
+			Etranss.Insert(etransSameBatch);
+			CollectionAssert.AreEquivalent(new[] { _patient.PatNum,patientOther.PatNum },Etranss.GetPersons(etransAck).Select(x => x.PatNum).ToArray());
+			Assert.AreEqual(shown,MessageTextShown.GetShown(text,etransAck));
+			Assert.AreEqual(shown,MessageTextShown.GetShown(text,etransSameBatch));
+			Etrans etransSameMessage=new Etrans { EtransMessageTextNum=etransMessageText.EtransMessageTextNum };
+			etransClaim.EtransMessageTextNum=etransMessageText.EtransMessageTextNum;
+			Etranss.Update(etransClaim);
+			Assert.AreEqual(shown,MessageTextShown.GetShown(text,etransSameMessage),"One 837 holds all claims of its batch.");
+		}
+
+		///<summary>Masked away from the window's thread and once, however often it is opened; at once for a user with both rights.</summary>
+		[TestMethod]
+		public void AMessage_IsMaskedOnce_AwayFromTheWindow() {
+			OpenPmsDental.MessageShown messageShownWhole=new OpenPmsDental.MessageShown("SSN "+SSN,null);
+			Assert.IsTrue(messageShownWhole.GetAsync().IsCompleted);
+			Assert.AreEqual("SSN "+SSN,messageShownWhole.GetAsync().Result);
+			SignInWithoutTheRights();
+			OpenPmsDental.MessageShown messageShown=new OpenPmsDental.MessageShown("SSN "+SSN+" 3/17/1984",new Etrans { PatNum=_patient.PatNum });
+			System.Threading.Tasks.Task<string> task=messageShown.GetAsync();
+			Assert.AreSame(task,messageShown.GetAsync());
+			Assert.IsTrue(task.Wait(30000));
+			Assert.AreEqual("SSN xxxxx1234 x/xx/xxxx",task.Result);
+		}
+
 		///<summary>PID-7 and PID-19, IN1-18 and IN1-49, and the guarantor's and next of kin's fields, with the separators that MSH names.</summary>
 		[TestMethod]
 		public void AnHl7Message_IsMaskedByItsFields() {
@@ -609,6 +661,10 @@ namespace BPROCTests {
 				using FormEtransEdit formEtransEdit=new FormEtransEdit { EtransCur=etrans };
 				Assert.AreNotEqual(IntPtr.Zero,formEtransEdit.Handle);
 				WindowRig.Call(formEtransEdit,"FormEtransEdit_Load");
+				DateTime dateTimeEnd=DateTime.Now.AddSeconds(30);
+				while(WindowRig.Get<RichTextBox>(formEtransEdit,"textMessageText").Text=="Loading..." && DateTime.Now<dateTimeEnd) {
+					Application.DoEvents();
+				}
 				string shown=WindowRig.Get<RichTextBox>(formEtransEdit,"textMessageText").Text;
 				StringAssert.Contains(shown,"xxxxx1234");
 				Assert.IsFalse(shown.Contains(SSN) || shown.Contains("19840317"));
@@ -616,7 +672,8 @@ namespace BPROCTests {
 			});
 			foreach((string file,int count) in new[] { ("FormEtrans835Edit.cs",1),("FormEtrans277Edit.cs",1),("FormEtrans270Edit.cs",2) }) {
 				string source=File.ReadAllText(TestDb.FindRepoFile(Path.Combine("OpenPmsDental","Forms",file)));
-				Assert.AreEqual(count,Regex.Matches(source,@"new MsgBoxCopyPaste\(MessageTextShown\.GetShown\((\w+)(,EtransCur)?\)\) \{ TextPrint=\1 \}").Count,file);
+				Assert.AreEqual(count,Regex.Matches(source,@"new MessageShown\((MessageText835,null|_msgText(Ack)?,EtransCur)\)").Count,file);
+				Assert.IsFalse(source.Contains("new MsgBoxCopyPaste(_") || source.Contains("new MsgBoxCopyPaste(MessageText"),file);
 			}
 		}
 		#endregion The payer's messages (ERA)

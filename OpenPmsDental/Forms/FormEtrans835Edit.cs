@@ -15,6 +15,7 @@ namespace OpenPmsDental {
 		public Etrans EtransCur;
 		///<summary>Must be set before the form is shown.  The message text for EtransCur.</summary>
 		public string MessageText835;
+		private MessageShown _messageShown;
 		private X835 _x835;
 		private static FormEtrans835Edit _formEtrans835Edit=null;
 		private ContextMenuStrip _contextMenuClaimDetails=new ContextMenuStrip();
@@ -307,8 +308,8 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
-			MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(MessageTextShown.GetShown(MessageText835)) { TextPrint=MessageText835 };
-			msgBoxCopyPaste.Show(this);//This window is just used to display information.
+			_messageShown??=new MessageShown(MessageText835,null);
+			_messageShown.Open(this,isModal:false);//This window is just used to display information.
 		}
 
 		private void gridProviderAdjustments_CellDoubleClick(object sender,ODGridClickEventArgs e) {

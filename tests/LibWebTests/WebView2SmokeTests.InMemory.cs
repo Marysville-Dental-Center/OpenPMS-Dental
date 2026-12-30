@@ -209,6 +209,37 @@ namespace LibWebTests {
 			odWebView2.Dispose();
 		}
 
+		///<summary>A page to print that no window shows (a benefits page that is masked on the screen): loaded whole, with scripts off, and its browser closed afterwards. The printer itself isn't used here.</summary>
+		[TestMethod]
+		public void APageToPrint_IsLoadedInNoWindow() {
+			SkipWithoutRuntime();
+			string folder=TestPaths.NewTempFolder("printpage");
+			Func<Task<CoreWebView2Environment>> funcCreateEnvironment=ODWebView2.FuncCreateEnvironment;
+			string text=null;
+			int countPdf=0;
+			OffScreenRun offScreenRun;
+			try {
+				offScreenRun=RunOffScreen(async (form,run) => {
+					CoreWebView2Environment coreWebView2Environment=await CreateEnvironmentAsync(folder);
+					await StartRuntime(form,coreWebView2Environment,run);
+					ODWebView2.FuncCreateEnvironment=() => Task.FromResult(coreWebView2Environment);
+					text=await ODWebView2.UseHiddenPageAsync("<body><p>Member ID 000-45-<b>1234</b></p><script>document.body.innerText='script';</script></body>",async coreWebView2 => {
+						string pathPdf=Path.Combine(folder,"page.pdf");
+						await coreWebView2.PrintToPdfAsync(pathPdf);
+						countPdf=(int)new FileInfo(pathPdf).Length;
+						return ReadJsonString(await coreWebView2.ExecuteScriptAsync("document.body.innerText"));
+					});
+				});
+			}
+			finally {
+				ODWebView2.FuncCreateEnvironment=funcCreateEnvironment;
+				TestPaths.DeleteFolder(folder);
+			}
+			offScreenRun.AssertNoError();
+			Assert.AreEqual("Member ID 000-45-1234",text.Trim());
+			Assert.IsTrue(countPdf>500,"Printed: "+countPdf+" bytes.");
+		}
+
 		[TestMethod]
 		public void WikiPageAndEmail_AreShownFromMemory_AndWriteNoTemporaryFile() {
 			SkipWithoutRuntime();

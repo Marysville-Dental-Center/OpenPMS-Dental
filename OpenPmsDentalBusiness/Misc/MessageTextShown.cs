@@ -6,11 +6,12 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>Masks Social Security numbers and birth dates in X12 (Raw Message, Send Claims' history, eligibility) and HL7 messages by their fields, and in every other text by pattern: whoever sends claims must be able to read
 	///why one was refused, so a text is never withheld. By the rights alone, as in the Audit Trail: there is no View.</summary>
-	public static class MessageTextShown {
+	public static partial class MessageTextShown {
 		private const string NINE_DIGITS=@"(?:(?<=SSN)|(?<![A-Za-z0-9]))\d{3}[- ]?\d{2}[- ]?\d{4}(?![0-9])";
 		private const string WORDS_SSN=@"(?<![A-Za-z])(?:SSN|SS ?#|SS ?NO(?![A-Za-z])|SOC(?:IAL)? SEC|SOCIAL|(?:SUBSCRIBER|SUBSCR|MEMBER|MBR|INSURED|POLICYHOLDER|PATIENT)(?:'?S)?[ _.-]*(?:ID|NO(?![A-Za-z])|NUM|#))";
 		private const string WORDS_BIRTH=@"(?<![A-Za-z])(?:PATIENT|SUBSCRIBER|MEMBER|INSURED)?(?:DOB(?![A-Za-z])|D\.O\.B|BIRTH|BORN)";
@@ -27,6 +28,9 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Of an X12 message that is not whole: its segments still say what follows.</summary>
 		private static readonly Regex _regexX12Ssn=new Regex(@"(?<![A-Za-z0-9])(?:34|SY)[^A-Za-z0-9\s]\s*(?<value>"+NINE_DIGITS+")");
 		private static readonly Regex _regexX12Birth=new Regex(@"(?<![A-Za-z0-9])DMG[^A-Za-z0-9\s]D8[^A-Za-z0-9\s]\s*(?<value>\d{8})");
+		///<summary>The value where the message ends: what is there of it, whole.</summary>
+		private static readonly Regex _regexX12SsnCut=new Regex(@"(?<![A-Za-z0-9])(?:34|SY)[^A-Za-z0-9\s]\s*(?<value>\d{1,8})\s*\z");
+		private static readonly Regex _regexX12BirthCut=new Regex(@"(?<![A-Za-z0-9])DMG[^A-Za-z0-9\s]D8[^A-Za-z0-9\s]\s*(?<value>\d{1,7})\s*\z");
 		private static readonly Regex _regexX12Segment=new Regex(@"(?<![A-Za-z0-9])(?:ISA|NM1|REF|DMG)[^A-Za-z0-9\s]");
 		///<summary>Fields of HL7 2.x that hold a birth date, and those that hold a Social Security number: of the patient, the insured, the guarantor and the next of kin.</summary>
 		private static readonly Dictionary<string,int> _dictHl7Birth=new Dictionary<string,int> { ["PID"]=7,["IN1"]=18,["GT1"]=8,["NK1"]=16 };
@@ -37,37 +41,74 @@ namespace OpenPmsDentalBusiness {
 			return Security.IsAuthorized(EnumPermType.PatientDOBView,true) ? birthdate : Regex.Replace(birthdate,"[0-9]","x");
 		}
 
+		///<summary>ISA has fields of a fixed length: its second and its fourth are for a sign-in. The separator is the character after ISA, the terminator the one at its end.</summary>
+		private static readonly Regex _regexX12Password=new Regex(@"(?<![A-Za-z0-9])ISA(?<sep>[^A-Za-z0-9\s])(?<kind1>[^\r\n]{2})\k<sep>(?<sign1>[^\r\n]{10})\k<sep>(?<kind2>[^\r\n]{2})\k<sep>(?<sign2>[^\r\n]{10})(?=\k<sep>)");
+
+		///<summary>Without the practice's own sign-in for a clearinghouse, for everybody, on the screen and on paper: the two fields of the interchange (ISA02, ISA04) and the one in REF 4A. What is stored and what is sent have them.</summary>
+		public static string HideSignIn(string? text) {
+			if(string.IsNullOrEmpty(text) || text!.IndexOf("ISA",StringComparison.Ordinal)<0) {
+				return text??"";
+			}
+			Match match=_regexX12Password.Match(text);
+			if(!match.Success) {
+				return text;
+			}
+			char separator=match.Groups["sep"].Value[0];
+			char terminator=text.Length>match.Index+105 && !char.IsLetterOrDigit(text[match.Index+105]) && text[match.Index+105]!=separator ? text[match.Index+105] : '~';
+			string Hide(string value) => Regex.Replace(value,"[^\\s]","x");//blanks stay
+			text=_regexX12Password.Replace(text,x => "ISA"+separator+x.Groups["kind1"].Value+separator+Hide(x.Groups["sign1"].Value)+separator+x.Groups["kind2"].Value+separator+Hide(x.Groups["sign2"].Value));
+			string end=Regex.Escape(separator.ToString())+Regex.Escape(terminator.ToString()).Replace("]","\\]").Replace("-","\\-");
+			return Regex.Replace(text,"(?<![A-Za-z0-9])REF"+Regex.Escape(separator.ToString())+"4A"+Regex.Escape(separator.ToString())+"(?<value>[^"+end+"]*)",x => ReplaceValue(x,Hide));
+		}
+
 		///<summary>The text for this user.</summary>
 		public static string GetShown(string? text) {
 			return GetShown(text,null);
 		}
 
-		///<summary>With the transaction, the patient's and the subscribers' own values are masked wherever they stand. An acknowledgment of a batch names no patient: give the claim's transaction.</summary>
+		///<summary>With the transaction, the patient's and the subscribers' own values are masked wherever they stand. An acknowledgment or a report has the persons of the claims that it answers (Etranss.GetPersons).</summary>
 		public static string GetShown(string? text,Etrans? etrans) {
 			bool isBirthdateHidden=!Security.IsAuthorized(EnumPermType.PatientDOBView,true);
 			bool isSsnHidden=!Security.IsAuthorized(EnumPermType.PatientSSNView,true);
 			if(string.IsNullOrWhiteSpace(text) || (!isBirthdateHidden && !isSsnHidden)) {
-				return text??"";
+				return HideSignIn(text);
 			}
-			return GetShown(text,isBirthdateHidden,isSsnHidden,etrans==null ? null : GetPatients(etrans));
+			return GetShown(text,isBirthdateHidden,isSsnHidden,etrans==null ? null : Etranss.GetPersons(etrans));
 		}
 
 		public static string GetShown(string? text,bool isBirthdateHidden,bool isSsnHidden,List<Patient>? listPatients=null) {
+			text=HideSignIn(text);
 			if(string.IsNullOrWhiteSpace(text) || (!isBirthdateHidden && !isSsnHidden)) {
 				return text??"";
+			}
+			if(IsWrapped(text!)) {
+				text=text!.Replace("\r","").Replace("\n","");
 			}
 			//As it is, else without line breaks: some senders wrap a message at 80 characters, in the middle of a value.
 			string shown=MaskX12(text!,isBirthdateHidden,isSsnHidden)??MaskX12(text!.Replace("\r","").Replace("\n",""),isBirthdateHidden,isSsnHidden)
 				??MaskByPattern(MaskHl7(text!,isBirthdateHidden,isSsnHidden),isBirthdateHidden,isSsnHidden);
-			foreach(Patient patient in listPatients??new List<Patient>()) {
-				if(isSsnHidden && IsNineDigits(patient.SSN??"")) {
-					shown=ReplaceNumber(shown,Strip(patient.SSN!));
-				}
-				if(isBirthdateHidden && patient.Birthdate.Year>1880) {
-					shown=ReplaceBirthdate(shown,patient.Birthdate);
-				}
+			return MaskOwn(shown,isBirthdateHidden,isSsnHidden,listPatients);
+		}
+
+		///<summary>An X12 message that was cut off and whose lines are all of one length but the last: broken in the middle of its values. (A whole one is found without this; a line of 106 is the first segment.)</summary>
+		private static bool IsWrapped(string text) {
+			string[] arrayLines=text.TrimEnd('\r','\n').Split('\n').Select(x => x.TrimEnd('\r')).ToArray();
+			return arrayLines.Length>1 && text.StartsWith("ISA",StringComparison.Ordinal) && arrayLines[0].Length>=20 && arrayLines[0].Length!=106 && arrayLines.Take(arrayLines.Length-1).All(x => x.Length==arrayLines[0].Length)
+				&& arrayLines[arrayLines.Length-1].Length<=arrayLines[0].Length;
+		}
+
+		///<summary>GetShown away from the calling thread, with the rights as they are now; there at once for a user who sees everything.</summary>
+		public static Task<string> GetShownAsync(string? text,Etrans? etrans) {
+			return RunMask(text,etrans,GetShown);
+		}
+
+		internal static Task<string> RunMask(string? text,Etrans? etrans,Func<string?,bool,bool,List<Patient>?,string> funcMask) {
+			bool isBirthdateHidden=!Security.IsAuthorized(EnumPermType.PatientDOBView,true);
+			bool isSsnHidden=!Security.IsAuthorized(EnumPermType.PatientSSNView,true);
+			if(string.IsNullOrWhiteSpace(text) || (!isBirthdateHidden && !isSsnHidden)) {
+				return System.Threading.Tasks.Task.FromResult(HideSignIn(text));
 			}
-			return shown;
+			return System.Threading.Tasks.Task.Run(() => funcMask(text,isBirthdateHidden,isSsnHidden,etrans==null ? null : Etranss.GetPersons(etrans)));
 		}
 
 		///<summary>The message that places an account with a collection agency (TsiMsgConstructor.GeneratePlacement): its fields are named by the header. Every other message to the agency has neither value.</summary>
@@ -92,22 +133,6 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			return string.Join("|",arrayFields);
-		}
-
-		///<summary>The patient of the transaction and of its claim, and the subscribers of both plans.</summary>
-		private static List<Patient> GetPatients(Etrans etrans) {
-			List<long> listPatNums=new List<long> { etrans.PatNum };
-			List<long> listInsSubNums=new List<long> { etrans.InsSubNum };
-			Claim? claim=etrans.ClaimNum==0 ? null : Claims.GetClaim(etrans.ClaimNum);
-			if(claim!=null) {
-				listPatNums.Add(claim.PatNum);
-				listInsSubNums.Add(claim.InsSubNum);
-				listInsSubNums.Add(claim.InsSubNum2);
-			}
-			foreach(long insSubNum in listInsSubNums.Where(x => x!=0).Distinct()) {
-				listPatNums.Add(InsSubs.GetOne(insSubNum)?.Subscriber??0);
-			}
-			return listPatNums.Where(x => x!=0).Distinct().Select(x => Patients.GetPat(x)).Where(x => x!=null).ToList();
 		}
 
 		#region X12
@@ -193,7 +218,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				arrayLines[i]=string.Join(field.ToString(),arrayFields);
 			}
-			return hashSetNumbers.Aggregate(string.Concat(arrayLines),ReplaceNumber);
+			return ReplaceNumbers(string.Concat(arrayLines),hashSetNumbers);
 		}
 
 		private static string MaskHl7Numbers(string text,char component,char repetition,bool isOnlyTypeSs,HashSet<string> hashSetNumbers) {
@@ -211,13 +236,16 @@ namespace OpenPmsDentalBusiness {
 
 		#region By pattern
 		///<summary>Of a report or an acknowledgment that nobody can read by fields. It misses what no word names and masks another number that looks the same: the text stays readable, which matters more here.</summary>
-		private static string MaskByPattern(string text,bool isBirthdateHidden,bool isSsnHidden) {
+		private static string MaskByPattern(string text,bool isBirthdateHidden,bool isSsnHidden,bool isInColumns=true) {
 			bool isX12=_regexX12Segment.IsMatch(text);
 			if(isBirthdateHidden) {
 				text=_regexDateAfterWord.Replace(text,x => ReplaceValue(x,MaskDate));
-				text=MaskColumn(text,_regexWordBirth,_regexDate,MaskDate);
+				if(isInColumns) {
+					text=MaskColumn(text,_regexWordBirth,_regexDate,MaskDate);
+				}
 				if(isX12) {
 					text=_regexX12Birth.Replace(text,x => ReplaceValue(x,MaskDate));
+					text=_regexX12BirthCut.Replace(text,x => ReplaceValue(x,MaskDate));
 				}
 			}
 			if(!isSsnHidden) {
@@ -230,11 +258,14 @@ namespace OpenPmsDentalBusiness {
 			}
 			text=_regexDashed.Replace(text,x => Mask(x.Value));
 			text=_regexSsnAfterWord.Replace(text,x => ReplaceValue(x,Mask));
-			text=MaskColumn(text,_regexWordSsn,_regexNineDigits,Mask);
+			if(isInColumns) {
+				text=MaskColumn(text,_regexWordSsn,_regexNineDigits,Mask);
+			}
 			if(isX12) {
 				text=_regexX12Ssn.Replace(text,x => ReplaceValue(x,Mask));
+				text=_regexX12SsnCut.Replace(text,x => ReplaceValue(x,MaskDate));
 			}
-			return hashSetNumbers.Aggregate(text,ReplaceNumber);//the same numbers where no word names them
+			return ReplaceNumbers(text,hashSetNumbers);//the same numbers where no word names them
 		}
 
 		///<summary>A report laid out in columns: the word is in a heading, a line without digits, and the values stand below it.</summary>
@@ -299,17 +330,14 @@ namespace OpenPmsDentalBusiness {
 			return Regex.Replace(text.Substring(0,text.Length-4),"[A-Za-z0-9]","x")+text.Substring(text.Length-4);
 		}
 
-		///<summary>A nine-digit number also with dashes; also within other digits, as the fields of a CDAnet message have no separators.</summary>
-		private static string ReplaceNumber(string text,string number) {
-			string pattern=IsNineDigits(number) ? number.Substring(0,3)+"[- ]?"+number.Substring(3,2)+"[- ]?"+number.Substring(5) : Regex.Escape(number);
-			return Regex.Replace(text,pattern,x => MaskDigitsButFour(x.Value));
+		///<summary>The same numbers wherever they stand. MaskOwnNumbers for those of nine digits, which are written in several ways.</summary>
+		private static string ReplaceNumbers(string text,HashSet<string> hashSetNumbers) {
+			text=MaskOwnNumbers(text,new HashSet<string>(hashSetNumbers.Where(IsNineDigits),StringComparer.Ordinal));
+			return hashSetNumbers.Where(x => !IsNineDigits(x)).Aggregate(text,ReplaceNumber);
 		}
 
-		private static string ReplaceBirthdate(string text,DateTime birthdate) {
-			text=text.Replace(birthdate.ToString("yyyyMMdd",CultureInfo.InvariantCulture),"xxxxxxxx");
-			IEnumerable<string> formats=new[] { "MMddyyyy","yyyy-MM-dd","yyyy/MM/dd","MM/dd/yyyy","M/d/yyyy","MM-dd-yyyy","M-d-yyyy","MM/dd/yy","M/d/yy" };
-			string pattern=string.Join("|",formats.Select(x => Regex.Escape(birthdate.ToString(x,CultureInfo.InvariantCulture))).Append(Regex.Escape(birthdate.ToShortDateString())).Distinct());
-			return Regex.Replace(text,"(?<![0-9])(?:"+pattern+")(?![0-9])",x => MaskDate(x.Value));
+		private static string ReplaceNumber(string text,string number) {
+			return Regex.Replace(text,Regex.Escape(number),x => MaskDigitsButFour(x.Value));
 		}
 	}
 }
