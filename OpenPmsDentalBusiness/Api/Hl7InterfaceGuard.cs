@@ -153,13 +153,13 @@ namespace OpenPmsDentalBusiness.Api {
 				+" Keep working with the version you had until then.";
 		}
 
-		///<summary>What the practice exchanges, read from the database now: the update asks before the caches of this version are read.</summary>
+		///<summary>What the practice exchanges, read from the database now: the update asks before the caches of this version are read. Without a database it is asked once the lists are here, which have it.</summary>
 		public static List<Hl7Exchange> GetEnabled() {
 			List<Hl7Exchange> listExchanges=new List<Hl7Exchange>();
 			if(HL7Defs.IsExistingHL7Enabled(0,isMedLabHL7:false)) {
 				listExchanges.Add(Hl7Exchange.Definition);
 			}
-			else if(Programs.IsEnabledNoCache(ProgramName.eClinicalWorks)) {
+			else if(StartWithoutDatabase.IsOn ? Programs.IsEnabled(ProgramName.eClinicalWorks) : Programs.IsEnabledNoCache(ProgramName.eClinicalWorks)) {
 				listExchanges.Add(Hl7Exchange.EcwOlder);
 			}
 			if(HL7Defs.IsExistingHL7Enabled(0,isMedLabHL7:true)) {

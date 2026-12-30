@@ -13,6 +13,7 @@ namespace OpenPmsDentalTests {
 	public static class TestCodePages {
 		public static void Register() {
 			Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+			TestAreas.SetAsBefore();//here, since every test assembly calls this first
 		}
 	}
 }

@@ -89,7 +89,7 @@ It is the server's work, or there is nothing left to ask. None of it has an oper
 
 ## 8. The start without a database
 
-`StartWithoutDatabase.IsOn` is true once this build reads through the service **and** people sign in with Windows accounts only: without a database no password of the program can be checked. Both are off. Then the main window goes this way (`FormOpenDentalStart.cs`), and today's way, unchanged, stands beside it as `ConnectToDatabase`:
+`StartWithoutDatabase.IsOn` is true once this build has its lists from the service **and** people sign in with Windows accounts only: without a database no password of the program can be checked. Both are off. Then the main window goes this way (`FormOpenDentalStart.cs`), and today's way, unchanged, stands beside it as `ConnectToDatabase`:
 
 1. **May this program go on?** `getProgramStatus`, judged by the rule that running programs have (`ProgramGate`, `RunningProgramCheck`). No answer, or an update on another computer: it can be asked again, or the program ends. No address: the message names the tool that sets it. A newer release is fetched first, by the updater service or by the program itself, both from the service with the same code (`ApiReleaseSource`; `ForkReleaseParts` asks `ReleaseFromApi` in place of its table). A build that this computer is to publish is asked about after the sign-in ([UPDATE-API](UPDATE-API.md)).
 2. **The plug-ins** that `getSignInScreen` names, from the program's folder.
@@ -102,7 +102,8 @@ It is the server's work, or there is nothing left to ask. None of it has an oper
 
 Never reached without a database, so nothing is to be done for them: the forced change of a password, the check for an administrator without a password, the user's row read again and `DateTLastLogin` (`LogOnOpenDentalUser` goes its own way first, and `ShowLogOn` checks no password with Windows accounts only), `SignInFromDatabase` (`SignInSource.Get`), and the checks of versions, of MySQL and of patients who share an e-mail address (`PrefL`, from `PrefsStartup`).
 
-8. **Help > Update and Update Setup** show the published release, its signature and the office's key from `getPublishedRelease`, asked for under the progress window (`PublishedReleaseL`). Without an answer they say so and close. After a publish or a new key they ask anew.
+8. **What only the practice's settings can say** is asked as soon as the lists are here, before the schedule shows and before a release is published (`StartWithoutDatabase.GetProblemOfPractice`): Canada's claims with Legacy Open Dental claims on, claims that the program would still write itself, and, on the computer that is about to publish this release, HL7 messages that the service doesn't exchange. The program then says why and ends, with the exit codes of a start with a database.
+9. **Help > Update and Update Setup** show the published release, its signature and the office's key from `getPublishedRelease`, asked for under the progress window (`PublishedReleaseL`). Without an answer they say so and close. After a publish or a new key they ask anew.
 
 **Not yet:**
 

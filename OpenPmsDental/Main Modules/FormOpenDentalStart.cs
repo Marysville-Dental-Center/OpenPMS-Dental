@@ -77,6 +77,23 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>Once the lists are here: what a start with a database asks of the practice's settings (Canada's claims, whose the claims are, HL7 messages before this release is published). False: the program ends.
+		///True with a database, where PrefsStartup has asked.</summary>
+		private static bool CheckPracticeWithoutDatabase() {
+			if(!StartWithoutDatabase.IsOn) {
+				return true;
+			}
+			string problem=StartWithoutDatabase.GetProblemOfPractice(PrefL.IsPublishNoted,System.Globalization.CultureInfo.CurrentCulture.Name,out int exitCode);
+			if(problem=="") {
+				return true;
+			}
+			ApiLog.Write("RD-9: the program does not go on with this practice, exit code "+exitCode+".");
+			MessageBox.Show(problem,"Open PMS - Dental");
+			ExitCode=exitCode;
+			Environment.Exit(ExitCode);
+			return false;
+		}
+
 		///<summary>False: the program ends.</summary>
 		private bool AskAgain(string message) {
 			if(MessageBox.Show(message,"Open PMS - Dental",MessageBoxButtons.RetryCancel)==DialogResult.Retry) {

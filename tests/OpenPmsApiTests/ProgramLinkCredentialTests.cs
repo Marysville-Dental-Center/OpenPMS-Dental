@@ -71,7 +71,7 @@ namespace OpenPmsApi.Tests {
 		///<summary>Once the lists are read through the API, no computer has the credentials of these links: each of their calls has to be the server's by then.</summary>
 		[TestMethod]
 		public void TheProgramLinks_AreNotReadThroughTheApi_WhileACallIsNotServed() {
-			Assert.AreEqual("",ProgramLinkCredentialCalls.GetReasonNotToRead(ApiRouting.AreasReadInThisBuild,ProgramLinkCredentialCalls.NotServed));
+			Assert.AreEqual("",ProgramLinkCredentialCalls.GetReasonNotToRead(ApiRouting.AreasReadOfRelease,ProgramLinkCredentialCalls.NotServed));
 			StringAssert.Contains(ProgramLinkCredentialCalls.GetReasonNotToRead(new[] { ApiArea.Patients,ApiArea.ReferenceData },new[] { "One","Two" }),"One; Two");
 			Assert.AreEqual("",ProgramLinkCredentialCalls.GetReasonNotToRead(new[] { ApiArea.ReferenceData },Array.Empty<string>()));
 			Assert.AreEqual("",ProgramLinkCredentialCalls.GetReasonNotToRead(new[] { ApiArea.Patients },new[] { "One" }));

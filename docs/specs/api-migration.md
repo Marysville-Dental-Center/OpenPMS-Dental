@@ -34,8 +34,9 @@ Those of the common rules and the API mode's design; what they mean here:
 
 - **An area moves whole**, with one writer per table, and **keeps the program's logic**: each difference is a recorded bug fix the owner accepts, and
   each area is reviewed step by step against the program's code before the service lists its feature.
-- **`main` stays releasable.** An area's routing lands switched off: it is an `ApiArea` that is not in `ApiRouting.AreasInThisBuild`. One small change adds it,
-  with its schema step, when the service serves the whole area. A release can be cut from `main` on any day without a half-moved area.
+- **`main` stays releasable.** An area's routing lands switched off: it is an `ApiArea` that is not in `ApiRouting.AreasOfRelease`. One small change adds it,
+  with its schema step, when the service serves the whole area. A release can be cut from `main` on any day without a half-moved area. Which areas go on only together, the program checks itself
+  ([api-reads.md](api-reads.md#11-order-and-packages)).
 - **One save, one call.** What the program saves together (a window's OK, Set Complete) becomes one operation of the API. The tables are MyISAM and roll nothing back, so the API
   makes every check before its first statement, holds a lock for the record, writes in the program's order, and is safe to repeat after a failure (Idempotency-Key). A window's
   save is never split into a chain of calls that can stop half way.

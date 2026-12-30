@@ -61,6 +61,9 @@ Two questions come before the pending steps, before the backup and any change, a
 - **HL7 messages** (exit 178), when this build saves through the OpenPMS API what the practice's messages write, and the API does not list the feature for them: a definition is enabled, or eClinicalWorks without
   one ([api-hl7.md](../specs/api-hl7.md#5-steps)). It is asked again before the release is published, since the steps may have run already. In a build without such an area nothing is read or asked.
 
+Two more questions belong to the areas that go through the OpenPMS API (exit 179): whether the release was made with areas that go together (`ReleaseCombinations`, asked before any connection), and whether the claims of this practice are the API's to write as soon as
+procedures or insurance plans are ([api-reads.md](../specs/api-reads.md#11-order-and-packages)).
+
 No case offers a "downgrade". Open Dental's `UpdateFiles` and `UpdateFilesSegment` rows are never read. The only code that names them is `DocumentMiscs.DeleteOpenDentalUpdateFiles`, which adoption calls.
 
 When an inactive workstation becomes active again, `FormOpenDental.IsDbConnectionSafe` runs the same guard, in Debug builds too. In Release builds, when a different build has been published and this workstation may not publish its own under the rules below (`ForkReleases.MayRunUnpublishedBuild`: the named update server, or, with a blank `WebServiceServerName`, a build known to be newer), the workstation updates to it as at startup (`PrefL.PullPublishedRelease`, UPDATE-CHECK; owner, 2026-12-12), since nobody's work is open after the idle time; if the copier did not start, it says why and ends, as before. A blank preference never exempts a stale build.

@@ -60,6 +60,7 @@ using ServiceManager;
 using OpenDentalImaging;
 using StartWithoutDatabase=OpenPmsDentalBusiness.Api.StartWithoutDatabase;
 using PatientEditReads=OpenPmsDentalBusiness.Api.PatientsArea.PatientEditReads;
+using ReleaseCombinations=OpenPmsDentalBusiness.Api.ReleaseCombinations;
 
 namespace OpenPmsDental{
 	///<summary></summary>
@@ -454,6 +455,15 @@ namespace OpenPmsDental{
 				Environment.Exit(ExitCode);
 				return;
 			}
+			string problemOfRelease=ReleaseCombinations.GetProblemOfRelease();//THE-SWITCH: before anything is asked or written
+			if(problemOfRelease!="") {
+				ExitCode=ReleaseCombinations.EXIT_CODE;
+				if(!isSilentUpdate) {
+					MessageBox.Show(problemOfRelease,"Open PMS - Dental");//No translation: there is no connection yet.
+				}
+				Environment.Exit(ExitCode);
+				return;
+			}
 			if(!isSilentUpdate) {
 				StartWorkstation();//READS-L5: before anybody signs in
 			}
@@ -642,7 +652,7 @@ namespace OpenPmsDental{
 					return;//Cancelled: the program is closing.
 				}
 				StartApiStreamSoon();
-				if(!WaitForListsOfUser()) {
+				if(!WaitForListsOfUser() || !CheckPracticeWithoutDatabase()) {
 					return;
 				}
 				MakeFromLists(isListsRead:true);
@@ -1439,6 +1449,16 @@ namespace OpenPmsDental{
 			string canadaRefusal=ClaimsLegacySetting.GetCanadaRefusal(ClaimsLegacySetting.TryGetOwner(),CultureInfo.CurrentCulture.Name);//LEGACY-SEND
 			if(canadaRefusal!="" && !isSilentUpdate) {
 				MsgBox.Show(canadaRefusal);
+				return false;
+			}
+			string problemOfClaims=ReleaseCombinations.GetProblemOfClaims(ClaimsLegacySetting.TryGetOwner());//THE-SWITCH: the steps that are to end it have run
+			if(problemOfClaims!="") {
+				ExitCode=ReleaseCombinations.EXIT_CODE;
+				if(isSilentUpdate) {
+					Environment.Exit(ExitCode);
+					return false;
+				}
+				MsgBox.Show(problemOfClaims);
 				return false;
 			}
 			if(!isSilentUpdate) {

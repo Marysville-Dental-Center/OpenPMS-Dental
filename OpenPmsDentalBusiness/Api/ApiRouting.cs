@@ -98,8 +98,18 @@ namespace OpenPmsDentalBusiness.Api {
 	///carries a fork schema step (GetStepLevel), so a computer still on an earlier release stops at the version guard instead of writing the
 	///area's tables itself.</summary>
 	public static class ApiRouting {
+		///<summary>The areas that this release saves through the API, in their order: the switch. Which may go on together: ReleaseCombinations. Whoever asks what this program does asks AreasInThisBuild.</summary>
+		public static IReadOnlyList<ApiArea> AreasOfRelease { get; }=new[] { ApiArea.Maintenance,ApiArea.Email,ApiArea.CommOptOut,ApiArea.Recalls,ApiArea.Statements,ApiArea.PatientMerge };
+
 		///<summary>The areas this build has, in their order.</summary>
-		public static IReadOnlyList<ApiArea> AreasInThisBuild { get; }=new[] { ApiArea.Maintenance,ApiArea.Email,ApiArea.CommOptOut,ApiArea.Recalls,ApiArea.Statements,ApiArea.PatientMerge };
+		public static IReadOnlyList<ApiArea> AreasInThisBuild => AreasInThisBuildOverride??AreasOfRelease;
+
+		///<summary>Tests only: the areas in place of the release's. tests/Shared/TestAreas.cs sets this one and the next before the first test of every project, to what was so before the areas moved: a test that says
+		///nothing about it tests the program's own way with a database, whatever this release does. A test of the way through the API says so with the two functions (FuncIsRoutedOverride). Null in the program.</summary>
+		public static IReadOnlyList<ApiArea>? AreasInThisBuildOverride { get; set; }
+
+		///<summary>Tests only, as AreasInThisBuildOverride: the areas that are read through the API. While it is set, people sign in as before too (DomainLogin.IsWindowsAccountsOnly).</summary>
+		public static IReadOnlyList<ApiArea>? AreasReadInThisBuildOverride { get; set; }
 
 		///<summary>The operations of routine maintenance: the specification's Equipment Maintenance part, 24 of its 26 (docs/specs/maintenance-api.md,
 		///section 3; OpenPMS-Dental-API 69f9d67), and the settings catalog's values, where the work days are kept since API-SET-1 (the part's own
@@ -144,14 +154,17 @@ namespace OpenPmsDentalBusiness.Api {
 			return true;
 		}
 
-		///<summary>READS-G6 (docs/specs/api-reads.md, section 11): the areas whose screens and lists this build reads through the API. Empty: every area lands switched off, and the one
+		///<summary>READS-G6 (docs/specs/api-reads.md, section 11): the areas whose screens and lists this release reads through the API: the switch. Empty: every area lands switched off, and the one
 		///release that has everything puts them all in at once. Only tests switch one on (FuncIsReadRoutedOverride). An area goes in together with its operations (GetReadOperationIds),
 		///and only when no table its screens show is still written directly (ReadAreaTests). ReferenceData also only when ProgramLinkCredentialCalls.NotServed is empty.</summary>
-		public static IReadOnlyList<ApiArea> AreasReadInThisBuild { get; }=Array.Empty<ApiArea>();
+		public static IReadOnlyList<ApiArea> AreasReadOfRelease { get; }=Array.Empty<ApiArea>();
+
+		///<summary>The areas whose screens and lists this build reads through the API.</summary>
+		public static IReadOnlyList<ApiArea> AreasReadInThisBuild => AreasReadInThisBuildOverride??AreasReadOfRelease;
 
 		///<summary>READS-L5: whether this build reads anything through the API. False: the start, the session, the stream and the heartbeat are as they were before it. Asks nothing.</summary>
 		public static bool IsReadOn() {
-			return AreasReadInThisBuild.Count>0 || FuncIsReadRoutedOverride?.Invoke(ApiArea.ReferenceData)==true;
+			return FuncIsReadRoutedOverride==null ? AreasReadInThisBuild.Count>0 : FuncIsReadRoutedOverride(ApiArea.ReferenceData);
 		}
 
 		///<summary>READS-G6: whether the area's screens and lists are read through the API: the first line of a reading method, as IsRouted is of a writing one. False, without

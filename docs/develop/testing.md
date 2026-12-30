@@ -30,6 +30,8 @@ Counts are `[TestMethod]`/`[DataTestMethod]` attributes in the repository on 202
 - **Synthetic data only.** Tests that need a database build a scratch database on the local MariaDB (`127.0.0.1:3306`) from the
   committed init file and the migrations, fill it with fictional data, and drop it at the end. No test reads office data, and none
   connects to another server.
+- **The way with a database, whatever the release does.** Every test project begins with the areas of the program as they were before they moved to the OpenPMS API (`tests/Shared/TestAreas.cs`). A test of the way through the API switches it
+  on itself, `ApiRouting.FuncIsRoutedOverride` for saves and `FuncIsReadRoutedOverride` for reads, and takes it back at its end.
 - **No vendor or Open Dental servers.** `NoHqTests` runs in every mode and fails if any code path would call Open Dental Software's
   servers.
 - **As on a screen at 100%, on every computer.** `run-tests.ps1` starts the tests with `__COMPAT_LAYER=DPIUNAWARE`, so that Windows gives them

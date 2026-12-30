@@ -71,6 +71,7 @@
   -->
   <ItemGroup Condition="'$(UsingMicrosoftNETSdk)' == 'true' and '$(ODTestCodePages)' != 'false'">
     <Compile Include="$(MSBuildThisFileDirectory)Shared\TestCodePages.cs" Link="Shared\TestCodePages.cs" />
+    <Compile Include="$(MSBuildThisFileDirectory)Shared\TestAreas.cs" Link="Shared\TestAreas.cs" />
     <Compile Include="$(MSBuildThisFileDirectory)Shared\TestCodePagesAssemblySetup.cs" Link="Shared\TestCodePagesAssemblySetup.cs"
       Condition="'$(ODOwnAssemblyInitialize)' != 'true'" />
   </ItemGroup>

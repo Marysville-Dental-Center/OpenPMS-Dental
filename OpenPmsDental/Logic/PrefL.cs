@@ -521,6 +521,9 @@ namespace OpenPmsDental {
 			_actionPublishAfterSignIn=releaseDecision==null ? (Action)null : () => PublishRelease(ForkReleases.GetRunningIdentity(),isSilent:false,releaseDecision.Message,doAsk:true);
 		}
 
+		///<summary>Whether this computer asks after the sign-in to publish the release that it runs.</summary>
+		public static bool IsPublishNoted => _actionPublishAfterSignIn!=null;
+
 		///<summary>UPDATE-API: called once the main window's lists are there, for a person with Update Install. Does nothing in this build.</summary>
 		public static void PublishAfterSignIn() {
 			Action action=_actionPublishAfterSignIn;

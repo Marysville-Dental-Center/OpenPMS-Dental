@@ -194,7 +194,7 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void AreasRead_NoTableTheirScreensShowIsWrittenDirectly() {
-			Assert.AreEqual("",string.Join("\r\n",FindDirectWriters(ApiRouting.AreasReadInThisBuild,ApiRouting.AreasInThisBuild)),
+			Assert.AreEqual("",string.Join("\r\n",FindDirectWriters(ApiRouting.AreasReadOfRelease,ApiRouting.AreasOfRelease.Append(ApiArea.Claims).ToArray())),//the claims' owner is a setting: ReleaseCombinations.GetProblemOfClaims
 				"docs/specs/api-reads.md, section 4.3: a computer that still writes such a table directly sends no event, and the screen stays old. Switch these areas' saves on first.");
 		}
 

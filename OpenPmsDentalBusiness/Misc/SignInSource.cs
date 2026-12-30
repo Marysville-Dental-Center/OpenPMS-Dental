@@ -74,7 +74,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>The service answers once this build reads through it and people sign in with Windows accounts only: it knows no password. Both are off in this build.</summary>
 		public static ISignInSource Get() {
-			return FuncSourceOverride?.Invoke()??(DomainLogin.IsWindowsAccountsOnly && Api.ApiRouting.IsReadOn() ? _api : _database);
+			return FuncSourceOverride?.Invoke()??(DomainLogin.IsWindowsAccountsOnly && Api.ApiLists.IsOn() ? _api : _database);
 		}
 	}
 

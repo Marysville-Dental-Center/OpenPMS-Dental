@@ -791,6 +791,16 @@ A difference found is a bug of the program that the move fixes, a decision of th
 **The window that links all users to their Windows accounts** (8.5, step 3) comes ahead of all this, in any release before: a practice needs time for it, and it needs nothing of the packages.
 
 **Every package lands switched off.** `IsReadRouted` answers no for every area of the build, as an area's writes do before it is in `ApiRouting.AreasInThisBuild`; only tests switch one on. So `main` stays releasable: a release with fixes can go out on any day and reads as today. The trial runs both ways on the same data (section 10), area by area as they are done.
+
+**What goes together.** The two lists of a release are `ApiRouting.AreasOfRelease` (saves) and `AreasReadOfRelease` (reads). `ReleaseCombinations` says which of them can be on only together, a test holds every build to it, and a program with another choice doesn't start (exit code 179, before it asks the API or the database anything):
+
+- setup lists, procedures, patients, appointments, insurance setup, treatment plans and the chart's records are saved through the API together, and with statements and supplies: each is written by a save of another one;
+- the preferences, tasks and images with these or after them; the ledger and accounting together, with these or after them; users, providers and clinics last;
+- every area is read through the API or none, and only once every area is saved through it: a computer that writes a table itself tells nobody (4.3), and with the lists in memory the refresh signals end;
+- the claims are the API's to write as soon as one of the first seven is, whoever sends them ([legacy-claims-sending.md](legacy-claims-sending.md), section 9): a practice whose database lacks that step doesn't start either;
+- without a database only with the lists: `StartWithoutDatabase.IsOn` asks for both.
+
+**The way with a database stays tested** as long as it is in the program: every test project has the areas of before the move, whatever the release does (`tests/Shared/TestAreas.cs`), and a test of the way through the API says so itself.
 **The last change before the release** puts all areas in at once, those of the writes and those of the reads. What must hold on that day:
 
 - no table that a screen shows has a direct writer left (4.3), and the guard throws for any question to the database;

@@ -8,7 +8,7 @@ Step 1 of [api-hl7.md](../specs/api-hl7.md#5-steps) (owner, 2026-12-23: practice
 | The HL7 service (`ServiceHL7.StartManually`) | Says why in the Windows log and stops, before the database, the folders and the connections. Also once the API exchanges the messages: there must be one receiver |
 | The readers (`MessageParser.Process`, `EcwADT`, `EcwSIU`) | Stop before the first row, not even `hl7msg`. They had `KeepDirect`, which wrote beside the API |
 | HL7 Defs, Enabled; eClinicalWorks, Enabled, without a definition | Refused with the reason, in the window (`Hl7InterfaceL`), until the API lists the feature |
-| An update (`PrefL.CheckHl7Exchange`) | Stops with the reason and exit code 178: beside the question about shared e-mail addresses, before the backup and the first step, and again before the release is published |
+| An update (`PrefL.CheckHl7Exchange`) | Stops with the reason and exit code 178: beside the question about shared e-mail addresses, before the backup and the first step, and again before the release is published. Without a database it is asked after the sign-in, when the lists say what is enabled, and before the release is published (`StartWithoutDatabase.GetProblemOfPractice`) |
 
 - **Which area stops which messages** is `GetWriters`, which names every `ApiArea`, so a new area must be decided. Setup lists, patients, appointments and procedures stop both the definitions' and the older eClinicalWorks messages; the
   chart's clinical records the definitions' only. Lab results write none of today's areas; the labs' tables and the images are to be added there when they become areas.

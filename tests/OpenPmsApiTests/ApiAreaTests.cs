@@ -110,7 +110,7 @@ namespace OpenPmsApi.Tests {
 		public void StepLevel_EveryArea_IsAStepOfThisBuild() {
 			//The release that routes an area carries a schema step, so a computer on an earlier release stops at the version guard.
 			string folder=System.IO.Path.Combine(FindRepoRoot(),"db","migrations");
-			foreach(ApiArea apiArea in ApiRouting.AreasInThisBuild) {
+			foreach(ApiArea apiArea in ApiRouting.AreasOfRelease) {
 				string level=ApiRouting.GetStepLevel(apiArea);
 				Assert.AreEqual(1,System.IO.Directory.GetFiles(folder,level+"_*.sql").Length,apiArea+": step "+level+" not found in db/migrations.");
 			}
@@ -120,7 +120,7 @@ namespace OpenPmsApi.Tests {
 		///program writes; with patients alone it is two.</summary>
 		[TestMethod]
 		public void Patients_IsNotSwitchedOnWithoutTheChart() {
-			Assert.IsTrue(!ApiRouting.AreasInThisBuild.Contains(ApiArea.Patients) || ApiRouting.AreasInThisBuild.Contains(ApiArea.Clinical),
+			Assert.IsTrue(!ApiRouting.AreasOfRelease.Contains(ApiArea.Patients) || ApiRouting.AreasOfRelease.Contains(ApiArea.Clinical),
 				"Switch the chart's area on with patients, or before it (docs/port-notes/MA-ROUTE-PAT.md).");
 		}
 
@@ -134,8 +134,8 @@ namespace OpenPmsApi.Tests {
 		[DataRow(ApiArea.Patients,"merging referral sources writes procedurelog")]
 		[DataRow(ApiArea.Statements,"deleting statements writes procedurelog")]
 		public void Procedures_IsNotSwitchedOnWithoutTheAreasThatWriteProcedures(ApiArea apiArea,string reason) {
-			Assert.IsTrue(!ApiRouting.AreasInThisBuild.Contains(ApiArea.Procedures) || ApiRouting.AreasInThisBuild.Contains(apiArea),
-				"Procedures is in ApiRouting.AreasInThisBuild without "+apiArea+": "+reason+", which would stop or write beside the API. Switch both on in the same release "
+			Assert.IsTrue(!ApiRouting.AreasOfRelease.Contains(ApiArea.Procedures) || ApiRouting.AreasOfRelease.Contains(apiArea),
+				"Procedures is in ApiRouting.AreasOfRelease without "+apiArea+": "+reason+", which would stop or write beside the API. Switch both on in the same release "
 				+"(docs/specs/api-migration.md, section 5).");
 		}
 

@@ -1,5 +1,5 @@
 // API-TRIAL (docs/specs/api-trial.md, section 6): an area that is not switched on in this build (ApiRouting.AreasInThisBuild) is switched on only by a test, through
-// ApiRouting.FuncIsRoutedOverride. No file of the program assigns it, so there is no setting, switch or file by which a practice could switch an area on by itself.
+// ApiRouting.FuncIsRoutedOverride, and the lists of areas are replaced only by the tests (tests/Shared/TestAreas.cs). No file of the program assigns it, so there is no setting, switch or file by which a practice could switch an area on by itself.
 // Source scan only: no database, no build output.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
@@ -17,10 +17,10 @@ namespace ProjectFileTests {
 		private static readonly string[] _arrayFoldersOfTests=new[] { "tests","UnitTests","UnitTestsCore","NoHqTests" };
 		private static readonly Regex _regexCommentLine=new Regex(@"^\s*//.*$",RegexOptions.Compiled|RegexOptions.Multiline);
 		///<summary>An assignment by its full name, a way to assign it without that name, or its name as a text (reflection).</summary>
-		private static readonly Regex _regexAssignment=new Regex(@"\bApiRouting\s*\.\s*FuncIsRoutedOverride\s*(?:\?\?|\+)?=(?![=>])|\busing\s+static\s+[\w.]*\bApiRouting\s*;|""FuncIsRoutedOverride""",
+		private static readonly Regex _regexAssignment=new Regex(@"\bApiRouting\s*\.\s*(?:FuncIsRoutedOverride|AreasInThisBuildOverride|AreasReadInThisBuildOverride)\s*(?:\?\?|\+)?=(?![=>])|\busing\s+static\s+[\w.]*\bApiRouting\s*;|""(?:FuncIsRoutedOverride|AreasInThisBuildOverride|AreasReadInThisBuildOverride)""",
 			RegexOptions.Compiled);
 		///<summary>Within the class itself the short name is enough.</summary>
-		private static readonly Regex _regexAssignmentInClass=new Regex(@"(?<!\.\s*)\bFuncIsRoutedOverride\s*(?:\?\?|\+)?=(?![=>])",RegexOptions.Compiled);
+		private static readonly Regex _regexAssignmentInClass=new Regex(@"(?<!\.\s*)\b(?:FuncIsRoutedOverride|AreasInThisBuildOverride|AreasReadInThisBuildOverride)\s*(?:\?\?|\+)?=(?![=>])",RegexOptions.Compiled);
 
 		private static bool IsAssigning(string fileName,string text) {
 			text=_regexCommentLine.Replace(text,"");
@@ -47,12 +47,13 @@ namespace ProjectFileTests {
 				}
 			}
 			Assert.IsTrue(countFiles>3000,"The program's source was not found: "+countFiles+" files.");
-			Assert.AreEqual("",string.Join(Environment.NewLine,listProblems),"ApiRouting.FuncIsRoutedOverride is for tests only: an area is switched on by a release, in ApiRouting.AreasInThisBuild.");
+			Assert.AreEqual("",string.Join(Environment.NewLine,listProblems),"ApiRouting.FuncIsRoutedOverride is for tests only: an area is switched on by a release, in ApiRouting.AreasOfRelease.");
 		}
 
 		[TestMethod]
 		public void AnAssignment_IsSeen_AReadIsNot() {
 			foreach(string text in new[] { "ApiRouting.FuncIsRoutedOverride=x => true;","Api.ApiRouting . FuncIsRoutedOverride = null;","ApiRouting.FuncIsRoutedOverride??=x => true;",
+				"ApiRouting.AreasInThisBuildOverride=new[] { ApiArea.Ledger };","ApiRouting.AreasReadInThisBuildOverride = null;",
 				"using static OpenPmsDentalBusiness.Api.ApiRouting;","type.GetProperty(\"FuncIsRoutedOverride\")" })
 			{
 				Assert.IsTrue(IsAssigning("A.cs",text),text);

@@ -47,9 +47,10 @@ namespace OpenPmsDentalBusiness.Api {
 			return dictUserNames.Where(x => userName=="" || string.Equals(x.Value,userName,StringComparison.OrdinalIgnoreCase)).ToList();
 		}
 
-		///<summary>False in this build. Without a database nobody can be signed in with a password of the program, so it needs both switches, as the service's sign-in does (SignInSource).</summary>
+		///<summary>False in this build. Without a database nobody can be signed in with a password of the program, and no list can be read but through the API, so it needs both, as the service's sign-in does
+		///(SignInSource).</summary>
 		public static bool IsOn {
-			get { return FuncIsOnOverride?.Invoke()??(DomainLogin.IsWindowsAccountsOnly && ApiRouting.IsReadOn()); }
+			get { return FuncIsOnOverride?.Invoke()??(DomainLogin.IsWindowsAccountsOnly && ApiLists.IsOn()); }
 		}
 
 		///<summary>Asks the API and says how to go on. Not on the UI thread: it waits. releaseIdentityRunning: null in a Debug build.</summary>
@@ -79,6 +80,32 @@ namespace OpenPmsDentalBusiness.Api {
 				return new StartAnswer(StartOutcome.GoOn,"");
 			}
 			return new StartAnswer(runningProgramCheck.IsNewBuildPublished ? StartOutcome.Update : runningProgramCheck.IsUpdateRunning ? StartOutcome.Wait : StartOutcome.Refused,runningProgramCheck.Message);
+		}
+
+		///<summary>What a start with a database asks of the practice's settings before it goes on (FormOpenDental.PrefsStartup, PrefL), and what only the lists can say here, so it is asked once they are read: why
+		///this program must not go on, for whoever sits there; "" when it may. isPublishing: this computer is about to publish this release; else HL7 messages are no question, as with a database. It can wait for
+		///the API. exitCode: 0 with "".</summary>
+		public static string GetProblemOfPractice(bool isPublishing,string cultureName,out int exitCode) {
+			return GetProblemOfPractice(isPublishing,cultureName,ClaimsLegacySetting.TryGetOwner(),() => Hl7InterfaceGuard.GetReasonNotToUpdate(),out exitCode);
+		}
+
+		///<summary>With its inputs, for the tests.</summary>
+		public static string GetProblemOfPractice(bool isPublishing,string cultureName,ClaimsAreaOwner? claimsAreaOwner,Func<string> funcGetHl7Reason,out int exitCode) {
+			exitCode=0;
+			string problem=ClaimsLegacySetting.GetCanadaRefusal(claimsAreaOwner,cultureName);
+			if(problem!="") {
+				return problem;//no code of its own with a database either
+			}
+			problem=ReleaseCombinations.GetProblemOfClaims(claimsAreaOwner);
+			if(problem!="") {
+				exitCode=ReleaseCombinations.EXIT_CODE;
+				return problem;
+			}
+			problem=isPublishing ? funcGetHl7Reason() : "";
+			if(problem!="") {
+				exitCode=Hl7InterfaceGuard.EXIT_CODE_UPDATE;
+			}
+			return problem;
 		}
 	}
 }

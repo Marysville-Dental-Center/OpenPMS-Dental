@@ -73,10 +73,13 @@ namespace OpenPmsDentalBusiness {
 		public static IDomainDirectory Directory=null;
 
 		///<summary>Whether people sign in with Windows accounts only, and no password of the program and no badge without a linked account signs anybody in (docs/specs/api-reads.md, section 8; owner,
-		///2026-12-27). The one switch for all of it, off in this build: the release that makes the change turns it on. Tests turn it on with FuncIsWindowsAccountsOnlyOverride.</summary>
+		///2026-12-27). Tests turn it on with FuncIsWindowsAccountsOnlyOverride; without it a test has the way of before, as with the areas (ApiRouting.AreasReadInThisBuildOverride).</summary>
 		public static bool IsWindowsAccountsOnly {
-			get { return FuncIsWindowsAccountsOnlyOverride?.Invoke()??false; }
+			get { return FuncIsWindowsAccountsOnlyOverride?.Invoke()??(IsWindowsAccountsOnlyOfRelease && Api.ApiRouting.AreasReadInThisBuildOverride==null); }
 		}
+
+		///<summary>The one switch for all of it, off in this build: the release that makes the change turns it on.</summary>
+		public static bool IsWindowsAccountsOnlyOfRelease => false;
 
 		///<summary>Tests only.</summary>
 		public static Func<bool> FuncIsWindowsAccountsOnlyOverride=null;
