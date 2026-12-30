@@ -174,6 +174,7 @@ namespace OpenPmsApi.Tests {
 				formTaskEdit.TaskCur.KeyNum=6;
 				formTaskEdit.GetType().GetMethod("FillObject",FLAGS)!.Invoke(formTaskEdit,null);
 				Assert.AreEqual("Sampleton, Kim - 6",Get<Control>(formTaskEdit,"textObjectDesc").Text);
+				_kit.Api.Delete("/patients/7");//whatever a class before left in the database
 				formTaskEdit.TaskCur.KeyNum=7;
 				formTaskEdit.GetType().GetMethod("FillObject",FLAGS)!.Invoke(formTaskEdit,null);
 				Assert.AreEqual("(patient deleted) - 7",Get<Control>(formTaskEdit,"textObjectDesc").Text);
