@@ -118,16 +118,33 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				+Lans.g("OpenPmsApiClaimAttachments","with the claim, so it was not attached. Attach an image instead (JPEG, PNG, BMP or GIF).");
 		}
 
-		///<summary>CLAIM-FILES: why the API did not send the claim, with the file's shown name after the attachment's number, by which the API names it: "Attachment 12 (narrative.pdf) needs a password". For the
-		///screen only: a file's name may name the patient. A second time changes nothing.</summary>
+		///<summary>CLAIM-FILES: a refusal of the API that is about one attachment names it so, with claimattach.ClaimAttachNum: "the claim's attachment 12 is larger than the clearinghouse prints (32 MB)". Any other
+		///number is none.</summary>
+		private static readonly Regex _regexAttachment=new Regex(@"\battachment ([0-9]+)\b",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+
+		///<summary>CLAIM-FILES: why the API did not send the claim, with the file's shown name after the attachment's number: "the claim's attachment 12 (narrative.pdf) is larger than ...". The text as it is for a
+		///number that none of the claim's attachments has. For the screen only: a file's name may name the patient. A second time changes nothing.</summary>
 		public static string NameAttachments(string? reason,IEnumerable<ClaimAttach>? listClaimAttaches) {
 			string text=reason??"";
 			if(text=="" || listClaimAttaches==null) {
 				return text;
 			}
-			foreach(ClaimAttach claimAttach in listClaimAttaches.Where(x => x.ClaimAttachNum>0 && !string.IsNullOrWhiteSpace(x.DisplayedFileName))) {
-				text=Regex.Replace(text,@"\battachment(\s+(number|no\.))?\s+#?"+claimAttach.ClaimAttachNum.ToString(CultureInfo.InvariantCulture)+@"\b(?!\s*\()",
-					x => x.Value+" ("+claimAttach.DisplayedFileName+")",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+			List<ClaimAttach> listNamed=listClaimAttaches.Where(x => x.ClaimAttachNum>0 && !string.IsNullOrWhiteSpace(x.DisplayedFileName)).ToList();
+			Match match=_regexAttachment.Match(text);
+			while(match.Success) {
+				int place=match.Index+match.Length;
+				if(place==text.Length && text.Length==OpenPmsApiClaimDelivery.MaxReasonLength) {//the text was cut there, and the number may have lost digits
+					return text;
+				}
+				ClaimAttach? claimAttach=long.TryParse(match.Groups[1].Value,NumberStyles.None,CultureInfo.InvariantCulture,out long claimAttachNum) ? listNamed.Find(x => x.ClaimAttachNum==claimAttachNum) : null;
+				if(claimAttach!=null) {
+					string name=" ("+claimAttach.DisplayedFileName+")";
+					if(string.CompareOrdinal(text,place,name,0,name.Length)!=0) {
+						text=text.Insert(place,name);
+					}
+					place+=name.Length;//the name is not looked through: a file can be called "attachment 13"
+				}
+				match=_regexAttachment.Match(text,place);
 			}
 			return text;
 		}

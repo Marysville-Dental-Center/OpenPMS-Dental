@@ -57,24 +57,51 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
-		///<summary>CLAIM-FILES: the API names a file that it cannot print by its number; staff see which file it is.</summary>
+		private static string NameAttachments(string? reason) {
+			return OpenPmsApiClaimAttachments.NameAttachments(reason,new List<ClaimAttach> { new ClaimAttach { ClaimAttachNum=12,DisplayedFileName="narrative.pdf" },
+				new ClaimAttach { ClaimAttachNum=5,DisplayedFileName="attachment 12.pdf" },new ClaimAttach { ClaimAttachNum=32,DisplayedFileName="chart $1.pdf" },new ClaimAttach { ClaimAttachNum=13,DisplayedFileName="" } });
+		}
+
+		///<summary>CLAIM-FILES: the API names one file that it cannot print by its number, mostly in the middle of the sentence; staff see which file it is.</summary>
 		[TestMethod]
 		public void NameAttachments_TheFileAfterItsNumber_Once() {
-			List<ClaimAttach> listClaimAttaches=new List<ClaimAttach> { new ClaimAttach { ClaimAttachNum=12,DisplayedFileName="narrative.pdf" },new ClaimAttach { ClaimAttachNum=200,DisplayedFileName="chart $1.pdf" },
-				new ClaimAttach { ClaimAttachNum=13,DisplayedFileName="" } };
-			string reason=OpenPmsApiClaimAttachments.NameAttachments("Attachment 12 needs a password. Print it to a PDF.",listClaimAttaches);
-			Assert.AreEqual("Attachment 12 (narrative.pdf) needs a password. Print it to a PDF.",reason);
-			Assert.AreEqual(reason,OpenPmsApiClaimAttachments.NameAttachments(reason,listClaimAttaches),"a second time");
-			Assert.AreEqual("The attachment number 200 (chart $1.pdf) has more than 200 pages; attachments 121 and 13 have not.",
-				OpenPmsApiClaimAttachments.NameAttachments("The attachment number 200 has more than 200 pages; attachments 121 and 13 have not.",listClaimAttaches));
-			Assert.AreEqual("",OpenPmsApiClaimAttachments.NameAttachments(null,listClaimAttaches));
-			Assert.AreEqual("Attachment 12",OpenPmsApiClaimAttachments.NameAttachments("Attachment 12",null));
+			const string NAMED="the claim's attachment 12 (narrative.pdf) is larger than the clearinghouse prints (32 MB)";
+			Assert.AreEqual(NAMED,NameAttachments("the claim's attachment 12 is larger than the clearinghouse prints (32 MB)"));
+			Assert.AreEqual(NAMED,NameAttachments(NAMED),"a second time");
+			Assert.AreEqual("Attachment 32 (chart $1.pdf) and attachment 5 (attachment 12.pdf) cannot be read.",NameAttachments("Attachment 32 and attachment 5 cannot be read."));
+			Assert.AreEqual("",NameAttachments(null));
+			Assert.AreEqual("attachment 12",OpenPmsApiClaimAttachments.NameAttachments("attachment 12",null));
+		}
+
+		[TestMethod]
+		public void NameAttachments_AComma_OrAPoint_AfterTheNumber() {
+			Assert.AreEqual("the claim's primary EOB, attachment 12 (narrative.pdf), cannot be read",NameAttachments("the claim's primary EOB, attachment 12, cannot be read"));
+			Assert.AreEqual("Take away attachment 12 (narrative.pdf).",NameAttachments("Take away attachment 12."));
+		}
+
+		///<summary>A text about all of them has no attachment's number, whatever other numbers are in it.</summary>
+		[TestMethod]
+		public void NameAttachments_AnotherNumber_IsNone() {
+			foreach(string reason in new[] { "the claim has more attachments than the payer's site takes (5)","the attachments 12 and 5","attachment (12)","attachment number 12","attachment  12","attachment12","attachment, 12 pages",
+				"reattachment 12","attachment 12b" }) {
+				Assert.AreEqual(reason,NameAttachments(reason));
+			}
+		}
+
+		///<summary>Of a file that is not on the claim any more, or has no name; and one at the end of a text as long as Edit Claim cuts it, which may have lost digits.</summary>
+		[TestMethod]
+		public void NameAttachments_ANumberThatIsNotTheClaims_TheTextUnchanged() {
+			foreach(string reason in new[] { "the claim's attachment 14 cannot be read","the claim's attachment 120 cannot be read","the claim's attachment 1 cannot be read","the claim's attachment 13 cannot be read",
+				"the claim's attachment 99999999999999999999 cannot be read",
+				"attachment 12".PadLeft(OpenPmsApiClaimDelivery.MaxReasonLength) }) {
+				Assert.AreEqual(reason,NameAttachments(reason));
+			}
 		}
 
 		///<summary>CLAIM-FILES: what the API says of a file that it cannot print stands in the Delivery row in its own words.</summary>
 		[TestMethod]
 		public void ARefusedAttachment_IsSaidInTheDeliveryRow() {
-			const string REASON="Attachment 12 is a PDF that needs a password to open. Attach one without a password.";
+			const string REASON="the claim's attachment 12 needs a password to open. Attach one without a password.";
 			ClaimDeliveryState claimDeliveryState=OpenPmsApiClaimDelivery.GetState(new OpenPmsDentalBusiness.Api.ClearinghouseDelivery { State=OpenPmsDentalBusiness.Api.Clearinghouse.ClearinghouseApiClient.StateFailed,
 				Parts=new List<OpenPmsDentalBusiness.Api.ClearinghouseDeliveryPart> { new OpenPmsDentalBusiness.Api.ClearinghouseDeliveryPart { State=OpenPmsDentalBusiness.Api.Clearinghouse.ClearinghouseApiClient.StateFailed,FailReason=REASON,
 					MayBeWithPayer=false } } });

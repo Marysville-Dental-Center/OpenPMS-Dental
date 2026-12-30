@@ -65,8 +65,9 @@ pages; a file over a limit, or one that cannot be read, is refused whole with th
   | more than 200 pages | refused, as before: divide it, and attach the parts |
 
 - **A file that was attached otherwise** (before, for another connection, or as a medical claim's EOB) and that the API cannot print: it
-  refuses the claim before anything is sent, with the attachment's number and what to do. Its words stand in Claims to Send and in Edit Claim's
-  Delivery row, there with the file's name after the number.
+  refuses the claim before anything is sent, with the attachment's number (`claimattach.ClaimAttachNum`, always as "attachment 12") and what to
+  do. Its words stand in Claims to Send and in Edit Claim's Delivery row, there with the file's name after the number. A refusal about all of a
+  claim's attachments has no such number, and is shown as it is.
 - **On a payer's website** the attached file itself is uploaded, as it is. **The cover letter of a paper claim** counts the pages that follow it.
 - **A Word document** is refused on this connection: "The OpenPMS API cannot print a Word document with the claim, so it was not attached.
   In Word, save it as a PDF (File, Save As, PDF), then attach the PDF." Printing a Word document needs Word; the API runs on a server.
