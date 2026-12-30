@@ -11,6 +11,7 @@ using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using PdfSharp.Pdf;
+using AccountModuleReads=OpenPmsDentalBusiness.Api.AccountArea.AccountModuleReads;
 
 namespace OpenPmsDental {
 	///<summary>Service Date View: each charge with the credits applied to it beneath, grouped by date of service. Modeless. Since Open Dental 25.4
@@ -36,12 +37,16 @@ namespace OpenPmsDental {
 			Lan.F(this);
 			PatNum=patNum;
 			IsFamily=isFamily;
-			_fam=Patients.GetFamily(patNum);
+			_fam=IsReadThroughApi ? null : Patients.GetFamily(patNum);
 		}
 
 		private void FormRpServiceDate_Load(object sender,EventArgs e) {
 			checkDetailedView.Checked=ServiceDateViewUserPrefs.GetBool(Security.CurUser.UserNum,ServiceDateViewUserPrefs.FKEY_SHOW_DETAILS,true);
 			checkDetailedView.Click+=checkDetailedView_Click;
+			if(IsReadThroughApi) {
+				Reads_Ask();
+				return;
+			}
 			FillGrid();
 			SetTitle();
 		}
@@ -53,21 +58,32 @@ namespace OpenPmsDental {
 			}
 			PatNum=patNum;
 			IsFamily=isFamily;
+			if(IsReadThroughApi) {
+				Reads_Ask(isAnew:AccountModuleReads.IsSavedPastApi());
+				return;
+			}
 			_fam=Patients.GetFamily(patNum);
 			SetTitle();
 			FillGrid();
 		}
 
 		private void SetTitle() {
-			Patient patient=_fam.GetPatient(PatNum);
+			Patient patient=_fam?.GetPatient(PatNum);//no family while it is still being read
 			string name=patient==null ? "" : patient.GetNameFL();
 			Text=Lans.g(this,"Service Date View -")+" "+name+(IsFamily ? " "+Lans.g(this,"(Family)") : "");
 		}
 
 		private void FillGrid() {
+			if(IsReadThroughApi) {//the same rows, with other columns or details
+				_apiList?.Redraw();
+				return;
+			}
 			ServiceDateViewOptions options=new ServiceDateViewOptions();
 			options.IsDetailed=checkDetailedView.Checked;
-			List<ServiceDateViewRow> listRows=RpServiceDateView.GetRows(PatNum,IsFamily,options);
+			DrawRows(RpServiceDateView.GetRows(PatNum,IsFamily,options));
+		}
+
+		private void DrawRows(List<ServiceDateViewRow> listRows) {
 			List<DisplayField> listDisplayFields=ServiceDateViewGrid.GetDisplayFields();
 			gridMain.BeginUpdate();
 			ServiceDateViewGrid.FillColumns(gridMain,listDisplayFields);
@@ -85,6 +101,10 @@ namespace OpenPmsDental {
 		}
 
 		private void butRefresh_Click(object sender,EventArgs e) {
+			if(IsReadThroughApi) {
+				Reads_Ask(isAnew:true);
+				return;
+			}
 			FillGrid();
 		}
 
@@ -103,6 +123,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSavePDFToImages_Click(object sender,EventArgs e) {
+			if(_apiList?.SayIfLoading()==true) {
+				return;
+			}
 			if(gridMain.ListGridRows.Count==0) {
 				MsgBox.Show(this,"Grid is empty.");
 				return;
@@ -175,6 +198,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butPrint_Click(object sender,EventArgs e) {
+			if(_apiList?.SayIfLoading()==true) {
+				return;
+			}
 			if(gridMain.ListGridRows.Count==0) {
 				MsgBox.Show(this,"Grid is empty.");
 				return;

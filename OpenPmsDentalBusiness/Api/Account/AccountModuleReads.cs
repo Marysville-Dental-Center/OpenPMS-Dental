@@ -295,6 +295,29 @@ namespace OpenPmsDentalBusiness.Api.AccountArea {
 		}
 	}
 
+	///<summary>For the Service Date View window, which stands beside the Account module: the service date view of all days with the family, without the entries. The module has opened the account already.</summary>
+	public sealed class ServiceDateViewQuestion:ApiListQuestion {
+		private readonly AccountModuleQuestion _accountModuleQuestion;
+
+		public ServiceDateViewQuestion(long patNum,bool isFamily)
+			:this(new AccountModuleQuestion(patNum,isFamily) { HasEntries=false,Parts=AccountModuleParts.ServiceDateView })
+		{
+		}
+
+		private ServiceDateViewQuestion(AccountModuleQuestion accountModuleQuestion)
+			:base(ApiOperations.GetAccountModule,accountModuleQuestion.ToParameters().Select(x => (x.Key,(string?)x.Value)),isFirstPageOnly:true,path:("PatNum",accountModuleQuestion.PatNum),
+				patNums:new[] { accountModuleQuestion.PatNum })
+		{
+			_accountModuleQuestion=accountModuleQuestion;
+			IsReread=true;
+		}
+
+		///<summary>Throws ApiException when the answer cannot be used.</summary>
+		public AccountModuleData Read(JsonObject jsonObject) {
+			return new AccountModuleData(_accountModuleQuestion,jsonObject);
+		}
+	}
+
 	public static class AccountModuleReads {
 		///<summary>Whether something that the account shows is saved past the API on this computer. Nothing says then that it changed, so an account that is asked for again is read again.</summary>
 		public static bool IsSavedPastApi() {
