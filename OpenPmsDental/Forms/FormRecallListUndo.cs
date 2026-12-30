@@ -29,6 +29,9 @@ namespace OpenPmsDental {
 					return;
 				}
 				labelCount.Text="";
+				if(!Security.IsAuthorized(EnumPermType.SecurityAdmin,true)) {
+					return;//the OpenPMS API tells it only to whoever may undo; the others are stopped at OK
+				}
 				try {
 					labelCount.Text=RecallListReads.GetUndoCount(date).ToString();
 				}

@@ -10688,7 +10688,7 @@ namespace OpenPmsDental {
 						break;
 				}
 				OrthoHardwareSpec orthoHardwareSpec=listOrthoHardwareSpecs.Find(x=>x.OrthoHardwareSpecNum==listOrthoHardwares[i].OrthoHardwareSpecNum);
-				row.Cells.Add(orthoHardwareSpec.Description);//can't be null
+				row.Cells.Add(orthoHardwareSpec?.Description??"");//null when the specification no longer exists
 				string noteBuilder="";
 				if(listOrthoHardwares[i].IsHidden) {
 					noteBuilder=Lan.g(this,"(Hidden)");

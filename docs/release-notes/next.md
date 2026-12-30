@@ -689,6 +689,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Treatment plans: opening Sign TP and saving no longer invalidates or erases a signature, and signing for the practice no longer invalidates the patient's.
 - Treatment plans: a note or a change made at the desk no longer erases a signature the patient made on a tablet or the website meanwhile; the program says when a plan was signed while it was open.
 - Treatment plans: a cleared signature no longer shows a signing date.
+- Tooth chart: a bracket, wire or elastic whose specification no longer exists is drawn in gray. The Chart, the Treatment Plan module and a printed chart of such a patient stopped with an error,
+  and so did the list of ortho prescriptions when one had lost its specification.
 - **Treatment plans: the estimates no longer depend on the Sort tab.** Near the annual maximum, the procedures use it up in the order of the practice's preference (Setup > Preferences, Treat Plan - General, Sort procedures by: Order Entered or Tooth), on every computer, also when a plan is printed. The Sort
   tab moves the rows only. Before, each computer stored the estimates in its own order, so what the patient owes could change with whoever opened the plan last. A plan's estimates follow the preference as soon as the plan is shown again.
 - **A procedure dictated as completed on an earlier day gets the fee of that day**, as in the Chart. Before, it got the fee of today, which differs when a fee has a new amount since then. The same in the Chart when it saves through the OpenPMS API.

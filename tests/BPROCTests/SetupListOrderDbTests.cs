@@ -332,6 +332,28 @@ namespace BPROCTests {
 			Assert.AreEqual("B,0|A,1|C,2",ReadOrder("orthorx","Description"));
 		}
 
+		///<summary>The list stopped with an error, and so did the prescription's own window.</summary>
+		[TestMethod]
+		public void AnOrthodonticPrescription_WhoseSpecificationIsGone_IsInTheListAndOpens() {
+			DataCore.NonQ("DELETE FROM orthohardwarespec");
+			DataCore.NonQ("DELETE FROM orthorx");
+			OrthoRx orthoRx=new OrthoRx { Description="Upper brackets",OrthoHardwareSpecNum=987654321,ToothRange="8" };
+			OrthoRxs.Insert(orthoRx);
+			OrthoHardwareSpecs.RefreshCache();
+			OrthoRxs.RefreshCache();
+			WindowRig.Run(() => {
+				using OpenPmsDental.FormOrthoRxSetup formOrthoRxSetup=new OpenPmsDental.FormOrthoRxSetup();
+				Assert.AreNotEqual(IntPtr.Zero,formOrthoRxSetup.Handle);
+				WindowRig.Call(formOrthoRxSetup,"FormOrthoRxSetup_Load");
+				dynamic gridOD=WindowRig.Get<object>(formOrthoRxSetup,"gridMain");
+				Assert.AreEqual(1,(int)gridOD.ListGridRows.Count);
+				using OpenPmsDental.FormOrthoRxEdit formOrthoRxEdit=new OpenPmsDental.FormOrthoRxEdit { OrthoRxCur=orthoRx };
+				Assert.AreNotEqual(IntPtr.Zero,formOrthoRxEdit.Handle);
+				WindowRig.Call(formOrthoRxEdit,"FormOrthoRxEdit_Load");
+				Assert.AreEqual("Upper brackets",WindowRig.Get<System.Windows.Forms.Control>(formOrthoRxEdit,"textDescription").Text);
+			});
+		}
+
 		///<summary>api-chart-clinical.md, 51: also from a chart, by a user who may not change the list.</summary>
 		[TestMethod]
 		public void Problems_ShownWithHoles_NothingIsWritten_AMoveNumbersThem() {

@@ -30,7 +30,7 @@ namespace OpenPmsDental {
 			if(toothNumberingNomenclature==ToothNumberingNomenclature.Universal){
 				toothNumberingNomenclature=ToothNumberingNomenclature.Palmer;
 			}
-			OrthoHardwareSpec orthoHardwareSpec=comboHardwareSpec.GetSelected<OrthoHardwareSpec>();
+			OrthoHardwareSpec orthoHardwareSpec=comboHardwareSpec.GetSelected<OrthoHardwareSpec>()??new OrthoHardwareSpec();
 			if(orthoHardwareSpec.OrthoHardwareSpecNum!=0){
 				if(orthoHardwareSpec.OrthoHardwareType.In(EnumOrthoHardwareType.Bracket,EnumOrthoHardwareType.Elastic)){
 					textToothRange.Text=Tooth.DisplayOrthoCommas(OrthoRxCur.ToothRange,toothNumberingNomenclature);
@@ -47,7 +47,7 @@ namespace OpenPmsDental {
 			if(toothNumberingNomenclature==ToothNumberingNomenclature.Universal){
 				toothNumberingNomenclature=ToothNumberingNomenclature.Palmer;
 			}
-			OrthoHardwareSpec orthoHardwareSpec=comboHardwareSpec.GetSelected<OrthoHardwareSpec>();
+			OrthoHardwareSpec orthoHardwareSpec=comboHardwareSpec.GetSelected<OrthoHardwareSpec>()??new OrthoHardwareSpec();
 			if(orthoHardwareSpec.OrthoHardwareSpecNum==0){
 				labelTeeth.Text=Lan.g(this,"Teeth");
 				labelComments.Text="";
@@ -71,7 +71,7 @@ namespace OpenPmsDental {
 			if(toothNumberingNomenclature==ToothNumberingNomenclature.Universal){
 				toothNumberingNomenclature=ToothNumberingNomenclature.Palmer;
 			}
-			OrthoHardwareSpec orthoHardwareSpec=comboHardwareSpec.GetSelected<OrthoHardwareSpec>();
+			OrthoHardwareSpec orthoHardwareSpec=comboHardwareSpec.GetSelected<OrthoHardwareSpec>()??new OrthoHardwareSpec();
 			if(orthoHardwareSpec.OrthoHardwareSpecNum==0){
 				MsgBox.Show(this,"Please select a hardware spec first.");
 				return;
@@ -91,7 +91,7 @@ namespace OpenPmsDental {
 			if(toothNumberingNomenclature==ToothNumberingNomenclature.Universal){
 				toothNumberingNomenclature=ToothNumberingNomenclature.Palmer;
 			}
-			OrthoHardwareSpec orthoHardwareSpec=comboHardwareSpec.GetSelected<OrthoHardwareSpec>();
+			OrthoHardwareSpec orthoHardwareSpec=comboHardwareSpec.GetSelected<OrthoHardwareSpec>()??new OrthoHardwareSpec();
 			if(orthoHardwareSpec.OrthoHardwareSpecNum==0){
 				MsgBox.Show(this,"Please select a hardware spec first.");
 				return;
@@ -111,7 +111,7 @@ namespace OpenPmsDental {
 			if(toothNumberingNomenclature==ToothNumberingNomenclature.Universal){
 				toothNumberingNomenclature=ToothNumberingNomenclature.Palmer;
 			}
-			OrthoHardwareSpec orthoHardwareSpec=comboHardwareSpec.GetSelected<OrthoHardwareSpec>();
+			OrthoHardwareSpec orthoHardwareSpec=comboHardwareSpec.GetSelected<OrthoHardwareSpec>()??new OrthoHardwareSpec();
 			if(orthoHardwareSpec.OrthoHardwareSpecNum==0){
 				MsgBox.Show(this,"Please select a hardware spec first.");
 				return;
@@ -150,7 +150,7 @@ namespace OpenPmsDental {
 			}
 			OrthoRx orthoRxOld=OrthoRxCur.Copy();
 			OrthoRxCur.Description=textDescription.Text;
-			OrthoHardwareSpec orthoHardwareSpec=comboHardwareSpec.GetSelected<OrthoHardwareSpec>();
+			OrthoHardwareSpec orthoHardwareSpec=comboHardwareSpec.GetSelected<OrthoHardwareSpec>()??new OrthoHardwareSpec();
 			if(orthoHardwareSpec.OrthoHardwareSpecNum==0){
 				MsgBox.Show(this,"Please select a hardware spec first.");
 				return;

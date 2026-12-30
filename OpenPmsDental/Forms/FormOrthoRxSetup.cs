@@ -42,7 +42,8 @@ namespace OpenPmsDental {
 			gridMain.Columns.Add(col);
 			gridMain.ListGridRows.Clear();
 			for(int i=0;i<_listOrthoRxs.Count;i++){
-				OrthoHardwareSpec orthoHardwareSpec=listOrthoHardwareSpecs.Find(x=>x.OrthoHardwareSpecNum==_listOrthoRxs[i].OrthoHardwareSpecNum);
+				OrthoHardwareSpec orthoHardwareSpec=listOrthoHardwareSpecs.Find(x=>x.OrthoHardwareSpecNum==_listOrthoRxs[i].OrthoHardwareSpecNum)
+					??new OrthoHardwareSpec { Description="" };//it no longer exists; the prescription can still be opened and given another
 				GridRow row=new GridRow();
 				row.Cells.Add(orthoHardwareSpec.Description);
 				row.Cells.Add(_listOrthoRxs[i].Description);

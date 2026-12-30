@@ -325,6 +325,29 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("/commlogs?PatNum="+_commlogRecall.PatNum+"&CommType="+_commlogRecall.CommType+"&DateStart="+ToText(DateTime.Today)+"&Limit=1",rig.TakeAsked());
 			Assert.IsFalse(RecallListReads.HasRecallCommlogToday(_dictPatients["Ben"].PatNum));
 		}
+
+		///<summary>The API tells the number only to whoever may undo. Asked for somebody else, its refusal stood before the window at each date.</summary>
+		[TestMethod]
+		public void Undo_AsksTheCountOnlyOfWhoMayUndo() {
+			using Rig rig=new Rig(isApi:true);
+			rig.Practice.DictLists[UNDO]=x => new JsonObject { ["Count"]=7 };
+			string Open() {
+				rig.TakeAsked();
+				string shown="";
+				List<string> listMessages=InWindow(() => new FormRecallListUndo(),"FormRecallListUndo_Load",form => shown=WindowRig.Get<Control>(form,"labelCount").Text);
+				return shown+"|"+rig.TakeAsked()+"|"+string.Join(";",listMessages);
+			}
+			Assert.IsTrue(Security.IsAuthorized(EnumPermType.SecurityAdmin,true),"The practice's first user is its administrator.");
+			Assert.AreEqual("7|/commlogs/RecallUndoCount?Date="+ToText(DateTime.Today)+"|",Open());
+			Userod userodBefore=Security.CurUser;
+			try {
+				Security.CurUser=new Userod { UserNum=987654321,UserName="Frontdesk" };
+				Assert.AreEqual("||",Open());
+			}
+			finally {
+				Security.CurUser=userodBefore;
+			}
+		}
 		#endregion The same in both ways to read
 
 		#region The windows of one patient

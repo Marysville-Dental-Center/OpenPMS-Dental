@@ -7,6 +7,7 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
 using System.Collections.Generic;
+using System.Drawing;
 using System.Linq;
 using System.Text;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -42,6 +43,22 @@ namespace ToothChartImageTests {
 		}
 
 		#region The painter
+		///<summary>The Chart, the Treatment Plan module and a printed chart stopped with an error.</summary>
+		[TestMethod]
+		public void OrthoHardware_WhoseSpecIsGone_IsDrawnInGray() {
+			CallLogFixtures.EnsureBuilt();
+			List<OrthoHardware> listOrthoHardwares=new List<OrthoHardware> {
+				new OrthoHardware { OrthoHardwareType=EnumOrthoHardwareType.Bracket,ToothRange="8",OrthoHardwareSpecNum=0 },
+				new OrthoHardware { OrthoHardwareType=EnumOrthoHardwareType.Wire,ToothRange="8-9",OrthoHardwareSpecNum=987654321 },
+				new OrthoHardware { OrthoHardwareType=EnumOrthoHardwareType.Elastic,ToothRange="6,30",OrthoHardwareSpecNum=987654321 } };
+			CallLog callLog=new CallLog();
+			ToothChartPainter.PaintOrthoHardware(new RecordingPaintTarget(callLog),listOrthoHardwares);
+			foreach(string call in new[] { "SetBracket","AddOrthoWire","AddOrthoElastic" }) {
+				Assert.IsTrue(callLog.ListLines.Any(x => x.StartsWith(call)),call);
+			}
+			Assert.IsTrue(callLog.ListLines.All(x => x.EndsWith(CallLog.Format(Color.Gray))),string.Join("; ",callLog.ListLines));
+		}
+
 		[TestMethod]
 		public void ChartModule_Painter_GivesTheCommittedLogs() {
 			CheckScenes(CallLogFixtures.CALLER_CHART,"painter",true,CallLogFixtures.GetChartModuleScenes(),x => x.Name,x => x.User,PainterCallers.RunChartModule);

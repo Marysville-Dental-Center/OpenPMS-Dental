@@ -1186,20 +1186,22 @@ namespace OpenPmsDental{
 			}
 		}
 
-		///<summary>Orthodontic hardware: brackets, then the wires and elastics between and within them, in the colours of their specs.</summary>
+		///<summary>Orthodontic hardware: brackets, then the wires and elastics between and within them, in the colours of their specs. A row whose spec no longer exists is drawn in gray: it is on the
+		///patient's teeth all the same.</summary>
 		public static void PaintOrthoHardware(IToothChartPaintTarget target,List<OrthoHardware> listOrthoHardwares) {
 			List<OrthoHardwareSpec> listOrthoHardwareSpecs=OrthoHardwareSpecs.GetDeepCopy();
 			List<OrthoHardwares.OrthoWire> listOrthoWires=new List<OrthoHardwares.OrthoWire>();//also used for elastics
 			for(int i=0;i<listOrthoHardwares.Count;i++){
 				OrthoHardwareSpec orthoHardwareSpec=listOrthoHardwareSpecs.Find(x=>x.OrthoHardwareSpecNum==listOrthoHardwares[i].OrthoHardwareSpecNum);
+				Color color=orthoHardwareSpec==null ? Color.Gray : orthoHardwareSpec.ItemColor;
 				if(listOrthoHardwares[i].OrthoHardwareType==EnumOrthoHardwareType.Bracket){
-					target.SetBracket(listOrthoHardwares[i].ToothRange,orthoHardwareSpec.ItemColor);
+					target.SetBracket(listOrthoHardwares[i].ToothRange,color);
 				}
 				if(listOrthoHardwares[i].OrthoHardwareType==EnumOrthoHardwareType.Wire){
-					listOrthoWires.AddRange(OrthoHardwares.GetWires(listOrthoHardwares[i].ToothRange,orthoHardwareSpec.ItemColor));
+					listOrthoWires.AddRange(OrthoHardwares.GetWires(listOrthoHardwares[i].ToothRange,color));
 				}
 				if(listOrthoHardwares[i].OrthoHardwareType==EnumOrthoHardwareType.Elastic){
-					listOrthoWires.AddRange(OrthoHardwares.GetElastics(listOrthoHardwares[i].ToothRange,orthoHardwareSpec.ItemColor));
+					listOrthoWires.AddRange(OrthoHardwares.GetElastics(listOrthoHardwares[i].ToothRange,color));
 				}
 			}
 			for(int i=0;i<listOrthoWires.Count;i++){
