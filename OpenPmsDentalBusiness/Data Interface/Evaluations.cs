@@ -23,6 +23,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetObject<Evaluation>(MethodBase.GetCurrentMethod(),evaluationNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SCHOOL
+				return Api.Rows.ApiRows.Get<Evaluation>(evaluationNum);
+			}
 			return Crud.EvaluationCrud.SelectOne(evaluationNum);
 		}
 
@@ -30,6 +33,9 @@ namespace OpenPmsDentalBusiness{
 		public static DataTable GetFilteredList(DateTime dateStart,DateTime dateEnd,string lastName,string firstName,long uniqueID,long courseNum,long instructorNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateStart,dateEnd,lastName,firstName,uniqueID,courseNum,instructorNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SCHOOL
+				return Api.SetupLists.SchoolReads.GetEvaluations(dateStart,dateEnd,lastName,firstName,uniqueID,courseNum,instructorNum);
 			}
 			string command="SELECT evaluation.EvaluationNum,evaluation.EvalTitle,evaluation.DateEval,evaluation.StudentNum,evaluation.InstructNum,"
 			+"stu.LName,stu.FName,"+SchoolCourses.GetSqlCourseID()+",gradingscale.Description,evaluation.OverallGradeShowing FROM evaluation "
@@ -63,6 +69,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),courseNums,instructorNums);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SCHOOL
+				return Api.SetupLists.SchoolReads.GetStudentsWithEvaluations(courseNums,instructorNums);
+			}
 			string command="SELECT DISTINCT evaluation.StudentNum,stu.LName,stu.FName FROM evaluation "
 				+"INNER JOIN provider ins ON ins.ProvNum=evaluation.InstructNum "
 				+"INNER JOIN provider stu ON stu.ProvNum=evaluation.StudentNum "
@@ -92,6 +101,35 @@ namespace OpenPmsDentalBusiness{
 			}
 			command+=" ORDER BY LName,FName";
 			return Db.GetTable(command);
+		}
+
+		///<summary>The rows of the Evaluation Report, by the student's name and the day: StudentName, DateEval, CourseID, InstructorName, EvalTitle, ScaleType, OverallGradeShowing, OverallGradeNumber.
+		///schoolCourseNums, instructorNums: null for all, those of deleted courses too.</summary>
+		public static DataTable GetForReport(DateTime dateStart,DateTime dateEnd,List<long> schoolCourseNums,List<long> instructorNums,List<long> studentNums) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateStart,dateEnd,schoolCourseNums,instructorNums,studentNums);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SCHOOL
+				return Api.SetupLists.SchoolReads.GetForReport(dateStart,dateEnd,schoolCourseNums,instructorNums,studentNums);
+			}
+			string command="SELECT "+DbHelper.NameLF("students","ProvNum")+" StudentName,evaluation.DateEval,"
+				+SchoolCourses.GetSqlCourseID("courses")+","+DbHelper.NameLF("instructors","ProvNum")+" InstructorName,"
+				+"evaluation.EvalTitle,gradeScales.ScaleType,evaluation.OverallGradeShowing,evaluation.OverallGradeNumber"
+				+" FROM evaluation"
+				+" INNER JOIN provider students ON evaluation.StudentNum=students.ProvNum"
+				+" INNER JOIN provider instructors ON evaluation.InstructNum=instructors.ProvNum"
+				+" INNER JOIN gradingscale gradeScales ON evaluation.GradingScaleNum=gradeScales.GradingScaleNum"
+				+" LEFT JOIN schoolcourse courses ON evaluation.SchoolCourseNum=courses.SchoolCourseNum"
+				+" WHERE evaluation.DateEval BETWEEN "+POut.Date(dateStart)+" AND "+POut.Date(dateEnd);
+			if(schoolCourseNums!=null) {
+				command+=" AND evaluation.SchoolCourseNum IN("+string.Join(",",schoolCourseNums)+")";
+			}
+			if(instructorNums!=null) {
+				command+=" AND evaluation.InstructNum IN("+string.Join(",",instructorNums)+")";
+			}
+			command+=" AND evaluation.StudentNum IN("+string.Join(",",studentNums)+")"
+				+" ORDER BY StudentName,evaluation.DateEval";
+			return Reports.GetTable(command);
 		}
 
 		///<summary></summary>

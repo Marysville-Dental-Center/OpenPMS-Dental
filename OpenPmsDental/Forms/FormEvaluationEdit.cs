@@ -49,7 +49,8 @@ namespace OpenPmsDental {
 			//This window fills all necessary data on load. This eliminates the need for multiple calls to the database.
 			textDate.Text=_evaluation.DateEval.ToShortDateString();
 			textTitle.Text=_evaluation.EvalTitle;
-			_gradingScale=GradingScales.GetOne(_evaluation.GradingScaleNum);
+			List<GradingScale> listGradingScalesAll=GradingScales.RefreshList();//once: a school has a handful
+			_gradingScale=listGradingScalesAll.Find(x => x.GradingScaleNum==_evaluation.GradingScaleNum);
 			_listGradingScaleItems=GradingScaleItems.Refresh(_evaluation.GradingScaleNum);
 			textGradeScaleName.Text=_gradingScale.Description;
 			_providerInstructor=Providers.GetProv(_evaluation.InstructNum);
@@ -65,13 +66,14 @@ namespace OpenPmsDental {
 				_listEvaluationCriterions=EvaluationCriterions.Refresh(_evaluation.EvaluationNum);
 			}
 			for(int i=0;i<_listEvaluationCriterions.Count;i++) {
-				GradingScale gradingScaleNew=GradingScales.GetOne(_listEvaluationCriterions[i].GradingScaleNum);
+				GradingScale gradingScaleNew=listGradingScalesAll.Find(x => x.GradingScaleNum==_listEvaluationCriterions[i].GradingScaleNum);
 				GradingScale gradingScale=_listGradingScales.Find(x=>x.GradingScaleNum==gradingScaleNew.GradingScaleNum);
 				if(gradingScale is null) { //New grading scale isn't a duplicate, so add it to our list of grading scales.
 					_listGradingScales.Add(gradingScaleNew);
 				}
 				if(!_dictionaryListsGradingScaleItems.ContainsKey(gradingScaleNew.GradingScaleNum)) {
-					_dictionaryListsGradingScaleItems.Add(gradingScaleNew.GradingScaleNum,GradingScaleItems.Refresh(gradingScaleNew.GradingScaleNum));
+					_dictionaryListsGradingScaleItems.Add(gradingScaleNew.GradingScaleNum,
+						gradingScaleNew.GradingScaleNum==_evaluation.GradingScaleNum ? _listGradingScaleItems : GradingScaleItems.Refresh(gradingScaleNew.GradingScaleNum));
 				}
 			}
 			FillGridCriterion();

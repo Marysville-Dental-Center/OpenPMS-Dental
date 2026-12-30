@@ -13,6 +13,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ScreenGroup>>(MethodBase.GetCurrentMethod(),dateFrom,dateTo);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Images)) {//READS-SCHOOL
+				return Api.ImagesArea.ScreenReads.GetGroups(dateFrom,dateTo);
+			}
 			string command =
 				"SELECT * from screengroup "
 				+"WHERE SGDate >= "+POut.DateT(dateFrom)+" "
@@ -25,6 +28,9 @@ namespace OpenPmsDentalBusiness{
 		public static ScreenGroup GetScreenGroup(long screenGroupNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<ScreenGroup>(MethodBase.GetCurrentMethod(),screenGroupNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Images)) {//READS-SCHOOL
+				return Api.Rows.ApiRows.Get<ScreenGroup>(screenGroupNum);
 			}
 			string command=
 				"SELECT * FROM screengroup WHERE ScreenGroupNum="+POut.Long(screenGroupNum);

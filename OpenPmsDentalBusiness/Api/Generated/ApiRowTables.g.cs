@@ -124,9 +124,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		internal static readonly ApiRowEnum _enumPatConsentFlags=new ApiRowEnum("PatConsentFlags",("None",0),("ShareMedicationHistoryErx",1));
 		internal static readonly ApiRowEnum _enumPatFieldType=new ApiRowEnum("PatFieldType",("Text",0),("PickList",1),("Date",2),("Checkbox",3),("Currency",4),("InCaseOfEmergency",5),("CareCreditStatus",6),("CareCreditPreApprovalAmt",7),("CareCreditAvailableCredit",8));
 		internal static readonly ApiRowEnum _enumPatRestrict=new ApiRowEnum("PatRestrict",("None",0),("ApptSchedule",1));
+		internal static readonly ApiRowEnum _enumPatScreenPerm=new ApiRowEnum("PatScreenPerm",("Unknown",0),("Allowed",1),("NoPermission",2),("Refused",3),("Absent",4),("Behavior",5),("Other",6));
 		internal static readonly ApiRowEnum _enumPatientGender=new ApiRowEnum("PatientGender",("Male",0),("Female",1),("Unknown",2),("Other",3));
 		internal static readonly ApiRowEnum _enumPatientGrade=new ApiRowEnum("PatientGrade",("Unknown",0),("First",1),("Second",2),("Third",3),("Fourth",4),("Fifth",5),("Sixth",6),("Seventh",7),("Eighth",8),("Ninth",9),("Tenth",10),("Eleventh",11),("Twelfth",12),("PrenatalWIC",13),("PreK",14),("Kindergarten",15),("Other",16));
 		internal static readonly ApiRowEnum _enumPatientPosition=new ApiRowEnum("PatientPosition",("Single",0),("Married",1),("Child",2),("Widowed",3),("Divorced",4));
+		internal static readonly ApiRowEnum _enumPatientRaceOld=new ApiRowEnum("PatientRaceOld",("Unknown",0),("Multiracial",1),("HispanicLatino",2),("AfricanAmerican",3),("White",4),("HawaiiOrPacIsland",5),("AmericanIndian",6),("Asian",7),("Other",8),("Aboriginal",9),("BlackHispanic",10));
 		internal static readonly ApiRowEnum _enumPatientStatus=new ApiRowEnum("PatientStatus",("Patient",0),("NonPatient",1),("Inactive",2),("Archived",3),("Deleted",4),("Deceased",5),("Prospective",6));
 		internal static readonly ApiRowEnum _enumPayPlanChargeType=new ApiRowEnum("PayPlanChargeType",("Debit",0),("Credit",1));
 		internal static readonly ApiRowEnum _enumPayPlanDebitTypes=new ApiRowEnum("PayPlanDebitTypes",("Unknown",0),("Principal",1),("Interest",2));
@@ -3736,6 +3738,53 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 				},
 					get:new ApiOperation("getHcpcs","GET","/hcpcses/{HcpcsNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					list:new ApiOperation("listHcpcses","GET","/hcpcses","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					rowsOfPage:1000),
+				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.ScreenGroup),"screengroup","/screengroups","ScreenGroupNum",new[] {
+					new ApiRowColumn("ScreenGroupNum",ApiRowKind.Key,ApiRowUse.None),
+					new ApiRowColumn("Description",ApiRowKind.Text,ApiRowUse.None),
+					new ApiRowColumn("SGDate",ApiRowKind.Date,ApiRowUse.None,isNullable:true),
+					new ApiRowColumn("ProvName",ApiRowKind.Text,ApiRowUse.None),
+					new ApiRowColumn("ProvNum",ApiRowKind.Key,ApiRowUse.None,isNullable:true),
+					new ApiRowColumn("PlaceService",ApiRowKind.Enum,ApiRowUse.None,apiRowEnum:_enumPlaceOfService),
+					new ApiRowColumn("County",ApiRowKind.Text,ApiRowUse.None),
+					new ApiRowColumn("GradeSchool",ApiRowKind.Text,ApiRowUse.None),
+					new ApiRowColumn("SheetDefNum",ApiRowKind.Key,ApiRowUse.None,isNullable:true),
+				},
+					get:new ApiOperation("getScreenGroup","GET","/screengroups/{ScreenGroupNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listScreenGroups","GET","/screengroups","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					rowsOfPage:1000),
+				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.Screen),"screen","/screens","ScreenNum",new[] {
+					new ApiRowColumn("ScreenNum",ApiRowKind.Key,ApiRowUse.None),
+					new ApiRowColumn("Gender",ApiRowKind.Enum,ApiRowUse.None,apiRowEnum:_enumPatientGender),
+					new ApiRowColumn("RaceOld",ApiRowKind.Enum,ApiRowUse.None,apiRowEnum:_enumPatientRaceOld),
+					new ApiRowColumn("GradeLevel",ApiRowKind.Enum,ApiRowUse.None,apiRowEnum:_enumPatientGrade),
+					new ApiRowColumn("Age",ApiRowKind.Whole,ApiRowUse.None),
+					new ApiRowColumn("Urgency",ApiRowKind.Enum,ApiRowUse.None,apiRowEnum:_enumTreatmentUrgency),
+					new ApiRowColumn("HasCaries",ApiRowKind.Enum,ApiRowUse.None,apiRowEnum:_enumYN),
+					new ApiRowColumn("NeedsSealants",ApiRowKind.Enum,ApiRowUse.None,apiRowEnum:_enumYN),
+					new ApiRowColumn("CariesExperience",ApiRowKind.Enum,ApiRowUse.None,apiRowEnum:_enumYN),
+					new ApiRowColumn("EarlyChildCaries",ApiRowKind.Enum,ApiRowUse.None,apiRowEnum:_enumYN),
+					new ApiRowColumn("ExistingSealants",ApiRowKind.Enum,ApiRowUse.None,apiRowEnum:_enumYN),
+					new ApiRowColumn("MissingAllTeeth",ApiRowKind.Enum,ApiRowUse.None,apiRowEnum:_enumYN),
+					new ApiRowColumn("Birthdate",ApiRowKind.Date,ApiRowUse.None,isNullable:true),
+					new ApiRowColumn("ScreenGroupNum",ApiRowKind.Key,ApiRowUse.None,isNullable:true),
+					new ApiRowColumn("ScreenGroupOrder",ApiRowKind.Whole,ApiRowUse.None),
+					new ApiRowColumn("Comments",ApiRowKind.Text,ApiRowUse.None),
+					new ApiRowColumn("ScreenPatNum",ApiRowKind.Key,ApiRowUse.None,isNullable:true),
+					new ApiRowColumn("SheetNum",ApiRowKind.Key,ApiRowUse.None,isNullable:true),
+				},
+					get:new ApiOperation("getScreen","GET","/screens/{ScreenNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listScreens","GET","/screens","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					rowsOfPage:1000),
+				new ApiRowTable(typeof(global::OpenPmsDentalBusiness.ScreenPat),"screenpat","/screenpats","ScreenPatNum",new[] {
+					new ApiRowColumn("ScreenPatNum",ApiRowKind.Key,ApiRowUse.None),
+					new ApiRowColumn("PatNum",ApiRowKind.Key,ApiRowUse.None,isNullable:true),
+					new ApiRowColumn("ScreenGroupNum",ApiRowKind.Key,ApiRowUse.None,isNullable:true),
+					new ApiRowColumn("SheetNum",ApiRowKind.Key,ApiRowUse.None,isNullable:true),
+					new ApiRowColumn("PatScreenPerm",ApiRowKind.Enum,ApiRowUse.None,apiRowEnum:_enumPatScreenPerm),
+				},
+					get:new ApiOperation("getScreenPat","GET","/screenpats/{ScreenPatNum}","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
+					list:new ApiOperation("listScreenPats","GET","/screenpats","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"",typeRequest:null,typeResponse:typeof(JsonObject)),
 					rowsOfPage:1000),
 			};
 		}

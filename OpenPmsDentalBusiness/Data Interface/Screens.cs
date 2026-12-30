@@ -16,6 +16,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Screen>(MethodBase.GetCurrentMethod(),screenNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Images)) {//READS-SCHOOL
+				return Api.Rows.ApiRows.Get<Screen>(screenNum);
+			}
 			return Crud.ScreenCrud.SelectOne(screenNum);
 		}
 
@@ -484,6 +487,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<Screen> GetScreensForGroup(long screenGroupNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Screen>>(MethodBase.GetCurrentMethod(),screenGroupNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Images)) {//READS-SCHOOL
+				return Api.ImagesArea.ScreenReads.GetScreens(screenGroupNum);
 			}
 			string command="SELECT * FROM screen "
 				+"WHERE ScreenGroupNum = '"+POut.Long(screenGroupNum)+"' "

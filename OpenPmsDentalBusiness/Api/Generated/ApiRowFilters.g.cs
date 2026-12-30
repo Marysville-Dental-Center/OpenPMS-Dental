@@ -1829,22 +1829,29 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		}
 	}
 
-	///<summary>The filters of listReqNeededs; one that is null is not asked for. Not made, since no index serves them: SchoolCourseNum, SchoolClassNum.</summary>
+	///<summary>The filters of listReqNeededs; one that is null is not asked for.</summary>
 	public sealed class ReqNeededFilter:ApiRowFilter<global::OpenPmsDentalBusiness.ReqNeeded> {
+		public long? SchoolCourseNum { get; set; }
+		public long? SchoolClassNum { get; set; }
+
 		public override void Fill(ApiRowQuery apiRowQuery) {
+			apiRowQuery.Add(nameof(SchoolCourseNum),SchoolCourseNum);
+			apiRowQuery.Add(nameof(SchoolClassNum),SchoolClassNum);
 		}
 	}
 
-	///<summary>The filters of listReqStudents; one that is null is not asked for. Not made, since no index serves them: PatNum, AptNum, InstructorNum.</summary>
+	///<summary>The filters of listReqStudents; one that is null is not asked for. Not made, since no index serves them: PatNum, InstructorNum.</summary>
 	public sealed class ReqStudentFilter:ApiRowFilter<global::OpenPmsDentalBusiness.ReqStudent> {
 		public long? ReqNeededNum { get; set; }
 		public long? SchoolCourseNum { get; set; }
 		public long? ProvNum { get; set; }
+		public long? AptNum { get; set; }
 
 		public override void Fill(ApiRowQuery apiRowQuery) {
 			apiRowQuery.Add(nameof(ReqNeededNum),ReqNeededNum);
 			apiRowQuery.Add(nameof(SchoolCourseNum),SchoolCourseNum);
 			apiRowQuery.Add(nameof(ProvNum),ProvNum);
+			apiRowQuery.Add(nameof(AptNum),AptNum);
 		}
 	}
 
@@ -1881,7 +1888,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		}
 	}
 
-	///<summary>The filters of listEvaluations; one that is null is not asked for. Not made, since no index serves them: DateStart, DateEnd.</summary>
+	///<summary>The filters of listEvaluations; one that is null is not asked for.</summary>
 	public sealed class EvaluationFilter:ApiRowFilter<global::OpenPmsDentalBusiness.Evaluation> {
 		public long? StudentNum { get; set; }
 		public long? InstructNum { get; set; }
@@ -1890,6 +1897,10 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		public IReadOnlyCollection<long>? InstructNums { get; set; }
 		///<summary>SchoolCourseNum is one of these values.</summary>
 		public IReadOnlyCollection<long>? SchoolCourseNums { get; set; }
+		///<summary>DateEval is this value or a later one.</summary>
+		public DateTime? DateStart { get; set; }
+		///<summary>DateEval is this value or an earlier one (a day counts whole).</summary>
+		public DateTime? DateEnd { get; set; }
 
 		public override void Fill(ApiRowQuery apiRowQuery) {
 			apiRowQuery.Add(nameof(StudentNum),StudentNum);
@@ -1897,6 +1908,8 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			apiRowQuery.Add(nameof(SchoolCourseNum),SchoolCourseNum);
 			apiRowQuery.Add(nameof(InstructNums),InstructNums,minimum:1,maxItems:1000);
 			apiRowQuery.Add(nameof(SchoolCourseNums),SchoolCourseNums,minimum:1,maxItems:1000);
+			apiRowQuery.Add(nameof(DateStart),DateStart,hasTime:false);
+			apiRowQuery.Add(nameof(DateEnd),DateEnd,hasTime:false);
 		}
 	}
 
@@ -2433,6 +2446,43 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		public override void Fill(ApiRowQuery apiRowQuery) {
 			apiRowQuery.Add(nameof(HcpcsCode),HcpcsCode);
 			apiRowQuery.Add(nameof(Search),Search,minLength:1,maxLength:255);
+		}
+	}
+
+	///<summary>The filters of listScreenGroups; one that is null is not asked for.</summary>
+	public sealed class ScreenGroupFilter:ApiRowFilter<global::OpenPmsDentalBusiness.ScreenGroup> {
+		public long? ProvNum { get; set; }
+		///<summary>SGDate is this value or a later one.</summary>
+		public DateTime? DateFrom { get; set; }
+		///<summary>SGDate is this value or an earlier one (a day counts whole).</summary>
+		public DateTime? DateTo { get; set; }
+
+		public override void Fill(ApiRowQuery apiRowQuery) {
+			apiRowQuery.Add(nameof(ProvNum),ProvNum);
+			apiRowQuery.Add(nameof(DateFrom),DateFrom,hasTime:false);
+			apiRowQuery.Add(nameof(DateTo),DateTo,hasTime:false);
+		}
+	}
+
+	///<summary>The filters of listScreens; one that is null is not asked for. Not made, since no index serves them: Urgency.</summary>
+	public sealed class ScreenFilter:ApiRowFilter<global::OpenPmsDentalBusiness.Screen> {
+		public long? ScreenGroupNum { get; set; }
+		public long? ScreenPatNum { get; set; }
+
+		public override void Fill(ApiRowQuery apiRowQuery) {
+			apiRowQuery.Add(nameof(ScreenGroupNum),ScreenGroupNum);
+			apiRowQuery.Add(nameof(ScreenPatNum),ScreenPatNum);
+		}
+	}
+
+	///<summary>The filters of listScreenPats; one that is null is not asked for.</summary>
+	public sealed class ScreenPatFilter:ApiRowFilter<global::OpenPmsDentalBusiness.ScreenPat> {
+		public long? PatNum { get; set; }
+		public long? ScreenGroupNum { get; set; }
+
+		public override void Fill(ApiRowQuery apiRowQuery) {
+			apiRowQuery.Add(nameof(PatNum),PatNum,minimum:1);
+			apiRowQuery.Add(nameof(ScreenGroupNum),ScreenGroupNum);
 		}
 	}
 }

@@ -54,8 +54,8 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),gradingScale);
 			}
-			if(RecordUseReads.IsAskedByDelete(Api.ApiArea.Clinical)) {//READS-SETUP: saveGradingScale and deleteGradingScale refuse
-				return false;
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SCHOOL
+				return Api.SetupLists.SchoolReads.IsGradingScaleInUse(gradingScale.GradingScaleNum);
 			}
 			string command="SELECT (SELECT COUNT(*) FROM evaluation WHERE GradingScaleNum = "+POut.Long(gradingScale.GradingScaleNum)+") "
 				+"+(SELECT COUNT(*) FROM evaluationcriterion WHERE GradingScaleNum = "+POut.Long(gradingScale.GradingScaleNum)+")";

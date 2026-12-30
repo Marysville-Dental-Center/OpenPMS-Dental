@@ -10,6 +10,7 @@
 # Added on purpose since (PII-MASK): FormMedLabPatSelect and FormEhrLabOrderImport ask how a message's birth date is shown to this user (MedLabPatientCheck.GetBirthdateShown, MessageTextShown.GetBirthdateShown), which is answered from the rights in memory, as FormMedLabHL7MsgText does.
 # Added on purpose since (READS-TP): with the Treatment Plan read through the OpenPMS API, ControlTreat reads the patient, the family and the coverage whole (TreatmentPlanModules.GetPatientAndCoverage) when a button works with them, and no longer with every patient; it goes with those windows.
 # Added on purpose since (READS-SETUP): FormOperatories, FormOperatoryEdit, FormReqStudentEdit and FormRepeatChargeEditMulti call a method with a name of its own where they asked with one shared by several windows. So do ControlFamily, FormInsPlans and FormInsPlansMerge (READS-INS).
+# Added on purpose since (READS-SCHOOL): FormEvaluationReport asks for its report through Evaluations.GetForReport, a new name for the query that stood in the window and was not counted; it runs behind the progress window now.
 AccountChargeRunL	2
 AiDental	1
 Allocator	2
@@ -271,7 +272,7 @@ FormEvaluationCriterionDefEdit	1
 FormEvaluationDefEdit	3
 FormEvaluationDefs	3
 FormEvaluationEdit	3
-FormEvaluationReport	1
+FormEvaluationReport	2
 FormEvaluations	3
 FormExamSheets	5
 FormFamilyBalancer	1

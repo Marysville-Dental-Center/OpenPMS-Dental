@@ -93,7 +93,7 @@ namespace OpenPmsApi.Tests {
 			apiRowTable.FieldKey.FieldInfo.SetValue(rowDb,key);
 			JsonObject stored=Fake.Get(apiRowTable,key)!;
 			Fake.ColumnsLeftOut=arrayColumns.ToHashSet();
-			ApiRowField apiRowFieldOther=apiRowTable.Fields.First(x => x.Column.Kind==ApiRowKind.Text && x.Column.Uses.HasFlag(ApiRowUse.Update) && !arrayColumns.Contains(x.Column.Name));
+			ApiRowField apiRowFieldOther=apiRowTable.Fields.First(x => x.Column.Kind==ApiRowKind.Text && (apiRowTable.Update==null || x.Column.Uses.HasFlag(ApiRowUse.Update)) && !arrayColumns.Contains(x.Column.Name));
 			string other=apiRowFieldOther.Column.Name;
 			//Read: the row says which columns it does not know, and a copy says the same; any other column that is missing makes the answer unusable.
 			JsonObject answer=LeaveOut(stored,arrayColumns);
@@ -103,6 +103,9 @@ namespace OpenPmsApi.Tests {
 			}
 			answer.Remove(other);
 			Assert.AreEqual("invalid_answer",Assert.Throws<ApiException>(() => ApiRowValues.FromJson(apiRowTable,answer,"getExample")).Code,name);
+			if(apiRowTable.Update==null) {
+				return;//only read (rows.txt, "!save")
+			}
 			//Another change, of the row as the database has it and of the row as the API answered it: that change alone is sent.
 			foreach(T row in new[] { rowDb,rowApi }) {
 				T rowNew=Copy(row);

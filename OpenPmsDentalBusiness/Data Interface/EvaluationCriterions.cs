@@ -13,6 +13,10 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<EvaluationCriterion>>(MethodBase.GetCurrentMethod(),evaluationNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SCHOOL
+				SchoolSaves.GetEvaluation(evaluationNum,out List<EvaluationCriterion> listEvaluationCriterions,out _);
+				return listEvaluationCriterions;
+			}
 			string command="SELECT * FROM evaluationcriterion WHERE EvaluationNum = "+POut.Long(evaluationNum);
 			return Crud.EvaluationCriterionCrud.SelectMany(command);
 		}

@@ -240,6 +240,9 @@ SchoolCourse
 ReqNeeded
 ReqNeeded.SchoolCourseDefNum a course definition of a later schema (25.3), which the program does not have
 ReqStudent
+ReqNeeded?SchoolCourseNum What a class has to do in a course; the table is small, and the program's own query has no index for it either
+ReqNeeded?SchoolClassNum With SchoolCourseNum: what a class has to do in it; the table is small, and the program's own query has no index for it either
+ReqStudent?AptNum What is attached to an appointment; the table is small, and the program's own query has no index for it either
 ReqStudent?SchoolCourseNum What the students of one course have to do; the table is small, and the program's own query has no index for it either
 GradingScale
 GradingScaleItem
@@ -248,6 +251,8 @@ EvaluationDef.SchoolCourseDefNum a course definition of a later schema (25.4), w
 EvaluationCriterionDef
 Evaluation
 Evaluation.GradeOverride a grade of a later schema (25.4) in place of the computed one, which the program does not have
+Evaluation?DateStart The evaluations of some days; the table is small, and the program's own query has no index for it either
+Evaluation?DateEnd The evaluations of some days; the table is small, and the program's own query has no index for it either
 EvaluationCriterion
 # MA-ROUTE-SECURITY: providers and clinics (docs/specs/api-security-practice.md, sections 4.7 and 4.8) are saved whole, never as plain rows; replication servers are plain rows.
 Provider
@@ -349,3 +354,13 @@ Cpt?Search The words of a code, looked for in the code and the description
 Hcpcs
 Hcpcs!save an import fills the table
 Hcpcs?Search The words of a code, looked for in the code and the description
+# READS-SCHOOL: school screenings, read by the screening windows; they are saved with what belongs to them (Api/Images/ScreenSaves.cs).
+ScreenGroup
+ScreenGroup!save a group is saved with its patients (saveScreenGroup)
+ScreenGroup?DateFrom The groups of some days; the table is small, and the program's own query has no index for it either
+ScreenGroup?DateTo The groups of some days; the table is small, and the program's own query has no index for it either
+Screen
+Screen!save a screening is saved with its sheet (saveScreen)
+Screen?ScreenGroupNum The screenings of a group; the table is small, and the program's own query has no index for it either
+ScreenPat
+ScreenPat!save the patients of a group are saved with it (saveScreenGroup)

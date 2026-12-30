@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
+using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
@@ -184,59 +185,21 @@ namespace OpenPmsDental {
 			}
 			DateTime dateStart=PIn.Date(textDateStart.Text);
 			DateTime dateEnd=PIn.Date(textDateEnd.Text);
-			string whereCourses="";
-			if(!checkAllCourses.Checked) {
-				for(int i=0;i<gridCourses.SelectedIndices.Length;i++) {
-					if(i==0) {
-						whereCourses+=" AND evaluation.SchoolCourseNum IN(";
-					}
-					whereCourses+=gridCourses.ListGridRows[gridCourses.SelectedIndices[i]].Tag;
-					if(i!=gridCourses.SelectedIndices.Length-1) {
-						whereCourses+=",";
-					}
-				}
-				whereCourses+=")";
-			}
-			string whereInstructors="";
-			if(!checkAllInstructors.Checked) {
-				for(int i=0;i<gridInstructors.SelectedIndices.Length;i++) {
-					if(i==0) {
-						whereInstructors+=" AND evaluation.InstructNum IN(";
-					}
-					whereInstructors+=gridInstructors.ListGridRows[gridInstructors.SelectedIndices[i]].Tag;
-					if(i!=gridInstructors.SelectedIndices.Length-1) {
-						whereInstructors+=",";
-					}
-				}
-				whereInstructors+=")";
-			}
-			//No checkbox for students
-			string whereStudents=" AND evaluation.StudentNum IN(";
-			for(int i=0;i<gridStudents.SelectedIndices.Length;i++) {
-				whereStudents+=gridStudents.ListGridRows[gridStudents.SelectedIndices[i]].Tag;
-				if(i!=gridStudents.SelectedIndices.Length-1) {
-					whereStudents+=",";
-				}
-			}
-			whereStudents+=")";
-			ReportSimpleGrid reportSimpleGrid=new ReportSimpleGrid();
+			List<long> listSchoolCourseNums=checkAllCourses.Checked ? null : GetSelectedNums(gridCourses);
+			List<long> listProvNumsInstructors=checkAllInstructors.Checked ? null : GetSelectedNums(gridInstructors);
+			List<long> listProvNumsStudents=GetSelectedNums(gridStudents);//No checkbox for students
 			//Evaluations------------------------------------------------------------------------------
-			reportSimpleGrid.Query="SELECT "+DbHelper.NameLF("students","ProvNum")+" StudentName,evaluation.DateEval,"
-				+SchoolCourses.GetSqlCourseID("courses")+","+DbHelper.NameLF("instructors","ProvNum")+" InstructorName,"
-			  +"evaluation.EvalTitle,gradeScales.ScaleType,evaluation.OverallGradeShowing,evaluation.OverallGradeNumber";
-			reportSimpleGrid.Query+=" FROM evaluation"
-			  +" INNER JOIN provider students ON evaluation.StudentNum=students.ProvNum"
-				+" INNER JOIN provider instructors ON evaluation.InstructNum=instructors.ProvNum"
-				+" INNER JOIN gradingscale gradeScales ON evaluation.GradingScaleNum=gradeScales.GradingScaleNum"
-				+" LEFT JOIN schoolcourse courses ON evaluation.SchoolCourseNum=courses.SchoolCourseNum"
-				+" WHERE evaluation.DateEval BETWEEN "+POut.Date(dateStart)+" AND "+POut.Date(dateEnd)
-				+whereCourses
-				+whereInstructors
-				+whereStudents
-				+" ORDER BY StudentName,evaluation.DateEval";
+			DataTable table=null;
+			ProgressWin progressWin=new ProgressWin();
+			progressWin.ActionMain=() => table=Evaluations.GetForReport(dateStart,dateEnd,listSchoolCourseNums,listProvNumsInstructors,listProvNumsStudents);
+			progressWin.ShowDialog();
+			if(progressWin.IsCancelled) {
+				return;
+			}
+			ReportSimpleGrid reportSimpleGrid=new ReportSimpleGrid();
+			reportSimpleGrid.Query="";
 			_formQuery=new FormQuery(reportSimpleGrid);
 			_formQuery.IsReport=true;
-			DataTable table=reportSimpleGrid.GetTempTable();
 			reportSimpleGrid.TableQ=new DataTable();
 			int colI=10;
 			for(int i=0;i<colI;i++) { //add columns
@@ -285,6 +248,10 @@ namespace OpenPmsDental {
 			reportSimpleGrid.SetColumn(this,7,"Grade Number",100);
 			_formQuery.ShowDialog();
 			_formQuery.Dispose();
+		}
+
+		private static List<long> GetSelectedNums(GridOD grid) {
+			return grid.SelectedIndices.Select(x => PIn.Long(grid.ListGridRows[x].Tag.ToString())).ToList();
 		}
 
 	}

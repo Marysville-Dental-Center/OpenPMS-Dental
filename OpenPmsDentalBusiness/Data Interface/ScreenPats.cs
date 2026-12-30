@@ -26,6 +26,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ScreenPat>>(MethodBase.GetCurrentMethod(),screenGroupNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Images)) {//READS-SCHOOL
+				return Api.ImagesArea.ScreenReads.GetPatients(screenGroupNum);
+			}
 			string command="SELECT * FROM screenpat WHERE ScreenGroupNum ="+POut.Long(screenGroupNum)+" ORDER BY ScreenPatNum";//without it a new patient takes the place of a deleted one
 			return Crud.ScreenPatCrud.SelectMany(command);
 		}

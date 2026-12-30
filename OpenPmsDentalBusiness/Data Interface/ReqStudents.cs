@@ -19,6 +19,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ReqStudent>>(MethodBase.GetCurrentMethod(),aptNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SCHOOL
+				return Api.SetupLists.SchoolReads.GetForAppointment(aptNum);
+			}
 			string command="SELECT * FROM reqstudent WHERE AptNum="+POut.Long(aptNum)+" ORDER BY ProvNum,Descript";
 			return Crud.ReqStudentCrud.SelectMany(command);
 		}
@@ -139,11 +142,9 @@ namespace OpenPmsDentalBusiness{
 			table.Columns.Add("LName");
 			table.Columns.Add("studentNum");//ProvNum
 			table.Columns.Add("totalreq");//not used yet.  It will be changed to be based upon reqneeded. Or not used at all.
-			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP: the students are in memory, their requirements of the course are one list
-				List<ReqStudent> listReqStudents=schoolCourseNum==0 ? new List<ReqStudent>() : ApiRows.List(new ReqStudentFilter { SchoolCourseNum=schoolCourseNum });
-				foreach(Provider provider in Providers.GetWhere(x => x.SchoolClassNum==schoolClassNum).OrderBy(x => x.LName,DatabaseText.Comparer).ThenBy(x => x.FName,DatabaseText.Comparer).ThenBy(x => x.ProvNum)) {
-					List<ReqStudent> listReqStudentsOfProvider=listReqStudents.FindAll(x => x.ProvNum==provider.ProvNum);
-					table.Rows.Add(listReqStudentsOfProvider.Count(x => x.DateCompleted.Year>1880).ToString(),provider.FName,provider.LName,provider.ProvNum.ToString(),listReqStudentsOfProvider.Count.ToString());
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SCHOOL (SC1)
+				foreach(Api.ClassRequirementCount classRequirementCount in Api.SetupLists.SchoolReads.GetClassCounts(schoolClassNum,schoolCourseNum)) {
+					table.Rows.Add(classRequirementCount.CountCompleted.ToString(),classRequirementCount.FName,classRequirementCount.LName,classRequirementCount.ProvNum.ToString(),classRequirementCount.Count.ToString());
 				}
 				return table;
 			}
@@ -178,6 +179,13 @@ namespace OpenPmsDentalBusiness{
 		public static DataTable GetForCourseClass(long schoolCourseNum,long schoolClassNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),schoolCourseNum,schoolClassNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SCHOOL
+				DataTable table=new DataTable();
+				table.Columns.Add("Descript");
+				table.Columns.Add("ReqNeededNum",typeof(long));
+				Api.SetupLists.SchoolReads.GetNeeded(schoolClassNum,schoolCourseNum).ForEach(x => table.Rows.Add(x.Descript,x.ReqNeededNum));
+				return table;
 			}
 			string command="SELECT Descript,ReqNeededNum "
 				+"FROM reqneeded ";

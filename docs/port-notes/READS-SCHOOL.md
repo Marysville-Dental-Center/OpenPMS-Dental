@@ -1,7 +1,7 @@
 # READS-SCHOOL: the dental school's windows, read through the API
 
 What these windows read today, what the service answers in its place, and what is missing in the specification. For the package of [reading through the OpenPMS API](../specs/api-reads.md) that moves them.
-Nothing is switched on by this note, and no code came with it.
+The code came afterwards (section 6). Nothing is switched on by it.
 
 **Compared:** the program at `5570c4169` with OpenPMS-Dental-API's specification at `52c4c815` (2026-12-29). By reading only: nothing was run or measured, and the service's code was not read.
 
@@ -58,3 +58,19 @@ Only `listStudentRequirements` says what changes it. These windows are opened, u
 | SC1 | `listClassRequirements` by section 1 | CLOSE (API) |
 | SC2 | `IsInUse` in `getGradingScaleWhole` | CLOSE (API) |
 | SC4 | `SchoolCourseNums`, `InstructNums` for `listEvaluations` | CLOSE (API) |
+
+## 6. What reads through the API now
+
+Built 2026-12-29 against the specification at `601763d8`, which has SC1, SC2 and SC4. **Switched off:** the chart area (`Clinical`) and the image area (`Images`) read from the database in this build, as the other areas do.
+
+- **Requirements:** those of an appointment, those a class needs in a course, and the students of a class with their numbers (SC1) in place of every requirement of the course.
+- **Evaluations** (`Api/SetupLists/SchoolReads.cs`): the list, one evaluation with its criterions, the students to choose for the report, and the report itself, each from one `listEvaluations`. The report runs behind the progress window now, also without the API. Student, instructor and course come from memory, the scale's name from
+  `listGradingScales`. As in the database's questions, an evaluation is left out when its student, its instructor or its scale is gone, and one of a deleted course says "(deleted course)".
+- **A part of a student's name is compared here,** after the answer has come: the operation takes no name.
+- **Edit Evaluation** asks for all scales once (SC3), also without the API. Before, it asked once for each criterion. The grades are asked for once for each scale it uses.
+- **Edit Grading Scale** asks whether an evaluation uses the scale (SC2).
+- **Screenings** (`Api/Images/ScreenReads.cs`): the groups of some days, one group, its screenings and its patients. The window of a group still asks for the patients' names and the sheets by itself; it moves with one answer of its own.
+
+Without a caller, so not moved: `ReqNeededs.Refresh`, `EvaluationCriterions.GetOne`.
+
+`SetupReadsTests` asks each question of the database and of a stand-in for the service, and compares the answers. The comparison with a real service has a line for each (`tests/ApiTrialTests/Reads/SetupReads.cs`); it was not run yet.

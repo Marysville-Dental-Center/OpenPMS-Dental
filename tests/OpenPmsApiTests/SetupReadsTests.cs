@@ -48,6 +48,18 @@ namespace OpenPmsApi.Tests {
 				"INSERT INTO evaluationcriteriondef (EvaluationDefNum,CriterionDescript,GradingScaleNum,ItemOrder,MaxPointsPoss) VALUES (901,'two',901,2,5),(901,'one',901,1,2.5),(0,'free',901,0,0)",
 				"INSERT INTO gradingscale (GradingScaleNum,Description,ScaleType) VALUES (901,'Sample scale',0),(902,'Percent sample',1)",
 				"INSERT INTO gradingscaleitem (GradingScaleNum,GradeShowing,GradeNumber,Description) VALUES (901,'B',3,'Good'),(901,'A',4,'Very good'),(902,'X',1,'')",
+				"INSERT INTO gradingscale (GradingScaleNum,Description,ScaleType) VALUES (903,'Unused scale',2)",
+				//one of a course that was deleted, one of a student who was, and one with a scale that was
+				"INSERT INTO evaluation (EvaluationNum,InstructNum,StudentNum,SchoolCourseNum,EvalTitle,DateEval,GradingScaleNum,OverallGradeShowing,OverallGradeNumber,Notes) VALUES (901,904,902,901,'Sample b','2031-03-02',901,'A',4,'n'),"
+					+"(902,904,903,902,'Sample c','2031-03-01',902,'85',85.5,''),(903,901,902,999,'Sample d','2031-03-02',901,'B',3,''),(904,904,999,901,'Sample e','2031-03-02',901,'B',3,''),"
+					+"(905,904,903,901,'Sample f','2031-03-02',901,'B',3,''),(906,904,902,901,'Sample g','2031-03-04',999,'B',3,'')",
+				"INSERT INTO evaluationcriterion (EvaluationNum,CriterionDescript,IsCategoryName,GradingScaleNum,GradeShowing,GradeNumber,Notes,ItemOrder,MaxPointsPoss) VALUES (901,'one',0,902,'90',90,'x',1,0),(901,'two',0,901,'A',4,'',2,5),"
+					+"(902,'three',0,902,'85',85.5,'',1,0)",
+				"INSERT INTO screengroup (ScreenGroupNum,Description,SGDate,ProvName,ProvNum,PlaceService,County,GradeSchool,SheetDefNum) VALUES (901,'Sample grade','2031-03-03','Ann',901,0,'Sample','',0),(902,'other grade','2031-03-02','',0,1,'','',0),"
+					+"(903,'later','2031-03-04','',0,0,'','',0)",
+				"INSERT INTO screenpat (ScreenPatNum,PatNum,ScreenGroupNum,SheetNum,PatScreenPerm) VALUES (902,901,901,0,1),(901,902,901,0,0),(903,901,902,0,1)",
+				"INSERT INTO screen (ScreenNum,Gender,GradeLevel,Age,Urgency,HasCaries,Birthdate,ScreenGroupNum,ScreenGroupOrder,Comments,ScreenPatNum) VALUES (901,1,3,8,1,1,'2022-02-03',901,2,'second',901),(902,0,2,7,0,2,'0001-01-01',901,1,'first',0),"
+					+"(903,0,2,7,0,0,'0001-01-01',902,1,'',0)",
 				"INSERT INTO hieclinic (ClinicNum,SupportedCarrierFlags,PathExportCCD,TimeOfDayExportCCD,IsEnabled) VALUES (0,1,'',0,1),(801,1,'C:/sample',36000000000,1),(802,1,'C:/other',0,0)",
 				"INSERT INTO reminderrule (ReminderCriterion,CriterionFK,CriterionValue,Message) VALUES (2,901,'','Sample message'),(3,0,'<30','Young')",
 				"INSERT INTO reqneeded (ReqNeededNum,Descript,SchoolCourseNum,SchoolClassNum) VALUES (901,'Two samples',901,901),(902,'one sample',901,901)",
@@ -264,6 +276,18 @@ namespace OpenPmsApi.Tests {
 				+Fees.GetCountByFeeSchedNum(901)),
 			("clock events of a period",() => Show(ClockEvents.GetAllForPeriod(new DateTime(2031,3,2),new DateTime(2031,3,9)).OrderBy(x => x.ClockEventNum))),
 			("requirements of a student",() => Show(ReqStudents.RefreshOneStudent(902),"appointment","course","done","patient","ReqStudentNum","requirement")),
+			("requirements of an appointment",() => Show(ReqStudents.GetForAppt(901))+"/"+Show(ReqStudents.GetForAppt(999))+"/"+Show(ReqStudents.GetForCourseClass(901,901),"Descript","ReqNeededNum")+"/"
+				+Show(ReqStudents.GetForCourseClass(902,901),"Descript","ReqNeededNum")+Show(ReqStudents.GetForCourseClass(0,901),"Descript","ReqNeededNum")),
+			("evaluations of the students",() => string.Join("\n/",new[] { ("2031-03-01","2031-03-04","","",0L,0L,0L),("2031-03-02","2031-03-02","","",0L,0L,0L),("2031-01-01","2031-12-31","ZET","",0L,0L,0L),("2031-01-01","2031-12-31","emile","a",0L,0L,0L),
+				("2031-01-01","2031-12-31","","",902L,0L,0L),("2031-01-01","2031-12-31","","",0L,901L,0L),("2031-01-01","2031-12-31","","",0L,999L,0L),("2031-01-01","2031-12-31","","",0L,0L,901L),("2030-01-01","2030-12-31","","",0L,0L,0L) }
+				.Select(x => Show(Evaluations.GetFilteredList(DateTime.Parse(x.Item1,CultureInfo.InvariantCulture),DateTime.Parse(x.Item2,CultureInfo.InvariantCulture),x.Item3,x.Item4,x.Item5,x.Item6,x.Item7),
+					"EvaluationNum","EvalTitle","DateEval","StudentNum","InstructNum","LName","FName","CourseID","Description","OverallGradeShowing")))),
+			("one evaluation",() => Show(new[] { Evaluations.GetOne(901),Evaluations.GetOne(999) })+Show(EvaluationCriterions.Refresh(901).OrderBy(x => x.EvaluationCriterionNum))),
+			("students with evaluations",() => string.Join("/",new[] { (new List<long>(),new List<long>()),(new List<long> { 901 },new List<long> { 904 }),(new List<long> { 999 },new List<long>()),(new List<long>(),new List<long> { 901 }) }
+				.Select(x => Show(Evaluations.GetFilteredList(x.Item1,x.Item2),"StudentNum","LName","FName")))),
+			("scales in use",() => string.Join(",",new[] { 901,902,903 }.Select(x => GradingScales.IsInUseByEvaluation(new GradingScale { GradingScaleNum=x })))),
+			("screenings",() => Show(ScreenGroups.Refresh(new DateTime(2031,3,2),new DateTime(2031,3,3)))+"/"+Show(new[] { ScreenGroups.GetScreenGroup(901),ScreenGroups.GetScreenGroup(999) })+"/"+Show(Screens.GetScreensForGroup(901))+"/"
+				+Show(new[] { Screens.GetOne(903),Screens.GetOne(999) })+"/"+Show(ScreenPats.GetForScreenGroup(901))),
 			("students of a course",() => string.Join("/",new[] { 901L,902L }.Select(x => Show(ReqStudents.RefreshManyStudents(901,x),"donereq","totalreq","LName","FName","studentNum")))),
 			("repeating charges to change",() => string.Join("/",new[] { (0L,"2031-01-01"),(901L,"0001-01-01"),(901L,"2031-01-05") }.Select(x => Show(RepeatCharges.GetRepeatChargesMulti(x.Item1,"S0001",12.35,
 				DateTime.Parse(x.Item2,CultureInfo.InvariantCulture)).OrderBy(y => y.RepeatChargeNum))))),
@@ -335,6 +359,10 @@ namespace OpenPmsApi.Tests {
 			Store(OpenPmsDentalBusiness.Crud.ReminderRuleCrud.SelectMany("SELECT * FROM reminderrule"));
 			Store(OpenPmsDentalBusiness.Crud.ReqNeededCrud.SelectMany("SELECT * FROM reqneeded"));
 			Store(OpenPmsDentalBusiness.Crud.ReqStudentCrud.SelectMany("SELECT * FROM reqstudent"));
+			Store(OpenPmsDentalBusiness.Crud.EvaluationCrud.SelectMany("SELECT * FROM evaluation"));
+			Store(OpenPmsDentalBusiness.Crud.ScreenGroupCrud.SelectMany("SELECT * FROM screengroup"));
+			Store(OpenPmsDentalBusiness.Crud.ScreenCrud.SelectMany("SELECT * FROM screen"));
+			Store(OpenPmsDentalBusiness.Crud.ScreenPatCrud.SelectMany("SELECT * FROM screenpat"));
 			Store(OpenPmsDentalBusiness.Crud.ContactCrud.SelectMany("SELECT * FROM contact"));
 			Store(OpenPmsDentalBusiness.Crud.CountyCrud.SelectMany("SELECT * FROM county"));
 			Store(OpenPmsDentalBusiness.Crud.PharmClinicCrud.SelectMany("SELECT * FROM pharmclinic"));
@@ -372,6 +400,7 @@ namespace OpenPmsApi.Tests {
 			Store(OpenPmsDentalBusiness.Crud.MedicationPatCrud.SelectMany("SELECT * FROM medicationpat"));
 			ServeInsurance(areaKit);
 			ServeStudentAndClock(areaKit);
+			ServeSchool(areaKit);
 			ServeDrugsAndCareCredit(areaKit);
 			//the discount plans with how many patients each has, the deleted and the deceased left out
 			ApiRowTable apiRowTablePlans=ApiRowTables.Get<DiscountPlan>();
@@ -502,6 +531,34 @@ namespace OpenPmsApi.Tests {
 			//by the days asked for: the stand-in for rows knows only equality of a whole moment
 			ServeKept(areaKit,ApiRowTables.Get<ClockEvent>().List!,call => new JsonObject { ["Items"]=new JsonArray(OpenPmsDentalBusiness.Crud.ClockEventCrud.SelectMany("SELECT * FROM clockevent WHERE DATE(TimeDisplayed1) BETWEEN '"
 				+call.Query["DateStart"]+"' AND '"+call.Query["DateEnd"]+"'").Select(x => (JsonNode?)ClinicalKit.ToJson(x)).ToArray()),["Next"]=null,["ServerDateTime"]="2026-12-01T00:00:00Z" });
+		}
+
+		///<summary>READS-SCHOOL. By days and by several numbers: statements of their own over the same rows.</summary>
+		private static void ServeSchool(AreaKit areaKit) {
+			ServeKept(areaKit,ApiOperations.ListClassRequirements,call => new JsonObject { ["Items"]=new JsonArray(DataCore.GetTable("SELECT p.ProvNum,p.LName,p.FName,COUNT(r.ReqStudentNum) Count,"
+				+"COALESCE(SUM(r.DateCompleted>'1880-01-01'),0) CountCompleted FROM provider p LEFT JOIN reqstudent r ON r.ProvNum=p.ProvNum AND r.SchoolCourseNum="+call.Query["SchoolCourseNum"]
+				+" WHERE p.SchoolClassNum="+call.Query["SchoolClassNum"]+" GROUP BY p.ProvNum ORDER BY p.LName,p.FName,p.ProvNum").Rows.Cast<DataRow>().Select(x => (JsonNode?)new JsonObject {
+					["ProvNum"]=PIn.Long(x["ProvNum"].ToString()),["LName"]=x["LName"].ToString(),["FName"]=x["FName"].ToString(),["Count"]=PIn.Int(x["Count"].ToString()),["CountCompleted"]=PIn.Int(x["CountCompleted"].ToString()) }).ToArray()),
+				["SchoolClassNum"]=PIn.Long(call.Query["SchoolClassNum"]),["SchoolCourseNum"]=PIn.Long(call.Query["SchoolCourseNum"]),["Covers"]=new JsonObject { ["PatNums"]=new JsonArray() },["ServerDateTime"]="2026-12-01T00:00:00Z" });
+			void ServeDays<T>(string dateColumn,string start,string end,Func<string,List<T>> funcSelect) where T:TableBase {
+				ApiRowTable apiRowTable=ApiRowTables.Get<T>();
+				ServeKept(areaKit,apiRowTable.List!,call => new JsonObject { ["Items"]=new JsonArray(funcSelect("SELECT * FROM "+apiRowTable.TableName+" WHERE "+string.Join(" AND ",call.Query.Where(x => x.Key!="Limit").Select(x =>
+					x.Key==start ? dateColumn+">='"+x.Value+"'" : x.Key==end ? dateColumn+"<='"+x.Value+"'" : x.Key.EndsWith("Nums",StringComparison.Ordinal) ? x.Key.Substring(0,x.Key.Length-1)+" IN ("+x.Value+")" : x.Key+"="+x.Value)
+					.DefaultIfEmpty("1"))+" ORDER BY 1").Select(x => (JsonNode?)ClinicalKit.ToJson(x)).ToArray()),["Next"]=null,["ServerDateTime"]="2026-12-01T00:00:00Z" });
+			}
+			ServeDays("DateEval","DateStart","DateEnd",x => OpenPmsDentalBusiness.Crud.EvaluationCrud.SelectMany(x));
+			ServeDays("SGDate","DateFrom","DateTo",x => OpenPmsDentalBusiness.Crud.ScreenGroupCrud.SelectMany(x));
+			foreach(Evaluation evaluation in OpenPmsDentalBusiness.Crud.EvaluationCrud.SelectMany("SELECT * FROM evaluation")) {
+				JsonObject jsonObject=ClinicalKit.ToJson(evaluation);
+				jsonObject["Criterions"]=new JsonArray(OpenPmsDentalBusiness.Crud.EvaluationCriterionCrud.SelectMany("SELECT * FROM evaluationcriterion WHERE EvaluationNum="+evaluation.EvaluationNum).Select(x => (JsonNode?)ClinicalKit.ToJson(x)).ToArray());
+				areaKit.Api.Documents["/evaluations/"+evaluation.EvaluationNum+"/Whole"]=jsonObject;
+			}
+			foreach(GradingScale gradingScale in OpenPmsDentalBusiness.Crud.GradingScaleCrud.SelectMany("SELECT * FROM gradingscale")) {
+				JsonObject jsonObject=ClinicalKit.ToJson(gradingScale);
+				jsonObject["Items"]=new JsonArray();
+				jsonObject["IsInUse"]=DataCore.GetScalar("SELECT (SELECT COUNT(*) FROM evaluation WHERE GradingScaleNum="+gradingScale.GradingScaleNum+")+(SELECT COUNT(*) FROM evaluationcriterion WHERE GradingScaleNum="+gradingScale.GradingScaleNum+")")!="0";
+				areaKit.Api.Documents["/gradingscales/"+gradingScale.GradingScaleNum+"/Whole"]=jsonObject;
+			}
 		}
 
 		private static void ServeDrugsAndCareCredit(AreaKit areaKit) {
@@ -668,6 +725,23 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,Medications.GetPatNamesUsing(0).listNames.Count+Medications.GetPatNamesUsing(0).listNamesAllergy.Count+RefAttaches.GetPatsToAndFrom(0).listTo.Count+Carriers.DependentPlans(new Carrier()).Count
 				+Recalls.GetCountForType(0)+DiscountPlans.GetPatCountForPlan(0)+InsPlans.GetFeeSchedUses(0).countPlans);
 			Assert.AreEqual("",string.Join(",",areaKit.TakeRequests()));
+		}
+
+		///<summary>READS-SCHOOL: the Evaluation Report as the database's own question makes it, which stands in the window; and what is asked of the service.</summary>
+		[TestMethod]
+		public void TheEvaluationReport_IsMadeOfOneList_AndTheNamesInMemory() {
+			string Report(List<long>? schoolCourseNums,List<long>? instructNums,params long[] studentNums) => string.Join("\n",Evaluations.GetForReport(new DateTime(2031,3,1),new DateTime(2031,3,4),schoolCourseNums,instructNums,
+				studentNums.ToList()).Rows.Cast<DataRow>().Select(x => string.Join("|",x.ItemArray)));
+			string expectedAll=Report(null,null,902,903);
+			string expectedSome=Report(new List<long> { 901 },new List<long> { 904 },902);
+			Assert.AreEqual((4,1),(expectedAll.Split('\n').Length,expectedSome.Split('\n').Length),"There is something to find.");
+			AreaKit areaKit=MakeKit();
+			SwitchListsOn();
+			ApiRouting.FuncIsReadRoutedOverride=x => true;
+			areaKit.TakeRequests();
+			Assert.AreEqual(expectedAll,Report(null,null,902,903));
+			Assert.AreEqual("GET /evaluations?DateStart=2031-03-01&DateEnd=2031-03-04&Limit=1000, GET /gradingscales?Limit=1000",string.Join(", ",areaKit.TakeRequests()));
+			Assert.AreEqual(expectedSome,Report(new List<long> { 901 },new List<long> { 904 },902));
 		}
 
 		///<summary>One window, one call.</summary>
