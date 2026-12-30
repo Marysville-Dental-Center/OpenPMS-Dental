@@ -500,14 +500,15 @@ namespace OpenPmsApi.Tests {
 			if(ReferenceLists!=null && path=="/referencedata" && method=="GET") {
 				return ReferenceLists.Answer(recordedRequest);
 			}
+			string bodyGone="";
 			//PLAIN-READS: a table of which the test gave no rows and no answer of its own is answered from the scratch database that the program is connected to (FakeDatabaseRows).
 			if(method=="GET" && Rows?.HasRowsAt(path)!=true && Claims?.HasAnswerAt(method,path)!=true) {
 				System.Text.Json.Nodes.JsonObject? jsonObjectOfDatabase=FakeDatabaseRows.AnswerFromProgramDatabase(path,recordedRequest.PathAndQuery.Split('?').Skip(1).SelectMany(x => x.Split('&'))
 					.Select(x => x.Split('=')).Where(x => x.Length==2).ToDictionary(x => Uri.UnescapeDataString(x[0]),x => Uri.UnescapeDataString(x[1]),StringComparer.Ordinal));
-				if(jsonObjectOfDatabase!=null) {
-					bool isGone=jsonObjectOfDatabase["code"]!=null;
-					return (isGone ? 404 : 200,jsonObjectOfDatabase.ToJsonString(),"",isGone ? "application/problem+json" : "application/json",false,false);
+				if(jsonObjectOfDatabase!=null && jsonObjectOfDatabase["code"]==null) {
+					return (200,jsonObjectOfDatabase.ToJsonString(),"","application/json",false,false);
 				}
+				bodyGone=jsonObjectOfDatabase?.ToJsonString()??"";//the test's own stand-in for the area may have it all the same: the rest of this method is asked first
 			}
 			//API-ROWS: the plain resources, when a test gave the server some (FakeRowsApi).
 			if(Rows!=null && Rows.IsPath(path)) {
@@ -604,7 +605,7 @@ namespace OpenPmsApi.Tests {
 			if(Comm!=null && path.StartsWith("/comm/",StringComparison.Ordinal)) {
 				return Comm.Answer(recordedRequest,method,path,sessionNum);
 			}
-			return Problem(404,"not_found","No such path.");
+			return bodyGone!="" ? (404,bodyGone,"","application/problem+json",false,false) : Problem(404,"not_found","No such path.");
 		}
 
 		private SystemCapabilities MakeCapabilitiesServed() {
