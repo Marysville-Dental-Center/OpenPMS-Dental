@@ -434,7 +434,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			Clearinghouse clearinghouseHq=ClearinghouseL.GetClearinghouseHq(claimSendQueueItemsArray[0].ClearinghouseNum);
-			_clearinghouse=Clearinghouses.OverrideFields(clearinghouseHq,_claim.ClinicNum);
+			_clearinghouse=IsReadThroughApi ? Reads_GetClearinghouse(clearinghouseHq) : Clearinghouses.OverrideFields(clearinghouseHq,_claim.ClinicNum);
 			if(_clearinghouse!=null && _clearinghouse.IsAttachmentSendAllowed && _clearinghouse.CommBridge==EclaimsCommBridge.ClaimConnect) {
 				//Disabling and hiding UI elements that don't make sense when using the ClaimConnect attachment service.
 				tabNEA.Enabled=false;

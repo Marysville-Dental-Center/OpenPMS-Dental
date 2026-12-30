@@ -295,6 +295,22 @@ The window's own code fills it either way (`LoadClaim`, `FillForm`, `FillGrids`)
 
 - **One person at a time** (`FormClaimEdit.LockReads.cs`): the claim is taken when the window has filled itself (`takeClaimEditLock`), kept as often as the answer says and given back when the window closes, also when it closes before the answer. A window that only shows the claim (no right to a sent one, another or a hidden clinic) doesn't take it, as from the database, and one that is refused it (403) shows the claim only, without a message. Nobody waits for it; without an answer the claim is edited without a hold, as before without the table. Whoever waits hears by the event that the claim is free, and asks from time to time as well; it is never taken without the person. The holds of both ways are the same rows, so computers with and without this see each other.
 
+**How long it takes to open,** without the network: measured with `ClaimEditReadTests.Measure_Opening` (`OPMS_CLAIMEDIT_MEASURE` names the file for the times, `OPMS_CLAIMEDIT_ROUNDS` how often), which opens the window over the stand-in and stops the time of each stage. Milliseconds, debug build, 31 openings, before and after one directly after the other, with three other test programs on the same computer; the stages are those of the fastest openings:
+
+| Through the API | Constructor | Shown | Filled | Drawn | All, fastest | All, median |
+|---|---|---|---|---|---|---|
+| Claim, before | 50 | 119 | 92 | 34 | 294 | 377 |
+| Claim, after | 53 | 115 | 68 | 31 | 266 | 320 |
+| Preauthorization, before | 49 | 125 | 94 | 30 | 297 | 417 |
+| Preauthorization, after | 49 | 108 | 63 | 26 | 246 | 314 |
+
+From the database it is as it was (about 190 to 250). What was changed:
+
+- **Everything was disabled when the window opened and enabled when the claim was there, one control after the other on the screen,** and each drew itself anew both times. They are disabled before they have handles, and enabled and filled while the window isn't drawn (`DrawPause`), which draws it once.
+- **`listClearinghouses` is not asked for any more:** what the clinic's own row says about attachments comes with the claim (`Sending`). The window waited for it at each opening; it is not in the times above.
+
+What was tried and left out: moving the controls of every window into `PanelClient` before they have handles (`FormODBase`) saves 12 to 15 ms of a claim through the API, 5%, and nothing from the database. A tab control makes its handle while `InitializeComponent` runs (`TabControl.LayoutTabs`, to measure the tabs' texts), and with it each control that is added to it afterwards; without that the constructor takes about 40 ms less, but the controls on its pages load when the window opens and not before: a grid there would begin to take the window's keys while the mouse is over it, and a date that a window's constructor gives a date picker there would be lost.
+
 **Before it is switched on:**
 
 1. `AttachedImages` and `AttachedModels` must be in the answer's claim. They are numbers of the paper form of 2006 that `saveClaimEdit` takes. An answer without them is refused as a broken one, so the window does not open; so a missing number is never shown, or saved, as 0 (`ClaimEditReadTests.AFieldIsMissing_...`).

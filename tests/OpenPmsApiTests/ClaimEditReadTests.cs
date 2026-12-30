@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Diagnostics;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
@@ -105,15 +106,40 @@ namespace OpenPmsApi.Tests {
 			public void Remove(long claimNum) => _dictFacts.Remove(claimNum);
 
 			///<summary>Does not wait for the claim.</summary>
-			public void Open(long claimNum) {
+			public void Open(long claimNum,int zoom=0) {
 				Claim claim=IsApi ? new Claim { ClaimNum=claimNum,PatNum=_patient.PatNum } : Claims.GetClaim(claimNum);
 				Window=new FormClaimEdit(claim,_patient,_family);
+				Window.GetLayoutManager().ZoomTest=zoom;
 				ShowAway(Window);
 			}
 
 			public void Show(long claimNum) {
 				Open(claimNum);
 				WaitShown();
+			}
+
+			///<summary>Milliseconds: the constructor, until Show returns (from the database it is filled then), until the claim has come and fills it, and a drawing of it.</summary>
+			public double[] Measure(long claimNum) {
+				Claim claim=IsApi ? new Claim { ClaimNum=claimNum,PatNum=_patient.PatNum } : Claims.GetClaim(claimNum);
+				List<double> listTimes=new List<double>();
+				Stopwatch stopwatch=Stopwatch.StartNew();
+				void Note() {
+					listTimes.Add(stopwatch.Elapsed.TotalMilliseconds);
+					stopwatch.Restart();
+				}
+				Window=new FormClaimEdit(claim,_patient,_family);
+				Note();
+				ShowAway(Window);
+				Note();
+				while(IsApi && !WindowRig.Get<bool>(Window,"_isFilled")) {
+					Assert.IsTrue(stopwatch.ElapsedMilliseconds<30000,"The window was not filled.");
+					Application.DoEvents();
+				}
+				Application.DoEvents();
+				Note();
+				Draw().Dispose();
+				Note();
+				return listTimes.ToArray();
 			}
 
 			public void WaitShown() {
@@ -169,6 +195,36 @@ namespace OpenPmsApi.Tests {
 					StringAssert.Contains(arrayTexts[1][0],text);
 				}
 				arrayBitmaps.SelectMany(x => x).ToList().ForEach(x => x.Dispose());
+			});
+		}
+
+		///<summary>How long the window takes to open, in stages: once cold, then the median and the fastest of five openings, or of as many as OPMS_CLAIMEDIT_ROUNDS says. OPMS_CLAIMEDIT_MEASURE: the file for the times; without it
+		///nothing is measured. Far off the screen Windows draws nothing by itself, so the drawing is asked for.</summary>
+		[TestMethod]
+		[Timeout(600000)]
+		public void Measure_Opening() {
+			string file=Environment.GetEnvironmentVariable("OPMS_CLAIMEDIT_MEASURE")??"";
+			if(file=="") {
+				return;
+			}
+			int countRounds=int.TryParse(Environment.GetEnvironmentVariable("OPMS_CLAIMEDIT_ROUNDS"),NumberStyles.None,CultureInfo.InvariantCulture,out int countAsked) ? countAsked : 5;
+			string[] arrayStages=new[] { "constructor","shown","filled","drawn" };
+			WindowRig.Run(() => {
+				foreach(bool isApi in new[] { true,false }) {
+					foreach((string name,long claimNum) in new[] { ("claim",_claimEditDb.ClaimNumSent),("preauthorization",_claimEditDb.ClaimNumPreAuth) }) {
+						List<double[]> listTimes=new List<double[]>();
+						for(int i=0;i<=countRounds;i++) {
+							using ClaimRig claimRig=new ClaimRig(isApi);
+							listTimes.Add(claimRig.Measure(claimNum));
+							claimRig.CloseWindow();
+						}
+						string ToLine(Func<int,double> func) => string.Join(", ",arrayStages.Select((x,index) => x+" "+func(index).ToString("0",CultureInfo.InvariantCulture)))
+							+", all "+Enumerable.Range(0,arrayStages.Length).Sum(func).ToString("0",CultureInfo.InvariantCulture);
+						double GetOf(int index,int place) => listTimes.Skip(1).Select(x => x[index]).OrderBy(x => x).ElementAt(place);
+						File.AppendAllLines(file,new[] { (isApi ? "API" : "database")+", "+name+", ms","  first: "+ToLine(x => listTimes[0][x]),"  median of "+countRounds+": "+ToLine(x => GetOf(x,countRounds/2)),
+							"  fastest of "+countRounds+": "+ToLine(x => GetOf(x,0)) });
+					}
+				}
 			});
 		}
 
@@ -291,6 +347,60 @@ namespace OpenPmsApi.Tests {
 					.Select(x => x.ClaimPaymentNum).OrderBy(x => x).ToList(),claimEditData.ListClaimPaymentNumsWithEob.OrderBy(x => x).ToList());
 			}
 			Assert.IsTrue(count>700,"Compared: "+count);
+		}
+
+		///<summary>What the clinic's own row of the clearinghouse says about attachments comes with the claim: the list of clearinghouses is not asked for, which the window waited for at each opening.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void TheClinicsClearinghouse_ComesWithTheClaim() {
+			ScratchDb.Connect(_dbName);
+			Prefs.UpdateBoolNoCache(PrefName.EasyNoClinics,false);
+			Cache.Refresh(InvalidType.Prefs);
+			try {
+				WindowRig.Run(() => {
+					foreach(bool isAllowed in new[] { false,true }) {
+						using ClaimRig claimRig=new ClaimRig(isApi:true);
+						ClaimEditFacts claimEditFacts=claimRig.FactsOf(_claimEditDb.ClaimNumSent);
+						claimEditFacts.Claim.ClinicNum=1;
+						claimEditFacts.IsAttachmentSendAllowed=isAllowed;
+						claimRig.TakeCalls();
+						claimRig.Show(_claimEditDb.ClaimNumSent);
+						Clearinghouse clearinghouse=WindowRig.Get<Clearinghouse>(claimRig.Window,"_clearinghouse");
+						Assert.AreEqual((claimEditFacts.HqClearinghouseNum,isAllowed),((long?)clearinghouse.ClearinghouseNum,clearinghouse.IsAttachmentSendAllowed));
+						Assert.IsFalse(claimRig.TakeCalls().Any(x => x.Contains("learinghouse",StringComparison.Ordinal)));
+						Assert.AreNotSame(Clearinghouses.GetClearinghouse(clearinghouse.ClearinghouseNum),clearinghouse,"Not the list's own row.");
+					}
+				});
+			}
+			finally {
+				ScratchDb.Connect(_dbName);
+				Prefs.UpdateBoolNoCache(PrefName.EasyNoClinics,true);
+				Cache.Refresh(InvalidType.Prefs);
+			}
+		}
+
+		///<summary>Until the claim is there everything is grey, from before the window opens. Then each control is where it is and as it is when the window is filled from the database.</summary>
+		[TestMethod]
+		[Timeout(240000)]
+		public void Everything_IsGreyUntilTheClaimIsThere_AndThenAsFromTheDatabase() {
+			WindowRig.Run(() => {
+				static IEnumerable<Control> Of(Control control) => control.Controls.Cast<Control>().Where(x => !(x is ScreenNoticePanel));
+				static List<string> List(Control control,string path) => Of(control).SelectMany(x => List(x,path+"/"+x.Name)
+					.Prepend(path+"/"+x.Name+" "+x.Bounds+" "+x.Font.Size.ToString(CultureInfo.InvariantCulture)+" "+x.Font.Style+" "+x.Visible+" "+x.Enabled+" "+x.Anchor+" "+x.Dock)).ToList();
+				foreach(int zoom in new[] { 100,125 }) {
+					List<string>[] arrayLines=new List<string>[2];
+					foreach(bool isApi in new[] { false,true }) {
+						using ClaimRig claimRig=new ClaimRig(isApi);
+						claimRig.Open(_claimEditDb.ClaimNumSent,zoom);
+						Assert.AreEqual(!isApi,Of(claimRig.Window.PanelClient).Any(x => x.Enabled));
+						claimRig.WaitShown();
+						arrayLines[isApi ? 1 : 0]=List(claimRig.Window,"");
+						arrayLines[isApi ? 1 : 0].Sort(StringComparer.Ordinal);
+					}
+					Assert.IsTrue(arrayLines[0].Count>200,"Controls: "+arrayLines[0].Count);
+					CollectionAssert.AreEqual(arrayLines[0],arrayLines[1],"Zoom "+zoom+": "+string.Join(" | ",arrayLines[0].Except(arrayLines[1]).Take(3))+" => "+string.Join(" | ",arrayLines[1].Except(arrayLines[0]).Take(3)));
+				}
+			});
 		}
 
 		///<summary>The point of the whole piece: one call, and the window asks the database nothing.</summary>

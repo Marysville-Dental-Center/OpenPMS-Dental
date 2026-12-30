@@ -40,6 +40,7 @@ namespace OpenPmsApi.Tests {
 		public bool HasPreAuthEob;
 		public bool IsPlanGone;
 		public long? HqClearinghouseNum;
+		public bool IsAttachmentSendAllowed;
 		public ClearinghouseDelivery? Delivery;
 		///<summary>"": the answer does not have it yet.</summary>
 		public string DeliveryState="";
@@ -82,7 +83,8 @@ namespace OpenPmsApi.Tests {
 				["Trackings"]=ToArray(Trackings),["ValueCodes"]=ToArray(ValueCodes),["ConditionCodes"]=ConditionCodes==null ? null : ToJson(ConditionCodes),
 				["MissingTeeth"]=new JsonArray(MissingTeeth.Select(x => (JsonNode)x!).ToArray()),
 				["ExtractedTeeth"]=ToFacts(Procedures.Where(x => x.ProcStatus==B.ProcStat.EO).Select(x => new ClaimEditDataExtractedTeethItem { ToothNum=x.ToothNum,ProcDate=DateOnly.FromDateTime(x.ProcDate) })),
-				["Sending"]=ScreenPractice.ToNode(new ClaimEditSending { NoSendElect="CanSend",CanSendElect=true,Ordinal=1,HqClearinghouseNum=HqClearinghouseNum }),
+				["Sending"]=ScreenPractice.ToNode(new ClaimEditSending { NoSendElect="CanSend",CanSendElect=true,Ordinal=1,HqClearinghouseNum=HqClearinghouseNum,ClearinghouseNum=HqClearinghouseNum,
+					IsAttachmentSendAllowed=IsAttachmentSendAllowed }),
 				["Delivery"]=Delivery==null ? null : ScreenPractice.ToNode(Delivery),["EraEtransNums"]=new JsonArray(),
 				["Totals"]=new JsonObject(),
 			};
@@ -272,6 +274,7 @@ namespace OpenPmsApi.Tests {
 			B.Claim claim=claimEditFacts.Claim;
 			long clearinghouseNum=B.Clearinghouses.AutomateClearinghouseHqSelection(Crud.CarrierCrud.SelectOne(Crud.InsPlanCrud.SelectOne(claim.PlanNum).CarrierNum).ElectID,claim.MedType);
 			claimEditFacts.HqClearinghouseNum=clearinghouseNum==0 ? (long?)null : clearinghouseNum;
+			claimEditFacts.IsAttachmentSendAllowed=clearinghouseNum!=0 && Crud.ClearinghouseCrud.SelectOne(clearinghouseNum).IsAttachmentSendAllowed;
 			List<B.ClaimProc> listClaimProcs=Crud.ClaimProcCrud.SelectMany("SELECT * FROM claimproc WHERE PatNum="+claim.PatNum);
 			claimEditFacts.ClaimProcs=listClaimProcs.Where(x => x.ClaimNum==claimNum).OrderBy(x => x.ProcNum==0).ThenBy(x => x.LineNumber).ToList();
 			List<long> listProcNums=claimEditFacts.ClaimProcs.Select(x => x.ProcNum).Where(x => x!=0).ToList();

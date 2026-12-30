@@ -49,15 +49,27 @@ namespace OpenPmsDental {
 			return ClaimReads.IsOn() ? new Claim { ClaimNum=claimNum,PatNum=patNum } : Claims.GetClaim(claimNum);
 		}
 
+		///<summary>Before the controls have handles: later each one, and each one in it, tells Windows by itself that it is disabled, and draws itself again.</summary>
+		protected override void SetVisibleCore(bool value) {
+			if(value && !IsHandleCreated && _patient!=null && ClaimReads.IsOn()) {
+				Reads_Disable(this);
+			}
+			base.SetVisibleCore(value);
+		}
+
+		///<summary>Those that are enabled, until the claim is there.</summary>
+		private void Reads_Disable(Control controlParent) {
+			List<Control> listControls=controlParent.Controls.Cast<Control>().Where(x => x.Enabled).ToList();
+			listControls.ForEach(x => x.Enabled=false);
+			_listControlsWaiting.AddRange(listControls);
+		}
+
 		///<summary>False: not read this way. Else the rest of Load and what comes after it is done when the claim is there.</summary>
 		private bool Reads_Open() {
 			if(!ClaimReads.IsOn()) {
 				return false;
 			}
-			foreach(Control control in PanelClient.Controls.Cast<Control>().Where(x => x.Enabled)) {
-				_listControlsWaiting.Add(control);
-			}
-			_listControlsWaiting.ForEach(x => x.Enabled=false);
+			Reads_Disable(PanelClient);//what is not disabled yet
 			_screenNoticePanelReads=new ScreenNoticePanel(LayoutManager,_ => PanelClient.ClientRectangle) { Bounds=PanelClient.ClientRectangle,Anchor=AnchorStyles.Top|AnchorStyles.Bottom|AnchorStyles.Left|AnchorStyles.Right };
 			LayoutManager.Add(_screenNoticePanelReads,PanelClient);
 			_screenLoadNoticeReads=new ScreenLoadNotice(TimeProvider.System,Reads_Invoke,(kind,text) => _screenNoticePanelReads.SetNotice(kind,text),
@@ -102,8 +114,19 @@ namespace OpenPmsDental {
 			}
 			ClaimEditData claimEditData=_claimEditScreen.Shown;
 			_isFilled=true;
-			_listControlsWaiting.ForEach(x => x.Enabled=true);
-			_listControlsWaiting.Clear();
+			using(new DrawPause(PanelClient)) {
+				_listControlsWaiting.ForEach(x => x.Enabled=true);
+				_listControlsWaiting.Clear();
+				Reads_FillWith(claimEditData);
+			}
+			if(IsDisposed || DialogResult!=DialogResult.None) {
+				return;//it said why, and closes
+			}
+			Reads_ShowRows(claimEditData);
+			ShownClaim();
+		}
+
+		private void Reads_FillWith(ClaimEditData claimEditData) {
 			_claim=claimEditData.Claim.Copy();
 			_claimOld=_claim.Copy();
 			_claimSeen=new ClaimSeen(_claim);
@@ -111,11 +134,19 @@ namespace OpenPmsDental {
 			_listPeople=claimEditData.ListPeople;
 			_listProceduresDeleted=claimEditData.ListProcsDeleted;
 			LoadClaim();
-			if(IsDisposed || DialogResult!=DialogResult.None) {
-				return;//it said why, and closes
+		}
+
+		///<summary>As Clearinghouses.OverrideFields, for what the window goes by: of the clinic's own row that is only whether attachments are sent, which came with the claim. The rest of the row is for a send,
+		///which reads it itself.</summary>
+		private Clearinghouse? Reads_GetClearinghouse(Clearinghouse? clearinghouseHq) {
+			if(clearinghouseHq==null) {
+				return null;
 			}
-			Reads_ShowRows(claimEditData);
-			ShownClaim();
+			Clearinghouse clearinghouse=clearinghouseHq.Copy();
+			ClaimEditSending claimEditSending=_claimEditScreen!.Shown!.Sending;
+			clearinghouse.IsAttachmentSendAllowed=claimEditSending.IsAttachmentSendAllowed;
+			clearinghouse.ClearinghouseNum=claimEditSending.ClearinghouseNum??clearinghouse.ClearinghouseNum;
+			return clearinghouse;
 		}
 
 		private void Reads_StateChanged(ScreenLoadState screenLoadState,Exception? exception) {
