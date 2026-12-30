@@ -54,8 +54,8 @@ namespace OpenPmsDental {
 
 		public void Tell(ScreenLoadState screenLoadState,Exception? exception) {
 			_screenLoadNotice.Tell(screenLoadState,screenLoadState!=ScreenLoadState.Failed ? "" : _textFailed+"\r\n"
-				+((exception as ApiException)?.Message??Lan.g("ReadsNotice","The answer of the OpenPMS API cannot be used."))+"\r\n\r\n"
-				+Lan.g("ReadsNotice","Open PMS keeps trying, and shows it as soon as there is an answer."));
+				+ApiException.GetNoticeText(exception)+"\r\n\r\n"
+				+Lan.g("ReadsNotice","Open PMS keeps trying. This window is filled as soon as there is an answer."));
 		}
 
 		public void Dispose() {

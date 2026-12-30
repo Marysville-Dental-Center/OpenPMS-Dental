@@ -111,7 +111,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			_screenLoadNotice!.Tell(screenLoadState,screenLoadState!=ScreenLoadState.Failed ? "" : _coveredWindowTexts.NotShown+"\r\n"
-				+((exception as ApiException)?.Message??Lan.g("CoveredWindowReads","The answer of the OpenPMS API cannot be used."))+"\r\n\r\n"+_coveredWindowTexts.KeepsTrying);
+				+ApiException.GetNoticeText(exception)+"\r\n\r\n"+_coveredWindowTexts.KeepsTrying);
 		}
 
 		private void SayGone() {

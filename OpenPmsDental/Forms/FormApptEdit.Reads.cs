@@ -93,7 +93,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			_screenLoadNotice!.Tell(screenLoadState,screenLoadState!=ScreenLoadState.Failed ? "" : Lan.g(this,"The appointment cannot be shown now.")+"\r\n"
-				+((exception as ApiException)?.Message??Lan.g(this,"The answer of the OpenPMS API cannot be used."))+"\r\n\r\n"+Lan.g(this,"Open PMS keeps trying. The appointment shows here as soon as there is an answer."));
+				+ApiException.GetNoticeText(exception)+"\r\n\r\n"+Lan.g(this,"Open PMS keeps trying. The appointment shows here as soon as there is an answer."));
 		}
 
 		///<summary>"" until the window is filled.</summary>

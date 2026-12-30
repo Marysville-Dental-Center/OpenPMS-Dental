@@ -81,7 +81,7 @@ namespace OpenPmsDental {
 		private void SearchStateChanged(ScreenLoadState screenLoadState,Exception? exception) {
 			string text="";
 			if(screenLoadState==ScreenLoadState.Failed) {
-				string reason=exception is ApiException apiException ? apiException.Message : Lang.g(this,"The answer of the OpenPMS API cannot be used.");
+				string reason=ApiException.GetNoticeText(exception);
 				text=Lang.g(this,"Patients cannot be searched now.")+"\r\n"+reason+"\r\n\r\n"+Lang.g(this,"Search tries again.");
 			}
 			_screenLoadNotice!.Tell(screenLoadState,text);

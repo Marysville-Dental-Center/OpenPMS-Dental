@@ -44,7 +44,7 @@ namespace OpenPmsDental {
 			}
 			Func<DataTable> funcRead=MakeRead();
 			_screenLoader.Start(x => Task.FromResult(funcRead()),FillGrid,ex => _textFailed=Lang.g(this,"Insurance plans cannot be shown now.")+"\r\n"
-				+(ex is ApiException apiException ? apiException.Message : Lang.g(this,"The answer of the OpenPMS API cannot be used."))+"\r\n\r\n"+Lang.g(this,"Refresh tries again."));
+				+ApiException.GetNoticeText(ex)+"\r\n\r\n"+Lang.g(this,"Refresh tries again."));
 		}
 
 		private void ShowNotice(ScreenLoadNoticeKind screenLoadNoticeKind,string text) {

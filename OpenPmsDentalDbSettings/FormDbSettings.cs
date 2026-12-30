@@ -88,7 +88,7 @@ namespace OpenPmsDentalDbSettings {
 			//CA-GPO: Use Group Policy before Browse, so the file field keeps the rest of the row.
 			_butCaGroupPolicy=new Button() { Text="Use &Group Policy",Location=new Point(butBrowseCa.Left-UiGrid.ITEM_GAP-120,yCa),
 				Size=new Size(120,UiGrid.FIELD_HEIGHT) };
-			_textCaFile=new TextBox() { Location=new Point(X_FIELD,yCa),Size=new Size(_butCaGroupPolicy.Left-UiGrid.ITEM_GAP-X_FIELD,UiGrid.FIELD_HEIGHT) };
+			_textCaFile=new TextBox() { AutoSize=false,Location=new Point(X_FIELD,yCa),Size=new Size(_butCaGroupPolicy.Left-UiGrid.ITEM_GAP-X_FIELD,UiGrid.FIELD_HEIGHT) };
 			Controls.Add(_textCaFile);
 			_butCaGroupPolicy.Click+=butCaGroupPolicy_Click;
 			Controls.Add(_butCaGroupPolicy);
@@ -158,7 +158,7 @@ namespace OpenPmsDentalDbSettings {
 				UiGrid.FIELD_HEIGHT),TextAlign=ContentAlignment.MiddleRight };
 			_butTestApi=new Button() { Text="Test &API",Location=new Point(UiGrid.PAD+widthGroupContent-90,yGroup),Size=new Size(90,UiGrid.FIELD_HEIGHT) };
 			_butTestApi.Click+=butTestApi_Click;
-			_textApiAddress=new TextBox() { Location=new Point(xField,yGroup),Size=new Size(_butTestApi.Left-UiGrid.ITEM_GAP-xField,UiGrid.FIELD_HEIGHT) };
+			_textApiAddress=new TextBox() { AutoSize=false,Location=new Point(xField,yGroup),Size=new Size(_butTestApi.Left-UiGrid.ITEM_GAP-xField,UiGrid.FIELD_HEIGHT) };
 			Label labelHint=new Label() { Text="Optional: the server's name, or name:port. Empty turns the API off.",
 				Location=new Point(xField,_textApiAddress.Bottom+UiGrid.ROW_GAP),Size=new Size(UiGrid.PAD+widthGroupContent-xField,UiGrid.CHECK_HEIGHT),
 				ForeColor=UiTheme.TextSecondary };

@@ -68,7 +68,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			widgetRead.Notice.Tell(screenLoadState,screenLoadState!=ScreenLoadState.Failed ? "" : Lan.g(this,"The dashboard cannot be shown now.")+" "
-				+(apiException?.Message??Lan.g("ReadsNotice","The answer of the OpenPMS API cannot be used.")));
+				+ApiException.GetNoticeText(apiException));
 		}
 
 		private void Reads_Close(UserControlDashboardWidget widget) {

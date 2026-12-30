@@ -110,7 +110,7 @@ namespace OpenPmsDental {
 			}
 			string text="";
 			if(screenLoadState==ScreenLoadState.Failed) {
-				text=Lan.g(this,"The claim procedure cannot be shown now.")+"\r\n"+((exception as ApiException)?.Message??Lan.g(this,"The answer of the OpenPMS API cannot be used."))+"\r\n\r\n"
+				text=Lan.g(this,"The claim procedure cannot be shown now.")+"\r\n"+ApiException.GetNoticeText(exception)+"\r\n\r\n"
 					+Lan.g(this,"Open PMS keeps trying. The claim procedure shows here as soon as there is an answer.");
 			}
 			_screenLoadNoticeReads!.Tell(screenLoadState,text);

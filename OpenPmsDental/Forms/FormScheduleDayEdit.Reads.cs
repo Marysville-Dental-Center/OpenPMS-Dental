@@ -75,7 +75,7 @@ namespace OpenPmsDental {
 						return;
 					}
 					ApiLog.Write("Edit Day: "+(ex is ApiException apiException ? apiException.ToLogLine() : ex.GetType().Name));
-					_screenLoadNotice.Tell(ScreenLoadState.Failed,Lan.g(this,"The day cannot be shown now.")+"\r\n"+((ex as ApiException)?.Message??Lan.g(this,"The answer of the OpenPMS API cannot be used."))
+					_screenLoadNotice.Tell(ScreenLoadState.Failed,Lan.g(this,"The day cannot be shown now.")+"\r\n"+ApiException.GetNoticeText(ex)
 						+"\r\n\r\n"+Lan.g(this,"Open PMS keeps trying. The day shows here as soon as there is an answer."));
 				}
 				try {

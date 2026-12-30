@@ -101,7 +101,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			screenLoadNotice!.Tell(screenLoadState,screenLoadState!=ScreenLoadState.Failed ? "" : textFailed+"\r\n"
-				+((exception as ApiException)?.Message??Lan.g(this,"The answer of the OpenPMS API cannot be used."))+"\r\n\r\n"+Lan.g(this,"Open PMS keeps trying. The list shows here as soon as there is an answer."));
+				+ApiException.GetNoticeText(exception)+"\r\n\r\n"+Lan.g(this,"Open PMS keeps trying. The list shows here as soon as there is an answer."));
 		}
 		#endregion Opening
 

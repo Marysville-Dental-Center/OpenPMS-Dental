@@ -223,7 +223,7 @@ namespace OpenPmsDental {
 					});
 					return;
 				}
-				text=Lan.g(this,"The patient cannot be shown now.")+"\r\n"+(apiException?.Message??Lan.g(this,"The answer of the OpenPMS API cannot be used."))+"\r\n\r\n"
+				text=Lan.g(this,"The patient cannot be shown now.")+"\r\n"+ApiException.GetNoticeText(apiException)+"\r\n\r\n"
 					+Lan.g(this,"Open PMS keeps trying. The patient shows here as soon as there is an answer.");
 			}
 			_screenLoadNotice!.Tell(screenLoadState,text);

@@ -208,7 +208,8 @@ if(ApiRouting.IsRouted(ApiArea.Appointments)) {
   by itself.
 - **What staff read when the API has no words of its own** (`ApiException.GetStatusText`, `GetNotAvailableText`): for no answer and for `502`, `503` and `504` `The OpenPMS API is not available right now. Please try
   again in a minute.`; for any other server error `The OpenPMS API had an error. Please try again; if it stays, tell your administrator:` and one last line with the operation, the status and the request's number. A
-  problem's `title` is shown as it is, and so is what has to be set right on this computer or the server (its name is not found, a certificate is refused). The log keeps how it failed.
+  problem's `title` is shown as it is, and so is what has to be set right on this computer or the server (its name is not found, a certificate is refused). The log keeps how it failed. A screen that keeps trying by itself, or has a button for it, says it without "Please try again"
+  (`GetNoticeText`).
 - **The API down:** a routed area is unavailable, with "The OpenPMS API at <address> is not answering; <area> cannot be used until it is
   back." Nothing falls back to writing the database (that would make a second writer); the rest of the program keeps working (owner,
   2026-11-29: "Unavailable until back").

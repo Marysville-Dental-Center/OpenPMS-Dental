@@ -210,7 +210,7 @@ namespace OpenPmsDental {
 			string text="";
 			_exceptionPeriod=exception;
 			if(screenLoadState==ScreenLoadState.Failed) {
-				string reason=exception is ApiException apiException ? apiException.Message : Lan.g(this,"The answer of the OpenPMS API cannot be used.");
+				string reason=ApiException.GetNoticeText(exception);
 				text=Lan.g(this,"The schedule cannot be shown now.")+"\r\n"+reason+"\r\n\r\n"+Lan.g(this,"Open PMS keeps trying. The schedule shows here by itself as soon as it is there.");
 			}
 			_screenLoadNotice!.Tell(screenLoadState,text);

@@ -122,6 +122,14 @@ namespace OpenPmsDentalBusiness.Api {
 			return Lans.g("ApiException","The OpenPMS API is not available right now. Please try again in a minute.");
 		}
 
+		///<summary>What a screen says in place of what it could not read, before the line that it keeps trying, or of the button that does. So without "Please try again".</summary>
+		public static string GetNoticeText(Exception? exception) {
+			if(!(exception is ApiException apiException)) {
+				return Lans.g("ApiException","The answer of the OpenPMS API cannot be used.");
+			}
+			return apiException.Message==GetNotAvailableText() ? Lans.g("ApiException","The OpenPMS API is not available right now.") : apiException.Message;
+		}
+
 		///<summary>What staff read for a status that comes without words of the API's own.</summary>
 		public static string GetStatusText(string operationId,int status,string requestId) {
 			if(status==502 || status==503 || status==504) {

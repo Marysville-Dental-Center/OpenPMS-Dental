@@ -345,6 +345,9 @@ namespace OpenPmsApi.Tests {
 			ApiUnavailableException apiUnavailableException=Assert.ThrowsExactly<ApiUnavailableException>(
 				() => apiTransport.Send<SystemHealth>(new ApiCall(ApiOperations.GetHealth)));
 			Assert.AreEqual("The OpenPMS API is not available right now. Please try again in a minute.",apiUnavailableException.Message);
+			Assert.AreEqual("The OpenPMS API is not available right now.",ApiException.GetNoticeText(apiUnavailableException),"on a screen that keeps trying by itself");
+			Assert.AreEqual("A reason of its own.",ApiException.GetNoticeText(new ApiException("getHealth",403,"","","A reason of its own.")));
+			Assert.AreEqual("The answer of the OpenPMS API cannot be used.",ApiException.GetNoticeText(new InvalidOperationException("internal")));
 			Assert.AreEqual(1,listLog.Count(x => x.Contains("trying once more")),"A GET is retried once after a failed connection.");
 			Assert.IsTrue(listLog.Last().EndsWith("(ApiUnavailableException) is not answering. ConnectionError",StringComparison.Ordinal),listLog.Last());
 		}

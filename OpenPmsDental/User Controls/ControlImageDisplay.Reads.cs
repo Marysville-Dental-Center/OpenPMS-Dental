@@ -167,7 +167,7 @@ namespace OpenPmsDental {
 		}
 
 		private static string GetTextNotNow(ApiException? apiException) {
-			return Lan.g("ControlImageDisplay","The image cannot be shown now.")+"\r\n"+(apiException?.Message??Lan.g("ControlImageDisplay","The answer of the OpenPMS API cannot be used."));
+			return Lan.g("ControlImageDisplay","The image cannot be shown now.")+"\r\n"+ApiException.GetNoticeText(apiException);
 		}
 
 		private void ViewNoticeShow(ScreenLoadNoticeKind screenLoadNoticeKind,string text) {
