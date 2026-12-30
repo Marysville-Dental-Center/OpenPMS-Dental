@@ -75,6 +75,10 @@ namespace OpenPmsApi.Tests {
 				"INSERT INTO pharmclinic (PharmacyNum,ClinicNum) VALUES (901,801),(901,802),(902,801)",
 				"INSERT INTO questiondef (Description,ItemOrder,QuestType) VALUES ('Second?',1,0),('First?',0,1)",
 				"INSERT INTO procbuttonquick (Description,CodeValue,Surf,YPos,ItemOrder,IsLabel) VALUES ('Sample','D0001','MO',1,2,0),('Label','','',0,1,1)",
+				"INSERT INTO dashboardlayout (DashboardLayoutNum,UserNum,UserGroupNum,DashboardTabName,DashboardTabOrder,DashboardRows,DashboardColumns,DashboardGroupName) VALUES (901,0,0,'Second tab',1,1,2,'Default'),"
+					+"(902,0,0,'First tab',0,2,3,'default'),(903,0,0,'Another group',0,1,1,'Sample')",
+				"INSERT INTO dashboardcell (DashboardLayoutNum,CellRow,CellColumn,CellType,CellSettings,LastQueryTime,LastQueryData,RefreshRateSeconds) VALUES (901,0,1,'IncomeGraph','{\"a\":1}','2031-03-02 08:09:10','x',5),"
+					+"(902,1,2,'ProductionGraph','','0001-01-01','',0),(901,0,0,'NoSuchGraph','{}','0001-01-01','',0),(903,0,0,'NewPatientsGraph','{}','0001-01-01','',0)",
 				"INSERT INTO discountplan (DiscountPlanNum,Description,FeeSchedNum,DefNum,IsHidden,PlanNote,AnnualMax) VALUES (901,'Sample plan',901,3,0,'note',1000.5),(902,'Hidden plan',902,3,1,'',-1),(903,'Empty plan',901,3,0,'',-1)",
 				"INSERT INTO discountplansub (DiscountPlanNum,PatNum,SubNote) VALUES (901,902,''),(901,901,''),(901,904,''),(901,905,''),(902,903,''),(901,902,'again')",
 				"INSERT INTO feeschedgroup (Description,FeeSchedNum,ClinicNums) VALUES ('Sample group',901,'801,802'),('Other group',901,'80'),('Third',902,'801')",
@@ -343,6 +347,11 @@ namespace OpenPmsApi.Tests {
 					.Select(x => Show(DefLinks.GetDefLinksByType(x))))+Show(DefLinks.GetDefLinksByType(DefLinkType.ClinicSpecialty,911))+Show(DefLinks.GetDefLinksForClinicSpecialties(802))
 				+Show(DefLinks.GetDefLinksByTypeAndDefs(DefLinkType.Operatory,new List<long> { 913 }))+Show(DefLinks.GetForPatsAndType(new List<long> { 901,902 }))
 				+Show(new[] { DefLinks.GetOneByFKey(901,DefLinkType.Patient),DefLinks.GetOneByFKey(902,DefLinkType.Patient) })),
+			("the tabs of the graphic reports",() => string.Join("/",new[] { "Default","SAMPLE","none" }.Select(x => DashboardLayouts.GetDashboardLayout(x))
+				.Select(x => string.Join("\n",x.Select(y => string.Join("|",y.DashboardLayoutNum,y.UserNum,y.UserGroupNum,y.DashboardTabName,y.DashboardTabOrder,y.DashboardRows,y.DashboardColumns,y.DashboardGroupName)
+					+string.Concat(y.Cells.Select(z => "\n  "+string.Join("|",z.DashboardCellNum,z.DashboardLayoutNum,z.CellRow,z.CellColumn,z.CellType,z.CellSettings,z.LastQueryTime.ToString("s",CultureInfo.InvariantCulture),
+						z.LastQueryData,z.RefreshRateSeconds)))))))),
+			("a patient's name",() => string.Join("/",new long[] { 901,902,999,0 }.Select(x => NamesOfPatients.GetOne(x)).Select(x => x.GetNameLF()+"|"+x.GetNameFL()+"|"+x.GetNameLFnoPref()))),
 			("HL7 messages",() => Show(HL7Msgs.GetHL7Msgs(new DateTime(2031,3,2),new DateTime(2031,3,2),0,0))+"/"+Show(HL7Msgs.GetHL7Msgs(DateTime.MinValue,new DateTime(2031,3,3),901,0))+"/"
 				+Show(HL7Msgs.GetHL7Msgs(DateTime.MinValue,new DateTime(2031,3,3),0,2))+"/"+Show(HL7Msgs.GetHL7Msgs(DateTime.MinValue,DateTime.MinValue,0,0))+Show(new[] { HL7Msgs.GetOne(901),HL7Msgs.GetOne(999) })),
 			("code systems",() => Show(CodeSystems.GetForCurrentVersion(true))),
@@ -546,6 +555,15 @@ namespace OpenPmsApi.Tests {
 
 		private static void ServeStudentAndClock(AreaKit areaKit) {
 			PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(TimeZoneInfo.Utc,true);
+			//in the order of the tabs, which is not the order of their numbers; the cells by their place
+			ServeKept(areaKit,ApiOperations.GetDashboardGroup,call => new JsonObject { ["Items"]=new JsonArray(OpenPmsDentalBusiness.Crud.DashboardLayoutCrud.SelectMany("SELECT * FROM dashboardlayout "
+				+"WHERE DashboardGroupName='"+POut.String(call.Values[0])+"' ORDER BY DashboardTabOrder").Select(x => (JsonNode?)new JsonObject { ["DashboardLayoutNum"]=x.DashboardLayoutNum,["UserNum"]=OrNull(x.UserNum),
+					["UserGroupNum"]=OrNull(x.UserGroupNum),["DashboardTabName"]=x.DashboardTabName,["DashboardTabOrder"]=x.DashboardTabOrder,["DashboardRows"]=x.DashboardRows,["DashboardColumns"]=x.DashboardColumns,
+					["DashboardGroupName"]=x.DashboardGroupName,["Cells"]=new JsonArray(DataCore.GetTable("SELECT * FROM dashboardcell WHERE DashboardLayoutNum="+POut.Long(x.DashboardLayoutNum)+" ORDER BY CellRow,CellColumn")
+						.Rows.Cast<DataRow>().Select(y => (JsonNode?)new JsonObject { ["DashboardCellNum"]=PIn.Long(y["DashboardCellNum"].ToString()),["DashboardLayoutNum"]=x.DashboardLayoutNum,
+							["CellRow"]=PIn.Int(y["CellRow"].ToString()),["CellColumn"]=PIn.Int(y["CellColumn"].ToString()),["CellType"]=y["CellType"].ToString(),["CellSettings"]=y["CellSettings"].ToString(),
+							["LastQueryTime"]=PIn.DateT(y["LastQueryTime"].ToString()).Year<1880 ? null : PIn.DateT(y["LastQueryTime"].ToString()).ToString("yyyy-MM-ddTHH:mm:ssZ",CultureInfo.InvariantCulture),
+							["LastQueryData"]=y["LastQueryData"].ToString(),["RefreshRateSeconds"]=PIn.Int(y["RefreshRateSeconds"].ToString()) }).ToArray()) }).ToArray()) });
 			ServeKept(areaKit,ApiOperations.ListStudentRequirements,call => new JsonObject { ["Items"]=new JsonArray(DataCore.GetTable("SELECT r.*,c.CourseID,a.AptDateTime,a.ProcDescript,p.LName,p.FName,p.MiddleI,p.Preferred "
 				+"FROM reqstudent r LEFT JOIN schoolcourse c USING(SchoolCourseNum) LEFT JOIN appointment a ON a.AptNum=r.AptNum LEFT JOIN patient p ON p.PatNum=r.PatNum WHERE r.ProvNum="+call.Query["ProvNum"]
 				+" ORDER BY CourseID,r.Descript,ReqStudentNum").Rows.Cast<DataRow>().Select(x => (JsonNode?)new JsonObject { ["ReqStudentNum"]=PIn.Long(x["ReqStudentNum"].ToString()),["ETag"]="\"e\"",

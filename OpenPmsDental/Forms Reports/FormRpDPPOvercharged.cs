@@ -8,6 +8,7 @@ using CodeBase;
 using OpenPmsDental.ReportingComplex;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 using OpenPmsDentalBusiness.Api.ReportsArea;
 using OpenPmsDentalBusiness.Api.Ledger;
 using ApiException=OpenPmsDentalBusiness.Api.ApiException;
@@ -41,7 +42,7 @@ namespace OpenPmsDental {
 			dateRangePicker.SetDateTimeFrom(DateTime.Today.AddMonths(-1));
 			_patNum=FormOpenDental.PatNumCur;
 			if(_patNum>0) {
-				textPatient.Text=Patients.GetLim(_patNum).GetNameLF();
+				textPatient.Text=NamesOfPatients.GetOne(_patNum).GetNameLF();
 			}
 			if(!PrefC.HasClinicsEnabled) {
 				comboBoxMultiClinics.Visible=false;
@@ -249,7 +250,7 @@ namespace OpenPmsDental {
 				_reportCur.AddSubTitle("Report Dates",_dateFrom.ToShortDateString()+" - "+_dateTo.ToShortDateString());
 			}
 			if(_patNum>0) {
-				_reportCur.AddSubTitle("Patient",Patients.GetLim(_patNum).GetNameFL());
+				_reportCur.AddSubTitle("Patient",NamesOfPatients.GetOne(_patNum).GetNameFL());
 			}
 			_reportCur.AddSubTitle("Providers",subTitleProviders);
 			if(PrefC.HasClinicsEnabled) {//Do not show if clinics are not on
@@ -309,7 +310,7 @@ namespace OpenPmsDental {
 				textPatient.Text="";
 			}
 			else {
-				textPatient.Text=Patients.GetLim(_patNum).GetNameLF();
+				textPatient.Text=NamesOfPatients.GetOne(_patNum).GetNameLF();
 			}
 		}
 
@@ -320,7 +321,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			_patNum=frmPatientSelect.PatNumSelected;
-			textPatient.Text=Patients.GetLim(_patNum).GetNameLF();
+			textPatient.Text=NamesOfPatients.GetOne(_patNum).GetNameLF();
 		}
 
 		private void butFix_Click(object sender,EventArgs e) {

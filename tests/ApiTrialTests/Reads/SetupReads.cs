@@ -174,6 +174,8 @@ namespace ApiTrialTests.Reads {
 				x => EachThere(x,"discountplan","DiscountPlanNum",y => DiscountPlans.GetPatNamesForPlan(y).Distinct().OrderBy(z => z,StringComparer.Ordinal).ToList()));
 			yield return Make("Fees of a code",ApiOperations.GetProcedureCodeWhole,new[] { "Fees.GetFeesForCode","Fees.GetFeesForCodeNoOverrides" },x => EachThere(x,"fee","CodeNum",y => Fees.GetFeesForCode(y,x.GetClinicNums()).OrderBy(z => z.FeeNum).ToList())
 				.Concat(EachThere(x,"fee","CodeNum",y => Fees.GetFeesForCodeNoOverrides(y).OrderBy(z => z.FeeNum).ToList(),"without overrides")),columnsLeftOut:ApiRowTables.Get<Fee>().NotServed.Keys.ToList());
+			yield return Make("the tabs of the graphic reports",ApiOperations.GetDashboardGroup,new[] { "DashboardLayouts.GetDashboardLayout" },x => EachText("SELECT DISTINCT DashboardGroupName FROM dashboardlayout ORDER BY DashboardGroupName",
+				ShowTabs,"group").Append(Ask("a group that is not there",() => ShowTabs("No such group"))));
 			yield return Make("ReqStudents.RefreshOneStudent",ApiOperations.ListStudentRequirements,new[] { "ReqStudents.RefreshOneStudent" },GetStudents,key:"ReqStudentNum");
 			yield return Make("ScheduledProcesses",ApiOperations.ListScheduledProcesses,new[] { "ScheduledProcesses.Refresh","ScheduledProcesses.CheckAlreadyScheduled" },x => new[] { Ask("all",() => ScheduledProcesses.Refresh()),
 				Ask("one kind",() => ScheduledProcesses.CheckAlreadyScheduled(ScheduledActionEnum.RecallSync,FrequencyToRunEnum.Daily,x.Now.Date.AddHours(2))) });
@@ -327,6 +329,12 @@ namespace ApiTrialTests.Reads {
 					}
 					return y;
 				}) };
+		}
+
+		private static List<string> ShowTabs(string group) {
+			return DashboardLayouts.GetDashboardLayout(group).SelectMany(x => x.Cells.Select(y => string.Join("|","cell",y.DashboardCellNum,y.DashboardLayoutNum,y.CellRow,y.CellColumn,y.CellType,y.CellSettings,
+					y.LastQueryTime.ToString("s",CultureInfo.InvariantCulture),y.LastQueryData,y.RefreshRateSeconds))
+				.Prepend(string.Join("|",x.DashboardLayoutNum,x.UserNum,x.UserGroupNum,x.DashboardTabName,x.DashboardTabOrder,x.DashboardRows,x.DashboardColumns,x.DashboardGroupName))).ToList();
 		}
 
 		private static ReadCase Ask(string name,Func<object?> func) {

@@ -222,8 +222,24 @@ The ten sources of the graphs, switched off. The caches of the graphs (`Dashboar
 - **What is asked:** the days, or everything when a graph is edited, as today; the provider when the user sees only their own. The clinics are the user's.
 - **When a report fails,** the graph says why above it, and shows what was read before. The other graphs are not touched.
 - **A/R:** a month before the practice's first entry is not in the answer and is shown as 0, as it is now. Opening the graph writes nothing any more. "Refresh A/R" in Setup still empties `dashboardar` in the database; that is a save, and moves with them.
+- **The tabs of the window** and what stands in each cell come with one call, `getDashboardGroup`, with the setup lists' switch (`ApiSetupWholeLists.GetDashboardGroup`; `SetupReadsTests`).
 
 **Tests:** `ReportsByApiGraphsDbTests`: the points of each of the ten are the same both ways, with and without a period, for the three users.
+
+## What the reports' windows still ask the database
+
+Beside the saves, which move with their areas:
+
+| Window | Question | Moves with |
+|---|---|---|
+| Outstanding Insurance Claims, Claims Not Sent, Insurance Pending Supplementals, Procedures Not Billed, Procedures, Incomplete Procedure Notes | the patient of a row, to go to the Account or Chart | one read for "go to this patient", which about 40 windows need |
+| Procedures Not Billed | New Claims reads each procedure, its plans and its claims | the claims |
+| Unfinalized Insurance Payments | Create Check and Delete EOB read the claim's payment | the claims |
+| Treatment Finder | the letters, filled from the patient's data | the forms |
+| Routing Slips | the slips themselves | the forms |
+| User Query and report files | their own SQL | nothing: they end ([api-reads.md, 9.1](../specs/api-reads.md)) |
+
+The name of the patient chosen in Procedures Overpaid, Payment Plans Overcharged and Laser Labels comes through `NamesOfPatients`. Outstanding Insurance Claims no longer reads who works on which claim beside its report.
 
 # Part 1. What all of them have in common
 

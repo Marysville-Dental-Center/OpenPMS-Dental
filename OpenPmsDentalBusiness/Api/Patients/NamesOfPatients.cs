@@ -16,5 +16,10 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			}
 			return OpenPmsDentalBusiness.Patients.GetLimForPats(listPatNums);
 		}
+
+		///<summary>The same of one patient; without names for a number without a patient. Never null. Throws ApiException.</summary>
+		public static Patient GetOne(long patNum) {
+			return Get(new[] { patNum }).FirstOrDefault()??new Patient();
+		}
 	}
 }

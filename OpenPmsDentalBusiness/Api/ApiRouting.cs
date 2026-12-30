@@ -260,7 +260,7 @@ namespace OpenPmsDentalBusiness.Api {
 					break;
 				case ApiArea.SetupLists://READS-SETUP; listEquipments RD-7
 					arrayOperationIds=new[] { "listEquipments","listContacts","listCounties","listPharmClinics","listProcButtonQuicks","listQuestionDefs","listScheduledProcesses","getServerInfo",
-						"listStudentRequirements","getRxDef","listRxDefs","getDefLink","listDefLinks","getHL7Msg","listHL7Msgs",
+						"listStudentRequirements","getRxDef","listRxDefs","getDefLink","listDefLinks","getHL7Msg","listHL7Msgs","getDashboardGroup",
 						//Database Maintenance (MaintenanceChecks)
 						"listMaintenanceChecks","listMaintenanceRuns","cleanInvalidCharacters","cleanNotesWhiteSpace","clearOldTransactionTexts","listConversionIncomeTransfers",
 						"recalculateDroppedPlanEstimates","repairRecallTriggersWithBadCode","repairRecallsWithMissingType","replaceNullTexts","runAccountingMaintenanceCheck","runAppointmentsMaintenanceCheck",

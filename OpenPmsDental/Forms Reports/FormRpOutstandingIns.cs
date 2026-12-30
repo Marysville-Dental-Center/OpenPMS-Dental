@@ -71,8 +71,10 @@ namespace OpenPmsDental {
 			FillDateFilterBy();
 			_listClaimSentEditUsers=Userods.GetUsersByPermission(EnumPermType.ClaimSentEdit,false);
 			FillUsers();
-			_listOldClaimTrackings=ClaimTrackings.RefreshForUsers(ClaimTrackingType.ClaimUser,_listClaimSentEditUsers.Select(x => x.UserNum).ToList());
-			_listNewClaimTrackings=_listOldClaimTrackings.Select(x => x.Copy()).ToList();
+			if(!ReportRuns.IsByApi(DisplayReports.ReportNames.OutstandingInsClaims)) {//API-READS: each claim's row has its user, and assignClaimTrackings goes by the claim
+				_listOldClaimTrackings=ClaimTrackings.RefreshForUsers(ClaimTrackingType.ClaimUser,_listClaimSentEditUsers.Select(x => x.UserNum).ToList());
+				_listNewClaimTrackings=_listOldClaimTrackings.Select(x => x.Copy()).ToList();
+			}
 			if(!Security.IsAuthorized(EnumPermType.UpdateCustomTracking,true)) {
 				buttonUpdateCustomTrack.Enabled=false;
 			}

@@ -12,6 +12,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<DashboardLayout>>(MethodBase.GetCurrentMethod(),dashboardGroupName);
 			}
+			if(!string.IsNullOrEmpty(dashboardGroupName) && Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//API-READS
+				return Api.SetupLists.ApiSetupWholeLists.GetDashboardGroup(dashboardGroupName);
+			}
 			string command="SELECT * FROM dashboardlayout";
 			List<DashboardLayout> listDashboardLayouts=Crud.DashboardLayoutCrud.SelectMany(command);
 			if(!string.IsNullOrEmpty(dashboardGroupName)) { //Limit to a single group.

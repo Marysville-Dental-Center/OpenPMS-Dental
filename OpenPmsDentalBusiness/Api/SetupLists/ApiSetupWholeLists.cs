@@ -156,6 +156,33 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		#endregion The reports menu
 
 		#region Graphic reports
+		///<summary>The tabs of a group with their cells, both by their numbers, as the program's own question has them.</summary>
+		public static List<DashboardLayout> GetDashboardGroup(string dashboardGroupName) {
+			DashboardGroup dashboardGroup=SetupListCalls.Send<DashboardGroup>(new ApiCall(ApiOperations.GetDashboardGroup) {
+				PathTexts=new Dictionary<string,string> { { "DashboardGroupName",dashboardGroupName } } }).Value!;
+			return dashboardGroup.Items.OrderBy(x => x.DashboardLayoutNum).Select(x => new DashboardLayout {
+				DashboardLayoutNum=x.DashboardLayoutNum??0,
+				UserNum=x.UserNum??0,
+				UserGroupNum=x.UserGroupNum??0,
+				DashboardTabName=x.DashboardTabName??"",
+				DashboardTabOrder=x.DashboardTabOrder??0,
+				DashboardRows=x.DashboardRows??0,
+				DashboardColumns=x.DashboardColumns??0,
+				DashboardGroupName=x.DashboardGroupName??"",
+				Cells=x.Cells.OrderBy(y => y.DashboardCellNum).Select(y => new DashboardCell {
+					DashboardCellNum=y.DashboardCellNum??0,
+					DashboardLayoutNum=x.DashboardLayoutNum??0,
+					CellRow=y.CellRow??0,
+					CellColumn=y.CellColumn??0,
+					CellType=Enum.TryParse(y.CellType,out DashboardCellType dashboardCellType) ? dashboardCellType : DashboardCellType.NotDefined,
+					CellSettings=y.CellSettings??"",
+					LastQueryTime=PracticeClock.FromApi(y.LastQueryTime),
+					LastQueryData=y.LastQueryData??"",
+					RefreshRateSeconds=y.RefreshRateSeconds??0,
+				}).ToList(),
+			}).ToList();
+		}
+
 		///<summary>The group becomes these tabs with their cells, which all get new keys. listOld is the group as the window loaded it.</summary>
 		public static void SaveDashboardGroup(string dashboardGroupName,List<DashboardLayout> listNew,List<DashboardLayout> listOld) {
 			DashboardGroupUpdate dashboardGroupUpdate=new DashboardGroupUpdate {

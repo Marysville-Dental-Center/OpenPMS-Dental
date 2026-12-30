@@ -24,6 +24,7 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 using OpenPmsDentalBusiness.Api.ReportsArea;
 using OpenPmsDental.UI;
 using System.Drawing.Printing;
@@ -505,7 +506,7 @@ namespace OpenPmsDental {
 			if(frmPatientSelect.IsDialogCancel) {
 				return;
 			}
-			textStartName.Text=Patients.GetPat(frmPatientSelect.PatNumSelected).GetNameLFnoPref();
+			textStartName.Text=NamesOfPatients.GetOne(frmPatientSelect.PatNumSelected).GetNameLFnoPref();
 		}
 
 		private void butEndName_Click(object sender,EventArgs e) {
@@ -514,7 +515,7 @@ namespace OpenPmsDental {
 			if(frmPatientSelect.IsDialogCancel) {
 				return;
 			}
-			textEndName.Text=Patients.GetPat(frmPatientSelect.PatNumSelected).GetNameLFnoPref();
+			textEndName.Text=NamesOfPatients.GetOne(frmPatientSelect.PatNumSelected).GetNameLFnoPref();
 			if(String.Compare(textStartName.Text,textEndName.Text)==1) {
 				textEndName.Text = textStartName.Text.ToString();
 
