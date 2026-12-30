@@ -274,6 +274,9 @@ namespace BACCTTests {
 			Add("Statement",21,0,0,false).Statement=new AccountEntryStatement { StatementNum=statement1.StatementNum,Mode="InPerson",IsSent=true };
 			Statement statement2=AddStatement(StatementMode.Email,false,true,20);
 			Add("Statement",20,0,0,false).Statement=new AccountEntryStatement { StatementNum=statement2.StatementNum,Mode="Email",IsInvoice=true };
+			//A payment by somebody who is no longer in the database
+			Payment paymentPayerGone=AddPayment(new Patient { PatNum=999999999 },payType,9,19,"","",new PaySplit { PatNum=patient.PatNum,SplitAmt=8 });
+			Add("Payment",19,0,8).Payment=new AccountEntryPayment { PayNum=paymentPayerGone.PayNum,PatNum=999999999,PayAmt=9,PayType=payType };
 			//Compared
 			PatientNotes.Refresh(patient.PatNum,patient.Guarantor);
 			DataCore.NonQ("UPDATE patientnote SET FamFinancial='Sample family note' WHERE PatNum="+patient.PatNum);

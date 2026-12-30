@@ -96,8 +96,10 @@ namespace ApiTrialTests.Reads {
 					yield return Make("the providers "+string.Join(" and ",listProvNumsBusy),listProvNumsBusy,TimeSpan.Zero,TimeSpan.Zero,new List<long>());
 					yield return Make("in the morning",listProvNumsBusy,TimeSpan.FromHours(12),TimeSpan.Zero,new List<long>());
 					yield return Make("from two o'clock on",listProvNumsBusy,TimeSpan.Zero,TimeSpan.FromHours(14),new List<long>());
-					if(isAdvanced && listBlockoutTypes.Count>0) {
+					if(isAdvanced && listBlockoutTypes.Count>0 && PrefC.GetInt(PrefName.AppointmentSearchBehavior)!=(int)SearchBehaviorCriteria.ProviderTime) {//by the provider's time alone the window asks for a provider
 						yield return Make("in blockouts of the types "+string.Join(" and ",listBlockoutTypes),new List<long>(),TimeSpan.Zero,TimeSpan.Zero,listBlockoutTypes);
+					}
+					if(isAdvanced && listBlockoutTypes.Count>0) {
 						yield return Make("in blockouts of the types "+string.Join(" and ",listBlockoutTypes)+", with a provider",listProvNumsBusy.Take(1).ToList(),TimeSpan.Zero,TimeSpan.Zero,listBlockoutTypes);
 					}
 				}

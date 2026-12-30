@@ -174,6 +174,11 @@ Found by ReadTrial, each allowed there by a line that names this section.
 | A clinic of -1 in an old row (`ClinicNum`, `guarClinicNum`), of an appointment, a patient or a guarantor | -1 | 0, no clinic; there is no clinic -1 |
 | General Ledger, an account whose only entry has no date | its opening row, and one without a day | the opening row alone: it has the entry |
 | Such a row in "Unassigned" of the reports Active Patients, Appointments and Payment Plans | before the rows without a clinic | among them, in the report's order |
+| Account, a payment's row whose payment is no longer in the database (`ProcCode`) | "Pay" | "Txfr", as for every payment without a type |
+| Billing List, a statement without a date; one whose patient is no longer in the database | the first is never listed; the second under "All" clinics only, without the day of the last statement | listed; the second also as one without a clinic, and with that day |
+| Edit Statement, a statement whose document is no longer there (`DocNum`) | its number, though it can't be opened | none |
+| Recall List, a patient to reactivate whose guarantor is no longer in the database | left out | listed: they are to be contacted all the same |
+| A/R Manager without a clinic: a guarantor with a clinic of -1 | left out | listed; there is no clinic -1 |
 | Select Patient, the `age` of somebody whose birth date lies in the future | staff see -2 | staff see 0; the birth date itself is the same in both |
 | The practice's own "Location ID" of XDR in the list of program link settings, for a user limited to clinics | in the list | not in it: such a user neither sees nor changes the practice's (decided 2026-12-22) |
 | Treatment Plan, a saved plan whose decline was stored without its day and without the plan chosen instead (`IsDeclined`) | declined | not declined: the answer tells a decline by these two. Only the API stores declines, and always with the day |

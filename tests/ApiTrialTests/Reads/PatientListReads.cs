@@ -100,7 +100,11 @@ namespace ApiTrialTests.Reads {
 		}
 
 		private static DataTable ShowBilling(DataTable table) {
-			return Copy(table,table.Columns.Cast<DataColumn>().Select(x => x.ColumnName).ToArray());
+			DataTable tableShown=Copy(table,table.Columns.Cast<DataColumn>().Select(x => x.ColumnName).ToArray());
+			foreach(DataRow dataRow in tableShown.Rows.Cast<DataRow>().Where(x => (x["name"].ToString()??"")=="")) {
+				dataRow["lastStatement"]="";//of a patient who is gone: the program looks for it by the patient, the service by the number (READS-G10, section D)
+			}
+			return tableShown;
 		}
 
 		private static List<long> GetStatementNums(ReadData readData) {
@@ -245,7 +249,8 @@ namespace ApiTrialTests.Reads {
 					List<ClinicBalBegans> listClinicBalBegans=new List<ClinicBalBegans>();
 					Patients.SetDateBalBegan(clinicNum,ref listPatAgings,ref listClinicBalBegans);
 					return ShowReceivables(listPatAgings);
-				},() => ShowReceivables(PatientListCalls.GetReceivableAccounts(clinicNum))) { Rules=new ReadRules { Keys={ [ReadResult.NAME]="PatNum" },OrderColumns={ [ReadResult.NAME]="PatName" } } };
+				},() => ShowReceivables(PatientListCalls.GetReceivableAccounts(clinicNum))) { Rules=new ReadRules { Keys={ [ReadResult.NAME]="PatNum" },
+					TablesWithoutOrder=new[] { ReadResult.NAME } } };//the database gives them in any order, the answer by name
 			}
 		}
 

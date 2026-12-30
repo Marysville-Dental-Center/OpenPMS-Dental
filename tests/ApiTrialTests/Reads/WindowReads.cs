@@ -97,7 +97,7 @@ namespace ApiTrialTests.Reads {
 				table.Rows.Add(providerClinic.ClinicNum,providerClinic.DEANum??"",providerClinic.StateLicense??"",providerClinic.StateRxID??"",providerClinic.StateWhereLicensed??"",providerClinic.CareCreditMerchantId??"");
 			}
 			if(listProviderClinics.All(x => x.ClinicNum!=0)) {
-				table.Rows.Add(0L,"","","","","");
+				table.Rows.Add(0L,provider.DEANum??"",provider.StateLicense??"",provider.StateRxID??"",provider.StateWhereLicensed??"","");//as the window does
 			}
 			return dataSet;
 		}

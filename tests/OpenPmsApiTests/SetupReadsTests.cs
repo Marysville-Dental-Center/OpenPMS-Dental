@@ -1008,6 +1008,9 @@ namespace OpenPmsApi.Tests {
 			(Clinic clinic,List<long> listSpecialtyDefNums)=OpenPmsDentalBusiness.Api.SecurityArea.ClinicEdit.Read(801);
 			Assert.AreEqual("N 0101 ML1 5,6",clinic.Abbr+" "+clinic.BankNumber+" "+clinic.MedLabAccountNum+" "+string.Join(",",listSpecialtyDefNums));
 			Assert.AreEqual("GET /providers/901/Whole|GET /clinics/801/Whole",string.Join("|",areaKit.TakeRequests()));
+			areaKit.Api.Documents["/clinics/801/Whole"]["MedLabAccountNum"]="";//as in most clinics: empty is known too
+			(clinic,listSpecialtyDefNums)=OpenPmsDentalBusiness.Api.SecurityArea.ClinicEdit.Read(801);
+			Assert.AreEqual("",clinic.MedLabAccountNum);
 		}
 
 		[TestMethod]

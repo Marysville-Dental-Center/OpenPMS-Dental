@@ -72,7 +72,8 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 		public static (Clinic clinic,List<long> listSpecialtyDefNums) Read(long clinicNum) {
 			ClinicWhole clinicWhole=RowEdits.ReadWhole<ClinicWhole>(ApiOperations.GetClinicWhole,"ClinicNum",clinicNum,nameof(ClinicWhole.Clinic),out string _,out JsonObject jsonObject);
 			Clinic clinic=(Clinic)ApiRowValues.FromRead(ApiRowTables.Get<Clinic>(),jsonObject,ApiOperations.GetClinicWhole.OperationId);
-			clinic.MedLabAccountNum=clinicWhole.MedLabAccountNum??"";
+			clinic.MedLabAccountNum=clinicWhole.MedLabAccountNum??"";//beside the row in the answer, so it is known, also when it is empty
+			clinic.SetColumnsNotKnown(ApiRowTable.GetDbFields(typeof(Clinic)).Select(x => x.Name).Where(x => x!=nameof(Clinic.MedLabAccountNum) && clinic.IsColumnNotKnown(x)).ToArray());
 			return (clinic,clinicWhole.SpecialtyDefNums);
 		}
 

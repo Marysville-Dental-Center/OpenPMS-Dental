@@ -123,15 +123,16 @@ namespace ApiTrialTests.Reads {
 			DataSet dataSet=new DataSet();
 			foreach((string name,string shown) in new[] { ("account","Entries"),("patient","Balances"),("payplan","PayPlans"),("Commlog","CommLog") }) {
 				DataTable table=CopyAsText(loadData.DataSetMain.Tables[name]!,shown);
-				if(table.Columns.Contains("MobileAppDeviceNum")) {
-					table.Columns.Remove("MobileAppDeviceNum");//nothing shows it
+				//Nothing shows the first. The second is what the program sorts by, where the numbers of the rows are random; the answer comes sorted.
+				foreach(string column in new[] { "MobileAppDeviceNum","dateTimeSort" }.Where(x => table.Columns.Contains(x))) {
+					table.Columns.Remove(column);
 				}
 				dataSet.Tables.Add(table);
 			}
 			DataTable tableFacts=dataSet.Tables.Add("Facts");
 			tableFacts.Columns.Add("Fact",typeof(object));
 			tableFacts.Columns.Add("Value",typeof(object));
-			foreach(DataRow dataRow in loadData.DataSetMain.Tables["misc"]!.Rows) {
+			foreach(DataRow dataRow in loadData.DataSetMain.Tables["misc"]!.Rows.Cast<DataRow>().Where(x => x["descript"].ToString()!="unearnedIncome")) {//the module sums the payments below instead
 				string value=dataRow["value"].ToString()??"";
 				tableFacts.Rows.Add(dataRow["descript"].ToString(),decimal.TryParse(value,out decimal amount) ? TreatPlanReads.ToShown(amount) : value);
 			}
@@ -173,9 +174,24 @@ namespace ApiTrialTests.Reads {
 			DataTable tableCopy=new DataTable(name);
 			table.Columns.Cast<DataColumn>().ToList().ForEach(x => tableCopy.Columns.Add(x.ColumnName,typeof(object)));
 			foreach(DataRow dataRow in table.Rows) {
-				tableCopy.Rows.Add(dataRow.ItemArray.Select(x => x is DBNull || x==null ? "" : x is string ? x : ReadResult.ToText(x)).ToArray<object>());
+				tableCopy.Rows.Add(table.Columns.Cast<DataColumn>().Select(x => ToText(x.ColumnName,dataRow[x])).ToArray<object>());
 			}
 			return tableCopy;
+		}
+
+		///<summary>Amounts as they are shown, without the last digits of a sum of doubles. A log entry without a source, an old row, is one of the first kind, as everywhere in the program.</summary>
+		private static object ToText(string column,object value) {
+			switch(value) {
+				case DBNull _:
+				case null:
+					return "";
+				case double amount:
+					return TreatPlanReads.ToShown(amount);
+				case string text:
+					return column=="CommSource" && text=="" ? "0" : text;
+				default:
+					return ReadResult.ToText(value);
+			}
 		}
 		#endregion What the module shows
 	}

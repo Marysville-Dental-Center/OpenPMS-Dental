@@ -116,7 +116,7 @@ namespace OpenPmsDentalBusiness.Api.AccountArea {
 					text+=" #"+payment.CheckNum;
 				}
 				text+=" "+payment.PayAmt.ToString("c");
-				if(namePayer!=null) {
+				if(!string.IsNullOrEmpty(namePayer)) {//none: the payer is no longer in the database
 					text+=" ("+Lans.g(LAN_CONTROL,"Paid by ")+namePayer+")";
 				}
 				if(payment.PayAmt!=amount) {

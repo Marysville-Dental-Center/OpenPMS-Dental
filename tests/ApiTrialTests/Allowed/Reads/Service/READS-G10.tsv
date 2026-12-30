@@ -13,3 +13,11 @@ Report, Payment Plans	Order	result.Unassigned		*ClinicNegative*	*	READS-G10 D
 Report, General Ledger	Missing	result.Old Rows Inactive		*7 Balance=0.00*	*	READS-G10 D
 Confirmation List	Value	result	ClinicNum	-1	0	READS-G10 D
 Confirmation List	Value	result	guarClinicNum	-1	0	READS-G10 D
+Account, a patient as the module shows them	Value	result.Entries	ClinicNum	-1	0	READS-G10 D
+Account, a patient as the module shows them	Value	result.ServiceDates	ClinicNum	-1	0	READS-G10 D
+Account, a patient as the module shows them	Value	result.Entries	ProcCode	Pay	Txfr	READS-G10 D
+Billing List	Added	result		*	*ZeroDates*	READS-G10 D
+Billing List	Added	result		*	*PatNum=7999999*	READS-G10 D
+Edit Statement	Value	result.Beside	DocNum	7999999	0	READS-G10 D
+Recall List, reactivations	Added	result		*	*GuarantorGone*	READS-G10 D
+A/R Manager	Added	result		*	*NegativeClinic*	READS-G10 D
