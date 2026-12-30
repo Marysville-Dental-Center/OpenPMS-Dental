@@ -192,7 +192,7 @@ namespace P262ClaimsTests {
 		private static List<string> Fire(EnumAutomationTrigger trigger,Patient patient) {
 			List<string> listShown=new List<string>();
 			Automations.Trigger<object>(trigger,null,patient.PatNum,new Dictionary<long,Dictionary<long,System.DateTime>>(),
-				x => listShown.Add(x),(x,y) => false,x => { },x => { },x => null);
+				x => listShown.Add(x),(x,y) => false,x => { },x => { },(x,y) => null);
 			return listShown;
 		}
 		#endregion Helpers

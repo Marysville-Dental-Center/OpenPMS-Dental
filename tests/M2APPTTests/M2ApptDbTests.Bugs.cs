@@ -510,7 +510,7 @@ namespace M2APPTTests {
 				Appointment appointment=AddAppt(patient,ApptStatus.Scheduled,_date.AddHours(9));
 				Procedure procedure=AddProc(patient,"D1110",aptNum:appointment.AptNum);
 				Automations.Trigger<object>(EnumAutomationTrigger.ApptCreate,null,patient.PatNum,new Dictionary<long,Dictionary<long,DateTime>>(),
-					x => Assert.Fail(x),(x,y) => true,x => { },x => { },x => null,appointment.AptNum);
+					x => Assert.Fail(x),(x,y) => true,x => { },x => { },(x,y) => null,appointment.AptNum);
 				List<Procedure> listProcedures=Procedures.GetProcsForSingle(appointment.AptNum,false);
 				CollectionAssert.AreEquivalent(new List<string> { "D0120","D1110" },listProcedures.Select(x => ProcedureCodes.GetStringProcCode(x.CodeNum)).ToList());
 				Assert.IsTrue(listProcedures.Exists(x => x.ProcNum==procedure.ProcNum),"the one it had stays");
