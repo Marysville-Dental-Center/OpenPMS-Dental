@@ -161,7 +161,7 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
-			pinBoard.ClearAt(pinBoard.SelectedIndex);
+			pinBoard.ClearApt(PIn.Long(dataRowPinned["AptNum"].ToString()));//a planned one: appointment is the one made from it
 			contrApptPanel.SelectedAptNum=appointment.AptNum;
 			RefreshModuleDataPatient(appointment.PatNum);//The operatory can have changed the patient's status.
 			RefreshPeriod();
@@ -237,13 +237,13 @@ namespace OpenPmsDental {
 			Plugins.HookAddCode(this,"ContrAppt.OnDelete_Click_end",appointment,_patient);
 		}
 
-		///<summary>Clears a new appointment that never made it off the pinboard: it is deleted.</summary>
-		private void Routed_ClearFromPinboard(long aptNum) {
+		///<summary>Clears a new appointment that never made it off the pinboard: it is deleted. False when that was refused, which the user has been told: it is still stored.</summary>
+		private bool Routed_ClearFromPinboard(long aptNum) {
 			if(!AppointmentCalls.IsOn()) {
 				Appointments.Delete(aptNum,true);
-				return;
+				return true;
 			}
-			AppointmentL.TrySave(this,() => {
+			return AppointmentL.TrySave(this,() => {
 				AppointmentCalls.IsRouted();//throws when the API cannot be used
 				AppointmentSaves.Delete(new List<long> { aptNum },AppointmentDeletePlace.PinboardClear);
 			});

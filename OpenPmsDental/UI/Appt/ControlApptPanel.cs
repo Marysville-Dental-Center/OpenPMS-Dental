@@ -1313,12 +1313,13 @@ namespace OpenPmsDental.UI{
 					MsgBox.Show(this,"Invalid operatory");
 					return;
 				}
+				long opNumNew=ListOpsVisible[opIdx].OperatoryNum;//the columns can change while the question below is open
 				if(timeSpanNewRounded!=appt.AptDateTime.TimeOfDay
-					|| ListOpsVisible[opIdx].OperatoryNum!=appt.Op
+					|| opNumNew!=appt.Op
 					|| dateNew!=appt.AptDateTime.Date)
 				{
 					#region Prompt or block
-					if(!IsOpAllowed(ListOpsVisible[opIdx].OperatoryNum)) {//READS-S2: it goes back to where it was
+					if(!IsOpAllowed(opNumNew)) {//READS-S2: it goes back to where it was
 						return;
 					}
 					if(appt.AptStatus==ApptStatus.PtNote || appt.AptStatus==ApptStatus.PtNoteCompleted) {
@@ -1353,7 +1354,7 @@ namespace OpenPmsDental.UI{
 				}
 				//Double booking is checked by ControlAppt.MoveAppointment, once the provider the appointment gets here is known.
 				//Operatory operatoryCur=_visOps[ApptDrawing.ConvertToOp(TempApptSingle.Location.X-ContrApptSheet2.Location.X)];
-				appt.Op=ListOpsVisible[opIdx].OperatoryNum;
+				appt.Op=opNumNew;
 				OnApptMoved(appt,apptOld);
 				//MoveAppointment(new List<Appointment>() { appt },new List<Appointment>() { apptOld },curOp,timeWasMoved,isOpChanged);//Apt's time has already been changed at this point.  Internally calls Appointments S-class to insert invalid signal.				
 			}

@@ -483,6 +483,82 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>What was dropped is taken off, not what is chosen by then; and a changed provider brings the module also when no patient is chosen.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ThePinboard_LosesTheOneThatWasDropped_AndNeedsNoPatient() {
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				moduleRig.ShowDay(_date);
+				long aptNumCleo=_dictAppointments["Cleo"].AptNum;
+				long aptNumDora=_dictAppointments["Dora"].AptNum;
+				WindowRig.CallThis(moduleRig.Module,"SendToPinBoardAptNums",new List<long> { aptNumCleo,aptNumDora });
+				moduleRig.WaitUntil(() => moduleRig.PinBoard_.ListPinBoardItems.Count==2,"the pinboard");
+				Assert.AreEqual(1,moduleRig.PinBoard_.SelectedIndex,"Dora's is chosen.");
+				moduleRig.PinBoard_.ClearApt(aptNumCleo);
+				Assert.AreEqual(aptNumDora,moduleRig.PinBoard_.ListPinBoardItems.Single().AptNum);
+				moduleRig.PinBoard_.ClearApt(aptNumCleo);
+				Assert.AreEqual(1,moduleRig.PinBoard_.ListPinBoardItems.Count,"It is not there any more.");
+				moduleRig.PinBoard_.SelectedIndex=0;
+				moduleRig.Module.RefreshModuleDataPatient(0);
+				WindowRig.Call(moduleRig.Module,"pinBoard_ModuleNeedsRefresh");
+				moduleRig.Pump(500);
+				Assert.AreEqual(aptNumDora,moduleRig.PinBoard_.ListPinBoardItems.Single().AptNum);
+			});
+		}
+
+		///<summary>Clear on a new appointment without a day deletes it. Refused, it stays on the pinboard, where staff see it: else it was stored and in no place they look.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ClearOnThePinboard_ThatIsRefused_LeavesTheAppointmentThere() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				Appointment appointment=_dictAppointments["Dora"].Copy();
+				appointment.AptStatus=ApptStatus.UnschedList;
+				appointment.AptDateTime=DateTime.MinValue;
+				appointment.Op=0;
+				moduleRig.Kit!.Api.Documents[AppointmentsApiKit.PathOf(appointment.AptNum)]=ApiRowValues.ToJson(ApiRowTables.Get<Appointment>(),appointment);
+				moduleRig.Practice!.Change();
+				moduleRig.ShowDay(_date);
+				WindowRig.CallThis(moduleRig.Module,"SendToPinBoardAptNums",new List<long> { appointment.AptNum });
+				moduleRig.WaitUntil(() => moduleRig.PinBoard_.ListPinBoardItems.Count==1,"the pinboard");
+				moduleRig.Pump(300);
+				WindowRig.Call(moduleRig.Module,"butClearPin_Click");//the stand-in does not serve the delete
+				Assert.AreEqual(1,moduleRig.PinBoard_.ListPinBoardItems.Count);
+				//Served, it is deleted
+				moduleRig.Kit.Api.Serve(ApiOperations.DeleteAppointments,call => new System.Text.Json.Nodes.JsonObject { ["AptNums"]=AppointmentsApiKit.Nums(appointment.AptNum),
+					["ProcNumsCompleted"]=AppointmentsApiKit.Nums() });
+				WindowRig.Call(moduleRig.Module,"butClearPin_Click");
+				Assert.AreEqual(0,moduleRig.PinBoard_.ListPinBoardItems.Count);
+			});
+			Assert.AreEqual(1,listMessages.Count,string.Join(" | ",listMessages));
+		}
+
+		///<summary>The columns change while "Move Appointment?" is open, as when a provider's hours were changed elsewhere: it goes to the operatory it was dropped on.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AMove_GoesToTheOperatoryItWasDroppedOn_ThoughTheColumnsChangeMeanwhile() {
+			ControlApptPanel? controlApptPanel=null;
+			List<string> listMessages=WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				PeriodRig.ServeSaves(moduleRig.Kit!,moduleRig.Practice!);
+				moduleRig.ShowDay(_date);
+				controlApptPanel=moduleRig.Panel;
+				moduleRig.Kit!.Server.ClearRequests();
+				DragOnSchedule(moduleRig.Panel,_dictAppointments["Anna"].AptNum,_opNumA,TimeSpan.FromHours(11));
+				System.Text.Json.Nodes.JsonObject body=System.Text.Json.Nodes.JsonNode.Parse(moduleRig.Kit.Server.GetRequests().Single(x => x.Method=="POST").Body)!.AsObject();
+				Assert.AreEqual(_opNumA,(long)body["Op"]!);
+			},form => {
+				if(!form.Controls.Cast<Control>().Any(x => x.Text.StartsWith("Move Appointment?",StringComparison.Ordinal))) {
+					return false;
+				}
+				controlApptPanel!.ListOpsVisible=controlApptPanel.ListOpsVisible.AsEnumerable().Reverse().ToList();
+				form.Controls.OfType<IButtonControl>().Single(x => ((Control)x).Text.Replace("&","")=="Yes").PerformClick();
+				return true;
+			});
+			Assert.AreEqual(1,listMessages.Count,string.Join(" | ",listMessages));
+		}
+
 		#region The copy of the schedule
 		///<summary>What an await comes back to, as inside the program's own message loop, also for a handler that the test calls.</summary>
 		private static void KeepWindowContext() {

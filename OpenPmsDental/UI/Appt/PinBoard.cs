@@ -458,6 +458,11 @@ namespace OpenPmsDental.UI {
 			Invalidate();
 		}
 
+		///<summary>Takes this appointment off, whichever is chosen: another one can have come while a question was open.</summary>
+		public void ClearApt(long aptNum) {
+			ClearAt(ListPinBoardItems.FindIndex(x => x.AptNum==aptNum));
+		}
+
 		///<summary>Used by parent form when a dialog needs to be displayed, but mouse might be down.  This forces a mouse up, and cleans up any mess so that dlg can show.</summary>
 		public void MouseUpForced() {
 			if(contrTempPinAppt!=null) {

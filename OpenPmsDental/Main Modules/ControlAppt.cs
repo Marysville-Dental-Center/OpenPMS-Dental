@@ -1517,8 +1517,8 @@ namespace OpenPmsDental {
 					if(appointment==null || appointment.AptDateTime.Year>1880){//If appointment is already deleted or if date is now present
 						//don't do anything to db.  Appt removed from pinboard above, and Refresh will happen below.
 					}
-					else{
-						Routed_ClearFromPinboard(aptNum);
+					else if(!Routed_ClearFromPinboard(aptNum)) {
+						return;//it stays on the pinboard
 					}
 				}
 				else {//was actually on the unscheduled list
@@ -1533,7 +1533,9 @@ namespace OpenPmsDental {
 			}
 			else {//Not sure when this would apply, since new appts start out as unsched.  Maybe patient notes?  Leave it just in case.
 				//this gets rid of new appointments that never made it off the pinboard
-				Routed_ClearFromPinboard(aptNum);
+				if(!Routed_ClearFromPinboard(aptNum)) {
+					return;//it stays on the pinboard
+				}
 			}
 			pinBoard.ClearAt(idx);
 			if(pinBoard.ListPinBoardItems.Count>0) {
@@ -1577,14 +1579,14 @@ namespace OpenPmsDental {
 			Appointment appointment=GetAppointmentShown(PIn.Long(e.DataRowAppt["AptNum"].ToString()));
 			if(appointment==null) {
 				MsgBox.Show(this,"This appointment has been deleted since it was moved to the pinboard. It will now be cleared from the pinboard.");
-				pinBoard.ClearAt(pinBoard.SelectedIndex);
+				pinBoard.ClearApt(PIn.Long(e.DataRowAppt["AptNum"].ToString()));
 				pinBoard_ApptMovedFromPinboard_Cleanup();
 				return;
 			}
 			//This hook is specifically called after we know a valid appointment has been identified.
 			Plugins.HookAddCode(this, "ContrAppt.pinBoard_MouseUp_validation_end",appointment);//hook name is historical
 			if(AppointmentCalls.IsOn() && !AppointmentL.IsWhereShown(this,appointment,e.DataRowAppt,isStatusCompared:false)) {
-				pinBoard.ClearAt(pinBoard.SelectedIndex);
+				pinBoard.ClearApt(appointment.AptNum);
 				pinBoard_ApptMovedFromPinboard_Cleanup();
 				RefreshPeriod();
 				return;
@@ -1931,7 +1933,7 @@ namespace OpenPmsDental {
 				}
 			}
 			Procedures.SetProvidersInAppointment(appointment,procsForSingleApt,isUpdatingFees,procFeeHelper);
-			pinBoard.ClearAt(pinBoard.SelectedIndex);
+			pinBoard.ClearApt(PIn.Long(e.DataRowAppt["AptNum"].ToString()));//a planned one: appointment is the one made from it
 			contrApptPanel.SelectedAptNum=appointment.AptNum;
 			//SetDateSelected(apptCur.AptDateTime);
 			//RefreshPeriod(isRefreshSchedules:true);//date moving to for this computer; This line may not be needed
@@ -1966,7 +1968,7 @@ namespace OpenPmsDental {
 				listOpNums=contrApptPanel.ListOpsVisible.Select(x => x.OperatoryNum).ToList();
 				listProvNums=contrApptPanel.ListProvsVisible.Select(x => x.ProvNum).ToList();
 			}
-			ModuleSelected(_patient.PatNum,listOpNums:listOpNums,listProvNums:listProvNums);
+			ModuleSelected(_patient?.PatNum??0,listOpNums:listOpNums,listProvNums:listProvNums);//nobody is chosen after another user has logged on, and the pinboard keeps what is on it
 			if(pinAptNum!=0){
 				SendToPinBoardAptNums(new List<long>(){pinAptNum});
 			}
