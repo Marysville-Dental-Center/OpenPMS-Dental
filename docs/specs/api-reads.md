@@ -661,6 +661,8 @@ The columns stay, as they are Open Dental's.
 | **In the API** | `setUserodPasswordHash`; `PasswordHash`, `IsStrong` and `IsPasswordResetRequired` in `saveUserod`, `copyUserod`, `createProviderUsers`, `saveProvider` and `applyCentralSecurity`; `badge_needs_password`. Then nothing made from a password reaches the API at all |
 | **In the texts** | [ANS-ACCESS](../port-notes/ANS-ACCESS.md), "Users and passwords" in [installing.md](../admin/installing.md#users-and-passwords), section 4.2 of [api-security-practice.md](api-security-practice.md#42-passwords), the how-to guides of signing in: rewritten with the release, as they describe what holds until then |
 
+The windows are built and switched off: with `DomainLogin.IsWindowsAccountsOnly` none of them asks for a password or has a rule for one ([SIGNIN-1](../port-notes/SIGNIN-1.md#no-password-in-any-window)).
+
 `tools/DevDbTool` (`SchemaCheck.cs:206`, `InitSqlScrub.cs:191`) stays: it works on a database file. Tests give the program a directory of their own, as now (`DomainLogin.Directory`); the program itself has no setting that would choose one.
 
 **Outside this repository** other programs may read the practice's users with the workstations' database account. Before that account goes (section 11) each practice looks for its other users: computers with an older release, plug-ins, programs beside this one. A guide for the administrator says how: the database's list of accounts, and a day of its record of statements.

@@ -18,6 +18,7 @@ namespace OpenPmsDental {
 		private string _domainObjectGuid;
 		///<summary>The box as the window opened. The reminder's date is written only when the box is changed.</summary>
 		private bool _isBackupReminderDisabledOld;
+		private bool _isDomainPathOffered;
 
 		public FormGlobalSecurity() {
 			InitializeComponent();
@@ -36,7 +37,7 @@ namespace OpenPmsDental {
 			checkCannotEditOwn.Checked=PrefC.GetBool(PrefName.TimecardUsersDontEditOwnCard);
 			checkCannotEditOwn.Enabled=checkTimecardSecurityEnabled.Checked;
 			checkCannotEditPastPayPeriods.Enabled=checkTimecardSecurityEnabled.Checked;
-			checkDomainLoginEnabled.Checked=PrefC.GetBool(PrefName.DomainLoginEnabled);
+			checkDomainLoginEnabled.Checked=DomainLogin.IsSwitchedOn();//with Windows accounts only Save stores it so, for the service asks the stored switch
 			textDomainLoginPath.ReadOnly=!checkDomainLoginEnabled.Checked;
 			textDomainLoginPath.Text=PrefC.GetString(PrefName.DomainLoginPath);
 			checkDomainLoginForSigBoxes.Checked=DomainLogin.IsForSigBoxesSettingOn();//ODOPTS: Open Dental's DomainLoginForSigBoxes, on when missing
@@ -70,6 +71,40 @@ namespace OpenPmsDental {
 					comboGroups.SelectedIndex=i;
 				}
 			}
+			if(DomainLogin.IsWindowsAccountsOnly) {
+				HidePasswordRules();
+			}
+		}
+
+		///<summary>With Windows accounts only (docs/specs/api-reads.md, 8.6) the rules for passwords are the domain's, and domain login is always on: of its box the path stays. What stands below moves up. The rules
+		///stay stored as they are.</summary>
+		private void HidePasswordRules() {
+			foreach(Control control in new Control[] { checkPasswordsMustBeStrong,checkPasswordsStrongIncludeSpecial,checkPasswordForceWeakToStrong,checkDomainLoginEnabled,checkDomainLoginForSigBoxes }) {
+				control.Visible=false;
+			}
+			int margin=groupBox1.Height-checkDomainLoginForSigBoxes.Bottom;
+			LayoutManager.MoveLocation(labelDomainPath,new Point(labelDomainPath.Left,checkDomainLoginEnabled.Top));
+			LayoutManager.MoveLocation(textDomainLoginPath,new Point(textDomainLoginPath.Left,checkDomainLoginEnabled.Top));
+			int heightGroup=textDomainLoginPath.Bottom+margin;
+			int pixelsUpGroup=groupBox1.Height-heightGroup;
+			int topGroup=groupBox1.Top;
+			int pixelsUp=checkUserNameManualEntry.Top-checkPasswordsMustBeStrong.Top;
+			LayoutManager.MoveHeight(groupBox1,heightGroup);
+			foreach(Control control in new Control[] { checkUserNameManualEntry,checkBadgeLogIn,checkMaintainPatient,comboGroups,labelPermission,textLogOffAfterMinutes,label3,checkAllowLogoffOverride,
+				groupBox1,groupBox2,checkAuditPatientSelected })
+			{
+				LayoutManager.MoveLocation(control,new Point(control.Left,control.Top-pixelsUp-(control.Top>topGroup ? pixelsUpGroup : 0)));
+			}
+			textDomainLoginPath.Enter+=textDomainLoginPath_Enter;
+		}
+
+		///<summary>In place of the click on the switch: this computer's own domain is offered once while there is no path.</summary>
+		private void textDomainLoginPath_Enter(object sender,EventArgs e) {
+			if(_isDomainPathOffered || !string.IsNullOrWhiteSpace(textDomainLoginPath.Text)) {
+				return;
+			}
+			_isDomainPathOffered=true;
+			OfferDomainPath();
 		}
 
 		private void checkTimecardSecurityEnabled_Click(object sender,EventArgs e) {
@@ -101,6 +136,10 @@ namespace OpenPmsDental {
 			if(!checkDomainLoginEnabled.Checked || !string.IsNullOrWhiteSpace(textDomainLoginPath.Text)) {
 				return;
 			}
+			OfferDomainPath();
+		}
+
+		private void OfferDomainPath() {
 			if(MsgBox.Show(this,MsgBoxButtons.YesNo,"Would you like to use your current domain as the domain login path?")) {
 				DirectoryEntry directoryEntryRoot = new DirectoryEntry("LDAP://RootDSE");
 				if(directoryEntryRoot.Properties["defaultNamingContext"].Value==null) {

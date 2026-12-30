@@ -108,7 +108,7 @@ namespace OpenPmsDental{
 			}
 			textUserName.Text=UserodCur.UserName;
 			textDomainUser.Text=DomainLogin.GetAccountName(UserodCur.DomainUser);
-			if(!PrefC.GetBool(PrefName.DomainLoginEnabled) && !DomainLogin.IsWindowsAccountsOnly) {
+			if(!DomainLogin.IsSwitchedOn()) {
 				labelDomainUser.Visible=false;
 				textDomainUser.Visible=false;
 				butPickDomainUser.Visible=false;

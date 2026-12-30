@@ -69,6 +69,30 @@ namespace ODOPTSTests {
 			Assert.AreEqual(0,AccessRig.LogTexts(_securityLogNum).Count);
 		}
 
+		///<summary>docs/specs/api-reads.md, 8.6: the rules for passwords are not there and not changed; domain login has no switch and is stored as on, for the service asks what is stored.</summary>
+		[TestMethod]
+		public void WindowsAccountsOnly_TheRulesForPasswordsStayAsTheyAre() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.PasswordsMustBeStrong,"1"),(PrefName.PasswordsStrongIncludeSpecial,"1"),(PrefName.PasswordsWeakChangeToStrong,"0"),
+				(PrefName.DomainLoginEnabled,"0"),(PrefName.DomainLoginPath,"LDAP://DC=example,DC=local"));
+			DomainLogin.FuncIsWindowsAccountsOnlyOverride=() => true;
+			try {
+				SaveGlobalSecurity(form => {
+					Control Find(string name) => AccessRig.Get<Control>(form,name);
+					Assert.AreEqual(Find("checkPasswordsMustBeStrong").Top,Find("checkUserNameManualEntry").Top,"What stands below moves up.");
+					Assert.AreEqual(Find("checkDomainLoginEnabled").Top,Find("textDomainLoginPath").Top);
+					Assert.IsTrue(Find("groupBox1").Bottom<Find("groupBox2").Top);
+					Assert.IsTrue(Find("groupBox2").Bottom<Find("checkAuditPatientSelected").Top);
+					Assert.IsFalse(AccessRig.Get<TextBox>(form,"textDomainLoginPath").ReadOnly);
+				});
+				Assert.IsTrue(DomainLogin.IsEnabled());
+			}
+			finally {
+				DomainLogin.FuncIsWindowsAccountsOnlyOverride=null;
+			}
+			Assert.AreEqual("1|1|0|1",string.Join("|",new[] { PrefName.PasswordsMustBeStrong,PrefName.PasswordsStrongIncludeSpecial,PrefName.PasswordsWeakChangeToStrong,PrefName.DomainLoginEnabled }
+				.Select(x => ScratchDb.GetPrefRaw(x.ToString()))));
+		}
+
 		[TestMethod]
 		public void GlobalSecurity_StrongPasswordsTurnedOn_ReachesTheOtherComputers() {
 			SaveGlobalSecurity();

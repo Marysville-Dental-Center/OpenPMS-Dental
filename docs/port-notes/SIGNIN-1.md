@@ -73,6 +73,7 @@ With Windows accounts only (`DomainLogin.IsWindowsAccountsOnly`, off in this bui
 | Copy User | makes the copy at once. It has no Windows account until one is entered, so nobody can sign in with it |
 | Provider Setup, Create Users | shows no list of start passwords |
 | Edit Provider (dental school), Student Edit | without the password and what is said about it |
+| Global Security Settings | without the three rules for passwords, which are the domain's then and stay stored as they are, and without the two switches of Domain Login, which are always on. The domain's path stays; this computer's own domain is offered once when the box is empty |
 
 **A new user still gets a random password that is told to nobody** and need not be changed, as the OpenPMS API takes no new user without one. Once it does, none is made (`StartPasswords`, marked "FALLBACK until").
 
@@ -86,7 +87,7 @@ No real domain was asked for this, by a test or otherwise. What has to be tried 
 - `tests/ODOPTSTests/AccessLogOnTests.cs`: `Startup_OnlyAnActiveAccount_IsSignedInWithoutAsking`.
 - `tests/SignatureTests/WindowsAccountListTests.cs`: what is said of each user, what is marked, what is proposed, the line at the top. `tests/ODOPTSTests/WindowsAccountsWindowTests.cs`: each click with its question, its save and its line; a change on
   another computer; the same through the OpenPMS API. `tests/UiRefreshTests/WindowsAccountsGallery.cs` draws the window.
-- `tests/ODOPTSTests/AccessAnswersTests.cs`: `WindowsAccountsOnly_NoWindowHasAPassword`; the File menu in `StartWithoutDatabaseTests` (`tests/OpenPmsApiTests`).
+- `tests/ODOPTSTests/AccessAnswersTests.cs`: `WindowsAccountsOnly_NoWindowHasAPassword`, and in `AccessSettingsTests.cs` `WindowsAccountsOnly_TheRulesForPasswordsStayAsTheyAre`; the File menu in `StartWithoutDatabaseTests` (`tests/OpenPmsApiTests`).
 - `tests/ODOPTSTests/AccessBadgeTests.cs`: each answer of the domain, silence, a user without a link, another domain, the window while it asks, and a number that two users would share.
 - An identifier without a name: `AnIdentifierWithoutAName_IsNoLink`, and lines in `AccessAnswersRulesTests` (an administrator's way in, a new database) and `AccessUserRulesTests` (a badge).
 

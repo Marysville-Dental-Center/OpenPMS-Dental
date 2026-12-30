@@ -99,7 +99,7 @@ namespace ODOPTSTests {
 			Assert.IsTrue(File.Exists(Path.Combine(folder,"5-own-password-in-edit-user-150.png")));
 		}
 
-		///<summary>G-NO-PASSWORDS: Edit User, Edit Provider and Student Edit as they are and with Windows accounts only.</summary>
+		///<summary>G-NO-PASSWORDS: Edit User, Edit Provider, Student Edit and Global Security Settings as they are and with Windows accounts only.</summary>
 		[TestMethod]
 		public void NoPasswords() {
 			string folder=Environment.GetEnvironmentVariable(VARIABLE_FOLDER)??"";
@@ -138,6 +138,7 @@ namespace ODOPTSTests {
 							Assert.IsTrue(File.Exists(path),path);
 						}
 						Draw(() => new FormUserEdit(userod),"6-edit-user");
+						Draw(() => new FormGlobalSecurity(),"9-global-security-settings");
 						Draw(() => new FormProvStudentEdit { ProviderStudent=new Provider { IsNew=true,FName="Sam",LName="Student" } },"7-student-edit");
 						Draw(() => new FormProvEdit { ProviderCur=new Provider { IsNew=true,IsInstructor=true,FName="Ira",LName="Instructor" },IsNew=true },"8-edit-provider-dental-schools",form => {
 							OpenPmsDental.UI.TabControl tabControl=AccessRig.Get<OpenPmsDental.UI.TabControl>(form,"tabControlProvider");

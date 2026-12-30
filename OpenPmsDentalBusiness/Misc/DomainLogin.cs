@@ -20,7 +20,7 @@ namespace OpenPmsDentalBusiness {
 
 		public static DomainLoginSettings FromPrefs() {
 			return new DomainLoginSettings {
-				IsEnabled=PrefC.GetBool(PrefName.DomainLoginEnabled),
+				IsEnabled=DomainLogin.IsSwitchedOn(),
 				LdapPath=PrefC.GetString(PrefName.DomainLoginPath),
 				DomainObjectGuid=DomainGuid.Get(),
 			};
@@ -90,6 +90,11 @@ namespace OpenPmsDentalBusiness {
 			return GetDirectory(null);
 		}
 
+		///<summary>The switch in Global Security Settings. With Windows accounts only there is no other way to sign in, so it is always on.</summary>
+		public static bool IsSwitchedOn() {
+			return IsWindowsAccountsOnly || PrefC.GetBool(PrefName.DomainLoginEnabled);
+		}
+
 		///<summary>True when domain login is on and has a path. The log on window shows its domain option only then.</summary>
 		public static bool IsEnabled() {
 			return SignInSource.Get().GetDomainSettings().IsUsable;
@@ -124,7 +129,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>IsOfferedInChangeUser from the preferences.</summary>
 		public static bool IsOfferedInChangeUser(bool isSigBox) {
-			return IsOfferedInChangeUser(isSigBox,IsEnabled(),IsForSigBoxesSettingOn());
+			return IsOfferedInChangeUser(isSigBox,IsEnabled(),IsWindowsAccountsOnly || IsForSigBoxesSettingOn());
 		}
 
 		///<summary>Reduces what the user typed to the bare account name: "EXAMPLE\jsmith" and "jsmith@example.local" both become "jsmith".</summary>
