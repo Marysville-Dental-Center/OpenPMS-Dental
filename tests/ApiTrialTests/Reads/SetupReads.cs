@@ -37,7 +37,7 @@ namespace ApiTrialTests.Reads {
 				.Concat(Each(x,"allergydef","MedicationNum",y => AllergyDefs.GetAllergyDefFromMedication(y),"medication")));
 			yield return MakeRows<AutoNote>("AutoNoteProcCodes",new[] { "AutoNoteProcCodes.GetAll" },"",x => new[] { Ask("all",() => AutoNoteProcCodes.GetAll().Select(y => y.AutoNoteNum+" "+y.ProcCodes).ToList()) });
 			yield return MakeRows<Cert>("Certs",new[] { "Certs.GetAllForCategory","Certs.GetOne" },nameof(Cert.ItemOrder),x => Each(x,"cert","CertCategoryNum",y => Certs.GetAllForCategory(y)).Concat(Each(x,"cert","CertNum",y => Certs.GetOne(y),"one")));
-			yield return MakeRows<Dunning>("Dunnings",new[] { "Dunnings.Refresh" },nameof(Dunning.ClinicNum)+","+nameof(Dunning.BillingType),x => new[] { Ask("all",() => Dunnings.Refresh(null)) }
+			yield return MakeRows<OpenPmsDentalBusiness.Dunning>("Dunnings",new[] { "Dunnings.Refresh" },nameof(OpenPmsDentalBusiness.Dunning.ClinicNum)+","+nameof(OpenPmsDentalBusiness.Dunning.BillingType),x => new[] { Ask("all",() => Dunnings.Refresh(null)) }
 				.Concat(EachClinic(x,y => Dunnings.Refresh(new List<long> { y,-2 }))));
 			yield return MakeRows<Disease>("Diseases, patients of a problem",new[] { "DiseaseDefs.GetPatientCount" },"",x => Each(x,"disease","DiseaseDefNum",y => DiseaseDefs.GetPatientCount(y).ToString()));
 			yield return MakeRows<Schedule>("Schedules, two years",new[] { "Schedules.GetTwoYearPeriod" },"",x => new[] { Ask("since a year",() => Schedules.GetTwoYearPeriod(x.Now.Date.AddYears(-1))) });

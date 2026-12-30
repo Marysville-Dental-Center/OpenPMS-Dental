@@ -124,7 +124,7 @@ namespace ApiTrialTests.Actions {
 					y.PatNumSubj=x.Keys["patient"];
 				});
 			},x => {//FormEmailInbox.butDelete_Click
-				EmailMessage emailMessage=EmailMessages.GetOne(x.Keys["webmail"]);
+				OpenPmsDentalBusiness.EmailMessage emailMessage=EmailMessages.GetOne(x.Keys["webmail"]);
 				EmailMessages.Delete(emailMessage);
 				EmailMessages.LogWebMailDeleted(emailMessage);
 			}) { Permission=EnumPermType.EmailMessageDelete },
