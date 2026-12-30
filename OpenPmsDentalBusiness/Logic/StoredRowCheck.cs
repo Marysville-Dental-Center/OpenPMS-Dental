@@ -10,6 +10,7 @@ using System.Reflection;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using OpenPmsDentalBusiness.Api;
+using CodeBase;
 
 namespace OpenPmsDentalBusiness {
 	public static class StoredRowCheck {
@@ -59,7 +60,7 @@ namespace OpenPmsDentalBusiness {
 				return;
 			}
 			throw ApiPreconditionFailedException.WithMessage(operationId,"changed_since_read","",G("This procedure of the claim was changed after this window read it, so nothing was deleted.")+"\r\n- "
-				+G("Insurance Paid")+": "+G("now")+" "+(claimProcStored.InsPayAmt??0).ToString("n",CultureInfo.CurrentCulture)+", "+G("in this window")+" "+claimProcRead.InsPayAmt.ToString("n",CultureInfo.CurrentCulture)
+				+G("Insurance Paid")+": "+G("now")+" "+(claimProcStored.InsPayAmt??0).ToString("n",CultureInfo.CurrentCulture)+", "+G("in this window")+" "+claimProcRead.InsPayAmt.ToStringNetFx("n",CultureInfo.CurrentCulture)
 				+"\r\n\r\n"+G("Close the window and open it again to see what is there now."));
 		}
 

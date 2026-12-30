@@ -175,7 +175,7 @@ namespace OpenPmsDentalBusiness {
 			List<ClaimProc> listChanged=listItemsMissing.Select(item => item.ClaimProcNum>0 ? listClaimProcsNow.Find(x => x.ClaimProcNum==item.ClaimProcNum && IsReceived(x))
 				: listNumsBefore==null ? null : listLeft.Find(x => IsKind(item,x) && IsReceived(x))).Where(x => x!=null).Select(x => x!).Distinct().ToList();
 			if(listChanged.Count>0) {
-				throw Api.Ledger.MoneySaves.MakeChangedSince(apiOperation,string.Join("; ",listChanged.Select(x => Lans.g("TableClaimProc","Ins Pay")+" "+x.InsPayAmt.ToString("n",CultureInfo.CurrentCulture)+", "
+				throw Api.Ledger.MoneySaves.MakeChangedSince(apiOperation,string.Join("; ",listChanged.Select(x => Lans.g("TableClaimProc","Ins Pay")+" "+x.InsPayAmt.ToStringNetFx("n",CultureInfo.CurrentCulture)+", "
 					+x.DateCP.ToString("d",CultureInfo.CurrentCulture))));
 			}
 			if(countThere>0) {
@@ -228,8 +228,8 @@ namespace OpenPmsDentalBusiness {
 			string text=Lans.g("FormClaimEdit","Stored on this claim now:");
 			foreach(ClaimProc claimProc in listPayments.Take(COUNT_SHOWN)) {
 				text+="\r\n- "+claimProc.DateCP.ToString("d",CultureInfo.CurrentCulture)+", "+(claimProc.ProcNum==0 ? Lans.g("FormClaimEdit","Total Payment") : claimProc.Status==ClaimProcStatus.Supplemental
-					? Lans.g("FormClaimEdit","Supplemental") : Lans.g("FormClaimEdit","By Procedure"))+": "+Lans.g("TableClaimProc","Ins Pay")+" "+claimProc.InsPayAmt.ToString("n",CultureInfo.CurrentCulture)+", "
-					+Lans.g("TableClaimProc","Write-off")+" "+claimProc.WriteOff.ToString("n",CultureInfo.CurrentCulture);
+					? Lans.g("FormClaimEdit","Supplemental") : Lans.g("FormClaimEdit","By Procedure"))+": "+Lans.g("TableClaimProc","Ins Pay")+" "+claimProc.InsPayAmt.ToStringNetFx("n",CultureInfo.CurrentCulture)+", "
+					+Lans.g("TableClaimProc","Write-off")+" "+claimProc.WriteOff.ToStringNetFx("n",CultureInfo.CurrentCulture);
 			}
 			return text+(listPayments.Count>COUNT_SHOWN ? "\r\n- ..." : "");
 		}
