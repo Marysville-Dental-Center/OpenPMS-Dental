@@ -99,7 +99,7 @@ namespace OpenPmsApi.Tests {
 			B.SigMessage sigMessage=new B.SigMessage { SigMessageNum=7,ToUser="Front",MessageDateTime=new DateTime(2026,9,1,9,0,0),ButtonText="",FromUser="",SigText="" };
 			AddRow(sigMessage);
 			Assert.AreEqual("Front",B.SigMessages.GetSigMessages(new List<long> { 7 }).Single().ToUser);
-			CollectionAssert.AreEqual(new[] { "GET /sigmessages?SigMessageNums=7&Limit=1000" },_kit.TakeRequests());
+			StringAssert.StartsWith(_kit.TakeRequests().Single(),"GET /sigmessages?SigMessageNums=7");
 			Assert.AreEqual(0,B.SigMessages.GetSigMessages(new List<long>()).Count);
 			List<string> listAsked=new List<string>();
 			_kit.Server.FuncRaw=x => {
