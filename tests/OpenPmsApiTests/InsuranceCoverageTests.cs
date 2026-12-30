@@ -168,7 +168,7 @@ namespace OpenPmsApi.Tests {
 			JsonObject MakeSub(long insSubNum,long planNum,string dateEffective,string? dateTerm,int count,bool isGone) => new JsonObject { ["InsSubNum"]=insSubNum,["PlanNum"]=planNum,["Subscriber"]=_patNum,
 				["SubscriberName"]=new JsonObject { ["PatNum"]=_patNum,["LName"]="Sampleton",["FName"]="Sam",["Preferred"]="",["MiddleI"]="" },["CarrierNum"]=isGone ? null : (JsonNode)_carrierNum,
 				["CarrierName"]=isGone ? "" : "Covered Example",["ClaimFormNum"]=null,["IsMedical"]=false,["DateEffective"]=dateEffective,["DateTerm"]=dateTerm,["IsOfPatient"]=count>0,["PatPlanCount"]=count,
-				["IsPlanGone"]=isGone };
+				["IsPlanGone"]=isGone,["IsPlanHidden"]=false };
 			return new JsonObject { ["PatNum"]=_patNum,["PatPlans"]=new JsonArray(new JsonObject { ["PatPlanNum"]=1,["Ordinal"]=1,["InsSubNum"]=_insSubNum,["Relationship"]="Self" }),
 				["InsSubs"]=new JsonArray(MakeSub(_insSubNumUnused,_planNumOther,"2025-01-01","2025-12-31",0,isPlanGone),MakeSub(_insSubNum,_planNum,"2026-01-01",null,2,false)),
 				["Covers"]=new JsonObject { ["PatNums"]=new JsonArray(_patNum,_patNumChild) },["ServerDateTime"]="2026-09-01T09:00:00-07:00" };

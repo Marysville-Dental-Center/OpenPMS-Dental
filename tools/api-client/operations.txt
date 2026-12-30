@@ -1642,3 +1642,12 @@ listGradingScaleItems
 listScreenGroups
 listScreens
 listScreenPats
+# The windows of a patient's forms: Import Form, the kiosk's forms, the records a sheet can be about, the referral letter's tooth chart. And Edit Screening Group in one answer.
+getPatientFormImport
+getPatientKioskForms
+getRecordsForSheet
+getLetterToothChart
+getScreenGroupEdit
+# A transaction (etrans) as it is opened from a history, in one read; and which alerts a user is subscribed to.
+getEtransEdit
+listAlertSubs

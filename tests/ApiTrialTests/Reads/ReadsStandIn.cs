@@ -179,7 +179,7 @@ namespace ApiTrialTests.Reads {
 		///<summary>The subscriptions that somebody of the family has or is covered by.</summary>
 		private static JsonObject MakePlansToChoose(MySqlConnection mySqlConnection,long patNum) {
 			string family="(SELECT PatNum FROM patient WHERE Guarantor=(SELECT Guarantor FROM patient WHERE PatNum="+patNum+"))";
-			DataTable table=GetTable(mySqlConnection,"SELECT inssub.InsSubNum,inssub.PlanNum,Subscriber,patient.PatNum,LName,FName,Preferred,MiddleI,insplan.PlanNum AS PlanThere,insplan.CarrierNum,CarrierName,ClaimFormNum,IsMedical,"
+			DataTable table=GetTable(mySqlConnection,"SELECT inssub.InsSubNum,inssub.PlanNum,Subscriber,patient.PatNum,LName,FName,Preferred,MiddleI,insplan.PlanNum AS PlanThere,insplan.IsHidden AS PlanHidden,insplan.CarrierNum,CarrierName,ClaimFormNum,IsMedical,"
 				+"DateEffective,DateTerm,(SELECT COUNT(*) FROM patplan WHERE patplan.InsSubNum=inssub.InsSubNum) AS Uses,EXISTS(SELECT 1 FROM patplan WHERE patplan.InsSubNum=inssub.InsSubNum AND PatNum="+patNum+") AS IsOfPatient "
 				+"FROM inssub LEFT JOIN patient ON patient.PatNum=Subscriber LEFT JOIN insplan ON insplan.PlanNum=inssub.PlanNum LEFT JOIN carrier ON carrier.CarrierNum=insplan.CarrierNum "
 				+"WHERE Subscriber IN "+family+" OR inssub.InsSubNum IN (SELECT InsSubNum FROM patplan WHERE PatNum IN "+family+")");
@@ -194,7 +194,7 @@ namespace ApiTrialTests.Reads {
 						["MiddleI"]=x["MiddleI"].ToString() },
 					["CarrierNum"]=ToKey(ToLong(x["CarrierNum"])),["CarrierName"]=x["CarrierName"].ToString(),["ClaimFormNum"]=ToKey(ToLong(x["ClaimFormNum"])),["IsMedical"]=ToLong(x["IsMedical"])!=0,
 					["DateEffective"]=ToDay(x["DateEffective"]),["DateTerm"]=ToDay(x["DateTerm"]),["IsOfPatient"]=ToLong(x["IsOfPatient"])!=0,["PatPlanCount"]=ToLong(x["Uses"]),
-					["IsPlanGone"]=x["PlanThere"]==DBNull.Value })) };
+					["IsPlanGone"]=x["PlanThere"]==DBNull.Value,["IsPlanHidden"]=ToLong(x["PlanHidden"])!=0 })) };
 		}
 
 		///<summary>The one report that is answered here: the others' answers are those of tests/BPROCTests (ReportsByApi*DbTests). The line of the Audit Trail first, as the service writes one for each run.</summary>

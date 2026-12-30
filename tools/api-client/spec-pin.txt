@@ -181,8 +181,10 @@
 # To 3c0a4e7 with what the log-on window shows and who has a Windows account or a badge, before anybody is signed in; the published release, its files and its publishing, for which an unsigned release is refused for good once there is a release key; the state of the backups; the
 # insurance verification list; a customer's signature that the server passes on (SignedByServer); the runs of the maintenance checks and tools; the two patients of a merge and the files that stayed behind; whether a limit of a plan counts toward the yearly maximum; an insurance summary with the family's amounts and limits; card terminals and the processors' own pages, which the server waits for in a window's place; the rest of Database Maintenance's checks and tools, with the list that its window shows.
 # To 601763d with what is left of a plan's deductible and the subscriber's names in the insurance summary; a clearinghouse connection's test with its details; the medical history, a prescription with its alerts and what a change calls for, each in one read; a procedure's insurance history with what its window shows; a class with its students' requirements, and whether a grading scale is in use; the card charge that is still open, for the question before the next one; whether QuickBooks Online is connected.
+# To ea4d3ea with the windows of a patient's forms (what an import puts where, the kiosk's forms, the records a sheet can be about, the referral letter's tooth chart), the laboratory's e-mail address with a lab slip, what a form offers of a family's insurance, the window of a
+# screening group in one read, the records that a claim's missing information is about, the carrier of a claim to send, and a transaction opened from a history in one read.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=601763d81dfe9f25c8d00f6bf268e2b70d9f8c10
+commit=ea4d3ea5d71e68ee809aa586919efe6558a3fc88
 version=1.0.0-draft
-bundle-sha256=dcb859db2e7d7c6f1c4738c5b10e00b446744142adf3a5f7250c9d59f4bd2a22
+bundle-sha256=7e3e5066c71c759301a7a112affd004ccefdfee6fb71bbd8d35296c5a0972640

@@ -45,7 +45,7 @@ namespace OpenPmsApi.Tests {
 				["SubscriberName"]=lName=="" ? null : new JsonObject { ["PatNum"]=insSubNum+100,["LName"]=lName,["FName"]="Sam",["Preferred"]="Al",["MiddleI"]="Q" },
 				["CarrierNum"]=isPlanGone ? null : (JsonNode)3,["CarrierName"]=isPlanGone ? "" : "Synthetic Dental "+insSubNum,["ClaimFormNum"]=isPlanGone ? null : (JsonNode)(insSubNum+1000),
 				["IsMedical"]=insSubNum==2,["DateEffective"]=dateEffective,["DateTerm"]=dateEffective==null ? null : "2026-12-31",["IsOfPatient"]=isOfPatient,["PatPlanCount"]=patPlanCount,
-				["IsPlanGone"]=isPlanGone };
+				["IsPlanGone"]=isPlanGone,["IsPlanHidden"]=false };
 		}
 
 		private static JsonObject MakePatPlan(long insSubNum,int ordinal,string relationship="Child") {
