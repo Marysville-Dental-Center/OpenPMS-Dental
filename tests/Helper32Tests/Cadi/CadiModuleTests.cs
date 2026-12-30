@@ -596,7 +596,9 @@ namespace Helper32Tests.Cadi {
 				"if(CADIWindow.SendData(cadiPatient)) {\n\t\t\t\t\t\treturn;\n\t\t\t\t\t}",
 				"SendDataToHelper(cadiPatient);",
 				"MessageBox.Show(e.Message);",
-				"SecurityLogs.MakeLogEntry(EnumPermType.ChartModule,ODMethodsT.Coalesce(pat).PatNum,e.Message);",
+				"if(pat!=null || !OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.IsOn()) {",
+				"AuditTrailLines.Enter(new OpenPmsDentalBusiness.Api.ApiAuditLine { Kind=\"ProgramLinkFailed\",ProgramNum=ProgramCur.ProgramNum,PatNum=pat?.PatNum,",
+				"() => SecurityLogs.MakeLogEntry(EnumPermType.ChartModule,ODMethodsT.Coalesce(pat).PatNum,e.Message));",//the program's own entry, as before, while it writes the Audit Trail itself
 				"Helper32Client.Default.CallPumping(CadiCommands.MODULE,CadiCommands.SEND_DATA,CadiCommands.EncodePatient(cadiPatient),null,_timeSpanCall,",
 			};
 			int index=0;
