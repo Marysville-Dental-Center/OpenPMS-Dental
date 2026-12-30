@@ -4641,9 +4641,12 @@ using OpenPmsDental.UI;
 				}
 			}
 			int heightCell;
+			//In the program a window's Graphics always has 96 dpi (docs/port-notes/SCALED-SCREEN.md). In a test or a gallery on a scaled screen it can have that screen's, which would count the scale twice.
+			float scaleGraphics=IsPrintFonts() ? 1 : 96f/Math.Max(1f,g.DpiX);
+			float heightFont=IsPrintFonts() ? font.Height : (float)Math.Ceiling(font.GetHeight(96));//Font.Height goes by the same
 			if(WrapText) {//make row taller after measuring
-				//for measurement, we need to use a scaled font (not sure why)
-				Font fontMeas=new Font(font.FontFamily,ScaleMS(font.Size),font.Style);
+				//The Graphics does not have the window's scale, so the font has it.
+				using Font fontMeas=new Font(font.FontFamily,ScaleMS(font.Size)*scaleGraphics,font.Style);
 				//find the tallest col
 				for(int j=0;j<ListGridRows[i].Cells.Count;j++) {
 					if(_hasEditableColumn) {
@@ -4697,7 +4700,7 @@ using OpenPmsDental.UI;
 					}
 				}
 				if(ListGridRows[i].State.HeightMain<4) {
-					ListGridRows[i].State.HeightMain=(int)ScaleMS(font.Height);
+					ListGridRows[i].State.HeightMain=(int)ScaleMS(heightFont);
 				}
 			}
 			else {//text not wrapping
@@ -4705,7 +4708,7 @@ using OpenPmsDental.UI;
 					ListGridRows[i].State.HeightMain=HeightEditableRow();
 				}
 				else {
-					ListGridRows[i].State.HeightMain=(int)ScaleMS(font.Height)+1;
+					ListGridRows[i].State.HeightMain=(int)ScaleMS(heightFont)+1;
 				}
 			}
 			if(_heightImage>ListGridRows[i].State.HeightMain) {//_heightImage is already scaled to current dpi
@@ -4716,7 +4719,8 @@ using OpenPmsDental.UI;
 				if(strToMeasure.Length>TEXT_LENGTH_LIMIT){
 					strToMeasure=strToMeasure.Substring(0,TEXT_LENGTH_LIMIT)+"\r\n"+Lans.g(this,"...more...");
 				}
-				float heightNote=g.MeasureString(strToMeasure,fontNormal,_widthNote,_stringFormat).Height;//Notes cannot be bold.  Always normal font.
+				using Font fontNote=new Font(fontNormal.FontFamily,fontNormal.Size*scaleGraphics,fontNormal.Style);
+				float heightNote=g.MeasureString(strToMeasure,fontNote,_widthNote,_stringFormat).Height;//Notes cannot be bold.  Always normal font.
 				heightNote=ScaleMS(heightNote);
 				ListGridRows[i].State.HeightNote=(int)heightNote;
 			}

@@ -41,6 +41,38 @@ namespace UiRefreshTests {
 				"without a fill column the last one, which these grids stretch, takes the room left");
 		}
 
+		///<summary>The program measures at 96 dpi whatever the screen (docs/port-notes/SCALED-SCREEN.md), a gallery on a scaled screen need not: its pictures at 150% had rows three times as high as their text.</summary>
+		[TestMethod]
+		public void GridOD_RowHeights_AreTheSame_WhateverTheProcessTakesForTheScreen() {
+			IconRendererTests.RunSta(() => {
+				foreach((float scale,bool isEditable) in new[] { (1f,false),(1.5f,false),(1f,true),(1.5f,true) }) {
+					using Form form=NewForm(out GridOD gridOD,scale);
+					gridOD.BeginUpdate();
+					if(isEditable) {
+						gridOD.Columns[1].IsEditable=true;
+					}
+					gridOD.ListGridRows[1].Cells[0].Text=TEXT_LONG;//wraps
+					gridOD.EndUpdate();
+					int[] arrayHeights96=GetRowHeights(gridOD,96),arrayHeights144=GetRowHeights(gridOD,144);
+					for(int i=0;i<arrayHeights96.Length;i++) {
+						Assert.AreEqual(arrayHeights96[i],arrayHeights144[i],3d,"row "+i+", scale "+scale+", editable "+isEditable);//the letters are rounded to other pixels
+					}
+					Assert.IsTrue(arrayHeights96[1]>arrayHeights96[0]*3/2,"the long text takes more lines");
+				}
+			});
+		}
+
+		private static int[] GetRowHeights(GridOD gridOD,float dpi) {
+			using Bitmap bitmap=new Bitmap(10,10);
+			bitmap.SetResolution(dpi,dpi);
+			using Graphics g=Graphics.FromImage(bitmap);
+			MethodInfo methodInfo=typeof(GridOD).GetMethod("ComputeRowHeightOne",BindingFlags.Instance|BindingFlags.NonPublic)!;
+			return Enumerable.Range(0,gridOD.ListGridRows.Count).Select(x => {
+				methodInfo.Invoke(gridOD,new object[] { g,x });
+				return gridOD.ListGridRows[x].State.HeightMain;
+			}).ToArray();
+		}
+
 		[TestMethod]
 		public void GridOD_DragTheEdge_InTheHeaderOnly_AtLeast20() {
 			IconRendererTests.RunSta(() => {
