@@ -103,7 +103,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(2,listRows.Count);
 			StringAssert.EndsWith(listRows[0],"|P-1|FP-1|Sample panel|2");
 			StringAssert.EndsWith(listRows[1],"|P-2|FP-2|Sample without results|0");
-			Assert.AreEqual("/ehrlabs?PatNum="+_patient.PatNum,asked);
+			Assert.AreEqual("/ehrlabs?PatNum="+_patient.PatNum+"&Limit=1000&Offset=0",asked);
 		}
 
 		[TestMethod]
@@ -134,7 +134,7 @@ namespace OpenPmsApi.Tests {
 			EhrLab ehrLabParent=EhrLabs.GetParent(ehrLab);
 			Assert.AreEqual("Sample 0,Sample 1",string.Join(",",ehrLabParent.ListEhrLabResults.Select(x => x.ObservationIdentifierText)));
 			Assert.AreEqual(0,ehrLabParent.ListEhrLabNotes.Count+ehrLabParent.ListEhrLabSpecimens.Count);
-			Assert.AreEqual("/ehrlabs?OrderNumber=P-1&OrderUniversalID="+ROOT+"\n/ehrlabs/"+_ehrLabParent.EhrLabNum+"/Whole",rig.TakeAsked());
+			Assert.AreEqual("/ehrlabs?OrderNumber=P-1&OrderUniversalID="+ROOT+"&Limit=1000\n/ehrlabs/"+_ehrLabParent.EhrLabNum+"/Whole",rig.TakeAsked());
 			Assert.IsNull(EhrLabs.GetParent(new EhrLab()));
 			Assert.AreEqual("",rig.TakeAsked());
 		}

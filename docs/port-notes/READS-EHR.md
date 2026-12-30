@@ -61,7 +61,7 @@ The history of a result is `getMedLabResultHistory`, the message `getMedLabMessa
 
 ## 3. The list and one order
 
-**Built:** the list (`EhrLabReads`, `FormEhrLabOrders.Reads.cs`, `EhrLabWindowTests`), the order that another is a part of (`EhrLabs.GetParent`, whole), the images of an order, and the search for an imported order by its numbers.
+**Built:** the list (`EhrLabReads`, `EhrLabWindowTests`; read when the window opens and after each change, since `listEhrLabs` is a list of one table's rows, of which the service doesn't say how new it is), the order that another is a part of (`EhrLabs.GetParent`, whole), the images of an order, and the search for an imported order by its numbers.
 
 FLO lists a patient's orders and counts the results of each: `EhrLab.ListEhrLabResults` is read for every row, only for `Count`.
 

@@ -29,8 +29,21 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			return ApiRouting.IsReadInThisBuild(ApiArea.Clinical);
 		}
 
-		public static ApiListQuestion AskOrders(long patNum) {
-			return new ApiListQuestion(ApiOperations.ListEhrLabs,new[] { ("PatNum",(string?)patNum.ToString(CultureInfo.InvariantCulture)) });
+		///<summary>The patient's orders, from whichever this build reads. It waits for the answer: a patient has few, and no list window can follow a list of one table's rows, of which the service doesn't say how new it is.
+		///Throws ApiException.</summary>
+		public static List<EhrLabShown> Read(long patNum) {
+			if(!IsOn()) {
+				return EhrLabs.GetAllForPat(patNum).Select(x => new EhrLabShown(x,x.ListEhrLabResults.Count)).ToList();
+			}
+			const int COUNT_PAGE=1000;
+			List<EhrLabShown> listEhrLabsShown=new List<EhrLabShown>();
+			JsonObject jsonObject;
+			do {
+				jsonObject=ClinicalCalls.Read<JsonObject>(ApiOperations.ListEhrLabs,null,("PatNum",patNum.ToString(CultureInfo.InvariantCulture)),("Limit",COUNT_PAGE.ToString(CultureInfo.InvariantCulture)),
+					("Offset",listEhrLabsShown.Count.ToString(CultureInfo.InvariantCulture))).Value!;
+				listEhrLabsShown.AddRange(ReadOrders(jsonObject));
+			} while(jsonObject["Next"]!=null && listEhrLabsShown.Count%COUNT_PAGE==0);
+			return listEhrLabsShown.OrderBy(x => x.EhrLab.EhrLabNum).ToList();
 		}
 
 		public static List<EhrLabShown> ReadOrders(JsonObject jsonObject) {
@@ -39,7 +52,7 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 				JsonObject jsonObjectRow=x as JsonObject??throw MakeInvalid("Items");
 				int count=jsonObjectRow[nameof(ApiEhrLab.ResultCount)] is JsonValue jsonValue && jsonValue.TryGetValue(out int number) && number>=0 ? number : throw MakeInvalid(nameof(ApiEhrLab.ResultCount));
 				return new EhrLabShown(ClinicalCalls.ToRow<DbEhrLab>(jsonObjectRow,ApiOperations.ListEhrLabs),count);
-			}).DistinctBy(x => x.EhrLab.EhrLabNum).OrderBy(x => x.EhrLab.EhrLabNum).ToList();
+			}).ToList();
 		}
 
 		private static ApiException MakeInvalid(string what) => ApiRowValues.MakeInvalidAnswer(ApiOperations.ListEhrLabs.OperationId,what);

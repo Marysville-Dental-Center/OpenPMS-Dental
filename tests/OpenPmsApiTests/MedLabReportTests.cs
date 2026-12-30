@@ -204,8 +204,12 @@ namespace OpenPmsApi.Tests {
 			}
 			using Rig rig=new Rig(isApi:true);
 			rig.Practice.DictLists[PathReport]=x => MakeReport();
-			rig.Practice.DictLists["/api/v1/medlabs/Orders"]=x => ListsPractice.MakePage(x,new List<JsonObject> { ScreenPractice.ToNode(new MedLabOrder { MedLabNum=_medLabNumFirst,PatNum=_patient.PatNum,SpecimenID="S1",SpecimenIDFiller="F1",
-				DateTimeReported=PracticeClock.ToApi(_dateTime),DateTimeEntered=PracticeClock.ToApi(_dateTime) }) });
+			rig.Practice.DictLists["/api/v1/medlabs/Orders"]=x => {
+				JsonObject jsonObject=ListsPractice.MakePage(x,new List<JsonObject> { ScreenPractice.ToNode(new MedLabOrder { MedLabNum=_medLabNumFirst,PatNum=_patient.PatNum,SpecimenID="S1",SpecimenIDFiller="F1",
+					DateTimeReported=PracticeClock.ToApi(_dateTime),DateTimeEntered=PracticeClock.ToApi(_dateTime) }) });
+				jsonObject["Covers"]=new JsonObject { ["PatNums"]=new JsonArray(_patient.PatNum) };
+				return jsonObject;
+			};
 			Assert.AreEqual(direct,ShowOrders(MedLabs.GetForPatAndSpecimen(_patient.PatNum,"S1","F1")));
 			Assert.AreEqual("/medlabs/Orders?PatNum="+_patient.PatNum+"&Limit=1000&Offset=0\n/medlabs/"+_medLabNumFirst+"/Report",rig.TakeAsked());
 			Assert.AreEqual(0,MedLabs.GetForPatAndSpecimen(_patient.PatNum,"S1","another").Count);

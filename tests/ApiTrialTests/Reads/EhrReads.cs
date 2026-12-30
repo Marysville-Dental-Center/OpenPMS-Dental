@@ -100,9 +100,7 @@ namespace ApiTrialTests.Reads {
 
 		private static ReadTrial GetLabOrders() {
 			return new ReadTrial(LAB_ORDERS) { Operations=new[] { ApiOperations.ListEhrLabs },Rights=new[] { EnumPermType.ChartModule },
-				Cases=x => x.GetNums("SELECT PatNum FROM ehrlab WHERE PatNum!=0 GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT "+COUNT).Append(999999999).Select(patNum => new ReadCase("PatNum "+patNum,
-					() => ShowOrders(EhrLabs.GetAllForPat(patNum).Select(y => new EhrLabShown(y,y.ListEhrLabResults.Count))),
-					() => ShowOrders(EhrLabReads.ReadOrders(ClinicalCalls.Read<System.Text.Json.Nodes.JsonObject>(ApiOperations.ListEhrLabs,null,("PatNum",patNum.ToString())).Value!)))) };
+				Cases=x => x.GetNums("SELECT PatNum FROM ehrlab WHERE PatNum!=0 GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT "+COUNT).Append(999999999).Select(patNum => new ReadCase("PatNum "+patNum,() => ShowOrders(EhrLabReads.Read(patNum)))) };
 		}
 
 		///<summary>What the windows show of them; the report leaves out what they don't use (the message's own text).</summary>
