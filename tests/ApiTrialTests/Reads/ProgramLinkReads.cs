@@ -64,6 +64,9 @@ namespace ApiTrialTests.Reads {
 			yield return new ReadTrial("X-Charge's saved cards, the list of the check") { Covers=new[] { "XChargeTokenCheck.GetCards" },Operations=new[] { ApiOperations.ListCreditCardsStoredAtXCharge },
 				Rights=new[] { EnumPermType.Setup },Cases=x => new[] { new ReadCase("all",() => XChargeTokenCheck.GetCards().Select(WithoutToken).ToList()) {
 					Rules=new ReadRules { Keys={ [ReadResult.NAME]=nameof(XChargeCheckCard.CreditCardNum) } } } } };
+			yield return new ReadTrial("X-Charge's saved cards, those that a patient still has") { Covers=new[] { "XChargeTokenCheck.GetNumsOfPatient" },Operations=new[] { ApiOperations.ListCreditCards },
+				Rights=new[] { EnumPermType.AccountModule },Cases=x => x.GetNums("SELECT PatNum FROM creditcard WHERE PatNum>0 GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT "+COUNT).Select(patNum =>
+					new ReadCase("PatNum "+patNum,() => XChargeTokenCheck.GetNumsOfPatient(patNum).OrderBy(y => y).Select(y => new { Name="Card",CreditCardNum=y }).ToArray())) };
 			yield return new ReadTrial("X-Charge's saved cards, the token of one") { Covers=new[] { "XChargeTokenCheck.GetToken" },Operations=new[] { ApiOperations.ShowCreditCardXChargeToken },
 				Rights=new[] { EnumPermType.Setup },Writes=new[] { EnumPermType.Setup },IsLineEachTime=true,Cases=GetTokens };
 			//What the setup window shows: the server's answer, or this computer's own while the server doesn't make these calls.

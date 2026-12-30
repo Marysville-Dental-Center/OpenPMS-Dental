@@ -12,9 +12,18 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<DashboardLayout>>(MethodBase.GetCurrentMethod(),dashboardGroupName);
 			}
-			if(!string.IsNullOrEmpty(dashboardGroupName) && Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//API-READS
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//API-READS: a group by its name; nobody asks for all of them
+				if(string.IsNullOrEmpty(dashboardGroupName)) {
+					throw new ArgumentException("The group has no name.",nameof(dashboardGroupName));
+				}
 				return Api.SetupLists.ApiSetupWholeLists.GetDashboardGroup(dashboardGroupName);
 			}
+			return GetFromDb(dashboardGroupName);
+		}
+
+		///<summary>dashboardGroupName: "" for every group.</summary>
+		private static List<DashboardLayout> GetFromDb(string dashboardGroupName) {
+			//No need to check MiddleTierRole; private method.
 			string command="SELECT * FROM dashboardlayout";
 			List<DashboardLayout> listDashboardLayouts=Crud.DashboardLayoutCrud.SelectMany(command);
 			if(!string.IsNullOrEmpty(dashboardGroupName)) { //Limit to a single group.
@@ -40,7 +49,7 @@ namespace OpenPmsDentalBusiness{
 				return;
 			}
 			//Get all old layouts.
-			List<DashboardLayout> listDashboardLayoutsDbAll=GetDashboardLayout();
+			List<DashboardLayout> listDashboardLayoutsDbAll=GetFromDb("");
 			//Get all old layouts for this group.
 			List<DashboardLayout> listDashboardLayoutsDbGroup=listDashboardLayoutsDbAll.FindAll(x => x.DashboardGroupName.ToLower()==dashboardGroupName.ToLower());
 			//Delete all cells from old dashboard group.

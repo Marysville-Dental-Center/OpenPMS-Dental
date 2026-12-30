@@ -1184,7 +1184,7 @@ namespace OpenPmsDentalBusiness {
 					}
 				}
 			}
-			if(displayFieldCategory!=DisplayFieldCategory.CEMTSearchPatients && Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists)) {
+			if(IsSavedByApi(displayFieldCategory)) {
 				Api.SetupLists.ApiSetupWholeLists.SaveDisplayFields(displayFieldCategory,listDisplayFieldsShowing,isDefault,listDisplayFieldsOld);
 				return;
 			}
@@ -1197,6 +1197,11 @@ namespace OpenPmsDentalBusiness {
 				listDisplayFieldsShowing[i].ItemOrder=i;
 				Insert(listDisplayFieldsShowing[i]);
 			}
+		}
+
+		///<summary>The Central Manager's own category is in another database.</summary>
+		private static bool IsSavedByApi(DisplayFieldCategory displayFieldCategory) {
+			return displayFieldCategory!=DisplayFieldCategory.CEMTSearchPatients && Api.ApiRouting.IsRouted(Api.ApiArea.SetupLists);
 		}
 
 		public static void SaveListForChartView(List<DisplayField> listDisplayFieldsShowing,long chartViewNum) {

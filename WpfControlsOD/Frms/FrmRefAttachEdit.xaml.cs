@@ -192,7 +192,7 @@ namespace OpenPmsDental {
 				SheetFields.GetFieldsAndParameters(sheet);
 			}
 			else {
-				sheet=Sheets.GetSheet(sheet.SheetNum);//sheets are not read through the API yet; the list has only their numbers and dates
+				sheet=Sheets.GetSheet(sheet.SheetNum);//with its fields; the list has only the slips' numbers and dates
 				if(sheet==null) {
 					MsgBox.Show(this,"This referral slip has been deleted.");
 					RefreshSheets();

@@ -289,24 +289,20 @@ namespace OpenPmsDentalBusiness{
 				return Meth.GetObject<List<AllergyDef>>(MethodBase.GetCurrentMethod(),allergyDefNums);
 			}
 			allergyDefNums=allergyDefNums.Where(x => x>0).Distinct().ToList();
-			if(allergyDefNums.Count>0 && Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP: a small list, read whole
+			if(allergyDefNums.Count==0) {
+				return new List<AllergyDef>();
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP: a small list, read whole
 				return ApiRows.List<AllergyDef>().Where(x => allergyDefNums.Contains(x.AllergyDefNum)).OrderBy(x => x.AllergyDefNum).ToList();
 			}
 			string strAllergyDefNums="";
-			DataTable table;
-			if(allergyDefNums.Count>0) {
-				for(int i=0;i<allergyDefNums.Count;i++) {
-					if(i>0) {
-						strAllergyDefNums+="OR ";
-					}
-					strAllergyDefNums+="AllergyDefNum='"+allergyDefNums[i].ToString()+"' ";
+			for(int i=0;i<allergyDefNums.Count;i++) {
+				if(i>0) {
+					strAllergyDefNums+="OR ";
 				}
-				string command="SELECT * FROM allergydef WHERE "+strAllergyDefNums;
-				table=Db.GetTable(command);
+				strAllergyDefNums+="AllergyDefNum='"+allergyDefNums[i].ToString()+"' ";
 			}
-			else {
-				table=new DataTable();
-			}
+			DataTable table=Db.GetTable("SELECT * FROM allergydef WHERE "+strAllergyDefNums);
 			List<AllergyDef> listAllergyDefs=Crud.AllergyDefCrud.TableToList(table);
 			return listAllergyDefs;
 		}

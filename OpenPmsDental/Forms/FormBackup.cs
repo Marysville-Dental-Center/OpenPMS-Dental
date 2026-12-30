@@ -180,6 +180,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butBackup_Click(object sender, System.EventArgs e) {
+			if(ServerBackups.IsOn()) {
+				return;//not shown then (Reading_MakeControls)
+			}
 			if(!IsBackupTabValid()) {
 				return;
 			}
@@ -498,6 +501,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butRestore_Click(object sender, System.EventArgs e) {			
+			if(ServerBackups.IsOn()) {
+				return;//not shown then: a backup is restored on the server
+			}
 			if(textBackupRestoreFromPath.Text!="" && !textBackupRestoreFromPath.Text.EndsWith(""+Path.DirectorySeparatorChar)){
 				MessageBox.Show(Lan.g(this,"Paths must end with ")+Path.DirectorySeparatorChar+".");
 				return;
@@ -707,7 +713,7 @@ namespace OpenPmsDental {
 			UI.ProgressWin progressOD=new UI.ProgressWin();
 			progressOD.ActionMain=() => {
 				//Make a backup if needed
-				if(checkArchiveDoBackupFirst.Checked) {
+				if(checkArchiveDoBackupFirst.Checked && !ServerBackups.IsOn()) {
 					MiscData.MakeABackup(serverName:textArchiveServerName.Text,
 						user:textArchiveUser.Text,
 						pass:textArchivePass.Text,
@@ -783,7 +789,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			//The UI enforces a backup to occur above when optimize is checked
-			if(checkOptimize.Checked) {
+			if(checkOptimize.Checked && !ServerBackups.IsOn()) {
 				Shared.RepairAndOptimize(true);
 			}
 			if(string.IsNullOrEmpty(popupMessage)) {

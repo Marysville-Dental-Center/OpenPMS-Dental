@@ -171,7 +171,7 @@ namespace OpenPmsDental {
 
 		///<summary>Get the Databases available based on the server/computer selected from comboServerName. Returns empty array if comboServerName.Text is empty.</summary>
 		private string[] GetDatabases() {
-			if(comboServerName.Text=="") {
+			if(comboServerName.Text=="" || !FormReplicationSetup.IsOffered()) {
 				return new string[0];
 			}
 			try {

@@ -15,11 +15,21 @@ namespace OpenPmsDentalBusiness {
 		public const int COUNT_MIN=1;
 		public const int COUNT_MAX=1000;
 
-		///<summary>Runs the same very small query as the single latency test (the server version) count times, through the same connection the
-		///program uses (the Middle Tier, if this workstation uses one), and returns the times. Throws for a count outside COUNT_MIN to COUNT_MAX.</summary>
+		///<summary>Runs the same very small query as the single latency test (Ask) count times, and returns the times. Throws for a count outside COUNT_MIN to COUNT_MAX, and ApiException.</summary>
 		public static LatencyResult MeasureDatabase(int count) {
 			Meth.NoCheckMiddleTierRole();
-			return Measure(count,() => MiscData.GetMySqlVersion());
+			return Measure(count,Ask);
+		}
+
+		///<summary>One very small question the way the program asks: the server version through the connection to the database (the Middle Tier, if this workstation uses one), or, once the program reads
+		///through the OpenPMS API, whether the API is well. Throws ApiException.</summary>
+		public static void Ask() {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiLists.IsOn()) {//READS-SETUP
+				Api.SetupLists.SetupListCalls.Send<Api.SystemHealth>(new Api.ApiCall(Api.ApiOperations.GetHealth) { IsRetryAllowed=false });
+				return;
+			}
+			MiscData.GetMySqlVersion();
 		}
 
 		///<summary>Runs actionRoundTrip count times, timing each run on its own, and returns the times in milliseconds (fractions included).</summary>

@@ -197,7 +197,7 @@ namespace OpenPmsDental {
 
 		///<summary></summary>
 		private string[] GetDatabases() {
-			if(comboServerName.Text=="") {
+			if(comboServerName.Text=="" || !FormReplicationSetup.IsOffered()) {
 				return new string[0];
 			}
 			try {

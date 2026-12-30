@@ -289,6 +289,31 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(4,_kit.TakeRequests().Count);
 		}
 
+		///<summary>After the patient's cards were open: which of them are still there. One question, with no token in it.</summary>
+		[TestMethod]
+		public void TheCardsOfAPatient_AfterOneWasDeleted() {
+			JsonObject MakeSaved(long creditCardNum,string source) {
+				return new JsonObject { ["CreditCardNum"]=creditCardNum,["PatNum"]=7,["CCNumberMasked"]="XXXXXXXXXXXX1111",["CCSource"]=source,["HasToken"]=true,["ItemOrder"]=0 };
+			}
+			_kit.Api.Serve(ApiOperations.ListCreditCards,call => new JsonObject { ["Items"]=new JsonArray(MakeSaved(1,"XServer"),MakeSaved(3,"XServerPayConnect")) });
+			HashSet<long> hashSetNums=XChargeTokenCheck.GetNumsOfPatient(7);
+			CollectionAssert.AreEquivalent(new[] { 1L,3L },hashSetNums.ToArray());
+			CollectionAssert.AreEqual(new[] { "GET /creditcards?PatNum=7&WithPayPlans=true" },_kit.TakeRequests());
+			_kit.Api.Serve(ApiOperations.ListCreditCards,call => throw new FakeSetupListsApi.Refusal(403,"permission_required","Needs a permission"));
+			Assert.Throws<ApiException>(() => XChargeTokenCheck.GetNumsOfPatient(7),"The window says so and keeps its list: no card is taken for deleted.");
+		}
+
+		///<summary>Test Latency measures the way that the program asks: with the lists from the OpenPMS API, a round trip to it, and no database.</summary>
+		[TestMethod]
+		public void TestLatency_AsksTheApi_AndStopsAtARefusal() {
+			B.LatencyResult latencyResult=B.LatencyMeasure.MeasureDatabase(3);
+			Assert.AreEqual(3,latencyResult.Count);
+			CollectionAssert.AreEqual(new[] { "GET /health","GET /health","GET /health" },_kit.TakeRequests());
+			_kit.Server.HealthRefuseCode="client_not_registered";
+			Assert.Throws<ApiException>(() => B.LatencyMeasure.MeasureDatabase(3));
+			Assert.AreEqual(1,_kit.TakeRequests().Count);
+		}
+
 		///<summary>A check that stops says nothing of the cards that it did not reach: they were shown as invalid.</summary>
 		[TestMethod]
 		public void ACheckThatStops_CallsNoCardInvalidThatItDidNotReach() {

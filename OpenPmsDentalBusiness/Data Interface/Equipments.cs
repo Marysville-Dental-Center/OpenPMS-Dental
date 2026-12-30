@@ -106,10 +106,19 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod());
 			}
-			List<Equipment> listEquipments=null;
 			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//RD-7
-				listEquipments=Api.Rows.ApiRows.List<Equipment>();
+				List<Equipment> listEquipments=Api.Rows.ApiRows.List<Equipment>();
+				return MakeSerialNum(x => listEquipments.Exists(y => IsSameText(y.SerialNumber,x)));
 			}
+			return MakeSerialNum(IsSerialNumInDb);
+		}
+
+		private static bool IsSerialNumInDb(string serialNumber) {
+			//No need to check MiddleTierRole; private method.
+			return Db.GetScalar("SELECT COUNT(*) FROM equipment WHERE SerialNumber = '"+POut.String(serialNumber)+"'")!="0";
+		}
+
+		private static string MakeSerialNum(Func<string,bool> funcIsUsed) {
 			string retVal="";
 			bool isDuplicate=true;
 			Random rand=new Random();
@@ -124,14 +133,7 @@ namespace OpenPmsDentalBusiness{
 						retVal+=(char)('A'+r-9);
 					}
 				}
-				if(listEquipments!=null) {
-					isDuplicate=listEquipments.Exists(x => IsSameText(x.SerialNumber,retVal));
-					continue;
-				}
-				string command="SELECT COUNT(*) FROM equipment WHERE SerialNumber = '"+POut.String(retVal)+"'";
-				if(Db.GetScalar(command)=="0") {
-					isDuplicate=false;
-				}
+				isDuplicate=funcIsUsed(retVal);
 			}
 			return retVal;
 		}

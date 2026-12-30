@@ -32,6 +32,12 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 	public static class XChargeTokenCheck {
 		private const int LIMIT=1000;
 
+		///<summary>The numbers of the patient's saved cards now, to see which were deleted since the check. Not on the window's thread: throws ApiException.</summary>
+		public static HashSet<long> GetNumsOfPatient(long patNum) {
+			List<CreditCard> listCreditCards=ApiRouting.IsReadRouted(ApiArea.Ledger) ? SavedCards.ReadNow(patNum).ListCreditCards : CreditCards.Refresh(patNum);
+			return listCreditCards.Select(x => x.CreditCardNum).ToHashSet();
+		}
+
 		///<summary>Every patient's cards, by their number. Not on the window's thread: throws ApiException.</summary>
 		public static List<XChargeCheckCard> GetCards() {
 			if(!ApiRouting.IsReadRouted(ApiArea.Ledger)) {

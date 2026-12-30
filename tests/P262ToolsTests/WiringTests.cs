@@ -78,8 +78,8 @@ namespace P262ToolsTests {
 		[TestMethod]
 		public void TestLatency_AverageButtonUsesLatencyMeasure() {
 			string source=Read("OpenPmsDental","Forms","FormTestLatency.cs");
-			StringAssert.Contains(MethodBody(source,"private void butAverage_Click(object sender,EventArgs e)"),
-				"LatencyMeasure.MeasureDatabase(textAverageCount.Value)");
+			string average=MethodBody(source,"private void butAverage_Click(object sender,EventArgs e)");
+			AssertBefore(average,"int count=textAverageCount.Value;","LatencyMeasure.MeasureDatabase(count)");//the OpenPMS API is asked on another thread, which must not touch the box
 			StringAssert.Contains(MethodBody(source,"private void FormTestLatency_Load(object sender,EventArgs e)"),
 				"textAverageCount.Value=LatencyMeasure.COUNT_DEFAULT;");
 			StringAssert.Contains(Read("OpenPmsDental","Forms","FormTestLatency.designer.cs"),

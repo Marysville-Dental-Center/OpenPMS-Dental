@@ -72,7 +72,10 @@ namespace OpenPmsDentalBusiness {
 				listResults.AddRange(InvalidCharsGdiFixRouted(listLabelsRouted));
 			}
 			List<string> listLabelsHere=listTargets.Select(x => x.Label).Except(listLabelsRouted).ToList();
-			if(listLabelsHere.Count>0 || listLabelsRouted.Count==0) {
+			if(Api.StartWithoutDatabase.IsOn) {//READS-SETUP: every column is the API's then, and the wiki's is not offered (GetInvalidCharTargets); one that is not would say so
+				listResults.AddRange(listLabelsHere.Select(x => new DbmInvalidCharResult { Label=x,ReasonNotFixed="The OpenPMS API does not change this column." }));
+			}
+			else if(listLabelsHere.Count>0 || listLabelsRouted.Count==0) {
 				List<DbmInvalidCharResult> listResultsHere=RunInvalidCharsGdi(listLabelsHere,isFix:true,maxPreviews:0);
 				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,GetInvalidCharsGdiLogText(listResultsHere));
 				listResults.AddRange(listResultsHere);

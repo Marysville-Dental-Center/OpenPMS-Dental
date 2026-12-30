@@ -321,6 +321,10 @@ A list in memory from the API is without passwords, keys and some numbers ([READ
 | A batch of claims through the practice's own clearinghouse | stopped at the Sender TIN, before the API was asked | the API made the file and checked its sender |
 | A chart view that is changed | stopped at the flags of Orion, which nobody uses | compared only when they are known |
 | Electronic prescriptions (NewCrop); a lab case for Glidewell | stopped at the provider's DEA number and license | the clinic's or the default number of `listProviderClinics` |
+| Test Latency | a very small query, and the settings from the database | `getHealth`, and the settings from the service; the three explanations in the window say so. Asked away from the window's thread |
+| X-Charge Token Tool, after a patient's cards were open | the patient's cards from the database | `listCreditCards`; not answered, the list stays and the reason is shown |
+
+Closed with the direct database, and not reached by any button: the backup and restore of Backup, the optimize of Archive, the switching-on of indexes at the start, the lists of databases in Report Setup and Server Connections.
 
 Every class that reads a left-out column has been looked at (`tests/OpenPmsApiTests/left-out-readers.tsv`). Open are the wiki, which is being replaced, Glidewell's accounts, and the check of a claim to EDS.
 

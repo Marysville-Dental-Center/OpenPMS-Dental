@@ -52,14 +52,15 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>When we need to use a sheet, we must run this method to pull all the associated fields and parameters from the database.
 		///Then it will be ready for printing, copying, etc.</summary>
-		public static void GetFieldsAndParameters(Sheet sheet,List<SheetField> listSheetFields=null){
+		public static void GetFieldsAndParameters(Sheet sheet) {
 			Meth.NoCheckMiddleTierRole();
-			if(listSheetFields==null) {
-				sheet.SheetFields=GetListForSheet(sheet.SheetNum);
-			}
-			else {
-				sheet.SheetFields=listSheetFields;
-			}
+			GetFieldsAndParameters(sheet,GetListForSheet(sheet.SheetNum));
+		}
+
+		///<summary>With the sheet's fields as they were read already: asks nothing.</summary>
+		public static void GetFieldsAndParameters(Sheet sheet,List<SheetField> listSheetFields) {
+			Meth.NoCheckMiddleTierRole();
+			sheet.SheetFields=listSheetFields;
 			//so parameters will also be in the field list, but they will just be ignored from here on out.
 			//because we will have an explicit parameter list instead.
 			sheet.Parameters=new List<SheetParameter>();

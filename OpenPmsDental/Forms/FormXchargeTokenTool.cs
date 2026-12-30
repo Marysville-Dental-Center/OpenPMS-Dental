@@ -58,30 +58,39 @@ namespace OpenPmsDental {
 		///<summary>The cards that X-Charge holds, with their count on the window. False: the user was told why there is no list.</summary>
 		private bool TryGetCards(out List<XChargeCheckCard> listCards) {
 			List<XChargeCheckCard> listCardsRead=null;
+			listCards=null;
+			if(!TryRead(() => listCardsRead=XChargeTokenCheck.GetCards())) {
+				return false;
+			}
+			listCards=listCardsRead;
+			textTotal.Text=listCards.Count.ToString();
+			textVerified.Text="0";
+			textInvalid.Text="0";
+			if(listCards.Count==0) {
+				MsgBox.Show(this,"There are no credit cards with stored X-Charge tokens in the database.");
+			}
+			return true;
+		}
+
+		///<summary>Away from the window's thread. False: the user was told why there is no answer.</summary>
+		private bool TryRead(Action actionRead) {
 			ApiException apiException=null;
 			ProgressWin progressWin=new ProgressWin();
 			progressWin.ShowCancelButton=false;//seconds at most
 			progressWin.StartingMessage=Lan.g(this,"Reading the saved cards...");
 			progressWin.ActionMain=() => {
 				try {
-					listCardsRead=XChargeTokenCheck.GetCards();
+					actionRead();
 				}
 				catch(ApiException ex) {//caught here: ProgressWin throws the inner exception in its place
 					apiException=ex;
 				}
 			};
 			progressWin.ShowDialog();
-			listCards=listCardsRead;
 			if(apiException!=null) {
 				ApiLog.Write("X-Charge token tool: the cards were not read: "+apiException.ToLogLine());
 				MsgBox.Show(Lan.g(this,"The saved cards could not be read:")+" "+SetupListRefusal.GetText(apiException));
 				return false;
-			}
-			textTotal.Text=listCards.Count.ToString();
-			textVerified.Text="0";
-			textInvalid.Text="0";
-			if(listCards.Count==0) {
-				MsgBox.Show(this,"There are no credit cards with stored X-Charge tokens in the database.");
 			}
 			return true;
 		}
@@ -206,14 +215,17 @@ namespace OpenPmsDental {
 			formCreditCardManage.ShowDialog();
 			int totalCCs=PIn.Int(textTotal.Text);
 			int invalidCCs=PIn.Int(textInvalid.Text);
-			List<CreditCard> listCreditCardsPatNums=CreditCards.Refresh(creditCard.PatNum);
+			HashSet<long> hashSetCreditCardNums=null;
+			if(!TryRead(() => hashSetCreditCardNums=XChargeTokenCheck.GetNumsOfPatient(creditCard.PatNum))) {
+				return;//it was shown, and the list stays as the check left it
+			}
 			gridMain.BeginUpdate();
 			for(int i=gridMain.ListGridRows.Count-1;i>-1;i--) {//loop through backwards and remove any cards that are no longer in the list
 				XChargeCheckCard creditCardGrid=(XChargeCheckCard)gridMain.ListGridRows[i].Tag;
 				if(creditCard.PatNum!=creditCardGrid.PatNum) {
 					continue;
 				}
-				if(!listCreditCardsPatNums.Any(x => x.CreditCardNum==creditCardGrid.CreditCardNum)) {//this row is one of the cards for the patient
+				if(!hashSetCreditCardNums.Contains(creditCardGrid.CreditCardNum)) {//this row is one of the cards for the patient
 					//if the card is no longer in the list of cards for the patient, it must have been deleted from FormCreditCardManage, remove from grid
 					gridMain.ListGridRows.RemoveAt(i);
 					_listCreditCards.RemoveAt(i);//so the list and grid contain the same number of items

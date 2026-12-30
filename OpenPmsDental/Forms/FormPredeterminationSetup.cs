@@ -48,14 +48,18 @@ namespace OpenPmsDental {
 					return;
 				}
 				PredetClient predetClient=_predetClient;
+				List<TaskList> listTaskLists;
 				if(TaskReads.IsOn()) {//READS-SETUP: every task list in one answer
 					_taskListTreeAnswer=await TaskSideReads.ReadTreeAsync(CancellationToken.None);
 					if(IsDisposed) {
 						return;
 					}
+					listTaskLists=_taskListTreeAnswer.GetActive(x => x.DateType==TaskDateType.None);
 				}
-				List<TaskList> listTaskLists=(_taskListTreeAnswer?.GetActive(x => x.DateType==TaskDateType.None)??TaskLists.GetForDateType(TaskDateType.None,false))
-					.OrderBy(x => x.Descript,StringComparer.CurrentCultureIgnoreCase).ToList();
+				else {
+					listTaskLists=TaskLists.GetForDateType(TaskDateType.None,false);
+				}
+				listTaskLists=listTaskLists.OrderBy(x => x.Descript,StringComparer.CurrentCultureIgnoreCase).ToList();
 				PredetFollowUpRead predetFollowUpRead=await Task.Run(() => predetClient.ReadFollowUp());
 				if(IsDisposed) {
 					return;

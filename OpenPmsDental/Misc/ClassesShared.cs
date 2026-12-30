@@ -72,6 +72,9 @@ namespace OpenPmsDental {
 		///<summary>Returns false if the repair or the optimze failed.
 		///Set isSilent to true to suppress the failure message boxes.  However, progress windows will always be shown.</summary>
 		public static bool RepairAndOptimize(bool isSilent) {
+			if(OpenPmsDentalBusiness.Api.StartWithoutDatabase.IsOn) {
+				return false;//the server looks after its tables; no window offers it then
+			}
 			try {
 				UI.ProgressWin progressOD=new UI.ProgressWin();
 				progressOD.ActionMain=()=>DatabaseMaintenances.RepairAndOptimize();
@@ -106,8 +109,13 @@ namespace OpenPmsDental {
 			if(DataConnection.DBtype==DatabaseType.Oracle) {
 				return false;//Because MiscData.MakeABackup() is not yet Oracle compatible.
 			}
-			if(!isSilent && OpenPmsDentalBusiness.Api.SecurityArea.ServerBackups.IsOn()) {//READS-SETUP: the server's host makes the backups; the service writes the line
-				return new BackupBefore().TryBefore(OpenPmsDentalBusiness.Api.SecurityArea.ServerBackups.StepDatabaseMaintenance);
+			if(OpenPmsDentalBusiness.Api.SecurityArea.ServerBackups.IsOn()) {//READS-SETUP: the server's host makes the backups; the service writes the line
+				if(!isSilent) {
+					return new BackupBefore().TryBefore(OpenPmsDentalBusiness.Api.SecurityArea.ServerBackups.StepDatabaseMaintenance);
+				}
+				if(OpenPmsDentalBusiness.Api.StartWithoutDatabase.IsOn) {
+					return false;//there is no database here to copy: the update's steps, which ask for this one, run on the server
+				}
 			}
 			if(ODBuild.IsDebug()) {
 				switch(MessageBox.Show("Would you like to make a backup of the DB?","DEBUG ONLY",MessageBoxButtons.YesNoCancel)) {
@@ -155,6 +163,9 @@ namespace OpenPmsDental {
 		///Set isSilent to true to suppress the failure message boxes and the progress window.</summary>
 		public static void EnableIndexesIfNeeded(bool isSilent) {
 			//No RemotingRole check; No calls to DB.
+			if(OpenPmsDentalBusiness.Api.StartWithoutDatabase.IsOn) {
+				return;
+			}
 			List<string> listTableNames=new List<string>();
 			try {
 				listTableNames=MiscData.GetTablesDisabledIndexes();
@@ -170,6 +181,9 @@ namespace OpenPmsDental {
 
 		///<summary>Switches the indexes of these tables (MiscData.GetTablesDisabledIndexes) on, with the progress window.</summary>
 		public static void EnableIndexes(List<string> listTableNames,bool isSilent) {
+			if(OpenPmsDentalBusiness.Api.StartWithoutDatabase.IsOn) {
+				return;
+			}
 			UI.ProgressWin progressWin=new UI.ProgressWin();
 			progressWin.StartingMessage=Lans.g("EnableIndexes","Enabling indexes...");
 			progressWin.ActionMain=()=>MiscData.EnableIndexesIfNeeded(listTableNames);
