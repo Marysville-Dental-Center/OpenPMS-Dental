@@ -37,6 +37,7 @@ namespace OpenPmsApi.Tests {
 
 		[TestInitialize]
 		public void TestInitialize() {
+			OpenPmsDental.FormOpenDental.PatNumCur=0;//the lists ask for the chosen patient, and another class can have left one
 			_kit=new TasksKit();
 			_kit.Server.FuncRaw=Answer;
 			TasksKit.FillDefs();
