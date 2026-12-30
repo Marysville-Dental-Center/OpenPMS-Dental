@@ -384,6 +384,11 @@ namespace ApiTrialTests.Windows {
 				if((_crawlJournal.Lines.Any(x => x.Kind==CrawlLineKind.WindowEnds && x.Window==opened) || (i==0 && _hashSetBegun.Contains(opened)))
 					&& !IsAnotherForm(hwndOpened,opened,listWayOpened,isFirst:i==0))
 				{
+					Clickable? clickableSave=i==0 && Clickables.EverySave.Contains(opened) && !listWay.Any(x => x.Window==opened)
+						? FindIn(hwndOpened).FirstOrDefault(x => x.Kind==ClickKind.Save && NotPressed.GetWhy(_listNotPressed,opened,x)=="") : null;
+					if(clickableSave!=null) {
+						PressOnce(hwndOpened,opened,clickableSave,listWayOpened,GetWindows());
+					}
 					break;
 				}
 				int countDone=_hashSetDone.Count;

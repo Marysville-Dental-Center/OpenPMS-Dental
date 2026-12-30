@@ -35,6 +35,7 @@ namespace ApiTrialTests.Windows {
 		public string PathNotPressed { get; set; }="";
 		public string PathEveryRow { get; set; }="";
 		public string PathTyped { get; set; }="";
+		public string PathEverySave { get; set; }="";
 		///<summary>The journal is here.</summary>
 		public string Folder { get; set; }="";
 		public string Words { get; set; }="";
@@ -159,6 +160,7 @@ namespace ApiTrialTests.Windows {
 			Clickables.AptDate=_windowCrawlOrder.AptDate;
 			Clickables.EveryRow=Tsv.Read(_windowCrawlOrder.PathEveryRow,2).Select(x => (new Regex("^(?:"+x[0]+")$"),new Regex("^(?:"+x[1]+")$"))).ToList();
 			Clickables.Typed=Tsv.Read(_windowCrawlOrder.PathTyped,3).Select(x => (x[0],x[1],x[2])).ToList();
+			Clickables.EverySave=Tsv.Read(_windowCrawlOrder.PathEverySave,1).Select(x => x[0]).ToHashSet(StringComparer.Ordinal);
 			_programDriver.ActionStartThread=action => OwnDesktop.StartThread(() => {
 				TrialCulture.Set();
 				action();

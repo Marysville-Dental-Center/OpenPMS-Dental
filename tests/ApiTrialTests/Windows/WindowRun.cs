@@ -99,7 +99,7 @@ namespace ApiTrialTests.Windows {
 			WindowCrawlOrder windowCrawlOrder=new WindowCrawlOrder { Database=IsWithoutDatabase ? new TrialDatabaseAddress { Port=0 } : _trialDatabaseAddress,PathSettings=_pathSettings,UserName=UserName,Password=PASSWORD,IsWithoutDatabase=IsWithoutDatabase,PatNum=FindPatient(),
 				PathNotPressed=RepoFile.Find("tests","ApiTrialTests","Windows","notpressed.tsv"),
 				PathEveryRow=RepoFile.Find("tests","ApiTrialTests","Windows","everyrow.tsv"),
-				PathTyped=RepoFile.Find("tests","ApiTrialTests","Windows","typed.tsv"),Folder=_folder,Words=Words,Limit=_dateTimeLimit };
+				PathTyped=RepoFile.Find("tests","ApiTrialTests","Windows","typed.tsv"),PathEverySave=RepoFile.Find("tests","ApiTrialTests","Windows","everysave.tsv"),Folder=_folder,Words=Words,Limit=_dateTimeLimit };
 			GiveRows(windowCrawlOrder.PatNum);
 			(windowCrawlOrder.AptNum,windowCrawlOrder.AptDate,windowCrawlOrder.ApptViewNum)=FindAppointment(windowCrawlOrder.PatNum);
 			string pathDirect=Environment.GetEnvironmentVariable(VARIABLE_DIRECT)??"";
@@ -251,7 +251,51 @@ namespace ApiTrialTests.Windows {
 			mySqlCommandClone.Parameters.AddWithValue("@clone",(int)PatientLinkType.Clone);
 			mySqlCommandClone.ExecuteNonQuery();
 			GiveCodes(mySqlConnection);
+			GiveEraWithTwoPayments(mySqlConnection);
 		}
+
+		///<summary>An ERA whose message has two payments, for the window that asks which one: made of one that the kit has, with its payment a second time under numbers of its own. All ERAs are of today, so that the lists show them.</summary>
+		private static void GiveEraWithTwoPayments(MySqlConnection mySqlConnection) {
+			using(MySqlCommand mySqlCommandToday=new MySqlCommand("UPDATE etrans SET DateTimeTrans=NOW() WHERE Etype=@type",mySqlConnection)) {
+				mySqlCommandToday.Parameters.AddWithValue("@type",(int)EtransType.ERA_835);
+				mySqlCommandToday.ExecuteNonQuery();
+			}
+			long etransNum=0;
+			string text="";
+			using(MySqlCommand mySqlCommandFind=new MySqlCommand("SELECT EtransNum,MessageText FROM etrans INNER JOIN etransmessagetext USING(EtransMessageTextNum) WHERE Etype=@type ORDER BY EtransNum",mySqlConnection)) {
+				mySqlCommandFind.Parameters.AddWithValue("@type",(int)EtransType.ERA_835);
+				using MySqlDataReader mySqlDataReader=mySqlCommandFind.ExecuteReader();
+				while(mySqlDataReader.Read()) {
+					string message=mySqlDataReader.GetString(1);
+					if(Regex.Matches(message,@"\bST\*835\*").Count>1) {
+						return;
+					}
+					if(etransNum==0 && Regex.IsMatch(message,REGEX_PAYMENT,RegexOptions.Singleline)) {
+						etransNum=mySqlDataReader.GetInt64(0);
+						text=message;
+					}
+				}
+			}
+			if(etransNum==0) {
+				return;
+			}
+			Match match=Regex.Match(text,REGEX_PAYMENT,RegexOptions.Singleline);
+			string second=Regex.Replace(match.Value,@"\b(ST\*835\*|SE\*\d+\*)"+Regex.Escape(match.Groups[1].Value),x => x.Groups[1].Value+"0099");
+			second=Regex.Replace(second,@"\bTRN\*1\*([^*~]+)",x => "TRN*1*"+x.Groups[1].Value+"B");
+			text=Regex.Replace(text.Insert(match.Index+match.Length,second),@"\bGE\*1\*","GE*2*");
+			using MySqlCommand mySqlCommandText=new MySqlCommand("INSERT INTO etransmessagetext (MessageText) VALUES (@text)",mySqlConnection);
+			mySqlCommandText.Parameters.AddWithValue("@text",text);
+			mySqlCommandText.ExecuteNonQuery();
+			using MySqlCommand mySqlCommand=new MySqlCommand("INSERT INTO etrans (DateTimeTrans,ClearingHouseNum,Etype,ClaimNum,OfficeSequenceNumber,CarrierTransCounter,CarrierTransCounter2,CarrierNum,CarrierNum2,PatNum,BatchNumber,AckCode,TransSetNum,Note,"
+				+"EtransMessageTextNum,AckEtransNum,PlanNum,InsSubNum,TranSetId835,CarrierNameRaw,PatientNameRaw,UserNum) SELECT NOW(),ClearingHouseNum,Etype,ClaimNum,OfficeSequenceNumber,CarrierTransCounter,CarrierTransCounter2,CarrierNum,CarrierNum2,"
+				+"PatNum,BatchNumber,AckCode,TransSetNum,'Trial: two payments',@textNum,AckEtransNum,PlanNum,InsSubNum,'',CarrierNameRaw,PatientNameRaw,UserNum FROM etrans WHERE EtransNum=@num",mySqlConnection);
+			mySqlCommand.Parameters.AddWithValue("@textNum",mySqlCommandText.LastInsertedId);
+			mySqlCommand.Parameters.AddWithValue("@num",etransNum);
+			mySqlCommand.ExecuteNonQuery();
+		}
+
+		///<summary>One payment of an ERA, with its number.</summary>
+		private const string REGEX_PAYMENT=@"ST\*835\*(\w+)[*~].*?\bSE\*\d+\*\1~\s*";
 
 		///<summary>A few made-up codes for each list of codes that is empty, so that what needs one can be saved. None is of a published list, nor are the words.</summary>
 		private static void GiveCodes(MySqlConnection mySqlConnection) {

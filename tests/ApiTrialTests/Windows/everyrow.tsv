@@ -4,3 +4,5 @@ FormProgramLinks	gridProgram
 FormOpenDental	ControlFamily/grid(Pat|Ins|Recall)|ControlAccount/grid(Account|PayPlan|Comm)|ControlChart/gridProg|ControlTreat/grid(Main|PreAuth)
 FormApptEdit	grid(Patient|Fields)
 FormEHR	gridMu
+FormClaimsSend	gridHistory
+FormEtrans835s	gridMain

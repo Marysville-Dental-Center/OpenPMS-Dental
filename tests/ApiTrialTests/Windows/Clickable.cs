@@ -481,6 +481,8 @@ namespace ApiTrialTests.Windows {
 
 		///<summary>Of typed.tsv: the window, the name of one of its controls, and what goes into it. For a window that saves nothing, or says no, until it has just that.</summary>
 		public static List<(string window,string name,string value)> Typed=new List<(string window,string name,string value)>();
+		///<summary>Of everysave.tsv: windows whose Save is tried for each way that opens them, not only for the first ones.</summary>
+		public static HashSet<string> EverySave=new HashSet<string>(StringComparer.Ordinal);
 		///<summary>As a value of typed.tsv: the button is pressed, and in the list that opens the first row is chosen.</summary>
 		public const string PICK="pick";
 		///<summary>As a value of typed.tsv: the button is pressed, and what it asks answered with Yes.</summary>
@@ -489,9 +491,19 @@ namespace ApiTrialTests.Windows {
 		///<summary>Puts one value of typed.tsv into the control. Null when the window does not show it, or it does not take the value; else what it showed before and shows now.</summary>
 		public static (string before,string after)? Type(Control root,string name,string value) {
 			string? before=ReadText(root,name);
+			Match matchOnly=Regex.Match(value,@"^\?(\w+) ");
+			if(matchOnly.Success) {
+				if(FindNamed(root,matchOnly.Groups[1].Value)==null) {
+					return (before??"",before??"");//rightly left alone
+				}
+				value=value.Substring(matchOnly.Length);
+			}
 			string text=value.Replace("{today}",DateTime.Today.ToShortDateString()).Replace("{yesterday}",DateTime.Today.AddDays(-1).ToShortDateString()).Replace("{nextmonth}",DateTime.Today.AddMonths(1).ToShortDateString())
 				.Replace("{word}","Trial"+DateTime.Now.ToString("HHmmss",System.Globalization.CultureInfo.InvariantCulture));
-			text=Regex.Replace(text,@"\{=(\w+)\}",x => (FindNamed(root,x.Groups[1].Value) as Control)?.Text??"");
+			text=Regex.Replace(text,@"\{=(\w+)(?:\|([^}]*))?\}",x => {
+				string other=Ui.AllControls(root).FirstOrDefault(y => y.Name==x.Groups[1].Value)?.Text??"";
+				return x.Groups[2].Success && (!double.TryParse(other,out double amount) || amount==0) ? x.Groups[2].Value : other;
+			});
 			Match matchCell=Regex.Match(name,@"^(\w+)\[(.+)\]$");
 			if(matchCell.Success) {
 				if(before==null) {
@@ -543,7 +555,7 @@ namespace ApiTrialTests.Windows {
 					return null;
 			}
 			(Ui.GetField(control,"SelectionChangeCommitted") as EventHandler)?.Invoke(control,EventArgs.Empty);//as the mouse does; setting it from code does not say so
-			if(control is Control controlClicked && (control is OpenPmsDental.UI.CheckBox || control is System.Windows.Forms.CheckBox || control is RadioButton)) {
+			if(ReadText(root,name)!=before && control is Control controlClicked && (control is OpenPmsDental.UI.CheckBox || control is System.Windows.Forms.CheckBox || control is RadioButton)) {
 				(GetHandler(controlClicked,"s_clickEvent") as EventHandler)?.Invoke(control,EventArgs.Empty);
 			}
 			return (before??"",ReadText(root,name)??"");

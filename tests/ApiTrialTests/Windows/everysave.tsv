@@ -1,0 +1,8 @@
+# Windows whose Save the complete run (docs/specs/complete-run.md) tries for each way that opens them, where the way decides what is saved.
+FormPayment
+FormApptEdit
+FormRxEdit
+FormAdjust
+FormProcEdit
+FormClaimEdit
+FormEtrans835Edit
