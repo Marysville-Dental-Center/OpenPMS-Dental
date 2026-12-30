@@ -15,6 +15,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ProcNote>>(MethodBase.GetCurrentMethod(),procNum);
 			}
+			if(Api.Procs.ProcedureRows.IsOn()) {//PLAIN-READS
+				return Api.Procs.ProcedureRows.GetNotes(procNum);
+			}
 			string command="SELECT * FROM procnote WHERE ProcNum="+POut.Long(procNum);
 			return Crud.ProcNoteCrud.SelectMany(command);
 		}
@@ -27,6 +30,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(procNum==0) {
 				return null;
+			}
+			if(Api.Procs.ProcedureRows.IsOn()) {//PLAIN-READS
+				return Api.Procs.ProcedureRows.GetNewestNote(procNum);
 			}
 			string command="SELECT * FROM procnote WHERE ProcNum="+POut.Long(procNum)+" ORDER BY EntryDateTime DESC,ProcNoteNum DESC";
 			command=DbHelper.LimitOrderBy(command,1);

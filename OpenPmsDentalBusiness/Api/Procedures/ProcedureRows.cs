@@ -2,6 +2,7 @@
 // here through the OpenPMS API.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using OpenPmsDentalBusiness.Api.Rows;
@@ -39,9 +40,31 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 				listProcedures.AddRange(listProcNums.Where(x => !hashSetFound.Contains(x)).Select(ApiRows.Get<DbProcedure>).OfType<DbProcedure>());
 				listProcedures=listProcedures.OrderBy(x => x.ProcNum).ToList();
 			}
-			if(!hasNote) {
-				return listProcedures;
+			if(hasNote) {
+				PutNotes(listProcedures);
 			}
+			return listProcedures;
+		}
+
+		///<summary>The completed ones of these days, without notes unless hasNote; hasGroupNotes: with the status of a group note (EC) too. No patients: of everybody. In the order of their numbers.</summary>
+		public static List<DbProcedure> GetCompleted(DateTime dateStart,DateTime dateStop,IReadOnlyCollection<long>? listCodeNums,IReadOnlyCollection<long>? listPatNums,bool hasNote,bool hasGroupNotes) {
+			if(dateStop.Year<1880 || dateStop.Date<dateStart.Date) {
+				return new List<DbProcedure>();
+			}
+			ProcedureFilter MakeFilter(long? patNum) => new ProcedureFilter { PatNum=patNum,CodeNum=listCodeNums?.Count==1 ? listCodeNums.First() : (long?)null,
+				ProcDateFrom=dateStart.Year<1880 ? (DateTime?)null : dateStart.Date,ProcDateTo=dateStop.Year>=9999 ? (DateTime?)null : dateStop.Date };
+			//The list is asked for one patient or for all. The callers have one.
+			List<DbProcedure> listProcedures=(listPatNums==null || listPatNums.Count==0 ? new[] { MakeFilter(null) } : listPatNums.Where(x => x>0).Distinct().Select(x => MakeFilter(x)))
+				.SelectMany(x => ApiRows.List(x)).Where(x => (x.ProcStatus==ProcStat.C || (hasGroupNotes && x.ProcStatus==ProcStat.EC))
+					&& (listCodeNums==null || listCodeNums.Count==0 || listCodeNums.Contains(x.CodeNum))).OrderBy(x => x.ProcNum).ToList();
+			if(hasNote && listProcedures.Count>0) {
+				PutNotes(listProcedures);
+			}
+			return listProcedures;
+		}
+
+		///<summary>The newest note of each, with both signatures; an empty one leaves the procedure as it is.</summary>
+		private static void PutNotes(List<DbProcedure> listProcedures) {
 			Dictionary<long,DbProcNote> dictProcNotes=GetNewestNotes(listProcedures.Select(x => x.ProcNum));
 			foreach(DbProcedure procedure in listProcedures) {
 				if(!dictProcNotes.TryGetValue(procedure.ProcNum,out DbProcNote? procNote) || procNote.Note=="") {
@@ -55,7 +78,16 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 				procedure.SigIsTopaz2=procNote.SigIsTopaz2;
 				procedure.Signature2=procNote.Signature2;
 			}
-			return listProcedures;
+		}
+
+		///<summary>Whole, with its signatures. Null when there is none.</summary>
+		public static DbProcNote? GetNewestNote(long procNum) {
+			return procNum<=0 ? null : GetNewestNotes(new[] { procNum }).GetValueOrDefault(procNum);
+		}
+
+		///<summary>In the order in which they were saved.</summary>
+		public static List<DbProcNote> GetNotes(long procNum) {
+			return procNum<=0 ? new List<DbProcNote>() : ApiRows.List(new ProcNoteFilter { ProcNum=procNum }).OrderBy(x => x.ProcNoteNum).ToList();
 		}
 
 		///<summary>By ProcNum. Notes saved in the same second are told apart by their numbers.</summary>

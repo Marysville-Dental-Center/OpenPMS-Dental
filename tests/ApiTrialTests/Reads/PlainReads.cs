@@ -120,6 +120,12 @@ namespace ApiTrialTests.Reads {
 			yield return MakeByKeys("Procedures.GetManyProc","procedurelog","ProcNum",ApiRowTables.Get<Procedure>().List!,_arrayRightsProcedure,x => Procedures.GetManyProc(x,includeNote:false));
 			yield return MakeNotes("Procedures.GetManyProc, with their notes",x => Procedures.GetManyProc(x,includeNote:true),hasSecond:true);
 			yield return MakeByPatient("Procedures.Refresh","ProcNum",new[] { ApiRowTables.Get<Procedure>().List! },_arrayRightsProcedure,Procedures.Refresh);
+			yield return MakeByPatient("Procedures.GetCompletedForDateRange","ProcNum",new[] { ApiRowTables.Get<Procedure>().List! },_arrayRightsProcedure,
+				x => Procedures.GetCompletedForDateRange(DateTime.Today.AddYears(-1),DateTime.Today,listPatNums:new List<long> { x },includeGroupNote:true));
+			yield return new ReadTrial("ProcNotes.GetNewestForProc, GetProcNotesForProc") { Operations=new[] { ApiRowTables.Get<ProcNote>().List! },Rights=new[] { EnumPermType.ChartModule },Cases=x =>
+				x.GetNums("SELECT ProcNum FROM procnote WHERE ProcNum>0 GROUP BY ProcNum ORDER BY COUNT(*) DESC,ProcNum LIMIT 5").Append(NOBODY).SelectMany(y => new[] {
+					MakeRowsCase("the newest, ProcNum "+y,"ProcNoteNum",() => ProcNotes.GetNewestForProc(y) is ProcNote procNote ? new[] { procNote } : Array.Empty<ProcNote>()),
+					MakeRowsCase("all, ProcNum "+y,"ProcNoteNum",() => ProcNotes.GetProcNotesForProc(y)) }) };
 			yield return new ReadTrial("Procedures.GetProcsForSingle") { Operations=new[] { ApiRowTables.Get<Procedure>().List! },Rights=_arrayRightsProcedure,Cases=x =>
 				x.GetNums("SELECT DISTINCT AptNum FROM procedurelog WHERE AptNum>0 ORDER BY AptNum DESC LIMIT 5").Select(y => MakeRowsCase("AptNum "+y,"ProcNum",() => Procedures.GetProcsForSingle(y,isPlanned:false)))
 					.Concat(x.GetNums("SELECT DISTINCT PlannedAptNum FROM procedurelog WHERE PlannedAptNum>0 ORDER BY PlannedAptNum DESC LIMIT 3")

@@ -829,6 +829,9 @@ namespace OpenPmsDentalBusiness {
 				return Meth.GetObject<List<Procedure>>(MethodBase.GetCurrentMethod(),dateStart,dateStop,listProcCodeNums,listPatNums,includeNote
 					,includeGroupNote);
 			}
+			if(Api.Procs.ProcedureRows.IsOn()) {//PLAIN-READS
+				return Api.Procs.ProcedureRows.GetCompleted(dateStart,dateStop,listProcCodeNums,listPatNums,includeNote,includeGroupNote);
+			}
 			string command="";
 			string whereClause="WHERE procedurelog.ProcStatus IN("+POut.Int((int)ProcStat.C);
 			if(includeGroupNote) {
@@ -5204,7 +5207,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			#endregion
 			#region Provider
-			listClaimProcsForProc=ClaimProcs.GetForProc(ClaimProcs.Refresh(procedure.PatNum),procedure.ProcNum);//update for accuracy
+			if(!ProceduresArea.IsOn()) {//else the rows that the window shows: the save checks the provider again and is told which claims the window knew of
+				listClaimProcsForProc=ClaimProcs.GetForProc(ClaimProcs.Refresh(procedure.PatNum),procedure.ProcNum);//update for accuracy
+			}
 			if(!ValidateProvider(listClaimProcsForProc,provNumSelected, procedureOld.ProvNum,actionOnFailure)) {
 				return false;
 			}

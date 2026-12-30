@@ -2,6 +2,7 @@
 // That both ways give the same rows is the trial's (tests/ApiTrialTests/Reads/PlainReads.cs). No database exists in this suite. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
@@ -91,6 +92,44 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(new[] { procNumLate,procNumEarly },Procedures.GetProcsForSingle(31,isPlanned:false).Select(x => x.ProcNum).ToList());
 			Assert.AreEqual(0,Procedures.GetProcsForSingle(31,isPlanned:true).Count);
 			Assert.AreEqual(3,_kit.TakeRequests().Count);
+		}
+
+		///<summary>The completed ones of some days, both days with them, in one question for a patient and one for the notes; a group note only where it is asked for.</summary>
+		[TestMethod]
+		public void CompletedOfSomeDays() {
+			long procNumFirst=AddProcedure("2026-11-02");
+			long procNumGroup=AddProcedure("2026-11-04","EC");
+			long procNumLast=AddProcedure("2026-11-06");
+			AddProcedure("2026-11-04","TP");
+			AddProcedure("2026-11-01");
+			AddProcedure("2026-11-07");
+			AddNote(procNumGroup,"09:00","the visit");
+			_kit.TakeRequests();
+			List<Procedure> listProcedures=Procedures.GetCompletedForDateRange(new DateTime(2026,11,2),new DateTime(2026,11,6),listPatNums:new List<long> { PATIENT },includeNote:true,includeGroupNote:true);
+			CollectionAssert.AreEqual(new[] { procNumFirst,procNumGroup,procNumLast },listProcedures.Select(x => x.ProcNum).ToList());
+			Assert.AreEqual("the visit",listProcedures[1].Note);
+			Assert.AreEqual(2,_kit.TakeRequests().Count);
+			CollectionAssert.AreEqual(new[] { procNumFirst,procNumLast },Procedures.GetCompletedForDateRange(new DateTime(2026,11,2),new DateTime(2026,11,6)).Select(x => x.ProcNum).ToList());
+			Assert.AreEqual(0,Procedures.GetCompletedForDateRange(new DateTime(2026,11,2),new DateTime(2026,11,6),new List<long> { 7 }).Count,"another code");
+			_kit.TakeRequests();
+			//A coverage without an end has no last day, and one that ended before it began has no days.
+			Assert.AreEqual(4,Procedures.GetCompletedForDateRange(DateTime.MinValue,DateTime.MaxValue,listPatNums:new List<long> { PATIENT }).Count);
+			Assert.AreEqual("GET /procedurelogs?PatNum="+PATIENT,string.Join("\n",_kit.TakeRequests()));
+			Assert.AreEqual(0,Procedures.GetCompletedForDateRange(new DateTime(2026,11,6),new DateTime(2026,11,2)).Count);
+			Assert.AreEqual(0,_kit.TakeRequests().Count);
+		}
+
+		[TestMethod]
+		public void NotesOfAProcedure() {
+			long procNum=AddProcedure("2026-11-02");
+			AddNote(procNum,"10:00","second",signature:"sig");
+			AddNote(procNum,"09:00","first");
+			_kit.TakeRequests();
+			CollectionAssert.AreEqual(new[] { "second","first" },ProcNotes.GetProcNotesForProc(procNum).Select(x => x.Note).ToList());
+			Assert.AreEqual("second",ProcNotes.GetNewestForProc(procNum).Note);
+			Assert.AreEqual(2,_kit.TakeRequests().Count);
+			Assert.IsNull(ProcNotes.GetNewestForProc(0));
+			Assert.AreEqual(0,_kit.TakeRequests().Count);
 		}
 		#endregion Procedures
 
