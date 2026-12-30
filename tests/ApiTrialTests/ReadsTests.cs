@@ -522,6 +522,7 @@ INSERT INTO deposit (DepositNum,DateDeposit,BankAccountInfo,Amount,Memo,Batch,De
 			return ReadLists.All.Where(x => !x.Operations.Intersect(arrayOperationsElsewhere).Any() && !arrayReportsElsewhere.Contains(x.Name)
 				&& !x.Name.StartsWith("Setup, ",StringComparison.Ordinal)//the answers for the setup windows and lists: SetupReadsTests and ListReadsTests
 				&& !x.Name.StartsWith("Clinical, ",StringComparison.Ordinal)//ClinicalReadsTests
+				&& !PaymentTrialReads.Get().Any(y => y.Name==x.Name)//LedgerListsTests
 				&& !AppointmentWindowReads.Get().Any(y => y.Name==x.Name)).ToList();//those for the windows of appointments: AppointmentEditTests, AppointmentListsTests and ScheduleWindowTests
 		}
 
