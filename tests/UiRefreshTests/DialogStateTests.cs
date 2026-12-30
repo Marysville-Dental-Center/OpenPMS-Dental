@@ -150,13 +150,21 @@ namespace UiRefreshTests {
 						Assert.AreEqual(UiTheme.SubtlePressed.ToArgb(),bitmap.GetPixel(2,2).ToArgb());
 						Assert.AreEqual(UiTheme.SubtlePressed.ToArgb(),bitmap.GetPixel(197,147).ToArgb());
 					}
+					printPreviewControl.IsWaiting=true;//the printer is asked: the empty area alone, without Windows' text that there is no document
+					using(Bitmap bitmap=DialogControls.Draw(printPreviewControl)) {
+						for(int x=2;x<198;x+=7) {
+							for(int y=2;y<148;y+=3) {
+								Assert.AreEqual(UiTheme.SubtlePressed.ToArgb(),bitmap.GetPixel(x,y).ToArgb(),"While it waits, at "+x+","+y+".");
+							}
+						}
+					}
 				}
 			});
-			//The pages, their frame and their shadow are Windows' PrintPreviewControl's drawing, as before: the control draws nothing of its own.
+			//The pages, their frame and their shadow are Windows' PrintPreviewControl's drawing, as before: the control's own OnPaint is for the waiting alone and else hands on to Windows'.
 			Type type=typeof(OpenPmsDental.UI.ODPrintPreviewControl);
 			System.Reflection.BindingFlags bindingFlags=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.Public
 				|System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.DeclaredOnly;
-			foreach(string method in new[] { "OnPaint","OnPaintBackground","WndProc" }) {
+			foreach(string method in new[] { "OnPaintBackground","WndProc" }) {
 				Assert.IsNull(type.GetMethod(method,bindingFlags),"ODPrintPreviewControl draws nothing of its own ("+method+").");
 			}
 		}
