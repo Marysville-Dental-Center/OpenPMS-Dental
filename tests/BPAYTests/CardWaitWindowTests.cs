@@ -104,6 +104,35 @@ namespace BPAYTests {
 			}
 		}
 
+		///<summary>Global Payments V1: the terminal didn't void what was charged on it, and the company refuses the void of the server too. Staff read that the terminal can still do it.</summary>
+		[TestMethod]
+		public void Wait_GlobalPaymentsV1_ARefusedVoidOfTheTerminalsCharge_SaysWhereItCanBeVoided() {
+			Patient patient=BPayDb.CreatePatient("WaitV1Void");
+			BPayDb.CreateProcedure(patient,ProcStat.C,200);
+			WithWaits(kit => {
+				kit.EndOfRun="Declined";
+				kit.ResultCode="Declined";
+				List<string> listMessages=LedgerWindowRig.Run(() => {
+					Payment payment=MakeUnstored(patient);
+					FormPayment formPayment=Open(patient,payment);
+					LedgerWindowRig.WithOpen(formPayment,() => {
+						LedgerWindowRig.Get<Control>(formPayment,"textAmount").Text="50.00";
+						Payment paymentShown=LedgerWindowRig.Get<Payment>(formPayment,"_payment");
+						paymentShown.PayAmt=50;
+						paymentShown.PaymentSource=CreditCardSource.EdgeExpressRCM;
+						LedgerWindowRig.Call(formPayment,"VoidAtServerAfterTerminal","T1000",false);
+						formPayment.DialogResult=DialogResult.OK;
+					});
+				});
+				string messages=string.Join("\n",listMessages)+"\n"+string.Join("\n",GetRequests(kit));
+				JsonObject body=GetBodies(kit,"/Start").Single();
+				Assert.AreEqual("Void EdgeExpressCNP T1000",body["Kind"]+" "+body["Source"]+" "+body["OriginalTransactionID"],messages);
+				Assert.AreEqual(1,listMessages.Count(x => x.Contains("The charge still stands. Void it at the terminal.")),messages);
+				Assert.AreEqual(0,kit.GetPayments().Count,messages);
+				AssertNothingInTheDatabase(patient,messages);
+			});
+		}
+
 		///<summary>PayConnect at a terminal, and with a saved card. After a decline its window stays open for another try, and nothing is entered.</summary>
 		[TestMethod]
 		public void Wait_PayConnect_IsTheApisPayment_AndADeclineIsNone() {

@@ -28,7 +28,8 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("READS-PAYMENTS: PaySimple's customer number of patient "+patNum+": "+ex.ToLogLine());
-				throw new ODException(Lans.g("PaySimple","The patient's customer number at PaySimple can't be read, so nothing was sent to PaySimple.")+" "+ex.Message);
+				throw new ODException(Lans.g("PaySimple","The patient's customer number at PaySimple can't be read, so nothing was sent to PaySimple.")+" "
+					+(ex is ApiForbiddenException { IsPermissionNamed: false } ? Lans.g("PaySimple","The permission is missing:")+" "+GroupPermissions.GetDesc(EnumPermType.FamilyModule)+"." : ex.Message));
 			}
 		}
 	}

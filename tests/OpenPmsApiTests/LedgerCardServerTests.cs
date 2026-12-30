@@ -214,6 +214,27 @@ namespace OpenPmsApi.Tests {
 			_kit.AssertRequests("POST "+PathOf(cardRun,"/Run"));
 		}
 
+		///<summary>A charge of the terminal, voided over the company's web service: whether the company takes that shows only when it is tried. Refused, the charge can still be voided at the terminal; in doubt,
+		///it is as every other.</summary>
+		[TestMethod]
+		public void ARefusedVoid_OfAChargeOfTheTerminal_SaysThatTheTerminalCanStillVoidIt() {
+			const string STANDS="The charge still stands. Void it at the terminal.";
+			CardStart MakeVoidOfV1(bool isChargeOfTerminal) {
+				CardStart cardStart=MakeVoid(B.CreditCardSource.EdgeExpressCNP);
+				cardStart.IsChargeOfTerminal=isChargeOfTerminal;
+				return cardStart;
+			}
+			string GetText(string state,string code,bool isChargeOfTerminal=true) => CardServerCalls.MakeEnd(new CardRun(MakeVoidOfV1(isChargeOfTerminal),77,"OP77",""),
+				new CardTransaction { State=state,ResultCode=code,Source="EdgeExpressCNP",Kind=CardKinds.Void }).Text;
+			foreach(string code in new[] { "Declined","OriginalUnknown","" }) {
+				StringAssert.Contains(GetText(CardOutcome.Declined,code),STANDS,code);
+				Assert.IsFalse(GetText(CardOutcome.Declined,code,isChargeOfTerminal:false).Contains(STANDS),code);
+			}
+			Assert.IsFalse(GetText(CardOutcome.Declined,"VoidTooLate").Contains(STANDS),"A refund gives it back then.");
+			Assert.IsFalse(GetText("InDoubt","").Contains(STANDS),"Nobody knows whether it still stands.");
+			StringAssert.Contains(GetText("InDoubt",""),"Check with the card company");
+		}
+
 		///<summary>Approved, and the payment is still being written: not at its end. Staff read that it was approved when the program stops waiting.</summary>
 		[TestMethod]
 		public void AnApprovalThatIsStillBeingWritten_IsNotAtItsEnd() {

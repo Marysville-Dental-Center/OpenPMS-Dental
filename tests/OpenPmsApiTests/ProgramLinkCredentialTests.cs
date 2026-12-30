@@ -210,7 +210,9 @@ namespace OpenPmsApi.Tests {
 			_kit.Api.Serve(OpenPmsDentalBusiness.Api.PatientsArea.PaySimpleCustomers.ListPatientLinks,call => new JsonObject { ["Items"]=new JsonArray() });
 			Assert.AreEqual(0,OpenPmsDentalBusiness.Api.PatientsArea.PaySimpleCustomers.Get(21));
 			_kit.Api.Serve(OpenPmsDentalBusiness.Api.PatientsArea.PaySimpleCustomers.ListPatientLinks,call => throw new FakeSetupListsApi.Refusal(403,"forbidden","Not allowed"));
-			StringAssert.Contains(Assert.ThrowsExactly<CodeBase.ODException>(() => OpenPmsDentalBusiness.Api.PatientsArea.PaySimpleCustomers.Get(21)).Message,"nothing was sent to PaySimple");
+			string message=Assert.ThrowsExactly<CodeBase.ODException>(() => OpenPmsDentalBusiness.Api.PatientsArea.PaySimpleCustomers.Get(21)).Message;
+			StringAssert.Contains(message,"nothing was sent to PaySimple");
+			StringAssert.Contains(message,B.GroupPermissions.GetDesc(B.EnumPermType.FamilyModule),"Which one is missing, also when the API doesn't name it.");
 		}
 
 		///<summary>Global Payments V1's terminal and PaySimple take the login only while it is in use, and each its own.</summary>

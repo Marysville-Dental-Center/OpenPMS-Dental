@@ -146,7 +146,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			if(CardStates.Get(cardTransaction)==CardStateKind.InDoubt) {//also a state that this version doesn't know
 				return new CardServerEnd(CardServerResult.Unknown,CardListText.GetNotKnown(kind)+" "+G("Check with the card company before you run the card again. An alert says so.")+words+number,cardTransaction);
 			}
-			return new CardServerEnd(CardServerResult.NotDone,GetNotDoneText(cardTransaction.State,code,company)+words,cardTransaction);
+			return new CardServerEnd(CardServerResult.NotDone,GetNotDoneText(cardTransaction.State,code,company)+GetStillStandsText(cardRun,cardTransaction)+words,cardTransaction);
 		}
 
 		///<summary>Less was approved than was asked for, and that is on the account; "" else.</summary>
@@ -157,6 +157,16 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			}
 			return G("The card company approved only a part:")+" "+cardTransaction.AmountApproved.Value.ToString("c")+" "+G("of")+" "+amountAsked.ToString("c")+". "+G("That part is on the account. Still open:")+" "
 				+(amountAsked-cardTransaction.AmountApproved.Value).ToString("c")+".";
+		}
+
+		///<summary>Of a refused void that can still be made at the terminal. Nobody knows beforehand whether the company takes it over its web service. "" when there is a better advice, or nothing was sent.</summary>
+		private static string GetStillStandsText(CardRun cardRun,CardTransaction cardTransaction) {
+			if(!cardRun.Start.IsChargeOfTerminal || cardRun.Start.Kind!=CardKinds.Void || cardTransaction.State!=CardOutcome.Declined
+				|| cardTransaction.ResultCode=="VoidTooLate" || cardTransaction.ResultCode==CardStates.CodeDuplicate)
+			{
+				return "";
+			}
+			return " "+G("The charge still stands. Void it at the terminal.");
 		}
 
 		private static string GetNotDoneText(string state,string code,string company) {

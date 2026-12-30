@@ -54,6 +54,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public bool SaveCardChosen { get; set; }
 		///<summary>With CanRun: the card company's number of what a void or refund undoes, which the server compares with its own; "" for none.</summary>
 		public string NumberForServer { get; set; }="";
+		///<summary>A void, asked over the company's web service, of what was charged at the terminal (Global Payments V1). When the company refuses it, staff can still void it there.</summary>
+		public bool IsChargeOfTerminal { get; set; }
 		///<summary>With CanRun: what staff typed for the note of a void or refund that has no Payment here.</summary>
 		public string PayNote { get; set; }="";
 		///<summary>A refund of work not performed: the adjustments that take it off, written with the approval. Their notes come again with the result (CardOutcome.AdjustmentNotes).</summary>

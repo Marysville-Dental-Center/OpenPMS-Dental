@@ -67,7 +67,8 @@ namespace OpenPmsDental {
 			bool isAmountLater=amount==0 && !IsInsurersCard() && (creditCardSource==CreditCardSource.XServer || creditCardSource==CreditCardSource.EdgeExpressRCM || funcGetProcessorReference!=null);
 			CardStart cardStart=new CardStart(kind,creditCardSource,_payment.ClinicNum,isAmountLater ? (decimal?)null : amount) { TerminalID=terminalID,
 				CreditCardNum=funcGetProcessorReference!=null ? 0 : creditCard?.CreditCardNum??0,FuncGetProcessorReference=funcGetProcessorReference,
-				CanRun=numberForServer!=null,NumberForServer=(numberForServer??"").Trim(),CanWait=canWait,SaveCardChosen=isCardToSave && !IsInsurersCard() };
+				CanRun=numberForServer!=null,NumberForServer=(numberForServer??"").Trim(),CanWait=canWait,SaveCardChosen=isCardToSave && !IsInsurersCard(),
+				IsChargeOfTerminal=kind==CardKinds.Void && creditCardSource==CreditCardSource.EdgeExpressCNP && _payment.PaymentSource==CreditCardSource.EdgeExpressRCM };
 			if(IsInsurersCard()) {
 				cardStart.ClaimPaymentCarrier=CarrierNameOfCard;
 				cardStart.PayDate=DatePayOfCard;
