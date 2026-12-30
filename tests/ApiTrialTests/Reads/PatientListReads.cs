@@ -115,6 +115,10 @@ namespace ApiTrialTests.Reads {
 
 		private static IEnumerable<ReadCase> GetChosenCases(ReadData readData) {
 			List<long> listStatementNums=GetStatementNums(readData);
+			if(readData.User.ClinicIsRestricted) {//what is chosen stands in the user's own Billing List
+				string clinicNums=string.Join(",",readData.GetClinicNums().Append(0).Distinct());
+				listStatementNums=listStatementNums.Intersect(readData.GetNums("SELECT StatementNum FROM statement INNER JOIN patient ON patient.PatNum=statement.PatNum WHERE patient.ClinicNum IN ("+clinicNums+")")).ToList();
+			}
 			if(listStatementNums.Count>0) {
 				yield return new ReadCase(listStatementNums.Count+" statements",() => ShowStatements(Statements.GetStatements(listStatementNums),isWithInvoice:false),
 					() => ShowStatements(BillingReads.GetChosen(listStatementNums),isWithInvoice:false)) { Rules=new ReadRules { Keys={ [ReadResult.NAME]="StatementNum" },TablesWithoutOrder=new[] { ReadResult.NAME } } };//each is found by its number
