@@ -752,7 +752,6 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(MsgBoxButtons.YesNo,Lan.g(this,"Are you sure you want to return this transaction?"))) {
 				return;
 			}
-			Reads_TakeOnlineTransaction();
 			if(_xWebResponse!=null) {
 				XWebReturn();
 			}
@@ -774,7 +773,6 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(MsgBoxButtons.YesNo,Lan.g(this,"Are you sure you want to void this transaction?"))) {
 				return;
 			}
-			Reads_TakeOnlineTransaction();
 			if(_xWebResponse!=null) {
 				XWebVoid();
 			}

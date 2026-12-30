@@ -138,17 +138,18 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			}
 			PaymentOnlineTransaction? paymentOnlineTransaction=Answer.OnlineTransaction;
 			DateTime dateTimeEntry=PracticeClock.FromApi(paymentOnlineTransaction?.DateTimeEntry);
-			switch(paymentOnlineTransaction?.Processor) {//what the window shows of it; before a void or a refund its whole row is read
+			switch(paymentOnlineTransaction?.Processor) {//what the window shows of it, and what a void or a refund goes by
 				case "XWeb":
 					loadData.XWebResponse=new XWebResponse { XWebResponseNum=paymentOnlineTransaction.Number,PaymentNum=payment.PayNum,Amount=(double)paymentOnlineTransaction.Amount,DateTEntry=dateTimeEntry,
-						TransactionType=paymentOnlineTransaction.TransType };
+						TransactionType=paymentOnlineTransaction.TransType,TransactionID=paymentOnlineTransaction.ReferenceNumber??"",ClinicNum=paymentOnlineTransaction.ClinicNum??0,PatNum=payment.PatNum };
 					break;
 				case "PayConnect":
 					loadData.PayConnectResponseWeb=new PayConnectResponseWeb { PayConnectResponseWebNum=paymentOnlineTransaction.Number,PayNum=payment.PayNum,Amount=(double)paymentOnlineTransaction.Amount,
 						DateTimeEntry=dateTimeEntry,RefNumber=paymentOnlineTransaction.ReferenceNumber??"",TransType=ReadPayConnectType(paymentOnlineTransaction.TransType) };
 					break;
 				case "CareCredit":
-					loadData.CareCreditWebResponse=new CareCreditWebResponse { CareCreditWebResponseNum=paymentOnlineTransaction.Number,PayNum=payment.PayNum,Amount=(double)paymentOnlineTransaction.Amount };
+					loadData.CareCreditWebResponse=new CareCreditWebResponse { CareCreditWebResponseNum=paymentOnlineTransaction.Number,PayNum=payment.PayNum,Amount=(double)paymentOnlineTransaction.Amount,
+						ClinicNum=paymentOnlineTransaction.ClinicNum??0,PatNum=payment.PatNum };
 					break;
 			}
 			return loadData;

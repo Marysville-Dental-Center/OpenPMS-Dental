@@ -62,7 +62,7 @@ namespace OpenPmsDental {
 					+Lan.g(owner,"Processed:")+" "+DateTime.Now.ToShortDateString()+" "+DateTime.Now.ToShortTimeString();
 				if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER
 					owner.Cursor=Cursors.Default;
-					if(CardApprovalL.AskOpenGivenBack(owner,patNum) && VoidXWebRouted(owner,patNum,responseNum,PIn.Long(dataRow["PaymentNum"].ToString()),payNote)) {
+					if(CardApprovalL.AskOpenGivenBack(owner,patNum) && VoidXWebRouted(owner,patNum,LedgerL.IsReadThroughApi ? MakeXWebResponse(dataRow) : XWebResponses.GetOne(responseNum),PIn.Long(dataRow["PaymentNum"].ToString()),payNote)) {
 						MsgBox.Show(owner,"Void successful");
 						return true;
 					}
@@ -74,11 +74,9 @@ namespace OpenPmsDental {
 				}
 			}
 			else {
-				Payment payment=Payments.GetPayment(PIn.Long(dataRow["PaymentNum"].ToString()));
-				PayConnectResponseWeb payConnectResponseWeb=PayConnectResponseWebs.GetOne(PIn.Long(dataRow["ResponseNum"].ToString()));
 				decimal amt=PIn.Decimal(dataRow["Amount"].ToString());
 				string refNum=dataRow["TransactionID"].ToString(); //This is actually PayConnectResponseWeb.RefNumber, it's just stored in the TransactionID column
-				if(!PayConnectL.VoidOrRefundPayConnectPortalTransaction(payConnectResponseWeb,payment,PayConnectService.transType.VOID,refNum,amt)) {
+				if(!PayConnectL.VoidOrRefundPayConnectPortalTransaction(null,null,PayConnectService.transType.VOID,refNum,amt)) {//says that it isn't possible any more: neither row is needed
 					owner.Cursor=Cursors.Default;
 					return false;
 				}
@@ -152,8 +150,15 @@ namespace OpenPmsDental {
 			return true;
 		}
 
-		private static bool VoidXWebRouted(Form owner,long patNum,long xWebResponseNum,long payNum,string payNote) {
-			XWebResponse xWebResponse=XWebResponses.GetOne(xWebResponseNum);
+		///<summary>What a void goes by, from a row of the API's list.</summary>
+		private static XWebResponse MakeXWebResponse(DataRow dataRow) {
+			bool isReturn=PIn.Int(dataRow["TransactionStatus"].ToString())==(int)XWebTransactionStatus.DtgPaymentReturned;
+			return new XWebResponse { XWebResponseNum=PIn.Long(dataRow["ResponseNum"].ToString()),PatNum=PIn.Long(dataRow["PatNum"].ToString()),ClinicNum=PIn.Long(dataRow["ClinicNum"].ToString()),
+				Amount=PIn.Double(dataRow["Amount"].ToString()),TransactionID=dataRow["TransactionID"].ToString(),
+				TransactionType=(isReturn ? XWebTransactionType.CreditReturnTransaction : XWebTransactionType.CreditSaleTransaction).ToString() };
+		}
+
+		private static bool VoidXWebRouted(Form owner,long patNum,XWebResponse xWebResponse,long payNum,string payNote) {
 			if(xWebResponse==null) {
 				return false;
 			}
@@ -161,7 +166,7 @@ namespace OpenPmsDental {
 				CanRun=true,NumberForServer=xWebResponse.TransactionID??"",PayNote=payNote };
 			cardStart.ListNumbersOriginal.Add(xWebResponse.TransactionID);
 			return CardVoidL.TrySetOriginal(owner,cardStart,payNum,xWebResponse.TransactionID)
-				&& CardRunL.RunXWeb(owner,cardStart,() => XWebs.VoidPayment(patNum,payNote,xWebResponseNum),
+				&& CardRunL.RunXWeb(owner,cardStart,() => XWebs.VoidPayment(patNum,payNote,xWebResponse.XWebResponseNum),
 					isPositive:xWebResponse.XTransactionType==XWebTransactionType.CreditReturnTransaction)!=null;
 		}
 
@@ -182,7 +187,7 @@ namespace OpenPmsDental {
 			if(IsXWeb(dataRow)) {
 				long patNum=PIn.Long(dataRow["PatNum"].ToString());
 				string alias=dataRow["Alias"].ToString();
-				if(alias=="") {//the API's list has no token
+				if(alias=="") {//the API's list has no token. FALLBACK until listPortalPayments.CreditCardNum
 					alias=XWebResponses.GetOne(PIn.Long(dataRow["ResponseNum"].ToString()))?.Alias??"";
 				}
 				List<CreditCard> listCreditCards=CreditCards.GetCardsByToken(alias,
@@ -214,10 +219,9 @@ namespace OpenPmsDental {
 				}
 				return CardApprovalL.AskOpenGivenBack(owner,patNum) && formXWeb.ShowDialog()==DialogResult.OK && StoreReturnXWeb(owner,payment,formXWeb.XWebResponse_);
 			}
-			PayConnectResponseWeb payConnectResponseWeb=PayConnectResponseWebs.GetOne(PIn.Long(dataRow["ResponseNum"].ToString()));
 			decimal amount=PIn.Decimal(dataRow["Amount"].ToString());
 			string refNum=dataRow["TransactionID"].ToString(); //This is actually PayConnectResponseWeb.RefNumber, it's just stored in the TransactionID column
-			if(!PayConnectL.VoidOrRefundPayConnectPortalTransaction(payConnectResponseWeb,payment,PayConnectService.transType.RETURN,refNum,amount)) {
+			if(!PayConnectL.VoidOrRefundPayConnectPortalTransaction(null,payment,PayConnectService.transType.RETURN,refNum,amount)) {
 				return false;
 			}
 			MsgBox.Show("Return successful.");

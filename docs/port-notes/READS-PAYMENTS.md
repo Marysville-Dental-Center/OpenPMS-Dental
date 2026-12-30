@@ -61,7 +61,7 @@ Switched off, with [LedgerListsTests](../../tests/OpenPmsApiTests/LedgerListsTes
 - **Finance Charges, Late Charges and Charges Not Finished:** the names of the patients whose charge an undo left come with `getBillingChargeRun`; those of the other rows of Charges Not Finished with `listPatients`, one call for each 500.
   Patients that the user may not see are counted, not named, and the first 500 have a name; from the database all are named.
 - **A payment that is opened from a list** is read then, by its number (`LedgerL.OpenPayment`): the payment, its patient and the family. So are the payments and patients of an unfinished save or of an answer that only this computer has, in Card Transactions.
-- **Still read from the database:** the token of a portal payment when it is given back.
+- **Still read from the database:** which saved card a portal payment was made with, when it is given back (the list would need its `CreditCardNum`).
 - **Patient Portal Transactions** is not changed: with the ledger saved through the API it is not in the menu, and Card Transactions has its rows.
 - **Missing in the specification:** the payments of the saves in `listLedgerSaves`.
 
@@ -124,7 +124,8 @@ Switched off, with [LedgerListsTests.Payment](../../tests/OpenPmsApiTests/Ledger
 - **Edit Payment Split** shows what the payment's window has. Only a patient who is not in it, a plan or an adjustment that is chosen, is asked for, once for each patient.
 - **Saved cards** come without tokens. The token comes with the start of the transaction (P10).
 - **Different from the database:** a stored split whose amount was changed on the screen counts with the new amount at once; the adjustments that are on nothing are set against the charges before the splits of the screen; a procedure that is neither planned nor completed shows its fee only.
-- **Still read from the database:** the rows of PaySimple's cards, and the online payment's row when it is voided or returned; whether a payment must be allocated, and what was given back of it; the check before a card is charged.
+- **An online payment that is voided or given back** goes by what the window's answer has of it: company, number, amount, clinic. A voided one of Card Transactions goes by the list's row.
+- **Still read from the database:** the rows of PaySimple's cards; whether a payment must be allocated, and what was given back of it; the check before a card is charged.
 - **Who of `Patients` is in the super family** is in the answer (`IsInSuperFamily`).
 - **The order of charges of one day** decides which one the automatic split pays first, and it is the same as before (compared with the service for new payments). Splits of one day, which only a transfer lists, can come in another order: the program's own sorting leaves them in any, and no split is made by it.
 
@@ -195,7 +196,7 @@ Built, switched off, with three tests in [LedgerListsTests.Cards](../../tests/Op
 - **Not part of it:**
   - PaySimple's button reads the cards' rows as before.
   - Edit Credit Card reads the card's row before a company is told of a change or a deletion: `showCreditCardXChargeToken` is for the right Setup alone, and the window is for everybody with the Account module.
-  - X-Web's return that the program sends, and a card saved on Global Payments V1's page, look in the database whether the card or the token is there.
+  - X-Web's void and return that the program sends, and a card saved on Global Payments V1's page, look in the database whether the card or the token is there.
   - Where only the reads go through the API, as in their trial, nothing is started there, and the rows are read.
 
 ## Published since

@@ -373,7 +373,7 @@ namespace OpenPmsApi.Tests {
 				action(portalPayment);
 				return portalPayment;
 			}
-			rig.Practice.DictLists[PORTAL]=x => Finish(ListsPractice.MakePage(x,new[] { Make(1,"XWeb","Payment",_ => { }),Make(1,"PayConnect","Payment",y => y.CardNumberMasked=null),
+			rig.Practice.DictLists[PORTAL]=x => Finish(ListsPractice.MakePage(x,new[] { Make(1,"XWeb","Payment",_ => { }),Make(1,"PayConnect","Payment",y => { y.CardNumberMasked=null;y.ClinicNum=5; }),
 				Make(2,"XWeb","Payment",y => { y.IsDeclined=true;y.CanVoid=false; }),Make(3,"PayConnect","Return",y => { y.CanVoid=false;y.PaymentExists=false;y.PayDate=null;y.PayAmt=null; }) }.Select(y => ScreenPractice.ToNode(y)).ToList()));
 			DataTable table=LedgerLists.ReadPortalPayments(new CardListFilter { DateTo=DateTime.Today,PatNum=_patientDora.PatNum });
 			Assert.AreEqual("/cardtransactions/Portal?DateFrom=1880-01-01&DateTo="+ToDate(DateTime.Today)+"&PatNum="+_patientDora.PatNum,rig.TakeAsked());
@@ -388,6 +388,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(new DateTime(2026,1,2).ToShortDateString()+", 3.00|Deleted",CardListText.GetPayment(listRows[0],cardListNames)+"|"+CardListText.GetPayment(listRows[3],cardListNames),"The answer's, not the database's.");
 			Assert.AreEqual(DateTime.Today.AddHours(8),listRows[0].DateTimeStarted);
 			Assert.AreEqual("12/30",table.Rows[0]["ExpDate"]);
+			Assert.AreEqual("0,5",string.Join(",",table.Rows.Cast<DataRow>().Take(2).Select(x => x["ClinicNum"])),"A void goes by the row.");
 		}
 
 		///<summary>With the names of the answer nothing is looked up; a payment that the answer does not have was deleted.</summary>

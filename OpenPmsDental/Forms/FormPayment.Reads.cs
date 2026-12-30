@@ -223,16 +223,6 @@ namespace OpenPmsDental {
 			return _apiDialog!.Data!.Answer.OnlineTransaction?.IsFromPortal==true;
 		}
 
-		///<summary>The card company is told more than the window shows: its own row is read.</summary>
-		private void Reads_TakeOnlineTransaction() {
-			if(_apiDialog==null) {
-				return;
-			}
-			_xWebResponse=_xWebResponse==null ? null : XWebResponses.GetOneByPaymentNum(_payment.PayNum);
-			_payConnectResponseWeb=_payConnectResponseWeb==null ? null : PayConnectResponseWebs.GetOneByPayNum(_payment.PayNum);
-			_careCreditWebResponse=_careCreditWebResponse==null ? null : CareCreditWebResponses.GetOneByPayNum(_payment.PayNum);
-		}
-
 		///<summary>A saved card's token comes with the start of its transaction (CardTokens). Where only the reads go through the API, as in their trial, nothing is started there: the cards' own rows are read.
 		///</summary>
 		private bool Reads_IsTokenWithStart => _apiDialog!=null && LedgerCalls.IsOn();

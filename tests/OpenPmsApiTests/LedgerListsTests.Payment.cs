@@ -140,6 +140,25 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("",rig.TakeAsked());
 		}
 
+		///<summary>What was paid on a card company's page: the answer has what its void or refund goes by, so its row is not read.</summary>
+		[TestMethod]
+		public void AnOnlineTransaction_IsEnoughForItsVoid() {
+			using Rig rig=new Rig(isApi:true);
+			PaymentEdit.LoadData Read(string processor,string transType) {
+				PaymentEditWindow paymentEditWindow=new PaymentEditWindow { PatNum=_patientDora.PatNum,Covers=new Covers { PatNums=new List<long> { _patientDora.PatNum } },Patients=new List<AccountPerson> { ToPerson(_patientDora) },
+					AccountCharges=new AccountCharges { PatNum=_patientDora.PatNum,Scope="Family",Covers=new Covers { PatNums=new List<long> { _patientDora.PatNum } } },
+					OnlineTransaction=new PaymentOnlineTransaction { Processor=processor,Number=77,TransType=transType,Amount=12.5m,ReferenceNumber="REF-1",ClinicNum=5 } };
+				return new PaymentEditData(new PaymentEditQuestion(0,_patientDora.PatNum,false,false),ScreenPractice.ToNode(paymentEditWindow)).ToLoadData(_patientDora,Patients.GetFamily(_patientDora.PatNum),
+					new Payment { PayNum=61,PatNum=_patientDora.PatNum },new List<PaySplit>());
+			}
+			OpenPmsDentalBusiness.XWebResponse xWebResponse=Read("XWeb","CreditReturnTransaction").XWebResponse;
+			Assert.AreEqual("77 61 "+_patientDora.PatNum+" 5 REF-1 CreditReturnTransaction 12.5",xWebResponse.XWebResponseNum+" "+xWebResponse.PaymentNum+" "+xWebResponse.PatNum+" "+xWebResponse.ClinicNum+" "
+				+xWebResponse.TransactionID+" "+xWebResponse.XTransactionType+" "+xWebResponse.Amount.ToString("0.0"));
+			CareCreditWebResponse careCreditWebResponse=Read("CareCredit","Purchase").CareCreditWebResponse;
+			Assert.AreEqual("77 "+_patientDora.PatNum+" 5",careCreditWebResponse.CareCreditWebResponseNum+" "+careCreditWebResponse.PatNum+" "+careCreditWebResponse.ClinicNum);
+			Assert.AreEqual("",rig.TakeAsked());
+		}
+
 		///<summary>Its own splits, one attached and one on nothing, are put on the charges by the window.</summary>
 		[TestMethod]
 		public void APayment_IsTheSameWindow_InOneCall() {
