@@ -39,6 +39,10 @@ namespace OpenPmsDentalBusiness.Api {
 		public IReadOnlyList<ProblemAppointmentsItem> FutureAppointments { get; internal set; }=Array.Empty<ProblemAppointmentsItem>();
 		///<summary>With chart_number_taken, the name of the patient who has the number; "" otherwise. For the message shown, never logged.</summary>
 		public string TakenBy { get; internal set; }="";
+		///<summary>With patient_merged, the patient whose chart was kept, over every further merge; 0 when the API names nobody. Not from References, which has only what the message shown names.</summary>
+		public long PatNumKept { get; internal set; }
+		///<summary>That patient's name, null when it is not told. Shown only, never logged or stored.</summary>
+		public string? NameOfKept { get; internal set; }
 		///<summary>CLAIMS-MOVE-4: the problem's detail, kept only for the codes whose detail the specification says is the program's words for staff
 		///(ApiTransport.CodesWithUserDetail: claim_not_made), cleaned and bounded; for the message shown, never logged. "" otherwise.</summary>
 		public string UserDetail { get; internal set; }="";

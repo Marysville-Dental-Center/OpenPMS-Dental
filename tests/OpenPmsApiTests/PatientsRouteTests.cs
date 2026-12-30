@@ -300,6 +300,7 @@ namespace OpenPmsApi.Tests {
 		///<summary>READS-FORMS: a form is imported, and the insurance before the patient: who has the address is asked first. Not for a chart that may share one, nor for the patient's own.</summary>
 		[TestMethod]
 		public void TheEmailRule_AsksTheSearch_AndTheAddressIsInNoUrl() {
+			using PrefsFilled prefsFilled=new PrefsFilled();
 			JsonArray jsonArray=new JsonArray(new[] { (_patient.PatNum,"Own","Patient"),(8001,"Archived","Archived"),(8002,"Another","Patient"),(8003,"Nonpatient","NonPatient"),(8004,"Taken","Deceased") }
 				.Select(x => (JsonNode?)new JsonObject { ["PatNum"]=x.Item1,["LName"]=x.Item2,["FName"]="Dora",["PatStatus"]=x.Item3,["Guarantor"]=x.Item1,
 					["Email"]=x.Item1==8002 ? "someone_else@example.com.example" : "Some_One@example.com" }).ToArray());

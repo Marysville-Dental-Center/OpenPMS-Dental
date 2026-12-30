@@ -96,7 +96,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		///<summary>How often a person can file the same image again after it was deleted from the chart.</summary>
 		private const int _countAgainMax=20;
 		public const string CodeDeleted="capture_deleted";
-		private const string CodeMerged="patient_merged";
+		public const string CodeMerged="patient_merged";
 
 		///<summary>Files a capture. Throws ApiException: with IsToWait the caller keeps the image and sends the same later, by itself; with any other it keeps the image for a
 		///person. Sent again with the same CaptureKey it is found, not doubled. One that was filed and then deleted from the chart is refused, unless a person files it
@@ -118,15 +118,14 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 					return captureFiled;
 				}
 				catch(ApiException ex) when(ex.Status==409 && ex.Code==CodeMerged && captureToFile.Recovery?.Kind!=KindReassigned) {
-					RecordReference? recordReference=ex.References.FirstOrDefault(x => x.Kind==RecordKind.Patient);//after every further merge
-					long patNumKept=recordReference?.Num??0;
+					long patNumKept=ex.PatNumKept;//after every further merge
 					if(patNumKept<=0 || !hashSetPatNums.Add(patNumKept)) {
 						throw;//nobody can say whose the chart is
 					}
 					ApiLog.Write("MA-ROUTE-IMAGES: patient "+patNum.ToString(CultureInfo.InvariantCulture)+" was merged, the image is filed for patient "+patNumKept.ToString(CultureInfo.InvariantCulture)
 						+": "+ex.ToLogLine());
 					patNum=patNumKept;
-					nameOfKept=recordReference!.Name;
+					nameOfKept=ex.NameOfKept;
 					captureKey=MakeKey(captureToFile.CaptureKey.ToString("D"),"merged",patNum.ToString(CultureInfo.InvariantCulture));//the same at every try
 				}
 			}

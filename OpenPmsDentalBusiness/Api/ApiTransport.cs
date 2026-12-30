@@ -947,6 +947,11 @@ namespace OpenPmsDentalBusiness.Api {
 			if(status==409 && code==PatientsArea.PatientEditRouted.CodeChartNumberTaken) {
 				apiException.TakenBy=RecordNameText.GetApiName(problem?.References?.FirstOrDefault(x => (string?)x?.Kind=="Patient" && x!.Withheld!=true)?.Name)??"";
 			}
+			if(status==409 && code==ImagesArea.CaptureSaves.CodeMerged) {
+				ProblemReferencesItem? itemKept=problem?.References?.FirstOrDefault(x => (string?)x?.Kind=="Patient" && x!.Num>0);
+				apiException.PatNumKept=itemKept?.Num??0;
+				apiException.NameOfKept=itemKept==null || itemKept.Withheld==true ? null : RecordNameText.GetApiName(itemKept.Name);
+			}
 			apiException.UserDetail=GetUserDetail(apiOperation,status,code,problem);
 			if(status==409 && code==ApiException.CodeAppointmentConflicts) {
 				apiException.AptNums=GetNums(problem?.AptNums);
