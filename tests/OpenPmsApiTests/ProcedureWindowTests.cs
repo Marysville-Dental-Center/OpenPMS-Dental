@@ -641,7 +641,9 @@ namespace OpenPmsApi.Tests {
 				Assert.IsFalse(TrySet());
 				Assert.AreEqual(50.0,procedure.ProcFee);
 			});
+			listMessages.RemoveAll(x => x.Contains("No insurance plan exists for this claim proc."));//said as the window opens: the made-up line of the preauthorization has no plan
 			Assert.AreEqual(1,listMessages.Count,string.Join(" | ",listMessages));
+			StringAssert.Contains(listMessages[0],"Not allowed.");
 		}
 
 		///<summary>A payment taken elsewhere shows; what is typed stays.</summary>
