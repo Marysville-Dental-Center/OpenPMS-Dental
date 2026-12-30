@@ -97,6 +97,23 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(_kit.GetBody().ContainsKey("Edited"),"One alone is sent as before.");
 		}
 
+		///<summary>What is left out the API takes from the code, and the program's quick charge doesn't: so both are sent, the 0 and the empty text too, for one and for several.</summary>
+		[TestMethod]
+		public void QuickCharge_SendsBaseUnitsAndRevenueCode_AsTheWindowHasThem() {
+			_kit.ServeCreate();
+			ProcedureSave MakeWith(string billingNote,int baseUnits,string revCode) {
+				ProcedureSave procedureSave=MakeCharge(billingNote);
+				procedureSave.Procedure.BaseUnits=baseUnits;
+				procedureSave.Procedure.RevCode=revCode;
+				return procedureSave;
+			}
+			string GetSent() => string.Join(" | ",_kit.GetBody()["Entries"]!.AsArray().Select(x => x!["BaseUnits"]?.ToJsonString()+" "+x["RevCode"]?.ToJsonString()));
+			ProcedureSaves.CreateQuickCharges(new List<ProcedureSave> { MakeWith("A",0,""),MakeWith("B",2,"0512") },(x,procedure) => null);
+			Assert.AreEqual("0 \"\" | 2 \"0512\"",GetSent());
+			ProcedureSaves.CreateQuickCharges(new List<ProcedureSave> { MakeWith("A",0,"") },(x,procedure) => null);
+			Assert.AreEqual("0 \"\"",GetSent());
+		}
+
 		private static int IndexOf(JsonObject body,string billingNote) {
 			return body["Entries"]!.AsArray().Select((x,i) => (string?)x!["BillingNote"]==billingNote ? i : -1).Max();
 		}
