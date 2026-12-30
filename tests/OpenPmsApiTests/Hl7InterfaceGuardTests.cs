@@ -122,6 +122,11 @@ namespace OpenPmsApi.Tests {
 			StringAssert.StartsWith(reasonAfterSteps,"This version was not published. This practice exchanges messages with another program (HL7), and this version saves ");
 			StringAssert.EndsWith(reasonAfterSteps,ReleaseCombinations.TextAfterSteps,"The version before does not open this database any more.");
 			Assert.IsFalse(reasonAfterSteps.Contains("nothing was changed") || reasonAfterSteps.Contains("Keep working"),reasonAfterSteps);
+			string reasonAdopt=Hl7InterfaceGuard.GetReasonNotToAdopt(() => listExchanges,() => Capabilities());
+			StringAssert.StartsWith(reasonAdopt,"This copy can't be adopted yet, and nothing was changed. This practice exchanges messages with another program (HL7), and this version saves ");
+			StringAssert.EndsWith(reasonAdopt,"Until then the practice stays with Open Dental.");
+			Assert.AreEqual("",Hl7InterfaceGuard.GetReasonNotToAdopt(() => listExchanges,() => Capabilities(Hl7Exchange.Definition)));
+			Assert.AreEqual("",Hl7InterfaceGuard.GetReasonNotToAdopt(() => new List<Hl7Exchange>(),NotAsked));
 			Assert.AreEqual("",Hl7InterfaceGuard.GetReasonNotToUpdate(false,() => listExchanges,() => Capabilities(Hl7Exchange.Definition)));
 			Assert.AreNotEqual("",Hl7InterfaceGuard.GetReasonNotToUpdate(false,() => new List<Hl7Exchange> { Hl7Exchange.EcwOlder },() => Capabilities(Hl7Exchange.Definition)));
 			Assert.AreNotEqual("",Hl7InterfaceGuard.GetReasonNotToUpdate(false,() => listExchanges,() => null),"Not known: not installed on a guess.");

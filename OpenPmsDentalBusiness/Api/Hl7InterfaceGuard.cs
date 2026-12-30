@@ -140,6 +140,23 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>With its inputs, for the tests: funcGetEnabled reads the practice's setup, funcGetCapabilities as in GetReasonNotToEnable.</summary>
 		public static string GetReasonNotToUpdate(bool isAfterSteps,Func<List<Hl7Exchange>> funcGetEnabled,Func<SystemCapabilities?> funcGetCapabilities) {
+			return GetReason(isAfterSteps ? "This version was not published." : "This version is not installed yet, and nothing was changed.",
+				isAfterSteps ? ReleaseCombinations.TextAfterSteps : "Keep working with the version you had until then.",funcGetEnabled,funcGetCapabilities);
+		}
+
+		///<summary>Why a copy of this practice's Open Dental database can't be adopted by this version; "" when it can. Asked before the copy is changed (Adoption.Preflight): the program would say it only at its first
+		///start, with the evening's work done.</summary>
+		public static string GetReasonNotToAdopt() {
+			return GetReasonNotToAdopt(GetEnabled,ReadCapabilitiesBeforeSignIn);
+		}
+
+		///<summary>With its inputs, for the tests, as GetReasonNotToUpdate.</summary>
+		public static string GetReasonNotToAdopt(Func<List<Hl7Exchange>> funcGetEnabled,Func<SystemCapabilities?> funcGetCapabilities) {
+			return GetReason("This copy can't be adopted yet, and nothing was changed.","Until then the practice stays with Open Dental.",funcGetEnabled,funcGetCapabilities);
+		}
+
+		///<summary>textBefore: what did not happen; textAfter: what the practice does until then.</summary>
+		private static string GetReason(string textBefore,string textAfter,Func<List<Hl7Exchange>> funcGetEnabled,Func<SystemCapabilities?> funcGetCapabilities) {
 			if(!Enum.GetValues<Hl7Exchange>().Any(x => GetAreasMoved(x).Count>0)) {
 				return "";
 			}
@@ -148,10 +165,9 @@ namespace OpenPmsDentalBusiness.Api {
 			if(problem=="") {
 				return "";
 			}
-			return (isAfterSteps ? "This version was not published." : "This version is not installed yet, and nothing was changed.")
-				+" This practice exchanges messages with another program (HL7), and this version saves "
+			return textBefore+" This practice exchanges messages with another program (HL7), and this version saves "
 				+JoinAreas(listExchanges.SelectMany(GetAreasMoved).Distinct().ToList())+" through the OpenPMS API, so those messages must go through it too. "+problem
-				+" "+(isAfterSteps ? ReleaseCombinations.TextAfterSteps : "Keep working with the version you had until then.");
+				+" "+textAfter;
 		}
 
 		///<summary>What the practice exchanges, read from the database now: the update asks before the caches of this version are read. Without a database it is asked once the lists are here, which have it.</summary>

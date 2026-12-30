@@ -29,6 +29,8 @@ A new step that plain SQL can express is a SQL file instead of a class ([cross-p
    `db apply` alike), and a refusal names everything that is in the way; each is asked again at its own step. An adoption asks them before it changes the copy (`Adoption.Preflight`). So a check has to be right on the
    database as it is before the first pending step, a practice's from the release before as well as an adopted one from Open Dental: it reads no table, column or row
    that another step makes or corrects. Its first column is a number that a person can look up (a `PatNum`, a `ComputerNum`): the API shows nothing but whole numbers.
+   What only the API can say, as whether it exchanges a practice's HL7 messages, is no check of a step: the API's deploy asks its own rules with the checks, and the program its own before an update and an adoption. A step may be a check alone; a comment line says so then.
+   Never change the file of a step that somebody may have applied: steps are recorded by their level alone, so the change passes unseen there.
 6. Make each statement safe to run again (`CREATE TABLE IF NOT EXISTS`, `INSERT ... SELECT ... WHERE NOT EXISTS`): MyISAM rolls nothing back, and a step cut short is run again after the restore. An applied SQL step never runs again, not even on a `RunAll` rerun, so a row an administrator changed since is left alone.
 7. The schema rule is the same: new tables only (`ForkTableSet`), never a change to Open Dental's tables' structure. The one exception
    (owner, 2026-12-05) is the patient portal column `patient._portal_active_email` and its unique key, exactly as `SchemaVerifier` defines

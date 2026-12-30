@@ -163,6 +163,12 @@ namespace OpenPmsDentalBusiness {
 				return adoptionPreflight;
 			}
 			if(!adoptionPreflight.IsResume) {//one that was begun can only be finished
+				string reasonHl7=Api.Hl7InterfaceGuard.GetReasonNotToAdopt();//first: nothing that staff could correct in the database helps
+				if(reasonHl7!="") {
+					adoptionPreflight.CanAdopt=false;
+					adoptionPreflight.Message=reasonHl7;
+					return adoptionPreflight;
+				}
 				adoptionPreflight.ListEmailsShared=PatientEmailRule.GetShared();
 				if(adoptionPreflight.ListEmailsShared.Count>0) {
 					adoptionPreflight.CanAdopt=false;

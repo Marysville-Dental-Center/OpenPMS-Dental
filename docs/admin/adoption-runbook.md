@@ -650,7 +650,8 @@ Get-ScheduledTask | Where-Object { ($_.Actions | ForEach-Object { $_.Execute }) 
 - **HL7** (`OpenDentalHL7`): exchanges messages with another program (a medical record system or a lab). This program's setup installs no HL7
   service, so after the switch the messages stop. If the office depends on them, decide before the switch how that work is done meanwhile. The
   OpenPMS API will exchange them itself ([design](../specs/api-hl7.md)); until it does, a version that saves patients and appointments through
-  the API does not install where HL7 is on (**Setup** > **Advanced Setup** > **HL7**, or the eClinicalWorks program link), and says so.
+  the API does not install where HL7 is on (**Setup** > **Advanced Setup** > **HL7**, or the eClinicalWorks program link), and says so. It does not
+  adopt a copy of such a practice either: the adoption says so before it changes anything.
 - **Replication** (`OpenDentalReplicationService`): if present, stop it.
 - **Scheduled tasks** that start Open Dental programs: disabled, not deleted, until the rollback deadline.
 - **Middle tier** (`OpenDentalServer` web application in IIS), if used: stop the application pool.

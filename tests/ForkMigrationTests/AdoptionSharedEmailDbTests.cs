@@ -7,6 +7,7 @@ using System.Linq;
 using DataConnectionBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
 
 namespace ForkMigrationTests {
 	[TestClass]
@@ -52,6 +53,45 @@ namespace ForkMigrationTests {
 			}
 			finally {
 				TestDb.Drop(DB_NAME);
+			}
+		}
+
+		///<summary>HL7-GUARD: a practice whose messages this version can't exchange is told so before its copy is changed, not at the first start after the evening's work. This suite has no OpenPMS API, so it can't be asked.
+		///</summary>
+		[TestMethod]
+		public void Hl7Messages_StopTheAdoptionBeforeItBegins() {
+			string skipReason=TestDb.GetSkipReason();
+			if(skipReason!=null) {
+				Assert.Inconclusive(skipReason);
+			}
+			string database=TestDb.ScratchName("adopthl7");
+			TestDb.CreateFresh24_3(database);
+			try {
+				ForkVersions.SetMarker("ProgramVersion",ForkVersions.GetMarker("DataBaseVersion"));
+				ForkVersions.SetMarker("UpdateInProgressOnComputerName","");
+				string version=ForkVersions.GetMarker("DataBaseVersion");
+				DataCore.NonQ("UPDATE patient SET Email=''");
+				DataCore.NonQ("INSERT INTO hl7def (HL7DefNum,Description,InternalType,IsEnabled,Note) VALUES (990004,'Another program','HL7v2_6',0,''),(990005,'A laboratory','MedLabv2_3',0,'')");
+				string[] arrayOn=new[] { "UPDATE hl7def SET IsEnabled=1 WHERE HL7DefNum=990004","UPDATE hl7def SET IsEnabled=1 WHERE HL7DefNum=990005","UPDATE program SET Enabled=1 WHERE ProgName='"+ProgramName.eClinicalWorks+"'" };
+				foreach(string on in arrayOn) {
+					DataCore.NonQ(on);
+					ApiRouting.FuncIsRoutedOverride=x => false;
+					Assert.IsTrue(Adoption.Preflight().CanAdopt,"No area that the messages write is saved through the API: "+Adoption.Preflight().Message);
+					ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Patients || x==ApiArea.Images;
+					AdoptionPreflight adoptionPreflight=Adoption.Preflight();
+					Assert.IsFalse(adoptionPreflight.CanAdopt,on);
+					StringAssert.StartsWith(adoptionPreflight.Message,"This copy can't be adopted yet, and nothing was changed. This practice exchanges messages with another program (HL7)");
+					Assert.ThrowsExactly<ApplicationException>(() => Adoption.Run(),on);
+					Assert.AreEqual(version,ForkVersions.GetMarker("DataBaseVersion"),"Open Dental can still use the copy.");
+					Assert.IsNull(ForkVersions.ReadState().ForkAdoptedFrom);
+					DataCore.NonQ("UPDATE hl7def SET IsEnabled=0");
+					DataCore.NonQ("UPDATE program SET Enabled=0 WHERE ProgName='"+ProgramName.eClinicalWorks+"'");
+				}
+				Assert.IsTrue(Adoption.Preflight().CanAdopt,Adoption.Preflight().Message);
+			}
+			finally {
+				ApiRouting.FuncIsRoutedOverride=null;
+				TestDb.Drop(database);
 			}
 		}
 
