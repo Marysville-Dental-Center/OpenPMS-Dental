@@ -105,7 +105,7 @@ namespace OpenPmsDental {
 			catch(Exception ex) when(ex is ODException || CardAnswer.OfException(ex)!=null) {
 				owner.Cursor=Cursors.Default;
 				XWebResponse xWebResponse=XWebResponses.GetOne(xWebResponseNum);
-				CardRunL.ShowXWebNotDone(owner,patNum,"void",xWebResponse?.Amount??0,"transaction "+xWebResponse?.TransactionID,ex);
+				CardRunL.ShowXWebNotDone(owner,patNum,"void",xWebResponse?.Amount??0,"transaction "+xWebResponse?.TransactionID,ex,transactionId:xWebResponse?.TransactionID);
 				return false;
 			}
 			owner.Cursor=Cursors.Default;

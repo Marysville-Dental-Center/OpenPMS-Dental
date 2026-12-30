@@ -4,6 +4,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -166,6 +167,11 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 			if(IsOn()) {
 				Send(MakeBody(apiAuditLine),Guid.NewGuid().ToString("N"),ApiConnection.GetGenerationSignIn());
 			}
+		}
+
+		///<summary>The card company's number as a line takes it; null for none, and for anything else than letters, digits, dots, lines and dashes.</summary>
+		public static string? ToReference(string? number) {
+			return number!=null && number.Length>0 && number.Length<=64 && number.All(x => char.IsAsciiLetterOrDigit(x) || x=='.' || x=='_' || x=='-') ? number : null;
 		}
 
 		internal static JsonObject MakeBody(ApiAuditLine apiAuditLine) {

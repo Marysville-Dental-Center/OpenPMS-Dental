@@ -456,8 +456,12 @@ namespace OpenPmsDental{
 			{
 				return;
 			}
-			void WriteLine() {
-				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Data Path");
+			bool isOwnPathChanged=false;
+			void WriteLine() {//through the OpenPMS API each save has its line, but for this computer's own folder
+				if(OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.IsOn() && !isOwnPathChanged) {
+					return;
+				}
+				OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.Enter(new OpenPmsDentalBusiness.Api.ApiAuditLine { Kind="ImagePathChanged" },() => SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Data Path"));
 			}
 			bool isChanged=false;
 			if(radioSftp.Checked){
@@ -492,7 +496,7 @@ namespace OpenPmsDental{
 			if(isChanged) { 
 				DataValid.SetInvalid(InvalidType.Prefs);
 			}
-			bool isOwnPathChanged=OpenPmsDentalBusiness.FileIO.FileAtoZ.LocalAtoZpath!=textLocalPath.Text
+			isOwnPathChanged=OpenPmsDentalBusiness.FileIO.FileAtoZ.LocalAtoZpath!=textLocalPath.Text
 				|| (ReplicationServers.GetAtoZpath()!=textServerPath.Text && !OpenPmsDentalBusiness.Api.SecurityArea.SecurityCalls.IsOn());
 			if(OpenPmsDentalBusiness.FileIO.FileAtoZ.LocalAtoZpath!=textLocalPath.Text) {//if local path changed
 				OpenPmsDentalBusiness.FileIO.FileAtoZ.LocalAtoZpath=textLocalPath.Text;

@@ -161,7 +161,7 @@ namespace OpenPmsDental {
 				}
 				catch(Exception ex) when(ex is ODException || CardAnswer.OfException(ex)!=null) {
 					Cursor=Cursors.Default;
-					CardRunL.ShowXWebNotDone(this,_creditCard.PatNum,"refund",amount,PayNumOriginal==0 ? "" : "payment "+PayNumOriginal,ex);
+					CardRunL.ShowXWebNotDone(this,_creditCard.PatNum,"refund",amount,PayNumOriginal==0 ? "" : "payment "+PayNumOriginal,ex,payNum:PayNumOriginal);
 					return false;
 				}
 			}

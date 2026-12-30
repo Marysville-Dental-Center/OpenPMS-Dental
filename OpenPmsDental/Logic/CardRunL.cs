@@ -322,13 +322,15 @@ namespace OpenPmsDental {
 
 		///<summary>A void or a return that X-Web did not answer with a yes, with the ledger saved by the program. A clear no and a call that was never sent say so; anything else may have gone through:
 		///that is said too, and written into the Audit Trail for the person who checks it.</summary>
-		public static void ShowXWebNotDone(IWin32Window? owner,long patNum,string transaction,double amount,string reference,Exception exception) {
+		public static void ShowXWebNotDone(IWin32Window? owner,long patNum,string transaction,double amount,string reference,Exception exception,long payNum=0,string? transactionId=null) {
 			if(CardAnswer.OfException(exception)!=CardAnswerKind.Unknown) {
 				Show(owner,exception.Message);
 				return;
 			}
 			CardChargeDoubt cardChargeDoubt=new CardChargeDoubt("X-Web",transaction,(decimal)Math.Abs(amount),"",reference,"");
-			SecurityLogs.MakeLogEntry(EnumPermType.CreditCardTerminal,patNum,cardChargeDoubt.GetLogText());
+			OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.Enter(new OpenPmsDentalBusiness.Api.ApiAuditLine { Kind="CardOutcomeUnknown",PatNum=patNum,Transaction=transaction=="refund" ? "Refund" : "Void",Amount=(decimal)Math.Abs(amount),
+				PayNum=payNum==0 ? (long?)null : payNum,Reference=payNum==0 ? OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.ToReference(transactionId) : null },
+				() => SecurityLogs.MakeLogEntry(EnumPermType.CreditCardTerminal,patNum,cardChargeDoubt.GetLogText()));
 			Show(owner,(exception is CardAnswerUnknownException ? exception.Message : cardChargeDoubt.GetLogText())
 				+"\r\n\r\n"+Lan.g(LAN,"Check with the card company before you run the card again."));
 		}

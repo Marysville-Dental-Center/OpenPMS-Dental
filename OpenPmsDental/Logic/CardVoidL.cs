@@ -29,7 +29,8 @@ namespace OpenPmsDental {
 
 		///<summary>The payment has two different card transactions (number 78): which one to void would be a guess.</summary>
 		public static void ShowUnclear(IWin32Window? owner,long patNum,long payNum) {
-			SecurityLogs.MakeLogEntry(EnumPermType.CreditCardTerminal,patNum,"No card transaction was voided: the payment has more than one, and it is not known which one is meant.",payNum,DateTime.MinValue);
+			OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.Enter(new OpenPmsDentalBusiness.Api.ApiAuditLine { Kind="CardVoidUnclear",PatNum=patNum,PayNum=payNum,Unclear="MoreThanOne" },
+				() => SecurityLogs.MakeLogEntry(EnumPermType.CreditCardTerminal,patNum,"No card transaction was voided: the payment has more than one, and it is not known which one is meant.",payNum,DateTime.MinValue));
 			MessageBox.Show(owner,Lan.g("CardVoidL","No card transaction was voided. This payment has more than one, and it is not known which one is meant. Void it at the card company."));
 		}
 

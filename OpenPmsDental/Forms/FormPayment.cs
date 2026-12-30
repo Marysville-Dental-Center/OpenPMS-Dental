@@ -5262,7 +5262,8 @@ namespace OpenPmsDental {
 
 		///<summary>The note names two different card transactions, or one whose number is masked (number 78): which one to void would be a guess.</summary>
 		private void ShowVoidUnclear() {
-			SecurityLogs.MakeLogEntry(EnumPermType.CreditCardTerminal,_patient.PatNum,"No card transaction was voided: the note of the payment does not say which one it is.",_payment.PayNum,DateTime.MinValue);
+			OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.Enter(new OpenPmsDentalBusiness.Api.ApiAuditLine { Kind="CardVoidUnclear",PatNum=_patient.PatNum,PayNum=_payment.PayNum,Unclear="Note" },
+				() => SecurityLogs.MakeLogEntry(EnumPermType.CreditCardTerminal,_patient.PatNum,"No card transaction was voided: the note of the payment does not say which one it is.",_payment.PayNum,DateTime.MinValue));
 			MessageBox.Show(this,Lan.g(this,"No card transaction was voided. The payment's note names more than one, or its number can't be read. Void it at the card company, or open the payment it belongs to and void it there."));
 		}
 

@@ -94,6 +94,14 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
+		public void ANumberOfTheCardCompany_GoesOnlyAsOne() {
+			Assert.AreEqual("AB-12_3.4",AuditTrailLines.ToReference("AB-12_3.4"));
+			foreach(string? number in new[] { null,""," ","payment 5","12/3",new string('1',65) }) {
+				Assert.IsNull(AuditTrailLines.ToReference(number),number);
+			}
+		}
+
+		[TestMethod]
 		public void BeforeDataLeave_TheLineIsThere_OrTheReasonIsThrown() {
 			List<string> listBodies=new List<string>();
 			SecurityCalls.FuncAnswerOverride=x => {
