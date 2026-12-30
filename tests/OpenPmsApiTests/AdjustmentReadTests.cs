@@ -226,7 +226,7 @@ namespace OpenPmsApi.Tests {
 						["PayPlanNums"]=new JsonArray(_listPayPlanLinks.Where(x => x.LinkType==B.PayPlanLinkType.Adjustment && x.FKey==adjustment?.AdjNum).Select(x => (JsonNode)x.PayPlanNum).ToArray()),
 						["IsGuarantorInCollections"]=false,
 						["Patients"]=ToArray(_listPatients.Where(x => x.PatNum==patNum || x.PatNum==guarantor).Select(x => new JsonObject { ["PatNum"]=x.PatNum,["LName"]=x.LName,["FName"]=x.FName,["MiddleI"]=x.MiddleI,
-							["Preferred"]=x.Preferred,["Guarantor"]=x.Guarantor,["PriProv"]=x.PriProv,["ClinicNum"]=null,["PatStatus"]=x.PatStatus.ToString(),["IsInFamily"]=true,["IsMerged"]=false })),
+							["Preferred"]=x.Preferred,["Guarantor"]=x.Guarantor,["PriProv"]=x.PriProv,["ClinicNum"]=null,["PatStatus"]=x.PatStatus.ToString(),["IsInFamily"]=true,["IsInSuperFamily"]=false,["IsMerged"]=false })),
 						["Covers"]=new JsonObject { ["PatNums"]=new JsonArray(patNum) } };
 				}
 				if(PartMissing!="") {

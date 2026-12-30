@@ -331,7 +331,7 @@ namespace OpenPmsApi.Tests {
 		private static JsonObject GetToothChartAnswer(long patNum) {
 			HashSet<long> hashSetLingualClassV=ProcLingualClassVs.GetForPat(patNum);
 			return new JsonObject {
-				["Procedures"]=ScreenPractice.ToArray(Procedures.Refresh(patNum).Select(x => ScreenPractice.ToNode(new TreatPlanModuleToothChartProceduresItem { ProcNum=x.ProcNum,ProcDate=DateOnly.FromDateTime(x.ProcDate),
+				["Procedures"]=ScreenPractice.ToArray(Procedures.Refresh(patNum).Select(x => ScreenPractice.ToNode(new ToothChartDrawnProceduresItem { ProcNum=x.ProcNum,ProcDate=DateOnly.FromDateTime(x.ProcDate),
 					CodeNum=x.CodeNum,ProcStatus=x.ProcStatus.ToString(),ToothNum=x.ToothNum,ToothRange=x.ToothRange,Surf=x.Surf,IsLingualClassV=hashSetLingualClassV.Contains(x.ProcNum),ProvNum=x.ProvNum,HideGraphics=x.HideGraphics }))),
 				["ToothInitials"]=ScreenPractice.ToArray(ToothInitials.GetPatientData(patNum).Select(x => ToJson(x))),["OrthoHardwares"]=ScreenPractice.ToArray(OrthoHardwares.GetPatientData(patNum).Select(x => ToJson(x))),
 			};

@@ -110,7 +110,7 @@ namespace ApiTrialTests.Reads {
 
 		#region Ortho Chart
 		private static JsonObject MakeOrthoChart(MySqlConnection mySqlConnection,long patNum,Dictionary<string,string> dictQuery) {
-			DataRow? row=GetTable(mySqlConnection,"SELECT PatNum,LName,FName,MiddleI,Preferred,Guarantor,PriProv,ClinicNum,PatStatus FROM patient WHERE PatNum="+patNum).Select().FirstOrDefault();
+			DataRow? row=GetTable(mySqlConnection,"SELECT PatNum,LName,FName,MiddleI,Preferred,Guarantor,PriProv,ClinicNum,PatStatus,"+GetIsInSuperFamily(patNum)+" FROM patient WHERE PatNum="+patNum).Select().FirstOrDefault();
 			if(row==null) {
 				return MakeGone();
 			}
@@ -120,7 +120,7 @@ namespace ApiTrialTests.Reads {
 			JsonObject jsonObject=new JsonObject { ["PatNum"]=patNum,
 				["Patient"]=new JsonObject { ["PatNum"]=patNum,["LName"]=(string)row["LName"],["FName"]=(string)row["FName"],["MiddleI"]=(string)row["MiddleI"],["Preferred"]=(string)row["Preferred"],
 					["Guarantor"]=ToNum(row["Guarantor"]),["PriProv"]=ToKey(ToNum(row["PriProv"])),["ClinicNum"]=ToClinic(ToNum(row["ClinicNum"])),["PatStatus"]=((PatientStatus)ToNum(row["PatStatus"])).ToString(),
-					["IsInFamily"]=true,["IsMerged"]=GetNums(mySqlConnection,"SELECT COUNT(*) FROM patientlink WHERE LinkType="+(int)PatientLinkType.Merge+" AND PatNumFrom="+patNum)[0]>0 },
+					["IsInFamily"]=true,["IsInSuperFamily"]=ToNum(row["IsInSuperFamily"])!=0,["IsMerged"]=GetNums(mySqlConnection,"SELECT COUNT(*) FROM patientlink WHERE LinkType="+(int)PatientLinkType.Merge+" AND PatNumFrom="+patNum)[0]>0 },
 				["Lock"]=new JsonObject { ["PatNum"]=patNum,["Holder"]=userNumLocked==0 ? "Free" : userNumLocked==PatientNotes.ORTHO_LOCK_SAME_USER_TAKEOVER ? "SameUserTakeover"
 					: userNumLocked==PatientNotes.ORTHO_LOCK_LOCAL_SWITCH ? "LocalSwitch" : "User",["UserNum"]=userNumLocked>0 ? (long?)userNumLocked : null },
 				["Rows"]=ToArray(GetTable(mySqlConnection,"SELECT * FROM orthochartrow WHERE PatNum="+patNum+" ORDER BY DateTimeService,OrthoChartRowNum").Select().Select(x => new JsonObject {

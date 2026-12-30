@@ -467,7 +467,7 @@ class Generator:
         return True
 
     def changed_by(self, op):
-        """What makes the operation's answer out of date (the specification's docs/style.md, x-changed-by): (events as (By, types, When, With), flags, preferences), or
+        """What makes the operation's answer out of date (the specification's docs/style.md, x-changed-by): (events as (By, types, When, With, parts of the answer in When), flags, preferences), or
         None when it says nothing. A word that this program does not know is written as unknown and warned of: the screen then counts as concerned, and the program's test fails, so that
         no screen stays old without a word. What cannot be written at all stops."""
         declared = op.get("x-changed-by")
@@ -478,17 +478,21 @@ class Generator:
             sys.exit(where + " has a form that the generator does not know.")
         unknown = [str(x) for x in declared if x not in ("Events", "Also", "Preferences")]
         parameters = {x["name"]: x for x in map(self.resolve, op.get("parameters", []) or []) if x.get("in") == "query"}
+        # Where the server chooses the parts of the answer, When can name one that its member Parts names.
+        items = self.resolve(((self.resolve(self.answer_schema(op) or {}).get("properties") or {}).get("Parts") or {})).get("items") or {}
+        parts = self.resolve(items).get("enum") or []
         events = []
         for item in declared.get("Events") or []:
             if not isinstance(item, dict) or not isinstance(item.get("Types"), list) or not item["Types"] or [x for x in item["Types"] if not RX_EVENT.match(str(x))]:
                 sys.exit(where + " has an event that the generator does not know: " + str(item)[:200])
             by, when, asks = item.get("By"), item.get("When", []), item.get("With")
             if (by not in CHANGED_BY or set(item) - {"Types", "By", "When", "With"} or not isinstance(when, list) or ("When" in item and not when)
-                    or [x for x in when if x not in parameters and x not in (declared.get("Preferences") or [])]
+                    or [x for x in when if x not in parameters and x not in (declared.get("Preferences") or []) and x not in parts]
                     or ("With" in item and self.resolve(parameters.get(asks, {}).get("schema", {})).get("type") != "array")):
                 warn(where + " has an event that the generator does not know: " + str(item)[:200])
                 by, when, asks = "Unknown", [], None
-            events.append((by, [str(x) for x in item["Types"]], when, asks))
+            of_answer = [x for x in when if x not in parameters and x not in (declared.get("Preferences") or [])]
+            events.append((by, [str(x) for x in item["Types"]], [x for x in when if x not in of_answer], asks, of_answer))
         also = [str(x) for x in declared.get("Also") or []]
         preferences = [str(x) for x in declared.get("Preferences") or []]
         unknown += [x for x in also if x not in CHANGED_ALSO]
@@ -965,8 +969,9 @@ def cs_changed_by(events, flags, preferences):
     """The program's own class (Api/ApiChangedBy.cs), whose constructor refuses a type that is no event's."""
     return "new ApiChangedBy(new ApiChangedByEvents[] { " + ",".join(
         "new ApiChangedByEvents(ApiChangedByMember." + by + "," + ",".join(cs_string(x) for x in types) + ")" + (" { " + ",".join(
-            (["When=new[] { " + ",".join(cs_string(x) for x in when) + " }"] if when else []) + (["With=" + cs_string(asks)] if asks else [])) + " }" if when or asks else "")
-        for by, types, when, asks in events) + " }" + "".join("," + x + ":true" for x in flags) + (
+            (["When=new[] { " + ",".join(cs_string(x) for x in when) + " }"] if when else []) + (["With=" + cs_string(asks)] if asks else [])
+            + (["WhenParts=new[] { " + ",".join(cs_string(x) for x in of_answer) + " }"] if of_answer else [])) + " }" if when or asks or of_answer else "")
+        for by, types, when, asks, of_answer in events) + " }" + "".join("," + x + ":true" for x in flags) + (
         ",preferences:new[] { " + ",".join(cs_string(x) for x in preferences) + " }" if preferences else "") + ")"
 
 

@@ -364,3 +364,8 @@ Screen!save a screening is saved with its sheet (saveScreen)
 Screen?ScreenGroupNum The screenings of a group; the table is small, and the program's own query has no index for it either
 ScreenPat
 ScreenPat!save the patients of a group are saved with it (saveScreenGroup)
+# The message lights, asked for when the event stream is away.
+SigMessage
+SigMessage?Acknowledged The buttons that are lit; the table holds little, and the program asks the same of the database
+SigMessage?OpenOrSince Lit, or sent or acknowledged since the last question
+SigMessage!save sent and acknowledged by operations of their own (createSigMessage, ackSigMessage, ackSigMessages, ackSigMessageButton)

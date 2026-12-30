@@ -35,6 +35,8 @@ namespace OpenPmsDentalBusiness.Api {
 		public ApiChangedByMember By { get; }
 		///<summary>Names of parameters or of yes-or-no preferences: the entry counts only while one of them was sent, or is on. Null: always.</summary>
 		public IReadOnlyCollection<string>? When { get; set; }
+		///<summary>Names of the answer's own Parts, where the server chooses them: the entry counts while the answer that is shown has one of them, too. Null: there is none.</summary>
+		public IReadOnlyCollection<string>? WhenParts { get; set; }
 		///<summary>A parameter for several keys: instead of the whole it is enough to ask for the events' keys with it (ApiChangedBy.IsKeyEnough). Null: there is none.</summary>
 		public string? With { get; set; }
 
@@ -203,6 +205,9 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		private bool IsCounted(ApiChangedByEvents apiChangedByEvents,ApiScreenScope apiScreenScope) {
+			if(apiChangedByEvents.WhenParts!=null) {
+				return true;//the scope does not know the parts of the answer yet: once more is right, and staying old is not
+			}
 			return apiChangedByEvents.When==null || apiChangedByEvents.By==ApiChangedByMember.Unknown || apiScreenScope.IsAnyOn(apiChangedByEvents.When,Preferences);
 		}
 

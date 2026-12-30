@@ -32,6 +32,11 @@ namespace ApiTrialTests.Reads {
 			return Convert.ToInt64(value,CultureInfo.InvariantCulture);
 		}
 
+		///<summary>Of the super family of patNum: nobody when patNum is in none, and nobody who is deleted.</summary>
+		private static string GetIsInSuperFamily(long patNum) {
+			return "(PatStatus!="+(int)PatientStatus.Deleted+" AND SuperFamily!=0 AND SuperFamily=(SELECT s.SuperFamily FROM patient s WHERE s.PatNum="+patNum+")) AS IsInSuperFamily";
+		}
+
 		#region Edit Adjustment
 		private static JsonObject MakeAdjustment(MySqlConnection mySqlConnection,long adjNum,long patNum,long procNum) {
 			JsonObject? jsonObjectAdjustment=null;
@@ -45,7 +50,7 @@ namespace ApiTrialTests.Reads {
 				jsonObjectAdjustment=ApiRowValues.ToJson(ApiRowTables.Get<Adjustment>(),adjustment);
 				jsonObjectAdjustment["ClinicNum"]=ToClinic(adjustment.ClinicNum);
 			}
-			DataRow[] arrayPatients=GetTable(mySqlConnection,"SELECT PatNum,LName,FName,MiddleI,Preferred,Guarantor,PriProv,ClinicNum,PatStatus FROM patient WHERE PatNum="+patNum
+			DataRow[] arrayPatients=GetTable(mySqlConnection,"SELECT PatNum,LName,FName,MiddleI,Preferred,Guarantor,PriProv,ClinicNum,PatStatus,"+GetIsInSuperFamily(patNum)+" FROM patient WHERE PatNum="+patNum
 				+" OR PatNum=(SELECT Guarantor FROM patient p WHERE p.PatNum="+patNum+") ORDER BY PatNum").Select();
 			return new JsonObject { ["PatNum"]=patNum,["Adjustment"]=jsonObjectAdjustment,["RowETag"]=adjNum==0 ? null : "\"sample\"",["Procedure"]=MakeAdjustedProcedure(mySqlConnection,procNum,adjNum),
 				["Splits"]=ToArray(GetTable(mySqlConnection,"SELECT SplitNum,PayNum,PayDate,ProvNum,SplitAmt FROM paysplit INNER JOIN payment USING (PayNum) WHERE AdjNum="+adjNum+" AND AdjNum!=0 ORDER BY SplitNum").Select()
@@ -55,7 +60,7 @@ namespace ApiTrialTests.Reads {
 				["IsGuarantorInCollections"]=false,//the program link of the agency is off here
 				["Patients"]=ToArray(arrayPatients.Select(x => new JsonObject { ["PatNum"]=ToNum(x["PatNum"]),["LName"]=(string)x["LName"],["FName"]=(string)x["FName"],["MiddleI"]=(string)x["MiddleI"],
 					["Preferred"]=(string)x["Preferred"],["Guarantor"]=ToNum(x["Guarantor"]),["PriProv"]=ToKey(ToNum(x["PriProv"])),["ClinicNum"]=ToClinic(ToNum(x["ClinicNum"])),
-					["PatStatus"]=((PatientStatus)ToNum(x["PatStatus"])).ToString(),["IsInFamily"]=true,["IsMerged"]=false })),
+					["PatStatus"]=((PatientStatus)ToNum(x["PatStatus"])).ToString(),["IsInFamily"]=true,["IsInSuperFamily"]=ToNum(x["IsInSuperFamily"])!=0,["IsMerged"]=false })),
 				["Covers"]=MakePatNums(new[] { patNum }) };
 		}
 

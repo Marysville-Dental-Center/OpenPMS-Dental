@@ -231,12 +231,12 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 			treatPlan.DateTPracticeSigned=PracticeClock.FromApi(signatures.DateTPracticeSigned);
 		}
 
-		private ToothChartFacts MakeToothChart(TreatPlanModuleToothChart treatPlanModuleToothChart,JsonNode jsonNode) {
-			List<DbProcedure> listProcedures=treatPlanModuleToothChart.Procedures.Select(x => new DbProcedure { ProcNum=x.ProcNum,PatNum=Question.PatNum,ProcDate=ToDate(x.ProcDate),CodeNum=x.CodeNum,
+		private ToothChartFacts MakeToothChart(ToothChartDrawn toothChartDrawn,JsonNode jsonNode) {
+			List<DbProcedure> listProcedures=toothChartDrawn.Procedures.Select(x => new DbProcedure { ProcNum=x.ProcNum,PatNum=Question.PatNum,ProcDate=ToDate(x.ProcDate),CodeNum=x.CodeNum,
 				ProcStatus=ToEnum<ProcStat>(x.ProcStatus),ToothNum=x.ToothNum,ToothRange=x.ToothRange,Surf=x.Surf,ProvNum=x.ProvNum??0,HideGraphics=x.HideGraphics,MedicalCode="" }).ToList();
-			return new ToothChartFacts(listProcedures,treatPlanModuleToothChart.Procedures.Where(x => x.IsLingualClassV).Select(x => x.ProcNum).ToHashSet(),
-				jsonNode[nameof(TreatPlanModuleToothChart.ToothInitials)]!.AsArray().Select(x => ReadRow<ToothInitial>(x)).ToList(),
-				jsonNode[nameof(TreatPlanModuleToothChart.OrthoHardwares)]!.AsArray().Select(x => ReadRow<OrthoHardware>(x)).ToList());
+			return new ToothChartFacts(listProcedures,toothChartDrawn.Procedures.Where(x => x.IsLingualClassV).Select(x => x.ProcNum).ToHashSet(),
+				jsonNode[nameof(ToothChartDrawn.ToothInitials)]!.AsArray().Select(x => ReadRow<ToothInitial>(x)).ToList(),
+				jsonNode[nameof(ToothChartDrawn.OrthoHardwares)]!.AsArray().Select(x => ReadRow<OrthoHardware>(x)).ToList());
 		}
 
 		private TpRowFacts MakeFacts(TreatPlanModule treatPlanModule,TreatPlanModuleRow row) {

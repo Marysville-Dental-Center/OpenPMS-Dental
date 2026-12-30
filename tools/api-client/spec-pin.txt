@@ -185,8 +185,9 @@
 # screening group in one read, the records that a claim's missing information is about, the carrier of a claim to send, and a transaction opened from a history in one read.
 # To f7da321 with a statement as a file, the benefit requests of an insurance plan, the windows of a lab case and of a patient's appointments in one read, what a claim's check found and its clearinghouse, a chart letter's signature and note, whether an account has a claim that is still
 # to come, what a dictation takes from the practice's words, and what a medical lab report says otherwise of the patient.
+# To 486bbf0 with the search for an opening, the patients for Demand Force, the Trophy folders in use, the patient dashboard in one read, what a patient's appointments say beside their dates, and the dates of an answer about benefits; a message that is printed is entered by the server; and what the windows of payments still asked for.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=f7da321b7b440e21e9b8a40e053c78a3ea05952a
+commit=486bbf057e26d40f68ed6a08bbcd44e2c2b517f2
 version=1.0.0-draft
-bundle-sha256=a64f9bac140d649a4f50ff59499522fed5fc1889330ccd77787269b90ddf2dec
+bundle-sha256=df441752f1f79292e52b32342359356f834050d716333925343265f2954f61c2

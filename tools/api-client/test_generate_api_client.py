@@ -289,6 +289,14 @@ class RowTablesTests(unittest.TestCase):
                                'new ApiChangedByEvents(ApiChangedByMember.PatNum,"procedure.*") { When=new[] { "Kind","ShowsColors" } },'
                                'new ApiChangedByEvents(ApiChangedByMember.All,"code.*") { When=new[] { "Kind" },With="ShadeNums" } },isNewRows:true,isByClock:true,preferences:new[] { "ShowsColors" })')
 
+    def test_an_event_that_counts_while_the_answer_has_a_part(self):
+        answer = {"type": "object", "properties": {"Parts": {"type": "array", "items": {"type": "string", "enum": ["Texts", "Pictures"]}}}}
+        text, warned = self.changed({"Events": [{"Types": ["a.*"], "By": "PatNum", "When": ["Pictures"]}, {"Types": ["b.*"], "By": "All", "When": ["Texts", "Kind"]}]}, answer)
+        self.assertEqual(warned, "")
+        self.assertEqual(text, 'new ApiChangedBy(new ApiChangedByEvents[] { new ApiChangedByEvents(ApiChangedByMember.PatNum,"a.*") { WhenParts=new[] { "Pictures" } },'
+                               'new ApiChangedByEvents(ApiChangedByMember.All,"b.*") { When=new[] { "Kind" },WhenParts=new[] { "Texts" } } })')
+        self.assertIn("ApiChangedByMember.Unknown", self.changed({"Events": [{"Types": ["a.*"], "By": "PatNum", "When": ["Sounds"]}]}, answer)[0])
+
     def test_an_event_by_user_of_an_answer_without_users_is_the_callers(self):
         declared = {"Events": [{"Types": ["mark.*"], "By": "UserNum"}]}
         self.assertIn(" },isUserOfCaller:true)", self.changed(declared)[0])

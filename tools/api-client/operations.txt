@@ -1659,3 +1659,10 @@ getPatientAppointments
 # The group notes of a patient's procedures, and the vaccine codes.
 listProcedureGroupNotes
 listCvxs
+# The search for an opening, the patients for Demand Force, the Trophy folders in use, and the patient dashboard in one read.
+searchAppointmentOpenings
+listPatientsForDemandForce
+listTrophyFoldersInUse
+getPatientDashboard
+# The payments of a patient or of some days.
+listPayments

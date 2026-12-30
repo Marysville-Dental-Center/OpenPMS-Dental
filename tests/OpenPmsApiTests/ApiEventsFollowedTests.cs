@@ -265,6 +265,15 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(apiChangedBy.IsConcerned(new ApiEvent { Type="appointment.updated",Key=1,PatNum=8,Days=arrayDays },apiScreenScope),"It concerns the screen like any other.");
 		}
 
+		///<summary>What names a part of the answer (When, of the answer's Parts) concerns the screen in any case, until the scope knows the parts: asked once too often, and never old.</summary>
+		[TestMethod]
+		public void AnEventOfAPartOfTheAnswer_ConcernsTheScreen() {
+			ApiChangedBy apiChangedBy=ApiOperations.GetPatientDashboard.ChangedBy!;
+			Assert.IsTrue(apiChangedBy.ListEvents.Any(x => x.WhenParts!=null && x.WhenParts.Contains("Pictures")));
+			Assert.IsFalse(apiChangedBy.ListEvents.Any(x => x.By==ApiChangedByMember.Unknown));
+			Assert.IsTrue(apiChangedBy.ListEvents.Where(x => x.WhenParts!=null).All(x => x.When==null),"A part is no parameter.");
+		}
+
 		///<summary>What this program does not know of the specification costs calls, never an old screen.</summary>
 		[TestMethod]
 		public void AnUnknownKeyword_ConcernsEverything() {
