@@ -215,7 +215,10 @@ namespace M2INSPLANTests {
 				kit.Lists.Serve(ApiRowTables.Get<Employer>().List!,call => {
 					System.Text.Json.Nodes.JsonObject jsonObject=ApiRowValues.ToJson(ApiRowTables.Get<Employer>(),OpenPmsDentalBusiness.Crud.EmployerCrud.SelectOne(employerNum));
 					jsonObject[nameof(Employer.EmployerNum)]=employerNum;
-					return new System.Text.Json.Nodes.JsonObject { ["Items"]=new System.Text.Json.Nodes.JsonArray(jsonObject) };
+					System.Text.Json.Nodes.JsonNode jsonLonger=jsonObject.DeepClone();//the operation answers every name that begins so
+					jsonLonger[nameof(Employer.EmployerNum)]=employerNum+1000;
+					jsonLonger[nameof(Employer.EmpName)]=name+" West";
+					return new System.Text.Json.Nodes.JsonObject { ["Items"]=new System.Text.Json.Nodes.JsonArray(jsonLonger,jsonObject) };
 				});
 				Func<ApiArea,bool>? funcReadWas=ApiRouting.FuncIsReadRoutedOverride;
 				ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.InsuranceSetup;

@@ -279,9 +279,13 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Employer>>(MethodBase.GetCurrentMethod(),empName);
 			}
-			if(ApiRouting.IsReadInThisBuild(ApiArea.InsuranceSetup)) {//as GetByName
-				List<Employer> listEmployers=_employerCache.GetWhere(x => DbText.IsSame(x.EmpName,empName)).OrderBy(x => x.EmployerNum).ToList();
-				return Api.Rows.ApiRows.GetMany<Employer>(listEmployers.Select(x => x.EmployerNum));//the list in memory knows only the name
+			if(ApiRouting.IsReadInThisBuild(ApiArea.InsuranceSetup)) {//not from the list in memory, which knows only the name
+				string nameBegin=(empName??"").TrimEnd(' ');
+				if(nameBegin=="" || nameBegin.Length>255) {//no filter, or longer than any name that is stored
+					return new List<Employer>();
+				}
+				//The operation answers the names that begin with this one.
+				return Api.Rows.ApiRows.List(new Api.Rows.EmployerFilter { EmpName=nameBegin }).FindAll(x => DbText.IsSame(x.EmpName,empName)).OrderBy(x => x.EmployerNum).ToList();
 			}
 			string command="SELECT * FROM employer WHERE EmpName = '"+POut.String(empName)+"'";
 			return Crud.EmployerCrud.SelectMany(command);

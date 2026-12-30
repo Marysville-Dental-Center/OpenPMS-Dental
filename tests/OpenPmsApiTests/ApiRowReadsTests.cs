@@ -535,6 +535,31 @@ namespace OpenPmsApi.Tests {
 		public void TablesReadByManyKeys() {
 			CollectionAssert.IsSubsetOf(new[] { "Appointment","Patient","PatientNote" },ApiRowTables.All.Where(x => x.KeysFilter!="").Select(x => x.TypeRow.Name).ToList());
 		}
+
+		///<summary>Every place of the program that asks for rows by many keys (ApiRows.GetMany) names a table whose list takes them: for another one it throws when the place is first reached.</summary>
+		[TestMethod]
+		public void EveryTableAskedByManyKeys_HasTheFilter() {
+			string root=ApiAreaTests.FindRepoRoot();
+			List<string> listProblems=new List<string>();
+			int count=0;
+			foreach(string folder in new[] { "OpenPmsDental","OpenPmsDentalBusiness","WpfControlsOD" }) {
+				foreach(string file in System.IO.Directory.EnumerateFiles(System.IO.Path.Combine(root,folder),"*.cs",System.IO.SearchOption.AllDirectories)) {
+					string text=System.IO.File.ReadAllText(file);
+					foreach(System.Text.RegularExpressions.Match match in System.Text.RegularExpressions.Regex.Matches(text,@"ApiRows\.GetMany<([\w.:]+)>")) {
+						string name=match.Groups[1].Value;
+						System.Text.RegularExpressions.Match matchAlias=System.Text.RegularExpressions.Regex.Match(text,@"(?m)^\s*using "+System.Text.RegularExpressions.Regex.Escape(name)+@"\s*=\s*([\w.:]+);");
+						name=(matchAlias.Success ? matchAlias.Groups[1].Value : name).Split('.').Last();
+						Type? type=typeof(B.Patient).Assembly.GetType("OpenPmsDentalBusiness."+name);
+						count++;
+						if(type==null || ApiRowTables.Get(type).KeysFilter=="") {
+							listProblems.Add(System.IO.Path.GetFileName(file)+": "+name);
+						}
+					}
+				}
+			}
+			Assert.IsTrue(count>20,"Only "+count+" places were found.");
+			Assert.AreEqual("",string.Join(", ",listProblems));
+		}
 		#endregion Filters
 	}
 }

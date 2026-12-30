@@ -76,7 +76,8 @@ namespace OpenPmsDentalBusiness {
 			HashSet<(long,long)> hashSetCovered=listInsSubs.Select(x => x.InsSubNum).Chunk(500).SelectMany(x => ApiRows.List(new PatPlanFilter { InsSubNums=x })).Select(x => (x.InsSubNum,x.PatNum)).ToHashSet();
 			listInsSubs.RemoveAll(x => !hashSetCovered.Contains((x.InsSubNum,x.Subscriber)));
 			Dictionary<long,Patient> dictPatients=ApiRows.GetMany<Patient>(listInsSubs.Select(x => x.Subscriber).Distinct().ToList()).ToDictionary(x => x.PatNum);
-			Dictionary<long,Employer> dictEmployers=ApiRows.GetMany<Employer>(listInsPlans.Select(x => x.EmployerNum).Where(x => x>0).Distinct().ToList()).ToDictionary(x => x.EmployerNum);//the list in memory has no telephone
+			Dictionary<long,Employer> dictEmployers=listInsPlans.Select(x => x.EmployerNum).Where(x => x>0).Distinct().Select(x => ApiRows.Get<Employer>(x)).Where(x => x!=null)
+				.ToDictionary(x => x.EmployerNum);//the list in memory has no telephone, and the operation takes no list of numbers
 			List<string[]> listRows=new List<string[]>();
 			foreach(InsSub insSub in listInsSubs) {
 				InsPlan insPlan=listInsPlans.Find(x => x.PlanNum==insSub.PlanNum);
