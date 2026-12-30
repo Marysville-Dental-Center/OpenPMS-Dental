@@ -2010,6 +2010,7 @@ namespace OpenPmsDental {
 			if(sheetField.FieldValue==""){
 				return;
 			}
+			using IDisposable patImages=SheetPictures.UsePatImages(SheetCur);//READS-FORMS
 			if(sheetField.FieldValue.StartsWith("MountNum:")){
 				long mountNum=PIn.Long(sheetField.FieldValue.Substring(9));
 				sheetField.BitmapLoaded=MountHelper.GetBitmapOfMountFromDb(mountNum);

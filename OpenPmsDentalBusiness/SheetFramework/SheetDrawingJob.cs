@@ -146,8 +146,12 @@ namespace OpenPmsDentalBusiness {
 				}
 				switch(field.FieldType) {
 					case SheetFieldType.Image:
-					case SheetFieldType.PatImage:
 						DrawFieldImage(field,null,gx);
+						break;
+					case SheetFieldType.PatImage:
+						using(SheetPictures.UsePatImages(sheet)) {
+							DrawFieldImage(field,null,gx);
+						}
 						break;
 					case SheetFieldType.Drawing:
 						DrawFieldDrawing(field,null,gx);
@@ -732,6 +736,7 @@ namespace OpenPmsDentalBusiness {
 			Bitmap bmpOriginal=null;
 			ImageFormat bmpOriginalFormat=null;
 			Document patDoc=null;
+			bool isDone=false;//bmpOriginal is as it is shown already: cropped, turned, with its window and filters
 			string filePathAndName="";
 			StoredPracticeFile storedPracticeFile=image==null ? SheetPictures.Find(field) : null;
 			if(image!=null) {
@@ -769,6 +774,14 @@ namespace OpenPmsDentalBusiness {
 							bmpOriginalFormat=ImageFormat.Jpeg;
 							break;
 						}
+						if(ImageFiles.IsOn) {//READS-FORMS
+							(bmpOriginal,bmpOriginalFormat)=ImageFiles.GetBitmapForPaper(PIn.Long(field.FieldValue));
+							if(bmpOriginal==null) {
+								return;//the image or its file is gone, or it is no picture: blank, as below
+							}
+							isDone=true;
+							break;
+						}
 						patDoc=Documents.GetByNum(PIn.Long(field.FieldValue));
 						if(ImageHelper.IsDicomPath(patDoc.FileName)) {
 							//As the window that fills the sheet shows it: through its window, cropped and turned. Opened as a picture it left the field blank.
@@ -792,8 +805,8 @@ namespace OpenPmsDentalBusiness {
 				}
 				#endregion
 				#region Load the image into bmpOriginal
-				bool isDicomDrawn=patDoc!=null && bmpOriginal!=null;
-				if(isDicomDrawn || field.FieldValue.StartsWith("MountNum:")){
+				isDone|=patDoc!=null && bmpOriginal!=null;
+				if(isDone || field.FieldValue.StartsWith("MountNum:")){
 					//we already set the image
 				}
 				else if(field.FieldName=="Patient Info.gif") {
@@ -838,7 +851,7 @@ namespace OpenPmsDentalBusiness {
 				else {
 					return;
 				}
-				if(field.FieldType==SheetFieldType.PatImage && !field.FieldValue.StartsWith("MountNum:") && !isDicomDrawn && patDoc.DocNum!=0) {
+				if(field.FieldType==SheetFieldType.PatImage && !field.FieldValue.StartsWith("MountNum:") && !isDone && patDoc.DocNum!=0) {
 					Bitmap bmpCopy=ImageHelper.ApplyDocumentSettingsToImage(patDoc,bmpOriginal,ImageSettingFlags.ALL);
 					bmpOriginal.Dispose();
 					bmpOriginal=bmpCopy;
@@ -1633,8 +1646,12 @@ namespace OpenPmsDentalBusiness {
 				}
 				switch(field.FieldType) {
 					case SheetFieldType.Image:
-					case SheetFieldType.PatImage:
 						DrawFieldImage(field,g,gx);
+						break;
+					case SheetFieldType.PatImage:
+						using(SheetPictures.UsePatImages(parentSheet??sheet)) {
+							DrawFieldImage(field,g,gx);
+						}
 						break;
 					case SheetFieldType.Drawing:
 						DrawFieldDrawing(field,g,gx);

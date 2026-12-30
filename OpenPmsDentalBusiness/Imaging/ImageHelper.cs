@@ -60,10 +60,8 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
-		///<summary>Applies cropping, flip, rotation, and windowing (brightness/contrast) to the bitmap and returns the resulting bitmap. Zoom and translation must be handled by the calling code. The returned image is always a new image that can be modified without affecting the original image.  No longer honors ImageSettingFlag.  Always performs all actions.</summary>
-		///<param name="doApplyAdjust">False leaves out the image's saved adjust filters (IMG-P3), for a copy that must show the image itself, such
-		///as the one sent to an AI service.</param>
-		public static Bitmap ApplyDocumentSettingsToImage(Document document, Bitmap bitmapRaw, ImageSettingFlags imageSettingFlags,bool doApplyAdjust=true) {
+		///<summary>As below, for who has read the image's filters already; null for none.</summary>
+		public static Bitmap ApplyDocumentSettingsToImage(Document document,Bitmap bitmapRaw,ImageSettingFlags imageSettingFlags,ImageAdjustSettings imageAdjustSettings) {
 			if(bitmapRaw==null) {
 				return null;
 			}
@@ -74,8 +72,7 @@ namespace OpenPmsDentalBusiness {
 			//IMG-P3: the image's saved adjust filters, as the module shows them: brightness/contrast and then the filters on the whole image, before
 			//the crop and rotation, so an export, a print or a claim copy matches the screen. The file on disk never changes.
 			Bitmap bitmapFiltered=null;
-			if(doApplyAdjust && (imageSettingFlags & ImageSettingFlags.COLORFUNCTION)!=0 && document.DocNum>0) {
-				ImageAdjustSettings imageAdjustSettings=DocumentAdjusts.GetForDoc(document.DocNum)?.ToSettings();
+			if((imageSettingFlags & ImageSettingFlags.COLORFUNCTION)!=0) {
 				if(imageAdjustSettings!=null && !imageAdjustSettings.IsNeutral()) {
 					using Bitmap bitmapWindowed=new Bitmap(bitmapRaw.Width,bitmapRaw.Height,PixelFormat.Format32bppArgb);
 					using(Graphics graphicsCopy=Graphics.FromImage(bitmapWindowed)) {
@@ -120,6 +117,17 @@ namespace OpenPmsDentalBusiness {
 			}
 			bitmapFiltered?.Dispose();
 			return bitmap;
+		}
+
+		///<summary>Applies cropping, flip, rotation, and windowing (brightness/contrast) to the bitmap and returns the resulting bitmap. Zoom and translation must be handled by the calling code. The returned image is always a new image that can be modified without affecting the original image.  No longer honors ImageSettingFlag.  Always performs all actions.</summary>
+		///<param name="doApplyAdjust">False leaves out the image's saved adjust filters (IMG-P3), for a copy that must show the image itself, such
+		///as the one sent to an AI service.</param>
+		public static Bitmap ApplyDocumentSettingsToImage(Document document, Bitmap bitmapRaw, ImageSettingFlags imageSettingFlags,bool doApplyAdjust=true) {
+			ImageAdjustSettings imageAdjustSettings=null;
+			if(bitmapRaw!=null && doApplyAdjust && (imageSettingFlags & ImageSettingFlags.COLORFUNCTION)!=0 && document!=null && document.DocNum>0) {
+				imageAdjustSettings=DocumentAdjusts.GetForDoc(document.DocNum)?.ToSettings();
+			}
+			return ApplyDocumentSettingsToImage(document,bitmapRaw,imageSettingFlags,imageAdjustSettings);
 		}
 
 		///<summary>For a rotated rectangle, this calculates the cartesian rectangle size that would result in no whitespace around the sides. If you supply a sizeCanvas, then the resulting size will be additionally shrunk to match that proportion.  You would still need to scale it.</summary>
@@ -453,6 +461,9 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Applies cropping, flip, and rotation to the bitmap and returns the resulting bitmap.</summary>
 		public static Bitmap GetBitmapOfDocumentFromDb(long docNum){
+			if(Api.ImagesArea.ImageFiles.IsOn) {//READS-IMAGES: the image, its file and its drawings through the OpenPMS API
+				return docNum<=0 ? null : Api.ImagesArea.ImageFiles.GetBitmapOfDocument(docNum,0);
+			}
 			Document document=Documents.GetByNum(docNum);
 			if(document.DocNum==0) {
 				return null;//gone

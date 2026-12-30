@@ -98,7 +98,7 @@ namespace OpenPmsDental {
 					|| Clinics.ClinicNum==0 //HQ is selected
 					|| sheetDefNum==0) //ClinicPref did not exist
 				{
-					if(_hasUserLoggedOff) {//Currently the cache is not loaded fast enough after logging back on to trust.
+					if(_hasUserLoggedOff && !OpenPmsDentalBusiness.Api.ApiRouting.IsReadOn()) {//Currently the cache is not loaded fast enough after logging back on to trust. The API's lists are kept current all the time.
 						sheetDefNum=PIn.Long(PrefC.GetStringNoCache(PrefName.SheetsDefaultChartModule));
 					}
 					else {

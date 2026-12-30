@@ -36,6 +36,9 @@ namespace OpenPmsDentalBusiness{
 				if(field.FieldType==SheetFieldType.MobileHeader) {
 					continue; //We never want to display mobile headers in desktop so we don't ever want to set/change their height
 				}
+				if(field.FieldType==SheetFieldType.PatImage && ImageFiles.IsOn) {
+					continue;//its height never changes, whether the image is there or not
+				}
 				if(storedPracticeFile==null && field.FieldType.In(SheetFieldType.Image,SheetFieldType.PatImage)) {
 					#region Get the path for the image
 					string filePathAndName="";

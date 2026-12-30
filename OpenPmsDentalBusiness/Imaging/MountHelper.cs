@@ -143,6 +143,9 @@ namespace OpenPmsDentalBusiness {
 		///DICOM document of the mount whose file cannot be read is added to it instead of throwing or silently leaving its slot empty, so the
 		///caller can say so and not attach the mount. Null when the mount is gone.</summary>
 		public static Bitmap GetBitmapOfMountFromDb(long mountNum,List<Document> listDocumentsDicomUnreadable){
+			if(Api.ImagesArea.ImageFiles.IsOn) {//READS-IMAGES
+				return mountNum<=0 ? null : Api.ImagesArea.ImageFiles.GetBitmapOfMount(mountNum,null,listDocumentsDicomUnreadable);
+			}
 			Mount mount=Mounts.GetByNum(mountNum);
 			if(mount.MountNum==0) {
 				return null;

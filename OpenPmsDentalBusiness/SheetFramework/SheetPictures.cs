@@ -2,6 +2,7 @@
 // memory. Null everywhere: the program opens the SheetImages folder itself.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using OpenPmsDentalBusiness.Api.ImagesArea;
@@ -28,6 +29,12 @@ namespace OpenPmsDentalBusiness {
 		///<summary>As Load(Sheet) fetched it.</summary>
 		public static StoredPracticeFile? Find(SheetField sheetField) {
 			return IsStored(sheetField.FieldType,sheetField.FieldName) ? PracticeFiles.Find(PracticeFolder.SheetImages,sheetField.FieldName,GetClinicNum()) : null;
+		}
+
+		///<summary>Around the reading of the images of a patient that are on a sheet: through the OpenPMS API they are asked for as the sheet's, for somebody who need not have the Images module. Null, which
+		///using takes, while the program reads its own database and folder.</summary>
+		public static IDisposable? UsePatImages(Sheet sheet) {
+			return ImageFiles.IsOn && sheet.PatNum>0 && ImageAccess.Current==null ? ImageAccess.Use(new ImageAccess(ImageChosenFor.Sheet,sheet.PatNum,sheet.SheetNum)) : null;
 		}
 
 		private static bool IsStored(SheetFieldType sheetFieldType,string fieldName) {

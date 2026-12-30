@@ -253,11 +253,12 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		///<summary>ImageHelper.GetBitmapOfDocumentFromDb. Null when it is gone or its file is no picture.</summary>
 		public static Bitmap? GetBitmapOfDocument(long docNum,long patNum,bool isWithDrawings=true) {
 			ImageViewData? imageViewData=ImageViewReads.Get(docNum,0,patNum);
-			if(imageViewData==null) {
-				return null;
-			}
+			return imageViewData==null ? null : MakeBitmap(imageViewData,isWithDrawings);
+		}
+
+		private static Bitmap? MakeBitmap(ImageViewData imageViewData,bool isWithDrawings) {
 			DbDocument document=imageViewData.Document!;
-			using Bitmap? bitmapShowing=ImageHelper.LoadBitmap(document,"",imageViewData.GetAdjust(docNum)?.ToSettings());
+			using Bitmap? bitmapShowing=ImageHelper.LoadBitmap(document,"",imageViewData.GetAdjust(document.DocNum)?.ToSettings());
 			if(bitmapShowing==null) {
 				return null;
 			}
@@ -265,12 +266,36 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			return ImageHelper.GetBitmapOfDocument(document,bitmapShowing,isWithDrawings ? imageViewData.ListImageDraws.ToList() : new List<OpenPmsDentalBusiness.ImageDraw>());
 		}
 
-		///<summary>MountHelper.GetBitmapOfMountFromDb. Null when it is gone. patient: whose name the mount's texts can have. listDocumentsDicomUnreadable: as there, for a mount that is sent with a claim.</summary>
-		public static Bitmap? GetBitmapOfMount(long mountNum,OpenPmsDentalBusiness.Patient patient,List<DbDocument>? listDocumentsDicomUnreadable=null) {
-			ImageViewData? imageViewData=ImageViewReads.Get(0,mountNum,patient.PatNum);
+		///<summary>As a sheet prints an image: cropped, turned, with its window and filters; the drawings are on a DICOM image only. Nulls when it is gone or its file is no picture.</summary>
+		public static (Bitmap? bitmap,ImageFormat? imageFormat) GetBitmapForPaper(long docNum) {
+			ImageViewData? imageViewData=docNum<=0 ? null : ImageViewReads.Get(docNum,0,0);
+			if(imageViewData==null) {
+				return (null,null);
+			}
+			DbDocument document=imageViewData.Document!;
+			if(ImageHelper.IsDicomPath(document.FileName)) {
+				return (MakeBitmap(imageViewData,isWithDrawings:true),ImageFormat.Jpeg);
+			}
+			byte[] arrayBytes=GetBytes(document);
+			if(arrayBytes.Length==0) {
+				return (null,null);
+			}
+			try {
+				using Bitmap bitmap=PictureFile.Open(arrayBytes);
+				return (ImageHelper.ApplyDocumentSettingsToImage(document,bitmap,ImageSettingFlags.ALL,imageViewData.GetAdjust(docNum)?.ToSettings()!),bitmap.RawFormat);
+			}
+			catch(Exception ex) when(PictureFile.IsNotOpened(ex)) {
+				return (null,null);
+			}
+		}
+
+		///<summary>MountHelper.GetBitmapOfMountFromDb. Null when it is gone. patient: whose name the mount's texts can have, null for the mount's own, who is asked for. listDocumentsDicomUnreadable: as there, for a mount that is sent with a claim.</summary>
+		public static Bitmap? GetBitmapOfMount(long mountNum,OpenPmsDentalBusiness.Patient? patient,List<DbDocument>? listDocumentsDicomUnreadable=null) {
+			ImageViewData? imageViewData=ImageViewReads.Get(0,mountNum,patient?.PatNum??0);
 			if(imageViewData==null) {
 				return null;
 			}
+			patient??=Patients.GetPat(imageViewData.Mount!.PatNum);
 			List<DbMountItem> listMountItems=imageViewData.ListMountItems.ToList();
 			List<DbDocument?> listDocuments=imageViewData.GetDocumentsOfItems(listMountItems).ToList();
 			if(listDocumentsDicomUnreadable!=null) {

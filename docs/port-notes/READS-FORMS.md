@@ -124,3 +124,23 @@ a patient is on a kiosk "entering info" before they are edited; no kiosk has had
 
 What the service could add: `x-changed-by` of `getFrontdeskKiosk` and `listFrontdeskKiosks` (`frontdesk.kiosk.updated`), so that both windows can stand on the common screen classes; until then they subscribe
 to the event themselves.
+
+## 10. A sheet on paper: the patient's images
+
+What is printed, saved as a PDF or sent by e-mail is drawn by the program from the sheet's fields. The pictures of its layout come from `getPracticeFile` ([READS-FILES.md](READS-FILES.md)); an image or a mount of the
+patient (`PatImage`) was still read from the database and the images folder.
+
+| Place | Through the API |
+|---|---|
+| Printing, PDF: an image | `getDocumentView` and its file (`ImageFiles.GetBitmapForPaper`): cropped, turned, with its window and filters. The drawings are on a DICOM image only, as before |
+| Printing, PDF: a mount; the window that fills the sheet | `getMountView`, `getDocumentView` with their files. `ImageHelper.GetBitmapOfDocumentFromDb` and `MountHelper.GetBitmapOfMountFromDb` go that way by themselves, for whoever calls them |
+| The heights before printing | nothing: the place of a patient's image never changes its height |
+| The Chart's layout after somebody signs in again | nothing: the practice's default comes from the lists in memory, which are current. Before, it was read past them |
+
+Each image is asked for as the sheet's (`SheetPictures.UsePatImages`: `For=Sheet` with the patient and the sheet), so that whoever may see the sheet needs no right to the Images module. An image, a mount or a file that is
+gone, and a file that is no picture, leave the field blank, as before.
+
+Labels, routing slips and prescriptions, several on one sheet too, are filled by `fillSheet` before they are printed; printing them reads nothing more. Statements and laboratory reports are not of this section: their
+grids still come from the database while the sheet is drawn.
+
+Tests: `tests/OpenPmsApiTests/SheetPictureReadTests.cs`, each picture both ways, pixel by pixel.

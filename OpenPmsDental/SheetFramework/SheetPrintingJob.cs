@@ -441,8 +441,12 @@ namespace OpenPmsDental {
 				}
 				switch(field.FieldType) {
 					case SheetFieldType.Image:
-					case SheetFieldType.PatImage:
 						sheetDrawingJob.DrawFieldImage(field,g,gx);
+						break;
+					case SheetFieldType.PatImage:
+						using(SheetPictures.UsePatImages(parentSheet??sheet)) {
+							sheetDrawingJob.DrawFieldImage(field,g,gx);
+						}
 						break;
 					case SheetFieldType.Drawing:
 						sheetDrawingJob.DrawFieldDrawing(field,g,gx);
