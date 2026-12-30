@@ -193,9 +193,10 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 		}
 
 		///<summary>The message as the payer sent it, whole: a window masks what it shows of it.</summary>
-		public static string ReadMessageText(long etransMessageTextNum) {
+		public static string ReadMessageText(long etransMessageTextNum,bool isForPrint=false) {
 			return EtransMessageTexts.TidyMessageTextX12(SetupLists.SetupListCalls.Send<EtransMessageText>(new ApiCall(ApiOperations.GetEtransMessageText) {
-				PathValues=new Dictionary<string,long> { ["EtransMessageTextNum"]=etransMessageTextNum } }).Value!.MessageText);
+				PathValues=new Dictionary<string,long> { ["EtransMessageTextNum"]=etransMessageTextNum },
+				Query=isForPrint ? new[] { KeyValuePair.Create("ForPrint","true") } : new KeyValuePair<string,string>[0] }).Value!.MessageText);//as EtransEditReads.ReadForPrint
 		}
 
 		///<summary>For each claim the ERAs that it is matched with, or else those that name its identifier (IsMatched false), the newest first.</summary>

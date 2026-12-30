@@ -68,6 +68,8 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 		///<summary>What names the claim. Null: the transaction is of none, or the claim is gone.</summary>
 		public EtransEditClaim? Claim { get; }
 		public bool IsClaimGone { get; }
+		///<summary>What a payer's answer about benefits says of the subscriber's dates and the plan's group number. Null: it is none that can be read.</summary>
+		public EtransBenefitAnswer? BenefitAnswer { get; }
 		///<summary>It is a report with insurance payments that are not among the ERAs.</summary>
 		public bool HasErasNotListed { get; }
 
@@ -82,6 +84,8 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 			Ack=jsonObjectAck==null ? null : ReadText(jsonObjectAck);
 			JsonObject? jsonObjectClaim=NeedOrNull(jsonObject,"Claim");
 			Claim=jsonObjectClaim==null ? null : ReadFacts<EtransEditClaim>(jsonObjectClaim,"Claim");
+			JsonObject? jsonObjectBenefitAnswer=NeedOrNull(jsonObject,"BenefitAnswer");
+			BenefitAnswer=jsonObjectBenefitAnswer==null ? null : ReadFacts<EtransBenefitAnswer>(jsonObjectBenefitAnswer,"BenefitAnswer");
 			IsClaimGone=ReadFacts<bool>(Need(jsonObject,"IsClaimGone"),"IsClaimGone");
 			HasErasNotListed=ReadFacts<bool>(Need(jsonObject,"HasErasNotListed"),"HasErasNotListed");
 		}
@@ -101,6 +105,19 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 			}
 			catch(ApiException ex) when(ex.Status==404) {
 				return null;
+			}
+		}
+
+		///<summary>For a print, at the click and for nothing else: the API enters it in the Audit Trail before it answers, so the program writes no line of its own. The caller keeps nothing of it. Throws also when the transaction is gone, or when the
+		///print can't be entered: nothing is printed then.</summary>
+		public static EtransEditRead ReadForPrint(long etransNum) {
+			EtransEditQuestion etransEditQuestion=new EtransEditQuestion(etransNum);
+			ApiCall apiCall=new ApiCall(ApiOperations.GetEtransEdit) { PathValues=new Dictionary<string,long> { [nameof(EtransEditQuestion.EtransNum)]=etransNum },Query=new[] { KeyValuePair.Create("ForPrint","true") } };
+			try {
+				return new EtransEditRead(etransEditQuestion,SetupLists.SetupListCalls.Send<JsonObject>(apiCall).Value!);
+			}
+			catch(ApiException ex) when(ex.Status==404) {
+				throw MakeGone();
 			}
 		}
 

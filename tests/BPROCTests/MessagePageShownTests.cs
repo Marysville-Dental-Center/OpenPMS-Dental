@@ -129,7 +129,7 @@ namespace BPROCTests {
 			Assert.AreEqual("",MessageTextShown.HideSignIn(null));
 			string window=File.ReadAllText(TestDb.FindRepoFile(Path.Combine("OpenPmsDental","Logic","MessageShown.cs")));
 			StringAssert.Contains(window,"TextPrint=MessageTextShown.HideSignIn(_text)");
-			StringAssert.Contains(File.ReadAllText(TestDb.FindRepoFile(Path.Combine("OpenPmsDental","Forms","FormEtransEdit.cs"))),"MessageTextShown.HideSignIn(_msgText).Replace(");
+			StringAssert.Contains(File.ReadAllText(TestDb.FindRepoFile(Path.Combine("OpenPmsDental","Forms","FormEtransEdit.cs"))),"_textPrint??MessageTextShown.HideSignIn(_msgText);");
 		}
 
 		///<summary>Cut off within a number or a birth date: what is there of it is masked whole, as nobody knows where it ends.</summary>

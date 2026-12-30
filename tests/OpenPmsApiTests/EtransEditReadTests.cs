@@ -101,6 +101,7 @@ namespace OpenPmsApi.Tests {
 			///<summary>"number|If-Match|note".</summary>
 			public readonly List<string> ListNotes=new List<string>();
 			public volatile bool IsNoteRefused;
+			public volatile bool IsPrintRefused;
 
 			public EtransPractice(FakeApiServer fakeApiServer,Dictionary<long,JsonObject> dictAnswers):base(fakeApiServer) {
 				_dictAnswers=dictAnswers;
@@ -122,7 +123,7 @@ namespace OpenPmsApi.Tests {
 					return new JsonObject { ["Etrans"]=MakeText(x),["Ack"]=etransAck==null ? null : MakeText(etransAck),["IsClaimGone"]=x.ClaimNum!=0 && claim==null,
 						["Claim"]=claim==null ? null : new JsonObject { ["ClaimNum"]=claim.ClaimNum,["DateService"]=claim.DateService.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture),
 							["CarrierName"]=Crud.CarrierCrud.SelectOne(Crud.InsPlanCrud.SelectOne(claim.PlanNum).CarrierNum).CarrierName },
-						["HasErasNotListed"]=Etranss.HasErasNotListed(x,EtransMessageTexts.GetMessageText(x.EtransMessageTextNum)),["Covers"]=new JsonObject { ["PatNums"]=new JsonArray() } };
+						["BenefitAnswer"]=null,["HasErasNotListed"]=Etranss.HasErasNotListed(x,EtransMessageTexts.GetMessageText(x.EtransMessageTextNum)),["Covers"]=new JsonObject { ["PatNums"]=new JsonArray() } };
 				});
 			}
 
@@ -132,6 +133,9 @@ namespace OpenPmsApi.Tests {
 					List<long> listClaimNums=ReadQuery(arrayParts[1])["ClaimNums"].Split(',').Select(x => long.Parse(x,CultureInfo.InvariantCulture)).ToList();
 					return new FakeRawAnswer { Status=200,Body=Encoding.UTF8.GetBytes(new JsonObject { ["Items"]=new JsonArray(_dictAnswers.Values.Select(x => x["Etrans"]!.AsObject())
 						.Where(x => listClaimNums.Contains((long?)x["ClaimNum"]??0)).Select(x => (JsonNode)x.DeepClone()).ToArray()),["Next"]=null,["ServerDateTime"]="2026-12-01T09:00:00Z" }.ToJsonString()) };
+				}
+				if(IsPrintRefused && arrayParts.Length>1 && arrayParts[1]=="ForPrint=true") {
+					return new FakeRawAnswer { Status=503,ContentType="application/problem+json",Body=Encoding.UTF8.GetBytes("{\"type\":\"about:blank\",\"title\":\"Not entered.\",\"status\":503,\"code\":\"audit_unavailable\"}") };
 				}
 				if(recordedRequest.Method!="POST" || !arrayParts[0].EndsWith("/Note",StringComparison.Ordinal)) {
 					return null;
@@ -283,6 +287,27 @@ namespace OpenPmsApi.Tests {
 				}
 			});
 			Assert.AreEqual(2,listMessages.Count(x => x.Contains("could not be found",StringComparison.Ordinal)),string.Join(" | ",listMessages));
+		}
+
+		///<summary>The message for paper is read for the print, which the API enters in the Audit Trail; without its answer nothing is printed, and that is said.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AMessageForAPrint_IsReadForIt() {
+			string? textPrint="",textRefused="";
+			List<string> listCalls=new List<string>();
+			List<string> listMessages=WindowRig.Run(() => {
+				using EtransWindowRig etransWindowRig=new EtransWindowRig(isApi:true);
+				textPrint=MessageShown.ReadForPrint(() => EtransEditReads.ReadForPrint(_etransNumSent).Etrans.MessageText);
+				listCalls=etransWindowRig.TakeCalls();
+				etransWindowRig.Practice!.IsPrintRefused=true;
+				textRefused=MessageShown.ReadForPrint(() => EtransEditReads.ReadForPrint(_etransNumSent).Etrans.MessageText);
+			});
+			Assert.AreEqual("Sample message\r\nREF*SY*900112222~",textPrint);
+			StringAssert.Contains(string.Join(" | ",listCalls),"/etranss/"+_etransNumSent+"/Edit?ForPrint=true");
+			Assert.IsNull(textRefused);
+			StringAssert.StartsWith(listMessages.Single(),"Nothing was printed.");
+			string source=ClaimsReviewFailureTests.ReadSource("OpenPmsDental","Forms","FormEtransEdit.cs");
+			StringAssert.Contains(source,"printedItem=null;","One print, one line.");
 		}
 
 		///<summary>The API gives the message as it is stored: a line for each segment, as the program's own read makes it, on the screen and on paper.</summary>

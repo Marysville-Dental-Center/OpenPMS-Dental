@@ -6,6 +6,8 @@ using System.Threading.Tasks;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using Etrans=OpenPmsDentalBusiness.Etrans;
 
 namespace OpenPmsDental {
 	///<summary>One message of a window: masked for this user once, however often it is opened. There at once for a user who sees everything.</summary>
@@ -13,14 +15,30 @@ namespace OpenPmsDental {
 		private readonly string? _text;
 		private readonly Etrans? _etrans;
 		private readonly bool _isPage;
+		private readonly Func<string>? _funcReadForPrint;
 		private Task<string>? _task;
 		private bool _isOpening;
 
-		///<summary>etrans: the transaction that names the persons, null for none.</summary>
-		public MessageShown(string? text,Etrans? etrans,bool isPage=false) {
+		///<summary>etrans: the transaction that names the persons, null for none. funcReadForPrint: reads the message anew for a print, away from the window's thread, throws ApiException; null: text is what is printed.</summary>
+		public MessageShown(string? text,Etrans? etrans,bool isPage=false,Func<string>? funcReadForPrint=null) {
 			_text=text;
 			_etrans=etrans?.Copy();
 			_isPage=isPage;
+			_funcReadForPrint=funcReadForPrint;
+		}
+
+		///<summary>The message for paper, without the sign-in for the clearinghouse. Null: it could not be read, which was said, and nothing is to be printed.</summary>
+		public static string? ReadForPrint(Func<string> funcReadForPrint) {
+			string? text=null;
+			try {
+				ClaimL.RunWaiting(Lan.g("MessageShown","Reading the message to print..."),true,null,() => text=MessageTextShown.HideSignIn(funcReadForPrint()));
+			}
+			catch(ApiException ex) {
+				ApiLog.Write(ex.ToLogLine());
+				text=null;
+				MessageBox.Show(Lan.g("MessageShown","Nothing was printed.")+"\r\n"+ClaimsAreaRouted.GetUserText(ex));
+			}
+			return text;
 		}
 
 		public Task<string> GetAsync() {
@@ -54,6 +72,9 @@ namespace OpenPmsDental {
 		public void Open(Form form,bool isModal=true) {
 			OpenWhenThere(form,shown => {
 				MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(shown) { TextPrint=MessageTextShown.HideSignIn(_text) };
+				if(_funcReadForPrint!=null) {
+					msgBoxCopyPaste.FuncGetTextPrint=() => ReadForPrint(_funcReadForPrint)!;
+				}
 				if(!isModal) {
 					msgBoxCopyPaste.Show(form);
 					return;

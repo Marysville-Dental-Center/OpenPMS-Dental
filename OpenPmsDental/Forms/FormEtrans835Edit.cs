@@ -308,7 +308,8 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
-			_messageShown??=new MessageShown(MessageText835,null);
+			long etransMessageTextNum=EtransCur.EtransMessageTextNum;
+			_messageShown??=new MessageShown(MessageText835,null,funcReadForPrint:IsReadThroughApi ? () => OpenPmsDentalBusiness.Api.ClaimsArea.EraReads.ReadMessageText(etransMessageTextNum,isForPrint:true) : (Func<string>)null);
 			_messageShown.Open(this,isModal:false);//This window is just used to display information.
 		}
 

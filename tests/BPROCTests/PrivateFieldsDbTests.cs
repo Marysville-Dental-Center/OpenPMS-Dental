@@ -672,7 +672,7 @@ namespace BPROCTests {
 			});
 			foreach((string file,int count) in new[] { ("FormEtrans835Edit.cs",1),("FormEtrans277Edit.cs",1),("FormEtrans270Edit.cs",2) }) {
 				string source=File.ReadAllText(TestDb.FindRepoFile(Path.Combine("OpenPmsDental","Forms",file)));
-				Assert.AreEqual(count,Regex.Matches(source,@"new MessageShown\((MessageText835,null|_msgText(Ack)?,EtransCur)\)").Count,file);
+				Assert.AreEqual(count,Regex.Matches(source,@"new MessageShown\((MessageText835,null|_msgText(Ack)?,EtransCur)[,)]").Count,file);
 				Assert.IsFalse(source.Contains("new MsgBoxCopyPaste(_") || source.Contains("new MsgBoxCopyPaste(MessageText"),file);
 			}
 		}

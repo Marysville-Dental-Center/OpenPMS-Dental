@@ -422,7 +422,7 @@ Still read from the database: which insurance payments of the first claim have E
 history opens: Edit Transaction (`FormEtransEdit`), the claim status response (`FormEtrans277Edit`), and the benefit requests with their own piece. Each window opens with "Loading..." and says when the transaction is gone, or why it
 cannot be read, and closes.
 
-- **The messages** come as they are stored: the window masks what the user may not see, and prints them whole, as before.
+- **The messages** come as they are stored: the window masks what the user may not see, and prints them whole, as before. The text for a print is read for it, at the click on Print (`EtransEditReads.ReadForPrint`; an ERA's Raw Message by `EraReads.ReadMessageText`): the API enters the print in the Audit Trail before it answers, so the program writes no line of its own, and without the answer nothing is printed, which is said.
 - **A note** is saved only when it was changed, with the version it was read with. When somebody else saved it meanwhile, that is said and nothing is written over; until now the last one to save won.
 - **History in Edit Claim** finds the newest time the claim was sent or printed (`listEtrans` of the claim) and opens it.
 

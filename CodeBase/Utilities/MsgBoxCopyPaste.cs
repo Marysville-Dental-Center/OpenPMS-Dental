@@ -20,6 +20,8 @@ namespace CodeBase{
 		protected int pagesPrinted;
 		///<summary>What Print prints, when it is not the text shown: paper is not masked (PII-MASK). Null for the text shown.</summary>
 		public string TextPrint;
+		///<summary>Gives what Print prints, asked at each click and kept no longer than the print. Null from it: it was said why, and nothing is printed. Takes the place of TextPrint.</summary>
+		public Func<string> FuncGetTextPrint;
 
 		///<summary></summary>
 		public MsgBoxCopyPaste(string displayText)
@@ -138,6 +140,12 @@ namespace CodeBase{
 		}
 
 		protected virtual void butPrint_Click(object sender,EventArgs e) {//TODO: Implement ODprintout pattern
+			if(FuncGetTextPrint!=null) {
+				TextPrint=FuncGetTextPrint();
+				if(TextPrint==null) {
+					return;
+				}
+			}
 			PrintDocument pd=new PrintDocument();
 			pd.PrintPage += new PrintPageEventHandler(this.pd_PrintPage);
 			pd.DefaultPageSettings.Margins=new Margins(50,50,50,50);//Half-inch all around.
@@ -148,7 +156,14 @@ namespace CodeBase{
 			}
 			pd.PrinterSettings.Duplex=Duplex.Horizontal;//Print double sided when possible.
 			pagesPrinted=0;
-			pd.Print();//No print previews, since this form is in and of itself a print preview.
+			try {
+				pd.Print();//No print previews, since this form is in and of itself a print preview.
+			}
+			finally {
+				if(FuncGetTextPrint!=null) {
+					TextPrint=null;
+				}
+			}
 		}
 
 		///<summary>Called for each page to be printed.</summary>

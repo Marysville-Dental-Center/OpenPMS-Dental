@@ -19,6 +19,8 @@ namespace OpenPmsDental{
 		private Etrans _etransAck;
 		//private bool headingPrinted;
 		private int _linesPrinted;
+		///<summary>What is being printed, when it was read for the print. Null: the message that the window has.</summary>
+		private string _textPrint;
 		private string _msgText;
 		private string _msgTextAck="";
 
@@ -92,7 +94,8 @@ namespace OpenPmsDental{
 
 		///<summary>The message itself, for paper: whole but the sign-in for the clearinghouse.</summary>
 		private string[] GetLinesPrint() {
-			return string.IsNullOrEmpty(_msgText) ? new string[0] : MessageTextShown.HideSignIn(_msgText).Replace("\r\n","\n").Replace('\r','\n').Split('\n');
+			string text=_textPrint??MessageTextShown.HideSignIn(_msgText);
+			return text=="" ? new string[0] : text.Replace("\r\n","\n").Replace('\r','\n').Split('\n');
 		}
 
 		///<summary>The strip over the message, when it is a report with payments that are not among the ERAs. Read off the window's thread; without an answer the window is as it was.</summary>
@@ -114,10 +117,22 @@ namespace OpenPmsDental{
 
 		private void butPrint_Click(object sender,EventArgs e) {
 			_linesPrinted=0;
-			bool isPrinted=PrinterL.TryPrintOrDebugRpPreview(pd2_PrintPage,
-				PrintedItem.OfRecord(PrintedKind.EtransMessage,EtransCur.EtransNum,EtransCur.PatNum,EtransCur.DateTimeTrans),
-				margins:new Margins(75,75,50,100)
-			);
+			PrintedItem printedItem=PrintedItem.OfRecord(PrintedKind.EtransMessage,EtransCur.EtransNum,EtransCur.PatNum,EtransCur.DateTimeTrans);
+			if(_noteStored!=null) {//READS-RD6: read for the print, which the OpenPMS API enters in the Audit Trail
+				long etransNum=EtransCur.EtransNum;
+				_textPrint=MessageShown.ReadForPrint(() => OpenPmsDentalBusiness.Api.ClaimsArea.EtransEditReads.ReadForPrint(etransNum).Etrans.MessageText);
+				if(_textPrint==null) {
+					return;
+				}
+				printedItem=null;
+			}
+			bool isPrinted;
+			try {
+				isPrinted=PrinterL.TryPrintOrDebugRpPreview(pd2_PrintPage,printedItem,margins:new Margins(75,75,50,100));
+			}
+			finally {
+				_textPrint=null;
+			}
 			if(!isPrinted){
 				return;
 			}
