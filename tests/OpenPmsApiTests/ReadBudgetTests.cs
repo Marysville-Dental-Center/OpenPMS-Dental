@@ -113,7 +113,17 @@ namespace OpenPmsApi.Tests {
 			mySqlConnection.Open();
 			foreach(ReadScreen readScreen in ReadScreen.All.Count>0 ? ReadScreen.All : new[] { MakeScreen(1,null,_ => Ask(mySqlConnection,5)) }) {
 				foreach(double latency in new[] { 0,ReadBudget.LATENCY_CABLE,ReadBudget.LATENCY_WIFI,10 }) {
-					(double msApi,double msDirect)=readScreen.Measure(readRig,latency);
+					double msApi;
+					double msDirect;
+					try {
+						(msApi,msDirect)=readScreen.Measure(readRig,latency);
+					}
+					catch(Exception ex) when(!(ex is OutOfMemoryException)) {//the other screens' times are worth having all the same
+						listProblems.Add(readScreen.Screen+" could not be measured: "+ex);
+						stringBuilder.Append(string.Join("\t",new object[] { latency,readScreen.Screen,"","","could not be measured: "+ex.GetType().Name+": "+ex.Message.Replace("\r","").Replace("\n"," ").Replace("\t"," ") }
+							.Select(x => Convert.ToString(x,CultureInfo.InvariantCulture)))+"\r\n");
+						break;
+					}
 					string problem=dictBudgets[readScreen.Screen].CheckTime(latency,msApi,readScreen.IsFileOnThisComputer ? double.MaxValue : msDirect);
 					stringBuilder.Append(string.Join("\t",new object[] { latency,readScreen.Screen,Math.Round(msApi,2),Math.Round(msDirect,2),problem }.Select(x => Convert.ToString(x,CultureInfo.InvariantCulture)))+"\r\n");
 					if(problem!="") {

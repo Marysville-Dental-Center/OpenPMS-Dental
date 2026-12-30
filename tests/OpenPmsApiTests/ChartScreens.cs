@@ -20,11 +20,15 @@ namespace OpenPmsApi.Tests {
 		private static readonly ConditionalWeakTable<ReadRig,Charts> _conditionalWeakTable=new ConditionalWeakTable<ReadRig,Charts>();
 
 		public static IEnumerable<ReadScreen> GetAll() {
-			yield return new ReadScreen("Chart, change of patient",x => Of(x).Show(0),x => Of(x).ReadDirect()) { Prepare=x => Of(x).Show(1) };
+			yield return new ReadScreen("Chart, change of patient",x => Of(x).Show(0),x => ReadScreen.Direct(Of(x).ReadDirect)) { Prepare=x => Of(x).Show(1) };
 		}
 
 		private static Charts Of(ReadRig readRig) {
-			return _conditionalWeakTable.GetValue(readRig,x => new Charts(x));
+			return _conditionalWeakTable.GetValue(readRig,x => {
+				Charts? charts=null;
+				ReadScreen.Direct(() => charts=new Charts(x));
+				return charts!;
+			});
 		}
 
 		///<summary>Two patients, served by the rig's stand-in; where times are taken they are those of ChartDb, in a scratch database behind the rig's relay.</summary>

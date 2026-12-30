@@ -24,13 +24,17 @@ namespace OpenPmsApi.Tests {
 		private static readonly ConditionalWeakTable<ReadRig,Windows> _conditionalWeakTable=new ConditionalWeakTable<ReadRig,Windows>();
 
 		public static IEnumerable<ReadScreen> GetAll() {
-			yield return new ReadScreen("Edit Procedure opens",x => Of(x).OpenEdit(),x => Of(x).ReadEditDirect()) { Prepare=x => Of(x) };
-			yield return new ReadScreen("Group Note opens",x => Of(x).OpenGroup(),x => Of(x).ReadGroupDirect()) { Prepare=x => Of(x) };
-			yield return new ReadScreen("Perio Chart opens",x => Of(x).OpenPerio(),x => Of(x).ReadPerioDirect()) { Prepare=x => Of(x) };
+			yield return new ReadScreen("Edit Procedure opens",x => Of(x).OpenEdit(),x => ReadScreen.Direct(Of(x).ReadEditDirect)) { Prepare=x => Of(x) };
+			yield return new ReadScreen("Group Note opens",x => Of(x).OpenGroup(),x => ReadScreen.Direct(Of(x).ReadGroupDirect)) { Prepare=x => Of(x) };
+			yield return new ReadScreen("Perio Chart opens",x => Of(x).OpenPerio(),x => ReadScreen.Direct(Of(x).ReadPerioDirect)) { Prepare=x => Of(x) };
 		}
 
 		private static Windows Of(ReadRig readRig) {
-			return _conditionalWeakTable.GetValue(readRig,x => new Windows(x));
+			return _conditionalWeakTable.GetValue(readRig,x => {
+				Windows? windows=null;
+				ReadScreen.Direct(() => windows=new Windows(x));
+				return windows!;
+			});
 		}
 
 		private sealed class Practice:ScreenPractice {

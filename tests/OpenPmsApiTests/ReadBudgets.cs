@@ -93,6 +93,18 @@ namespace OpenPmsApi.Tests {
 			ReadDirect=readDirect;
 		}
 
+		///<summary>Today's way, also when another screen of the same run has switched saving through the API on: a module that is read so stores its estimates and plans, and a screen's sample rows are written directly.</summary>
+		public static void Direct(Action action) {
+			Func<ApiArea,bool>? funcBefore=ApiRouting.FuncIsRoutedOverride;
+			ApiRouting.FuncIsRoutedOverride=x => false;
+			try {
+				action();
+			}
+			finally {
+				ApiRouting.FuncIsRoutedOverride=funcBefore;
+			}
+		}
+
 		public string CheckCalls(ReadBudget readBudget) {
 			using ReadRig readRig=new ReadRig();
 			Prepare(readRig);
