@@ -15,18 +15,17 @@ namespace OpenPmsApi.Tests {
 	[TestClass]
 	public class LeftOutPreferenceTests {
 		private static readonly string[] _arrayFolders=new[] { "CodeBase","OpenPmsDental","OpenPmsDentalBusiness","OpenPmsDentalGraph","WpfControlsOD" };
-		///<summary>Each preference with the files that read it from memory. A new one is added here only with a line in the note.</summary>
+		///<summary>Each preference with the files that read it from memory. A new one is not added here: it asks with Prefs.GetIfKnown, which says that a value was not told, or with PreferenceReads.Get, which asks
+		///the API for one that is no credential. Those that are here look first (Prefs.IsValueKnown), are only for the database's way, or are said in the note to end with it. The list only gets shorter.</summary>
 		private static readonly Dictionary<string,string[]> _dictReaders=new Dictionary<string,string[]>(StringComparer.Ordinal) {
 			["ArchiveKey"]=new[] { "OpenPmsDental/Forms/FormBackup.cs" },
 			["ArchivePassHash"]=new[] { "OpenPmsDental/Forms/FormBackup.cs","OpenPmsDentalBusiness/Db Multi Table/MiscData.cs" },
-			["CentralManagerSyncCode"]=new[] { "OpenPmsDental/User Controls/Preferences/UserControlMainWindowMisc.cs" },
 			["NewCropPassword"]=new[] { "OpenPmsDentalBusiness/WebBridges/Erx/NewCrop/NewCropConfig.cs" },
-			["PracticeBankNumber"]=new[] { "OpenPmsDental/Forms Reports/FormRpStatement.cs","OpenPmsDental/Forms/FormDepositEdit.cs","OpenPmsDental/Forms/FormDeposits.cs","OpenPmsDental/Forms/FormPractice.cs",
-				"OpenPmsDentalBusiness/Data Interface/Clinics.cs","OpenPmsDentalBusiness/Misc/TypedNotes.cs" },
+			["PracticeBankNumber"]=new[] { "OpenPmsDental/Forms/FormDepositEdit.cs","OpenPmsDental/Forms/FormDeposits.cs","OpenPmsDentalBusiness/Data Interface/Clinics.cs","OpenPmsDentalBusiness/Misc/TypedNotes.cs" },
 			["ReadOnlyServerMySqlPassHash"]=new[] { "OpenPmsDental/User Controls/Preferences/UserControlServerConnections.cs","OpenPmsDentalBusiness/Cache/PrefC.cs",
 				"OpenPmsDentalBusiness/TableTypes/BugSubmission.cs" },
 			["RegistrationKey"]=new[] { "OpenPmsDental/Misc/ClassConvertDatabase.cs","OpenPmsDentalBusiness/TableTypes/BugSubmission.cs","OpenPmsDentalBusiness/WebServices/PayloadHelper.cs" },
-			["ReportingServerMySqlPassHash"]=new[] { "OpenPmsDental/Forms/FormReportSetup.cs","OpenPmsDentalBusiness/Cache/PrefC.cs","OpenPmsDentalBusiness/Reports/ReportServerAudit.cs",
+			["ReportingServerMySqlPassHash"]=new[] { "OpenPmsDentalBusiness/Cache/PrefC.cs","OpenPmsDentalBusiness/Reports/ReportServerAudit.cs",
 				"OpenPmsDentalBusiness/TableTypes/BugSubmission.cs" },
 			["TerminalClosePassword"]=new[] { "OpenPmsDental/Forms/FormTerminal.cs","OpenPmsDental/Forms/FormTerminalManager.cs" },
 			["UpdateStreamLinePassword"]=new[] { "OpenPmsDental/User Controls/Preferences/UserControlEnterpriseGeneral.cs" },
@@ -38,12 +37,13 @@ namespace OpenPmsApi.Tests {
 			return ApiReferenceLists.Get("Prefs").RowsLeftOut.Except(ApiReferenceLists.Get(ListsInMemory.PREFS_OF_JOBS).OnlyRows).ToList();
 		}
 
-		///<summary>The preferences that a line reads from memory: not one that is only written (Update...), asked of the database itself (...NoCache), only named (nameof), or in a comment.</summary>
+		///<summary>The preferences that a line reads from memory: not one that is only written (Update...), asked of the database itself (...NoCache), only named (nameof),
+		///or in a comment, and not one that is asked for with the answer that it was not told (GetIfKnown), or of the API (PreferenceReads).</summary>
 		public static List<string> GetRead(string line,IEnumerable<string> enumerablePrefNames) {
 			if(line.TrimStart().StartsWith("//",StringComparison.Ordinal)) {
 				return new List<string>();
 			}
-			return Regex.Matches(line,@"(?<!(?:NoCache|Update\w*|Upsert|nameof)\()\bPrefName\.("+string.Join("|",enumerablePrefNames)+@")\b").Select(x => x.Groups[1].Value).Distinct().ToList();
+			return Regex.Matches(line,@"(?<!(?:NoCache|Update\w*|Upsert|nameof|GetIfKnown|ClearNotKnown|PreferenceReads\.(?:Get|Save))\()\bPrefName\.("+string.Join("|",enumerablePrefNames)+@")\b").Select(x => x.Groups[1].Value).Distinct().ToList();
 		}
 
 		[TestMethod]
@@ -64,8 +64,8 @@ namespace OpenPmsApi.Tests {
 				sortedSetFound.UnionWith(text.Split('\n').SelectMany(x => GetRead(x,listLeftOut)).Select(x => x+" in "+name));
 			}
 			List<string> listNamed=_dictReaders.SelectMany(x => x.Value.Select(y => x.Key+" in "+y)).ToList();
-			Assert.AreEqual("",string.Join("\r\n",sortedSetFound.Except(listNamed)),"The API leaves these preferences out of the list in memory, so this code stops there: give it the value in another way, "
-				+"and name it here and in docs/port-notes/READS-L1.md.");
+			Assert.AreEqual("",string.Join("\r\n",sortedSetFound.Except(listNamed)),"The API leaves these preferences out of the list in memory, so this code stops there: ask with Prefs.GetIfKnown and "
+				+"do without the value, or with PreferenceReads.Get.");
 			Assert.AreEqual("",string.Join("\r\n",listNamed.Except(sortedSetFound)),"Nothing reads these any more: take them out.");
 		}
 
@@ -87,6 +87,8 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,GetRead("\t\t\tPrefs.UpdateString(PrefName.TerminalClosePassword,text);",arrayNames).Count);
 			Assert.AreEqual(0,GetRead("\t\t\tPrefC.GetStringNoCache(PrefName.TerminalClosePassword);",arrayNames).Count);
 			Assert.AreEqual(0,GetRead("\t\t\tif(name==nameof(PrefName.TerminalClosePassword)) {",arrayNames).Count);
+			Assert.AreEqual(0,GetRead("\t\t\tstring password=Prefs.GetIfKnown(PrefName.TerminalClosePassword);",arrayNames).Count);
+			Assert.AreEqual(1,GetRead("\t\t\tstring password=Other.Get(PrefName.TerminalClosePassword);",arrayNames).Count);
 			Assert.AreEqual(0,GetRead("\t\t\t//PrefC.GetString(PrefName.TerminalClosePassword)",arrayNames).Count);
 			Assert.AreEqual(0,GetRead("PrefC.GetString(PrefName.TerminalClosePasswordOld)",arrayNames).Count);
 		}
