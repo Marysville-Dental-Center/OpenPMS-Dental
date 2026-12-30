@@ -45,7 +45,8 @@ namespace OpenPmsDentalBusiness.Api {
 				apiSession.KeptSaves.Forget(saved);
 				apiKeptSaveOfWindow=null;
 			}
-			ApiKeptSave? apiKeptSaveFound=apiSession.KeptSaves.GetUnsettled(signature)??apiKeptSaveOfWindow;
+			ApiKeptSave? apiKeptSaveUnsettled=apiSession.KeptSaves.GetUnsettled(signature);//a window's own can also be one that was only busy, of which nothing is there
+			ApiKeptSave? apiKeptSaveFound=apiKeptSaveUnsettled??apiKeptSaveOfWindow;
 			bool isEarlier=isTellingEarlier && apiKeptSaveFound!=null && apiKeptSaveOfWindow==null;
 			ApiKeptSave? apiKeptSaveOther=null;//sent before without an answer, and what is saved was changed since
 			ApiKeptSave apiKeptSave;
@@ -90,7 +91,7 @@ namespace OpenPmsDentalBusiness.Api {
 					throw;
 				}
 				catch(ApiException ex) {
-					if(apiKeptSave.IdempotencyKey==apiKeptSaveFound?.IdempotencyKey && (ex is ApiUnavailableException || ex.IsRecordBusy)) {
+					if(apiKeptSave.IdempotencyKey==apiKeptSaveUnsettled?.IdempotencyKey && (ex is ApiUnavailableException || ex.IsRecordBusy)) {
 						ex.IsEarlierTryLost=true;//also from a new window: this try did nothing, and the first one may be done
 					}
 					bool isMaybeUnfinished=Ledger.MoneySaves.IsMaybeUnfinishedSave(ex);

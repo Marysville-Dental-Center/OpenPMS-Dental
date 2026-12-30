@@ -151,6 +151,9 @@ namespace OpenPmsDentalBusiness {
 				}
 				return text+(string.IsNullOrWhiteSpace(item.Remarks) ? "" : ", "+Lans.g("TableClaimProc","Remarks")+": "+item.Remarks);
 			}
+			if(listRows.Count==0) {//By Total whose total row was deleted in its window
+				return Lans.g("FormClaimEdit","You entered no payment: the procedures were to be received without one.");
+			}
 			return Lans.g("FormClaimEdit","You entered:")+(listRows.Count==1 ? " "+GetRowText(listRows[0]) : string.Concat(listRows.Select(x => "\r\n- "+GetRowText(x))));
 		}
 

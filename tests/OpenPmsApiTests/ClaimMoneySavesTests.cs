@@ -421,6 +421,7 @@ namespace OpenPmsApi.Tests {
 			string typed=B.ClaimsPaymentRouted.GetEntryText(claimPaymentEntry);
 			StringAssert.Contains(typed,"- Ins Pay "+80.ToString("n")+", Deduct "+0.ToString("n"));
 			StringAssert.Contains(typed,"- Ins Pay "+20.ToString("n")+", Deduct "+10.ToString("n"));
+			StringAssert.StartsWith(B.ClaimsPaymentRouted.GetEntryText(B.ClaimsPaymentRouted.MakeByTotalWithoutTotalRow()),"You entered no payment");
 			claimPaymentEntry.Procedures[0].ClaimProcNum=701;
 			StringAssert.Contains(B.ClaimsPaymentRouted.GetEntryText(claimPaymentEntry,x => x==701 ? "D2740 #14" : ""),"- D2740 #14: Ins Pay "+80.ToString("n"));
 			StringAssert.Contains(typed,new DateOnly(2026,12,17).ToString("d"));
@@ -446,6 +447,29 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual("",Open("By Procedure")(60));
 				Assert.AreEqual("",(isSameWindow ? save : Open("By Total"))(isSameWindow ? 90 : 100));
 				Assert.AreEqual(3,_countDone,"The claim was read since, with the first one: this one is meant.");
+			}
+		}
+
+		///<summary>Somebody else holds the record at every try: nothing of it is there, however often it is pressed, and a new window is not told of an earlier one.</summary>
+		[TestMethod]
+		public void OnlyBusy_IsNoLostTry() {
+			List<string> listTold=new List<string>();
+			MoneySaves.ActionTellEarlier=x => listTold.Add(x);
+			try {
+				bool isBusy=true;
+				Fake.Answer("createClaimPayment",call => isBusy ? FakeClaimsApi.Problem(409,"record_busy","Busy",null) : FakeClaimsApi.Json(200,new ClaimPayment { ClaimPaymentNum=90 }));
+				B.ClaimPayment claimPayment=new B.ClaimPayment { CheckDate=new DateTime(2026,12,16),CheckNum="1001",CheckAmt=80 };
+				for(int i=0;i<2;i++) {
+					string text=Assert.ThrowsExactly<ApplicationException>(() => B.ClaimPaymentsRouted.Insert(claimPayment)).Message;
+					StringAssert.Contains(text,"Someone else is saving this right now.");
+					Assert.IsFalse(text.Contains("Don't enter it again",StringComparison.Ordinal),text);
+				}
+				isBusy=false;
+				Assert.AreEqual(90L,B.ClaimPaymentsRouted.Insert(claimPayment.Copy()));
+				Assert.AreEqual(0,listTold.Count);
+			}
+			finally {
+				MoneySaves.ActionTellEarlier=null;
 			}
 		}
 
