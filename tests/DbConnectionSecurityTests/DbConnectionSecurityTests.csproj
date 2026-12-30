@@ -18,6 +18,8 @@
     <Compile Include="..\..\tools\DevDbTool\NetworkGuard.cs">
       <Link>DevDbTool\NetworkGuard.cs</Link>
     </Compile>
+    <!-- READS: the watch over what the program still asks the database in a test (NoDatabaseWatchTests), compiled here for the same reason, without what .NET starts. -->
+    <Compile Include="..\..\tools\NoDatabaseWatch\*.cs" Exclude="..\..\tools\NoDatabaseWatch\StartupHook.cs" Link="NoDatabaseWatch\%(Filename)%(Extension)" />
     <!-- SPEED: the relay that counts a connection's trips to the server (PlainConnectionTests). -->
     <Compile Include="..\PerfTests\WireProxy.cs">
       <Link>WireProxy.cs</Link>
