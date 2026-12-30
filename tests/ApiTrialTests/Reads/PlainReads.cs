@@ -76,6 +76,16 @@ namespace ApiTrialTests.Reads {
 				.Where(x => x.PatStatus==PatientStatus.Patient || x.PatStatus==PatientStatus.Inactive).Select(x => x.PatNum).OrderBy(x => x));
 		}
 
+		///<summary>What was used of the patient's benefits: a line for each, and the sum.</summary>
+		private static string ShowHistory(long patNum,DateTime dateTimeNow) {
+			List<PatPlan> listPatPlans=PatPlans.Refresh(patNum);
+			List<InsSub> listInsSubs=InsSubs.GetMany(listPatPlans.Select(x => x.InsSubNum).ToList());
+			List<InsPlan> listInsPlans=InsPlans.RefreshForSubList(listInsSubs);
+			List<ClaimProcHist> listClaimProcHists=ClaimProcs.GetHistList(patNum,Benefits.Refresh(listPatPlans,listInsSubs),listPatPlans,listInsPlans,dateTimeNow.Date,listInsSubs);
+			return string.Join("\n",listClaimProcHists.Select(x => string.Join(" ",x.InsSubNum,x.PatNum,x.ProcNum,x.ClaimNum,x.StrProcCode,x.Status,x.ProcDate.ToString("yyyy-MM-dd"),x.Amount,x.Deduct,x.Surf,x.ToothNum,x.ToothRange,x.NoBillIns))
+				.OrderBy(x => x,StringComparer.Ordinal))+"\n"+listClaimProcHists.Count+" rows, "+listClaimProcHists.Sum(x => x.Amount).ToString("n2")+" used, "+listClaimProcHists.Sum(x => x.Deduct).ToString("n2")+" deductible";
+		}
+
 		private static string[] GetColumnsLim(bool hasClinicNum) {
 			return PatientRows.ColumnsLim.Where(x => x!=nameof(Patient.Birthdate) && (hasClinicNum || x!=nameof(Patient.ClinicNum))).ToArray();
 		}
@@ -191,6 +201,11 @@ namespace ApiTrialTests.Reads {
 			yield return MakeByPatient("RefAttaches.GetPatientData","RefAttachNum",new[] { ApiRowTables.Get<RefAttach>().List! },new[] { EnumPermType.ChartModule,EnumPermType.FamilyModule },RefAttaches.GetPatientData);
 			yield return new ReadTrial("Procedures.GetProcsMultApts") { Operations=new[] { ApiRowTables.Get<Procedure>().List! },Rights=_arrayRightsProcedure,Cases=x => new[] { MakeRowsCase("several, planned ones too","ProcNum",() => Procedures.GetProcsMultApts(
 				x.GetNums("(SELECT DISTINCT AptNum FROM procedurelog WHERE AptNum>0 ORDER BY AptNum DESC LIMIT 5) UNION (SELECT DISTINCT PlannedAptNum FROM procedurelog WHERE PlannedAptNum>0 ORDER BY PlannedAptNum DESC LIMIT 3)").ToList())) } };
+			//With a benefit of the whole family, what the others used counts, whatever clinic it was in: a user who is limited to clinics must get the same sums as everybody.
+			yield return new ReadTrial("ClaimProcs.GetHistList") { Operations=new[] { ApiRowTables.Get<ClaimProc>().List!,ApiRowTables.Get<Procedure>().List! },Rights=new[] { EnumPermType.TPModule },Cases=x =>
+				x.GetNums("(SELECT DISTINCT patplan.PatNum FROM patplan INNER JOIN inssub ON inssub.InsSubNum=patplan.InsSubNum INNER JOIN benefit ON benefit.PlanNum=inssub.PlanNum AND benefit.CoverageLevel="+(int)BenefitCoverageLevel.Family
+					+" INNER JOIN claimproc ON claimproc.InsSubNum=patplan.InsSubNum AND claimproc.PatNum!=patplan.PatNum AND claimproc.Status="+(int)ClaimProcStatus.Received+" ORDER BY patplan.PatNum DESC LIMIT 5)"
+					+" UNION (SELECT MAX(PatNum) FROM claimproc WHERE Status="+(int)ClaimProcStatus.Received+")").Where(y => y>0).Select(y => new ReadCase("PatNum "+y,() => ShowHistory(y,x.Now))) };
 			yield return MakeByPatient("Appointments.GetForPat","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },Appointments.GetForPat);
 			yield return MakeByPatient("Appointments.GetPatientData","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },Appointments.GetPatientData);
 			yield return new ReadTrial("ProcGroupItems.Refresh") { Operations=new[] { ApiOperations.ListProcedureGroupNotes },Rights=new[] { EnumPermType.ChartModule },Cases=x => FamilyReads.GetPatNums(x).Append(NOBODY)
