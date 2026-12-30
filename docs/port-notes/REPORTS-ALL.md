@@ -40,7 +40,7 @@ A user who is limited to clinics gets what belongs to their clinics, hidden ones
 
 - **Reports over rows that are chosen in a list** have every chosen row. The Confirmation List goes by the clinic of the appointment, the Recall List by that of the patient, and what is printed from them asks for no clinic again.
 - **An insurance plan that is not in the database any more:** Capitation Utilization, which is made for one carrier, and PPO Write-offs leave its procedures and claims out, as before. "All" speaks of providers and clinics.
-- **Not for a limited user:** Dental Sealant Measure and the accounts receivable graph, as both are one sum for the whole practice. The menu says so for the first; the graph is empty and has the reason above it. That graph also needs "Production and Income - View All Providers".
+- **Not for a limited user:** Dental Sealant Measure and the accounts receivable graph, as both are one sum for the whole practice. The menu says so for the first; the reason stands in the place of the graph. That graph also needs "Production and Income - View All Providers".
 - **For everybody, as before:** Procedure Codes, Referrals - Raw, Supply Usage, Raw Screening Data and Laser Labels of insurance companies have nothing that belongs to a clinic. User Query runs what is written.
 - **The queries** take the clinics as their last argument; without it they have no limit, as for the check before an upgrade (`PatientEmailRule.GetShared`). The graphs' figures in memory are read again for other clinics, as for another provider (`DashboardFilter.ListClinicNums`).
 - **EHR Patient Export** offers the user's clinics. It lists patients without a primary provider too.

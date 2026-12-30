@@ -454,6 +454,7 @@ namespace BPROCTests {
 					WindowRig.Run(() => {
 						using GraphQuantityOverTimeFilter graphAR=new GraphQuantityOverTimeFilter(DashboardCellType.AccountsReceivableGraph);
 						Assert.AreEqual(!isShown,graphAR.Controls.ContainsKey("labelNotShown"));
+						Assert.AreEqual(isShown,WindowRig.Get<System.Windows.Forms.SplitContainer>(graphAR,"splitContainer").Visible,"The reason stands alone, without the empty box.");
 						using GraphQuantityOverTimeFilter graphIncome=new GraphQuantityOverTimeFilter(DashboardCellType.IncomeGraph);
 						Assert.IsFalse(graphIncome.Controls.ContainsKey("labelNotShown"));
 					});

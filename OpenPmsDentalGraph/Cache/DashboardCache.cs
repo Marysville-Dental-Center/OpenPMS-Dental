@@ -202,6 +202,24 @@ namespace OpenPmsDentalGraph.Cache {
 			}
 		}
 
+		///<summary>Whether the graph has anything to show, of this reading or an earlier one.</summary>
+		public static bool HasRows(DashboardCellType cellType) {
+			switch(cellType) {
+				case DashboardCellType.ProductionGraph:
+					return CompletedProcs.Cache.Count+Writeoffs.Cache.Count+Adjustments.Cache.Count>0;
+				case DashboardCellType.IncomeGraph:
+					return PaySplits.Cache.Count+ClaimPayments.Cache.Count>0;
+				case DashboardCellType.AccountsReceivableGraph:
+					return AR.Cache.Count>0;
+				case DashboardCellType.NewPatientsGraph:
+					return Patients.Cache.Count>0;
+				case DashboardCellType.BrokenApptGraph:
+					return BrokenAppts.Cache.Count+BrokenProcs.Cache.Count+BrokenAdjs.Cache.Count>0;
+				default:
+					return true;
+			}
+		}
+
 		private static string GetFirstText(params string[] arrayTexts) {
 			return arrayTexts.FirstOrDefault(x => x!="")??"";
 		}

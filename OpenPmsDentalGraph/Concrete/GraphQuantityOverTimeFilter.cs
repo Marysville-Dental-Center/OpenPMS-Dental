@@ -224,13 +224,21 @@ namespace OpenPmsDentalGraph {
 			BorderStyle=BorderStyle.None;
 			graph.BorderStyle=BorderStyle.None;
 			if(CellType==DashboardCellType.AccountsReceivableGraph && !DashboardCache.IsAccountsReceivableShown) {
-				ShowLabelNotShown("Accounts receivable is one sum for the whole practice. It is shown only to users with the permission for all providers and all clinics.");
+				ShowLabelNotShown("Accounts receivable is one sum for the whole practice. It is shown only to users with the permission for all providers and all clinics.",isGraphShown:false);
 			}
 		}
 
-		///<summary>Says above the graph why it is empty. With an empty text it goes.</summary>
-		private void ShowLabelNotShown(string text) {
+		///<summary>Why the graph could not be read, or not again: above the graph when it has what was read before, else alone, with the graph's title.</summary>
+		private void ShowWhyNotRead() {
+			string text=DashboardCache.GetTextError(CellType);
+			bool isGraphShown=text=="" || DashboardCache.HasRows(CellType);
+			ShowLabelNotShown(isGraphShown ? text : graph.GraphTitle+"\r\n"+text,isGraphShown);
+		}
+
+		///<summary>Says why the graph is empty. isGraphShown: above the graph; otherwise in its place, without the empty box. With an empty text it goes, and the graph is back.</summary>
+		private void ShowLabelNotShown(string text,bool isGraphShown) {
 			Controls.RemoveByKey("labelNotShown");
+			splitContainer.Visible=isGraphShown;
 			if(text=="") {
 				return;
 			}
@@ -240,7 +248,7 @@ namespace OpenPmsDentalGraph {
 			labelNotShown.Font=UiTheme.FontBody;
 			labelNotShown.ForeColor=UiTheme.GetColor(EnumUiColor.TextSecondary);
 			labelNotShown.TextAlign=ContentAlignment.MiddleCenter;
-			labelNotShown.Dock=DockStyle.Top;
+			labelNotShown.Dock=isGraphShown ? DockStyle.Top : DockStyle.Fill;
 			labelNotShown.Height=labelNotShown.Font.Height*4;//room for the text in a narrow cell
 			Controls.Add(labelNotShown);
 			labelNotShown.SendToBack();//docked first
@@ -328,7 +336,7 @@ namespace OpenPmsDentalGraph {
 					//Alert graph.
 					graph.IsLoading=false;
 					if(CellType!=DashboardCellType.AccountsReceivableGraph || DashboardCache.IsAccountsReceivableShown) {
-						ShowLabelNotShown(DashboardCache.GetTextError(CellType));
+						ShowWhyNotRead();
 					}
 					//Alert inheriting class.
 					OnInitDone(this,new EventArgs());

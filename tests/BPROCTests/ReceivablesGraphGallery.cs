@@ -46,6 +46,8 @@ namespace BPROCTests {
 							chain+=control.GetType().Name+" "+control.Bounds+" "+(control.Visible ? "" : "hidden ")+"\n";
 						}
 						Assert.IsTrue(labelNotShown.Visible && labelNotShown.Width>50,chain);
+						Assert.AreEqual(labelNotShown.Parent!.ClientSize,labelNotShown.Size,"The reason alone, in the whole cell.");
+						Assert.IsFalse(labelNotShown.Parent.Controls.Cast<Control>().Any(x => x!=labelNotShown && x.Visible),"No empty box.");
 						using Bitmap bitmap=new Bitmap(formDashboardEditTab.ClientSize.Width,formDashboardEditTab.ClientSize.Height);
 						using(Graphics graphics=Graphics.FromImage(bitmap)) {
 							graphics.Clear(formDashboardEditTab.BackColor);

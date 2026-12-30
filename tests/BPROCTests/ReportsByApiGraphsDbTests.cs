@@ -207,10 +207,28 @@ namespace BPROCTests {
 			Assert.AreEqual("Example: not now.",DashboardCache.GetTextError(DashboardCellType.IncomeGraph));
 			Assert.AreEqual("",DashboardCache.GetTextError(DashboardCellType.ProductionGraph));
 			Assert.IsTrue(DashboardCache.PaySplits.Cache.Count>0,"The other half is there.");
+			void AssertLabel(string expected,bool isGraphShown) {
+				WindowRig.Run(() => {
+					using OpenPmsDentalGraph.GraphQuantityOverTimeFilter graphIncome=new OpenPmsDentalGraph.GraphQuantityOverTimeFilter(DashboardCellType.IncomeGraph);
+					WindowRig.Get<OpenPmsDentalGraph.GraphQuantityOverTime>(graphIncome,"graph").GraphTitle="Income";
+					graphIncome.GetType().GetMethod("ShowWhyNotRead",FLAGS)!.Invoke(graphIncome,null);
+					Assert.AreEqual(expected,graphIncome.Controls["labelNotShown"]?.Text??"");
+					Assert.AreEqual(isGraphShown,WindowRig.Get<System.Windows.Forms.SplitContainer>(graphIncome,"splitContainer").Visible);
+				});
+			}
+			AssertLabel("Example: not now.",true);
+			var listPaySplits=DashboardCache.PaySplits.Cache.ToList();
+			var listClaimPayments=DashboardCache.ClaimPayments.Cache.ToList();
+			DashboardCache.PaySplits.Cache.Clear();
+			DashboardCache.ClaimPayments.Cache.Clear();
+			AssertLabel("Income\r\nExample: not now.",false);//nothing was read before: no empty box
+			DashboardCache.PaySplits.Cache.AddRange(listPaySplits);
+			DashboardCache.ClaimPayments.Cache.AddRange(listClaimPayments);
 			isFailing=false;
 			DashboardCache.RefreshCellTypeIfInvalid(DashboardCellType.IncomeGraph,dashboardFilter,waitToReturn:true,invalidateFirst:false);
 			Assert.AreEqual("",DashboardCache.GetTextError(DashboardCellType.IncomeGraph));
 			Assert.IsTrue(DashboardCache.ClaimPayments.Cache.Count>0);
+			AssertLabel("",true);
 		}
 	}
 }

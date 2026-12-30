@@ -221,7 +221,7 @@ What the user would see differently:
 The ten sources of the graphs, switched off. The caches of the graphs (`DashboardCacheWithQuery`, `DashboardCacheAR`) take their rows from the answer (`DashboardCacheReport`); grouping and drawing are untouched.
 
 - **What is asked:** the days, or everything when a graph is edited, as today; the provider when the user sees only their own. The clinics are the user's.
-- **When a report fails,** the graph says why above it, and shows what was read before. The other graphs are not touched.
+- **When a report fails,** the graph says why above it, and shows what was read before. When nothing was, the reason stands alone in the cell, under the graph's title. The other graphs are not touched.
 - **A/R:** a month before the practice's first entry is not in the answer and is shown as 0, as it is now. Opening the graph writes nothing any more. "Refresh A/R" in Setup still empties `dashboardar` in the database; that is a save, and moves with them.
 - **The tabs of the window** and what stands in each cell come with one call, `getDashboardGroup`, with the setup lists' switch (`ApiSetupWholeLists.GetDashboardGroup`; `SetupReadsTests`).
 
