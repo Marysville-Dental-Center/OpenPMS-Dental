@@ -1187,16 +1187,25 @@ namespace OpenPmsDental{
 		}
 
 		private void toolBarButOutstanding_Click() {
+			if(!CanadaL.IsRequestAvailable(this)) {
+				return;
+			}
 			using FormCanadaOutstandingTransactions formCanadaOutstandingTransactions=new FormCanadaOutstandingTransactions();
 			formCanadaOutstandingTransactions.ShowDialog();
 		}
 
 		private void toolBarButPayRec_Click() {
+			if(!CanadaL.IsRequestAvailable(this)) {
+				return;
+			}
 			using FormCanadaPaymentReconciliation formCanadaPaymentReconciliation=new FormCanadaPaymentReconciliation();
 			formCanadaPaymentReconciliation.ShowDialog();
 		}
 
 		private void toolBarButSummaryRec_Click() {
+			if(!CanadaL.IsRequestAvailable(this)) {
+				return;
+			}
 			using FormCanadaSummaryReconciliation formCanadaSummaryReconciliation=new FormCanadaSummaryReconciliation();
 			formCanadaSummaryReconciliation.ShowDialog();
 		}

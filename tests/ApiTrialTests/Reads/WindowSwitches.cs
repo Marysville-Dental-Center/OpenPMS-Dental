@@ -110,6 +110,7 @@ namespace ApiTrialTests.Reads {
 			["FormScheduleBlockEdit.IsReadThroughApi"]=OPEN+"one blockout",
 			["Patients.GetPatBySSN"]=OPEN+"searchPatients by the number, for a bridge that hands it over",
 			["PredetPreAuths.GetDeclinedOnly"]=OPEN+"the states of a patient's procedures are the API's in both ways",
+			["CanadaL.IsRequestAvailable"]=OPEN+"nothing is read: the window says that these requests are not available yet",
 			["PredetL.ReadAsync"]=OPEN+"the states of a patient's procedures are the API's in both ways",
 			["PredetPreAuths.ClearAlerts"]="Alerts of the user",
 		};

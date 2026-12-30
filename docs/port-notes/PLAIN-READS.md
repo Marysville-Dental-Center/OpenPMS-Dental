@@ -159,6 +159,11 @@ The run that makes and sends predeterminations (`PredetPreAuths.Run`, also at si
 - **The alerts that an older version left** (`AlertItems.RefreshForType`): `getMyAlertItems`, those that this user has in the menu.
 - The patient, the coverage, the procedures and the claim procedures come from the readers above, the claim from [READS-RD6](READS-RD6.md).
 
+## Requests to Canadian networks
+
+Insurance Claims offers three: outstanding transactions, payment reconciliation and summary reconciliation (`FormCanadaOutstandingTransactions`, `FormCanadaPaymentReconciliation`, `FormCanadaSummaryReconciliation`).
+Each sends a message and stores the transactions with their answers, and the API has no operation for them. While the claims are read through the API the menu says that they aren't available yet (`CanadaL`), before a window opens.
+
 ## Rights
 
 The operations ask these rights, any one of which is enough. A user without them is refused, where the database gave every user every row:
