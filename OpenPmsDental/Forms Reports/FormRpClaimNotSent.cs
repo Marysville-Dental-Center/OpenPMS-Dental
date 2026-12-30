@@ -308,19 +308,11 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.ClaimView)) {
 				return;
 			}
-			Claim claim=Claims.GetClaim(((UnsentInsClaim)gridMain.ListGridRows[e.Row].Tag).ClaimNum);
-			if(claim==null) {
-				MsgBox.Show(this,"The claim has been deleted.");
+			using FormClaimEdit FormCE=ClaimEditL.TryMake(this,((UnsentInsClaim)gridMain.ListGridRows[e.Row].Tag).ClaimNum);
+			if(FormCE==null) {
 				FillGrid();
 				return;
 			}
-			Patient pat=Patients.GetPat(claim.PatNum);
-			if(pat==null) {
-				MsgBox.Show(this,Claims.MESSAGE_PATIENT_GONE);
-				return;
-			}
-			Family fam=Patients.GetFamily(pat.PatNum);
-			using FormClaimEdit FormCE=new FormClaimEdit(claim,pat,fam);
 			FormCE.IsNew=false;
 			FormCE.ShowDialog();
 			if(FormCE.DialogResult==DialogResult.OK) {

@@ -159,12 +159,10 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.ClaimView)) {
 				return;
 			}
-			Claim claim=Claims.GetClaim(result.ClaimNum);
-			if(claim==null) {
-				MsgBox.Show(this,"The claim has been deleted.");
+			using FormClaimEdit formClaimEdit=ClaimEditL.TryMake(this,result.ClaimNum);
+			if(formClaimEdit==null) {
 				return;
 			}
-			using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,Patients.GetPat(claim.PatNum),Patients.GetFamily(claim.PatNum));
 			formClaimEdit.ShowDialog();
 			Revalidate(new List<XConnectValidationResult> { result });
 		}

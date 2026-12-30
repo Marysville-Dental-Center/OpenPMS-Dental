@@ -410,13 +410,11 @@ namespace OpenPmsDental{
 				return;
 			}
 			ClaimPaySplit claimPaySplit=(ClaimPaySplit)gridAttached.ListGridRows[e.Row].Tag;
-			Claim claim=Claims.GetClaim(claimPaySplit.ClaimNum);
-			if(claim==null) {
-				MsgBox.Show(this,"The claim has been deleted.");
+			using FormClaimEdit formClaimEdit=ClaimEditL.TryMake(this,claimPaySplit.ClaimNum);
+			if(formClaimEdit==null) {
 				FillGrids();
 				return;
 			}
-			using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,Patients.GetPat(claim.PatNum),Patients.GetFamily(claim.PatNum));
 			formClaimEdit.IsFromBatchWindow=true;
 			formClaimEdit.ShowDialog();
 			FillGrids();	
@@ -494,13 +492,11 @@ namespace OpenPmsDental{
 				return;
 			}
 			ClaimPaySplit claimPaySplit=(ClaimPaySplit)gridOut.ListGridRows[e.Row].Tag;
-			Claim claim=Claims.GetClaim(claimPaySplit.ClaimNum);
-			if(claim==null) {
-				MsgBox.Show(this,"The claim has been deleted.");
+			using FormClaimEdit formClaimEdit=ClaimEditL.TryMake(this,claimPaySplit.ClaimNum);
+			if(formClaimEdit==null) {
 				FillGrids();
 				return;
 			}
-			using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,Patients.GetPat(claim.PatNum),Patients.GetFamily(claim.PatNum));
 			formClaimEdit.IsFromBatchWindow=true;
 			formClaimEdit.ShowDialog();
 			if(formClaimEdit.DialogResult!=DialogResult.OK || _isReadOnly){
@@ -508,7 +504,7 @@ namespace OpenPmsDental{
 			}
 			using ApiSaveScope apiSaveScope=Reads_BeginSaves();
 			Reads_BeginAttach();
-			if(ClaimProcs.AttachToPayment(claim.ClaimNum,_claimPayment.ClaimPaymentNum,_claimPayment.CheckDate,gridAttached.ListGridRows.Count+1)==0) {
+			if(ClaimProcs.AttachToPayment(claimPaySplit.ClaimNum,_claimPayment.ClaimPaymentNum,_claimPayment.CheckDate,gridAttached.ListGridRows.Count+1)==0) {
 				MsgBox.Show(this,"There are no valid received payments for this claim.");
 			}
 			else {

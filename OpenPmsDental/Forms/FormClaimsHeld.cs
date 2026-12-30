@@ -871,12 +871,10 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.ClaimView)) {
 				return;
 			}
-			Claim? claim=claimNum==0 ? null : Claims.GetClaim(claimNum);
-			if(claim==null) {
-				MsgBox.Show(this,"The claim has been deleted.");
-				return;
-			}
-			using(FormClaimEdit formClaimEdit=new FormClaimEdit(claim,Patients.GetPat(claim.PatNum),Patients.GetFamily(claim.PatNum))) {
+			using(FormClaimEdit? formClaimEdit=ClaimEditL.TryMake(this,claimNum)) {
+				if(formClaimEdit==null) {
+					return;
+				}
 				formClaimEdit.ShowDialog();
 			}
 			if(IsSeatShown()) {

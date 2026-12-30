@@ -580,13 +580,8 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.ClaimView)) {
 				return;
 			}
-			OpenPmsDentalBusiness.Claim? claim=Claims.GetClaim(claimNum);//the specification's Claim is OpenPmsDentalBusiness.Api.Claim
-			if(claim==null) {
-				MsgBox.Show(this,"The claim has been deleted.");
-				return;
-			}
-			using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,Patients.GetPat(claim.PatNum),Patients.GetFamily(claim.PatNum));
-			formClaimEdit.ShowDialog();
+			using FormClaimEdit? formClaimEdit=ClaimEditL.TryMake(this,claimNum);
+			formClaimEdit?.ShowDialog();
 		}
 
 		///<summary>CH-AUTO-2: the ERA an alert names (OpenEra), in the ERA's window, as the ERA list opens it.</summary>
