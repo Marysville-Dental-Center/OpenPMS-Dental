@@ -2920,7 +2920,9 @@ namespace OpenPmsDental{
 			using Bitmap bitmapBig=GetPerioAttachmentBitmap(_patient);
 			Random rnd=new Random();
 			string newName=DateTime.Now.ToString("yyyyMMdd")+"_"+DateTime.Now.TimeOfDay.Ticks.ToString()+rnd.Next(1000).ToString()+".jpg";
-			string attachPath=EmailAttaches.GetAttachPath(); 
+			if(!EmailAttachL.TryGetAttachPath(out string attachPath)) {
+				return;
+			}
 			string newPath=ODFileUtils.CombinePaths(attachPath,newName);
 			if(CloudStorage.IsCloudStorage) {
 				UI.ProgressWin progressWin=new UI.ProgressWin();

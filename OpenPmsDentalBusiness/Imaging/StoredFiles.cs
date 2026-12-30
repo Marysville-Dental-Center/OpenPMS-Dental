@@ -113,7 +113,7 @@ namespace OpenPmsDentalBusiness {
 				WriteLog(record,actionLog);
 				return null;
 			}
-			return FileAtoZ.CombinePaths(EmailAttaches.GetAttachPath(),actualFileName);
+			return FileAtoZ.CombinePaths(EmailAttaches.GetAttachPathToRead(),actualFileName);
 		}
 
 		///<summary>True for a name the program gives an attachment: a plain name, or one in the In or Out folder it makes (EmailAttaches.CreateAttach).</summary>

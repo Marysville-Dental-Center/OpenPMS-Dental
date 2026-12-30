@@ -694,7 +694,9 @@ namespace OpenPmsDental{
 
 		/// <summary>Also displays the dialog for the email.  Must have already created and attached the pdf.  Returns false if it could not create the email.</summary>
 		private bool CreateEmailMessage(){
-			string attachPath=EmailAttaches.GetAttachPath();
+			if(!EmailAttachL.TryGetAttachPath(out string attachPath)) {
+				return false;
+			}
 			Random rnd=new Random();
 			string fileName=DateTime.Now.ToString("yyyyMMdd")+"_"+DateTime.Now.TimeOfDay.Ticks.ToString()+rnd.Next(1000).ToString()+".pdf";
 			string filePathAndName=ODFileUtils.CombinePaths(attachPath,fileName);

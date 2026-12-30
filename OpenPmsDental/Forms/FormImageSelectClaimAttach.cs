@@ -617,7 +617,9 @@ namespace OpenPmsDental{
 			Random random=new Random();
 			string newName=DateTime.Now.ToString("yyyyMMdd")+"_"+DateTime.Now.TimeOfDay.Ticks.ToString()+random.Next(1000).ToString()
 				+extensionAttach;
-			string attachPath=EmailAttaches.GetAttachPath();
+			if(!EmailAttachL.TryGetAttachPath(out string attachPath)) {
+				return false;
+			}
 			if(CloudStorage.IsCloudStorage) {
 				UI.ProgressWin progressWinUpload=new UI.ProgressWin();
 				progressWinUpload.StartingMessage="Uploading Image for Claim Attach...";
@@ -681,7 +683,9 @@ namespace OpenPmsDental{
 			string newName=DateTime.Now.ToString("yyyyMMdd",System.Globalization.CultureInfo.InvariantCulture)+"_"
 				+DateTime.Now.TimeOfDay.Ticks.ToString(System.Globalization.CultureInfo.InvariantCulture)
 				+random.Next(1000).ToString(System.Globalization.CultureInfo.InvariantCulture)+primaryEobFile.Extension;
-			string attachPath=EmailAttaches.GetAttachPath();
+			if(!EmailAttachL.TryGetAttachPath(out string attachPath)) {
+				return;
+			}
 			if(CloudStorage.IsCloudStorage) {
 				UI.ProgressWin progressWinUpload=new UI.ProgressWin();
 				progressWinUpload.StartingMessage="Uploading Image for Claim Attach...";
@@ -749,7 +753,9 @@ namespace OpenPmsDental{
 			Random random=new Random();
 			string newName=DateTime.Now.ToString("yyyyMMdd")+"_"+DateTime.Now.TimeOfDay.Ticks.ToString()+random.Next(1000).ToString()
 				+ClaimAttachDicom.JpegExtension;
-			string attachPath=EmailAttaches.GetAttachPath();
+			if(!EmailAttachL.TryGetAttachPath(out string attachPath)) {
+				return;
+			}
 			if(CloudStorage.IsCloudStorage) {
 				UI.ProgressWin progressWin=new UI.ProgressWin();
 				progressWin.StartingMessage="Uploading Image for Claim Attach...";

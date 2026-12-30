@@ -89,6 +89,31 @@ namespace ImagingTests {
 			Assert.AreEqual(1,EmailMessages.GetListAttachmentsAndDownload(emailAttach).Count);
 		}
 
+		///<summary>The share is gone: the path was "EmailAttachments" alone, a folder made where the program runs, and a patient's file stayed on that computer.</summary>
+		[TestMethod]
+		public void Attachments_WithoutTheImageFolder_AreRefused_AndNoFolderIsMadeWhereTheProgramRuns() {
+			string docPathWas=PrefC.GetString(PrefName.DocPath);
+			string folderHere=Path.Combine(Directory.GetCurrentDirectory(),"EmailAttachments");
+			Assert.IsFalse(Directory.Exists(folderHere),"Left by something else.");
+			try {
+				Prefs.UpdateString(PrefName.DocPath,Path.Combine(_atoZ,"gone"));
+				ImagingDb.SetStorage(DataStorageType.LocalAtoZ,"");
+				Assert.IsNull(ImageStore.GetPreferredAtoZpath());
+				StringAssert.Contains(Assert.ThrowsExactly<ODException>(() => EmailAttaches.GetAttachPath()).Message,"image folder");
+				Assert.ThrowsExactly<ODException>(() => EmailAttaches.CreateAttach("Letter.png",Png()));
+				string? path=StoredFiles.TryGetAttachPath(new EmailAttach { ActualFileName="20260302_1234.png" });
+				Assert.IsTrue(Path.IsPathFullyQualified(path!) && !File.Exists(path),"Opening one says that it is not there.");
+				Assert.IsFalse(Directory.Exists(folderHere));
+			}
+			finally {
+				Prefs.UpdateString(PrefName.DocPath,docPathWas);
+				ImagingDb.SetStorage(DataStorageType.LocalAtoZ,_atoZ);
+				if(Directory.Exists(folderHere)) {
+					Directory.Delete(folderHere,true);
+				}
+			}
+		}
+
 		///<summary>TEXT-LENGTHS: the record had the first 255 characters of the name, or another sign for an emoji, and led to no file; a longer name could not be written.</summary>
 		[TestMethod]
 		public void Attachments_LongNamesAndCharactersTheColumnCannotHold_AreFoundAgain() {

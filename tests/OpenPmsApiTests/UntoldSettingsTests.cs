@@ -217,6 +217,8 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(GlobalPaymentsV2.ShowButton(0,null));
 			Assert.AreEqual("account",GlobalPaymentsV2.GetConfig(0).AccountName);
 			AssertLoud(GlobalPaymentsV2.PropAppKey,() => GlobalPaymentsV2.GetConfig(0).AppKey);
+			Assert.IsTrue(GlobalPaymentsV2.GetConfig(0).IsKeyNotTold,"Test in the setup window says so, or the server tests.");
+			Assert.IsFalse(new GlobalPaymentsV2Config { AppId="app",AppKey="typed" }.IsKeyNotTold);
 			AddLink(ProgramName.PayConnect,new[] { ("Program Version","2") },PayConnect.ProgramProperties.ApiKey,PayConnect.ProgramProperties.ApiSecret);
 			Assert.IsTrue(PayConnect2.HasCredentials(0));
 			AssertLoud(PayConnect.ProgramProperties.ApiSecret,() => PayConnect2.GetCredentials(0));

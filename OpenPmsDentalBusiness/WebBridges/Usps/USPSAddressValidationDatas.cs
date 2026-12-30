@@ -23,6 +23,9 @@ namespace OpenPmsDentalBusiness {
 			if(!Programs.IsEnabled(ProgramName.USPSAddresses) || !uspsConfig.IsComplete) {
 				throw new UspsApiException(UspsErrorKind.NotConfigured,0,"","USPS address validation is not set up.");
 			}
+			if(Api.ProgramLinks.PostalAddressCalls.IsOn()) {//READS-SETUP: the OpenPMS API has the secret, and asks
+				return Api.ProgramLinks.PostalAddressCalls.Check(address);
+			}
 			string errorMessage;
 			UspsAddressQuery uspsAddressQuery=UspsAddressQuery.FromAddress(address,out errorMessage);
 			if(uspsAddressQuery==null) {

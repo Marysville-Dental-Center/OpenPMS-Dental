@@ -10,6 +10,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Ledger;
+using OpenPmsDentalBusiness.Api.ProgramLinks;
 using OpenPmsDentalBusiness.Api.SetupLists;
 using OpenPmsDentalBusiness.VendorDirect.ProgramLinks;
 using B=OpenPmsDentalBusiness;
@@ -332,6 +333,58 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(new[] { "GET /creditcards?PatNum=7&WithPayPlans=true" },_kit.TakeRequests());
 			_kit.Api.Serve(ApiOperations.ListCreditCards,call => throw new FakeSetupListsApi.Refusal(403,"permission_required","Needs a permission"));
 			Assert.Throws<ApiException>(() => XChargeTokenCheck.GetNumsOfPatient(7),"The window says so and keeps its list: no card is taken for deleted.");
+		}
+
+		///<summary>The Consumer Secret is told to no computer, so the server asks the postal service. The answer is as USPS gave it to this computer before.</summary>
+		[TestMethod]
+		public void TheAddressCheck_IsTheServers_AndItsAnswerIsReadAsBefore() {
+			AddLink(B.ProgramName.USPSAddresses,B.UspsAddresses.PropConsumerSecret,(B.UspsAddresses.PropConsumerKey,"key-1"));
+			B.Address address=new B.Address { Address1="100 Sample St",Address2="Unit 2",City="Sampleville",State="CA",Zip="90001" };
+			foreach((string confirmation,string code) in new[] { ("Confirmed","Y"),("UnitMissing","D"),("UnitNotConfirmed","S"),("NotConfirmed","N"),("Unknown","None") }) {
+				_kit.Api.Serve(ApiOperations.CheckPostalAddress,call => {
+					Assert.AreEqual("100 Sample St|Unit 2|Sampleville|CA|90001",string.Join("|",new[] { "Address","Address2","City","State","Zip" }.Select(x => (string?)call.Body[x])));
+					return new JsonObject { ["Result"]="Found",["Confirmation"]=confirmation,["Message"]=null,
+						["Address"]=new JsonObject { ["Address"]="100 SAMPLE ST",["Address2"]="",["City"]="SAMPLEVILLE",["State"]="CA",["Zip"]="90001-1234" } };
+				});
+				B.USPSAddressValidationResponse response=B.USPSAddressValidationDatas.GetUSPSAddressValidationResponse(address);
+				Assert.AreEqual(("100 SAMPLE ST",null,"SAMPLEVILLE","CA","90001","1234",code),(response.address.streetAddress,response.address.secondaryAddress,response.address.city,response.address.state,
+					response.address.ZIPCode,response.address.ZIPPlus4,response.additionalInfo.DPVConfirmation));
+			}
+			_kit.Api.Serve(ApiOperations.CheckPostalAddress,call => new JsonObject { ["Result"]="NotFound",["Address"]=null,["Confirmation"]=null,["Message"]="No such street." });
+			B.USPSAddressValidationResponse responseNotFound=B.USPSAddressValidationDatas.GetUSPSAddressValidationResponse(address);
+			Assert.IsNull(responseNotFound.address);
+			Assert.AreEqual("No such street.",responseNotFound.ErrorMessage);
+			_kit.TakeRequests();
+			Assert.IsNull(B.USPSAddressValidationDatas.GetUSPSAddressValidationResponse(new B.Address { City="Sampleville" }).address,"Too little to check.");
+			Assert.AreEqual(0,_kit.TakeRequests().Count);
+			try {
+				foreach((int status,string code,B.UspsErrorKind uspsErrorKind) in new[] { (409,"not_configured",B.UspsErrorKind.NotConfigured),(502,"address_check_refused",B.UspsErrorKind.Credentials),
+					(502,"address_check_unreachable",B.UspsErrorKind.Offline),(503,"address_check_busy",B.UspsErrorKind.Quota) })
+				{
+					_kit.Api.Serve(ApiOperations.CheckPostalAddress,call => throw new FakeSetupListsApi.Refusal(status,code,"In the server's words."));
+					Assert.AreEqual(uspsErrorKind,Assert.ThrowsExactly<B.UspsApiException>(() => B.USPSAddressValidationDatas.GetUSPSAddressValidationResponse(address)).Kind,code);
+				}
+				Assert.IsFalse(B.UspsAddresses.IsReadyToVerify(),"Over the limit: nobody is asked for some minutes, as before.");
+			}
+			finally {
+				B.UspsAddresses.ClearQuotaCooldown();
+			}
+		}
+
+		///<summary>With nothing typed the server tests the secret that it has.</summary>
+		[TestMethod]
+		public void TheTestOfTheAddressCheck_SendsOnlyWhatIsTyped() {
+			List<string> listBodies=new List<string>();
+			bool isAccepted=true;
+			_kit.Api.Serve(ApiOperations.TestPostalAddressCheck,call => {
+				listBodies.Add(call.Body.ToJsonString());
+				return new JsonObject { ["IsAccepted"]=isAccepted,["Reason"]=isAccepted ? null : "The key was refused." };
+			});
+			PostalAddressCalls.Test("key-1","",B.UspsEnvironment.Testing);
+			PostalAddressCalls.Test("key-1",SECRET,B.UspsEnvironment.Production);
+			CollectionAssert.AreEqual(new[] { "{\"ConsumerKey\":\"key-1\",\"Environment\":\"Testing\"}","{\"ConsumerKey\":\"key-1\",\"ConsumerSecret\":\""+SECRET+"\",\"Environment\":\"Production\"}" },listBodies);
+			isAccepted=false;
+			Assert.AreEqual("The key was refused.",Assert.ThrowsExactly<B.UspsApiException>(() => PostalAddressCalls.Test("key-1","",B.UspsEnvironment.Testing)).Message);
 		}
 
 		///<summary>Test Latency measures the way that the program asks: with the lists from the OpenPMS API, a round trip to it, and no database.</summary>

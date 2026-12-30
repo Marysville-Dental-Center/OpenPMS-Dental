@@ -580,7 +580,9 @@ namespace OpenPmsDental {
 				MessageBox.Show(this,Lan.g(this,"The following errors need to be resolved before creating an email")+":\r\n"+string.Join("\r\n",listErrors));
 				return;
 			}
-			string attachPath=EmailAttaches.GetAttachPath();
+			if(!EmailAttachL.TryGetAttachPath(out string attachPath)) {
+				return;
+			}
 			Random random=new Random();
 			string tempFile=ODFileUtils.CombinePaths(PrefC.GetTempFolderPath(),
 				DateTime.Now.ToString("yyyyMMdd")+"_"+DateTime.Now.TimeOfDay.Ticks.ToString()+random.Next(1000).ToString()+".pdf");

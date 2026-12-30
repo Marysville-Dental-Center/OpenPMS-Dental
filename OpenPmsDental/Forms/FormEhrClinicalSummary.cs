@@ -111,7 +111,9 @@ namespace OpenPmsDental {
 				//TODO: It would be more patient friendly if we instead generated a PDF file containing the Clinical Summary printout, or if we simply displayed the Clinical Summary in the portal.
 				//The CMS definition does not prohibit sending human readable files, and sending a PDF to the portal mimics printing the Clinical Summary and handing to patient.
 				Random rnd=new Random();
-				string attachPath=EmailAttaches.GetAttachPath();
+				if(!EmailAttachL.TryGetAttachPath(out string attachPath)) {
+					return;
+				}
 				List<EmailAttach> listAttachments=new List<EmailAttach>();
 				EmailAttach attachCcd=new EmailAttach();//Save Clinical Summary to file in the email attachments folder.
 				attachCcd.DisplayedFileName="ccd.xml";

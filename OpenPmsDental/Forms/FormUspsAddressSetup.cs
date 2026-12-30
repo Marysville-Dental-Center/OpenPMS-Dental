@@ -7,6 +7,7 @@ using CodeBase;
 using OpenPmsDental.VendorDirect;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.VendorDirect;
+using OpenPmsDentalBusiness.Api.ProgramLinks;
 using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
@@ -74,6 +75,8 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>The settings as currently entered: the typed secret, else the saved one.</summary>
+		private bool IsSecretNotTold => textConsumerSecret.Text.Trim()=="" && _secretReadResult.Status==SecretReadStatus.NotTold;
+
 		private UspsConfig GetConfigFromForm() {
 			UspsConfig uspsConfig=new UspsConfig();
 			uspsConfig.ConsumerKey=textConsumerKey.Text.Trim();
@@ -86,8 +89,12 @@ namespace OpenPmsDental {
 		}
 
 		private void butTest_Click(object sender,EventArgs e) {
-			UspsConfig uspsConfig=GetConfigFromForm();
-			if(!uspsConfig.IsComplete) {
+			bool isByServer=PostalAddressCalls.IsOn();//READS-SETUP
+			string consumerKey=textConsumerKey.Text.Trim();
+			string secretTyped=textConsumerSecret.Text.Trim();
+			UspsEnvironment uspsEnvironment=GetSelectedEnvironment();
+			UspsConfig uspsConfig=isByServer && IsSecretNotTold ? null : GetConfigFromForm();
+			if(uspsConfig==null ? consumerKey=="" : !uspsConfig.IsComplete) {
 				MsgBox.Show(this,"Enter the Consumer Key and Consumer Secret first.");
 				return;
 			}
@@ -103,6 +110,11 @@ namespace OpenPmsDental {
 			progressWin.ShowCancelButton=false;
 			progressWin.ActionMain=() => {
 				try {
+					if(isByServer) {
+						PostalAddressCalls.Test(consumerKey,secretTyped,uspsEnvironment);
+						result=Lan.g(this,"Connected.");
+						return;
+					}
 					result=USPSAddressValidationDatas.TestConnection(uspsConfig);
 				}
 				catch(UspsApiException ex) {

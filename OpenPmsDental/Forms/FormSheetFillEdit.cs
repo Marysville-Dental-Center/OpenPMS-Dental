@@ -1507,7 +1507,9 @@ namespace OpenPmsDental {
 		private string EmailSheet(string addr_to,string subject) {
 			EmailMessage emailMessage;
 			Random rnd=new Random();
-			string attachPath=EmailAttaches.GetAttachPath();
+			if(!EmailAttachL.TryGetAttachPath(out string attachPath)) {
+				return "";
+			}
 			string fileName;
 			string filePathAndName;
 			EmailAddress emailAddress;

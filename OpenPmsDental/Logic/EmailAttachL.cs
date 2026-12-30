@@ -12,6 +12,18 @@ using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDental {
 	public class EmailAttachL {
+		///<summary>The folder of the attachments, to write a file into it. False, having said why, when this computer doesn't reach it: then no file may be written anywhere else.</summary>
+		public static bool TryGetAttachPath(out string attachPath) {
+			attachPath=null;
+			try {
+				attachPath=EmailAttaches.GetAttachPath();
+				return true;
+			}
+			catch(Exception ex) when(ex is ODException || ex is IOException || ex is UnauthorizedAccessException) {
+				MessageBox.Show(ex.Message);
+				return false;
+			}
+		}
 
 		///<summary>Allow the user to pick the files to be attached. The 'pat' argument can be null. If the user cancels at any step, the return value
 		///will be an empty list.</summary>

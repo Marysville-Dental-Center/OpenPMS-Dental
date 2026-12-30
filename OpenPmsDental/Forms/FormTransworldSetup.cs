@@ -110,7 +110,7 @@ namespace OpenPmsDental {
 				numericSendFrequency.Value=1;
 			}
 			for(int i=0;i<_listProgramProperties.Count;i++){
-				if(_listProgramProperties[i].IsHighSecurity){
+				if(_listProgramProperties[i].IsHighSecurity && _listProgramProperties[i].IsValueTold()) {//READS-SETUP: one that was not told is not edited here
 					_listProgramProperties[i].TagOD=_listProgramProperties[i].PropertyValue;
 				}
 			}
@@ -253,7 +253,8 @@ namespace OpenPmsDental {
 			List<ProgramProperty> listProgramProperties;
 			if(!_dictionaryClinicListProgProps.TryGetValue(_selectedClinicNum,out listProgramProperties)) {
 				//if there isn't a list of props for the clinic, create a new list for comparison and possibly for inserting for the clinic
-				listProgramProperties=listProgramPropertiesHq.Select(x => new ProgramProperty() {
+				//One that the OpenPMS API did not tell can't be copied: a clinic's own SFTP password goes to the API by itself (KeepTypedPassword).
+				listProgramProperties=listProgramPropertiesHq.Where(x => x.IsValueTold()).Select(x => new ProgramProperty() {
 					ProgramNum=x.ProgramNum,
 					ClinicNum=_selectedClinicNum,
 					PropertyDesc=x.PropertyDesc,
@@ -480,7 +481,7 @@ namespace OpenPmsDental {
 			}
 			//The code below is for audit trail purposes. Will create a security log whenever a high security property value is changed for a clinic.
 			for(int i=0;i<_listProgramProperties.Count;i++){//Iterates through the original properties for each clinic as found when we load this form
-				if(_listProgramProperties[i].IsHighSecurity) { 
+				if(_listProgramProperties[i].IsHighSecurity && _listProgramProperties[i].TagOD!=null) { 
 					List<ProgramProperty> listProgramPropertiesClinic;
 					if(isLoggedByApi && _dictionaryClinicListProgProps.ContainsKey(_listProgramProperties[i].ClinicNum)) {
 						continue;//The OpenPMS API logged what was changed; not that a clinic lost its own settings.
@@ -492,7 +493,7 @@ namespace OpenPmsDental {
 					}
 					//Checks if the original property values is different from the current property value, if so, create logtext and make log entry.
 					//We've already verified this property is high security AND we have determined that we're comparing properties within the same clinic/comparing the clinic with HQ
-					if(listProgramPropertiesClinic.Any(x=>x.PropertyDesc==_listProgramProperties[i].PropertyDesc && x.PropertyValue!=_listProgramProperties[i].TagOD.ToString())) {
+					if(listProgramPropertiesClinic.Any(x=>x.PropertyDesc==_listProgramProperties[i].PropertyDesc && x.IsValueTold() && x.PropertyValue!=_listProgramProperties[i].TagOD.ToString())) {
 						MakeLogEntry(_listProgramProperties[i]);
 					}
 				}
@@ -511,7 +512,7 @@ namespace OpenPmsDental {
 				}
 				// If the high security property value is different than the HQ property value, then we create the logtext and make log entry.
 				if(listProgramPropertiesNew[i].IsHighSecurity && 
-					listProgramPropertiesHQ.Any(x=> x.PropertyDesc==listProgramPropertiesNew[i].PropertyDesc && x.PropertyValue!=listProgramPropertiesNew[i].PropertyValue))
+					listProgramPropertiesHQ.Any(x=> x.PropertyDesc==listProgramPropertiesNew[i].PropertyDesc && x.IsValueTold() && x.PropertyValue!=listProgramPropertiesNew[i].PropertyValue))
 				{
 					MakeLogEntry(listProgramPropertiesNew[i]);
 				}

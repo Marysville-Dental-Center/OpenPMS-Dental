@@ -128,7 +128,9 @@ namespace OpenPmsDental {
 				return Reads_AddAttachment(arrayBytes,extension,displayedFileName);
 			}
 			string fileName=DateTime.Now.ToString("yyyyMMdd",CultureInfo.InvariantCulture)+"_"+Guid.NewGuid().ToString("N")+extension;
-			string attachPath=EmailAttaches.GetAttachPath();
+			if(!EmailAttachL.TryGetAttachPath(out string attachPath)) {
+				return false;
+			}
 			if(CloudStorage.IsCloudStorage) {
 				UI.ProgressWin progressWin=new UI.ProgressWin { StartingMessage="Uploading..." };//as Attach Files
 				progressWin.ActionMain=() => CloudStorage.Upload(attachPath,fileName,arrayBytes);

@@ -891,7 +891,10 @@ namespace OpenPmsDental{
 			string sheetDescForName=Regex.Replace(sheet.Description, @"[^\w'@-_()&]", "");
 			string sheetName=sheetDescForName+"_"+DateTime.Now.ToString("yyyyMMdd_hhmmssfff")+".pdf";
 			string tempFile=ODFileUtils.CombinePaths(PrefC.GetTempFolderPath(),sheetName);
-			string filePathAndName=FileAtoZ.CombinePaths(EmailAttaches.GetAttachPath(),sheetName);
+			if(!EmailAttachL.TryGetAttachPath(out string attachPath)) {
+				return;
+			}
+			string filePathAndName=FileAtoZ.CombinePaths(attachPath,sheetName);
 			SheetPrinting.CreatePdf(sheet,tempFile,null);
 			FileAtoZ.Copy(tempFile,filePathAndName,FileAtoZSourceDestination.LocalToAtoZ);
 			EmailMessage emailMessage=new EmailMessage();

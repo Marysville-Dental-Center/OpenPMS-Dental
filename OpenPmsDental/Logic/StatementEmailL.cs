@@ -29,7 +29,7 @@ namespace OpenPmsDental {
 				return null;
 			}
 			string fileName=DateTime.Now.ToString("yyyyMMdd",CultureInfo.InvariantCulture)+"_"+Guid.NewGuid().ToString("N")+".pdf";
-			if(!StoreAttachment(EmailAttaches.GetAttachPath(),fileName,pdf)) {
+			if(!EmailAttachL.TryGetAttachPath(out string attachPath) || !StoreAttachment(attachPath,fileName,pdf)) {
 				return null;
 			}
 			emailMessage.Attachments.Add(new EmailAttach { DisplayedFileName=Statements.GetEmailPdfDisplayName(patient),ActualFileName=fileName });

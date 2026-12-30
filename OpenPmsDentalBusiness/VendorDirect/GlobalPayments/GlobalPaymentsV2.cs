@@ -44,7 +44,10 @@ namespace OpenPmsDentalBusiness.VendorDirect.GlobalPayments {
 			}
 		}
 
-		internal void SetAppKey(SecretReadResult secretReadResult) {
+		///<summary>A key is saved, and the OpenPMS API did not tell it to this computer: only the API can make a call with it.</summary>
+		public bool IsKeyNotTold => _appKey.Status==SecretReadStatus.NotTold;
+
+		public void SetAppKey(SecretReadResult secretReadResult) {
 			_appKey=secretReadResult;
 		}
 	}

@@ -231,11 +231,18 @@ namespace OpenPmsDental {
 			GlobalPaymentsV2Config config=new GlobalPaymentsV2Config();
 			config.ClinicNum=_clinicNumCur;
 			config.AppId=clinicSettings.AppId;
-			config.AppKey=(clinicSettings.AppKeyEntered!="") ? clinicSettings.AppKeyEntered : clinicSettings.AppKeySaved.PlainText;
+			if(clinicSettings.AppKeyEntered!="") {
+				config.AppKey=clinicSettings.AppKeyEntered;
+			}
+			else {
+				config.SetAppKey(clinicSettings.AppKeySaved);//also one that was not told to this computer
+			}
 			config.AccountName=clinicSettings.AccountName;
 			config.UseSandbox=checkUseSandbox.Checked;
 			return config;
 		}
+
+		private const string _textKeyNotTold="The saved App Key is not shown to this computer. Type it again to test with it.";
 
 		private void butTest_Click(object sender,EventArgs e) {
 			GlobalPaymentsV2Config config=GetConfigFromForm();
@@ -245,6 +252,10 @@ namespace OpenPmsDental {
 			}
 			if(CardTerminals.IsTestOffered()) {
 				TestByServer(config);
+				return;
+			}
+			if(config.IsKeyNotTold) {
+				MsgBox.Show(this,_textKeyNotTold);
 				return;
 			}
 			GpV2Client gpV2Client=GlobalPaymentsV2.GetClient();
@@ -340,6 +351,10 @@ namespace OpenPmsDental {
 			string status="";
 			Exception exception=null;
 			bool isByServer=CardTerminals.IsOffered();
+			if(!isByServer && config.IsKeyNotTold) {
+				MsgBox.Show(this,_textKeyNotTold);
+				return;
+			}
 			ClinicSettings clinicSettings=GetClinicSettings(_clinicNumCur);
 			if(_clinicNumCur!=0 && clinicSettings.AppId=="") {//as GetConfigFromForm: the practice's
 				clinicSettings=GetClinicSettings(0);

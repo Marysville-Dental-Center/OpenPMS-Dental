@@ -323,6 +323,9 @@ A list in memory from the API is without passwords, keys and some numbers ([READ
 | Electronic prescriptions (NewCrop); a lab case for Glidewell | stopped at the provider's DEA number and license | the clinic's or the default number of `listProviderClinics` |
 | Test Latency | a very small query, and the settings from the database | `getHealth`, and the settings from the service; the three explanations in the window say so. Asked away from the window's thread |
 | X-Charge Token Tool, after a patient's cards were open | the patient's cards from the database | `listCreditCards`; not answered, the list stays and the reason is shown |
+| Transworld Systems | stopped when it opened, at the SFTP password | the password is not edited there: a typed one goes to the service by itself, a stored one stays |
+| Global Payments V2, Test and Test Terminal | stopped at the App Key | the server tests; one that can't: the window asks for the key to be typed again |
+| USPS address validation, Test; the check of a patient's address | stopped at the Consumer Secret | `testPostalAddressCheck` and `checkPostalAddress`: this computer asks the postal service nothing (`PostalAddressCalls`) |
 
 Closed with the direct database, and not reached by any button: the backup and restore of Backup, the optimize of Archive, the switching-on of indexes at the start, the lists of databases in Report Setup and Server Connections.
 

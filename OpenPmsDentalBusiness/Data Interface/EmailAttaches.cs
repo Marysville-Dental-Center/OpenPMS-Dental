@@ -144,12 +144,17 @@ namespace OpenPmsDentalBusiness{
 			return emailAttach;
 		}
 
-		///<summary>Returns patient's AtoZ path if local AtoZ is used.  Returns Cloud AtoZ path if Dropbox is used. Returns temp path if in database.</summary>
+		///<summary>Returns patient's AtoZ path if local AtoZ is used.  Returns Cloud AtoZ path if Dropbox is used. Returns temp path if in database. Throws ODException when this computer doesn't reach the image
+		///folder: without it the path would be one in the folder where the program runs, and a patient's file would stay on this computer.</summary>
 		public static string GetAttachPath() {
 			Meth.NoCheckMiddleTierRole();
 			string attachPath;
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-				attachPath=ODFileUtils.CombinePaths(ImageStore.GetPreferredAtoZpath(),"EmailAttachments");
+				string pathImages=ImageStore.GetPreferredAtoZpath();
+				if(!IsImageFolder(pathImages)) {
+					throw new ODException(Lans.g("EmailAttaches","This computer doesn't reach the image folder, so a file can't be attached or opened. Nothing was saved."));
+				}
+				attachPath=ODFileUtils.CombinePaths(pathImages,"EmailAttachments");
 				if(!Directory.Exists(attachPath)) {
 					Directory.CreateDirectory(attachPath);
 				}
@@ -164,6 +169,19 @@ namespace OpenPmsDentalBusiness{
 			//but probably not later.
 			attachPath=ODFileUtils.CombinePaths(Path.GetTempPath(),ProgramNames.TempFolderName);//Have to use Path.GetTempPath() here instead of PrefL.GetTempPathFolder() because we can't access PrefL.
 			return attachPath;
+		}
+
+		///<summary>False for none, and for one that would be looked for in the folder where the program runs.</summary>
+		private static bool IsImageFolder(string pathImages) {
+			return !string.IsNullOrWhiteSpace(pathImages) && Path.IsPathFullyQualified(pathImages);
+		}
+
+		///<summary>To open a file: GetAttachPath, or a folder that is not there when this computer doesn't reach the image folder, so that whoever opens the file says that it was not found.</summary>
+		internal static string GetAttachPathToRead() {
+			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ && !IsImageFolder(ImageStore.GetPreferredAtoZpath())) {
+				return ODFileUtils.CombinePaths(Path.GetTempPath(),"EmailAttachments"+Guid.NewGuid().ToString("N"));
+			}
+			return GetAttachPath();
 		}
 
 		///<summary>Returns all EmailAttaches assocaited to a specific EmailTemplateNum.</summary>

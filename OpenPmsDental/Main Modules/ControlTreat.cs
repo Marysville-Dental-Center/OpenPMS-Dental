@@ -1497,7 +1497,9 @@ namespace OpenPmsDental{
 			if(!IsReadThroughApi || !DoPrintUsingSheets()) {//a sheet draws its own
 				PrepImageForPrinting();
 			}
-			string attachPath=EmailAttaches.GetAttachPath();
+			if(!EmailAttachL.TryGetAttachPath(out string attachPath)) {
+				return;
+			}
 			Random random=new Random();
 			string fileName=DateTime.Now.ToString("yyyyMMdd")+"_"+DateTime.Now.TimeOfDay.Ticks.ToString()+random.Next(1000).ToString()+".pdf";
 			string filePathAndName=FileAtoZ.CombinePaths(attachPath,fileName);
