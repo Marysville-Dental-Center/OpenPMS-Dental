@@ -162,7 +162,7 @@ namespace OpenPmsDental {
 		///<summary>Returns a filtered list of userods that should be displayed. Includes CEMT users when IsCEMT is true.</summary>
 		private List<Userod> GetFilteredUsersHelper() {
 			List<Userod> listUserOds = Userods.GetDeepCopy();
-			if(_dictProvNumProvs == null) { //fill the dictionary if needed
+			if(_dictProvNumProvs == null || listUserOds.Exists(x => x.ProvNum!=0 && !_dictProvNumProvs.ContainsKey(x.ProvNum) && Providers.GetProv(x.ProvNum)!=null)) { //fill the dictionary if needed; again for a provider who was added since
 				_dictProvNumProvs=Providers.GetMultProviders(Userods.GetDeepCopy().Select(x => x.ProvNum).ToList()).ToDictionary(x => x.ProvNum,x => x);
 			}
 			if(!IsForCEMT){
@@ -216,7 +216,7 @@ namespace OpenPmsDental {
 					case UserFilters.Providers:
 					case UserFilters.Students:
 					case UserFilters.Instructors:
-						listUserOds.RemoveAll(x => !_dictProvNumProvs[x.ProvNum].GetLongDesc().ToLower().Contains(textPowerSearch.Text.ToLower()));
+						listUserOds.RemoveAll(x => !_dictProvNumProvs.TryGetValue(x.ProvNum,out Provider provider) || !provider.GetLongDesc().ToLower().Contains(textPowerSearch.Text.ToLower()));
 						break;
 					case UserFilters.AllUsers:
 					case UserFilters.Other:

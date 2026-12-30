@@ -221,7 +221,7 @@ namespace OpenPmsDental {
 					row.Cells.Add("");
 				}
 				else {
-					row.Cells.Add(Employees.GetEmp(_listSchedules[i].EmployeeNum).FName);
+					row.Cells.Add(Employees.GetFName(_listSchedules[i].EmployeeNum));
 				}
 				//times
 				if(_listSchedules[i].StartTime==TimeSpan.Zero && _listSchedules[i].StopTime==TimeSpan.Zero) {
@@ -300,12 +300,17 @@ namespace OpenPmsDental {
 				return scheduleX.SchedType.CompareTo(scheduleY.SchedType);
 			}
 			if(scheduleX.ProvNum!=scheduleY.ProvNum){
-				int comparison=_listProvidersSort.Find(x=>x.ProvNum == scheduleX.ProvNum).ItemOrder.CompareTo(_listProvidersSort.Find(x=>x.ProvNum == scheduleY.ProvNum).ItemOrder);
+				int itemOrderX=_listProvidersSort.Find(x=>x.ProvNum == scheduleX.ProvNum)?.ItemOrder??int.MaxValue;//added elsewhere since the window opened, or gone: at the end
+				int itemOrderY=_listProvidersSort.Find(x=>x.ProvNum == scheduleY.ProvNum)?.ItemOrder??int.MaxValue;
+				int comparison=itemOrderX.CompareTo(itemOrderY);
 				return comparison!=0 ? comparison : scheduleX.ProvNum.CompareTo(scheduleY.ProvNum);//READS-APPT: two at the same place are not mixed
 			}
 			if(scheduleX.EmployeeNum!=scheduleY.EmployeeNum) {
 				Employee employeeX = _listEmployeesSort.Find(x=>x.EmployeeNum==scheduleX.EmployeeNum);
 				Employee employeeY = _listEmployeesSort.Find(x=>x.EmployeeNum==scheduleY.EmployeeNum);
+				if(employeeX==null || employeeY==null) {//as a provider: at the end
+					return employeeX==null && employeeY==null ? scheduleX.EmployeeNum.CompareTo(scheduleY.EmployeeNum) : (employeeX==null ? 1 : -1);
+				}
 				if(employeeX.FName!=employeeY.FName) {
 					return employeeX.FName.CompareTo(employeeY.FName);
 				}

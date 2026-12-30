@@ -769,10 +769,7 @@ namespace OpenPmsDental {
 			Def defProcCat=Defs.GetDefsForCategory(DefCat.ProcCodeCats).FirstOrDefault(x => x.DefNum==procedureCode.ProcCat);
 			using FormProcCodeEdit formProcCodeEdit=new FormProcCodeEdit(procedureCode);
 			formProcCodeEdit.IsNew=false;
-			formProcCodeEdit.ShowHiddenCategories=defProcCat.IsHidden;
-			if(defProcCat==null) {
-				formProcCodeEdit.ShowHiddenCategories=false;
-			}
+			formProcCodeEdit.ShowHiddenCategories=defProcCat!=null && defProcCat.IsHidden;//null: the code's category is gone
 			formProcCodeEdit.ShowDialog();
 			_doSetInvalidProcCodes=true;
 			//The user could have edited a fee within the Procedure Code Edit window or within one of it's children so we need to refresh our cache.

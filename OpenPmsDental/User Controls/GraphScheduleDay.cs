@@ -394,7 +394,7 @@ namespace OpenPmsDental {
 							textColor=ProviderTextColor;
 						}
 						else if(schedule.EmployeeNum!=0) { //Employee
-							desc=Employees.GetEmp(schedule.EmployeeNum).FName;
+							desc=Employees.GetFName(schedule.EmployeeNum);
 							barColor=EmployeeBarColor;
 							textColor=EmployeeTextColor;
 						}
@@ -600,10 +600,10 @@ namespace OpenPmsDental {
 		///<summary>Name sort order differs according to ScheduleType. This sorts accordingly.<returns></returns>
 		private int CompareNames(Schedule x,Schedule y) {
 			if(x.ProvNum!=y.ProvNum) { //we are dealing with a provider
-				return Providers.GetProv(x.ProvNum).ItemOrder.CompareTo(Providers.GetProv(y.ProvNum).ItemOrder);
+				return (Providers.GetProv(x.ProvNum)?.ItemOrder??int.MaxValue).CompareTo(Providers.GetProv(y.ProvNum)?.ItemOrder??int.MaxValue);//one that is gone: at the end
 			}
 			if(x.EmployeeNum!=y.EmployeeNum) { //we are dealing with an employee
-				return Employees.GetEmp(x.EmployeeNum).FName.CompareTo(Employees.GetEmp(y.EmployeeNum).FName);
+				return Employees.GetFName(x.EmployeeNum).CompareTo(Employees.GetFName(y.EmployeeNum));
 			}
 			return 0;
 		}

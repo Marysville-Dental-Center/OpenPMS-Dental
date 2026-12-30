@@ -513,12 +513,21 @@ namespace OpenPmsDental{
 			if(!frmProviderPick.IsDialogOK) {
 				return;
 			}
-			_provNumMoveTo=frmProviderPick.ProvNumSelected;
-			if(_provNumMoveTo>0) {
-				Provider provider=_listProviders.Find(x => x.ProvNum==_provNumMoveTo);
+			long provNumPicked=frmProviderPick.ProvNumSelected;
+			if(provNumPicked>0) {
+				if(!_listProviders.Exists(x => x.ProvNum==provNumPicked)) {//added on another computer since this window opened
+					_listProviders=Providers.GetDeepCopy();
+				}
+				Provider provider=_listProviders.Find(x => x.ProvNum==provNumPicked);
+				if(provider==null) {
+					MsgBox.Show(this,"The provider could not be found.");
+					return;//the one picked before stays
+				}
+				_provNumMoveTo=provNumPicked;
 				textMoveTo.Text=provider.GetLongDesc();
 				return;
 			}
+			_provNumMoveTo=provNumPicked;
 			textMoveTo.Text="None";
 		}
 

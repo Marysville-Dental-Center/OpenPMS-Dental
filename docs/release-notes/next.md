@@ -339,7 +339,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - A new planned hygiene appointment keeps the provider you chose. Another provider chosen on the pinboard goes to the procedures too.
 - Remove Procedures deletes only planned appointments that are left with no procedure.
 - Blockouts: a paste that meets an overlap pastes none; an edit with wrong times no longer deletes others; one that is also in other operatories can be dragged and resized.
-- Schedule: a holiday stays when a user who is limited to clinics uses Paste or Repeat; two people with the same name or abbreviation have lines of their own; the day you chose stays chosen; a note or holiday keeps its clinic.
+- Schedule: a holiday stays when a user who is limited to clinics uses Paste or Repeat; two people with the same name or abbreviation have lines of their own; the day you chose stays chosen; a note or holiday keeps its clinic. Edit Day opens when the schedule of an employee who no longer exists is on that day.
 - The search finds a provider who changes the operatory during the day in the right one, and no longer stops at an appointment that runs past midnight.
 - The week view shows another computer's change on any of its days at once.
 - The production of the day and the providers' time bars leave out an appointment of another day on the pinboard.

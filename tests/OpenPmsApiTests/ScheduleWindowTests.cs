@@ -613,6 +613,28 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>A schedule can outlive its employee or provider: Edit Day stopped with an error, and the program with it.</summary>
+		[TestMethod]
+		public void EditDay_SchedulesOfWhoIsGone_StandAtTheEnd() {
+			using Rig rig=new Rig(isApi:true);
+			List<string> listMessages=InDay(0,(formScheduleDayEdit,grid) => {
+				WaitForDay(formScheduleDayEdit);
+				List<Schedule> listSchedules=WindowRig.Get<List<Schedule>>(formScheduleDayEdit,"_listSchedules");
+				foreach(long numGone in new[] { 987655L,987654L }) {//two of each, so that they are compared with each other too
+					listSchedules.Insert(0,new Schedule { ScheduleNum=numGone,SchedDate=_monday,SchedType=ScheduleType.Employee,EmployeeNum=numGone,StartTime=TimeSpan.FromHours(9),StopTime=TimeSpan.FromHours(10),Note="Gone" });
+					listSchedules.Insert(0,new Schedule { ScheduleNum=numGone+10,SchedDate=_monday,SchedType=ScheduleType.Provider,ProvNum=numGone,StartTime=TimeSpan.FromHours(9),StopTime=TimeSpan.FromHours(10),Note="Gone" });
+				}
+				int count=grid.ListGridRows.Count;
+				WindowRig.Call(formScheduleDayEdit,"FillGrid");
+				Assert.AreEqual(count+4,grid.ListGridRows.Count);
+				List<string> listRows=GetRows(grid);
+				Assert.AreEqual(2,listRows.Count(x => x.Contains("(unknown employee)")),string.Join("\n",listRows));
+				List<Schedule> listEmployees=listSchedules.FindAll(x => x.SchedType==ScheduleType.Employee);
+				CollectionAssert.AreEqual(new[] { 987654L,987655L },listEmployees.TakeLast(2).Select(x => x.EmployeeNum).ToArray());
+			});
+			Assert.AreEqual(0,listMessages.Count,string.Join("\n",listMessages));
+		}
+
 		///<summary>The version the window was given goes with the save, and what the save answers is in the window: no call between two changes.</summary>
 		[TestMethod]
 		public void EditDay_ABlockChanged_IsOneCall_AndTheAnswerIsShown() {

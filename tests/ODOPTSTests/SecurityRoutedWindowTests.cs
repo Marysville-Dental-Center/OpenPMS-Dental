@@ -155,6 +155,32 @@ namespace ODOPTSTests {
 				Userods.RefreshCache();
 			}
 		}
+
+		///<summary>The window keeps the providers of its users. A search among the providers stopped with an error once a colleague had added one with a user.</summary>
+		[TestMethod]
+		public void UsersInSecurity_AProviderAddedMeanwhile_IsFoundBySearch() {
+			AccessRig.Run(() => {
+				using UserControlSecurityUserGroup userControlSecurityUserGroup=new UserControlSecurityUserGroup();
+				AccessRig.Call(userControlSecurityUserGroup,"UserControlUserGroupSecurity_Load");
+				OpenPmsDental.UI.ComboBox comboShowOnly=AccessRig.Get<OpenPmsDental.UI.ComboBox>(userControlSecurityUserGroup,"comboShowOnly");
+				while(comboShowOnly.GetSelected<object>().ToString()!="Providers") {
+					comboShowOnly.SelectedIndex++;
+				}
+				Provider provider=new Provider { Abbr="LATE",FName="Pat",LName="Latecomer" };
+				provider.ProvNum=Providers.Insert(provider);
+				Providers.RefreshCache();
+				Userod userod=AccessRig.NewUser("Synthetic-1",x => x.ProvNum=provider.ProvNum);
+				List<long> Search(string text) {
+					AccessRig.Get<Control>(userControlSecurityUserGroup,"textPowerSearch").Text=text;
+					return ((List<Userod>)typeof(UserControlSecurityUserGroup).GetMethod("GetFilteredUsersHelper",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!
+						.Invoke(userControlSecurityUserGroup,null)!).Select(x => x.UserNum).ToList();
+				}
+				CollectionAssert.AreEqual(new[] { userod.UserNum },Search("latecomer"));
+				DataCore.NonQ("UPDATE userod SET ProvNum=987654 WHERE UserNum="+POut.Long(userod.UserNum));//one who is gone altogether
+				Userods.RefreshCache();
+				Assert.IsFalse(Search("latecomer").Contains(userod.UserNum));
+			});
+		}
 		#endregion The list of users
 
 		#region Edit User

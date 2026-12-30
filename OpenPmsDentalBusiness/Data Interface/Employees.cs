@@ -286,6 +286,12 @@ namespace OpenPmsDentalBusiness{
 			return GetNameFL(employee).Replace(',',' ');
 		}
 
+		///<summary>The first name, for a schedule or another row that can outlive its employee: "(unknown employee)" when there's no such employee.</summary>
+		public static string GetFName(long employeeNum) {
+			Meth.NoCheckMiddleTierRole();
+			return GetEmp(employeeNum)?.FName??Lans.g("Employees","(unknown employee)");
+		}
+
 		///<summary>The first name with "(hidden)", for a list without the hidden employees that has to show one who was chosen before. Empty when there's no such employee.</summary>
 		public static string GetNameHidden(long employeeNum) {
 			Meth.NoCheckMiddleTierRole();
