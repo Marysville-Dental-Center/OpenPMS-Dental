@@ -72,19 +72,20 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 				nameof(InsVerify.InsVerifyNum),insVerify.InsVerifyNum);
 		}
 
-		///<summary>Assignments more than 30 days old go, as opening the list does. It only tidies, so the list opens without it too.</summary>
-		public static void ClearExpired() {
+		///<summary>Assignments more than 30 days old go, as opening the list does. It only tidies, so the list opens without it too. How many there were; 0 too when they could not be cleared.</summary>
+		public static int ClearExpired() {
 			if(!Security.IsAuthorized(EnumPermType.InsuranceVerification,true)) {
-				return;
+				return 0;
 			}
 			try {
 				if(InsuranceCalls.IsRouted()) {
-					InsuranceCalls.Post<InsVerifyCount>(ApiOperations.ClearExpiredInsVerifies,timeout:InsuranceCalls.TimeoutMany);
+					return InsuranceCalls.Post<InsVerifyCount>(ApiOperations.ClearExpiredInsVerifies,timeout:InsuranceCalls.TimeoutMany).Count;
 				}
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("MA-ROUTE-INS: expired verifications were not cleared: "+ex.ToLogLine());
 			}
+			return 0;
 		}
 	}
 

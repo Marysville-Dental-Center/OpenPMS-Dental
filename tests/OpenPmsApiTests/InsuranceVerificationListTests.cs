@@ -292,6 +292,34 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>Clearing the old assignments took most of the second that the window needed to open.</summary>
+		[TestMethod]
+		public void OldAssignments_AreClearedBehindTheWindow_AndTheListIsReadAgainOnlyWhenThereWereAny() {
+			foreach(int count in new[] { 0,2 }) {
+				using ListWindowRig rig=MakeRig(isApi:true);
+				using System.Threading.ManualResetEventSlim holdClear=new System.Threading.ManualResetEventSlim();
+				rig.Kit!.Api.Serve(ApiOperations.ClearExpiredInsVerifies,x => {
+					holdClear.Wait(TimeSpan.FromSeconds(30));
+					return new JsonObject { ["Count"]=count };
+				});
+				InWindow(() => new FormInsVerificationList(),LOAD,form => {
+					SetDays(form);
+					WindowRig.Call(form,"FormInsVerificationList_Shown");
+					GridOD grid=WindowRig.Get<GridOD>(form,"gridMain");
+					WaitUntil(() => grid.ListGridRows.Count==4,"the list, though nothing is cleared yet");
+					WaitUntil(() => rig.Kit.Server.GetRequests().Any(x => x.Method=="POST"),"the call that clears them");
+					string[] arrayAsked=rig.TakeAsked().Split('\n');
+					Assert.AreEqual("POST /insverifies/ClearExpired",arrayAsked.Single(x => x.StartsWith("POST")));
+					Assert.AreEqual(1,arrayAsked.Count(x => x.StartsWith("/insverifies/Worklist?")),string.Join("\n",arrayAsked));
+					holdClear.Set();
+					Pump(600);
+					string asked=rig.TakeAsked();
+					Assert.AreEqual(count==0 ? 0 : 1,asked.Split('\n').Count(x => x.StartsWith("/insverifies/Worklist?")),asked);
+					Assert.AreEqual(4,grid.ListGridRows.Count);
+				});
+			}
+		}
+
 		///<summary>The question that a choice of clinics and regions makes. -1 is all, 0 no clinic.</summary>
 		[TestMethod]
 		public void ClinicsAndRegions_AreAskedFor_AsChosen() {

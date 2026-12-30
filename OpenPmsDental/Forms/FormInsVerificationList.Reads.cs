@@ -25,6 +25,20 @@ namespace OpenPmsDental {
 			return userod.UserName+(userod.IsHidden ? " (hidden)" : "");
 		}
 
+		///<summary>Assignments more than 30 days old go when the window opens. Nobody waits for it: it only tidies. When there were any, the list, which may have come before, is read again.</summary>
+		private async void ClearExpiredBehind() {
+			try {
+				int count=await System.Threading.Tasks.Task.Run(VerifyCalls.ClearExpired);
+				if(count>0 && !IsDisposed) {
+					ForgetLists();
+					FillControls();
+				}
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				OpenPmsDentalBusiness.Api.ApiLog.Write("Insurance Verification List: after the expired assignments were cleared: "+ex.GetType().Name);
+			}
+		}
+
 		#region The list
 		///<summary>A list comes back as it is then: the next time that it is asked for, it is read.</summary>
 		private void ForgetLists(GridOD? gridExcept=null) {

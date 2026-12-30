@@ -138,6 +138,7 @@ These are **compared** by `tests/ApiTrialTests/Reads/CoverageReads.cs`; that eac
 `VerifyWorklists` (`Api/InsuranceSetup/VerifyWorklists.cs`) asks `listInsVerifyWorklist` as the window's boxes say and makes its rows into those that the window takes from the database. `FormInsVerificationList.Reads.cs` is the window's part.
 
 - **One call for a list.** What stands beside the list for the line that is chosen comes with it. From the database that is five or more questions at each click.
+- **The window opens without waiting.** Assignments more than 30 days old are cleared behind it (`clearExpiredInsVerifies`), as they only tidy; the list is read again when there were any.
 - **Each of the four lists** (the verification list, past due, and the two to assign) is an `ApiListWindow` of its own, and only the one that is seen is asked for. While it loads, or without an answer, there are no lines and nothing beside them, so no button works with a line that is not there.
 - **Assigning, a status and a verification** are one call each, and its answer brings the list with the same line chosen. After a refusal, which is shown, the list is read again.
 - **The line's plan** opens Edit Insurance Plan with its keys only (section 2). That window says when one of them is gone.

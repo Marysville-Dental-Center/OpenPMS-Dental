@@ -90,6 +90,10 @@ namespace OpenPmsDental {
 			//The minimum days until the appointment start at 0 each time, so the default list is the 24.3 list (no setup preference, fork decision).
 			textAppointmentScheduledDaysMinStandard.Text="0";
 			textAppointmentScheduledDaysMinMedicaid.Text="0";
+			if(InsuranceLists.IsOn() && InsuranceCalls.IsOn()) {
+				ClearExpiredBehind();
+				return;
+			}
 			InsVerifies.CleanupInsVerifyRows(DateTime.Today,
 				DateTime.Today.AddDays(PIn.Int(textAppointmentScheduledDaysStandard.Text)),
 				DateTime.Today.AddDays(PIn.Int(textAppointmentScheduledDaysMedicaid.Text))
