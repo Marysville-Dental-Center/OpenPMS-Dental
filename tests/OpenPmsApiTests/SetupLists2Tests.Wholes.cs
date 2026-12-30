@@ -237,6 +237,19 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(308191,(long)jsonObject["RxCui"]!);
 			Assert.AreEqual("",(string)jsonObject["Notes"]!,"Null text is empty text.");
 			CollectionAssert.AreEqual(new[] { "POST /rxdefs/Save" },TakeRequests());
+			//The next time it is opened, its alerts come with it.
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.SetupLists;
+			try {
+				B.RxAlert rxAlertRead=new RxDefEdit(rxDef).GetAlerts().Single();
+				Assert.AreEqual(rxDef.RxDefNum+" 5 0 0 Ask first. False",rxAlertRead.RxDefNum+" "+rxAlertRead.DiseaseDefNum+" "+rxAlertRead.AllergyDefNum+" "+rxAlertRead.MedicationNum+" "+rxAlertRead.NotificationMsg+" "
+					+rxAlertRead.IsHighSignificance);
+				CollectionAssert.AreEqual(new[] { "GET /rxdefs/"+rxDef.RxDefNum+"/Whole" },TakeRequests());
+				Assert.AreEqual(0,RxAlerts.Refresh(987654).Count);
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
+			TakeRequests();
 			RxDefs.Combine(new List<long> { 7,rxDef.RxDefNum,8 },7);
 			jsonObject=GetBodySent();
 			Assert.AreEqual(7,(long)jsonObject["RxDefNumInto"]!);

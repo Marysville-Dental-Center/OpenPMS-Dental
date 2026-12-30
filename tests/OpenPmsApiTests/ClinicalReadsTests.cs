@@ -206,6 +206,7 @@ namespace OpenPmsApi.Tests {
 			("procedures by number",2,() => Show(Procedures.GetManyProc(new List<long> { 901,902 },includeNote:false).OrderBy(x => x.ProcNum))),
 			("the newest note of a procedure",1,() => Show(new List<ProcNote> { ProcNotes.GetNewestForProc(902) })),
 			("what the claims have of procedures",2,() => Show(ClaimProcs.RefreshForProcs(new List<long> { 901,902 }))),
+			("what the claims have of one procedure",1,() => Show(ClaimProcs.RefreshForProc(901))),
 			("payments to a procedure",2,() => Show(PaySplits.GetPaySplitsFromProcs(new List<long> { 901 }))),
 			("payments to a procedure, unearned",1,() => Show(PaySplits.GetPaySplitsFromProcs(new List<long> { 901 },onlyUnearned:true))),
 			("vital signs, by day",2,() => Show(Vitalsigns.Refresh(901))),

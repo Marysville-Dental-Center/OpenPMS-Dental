@@ -989,6 +989,9 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Gets a list of ClaimProcs for one proc.</summary>
 		public static List<ClaimProc> RefreshForProc(long procNum) {
+			if(Api.ClaimsArea.ClaimProcRows.IsOn()) {//READS-CLINICAL
+				return procNum<=0 ? new List<ClaimProc>() : RefreshForProcs(new List<long> { procNum });
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ClaimProc>>(MethodBase.GetCurrentMethod(),procNum);
 			}

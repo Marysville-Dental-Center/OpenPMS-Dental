@@ -219,3 +219,9 @@ The reminder about preauthorizations takes the coverage that the Chart has, and 
 **Not to be switched on before the service counts the setting as on too:** until then it refuses with `not_by_server`, and staff are told. NewCrop stays with the computer: its page and its prescriptions need nothing but rows that are read through the API, and the matching is the service's.
 
 Not moved yet: the histories for the window of an estimate, which that window works out amounts with.
+
+## 12. The setup and lists beside them
+
+Edit Prescription Template takes its alerts from the template's own answer (`getRxDefWhole`); one that names none is refused, since the template would be saved without them. The list of automatic ortho claims asks for the chosen patients once instead of
+one by one, and no longer for their notes where the service moves the date of the next claim. Encounters, interventions, the triggers of clinical decision support, reminder rules, pharmacies, vaccine definitions, referrals and the reconciliations read
+nothing but lists and answers that are routed already.

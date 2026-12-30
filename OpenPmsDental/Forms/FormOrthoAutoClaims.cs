@@ -160,11 +160,18 @@ namespace OpenPmsDental {
 			List<Patient> listPatientsFailed=new List<Patient>();
 			List<Benefit> listBenefitsAll=Benefits.Refresh(listPatPlansSelected,listInsSubsSelected);
 			List<string> listHiddenProcCodes=new List<string>();
+			//READS-CLINICAL: once for all rows. The notes have the date of the first ortho procedure, which only counts where the program moves the date of the next claim itself.
+			List<Patient> listPatients=Patients.GetMultPats(gridMain.SelectedIndices.Select(x => PIn.Long(((DataRow)gridMain.ListGridRows[x].Tag)["PatNum"].ToString())).Distinct().ToList()).ToList();
+			bool isDateMovedByApi=OpenPmsDentalBusiness.Api.InsuranceSetup.InsuranceCalls.IsOn() && ClaimsOutsideRouted.IsServedNow();
 			for(int i = 0;i < gridMain.SelectedIndices.Count();i++) {
 				DataRow row =(DataRow)gridMain.ListGridRows[gridMain.SelectedIndices[i]].Tag;
 				long patNum = PIn.Long(row["PatNum"].ToString());
-				Patient patient = Patients.GetPat(patNum);
-				PatientNote patientNote = PatientNotes.Refresh(patNum,patient.Guarantor);
+				Patient patient = listPatients.Find(x => x.PatNum==patNum);
+				if(patient==null) {//gone since the list was read
+					rowsFailed++;
+					continue;
+				}
+				PatientNote patientNote = isDateMovedByApi ? null : PatientNotes.Refresh(patNum,patient.Guarantor);
 				long codeNum = PIn.Long(row["AutoCodeNum"].ToString());
 				long provNum = PIn.Long(row["ProvNum"].ToString());
 				long clinicNum = PIn.Long(row["ClinicNum"].ToString());
