@@ -253,6 +253,27 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(rig.Kit!.Api.Documents.ContainsKey(WholePlan(payPlan.PayPlanNum)));
 		}
 
+		///<summary>Print saves first, and the window stays: its rows are then the charges that the next save sends, so a charge that is changed there is not lost. What is typed stays.</summary>
+		[TestMethod]
+		public void APlanThatIsPrinted_ShowsTheChargesThatItSavesNext() {
+			using Owed owed=new Owed();
+			PayPlan payPlan=owed.AddOlderPlan();
+			using Rig rig=new Rig(isApi:true);
+			ServePlan(rig,owed.PatientCur,payPlan);
+			InWindow(() => new FormPayPlan(payPlan),"FormPayPlan_Load",form => {
+				WaitUntil(() => IsFilled(form),"the window");
+				string amount=WindowRig.Get<Control>(form,"textAmount").Text;
+				string dateFirstPay=WindowRig.Get<Control>(form,"textDateFirstPay").Text;
+				Assert.IsTrue((bool)Invoke(form,"SaveData",true,false)!);
+				List<PayPlanCharge> listShown=WindowRig.Get<GridOD>(form,"gridCharges").ListGridRows.Select(x => x.Tag).OfType<PayPlanCharge>().ToList();
+				List<PayPlanCharge> listToSave=WindowRig.Get<List<PayPlanCharge>>(form,"_listPayPlanCharges");
+				Assert.AreEqual(2,listShown.Count);
+				Assert.IsTrue(listShown.All(x => listToSave.Any(y => ReferenceEquals(x,y))),"A row is one of the charges that Save sends.");
+				Assert.AreEqual(amount,WindowRig.Get<Control>(form,"textAmount").Text);
+				Assert.AreEqual(dateFirstPay,WindowRig.Get<Control>(form,"textDateFirstPay").Text);
+			});
+		}
+
 		[TestMethod]
 		public void APlanThatSomebodyElseChanged_IsNotSavedOver() {
 			using Owed owed=new Owed();

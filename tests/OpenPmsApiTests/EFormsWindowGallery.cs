@@ -178,6 +178,20 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>A rule of a clinic that this computer does not list stays that clinic's. It was shown as one for all clinics, and Save made it one.</summary>
+		[TestMethod]
+		public void DueRuleEdit_ARuleOfAnUnknownClinic_KeepsIt() {
+			WpfGalleryKit.RunSta(() => {
+				FormsRuleChoices formsRuleChoices=GetChoices(hasClinics:true);
+				FormsRule formsRule=GetRules().Single(x => x.RuleNum==204);
+				formsRule.ClinicNum=987;
+				FrmFormsDueRuleEdit frmFormsDueRuleEdit=new FrmFormsDueRuleEdit(formsRuleChoices,formsRule,0,null,x => true);
+				WpfGalleryKit.RaiseLoad(frmFormsDueRuleEdit);
+				Assert.AreEqual(987,frmFormsDueRuleEdit.GetDraftShown().ClinicNum);
+				Assert.IsNull(FormsRuleLogic.ToUpdate(frmFormsDueRuleEdit.GetDraftShown(),formsRuleChoices,formsRule,out List<string> _),"Save sends nothing.");
+			});
+		}
+
 		private static List<string> GetCells(WpfControls.UI.Grid grid) {
 			return grid.ListGridRows.SelectMany(x => x.Cells.Select(y => y.Text)).ToList();
 		}

@@ -87,6 +87,10 @@ namespace OpenPmsDental {
 						comboClinic.SelectedIndex=index;
 					}
 				}
+				if(formsRuleDraft.ClinicNum!=0 && !_formsRuleChoices.Clinics.Any(x => x.Num==formsRuleDraft.ClinicNum)) {//one this computer does not have stays, by its number: else a save would make it a rule for all clinics
+					ApiSettingChoice apiSettingChoiceUnknown=new ApiSettingChoice(formsRuleDraft.ClinicNum,FormsRuleChoices.GetName(_formsRuleChoices.Clinics,formsRuleDraft.ClinicNum,"Clinic"));
+					comboClinic.SelectedIndex=comboClinic.Items.Add(apiSettingChoiceUnknown.ToString(),apiSettingChoiceUnknown);
+				}
 			}
 			else {
 				labelClinic.Visible=false;

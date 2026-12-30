@@ -1056,6 +1056,7 @@ namespace OpenPmsDental {
 			this.gridLinkedProduction.Title = "Attached Production  ";
 			this.gridLinkedProduction.TranslationName = "TablePaymentPlanCredits";
 			this.gridLinkedProduction.CellClick += new OpenPmsDental.UI.ODGridClickEventHandler(this.gridLinkedProduction_CellClick);
+			this.gridLinkedProduction.CellEnter += new OpenPmsDental.UI.ODGridClickEventHandler(this.gridLinkedProduction_CellEnter);
 			this.gridLinkedProduction.CellLeave += new OpenPmsDental.UI.ODGridClickEventHandler(this.gridLinkedProduction_CellLeave);
 			// 
 			// contextMenuLinkedProduction

@@ -537,15 +537,15 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Down payment must be less than or equal to total amount.");
 				return;
 			}
+			if(Security.IsGlobalDateLock(EnumPermType.PayPlanEdit,PIn.Date(textDate.Text))) {//before the old schedule is taken away
+				return;
+			}
 			//If there are any debits, this button is going to delete them and replace them all with a new amortization schedule
 			if(_listPayPlanCharges.FindAll(x => x.ChargeType==PayPlanChargeType.Debit).Count>0) {
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Replace existing amortization schedule?")) {
 					return;
 				}
 				_listPayPlanCharges.RemoveAll(x => x.ChargeType==PayPlanChargeType.Debit); //for version 1, ChargeDue is the only chargetype available.
-			}
-			if(Security.IsGlobalDateLock(EnumPermType.PayPlanEdit,PIn.Date(textDate.Text))) {
-				return;
 			}
 			CreateOrRecalculateScheduleCharges(false);
 			//fill signature. most likely will invalidate the signature if new schedule was created

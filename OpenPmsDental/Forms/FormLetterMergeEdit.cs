@@ -303,14 +303,24 @@ namespace OpenPmsDental{
 				return;
 			}
 			//Create a new document.
-			dynamic word_Document;
-			word_Document=word_Application.Documents.Add();
-			word_Document.SaveAs(templateFile);
-			word_Document.Saved=true;
-			word_Document.Close(false);
-			word_Application.WindowState=LetterMerges.WORD_WINDOW_STATE_MINIMIZE;
-			word_Document=null;
-			if(isServed && !TryStoreNew(File.ReadAllBytes(templateFile))) {
+			byte[] arrayBytes=null;
+			try {
+				dynamic word_Document;
+				word_Document=word_Application.Documents.Add();
+				word_Document.SaveAs(templateFile);
+				word_Document.Saved=true;
+				word_Document.Close(false);
+				word_Application.WindowState=LetterMerges.WORD_WINDOW_STATE_MINIMIZE;
+				word_Document=null;
+				if(isServed) {
+					arrayBytes=File.ReadAllBytes(templateFile);
+				}
+			}
+			catch(Exception ex) {//Word refused something (a COMException), or the file is still held
+				FriendlyException.Show(Lan.g(this,"The template could not be created.")+" "+textTemplateName.Text+"\r\n"+ex.Message,ex);
+				return;
+			}
+			if(isServed && !TryStoreNew(arrayBytes)) {
 				return;
 			}
 			MsgBox.Show(this,"Done. You can edit the new template after closing this window.");

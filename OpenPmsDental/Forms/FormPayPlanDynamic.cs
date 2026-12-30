@@ -263,6 +263,9 @@ namespace OpenPmsDental {
 			}
 			listPayPlanCharges.FindAll(x => !listPayPlanChargesNotDeleted.Exists(y => y.PayPlanChargeNum==x.PayPlanChargeNum))
 				.ForEach(x => PayPlanChargeLog.MakeEntry(x,PayPlanChargeLog.GetDeleted(x)));
+			if(listPayPlanChargesNotDeleted.Count>0) {//paid since the window read it
+				MsgBox.Show(Lan.g(this,"The selected charge couldn't be deleted. Only a debit charge without a payment can be deleted."));
+			}
 			ShowStored(isSilent:true);
 		}
 
@@ -1062,7 +1065,16 @@ namespace OpenPmsDental {
 			ShowStored(isSilent:true);
 		}
 
+		///<summary>While an override is typed: a newer answer would draw the grid anew, and what is typed would be gone.</summary>
+		private IDisposable _heldForCell;
+
+		private void gridLinkedProduction_CellEnter(object sender,ODGridClickEventArgs e) {
+			_heldForCell??=_apiDialog?.Holds();
+		}
+
 		private void gridLinkedProduction_CellLeave(object sender,ODGridClickEventArgs e) {
+			using IDisposable held=_heldForCell;//the answer that waited is taken after what was typed
+			_heldForCell=null;
 			//This happens when the event handler gets raised AFTER the grid gets refreshed by unchecking 'Show Attached P&I' while one of those attached rows is selected.
 			if(e.Row>=gridLinkedProduction.ListGridRows.Count) {
 				gridLinkedProduction.SetSelected(gridLinkedProduction.SelectedIndices,setValue:false);

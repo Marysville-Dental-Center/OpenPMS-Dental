@@ -302,6 +302,61 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>A later answer waits while an amount is typed into the production: it would draw the list anew, and what is typed would be gone.</summary>
+		[TestMethod]
+		public void ALaterAnswer_WaitsForTheAmountThatIsTyped() {
+			using Owed owed=new Owed();
+			PayPlan payPlan=owed.AddDynamicPlan();
+			using Rig rig=new Rig(isApi:true);
+			InDynamic(owed,payPlan,rig,form => {
+				GridOD grid=WindowRig.Get<GridOD>(form,"gridLinkedProduction");
+				int row=grid.ListGridRows.FindIndex(x => x.Tag is PayPlanProductionEntry payPlanProductionEntry && payPlanProductionEntry.PriKey==owed.ProcedurePlanned.ProcNum);
+				int col=grid.Columns.Count-1;
+				void Raise(string name) {
+					object? handler=typeof(GridOD).GetField(name,BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(grid);
+					Assert.IsNotNull(handler,name);
+					((Delegate)handler!).DynamicInvoke(grid,new ODGridClickEventArgs(col,row,MouseButtons.None));
+				}
+				Raise("CellEnter");
+				grid.ListGridRows[row].Cells[col].Text="140.00";
+				PaySplit paySplit=owed.AddSplit(owed.AddPayment(4,payType:1),4,0,_provNum);
+				paySplit.PayPlanNum=payPlan.PayPlanNum;
+				Crud.PaySplitCrud.Update(paySplit);
+				rig.TakeAsked();
+				GetDialog(form).Ask(PayPlanEditQuestion.For(payPlan),isAnew:true);
+				string asked="";
+				WaitUntil(() => (asked+=rig.TakeAsked()).Contains("/procedurelogs?"),"the answer");
+				Pump();
+				Assert.AreEqual("12.00",WindowRig.Get<Control>(form,"textAmtPaid").Text);
+				Assert.AreEqual("140.00",grid.ListGridRows[row].Cells[col].Text);
+				Raise("CellLeave");
+				WaitUntil(() => WindowRig.Get<Control>(form,"textAmtPaid").Text=="16.00","the payment");
+				Assert.AreEqual(140m,GetModule(form).ListPayPlanProductionEntries.Single(x => x.PriKey==owed.ProcedurePlanned.ProcNum).AmountOverride);
+			});
+		}
+
+		///<summary>A charge that was paid since the window read it is not deleted, and the window says so.</summary>
+		[TestMethod]
+		public void AChargePaidMeanwhile_IsNotDeleted_AndTheWindowSaysSo() {
+			using Owed owed=new Owed();
+			PayPlan payPlan=owed.AddDynamicPlan();
+			long payPlanChargeNum=PayPlanCharges.GetForPayPlan(payPlan.PayPlanNum).Single().PayPlanChargeNum;
+			foreach(PaySplit paySplit in PaySplits.GetForPayPlans(new List<long> { payPlan.PayPlanNum })) {//as the window reads it, before the payment is on the charge
+				paySplit.PayPlanChargeNum=0;
+				Crud.PaySplitCrud.Update(paySplit);
+			}
+			using Rig rig=new Rig(isApi:true);
+			List<string> listMessages=InDynamicSaying(owed,payPlan,rig,form => {
+				rig.Kit!.Api.Serve(ApiOperations.DeletePayPlanCharges,call => new JsonObject { ["Deleted"]=new JsonArray(),
+					["NotDeleted"]=new JsonArray(new JsonObject { ["PayPlanChargeNum"]=payPlanChargeNum,["Reason"]="HasPayment" }) });
+				GridOD grid=WindowRig.Get<GridOD>(form,"gridCharges");
+				grid.SetSelected(grid.ListGridRows.FindIndex(x => x.Tag is DynamicPayPlanRowData dynamicPayPlanRowData && dynamicPayPlanRowData.ListPayPlanChargeNums.Contains(payPlanChargeNum)),true);
+				WindowRig.Call(form,"gridCharges_RightClickDelete");
+				StringAssert.Contains(rig.TakeAsked(),"POST /payplancharges/Delete");
+			});
+			StringAssert.Contains(string.Join("\n",listMessages),"The selected charge couldn't be deleted.");
+		}
+
 		///<summary>What is due is issued by the API. When it cannot, staff are told, and the plan opens as it is.</summary>
 		[TestMethod]
 		public void ADynamicPlanWithChargesDue_OpensAlsoWhenTheyCannotBeIssued() {

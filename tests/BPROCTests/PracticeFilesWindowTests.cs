@@ -120,6 +120,131 @@ namespace BPROCTests {
 			}
 		}
 
+		#region Word refuses
+		///<summary>Stands for Word (late bound). MethodThatFails: the call at which it answers with an error, as Word does with a file that is open elsewhere, or when it is closed meanwhile.</summary>
+		public class FakeWord {
+			public string MethodThatFails="";
+			public List<string> ListCalls=new List<string>();
+			public object DisplayAlerts=0;
+			public int WindowState=0;
+			public int Destination=0;
+			public bool Saved=false;
+			public FakeWord Documents => this;
+			public FakeWord MailMerge => this;
+			public FakeWord WordBasic => this;
+			public FakeWord ActiveDocument => this;
+
+			private void Note(string method) {
+				ListCalls.Add(method);
+				if(method==MethodThatFails) {
+					throw new System.Runtime.InteropServices.COMException("Word says no.",unchecked((int)0x800A175D));
+				}
+			}
+
+			public void Activate() { }
+			public void Select() { }
+			public void OpenDataSource(string path) { }
+			public FakeWord Add() { Note("Add"); return this; }
+			public FakeWord Open(string path) { Note("Open"); return this; }
+			public void FilePrintSetup(string Printer,int DoNotSetAsSysDefault) { }
+			public void Execute(bool doPause) { Note("Execute"); }
+			public void SaveAs(object path) { Note("SaveAs"); }
+			public void Close(bool doSave=true) { Note("Close"); }
+		}
+
+		///<summary>With Word's part played. Returns what was said, the errors with their details too.</summary>
+		private static List<string> RunWithWord(FakeWord fakeWord,Action action) {
+			FieldInfo fieldInfo=typeof(LetterMerges).GetField("_word_Application",BindingFlags.Static|BindingFlags.NonPublic)!;
+			bool isUnitTestWas=CodeBase.ODBuild.IsUnitTest;
+			List<string> listErrors=new List<string>();
+			try {
+				CodeBase.ODBuild.IsUnitTest=false;//errors are shown
+				fieldInfo.SetValue(null,fakeWord);
+				List<string> listMessages=WindowRig.Run(action,form => {
+					if(form.GetType().Name=="FormFrame") {
+						object frmHosted=WindowRig.Get<object>(WindowRig.Get<object>(form,"UIManager_"),"FrmODBaseHosted");
+						if(frmHosted.GetType().Name=="FrmFriendlyException") {
+							listErrors.Add(WindowRig.Get<string>(frmHosted,"_friendlyMessage"));
+						}
+					}
+					return false;
+				});
+				return listErrors.Count==listMessages.Count ? listErrors : listMessages.Concat(listErrors).ToList();//an error's window is in both
+			}
+			finally {
+				fieldInfo.SetValue(null,null);
+				CodeBase.ODBuild.IsUnitTest=isUnitTestWas;
+			}
+		}
+
+		///<summary>Word answers with an error while a letter is printed, previewed or its template edited: the window names the template and stays, where the program ended. A letter that was printed
+		///has its commlog, also when Word could not close it.</summary>
+		[TestMethod]
+		public void Letter_ThatWordRefuses_IsSaid_AndAPrintedOneHasItsCommlog() {
+			File.WriteAllText(Path.Combine(_letters,"sample.doc"),"Sample");
+			LetterMerge letterMerge=new LetterMerge { Description="Sample letter",TemplateName="sample.doc",DataFileName="sample.txt",Category=0 };
+			LetterMerges.Insert(letterMerge);
+			try {
+				LetterMergeFields.Insert(new LetterMergeField { LetterMergeNum=letterMerge.LetterMergeNum,FieldName="FName" });
+				LetterMergeFields.RefreshCache();
+				foreach((string way,string methodThatFails,bool isInImages,string said,int countCommlogs) in new[] {
+					("PrintLetter","Open",false,"The letter was not printed: sample.doc",0),
+					("PrintLetter","Execute",false,"The letter was not printed: sample.doc",0),
+					("PrintLetter","Close",false,"The letter is printed, but Word could not close it: sample.doc",1),
+					("butPreview_Click","Open",false,"Error opening document: sample.doc",0),
+					("butPreview_Click","SaveAs",true,"could not be saved in the Imaging module: sample.doc",1),
+					("butEditTemplate_Click","Open",false,"Error opening document: sample.doc",0) })
+				{
+					string what=way+" "+methodThatFails;
+					Patient patient=PatientT.CreatePatient(lName:"Sample",fName:"Jane");
+					FakeWord fakeWord=new FakeWord { MethodThatFails=methodThatFails };
+					List<string> listMessages=RunWithWord(fakeWord,() => {
+						using FormLetterMerges formLetterMerges=new FormLetterMerges(patient);
+						WindowRig.Set(formLetterMerges,"_rootFiles",Path.Combine(_folder,"Work"));
+						WindowRig.Set(formLetterMerges,"_listLetterMergesForCat",new List<LetterMerge> { letterMerge });
+						OpenPmsDental.UI.ListBox listBox=WindowRig.Get<OpenPmsDental.UI.ListBox>(formLetterMerges,"listLetters");
+						listBox.Items.Add(letterMerge.Description);
+						listBox.SelectedIndex=0;
+						if(isInImages) {
+							OpenPmsDental.UI.ComboBox comboBox=WindowRig.Get<OpenPmsDental.UI.ComboBox>(formLetterMerges,"comboImageCategory");
+							comboBox.Items.AddDefs(Defs.GetDefsForCategory(DefCat.ImageCats,true).Take(1).ToList());
+							comboBox.SetSelected(0);
+						}
+						if(way=="PrintLetter") {
+							letterMerge.ImageFolder=0;
+							WindowRig.CallThis(formLetterMerges,way,letterMerge,File.ReadAllBytes(Path.Combine(_letters,"sample.doc")),"Sample printer");
+						}
+						else {
+							WindowRig.Call(formLetterMerges,way);
+						}
+					});
+					Assert.IsTrue(fakeWord.ListCalls.Contains(methodThatFails),what+": "+string.Join(" | ",listMessages));
+					Assert.AreEqual(1,listMessages.Count,what+": "+string.Join(" | ",listMessages));
+					StringAssert.Contains(listMessages[0],said,what);
+					Assert.AreEqual(countCommlogs.ToString(),DataCore.GetScalar("SELECT COUNT(*) FROM commlog WHERE PatNum="+POut.Long(patient.PatNum)),what);
+				}
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM lettermergefield WHERE LetterMergeNum="+POut.Long(letterMerge.LetterMergeNum));
+				DataCore.NonQ("DELETE FROM lettermerge WHERE LetterMergeNum="+POut.Long(letterMerge.LetterMergeNum));
+				LetterMergeFields.RefreshCache();
+			}
+		}
+
+		[TestMethod]
+		public void NewTemplate_ThatWordRefuses_IsSaid() {
+			foreach(string methodThatFails in new[] { "Add","SaveAs","Close" }) {
+				List<string> listMessages=RunWithWord(new FakeWord { MethodThatFails=methodThatFails },() => {
+					using FormLetterMergeEdit formLetterMergeEdit=new FormLetterMergeEdit(new LetterMerge { Description="Sample letter",TemplateName="new.doc",DataFileName="sample.txt" });
+					WindowRig.Get<System.Windows.Forms.Control>(formLetterMergeEdit,"textTemplateName").Text="new.doc";
+					WindowRig.Call(formLetterMergeEdit,"butNew_Click");
+				});
+				Assert.AreEqual(1,listMessages.Count,methodThatFails+": "+string.Join(" | ",listMessages));
+				StringAssert.Contains(listMessages[0],"The template could not be created. new.doc",methodThatFails);
+			}
+		}
+		#endregion Word refuses
+
 		///<summary>On the setup's page, as printed.</summary>
 		[TestMethod]
 		public void ClaimFormBackground_IsPrinted_HoweverItsNameEnds() {

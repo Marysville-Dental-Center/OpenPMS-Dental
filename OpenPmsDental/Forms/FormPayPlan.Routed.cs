@@ -47,7 +47,17 @@ namespace OpenPmsDental {
 			_listLogs.Clear();
 			_isNewSchedule=false;
 			_eTagShown="";//the version after this save is read when the next one needs it
+			ShowChargesOfSave();
 			return true;
+		}
+
+		///<summary>When the window stays open (Print, Sign and Print), its rows are the charges that the next save sends, not those of before: a change to one of those would be lost.</summary>
+		private void ShowChargesOfSave() {
+			string amount=textAmount.Text;
+			string dateFirstPay=textDateFirstPay.Text;
+			FillCharges();
+			textAmount.Text=amount;
+			textDateFirstPay.Text=dateFirstPay;
 		}
 
 		///<summary>The window closes without a save. A new plan that was stored to be printed or signed goes, with its adjustments. False to stay open.</summary>

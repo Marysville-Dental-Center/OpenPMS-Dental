@@ -139,6 +139,35 @@ namespace BPAYTests {
 			}
 		}
 
+		///<summary>Create Schedule in locked time: refused before the old schedule is taken out of the window, where the next Save would have stored the plan without it.</summary>
+		[TestMethod]
+		public void OldPlan_CreateScheduleInLockedTime_KeepsTheOldOne() {
+			Patient patient=BPayDb.CreatePatient("PlanSched");
+			PayPlan payPlan=NewStaticPlan(patient);
+			Prefs.UpdateString(PrefName.SecurityLockDate,POut.Date(DateTime.Today.AddDays(-10),false));
+			Prefs.UpdateString(PrefName.SecurityLockIncludesAdmin,"1");
+			Cache.Refresh(InvalidType.Prefs);
+			try {
+				List<string> listMessages=LedgerWindowRig.Run(() => {
+					FormPayPlan formPayPlan=new FormPayPlan(payPlan);
+					LedgerWindowRig.WithOpen(formPayPlan,() => {
+						foreach((string control,string text) in new[] { ("textDate",DateTime.Today.AddDays(-30).ToShortDateString()),("textAmount","300"),("textPaymentCount","3"),("textPeriodPayment","") }) {
+							LedgerWindowRig.Get<Control>(formPayPlan,control).Text=text;
+						}
+						LedgerWindowRig.Call(formPayPlan,"butCreateSched_Click");
+						Assert.AreEqual(1,LedgerWindowRig.Get<List<PayPlanCharge>>(formPayPlan,"_listPayPlanCharges").Count(x => x.ChargeType==PayPlanChargeType.Debit));
+					});
+				},text => DialogResult.OK);
+				Assert.AreEqual(1,listMessages.Count(x => x.Contains("Locked by Administrator")),string.Join("\n",listMessages));
+				Assert.IsFalse(listMessages.Any(x => x.Contains("Replace existing")),"Refused before the question.");
+			}
+			finally {
+				Prefs.UpdateString(PrefName.SecurityLockDate,"");
+				Prefs.UpdateString(PrefName.SecurityLockIncludesAdmin,"0");
+				Cache.Refresh(InvalidType.Prefs);
+			}
+		}
+
 		[TestMethod]
 		public void OldPlan_DeletedByAnother_AdjustsNothing() {
 			Patient patient=BPayDb.CreatePatient("PlanGone");

@@ -474,6 +474,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - **Edit Multiple Repeating Charges** does nothing with an amount or a date that is mistyped. Such an amount counted as 0, so every charge of the code could become free. The question before it now says how many charges change, and from which amount to which.
 - Billing/Finance Charges does not start with a billing charge or a number of days that is mistyped. The charge counted as 0.
 - A payment plan's charge that somebody else has just deleted: Edit in the Account says so. The program ended.
+- Edit Payment Plan, Create Schedule: when the plan's date is in locked time, the old schedule stays. It was gone from the window after the message.
 - **Money that is on no charge** pays the same open charges on every computer.
 - **A second card charge or a refund** is a payment of its own. It replaced the first one.
 - **A card company's error is no longer taken for a no,** and an approval of a part of the amount no longer for a decline.
@@ -526,6 +527,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - eForms: a form opens, can be filled, saved and closed also when a label or the layout of a medication list in it can't be read; the label shows as plain text. The window ended with an error and could not be closed. A label with the patient's address or a name that has "&" in it caused it.
 - Sheets: Print, PDF, E-mail and To Kiosk ask before writing over changes of another computer. A clinic's own picture shows on the screen.
 - Edit Points, letters that quote an exam sheet, lab slips of a deleted lab case, and layouts with a changed slot work as shown.
+- Letter Merge: when Word refuses to open, print, save or close a letter or a template, the window says so with the template's name and stays. The program ended. A letter that was printed has its commlog, also when Word could not close it.
 - Sheet setup, a check box with a value such as Male or Female: Cancel leaves the value as it was. The one that was clicked last was saved with the sheet.
 
 ### E-mail, tasks and alerts

@@ -266,6 +266,10 @@ namespace OpenPmsDental{
 			if(!PrinterL.SetPrinter(printDocument,PrintSituation.Default,PrintedItem.OfRecord(PrintedKind.LetterMerge,letterMerge.LetterMergeNum,_patient.PatNum,name:letterMerge.Description))) {
 				return;
 			}
+			PrintLetter(letterMerge,bytesTemplate,printDocument.PrinterSettings.PrinterName);
+		}
+
+		private void PrintLetter(LetterMerge letterMerge,byte[] bytesTemplate,string printerName) {
 			using LetterMergeFiles letterMergeFiles=CreateFiles(letterMerge,bytesTemplate);
 			if(letterMergeFiles==null) {
 				return;
@@ -280,9 +284,9 @@ namespace OpenPmsDental{
 				FriendlyException.Show(LetterMerges.GetWordStartFailureText(ex,Lan.g(this,"Error. Is MS Word installed?")),ex);
 				return;
 			}
-			//Open a document.
-			_wordDocument=LetterTemplateWord.Open(word_Application,letterMergeFiles.TemplatePath);
 			try {
+				//Open a document.
+				_wordDocument=LetterTemplateWord.Open(word_Application,letterMergeFiles.TemplatePath);
 				_wordDocument.Select();
 				word_MailMerge=_wordDocument.MailMerge;
 				//Attach the data file.
@@ -291,12 +295,13 @@ namespace OpenPmsDental{
 				//WrdApp.ActivePrinter=pd.PrinterSettings.PrinterName;
 				//replaced with following 4 lines due to MS bug that changes computer default printer
 				object word_Basic = word_Application.WordBasic;
-				object[] objectArrayWBValues = new object[] { printDocument.PrinterSettings.PrinterName, 1 };
+				object[] objectArrayWBValues = new object[] { printerName, 1 };
 				String[] stringArrayWBNames = new String[] { "Printer", "DoNotSetAsSysDefault" };
 				word_Basic.GetType().InvokeMember("FilePrintSetup", BindingFlags.InvokeMethod, null, word_Basic, objectArrayWBValues, null, null, stringArrayWBNames);
 				word_MailMerge.Execute(false);
 			}
-			catch {//Catches UE after hitting cancel
+			catch(Exception ex) {//Word refused something, or the user cancelled in Word: also a COMException
+				TellWordFailed(Lan.g(this,"The letter was not printed:"),letterMerge,ex);
 				return;
 			}
 			if(letterMerge.ImageFolder!=0) {//if image folder exist for this letter, save to AtoZ folder
@@ -316,10 +321,15 @@ namespace OpenPmsDental{
 				}
 			}
 			//Close the original form document since just one record.
-			_wordDocument.Saved=true;
-			_wordDocument.Close(false);
-			//At this point, Word remains open with no documents.
-			word_Application.WindowState=LetterMerges.WORD_WINDOW_STATE_MINIMIZE;
+			try {
+				_wordDocument.Saved=true;
+				_wordDocument.Close(false);
+				//At this point, Word remains open with no documents.
+				word_Application.WindowState=LetterMerges.WORD_WINDOW_STATE_MINIMIZE;
+			}
+			catch(Exception ex) {//the letter is printed, so its commlog follows
+				TellWordFailed(Lan.g(this,"The letter is printed, but Word could not close it:"),letterMerge,ex);
+			}
 			word_MailMerge=null;
 			_wordDocument=null;
 			Commlog commlog=new Commlog();
@@ -367,8 +377,7 @@ namespace OpenPmsDental{
 				_wordDocument.Select();
 			}
 			catch(Exception ex) {
-				errorMessage=Lan.g(this,"Error opening document:")+"\r\n"+ex.Message;
-				MessageBox.Show(errorMessage);
+				TellWordFailed(Lan.g(this,"Error opening document:"),letterMerge,ex);
 				return;
 			}
 			//Attach the data file.
@@ -383,13 +392,21 @@ namespace OpenPmsDental{
 				MessageBox.Show(errorMessage);
 				return;
 			}
+			Document document=null;
 			if(letterMerge.ImageFolder!=0) {//if image folder exist for this letter, save to AtoZ folder
-					//Open document from the atoz folder.
-				word_Application.Activate();
 				string tempFilePath=letterMergeFiles.GetPathForResult("letter"+GetFileExtensionForWordDoc(letterMergeFiles.TemplatePath));
 				Object objectFileName=tempFilePath;
-				word_Application.ActiveDocument.SaveAs(objectFileName);//save the document to temp location
-				Document document=SaveToImageFolder(tempFilePath,letterMerge);
+				try {
+					word_Application.Activate();
+					word_Application.ActiveDocument.SaveAs(objectFileName);//save the document to temp location
+					document=SaveToImageFolder(tempFilePath,letterMerge);
+				}
+				catch(Exception ex) {//the letter is open in Word all the same, as one without an image folder
+					TellWordFailed(Lan.g(this,"The letter is open in Word, but it could not be saved in the Imaging module:"),letterMerge,ex);
+				}
+			}
+			if(document!=null) {
+				//Open document from the atoz folder.
 				string patFolder=ImageStore.GetPatientFolder(_patient,ImageStore.GetPreferredAtoZpath());
 				string fileName=OpenPmsDentalBusiness.Api.ImagesArea.ImageFiles.IsOn ? OpenPmsDentalBusiness.Api.ImagesArea.ImageFiles.MakeCopy(document,isReadOnly:true)//Word then says that changes are not kept
 					: ImageStore.GetFilePath(document,patFolder);
@@ -398,7 +415,12 @@ namespace OpenPmsDental{
 					return;
 				}
 				FileAtoZ.StartProcess(fileName);
-				word_Application.ActiveDocument.Close();//Necessary since we created an extra document
+				try {
+					word_Application.ActiveDocument.Close();//Necessary since we created an extra document
+				}
+				catch(Exception ex) {//it is saved, and shown
+					TellWordFailed(Lan.g(this,"Error closing document:"),letterMerge,ex);
+				}
 			}
 			//Close the original form document since just one record.
 			try {
@@ -438,6 +460,11 @@ namespace OpenPmsDental{
 #endif
 			//this window now closes regardless of whether the user saved the comm item.
 			DialogResult=DialogResult.OK;
+		}
+
+		///<summary>Word refused something (a COMException): the letter's template is named, and the program goes on. Without this it ended.</summary>
+		private static void TellWordFailed(string text,LetterMerge letterMerge,Exception exception) {
+			FriendlyException.Show(text+" "+letterMerge.TemplateName+"\r\n"+exception.Message,exception);
 		}
 
 		///<summary>Returns default Microsoft Word extension of .docx. Returns extension .doc If the file passed in has an extension of .dot,.doc,or .dotm.</summary>
@@ -499,15 +526,20 @@ namespace OpenPmsDental{
 				}
 			}
 			//Open a document.
-			_wordDocument=LetterTemplateWord.Open(word_Application,templateFile);
-			_wordDocument.Select();
-			//Attach the data file.
-			if(File.Exists(dataFile)) {//not when the template was open already
-				_wordDocument.MailMerge.OpenDataSource(dataFile);
+			try {
+				_wordDocument=LetterTemplateWord.Open(word_Application,templateFile);
+				_wordDocument.Select();
+				//Attach the data file.
+				if(File.Exists(dataFile)) {//not when the template was open already
+					_wordDocument.MailMerge.OpenDataSource(dataFile);
+				}
+				//At this point, Word remains open with just one new document.
+				if(word_Application.WindowState==LetterMerges.WORD_WINDOW_STATE_MINIMIZE){
+					word_Application.WindowState=LetterMerges.WORD_WINDOW_STATE_MAXIMIZE;
+				}
 			}
-			//At this point, Word remains open with just one new document.
-			if(word_Application.WindowState==LetterMerges.WORD_WINDOW_STATE_MINIMIZE){
-				word_Application.WindowState=LetterMerges.WORD_WINDOW_STATE_MAXIMIZE;
+			catch(Exception ex) {
+				TellWordFailed(Lan.g(this,"Error opening document:"),letterMerge,ex);
 			}
 			_wordDocument=null;
 #else
