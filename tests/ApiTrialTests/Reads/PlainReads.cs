@@ -11,10 +11,14 @@ using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.PatientsArea;
 using OpenPmsDentalBusiness.Api.Rows;
 using Appointment=OpenPmsDentalBusiness.Appointment;
+using Benefit=OpenPmsDentalBusiness.Benefit;
+using Claim=OpenPmsDentalBusiness.Claim;
 using ClaimProc=OpenPmsDentalBusiness.ClaimProc;
+using Etrans=OpenPmsDentalBusiness.Etrans;
 using InsPlan=OpenPmsDentalBusiness.InsPlan;
 using InsSub=OpenPmsDentalBusiness.InsSub;
 using PatPlan=OpenPmsDentalBusiness.PatPlan;
+using PayPlan=OpenPmsDentalBusiness.PayPlan;
 using Patient=OpenPmsDentalBusiness.Patient;
 using ProcNote=OpenPmsDentalBusiness.ProcNote;
 using Procedure=OpenPmsDentalBusiness.Procedure;
@@ -27,7 +31,7 @@ namespace ApiTrialTests.Reads {
 		private static readonly EnumPermType[] _arrayRightsPatient={ EnumPermType.FamilyModule,EnumPermType.AppointmentsModule,EnumPermType.ChartModule,EnumPermType.AccountModule,EnumPermType.TPModule };
 
 		public static IEnumerable<ReadTrial> Get() {
-			return GetPatients().Concat(GetInsurance()).Concat(GetProcedures());
+			return GetPatients().Concat(GetInsurance()).Concat(GetProcedures()).Concat(GetLedger());
 		}
 
 		#region Patients
@@ -104,6 +108,12 @@ namespace ApiTrialTests.Reads {
 			yield return MakeByPatient("PatPlans.Refresh","PatPlanNum",new[] { ApiRowTables.Get<PatPlan>().List! },_arrayRightsInsPlan,PatPlans.Refresh);
 			yield return MakeByPatient("PatPlans.GetPatPlansForPat","PatPlanNum",new[] { ApiRowTables.Get<PatPlan>().List! },_arrayRightsInsPlan,PatPlans.GetPatPlansForPat);
 			yield return MakeByPatient("InsSubs.GetListForSubscriber","InsSubNum",new[] { ApiRowTables.Get<InsSub>().List! },_arrayRightsInsSub,InsSubs.GetListForSubscriber);
+			yield return MakeByPatient("Benefits.Refresh","BenefitNum",new[] { ApiRowTables.Get<Benefit>().List! },new[] { EnumPermType.FamilyModule,EnumPermType.ClaimView },x => {
+				List<PatPlan> listPatPlans=PatPlans.Refresh(x);
+				return Benefits.Refresh(listPatPlans,InsSubs.GetMany(listPatPlans.ConvertAll(y => y.InsSubNum)));
+			});
+			yield return MakeByKeys("SubstitutionLinks.GetAllForPlans","insplan","PlanNum",ApiRowTables.Get<SubstitutionLink>().List!,new[] { EnumPermType.FamilyModule,EnumPermType.TPModule },
+				x => SubstitutionLinks.GetAllForPlans(x.ToArray()),"SubstitutionLinkNum");
 			//Its rights are those that both lists have.
 			yield return MakeByPatient("InsSubs.RefreshForFam","InsSubNum",new[] { ApiRowTables.Get<InsSub>().List!,ApiRowTables.Get<PatPlan>().List! },_arrayRightsInsSub,
 				x => InsSubs.RefreshForFam(new Family(new List<Patient> { new Patient { PatNum=x } })));
@@ -137,6 +147,16 @@ namespace ApiTrialTests.Reads {
 			yield return MakeByKey("Appointments.GetOneApt","appointment","AptNum",ApiRowTables.Get<Appointment>().Get!,new[] { EnumPermType.AppointmentsModule,EnumPermType.ChartModule },Appointments.GetOneApt,
 				"AppointmentCalls.IsPlainReadOn");
 			yield return MakeByPatient("Appointments.GetForPat","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },Appointments.GetForPat);
+			yield return MakeByPatient("Appointments.GetPatientData","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },Appointments.GetPatientData);
+			yield return MakeByPatient("Appointments.GetAppointmentsForPat","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },x => Appointments.GetAppointmentsForPat(x));
+			yield return MakeByPatient("Appointments.GetFutureSchedApts","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },x => Appointments.GetFutureSchedApts(x));
+			yield return MakeByPatient("Appointments.GetTodaysApptsForPat","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },Appointments.GetTodaysApptsForPat);
+			yield return MakeByPatient("Appointments.GetUnschedApptsForPat","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },Appointments.GetUnschedApptsForPat);
+			yield return MakeByPatient("Appointments.GetAppointmentsForProcs","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },
+				x => Appointments.GetAppointmentsForProcs(Procedures.Refresh(x)));
+			yield return MakeByPatient("Claims.Refresh","ClaimNum",new[] { ApiRowTables.Get<Claim>().List! },new[] { EnumPermType.ClaimView },Claims.Refresh);
+			yield return MakeByKeys("Claims.GetClaimsFromClaimNums","claim","ClaimNum",ApiRowTables.Get<Claim>().List!,new[] { EnumPermType.ClaimView },Claims.GetClaimsFromClaimNums);
+			yield return MakeByKeys("Etranss.GetMany","etrans","EtransNum",ApiRowTables.Get<Etrans>().List!,new[] { EnumPermType.ClaimView },x => Etranss.GetMany(x.ToArray()));
 			yield return MakeByPatient("RefAttaches.RefreshFiltered","RefAttachNum",new[] { ApiRowTables.Get<RefAttach>().List! },new[] { EnumPermType.FamilyModule,EnumPermType.ChartModule },
 				x => RefAttaches.RefreshFiltered(x,true,0));
 		}
@@ -167,6 +187,22 @@ namespace ApiTrialTests.Reads {
 		}
 		#endregion Procedures, claim procedures, appointments and referrals
 
+		#region Ledger
+		private static IEnumerable<ReadTrial> GetLedger() {
+			EnumPermType[] arrayRights={ EnumPermType.AccountModule };
+			yield return MakeByKeys("Payments.GetPayments","payment","PayNum",ApiRowTables.Get<Payment>().List!,arrayRights,Payments.GetPayments);
+			yield return MakeByKeys("PaySplits.GetForAdjustments","adjustment","AdjNum",ApiRowTables.Get<PaySplit>().List!,arrayRights,PaySplits.GetForAdjustments,"SplitNum");
+			yield return MakeByKeys("PaySplits.GetForProcs","procedurelog","ProcNum",ApiRowTables.Get<PaySplit>().List!,arrayRights,PaySplits.GetForProcs,"SplitNum");
+			yield return MakeByKeys("PaySplits.GetForPayPlans","payplan","PayPlanNum",ApiRowTables.Get<PaySplit>().List!,arrayRights,PaySplits.GetForPayPlans,"SplitNum");
+			yield return MakeByKey("PayPlans.GetOne","payplan","PayPlanNum",ApiRowTables.Get<PayPlan>().Get!,arrayRights,PayPlans.GetOne,"LedgerRows.IsOn");
+			yield return MakeByKeys("PayPlans.GetMany","payplan","PayPlanNum",ApiRowTables.Get<PayPlan>().List!,arrayRights,x => PayPlans.GetMany(x.ToArray()));
+			yield return MakeByPatient("PayPlans.GetForPats","PayPlanNum",new[] { ApiRowTables.Get<PayPlan>().List! },arrayRights,x => PayPlans.GetForPats(new List<long> { x },x));
+			yield return MakeByKeys("Adjustments.GetMany","adjustment","AdjNum",ApiRowTables.Get<Adjustment>().List!,arrayRights,Adjustments.GetMany);
+			yield return MakeByKeys("Adjustments.GetForProcs","procedurelog","ProcNum",ApiRowTables.Get<Adjustment>().List!,arrayRights,Adjustments.GetForProcs,"AdjNum");
+			yield return MakeByPatient("Adjustments.Refresh","AdjNum",new[] { ApiRowTables.Get<Adjustment>().List! },arrayRights,Adjustments.Refresh);
+		}
+		#endregion Ledger
+
 		#region Any table
 		private static ReadCase MakeRowsCase<T>(string name,string key,Func<IEnumerable<T>> funcRead) where T:TableBase {
 			return new ReadCase(name,() => FamilyReads.MakeRows("Rows",funcRead())) { Rules=new ReadRules { Keys={ [ReadResult.NAME]=key } } };
@@ -179,11 +215,11 @@ namespace ApiTrialTests.Reads {
 					.Select(y => MakeRowsCase(key+" "+y,key,() => funcRead(y) is T row ? new[] { row } : Array.Empty<T>())) };
 		}
 
-		///<summary>More than one question takes, the last first, and nobody among them.</summary>
-		private static ReadTrial MakeByKeys<T>(string name,string table,string key,ApiOperation apiOperation,EnumPermType[] arrayRights,Func<List<long>,IEnumerable<T>> funcRead) where T:TableBase {
+		///<summary>More than one question takes, the last first, and nobody among them. keyOfRows: where the rows are another table's than the numbers.</summary>
+		private static ReadTrial MakeByKeys<T>(string name,string table,string key,ApiOperation apiOperation,EnumPermType[] arrayRights,Func<List<long>,IEnumerable<T>> funcRead,string keyOfRows="") where T:TableBase {
 			return new ReadTrial(name) { Operations=new[] { apiOperation },Rights=arrayRights,Cases=x => {
 				List<long> listNums=x.GetNums("SELECT "+key+" FROM "+table+" ORDER BY "+key+" DESC LIMIT 1200").Append(NOBODY).ToList();
-				return new[] { MakeRowsCase("the last ones",key,() => funcRead(listNums.ToList())) };
+				return new[] { MakeRowsCase("the last ones",keyOfRows=="" ? key : keyOfRows,() => funcRead(listNums.ToList())) };
 			} };
 		}
 

@@ -18,6 +18,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Adjustment>>(MethodBase.GetCurrentMethod(),listAdjNums);
 			}
+			if(Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS
+				return Api.Ledger.LedgerRows.GetAdjustments(listAdjNums);
+			}
 			string command=$"SELECT * FROM adjustment WHERE adjustment.AdjNum IN ({string.Join(",",listAdjNums.Select(x => POut.Long(x)))})";
 			return Crud.AdjustmentCrud.SelectMany(command);
 		}
@@ -26,6 +29,9 @@ namespace OpenPmsDentalBusiness{
 		public static Adjustment[] Refresh(long patNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Adjustment[]>(MethodBase.GetCurrentMethod(),patNum);
+			}
+			if(Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS
+				return Api.Ledger.LedgerRows.GetAdjustmentsOfPatient(patNum).ToArray();
 			}
 			string command=
 				"SELECT * FROM adjustment"
@@ -37,6 +43,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<Adjustment> GetPatientData(long patNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Adjustment>>(MethodBase.GetCurrentMethod(),patNum);
+			}
+			if(Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS
+				return Api.Ledger.LedgerRows.GetAdjustmentsOfPatient(patNum);
 			}
 			string command=
 				"SELECT * FROM adjustment"
@@ -127,6 +136,9 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Adjustment>>(MethodBase.GetCurrentMethod(),listProcNums);
+			}
+			if(Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS
+				return Api.Ledger.LedgerRows.GetAdjustmentsOfProcedures(listProcNums);
 			}
 			string command="SELECT * FROM adjustment WHERE ProcNum IN("+string.Join(",",listProcNums)+") ORDER BY AdjDate,AdjNum";
 			return Crud.AdjustmentCrud.SelectMany(command);

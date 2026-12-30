@@ -101,6 +101,9 @@ namespace OpenPmsDentalBusiness{
 		///Users should call Refresh() to get the correct PatientNote for the patient and guarantor combo.</summary>
 		private static PatientNote GetOne(long patNum) {
 			Meth.NoCheckMiddleTierRole();//Private static method.
+			if(Api.PatientsArea.PatientRows.IsOn()) {//PLAIN-READS
+				return Api.Rows.ApiRows.Get<PatientNote>(patNum);
+			}
 			string command="SELECT * FROM patientnote WHERE PatNum = "+POut.Long(patNum);
 			return Crud.PatientNoteCrud.SelectOne(command);
 		}

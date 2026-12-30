@@ -72,6 +72,8 @@ The API's list has no deleted patients unless they are asked for. Whoever is mis
 | `InsSubs.GetListForSubscriber` | `listInsSubs` by subscriber | |
 | `InsSubs.RefreshForFam` | `listInsSubs` once for each member, `listPatPlans` for all, then the subscriptions of others that cover somebody | the list takes one subscriber; with a filter by several the members are one question |
 | `InsSubs.GetNumbersOfPlans` | coverage, subscriptions and plans, one question each | |
+| `Benefits.Refresh` | `listBenefits` by plans, and by the patients' coverage | in the program's order, each with what was decided about it and the yearly maximum. A subscription whose plan is gone adds nothing: before, it brought the benefits of every patient who has some of their own |
+| `SubstitutionLinks.GetAllForPlans` | `listSubstitutionLinks` by plans | |
 
 ## Procedures, claim procedures, appointments and referrals
 
@@ -84,7 +86,9 @@ The API's list has no deleted patients unless they are asked for. Whoever is mis
 | `ProcNotes.GetNewestForProc`, `GetProcNotesForProc` | `listProcNotes` by procedure | whole, with both signatures |
 | `Procedures.GetProcsForSingle` | `listProcedures` by appointment, or by planned appointment | in the order in which they were entered |
 | `ClaimProcs.Refresh`, `GetForProcs`, `RefreshForProcs`, `RefreshForClaims` | `listClaimProcs` by patients, by procedures and statuses, by claims | a patient's by the claim's lines, the others by number |
-| `Appointments.GetOneApt`, `GetMultApts`, `GetForPat` | `getAppointment`, `listAppointments` | a patient's by time, without one on the unscheduled list that never had a time |
+| `Appointments.GetOneApt`, `GetMultApts`, `GetForPat`, `GetPatientData` | `getAppointment`, `listAppointments` | a patient's by time, without one on the unscheduled list that never had a time |
+| `Appointments.GetAppointmentsForPat`, `GetFutureSchedApts`, `GetTodaysApptsForPat`, `GetUnschedApptsForPat`, `GetAppointmentsForProcs`, `HasOutstandingAppts` | `listAppointments` by patients, status and days, or by numbers | by time; now and today are the server's |
+| `Claims.GetClaimsFromClaimNums`, `Claims.Refresh`, `Etranss.GetMany`, `GetEtrans` | `listClaims`, `listEtrans` | a patient's claims by the date of service; without attachments, as before |
 | `RefAttaches.Refresh`, `RefreshFiltered` | `listRefAttachs` by patient | in the window's order, without one whose referral source is gone |
 
 The API's list has no deleted procedures. One that is missing in the answer is asked for by its number, because an old claim or note can still name it.
@@ -99,6 +103,18 @@ Some places read rows for a yes or no that the program or the save has already. 
 | Edit Procedure, Save, when somebody else may have saved the note | the notes, which are the Chart's | without the Chart module's right the window's own answer, `getProcedureEditData`, asked once more: the text, the user, and whether it is signed |
 | Edit Procedures, for several at once | the patient's claim procedures | those of the chosen procedures, and on Save only when the provider changes |
 | Edit Appointment, quick add; the insurance history of an eligibility answer | the claim procedures | nothing: the API works out the estimates and moves the history rows |
+
+## The ledger, and a patient's note
+
+| Reader | Asks | |
+|---|---|---|
+| `Payments.GetPayments`, `PayPlans.GetOne`, `GetMany`, `Adjustments.GetMany` | the table's list or get by numbers | by number, each once |
+| `PaySplits.GetForAdjustments`, `GetForProcs`, `GetForPayPlans` | `listPaySplits` by adjustments, by procedures, by plans | a plan's by date |
+| `PayPlans.GetForPats` | `listPayPlans` by patients, and by guarantor | a plan that is both, once |
+| `Adjustments.GetForProcs`, `Refresh`, `GetPatientData` | `listAdjustments` by procedures, by patient | by date |
+| `PatientNotes.Refresh` | `getPatientNote` for the patient and for the guarantor | |
+
+The number 0 is what a row has that belongs to none. It is never asked for.
 
 ## Rights
 
@@ -116,6 +132,11 @@ The operations ask these rights, any one of which is enough. A user without them
 | `getAppointment` | Appointments or Chart module |
 | `listAppointments` | Appointments module |
 | `listRefAttachs` | Family or Chart module |
+| `listBenefits` | Family module, Treatment Plan module or Claims View |
+| `listSubstitutionLinks` | Family or Treatment Plan module |
+| `listClaims`, `listEtrans` | Claims View |
+| `listPayments`, `listPaySplits`, `getPayPlan`, `listPayPlans`, `listAdjustments` | Account module |
+| `getPatientNote` | Family, Chart, Appointments or Account module |
 
 ## Tests
 
@@ -125,4 +146,6 @@ The operations ask these rights, any one of which is enough. A user without them
 | The questions counted; what is hidden, typed, stored as a mask; the class by reflection, in XML and as a copy; deleted and missing patients; `KeepDirect` and `KeepWhole` | `tests/OpenPmsApiTests/PatientRowsTests.cs` |
 | The questions counted; a family's own subscriptions and those that cover it; what is in the caller's list is not asked for | `tests/OpenPmsApiTests/InsuranceRowsTests.cs` |
 | Windows that ask for rows while a test of theirs runs on a scratch database: the fake server answers a table that the test gave no rows from that database | `tests/OpenPmsApiTests/FakeDatabaseRows.cs`; the trial's stand-in answers with it, too |
+| Payments, their splits, payment plans and adjustments: the order of each list, the questions counted, 0 never asked for | `tests/OpenPmsApiTests/LedgerRowsTests.cs` |
+| Benefits of a subscription whose plan is gone, from the database | `tests/InsuranceTests/YearlyMaximumDbTests.cs` |
 | The newest note, many notes in one question, deleted procedures, the order of each list | `tests/OpenPmsApiTests/ProcedureRowsTests.cs` |

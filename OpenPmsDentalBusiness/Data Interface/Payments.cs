@@ -41,6 +41,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Payment>>(MethodBase.GetCurrentMethod(),listPayNums);
 			}
+			if(Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS
+				return Api.Ledger.LedgerRows.GetPayments(listPayNums);
+			}
 			string command=$"SELECT * FROM payment WHERE PayNum IN({string.Join(",",listPayNums.Select(x => POut.Long(x)))})";
 			return Crud.PaymentCrud.SelectMany(command);
 		}

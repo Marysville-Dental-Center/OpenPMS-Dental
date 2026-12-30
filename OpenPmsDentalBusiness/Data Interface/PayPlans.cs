@@ -37,6 +37,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<PayPlan>(MethodBase.GetCurrentMethod(),payPlanNum);
 			}
+			if(Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS
+				return Api.Ledger.LedgerRows.GetPayPlan(payPlanNum);
+			}
 			return Crud.PayPlanCrud.SelectOne(payPlanNum);
 		}
 
@@ -47,6 +50,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PayPlan>>(MethodBase.GetCurrentMethod(),arrayPayPlanNums);
 			}
+			if(Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS
+				return Api.Ledger.LedgerRows.GetPayPlans(arrayPayPlanNums);
+			}
 			string command=$"SELECT * FROM payplan WHERE PayPlanNum IN ({string.Join(",",arrayPayPlanNums.Select(x => POut.Long(x)))})";
 			return Crud.PayPlanCrud.SelectMany(command);
 		}
@@ -56,6 +62,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<PayPlan> GetForPats(List<long> listPatNums,long guarantor) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PayPlan>>(MethodBase.GetCurrentMethod(),listPatNums,guarantor);
+			}
+			if(Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS
+				return Api.Ledger.LedgerRows.GetPayPlansOf(listPatNums??new List<long>(),guarantor);
 			}
 			//We have to check for guarantor separately in case the payment plan belongs to a patient in another family.
 			string command="SELECT * FROM payplan WHERE Guarantor="+POut.Long(guarantor);
