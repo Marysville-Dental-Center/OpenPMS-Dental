@@ -11,6 +11,7 @@ using System.Linq;
 using System.Reflection;
 using CodeBase;
 using DataConnectionBase;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness {
 	public class ProcLingualClassVs {

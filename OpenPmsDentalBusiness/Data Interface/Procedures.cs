@@ -2742,10 +2742,20 @@ namespace OpenPmsDentalBusiness {
 			else return true;
 		}
 
+		///<summary>The same, of a patient's tooth marks and procedures that are here already.</summary>
+		public static bool WillBeMissing(string toothNum,List<ToothInitial> listToothInitials,List<Procedure> listProcedures) {
+			Meth.NoCheckMiddleTierRole();
+			return listToothInitials.Exists(x => x.ToothNum==toothNum && x.InitialType==ToothInitialType.Missing)
+				|| listProcedures.Exists(x => x.ToothNum==toothNum && x.ProcStatus!=ProcStat.D && x.ProcStatus!=ProcStat.TPi && ProcedureCodes.GetProcCode(x.CodeNum).PaintType==ToothPaintingType.Extraction);
+		}
+
 		///<summary>Called from AutoCodeItems.  Makes a call to the database to determine whether the specified tooth has been extracted or will be extracted. This could then trigger a pontic code.</summary>
 		public static bool WillBeMissing(string toothNum,long patNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),toothNum,patNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-CLINICAL
+				return WillBeMissing(toothNum,ApiRows.List(new ToothInitialFilter { PatNum=patNum }),ApiRows.List(new ProcedureFilter { PatNum=patNum }));
 			}
 			//first, check for missing teeth
 			string command="SELECT COUNT(*) FROM toothinitial "

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Linq;
 using System.Data;
 using System.Reflection;
 using System.Text.RegularExpressions;
@@ -21,6 +22,14 @@ namespace OpenPmsDentalBusiness{
 		public static FormPat GetOne(long formPatNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<FormPat>(MethodBase.GetCurrentMethod(),formPatNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-CLINICAL
+				FormPat formPatRead=Api.Rows.ApiRows.Get<FormPat>(formPatNum);
+				if(formPatRead!=null) {
+					formPatRead.QuestionList=Api.Rows.ApiRows.List(new Api.Rows.QuestionFilter { PatNum=formPatRead.PatNum }).FindAll(x => x.FormPatNum==formPatNum)
+						.OrderBy(x => x.ItemOrder).ThenBy(x => x.QuestionNum).ToList();
+				}
+				return formPatRead;
 			}
 			string command= "SELECT * FROM formpat WHERE FormPatNum="+POut.Long(formPatNum);
 			FormPat formpat=Crud.FormPatCrud.SelectOne(formPatNum);

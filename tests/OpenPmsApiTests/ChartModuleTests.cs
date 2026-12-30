@@ -421,6 +421,44 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>What a command of the Chart asks of the rows that are shown: the same as the database says, without a question.</summary>
+		[TestMethod]
+		[Timeout(240000)]
+		public void WhatACommandAsksOfTheRows_IsTheSame_AndAsksNothing() {
+			long[] arrayProcNums={ _chartDb.ProcNumPlan,_chartDb.ProcNumDone,_chartDb.ProcNumLocked };
+			WindowRig.Run(() => {
+				string[] arrayTexts=new string[2];
+				foreach(bool isApi in new[] { false,true }) {
+					using ModuleRig moduleRig=new ModuleRig(isApi);
+					moduleRig.Show(_chartDb.Anna);
+					List<string> listLines=new List<string>();
+					List<string> listCommands=GetCommands(() => {
+						foreach(long procNum in arrayProcNums) {
+							Procedure procedure=(Procedure)moduleRig.Call("GetProcedureShown",procNum)!;
+							listLines.Add(procedure.ProcStatus+" "+procedure.ToothNum+" "+procedure.ProcNumLab
+								+(Procedures.IsAttachedToClaim(procedure,(List<ClaimProc>)moduleRig.Call("GetClaimProcsOfRow",procNum)!) ? " on a claim" : "")
+								+" clinic "+moduleRig.Call("GetClinicNumOfRow",procNum));
+							foreach((long aptNum,bool isPlanned) in new[] { (procedure.AptNum,false),(procedure.PlannedAptNum,true) }.Where(x => x.Item1>0)) {
+								listLines.Add((isPlanned ? "planned: " : "visit: ")+string.Join(",",((List<Procedure>)moduleRig.Call("GetProceduresOfAppointment",aptNum,isPlanned)!)
+									.OrderBy(x => x.ProcNum).Select(x => x.ProcNum+" "+x.ProcStatus)));
+							}
+						}
+						for(int i=1;i<=32;i++) {
+							listLines.Add("tooth "+i+((bool)moduleRig.Call("WillBeMissing",i.ToString())! ? " will be missing" : ""));
+						}
+						listLines.Add("today: "+string.Join(",",((List<Appointment>)moduleRig.Call("GetAppointmentsToday",_chartDb.Anna.PatNum)!).Select(x => x.AptNum).Order()));
+					});
+					if(isApi) {
+						Assert.AreEqual(0,listCommands.Count,string.Join("\n",listCommands.Distinct()));
+					}
+					arrayTexts[isApi ? 1 : 0]=string.Join("\n",listLines);
+				}
+				Assert.AreEqual(arrayTexts[0],arrayTexts[1]);
+				StringAssert.Contains(arrayTexts[1],"planned: ");
+				StringAssert.Contains(arrayTexts[1]," will be missing");
+			});
+		}
+
 		///<summary>The point of the whole piece: one call, and the window asks the database nothing.</summary>
 		[TestMethod]
 		[Timeout(180000)]

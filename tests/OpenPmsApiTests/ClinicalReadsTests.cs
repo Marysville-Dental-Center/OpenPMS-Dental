@@ -19,6 +19,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDentalBusiness.Api.PatientsArea;
+using OpenPmsDentalBusiness.Api.Procs;
 using OpenPmsDentalBusiness.Api.Rows;
 using Crud=OpenPmsDentalBusiness.Crud;
 
@@ -28,6 +29,8 @@ namespace OpenPmsApi.Tests {
 		private static readonly string _dbName=ScratchDb.NewName();
 		private static string? _skipReason;
 		private AreaKit? _areaKit;
+		///<summary>Two members of listProcedures that the service does not answer yet.</summary>
+		private bool _isAnsweringWhatKeepsProvider;
 
 		#region The practice
 		[ClassInitialize]
@@ -112,13 +115,14 @@ namespace OpenPmsApi.Tests {
 		private AreaKit MakeKit() {
 			AreaKit areaKit=new AreaKit(ApiArea.Clinical);
 			_areaKit=areaKit;
-			void Store<T>(List<T> listRows,Func<T,string>? funcGetCode=null) where T:TableBase {
+			void Store<T>(List<T> listRows,Func<T,string>? funcGetCode=null,Action<T,JsonObject>? actionAdd=null) where T:TableBase {
 				ApiRowTable apiRowTable=ApiRowTables.Get<T>();
 				listRows.ForEach(x => {
 					JsonObject jsonObject=ClinicalKit.ToJson(x);
 					if(funcGetCode!=null) {
 						jsonObject["CodeDescription"]=funcGetCode(x) is string code && code.EndsWith('1') ? "Name of "+code : null;
 					}
+					actionAdd?.Invoke(x,jsonObject);
 					areaKit.Rows.AddStored(apiRowTable,jsonObject);
 				});
 			}
@@ -131,7 +135,19 @@ namespace OpenPmsApi.Tests {
 			Store(Crud.RxPatCrud.SelectMany("SELECT * FROM rxpat"));
 			Store(Crud.InterventionCrud.SelectMany("SELECT * FROM intervention"),x => x.CodeValue);
 			Store(Crud.EncounterCrud.SelectMany("SELECT * FROM encounter"),x => x.CodeValue);
-			Store(Crud.ProcedureCrud.SelectMany("SELECT * FROM procedurelog"));
+			HashSet<long> hashSetMarked=Db.GetListLong("SELECT ProcNum FROM proclingualclassv").ToHashSet();
+			HashSet<long> hashSetPaid=Db.GetListLong("SELECT ProcNum FROM paysplit").ToHashSet();
+			HashSet<long> hashSetReceived=Db.GetListLong("SELECT ProcNum FROM claimproc WHERE Status IN("+(int)ClaimProcStatus.Received+","+(int)ClaimProcStatus.Supplemental+","+(int)ClaimProcStatus.CapClaim+")").ToHashSet();
+			Store(Crud.ProcedureCrud.SelectMany("SELECT * FROM procedurelog"),actionAdd:(x,jsonObject) => {
+				jsonObject["IsLingualClassV"]=hashSetMarked.Contains(x.ProcNum);
+				if(_isAnsweringWhatKeepsProvider) {
+					jsonObject["HasPaySplits"]=hashSetPaid.Contains(x.ProcNum);
+					jsonObject["HasReceivedClaimProc"]=hashSetReceived.Contains(x.ProcNum);
+				}
+			});
+			Store(Crud.ToothInitialCrud.SelectMany("SELECT * FROM toothinitial"));
+			Store(Crud.FormPatCrud.SelectMany("SELECT * FROM formpat"));
+			Store(Crud.QuestionCrud.SelectMany("SELECT * FROM question"));
 			Store(Crud.ProcNoteCrud.SelectMany("SELECT * FROM procnote"));
 			Store(Crud.ClaimProcCrud.SelectMany("SELECT * FROM claimproc"));
 			Store(Crud.PaySplitCrud.SelectMany("SELECT * FROM paysplit"));
@@ -184,6 +200,7 @@ namespace OpenPmsApi.Tests {
 			("interventions with the names of their codes",2,() => string.Join("\n",CodedRows.GetInterventions(901).Select(x => x.Row.InterventionNum+" "+(x.Name??"no name")))),
 			("encounters with the names of their codes",2,() => string.Join("\n",CodedRows.GetEncounters(901).Select(x => x.Row.EncounterNum+" "+(x.Name??"no name")))),
 			("procedures by number",2,() => Show(Procedures.GetManyProc(new List<long> { 901,902 },includeNote:false).OrderBy(x => x.ProcNum))),
+			("the newest note of a procedure",1,() => Show(new List<ProcNote> { ProcNotes.GetNewestForProc(902) })),
 			("what the claims have of procedures",2,() => Show(ClaimProcs.RefreshForProcs(new List<long> { 901,902 }))),
 			("payments to a procedure",2,() => Show(PaySplits.GetPaySplitsFromProcs(new List<long> { 901 }))),
 			("payments to a procedure, unearned",1,() => Show(PaySplits.GetPaySplitsFromProcs(new List<long> { 901 },onlyUnearned:true))),
@@ -245,6 +262,82 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual(expected,GetNotes());
 			}
 			Assert.AreEqual(2,areaKit.TakeRequests().Count);
+		}
+
+		///<summary>A tooth will be missing when it is marked so, or when its extraction is planned or done; not by an inactive plan. A lingual Class V is shown by its mark.</summary>
+		[TestMethod]
+		public void TeethThatWillBeMissing_AndLingualClassV_AreTheSame_BothWays() {
+			string[] arrayDeletes={ "DELETE FROM toothinitial WHERE PatNum=903","DELETE FROM procedurelog WHERE PatNum=903","DELETE FROM proclingualclassv" };
+			string Get() => string.Join(",",new[] { "3","14","15","16","19","" }.Select(x => Procedures.WillBeMissing(x,903) ? "missing" : "there"))
+				+" "+string.Join(",",ProcLingualClassVs.GetProcNumsForProcs(new List<long> { 921,924,925,0 }));
+			try {
+				foreach(string command in new[] {
+					"UPDATE procedurecode SET PaintType="+(int)ToothPaintingType.Extraction+" WHERE ProcCode='D7140'",
+					"INSERT INTO toothinitial (PatNum,ToothNum,InitialType) VALUES (903,'3',"+(int)ToothInitialType.Missing+"),(903,'19',"+(int)ToothInitialType.Hidden+")",
+					"INSERT INTO procedurelog (ProcNum,PatNum,CodeNum,ToothNum,ProcStatus) SELECT 921,903,CodeNum,'14',"+(int)ProcStat.TP+" FROM procedurecode WHERE ProcCode='D7140'",
+					"INSERT INTO procedurelog (ProcNum,PatNum,CodeNum,ToothNum,ProcStatus) SELECT 922,903,CodeNum,'15',"+(int)ProcStat.TPi+" FROM procedurecode WHERE ProcCode='D7140'",
+					"INSERT INTO procedurelog (ProcNum,PatNum,CodeNum,ToothNum,ProcStatus) SELECT 923,903,CodeNum,'16',"+(int)ProcStat.D+" FROM procedurecode WHERE ProcCode='D7140'",
+					"INSERT INTO procedurelog (ProcNum,PatNum,CodeNum,ToothNum,Surf,ProcStatus) SELECT 924,903,CodeNum,'19','L',"+(int)ProcStat.C+" FROM procedurecode WHERE ProcCode='D0274'",
+					"INSERT INTO procedurelog (ProcNum,PatNum,CodeNum,ToothNum,Surf,ProcStatus) SELECT 925,903,CodeNum,'19','L',"+(int)ProcStat.C+" FROM procedurecode WHERE ProcCode='D0274'",
+					"INSERT INTO proclingualclassv (ProcNum) VALUES (924)",
+				}) {
+					DataCore.NonQ(command);
+				}
+				Cache.Refresh(InvalidType.ProcCodes);
+				string expected=Get();
+				Assert.AreEqual("missing,missing,there,there,there,there 924",expected);
+				MakeKit();
+				ApiRouting.FuncIsReadRoutedOverride=x => true;
+				using(DatabaseGuard.On()) {
+					Assert.AreEqual(expected,Get());
+				}
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+				foreach(string command in arrayDeletes) {
+					DataCore.NonQ(command);
+				}
+			}
+		}
+
+		[TestMethod]
+		public void AQuestionnaire_HasItsOwnQuestionsInOrder_BothWays() {
+			DataCore.NonQ("INSERT INTO formpat (FormPatNum,PatNum,FormDateTime) VALUES (901,901,'2026-03-04 10:00:00'),(902,901,'2026-03-05 10:00:00')");
+			DataCore.NonQ("INSERT INTO question (QuestionNum,PatNum,ItemOrder,Description,Answer,FormPatNum) VALUES (901,901,2,'Second?','No',901),(902,901,1,'First?','Yes',901),(903,901,1,'Of the other','',902)");
+			string Get() => string.Join(" | ",FormPats.GetOne(901).QuestionList.Select(x => x.Description+x.Answer))+" "+FormPats.GetOne(901).FormDateTime.ToString("s",CultureInfo.InvariantCulture)
+				+(FormPats.GetOne(999)==null ? " none" : "");
+			try {
+				Assert.AreEqual("First?Yes | Second?No 2026-03-04T10:00:00 none",Get());
+				MakeKit();
+				ApiRouting.FuncIsReadRoutedOverride=x => true;
+				using(DatabaseGuard.On()) {
+					Assert.AreEqual("First?Yes | Second?No 2026-03-04T10:00:00 none",Get());
+				}
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+				DataCore.NonQ("DELETE FROM formpat");
+				DataCore.NonQ("DELETE FROM question");
+			}
+		}
+
+		///<summary>The provider of a completed procedure stays when insurance or the patient paid for it. While the service does not say so, nobody takes that for "no".</summary>
+		[TestMethod]
+		public void WhatKeepsTheProvider_ComesWithTheProcedures_AndIsNeverGuessed() {
+			_isAnsweringWhatKeepsProvider=true;
+			AreaKit areaKit=MakeKit();
+			ApiRouting.FuncIsReadRoutedOverride=x => true;
+			areaKit.TakeRequests();
+			using(DatabaseGuard.On()) {
+				Assert.AreEqual((true,true),ProcedureReads.GetWhatKeepsProvider(new List<long> { 901,903 }));
+				Assert.AreEqual((false,true),ProcedureReads.GetWhatKeepsProvider(new List<long> { 902 }));
+				Assert.AreEqual((false,false),ProcedureReads.GetWhatKeepsProvider(new List<long> { 903 }));
+			}
+			Assert.AreEqual(3,areaKit.TakeRequests().Count);
+			areaKit.Dispose();
+			_isAnsweringWhatKeepsProvider=false;
+			MakeKit();
+			Assert.ThrowsExactly<ApiException>(() => ProcedureReads.GetWhatKeepsProvider(new List<long> { 903 }));
 		}
 
 		///<summary>What was charted at a visit, with the group notes that belong to it: one of the other appointment of the day, and one with a procedure of another day. A deleted procedure counts for nothing.</summary>

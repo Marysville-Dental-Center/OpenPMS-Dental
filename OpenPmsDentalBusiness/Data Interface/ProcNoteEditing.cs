@@ -311,7 +311,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The statuses of the procedures a group note is attached to (its note permission depends on them, GroupNotes).</summary>
 		public static List<ProcStat> GetGroupProcStats(long procNumGroup) {
 			if(ProcedureRows.IsOn()) {//READS-TP: the answer for the group note has them
-				return (GroupNoteData.Read(procNumGroup)?.ListProcedures??new List<Procedure>()).GroupBy(x => x.ProcNum).Select(x => x.First().ProcStatus).ToList();
+				return (GroupNoteData.ReadNow(procNumGroup,0)?.ListProcedures??new List<Procedure>()).GroupBy(x => x.ProcNum).Select(x => x.First().ProcStatus).ToList();
 			}
 			List<long> listProcNums=ProcGroupItems.GetForGroup(procNumGroup).Select(x => x.ProcNum).ToList();
 			if(listProcNums.Count==0) {

@@ -194,6 +194,28 @@ namespace OpenPmsDental {
 		}
 		#endregion Where the fields come from
 
+		#region What is stored now
+		//With the window's own answer, asked again: it has its right, which the lists of claims' and payments' rows do not take.
+		private List<ClaimProc> ReadClaimProcs() {
+			if(!ProcedureReads.IsOn()) {
+				return ClaimProcs.RefreshForProc(_procedure.ProcNum);
+			}
+			return ProcedureEditData.ReadNow(_procedure.ProcNum,_procedure.PatNum)?.MakeLoadData().ListClaimProcsForProc??new List<ClaimProc>();
+		}
+
+		private List<Procedure> ReadLabFees() {
+			return ProcedureReads.IsOn() ? ProcedureEditData.ReadNow(_procedure.ProcNum,_procedure.PatNum)?.ListProceduresLab??new List<Procedure>() : Procedures.GetCanadianLabFees(_procedure.ProcNum);
+		}
+
+		private double GetTotalPaid() {
+			if(!ProcedureReads.IsOn()) {
+				return PaySplits.GetTotForProc(_procedure);
+			}
+			//The window follows the payments; a new procedure has none.
+			return IsUnsaved ? 0 : (ProcedureEditData.ReadNow(_procedure.ProcNum,_procedure.PatNum)?.MakeLoadData().ListPaySplitsForProc??_loadData.ListPaySplitsForProc).Sum(x => x.SplitAmt);
+		}
+		#endregion What is stored now
+
 		#region What only some handlers need
 		///<summary>Before another window gets the patient: the module that opened this one may have a mask in the place of a value.</summary>
 		private void NeedPatientWhole() {

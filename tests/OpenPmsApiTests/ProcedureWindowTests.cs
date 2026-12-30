@@ -495,6 +495,26 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>Before a signature is made or shown again, the links are read as they are stored then, in the order of its text; one that is gone has none.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void TheLinksThatASignatureNeeds_AreTheSame_FromTheDatabase_AndFromTheWindowsOwnAnswer() {
+			WindowRig.Run(() => {
+				string[] arrayTexts=new string[2];
+				foreach(bool isApi in new[] { false,true }) {
+					using Rig rig=new Rig(isApi);
+					using FormProcGroup formProcGroup=rig.OpenGroup(_procNumGroupTwice);
+					List<string> listCommands=GetCommands(() => arrayTexts[isApi ? 1 : 0]=string.Join(",",((List<B.ProcGroupItem>)typeof(FormProcGroup).GetMethod("ReadLinks",FLAGS)!.Invoke(formProcGroup,null)!)
+						.Select(x => x.ProcGroupItemNum+" "+x.ProcNum))+" "+string.Join(",",B.ProcNoteEditing.GetGroupProcStats(_procNumGroupTwice).Distinct())+" "+B.ProcNoteEditing.GetGroupProcStats(9876543).Count);
+					if(isApi) {
+						Assert.AreEqual("",string.Join("\n",listCommands));
+					}
+				}
+				Assert.AreEqual(arrayTexts[0],arrayTexts[1]);
+				Assert.AreEqual(4,arrayTexts[1].Split(',').Length);
+			});
+		}
+
 		[TestMethod]
 		public void AnAnswerWithoutTheNumbersOfTheLinks_IsRefused_InsteadOfAnInvalidSignature() {
 			WindowRig.Run(() => {
@@ -558,6 +578,36 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual("",string.Join("\n",listCommands));
 				Assert.AreEqual("GET /procedurelogs/"+_procNumSigned+"/EditData",string.Join(", ",rig.TakeCalls()));
 				formProcEdit.Dispose();
+			});
+		}
+
+		///<summary>What the window reads once more while it is open comes from its own answer: the estimates, the laboratory procedures, what was paid. It needs no other right.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void WhatIsStoredNow_IsTheSame_FromTheDatabase_AndFromTheWindowsOwnAnswer() {
+			WindowRig.Run(() => {
+				string[] arrayTexts=new string[2];
+				foreach(bool isApi in new[] { false,true }) {
+					using Rig rig=new Rig(isApi);
+					List<string> listLines=new List<string>();
+					foreach(long procNum in new[] { _procNumClaimed,_chartDb.ProcNumDone }) {
+						using FormProcEdit formProcEdit=rig.OpenEdit(procNum);
+						if(isApi) {
+							rig.TakeCalls();
+						}
+						object Call(string method) => typeof(FormProcEdit).GetMethod(method,FLAGS)!.Invoke(formProcEdit,null)!;
+						List<string> listCommands=GetCommands(() => listLines.Add(string.Join(",",((List<B.ClaimProc>)Call("ReadClaimProcs")).Select(x => x.ClaimProcNum+" "+x.Status+" "+x.InsPayEst+" "+x.ClaimNum).Order())
+							+" labs "+((List<B.Procedure>)Call("ReadLabFees")).Count+" paid "+Call("GetTotalPaid")));
+						if(isApi) {
+							Assert.AreEqual("",string.Join("\n",listCommands));
+							Assert.AreEqual(string.Join(",",Enumerable.Repeat("GET /procedurelogs/"+procNum+"/EditData",3)),string.Join(",",rig.TakeCalls()));
+						}
+					}
+					arrayTexts[isApi ? 1 : 0]=string.Join("\n",listLines);
+				}
+				Assert.AreEqual(arrayTexts[0],arrayTexts[1]);
+				Assert.IsTrue(arrayTexts[1].Split('\n')[0].Split(" labs ")[0].Contains(','),"The claim's line and the estimate: "+arrayTexts[1]);
+				Assert.IsFalse(arrayTexts[1].EndsWith(" paid 0",StringComparison.Ordinal),arrayTexts[1]);
 			});
 		}
 

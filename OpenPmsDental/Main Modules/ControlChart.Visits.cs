@@ -35,7 +35,7 @@ namespace OpenPmsDental {
 			VisitAppointment? visitAppointment=null;
 			if(_dictationHostVisits?.AreVisitsOn==true && Pd?.Patient!=null) {
 				long patNum=Pd.Patient.PatNum;
-				visitAppointment=Appointments.GetTodaysApptsForPat(patNum).Select(VisitAppointment.From).Where(x => _dictationHostVisits.IsVisitOffered(x,patNum))
+				visitAppointment=GetAppointmentsToday(patNum).Select(VisitAppointment.From).Where(x => _dictationHostVisits.IsVisitOffered(x,patNum))
 					.OrderBy(x => Math.Abs((x!.AptDateTime-DateTime.Now).TotalMinutes)).FirstOrDefault();
 			}
 			_menuItemRecordVisit!.Tag=visitAppointment;

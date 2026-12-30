@@ -1278,7 +1278,7 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
-			_listClaimProcs=ClaimProcs.RefreshForProc(_procedure.ProcNum);
+			_listClaimProcs=ReadClaimProcs();
 			ClaimProc claimProcForProcInsPlan=_listClaimProcs
 				.Where(x => x.PlanNum == insPlanChoice.PlanNum && x.Status != ClaimProcStatus.Preauth && !x.IsOverpay)
 				.FirstOrDefault();
@@ -1503,7 +1503,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			decimal estPatPort=ClaimProcs.GetPatPortion(_procedure,_loadData.ListClaimProcsForProc,_loadData.ArrAdjustments.ToList());
-			decimal procPatPaid=(decimal)PaySplits.GetTotForProc(_procedure);
+			decimal procPatPaid=(decimal)GetTotalPaid();
 			decimal adjRemAmt=estPatPort-procPatPaid+(decimal)formAdjustmentPicker.AdjustmentSelected.AdjAmt;
 			if(adjRemAmt<0 && (decimal)formAdjustmentPicker.AdjustmentSelected.AdjAmt<0) {
 				EnumAdjustmentBlockOrWarn enumAdjustmentBlockOrWarn=PrefC.GetEnum<EnumAdjustmentBlockOrWarn>(PrefName.AdjustmentBlockNegativeExceedingPatPortion);

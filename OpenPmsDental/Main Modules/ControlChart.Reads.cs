@@ -670,6 +670,51 @@ namespace OpenPmsDental {
 			Pd.TablePlannedAppts=table;
 		}
 
+		#region What a command asks of the rows that are shown
+		//Without another question: the module follows what others save, and the API checks a save again.
+
+		private List<Procedure> GetProceduresShown() {
+			return _chartModuleData?.Facts.ListProcedures??new List<Procedure>();
+		}
+
+		///<summary>All of the patient's that are not deleted: while older rows are still on their way, those shown are not all.</summary>
+		private List<Procedure> GetProceduresWhole() {
+			return IsReadThroughApi && _chartModuleData is { DateNotesNext:null } ? GetProceduresShown() : Procedures.Refresh(Pd.PatNum).FindAll(x => x.ProcStatus!=ProcStat.D);
+		}
+
+		private Procedure? GetProcedureShown(long procNum) {
+			return IsReadThroughApi ? GetProceduresShown().Find(x => x.ProcNum==procNum) : Procedures.GetOneProc(procNum,false);
+		}
+
+		///<summary>Read through the API: whether it is on a claim or a preauthorization, no more.</summary>
+		private List<ClaimProc> GetClaimProcsOfRow(long procNum) {
+			return IsReadThroughApi ? (_chartModuleData?.Facts.ListClaimProcs??new List<ClaimProc>()).FindAll(x => x.ProcNum==procNum) : ClaimProcs.RefreshForProc(procNum);
+		}
+
+		private List<Procedure> GetProceduresOfAppointment(long aptNum,bool isPlanned) {
+			return IsReadThroughApi ? GetProceduresWhole().FindAll(x => (isPlanned ? x.PlannedAptNum : x.AptNum)==aptNum) : Procedures.GetProcsForSingle(aptNum,isPlanned);
+		}
+
+		///<summary>A deleted procedure too, which the audit view shows.</summary>
+		private long GetClinicNumOfRow(long procNum) {
+			return IsReadThroughApi ? _chartModuleData?.ListRows.FirstOrDefault(x => x.Row.Procedure!=null && x.Row.ObjectNum==procNum)?.Row.ClinicNum??0 : Procedures.GetClinicNum(procNum);
+		}
+
+		private List<Appointment> GetAppointmentsToday(long patNum) {
+			return IsReadThroughApi && patNum==Pd.PatNum ? (Pd.ListAppointments??new List<Appointment>()).FindAll(x => x.AptDateTime.Date==DateTime.Today && !x.AptStatus.In(ApptStatus.UnschedList,ApptStatus.Broken))
+				: Appointments.GetTodaysApptsForPat(patNum);
+		}
+
+		private bool WillBeMissing(string toothNum) {
+			return IsReadThroughApi ? Procedures.WillBeMissing(toothNum,Pd.ListToothInitials,GetProceduresWhole()) : Procedures.WillBeMissing(toothNum,Pd.PatNum);
+		}
+
+		///<summary>For AuditPlans, which does not need it where the API brings the treatment plans in step.</summary>
+		private static TreatPlanType GetTreatPlanType(long patNum) {
+			return !TreatPlanCalls.IsOn() && DiscountPlanSubs.HasDiscountPlan(patNum) ? TreatPlanType.Discount : TreatPlanType.Insurance;
+		}
+		#endregion What a command asks of the rows that are shown
+
 		///<summary>For a menu: the laboratory procedures on this one (Canada).</summary>
 		private List<long> GetLabProcNums(long procNum,bool isSilent) {
 			return (IsReadThroughApi && isSilent && _chartModuleData!=null ? _chartModuleData.Facts.ListProcedures.FindAll(x => x.ProcNumLab==procNum) : Procedures.GetCanadianLabFees(procNum))

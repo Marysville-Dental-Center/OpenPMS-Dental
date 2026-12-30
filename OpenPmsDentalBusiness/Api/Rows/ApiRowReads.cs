@@ -38,6 +38,15 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			return ReaderFor<T>().List(apiRowFilter,rowsMax);
 		}
 
+		///<summary>As List, with more members of each row that are yes or no and no columns of the table. One that is missing is refused: it is not "no".</summary>
+		public static List<(T row,bool[] arrayIsOn)> ListWithFlags<T>(ApiRowFilter<T> apiRowFilter,params string[] members) where T:TableBase {
+			Dictionary<T,bool[]> dictFlags=new Dictionary<T,bool[]>(ReferenceEqualityComparer.Instance);
+			ApiRowReader<T> apiRowReader=ReaderFor<T>();
+			apiRowReader.ActionRead=(row,jsonObject) => dictFlags[row]=Array.ConvertAll(members,x => jsonObject[x] is JsonValue jsonValue && jsonValue.TryGetValue(out bool isOn) ? isOn
+				: throw ApiRowValues.MakeInvalidAnswer(ApiRowTables.Get<T>().List!.OperationId,x));
+			return apiRowReader.List(apiRowFilter).ConvertAll(x => (x,dictFlags[x]));
+		}
+
 		///<summary>READS-CLINICAL: as List, each row with a text that the answer has beside the table's columns, as the name of its code; null as the answer has it.</summary>
 		public static List<(T row,string? text)> ListWithText<T>(ApiRowFilter<T> apiRowFilter,string member) where T:TableBase {
 			Dictionary<T,string?> dictTexts=new Dictionary<T,string?>(ReferenceEqualityComparer.Instance);

@@ -106,20 +106,25 @@ namespace OpenPmsDental {
 				return true;//All completed procs match appt, so ignore completed procedures when running Procedures.UpdateProcsInApptHelper()
 			}
 			List<long> listProcNums=listProceduresCompletedWithDifferentProv.Select(x => x.ProcNum).ToList();
+			bool isReadThroughApi=OpenPmsDentalBusiness.Api.Procs.ProcedureReads.IsOn();
+			(bool hasReceivedClaimProc,bool hasPaySplits)=isReadThroughApi ? OpenPmsDentalBusiness.Api.Procs.ProcedureReads.GetWhatKeepsProvider(listProcNums) : (false,false);//READS-CLINICAL
 			if(PrefC.GetBool(PrefName.ProcProvChangesClaimProcWithClaim)) {
-				List<ClaimProc> listClaimProcs=ClaimProcs.RefreshForProcs(listProcNums);
-				if(listClaimProcs.Any(x => x.Status==ClaimProcStatus.Received
-					|| x.Status==ClaimProcStatus.Supplemental
-					|| x.Status==ClaimProcStatus.CapClaim)) 
-				{
+				if(!isReadThroughApi) {
+					hasReceivedClaimProc=ClaimProcs.RefreshForProcs(listProcNums).Any(x => x.Status==ClaimProcStatus.Received
+						|| x.Status==ClaimProcStatus.Supplemental
+						|| x.Status==ClaimProcStatus.CapClaim);
+				}
+				if(hasReceivedClaimProc) {
 					MsgBox.Show("Procedures","The appointment provider does not match the provider on at least one procedure that is attached " 
 						+"to a claim.\r\nThe provider on the procedure(s) cannot be changed.");
 					isTold=true;
 					return true;
 				}
 			}
-			List<PaySplit> listPaySplits=PaySplits.GetPaySplitsFromProcs(listProcNums);
-			if(listPaySplits.Count>0) {
+			if(!isReadThroughApi) {
+				hasPaySplits=PaySplits.GetPaySplitsFromProcs(listProcNums).Count>0;
+			}
+			if(hasPaySplits) {
 				MsgBox.Show("Procedures","The appointment provider does not match the provider on at least one completed procedure.\r\n"
 					+"The procedure provider cannot be changed to match the appointment provider because the paysplit provider would no longer match.  "
 					+"Any change to the provider on the completed procedure(s) or paysplit(s) will have to be made manually.");

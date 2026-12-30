@@ -137,7 +137,7 @@ namespace OpenPmsDental {
 			}
 			bool isSignatureRemoved=_signatureChanged && !isSigned && !isTextChanged && IsNoteSignedAtLoad();
 			bool isLabFeesChanged=CultureInfo.CurrentCulture.Name.EndsWith("CA") && !_procedureCode.IsCanadianLab && GetCanadaLabFees()!=_canadaLabFeesAtLoad;
-			List<Procedure> listProceduresLab=!isLabFeesChanged || IsUnsaved ? new List<Procedure>() : Procedures.GetCanadianLabFees(_procedure.ProcNum);
+			List<Procedure> listProceduresLab=!isLabFeesChanged || IsUnsaved ? new List<Procedure>() : ReadLabFees();
 			double labFee1=PIn.Double(textCanadaLabFee1.Text);
 			double labFee2=PIn.Double(textCanadaLabFee2.Text);
 			if(isLabFeesChanged && LabFeesApi.IsAdding(listProceduresLab,labFee1,labFee2) && Procedures.IsAttachedToClaim(_procedure,_listClaimProcs)) {

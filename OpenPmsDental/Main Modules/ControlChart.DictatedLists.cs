@@ -216,7 +216,7 @@ namespace OpenPmsDental {
 		///its window only until that is saved.</summary>
 		private void Observations_OpenPlannedAppt(OrderItem orderItem,List<long> listProcNums,Action actionDone) {
 			long aptNum=0;
-			PlannedApptStatus plannedApptStatus=AppointmentL.CreatePlannedAppt(GetPatientWhole(),ChartModules.GetPlannedApt(Pd.PatNum).Rows.Count+1,listProcNums.Count==0 ? null : listProcNums,
+			PlannedApptStatus plannedApptStatus=AppointmentL.CreatePlannedAppt(GetPatientWhole(),(IsReadThroughApi ? Pd.TablePlannedAppts : ChartModules.GetPlannedApt(Pd.PatNum)).Rows.Count+1,listProcNums.Count==0 ? null : listProcNums,
 				actionPrepare:(formApptEdit,appointment) => {
 					aptNum=appointment.AptNum;
 					formApptEdit.NoteDictated=orderItem.GetNote();
@@ -310,8 +310,8 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Today's appointment when there is one, 0 for none or for several: nothing is guessed.</summary>
-		private static long Observations_GetAptNumOfVisit(long patNum) {
-			List<Appointment> listAppointments=Appointments.GetTodaysApptsForPat(patNum).FindAll(x => x.AptStatus==ApptStatus.Scheduled || x.AptStatus==ApptStatus.Complete);
+		private long Observations_GetAptNumOfVisit(long patNum) {
+			List<Appointment> listAppointments=GetAppointmentsToday(patNum).FindAll(x => x.AptStatus==ApptStatus.Scheduled || x.AptStatus==ApptStatus.Complete);
 			return listAppointments.Count==1 ? listAppointments[0].AptNum : 0;
 		}
 

@@ -690,7 +690,7 @@ namespace OpenPmsDental {
 			}
 			formProcEdit.ShowDialog();
 			List<long> listSelectedTpNums=gridTreatPlans.SelectedIndices.Select(x => _listTreatPlans[x].TreatPlanNum).ToList();
-			TreatPlanType treatPlanType=(DiscountPlanSubs.HasDiscountPlan(Pd.PatNum) ? TreatPlanType.Discount:TreatPlanType.Insurance);
+			TreatPlanType treatPlanType=GetTreatPlanType(Pd.PatNum);
 			AuditTreatPlans(Pd.PatNum,treatPlanType);
 			if(IsReadThroughApi) {//READS-CHART: what changed comes with the save, and the selection stays
 				ChartLook();
@@ -731,13 +731,16 @@ namespace OpenPmsDental {
 			if(!CultureInfo.CurrentCulture.Name.EndsWith("CA")) {
 				return;
 			}
-			Procedure procedureSelected=Procedures.GetOneProc(procTpSelected.ProcNumOrig,false);
+			Procedure procedureSelected=GetProcedureShown(procTpSelected.ProcNumOrig);
+			if(procedureSelected==null) {
+				return;
+			}
 			for(int i=0;i<gridTpProcs.ListGridRows.Count;i++) {
 				if(gridTpProcs.ListGridRows[i].Tag==null) {
 					continue;
 				}
 				ProcTP procTP=(ProcTP)gridTpProcs.ListGridRows[i].Tag;
-				Procedure procedureLab=Procedures.GetOneProc(procTP.ProcNumOrig,false);
+				Procedure procedureLab=GetProcedureShown(procTP.ProcNumOrig);
 				if(procedureLab==null) {
 					continue;
 				}
@@ -819,7 +822,7 @@ namespace OpenPmsDental {
 				ModuleSelected(Pd.PatNum);//MA-ROUTE-TP: the priorities as they are stored
 				return;
 			}
-			TreatPlanType treatPlanType=DiscountPlanSubs.HasDiscountPlan(Pd.PatNum)?TreatPlanType.Discount:TreatPlanType.Insurance;
+			TreatPlanType treatPlanType=GetTreatPlanType(Pd.PatNum);
 			AuditTreatPlans(Pd.PatNum,treatPlanType);//consider adding logic here to update active plan priorities instead of calling the entire AuditPlans function
 			listTreatPlanNumsSelected.ForEach(x => gridTreatPlans.SetSelected(_listTreatPlans.IndexOf(_listTreatPlans.FirstOrDefault(y => y.TreatPlanNum==x)),true));
 			FillTpProcs();
@@ -1081,8 +1084,8 @@ namespace OpenPmsDental {
 			if(!CanAttachLabFee(isSilent:false,listProcNumsReg,listProcNumsLab)) {
 				return;
 			}
-			List<ClaimProc> listClaimProcsForProc = ClaimProcs.RefreshForProc(listProcNumsReg[0]);
-			Procedure procedure = Procedures.GetOneProc(listProcNumsReg[0],false);
+			List<ClaimProc> listClaimProcsForProc=GetClaimProcsOfRow(listProcNumsReg[0]);
+			Procedure procedure=GetProcedureShown(listProcNumsReg[0]);
 			if(Procedures.IsAttachedToClaim(procedure,listClaimProcsForProc)) {
 				MsgBox.Show(this,Lan.g(this,"Cannot attach a lab fee to a procedure already on a claim."));
 				return;
@@ -1127,7 +1130,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			Procedure procedureLab=Procedures.GetOneProc(PIn.Long(dataRow["ProcNum"].ToString()),false);
-			List<ClaimProc> listClaimProcsForProc=ClaimProcs.RefreshForProc(procedureLab.ProcNum);
+			List<ClaimProc> listClaimProcsForProc=GetClaimProcsOfRow(procedureLab.ProcNum);
 			if(Procedures.IsAttachedToClaim(procedureLab,listClaimProcsForProc)) {
 				MsgBox.Show(this,"Cannot detach a lab procedure already on a claim.");
 				return;
@@ -1743,7 +1746,7 @@ namespace OpenPmsDental {
 						if(procNum==0) {
 							continue;
 						}
-						clinicNum=Procedures.GetClinicNum(procNum);
+						clinicNum=GetClinicNumOfRow(procNum);
 						if(clinicNum!=0) {//The first clinicNum that's encountered
 							//Description is used here because it can be printed and shown to the patient.
 							text=Clinics.GetDesc(clinicNum);
@@ -2169,7 +2172,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(checkTreatPlans.Checked) {
-				TreatPlanType treatPlanType=(DiscountPlanSubs.HasDiscountPlan(Pd.PatNum)?TreatPlanType.Discount:TreatPlanType.Insurance);
+				TreatPlanType treatPlanType=GetTreatPlanType(Pd.PatNum);
 				AuditTreatPlans(Pd.PatNum,treatPlanType);
 			}
 			gridTreatPlans.SetAll(false);
@@ -3013,7 +3016,7 @@ namespace OpenPmsDental {
 			List<long> listAptNums=new List<long>();
 			for(int i=0;i<gridPlanned.SelectedIndices.Length;i++) {
 				long aptNum=PIn.Long(_listDataRowsPlannedAppts[gridPlanned.SelectedIndices[i]]["AptNum"].ToString());
-				if(Procedures.GetProcsForSingle(aptNum,true).Count(x => x.ProcStatus==ProcStat.C)>0) {
+				if(GetProceduresOfAppointment(aptNum,isPlanned:true).Exists(x => x.ProcStatus==ProcStat.C)) {
 					MsgBox.Show(this,"Not allowed to send a planned appointment to the pinboard if completed procedures are attached. Edit the planned "
 						+"appointment first.");
 					return;
@@ -4983,10 +4986,7 @@ namespace OpenPmsDental {
 				RefreshModuleData(0,isFullRefresh);
 			}
 			if(checkTreatPlans.Checked) {
-				TreatPlanType treatPlanType=TreatPlanType.Insurance;
-				if(DiscountPlanSubs.HasDiscountPlan(patNum)) {
-					treatPlanType=TreatPlanType.Discount;
-				}
+				TreatPlanType treatPlanType=GetTreatPlanType(patNum);
 				AuditTreatPlans(patNum,treatPlanType);
 			}
 			//FB-4g: the refresh and the layout drawn once, at the end, instead of each passing state (the tooth chart at its usual size and back)
@@ -7158,19 +7158,21 @@ namespace OpenPmsDental {
 			List<string> listCodesExcluded=CovCats.GetValidCodesForEbenCat(EbenefitCategory.Diagnostic)
 				.Union(CovCats.GetValidCodesForEbenCat(EbenefitCategory.DiagnosticXRay))
 				.Union(CovCats.GetValidCodesForEbenCat(EbenefitCategory.RoutinePreventive)).ToList();
-			List<Procedure> listProceduresEligible=Procedures.RefreshForStatus(Pd.PatNum,ProcStat.TP)
-				.Where(x => !listCodesExcluded.Contains(ProcedureCodes.GetProcCode(x.CodeNum).ProcCode))
+			List<Procedure> listProceduresTP=GetProceduresWhole().FindAll(x => x.ProcStatus==ProcStat.TP);
+			List<Procedure> listProceduresEligible=listProceduresTP
+				.Where(x => x.AptNum==0 && !listCodesExcluded.Contains(ProcedureCodes.GetProcCode(x.CodeNum).ProcCode))
 				.ToList();
 			if(listProceduresEligible.Count==0 || listProceduresEligible.Any(x => x.PlannedAptNum!=0)) {//No eligible procs or already an existing planned appt
 				return;
 			}
-			if(!Procedures.RefreshForStatus(Pd.PatNum,ProcStat.TP,false).Any(x => x.DateTP==DateTime.Now.Date)) {
+			if(!listProceduresTP.Any(x => x.DateTP==DateTime.Now.Date)) {
 				return;//Patient does not have any work that was TP today
 			}
 			//Make sure patient has no future scheduled non-recall appointment
-			List<Appointment> listAppointments=Appointments.GetFutureSchedApts(Pd.PatNum).FindAll(x => x.AptDateTime.Date>DateTime.Now.Date);
+			List<Appointment> listAppointments=(IsReadThroughApi ? Pd.ListAppointments.FindAll(x => x.AptStatus==ApptStatus.Scheduled) : Appointments.GetFutureSchedApts(Pd.PatNum))
+				.FindAll(x => x.AptDateTime.Date>DateTime.Now.Date);
 			for(int i=0;i<listAppointments.Count();i++) {
-				List<Procedure> listProceduresOnAppt=Procedures.GetProcsForSingle(listAppointments[i].AptNum,false);
+				List<Procedure> listProceduresOnAppt=GetProceduresOfAppointment(listAppointments[i].AptNum,isPlanned:false);
 				if(listProceduresOnAppt.Any(x => !listCodesExcluded.Contains(ProcedureCodes.GetProcCode(x.CodeNum).ProcCode))) {
 					return;//Patient has a future scheduled appt that is not Diagnostic,Xray,or Preventative
 				}
@@ -9376,7 +9378,7 @@ namespace OpenPmsDental {
 						surf=Tooth.SurfTidyForClaims(textSurf.Text,toothNumString);
 					}
 					bool isAdditional=n>0;
-					bool willBeMissing=Procedures.WillBeMissing(toothNumString,Pd.PatNum);//db call, but this NEEDS to happen.
+					bool willBeMissing=WillBeMissing(toothNumString);//db call, but this NEEDS to happen.
 					long codeNum=AutoCodeItems.GetCodeNum(listAutoCodeNums[i],toothNumString,surf,isAdditional,Pd.PatNum,Pd.Patient.Age,willBeMissing);
 					listProcedureCodes.Add(ProcedureCodes.GetProcCode(codeNum));
 				}
@@ -9575,7 +9577,7 @@ namespace OpenPmsDental {
 						surf=Tooth.SurfTidyForClaims(textSurf.Text,toothNumString);
 					}
 					procedure.IsAdditional=n>0;	//This is used for determining the correct autocode in a little bit.
-					bool willBeMissing=Procedures.WillBeMissing(toothNumString,Pd.PatNum);
+					bool willBeMissing=WillBeMissing(toothNumString);
 					procedure.CodeNum=AutoCodeItems.GetCodeNum(listAutoCodeNums[i],toothNumString,surf,procedure.IsAdditional,Pd.PatNum,Pd.Patient.Age,willBeMissing);
 					treatmentArea=ProcedureCodes.GetProcCode(procedure.CodeNum).TreatArea;
 					if((treatmentArea==TreatmentArea.None

@@ -167,8 +167,9 @@ namespace OpenPmsDental {
 			_isStartingUp=true;
 			signatureBoxWrapper.ClearSignature();//an emptied box puts its own user on the note, so before the stored one is taken over
 			signatureBoxWrapper2.ClearSignature();
-			Procedure procedureStored=Procedures.GetOneProc(ProcedureGroup.ProcNum,true);
-			_procNoteNewestAtLoad=ProcNotes.GetNewestForProc(ProcedureGroup.ProcNum);
+			GroupNoteData groupNoteData=ProcedureReads.IsOn() ? GroupNoteData.ReadNow(ProcedureGroup.ProcNum,ProcedureGroup.PatNum) : null;
+			Procedure procedureStored=groupNoteData?.ProcedureGroup??Procedures.GetOneProc(ProcedureGroup.ProcNum,true);
+			_procNoteNewestAtLoad=groupNoteData==null ? ProcNotes.GetNewestForProc(ProcedureGroup.ProcNum) : groupNoteData.NoteNewest;
 			_procNoteNumAtLoad=_procNoteNewestAtLoad?.ProcNoteNum??0;
 			ProcNotes.CopySecondSignatureTo(_procNoteNewestAtLoad,procedureStored);
 			ProcNotes.CopySecondSignatureTo(_procNoteNewestAtLoad,ProcedureGroup);

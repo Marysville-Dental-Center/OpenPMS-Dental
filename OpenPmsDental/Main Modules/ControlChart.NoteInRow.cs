@@ -357,7 +357,7 @@ namespace OpenPmsDental {
 			if(procNumGroup==0 || rowGroup<0 || !gridProg.SelectedIndices.Contains(rowGroup)) {
 				return;
 			}
-			List<long> listProcNums=ProcGroupItems.GetForGroup(procNumGroup).Select(x => x.ProcNum).ToList();
+			List<long> listProcNums=(IsReadThroughApi ? Pd.ListProcGroupItems.FindAll(x => x.GroupNum==procNumGroup) : ProcGroupItems.GetForGroup(procNumGroup)).Select(x => x.ProcNum).ToList();
 			for(int i=0;i<listProcNums.Count;i++) {
 				int rowIndex=NoteRow_FindRowIndex(listProcNums[i]);
 				if(rowIndex>=0) {

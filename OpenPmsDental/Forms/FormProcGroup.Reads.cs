@@ -69,6 +69,14 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>The links as they are stored now, in the order that a signature's text has them.</summary>
+		private List<ProcGroupItem> ReadLinks() {
+			if(!ProcedureReads.IsOn()) {
+				return ProcGroupItems.GetForGroup(ProcedureGroup.ProcNum);
+			}
+			return ProcedureGroup.ProcNum<=0 ? new List<ProcGroupItem>() : GroupNoteData.ReadNow(ProcedureGroup.ProcNum,ProcedureGroup.PatNum)?.ListProcGroupItems??new List<ProcGroupItem>();
+		}
+
 		private bool IsInProcess(Procedure procedure) {
 			return IsOfAnswer(procedure) ? _groupNoteData!.ProcNumsInProcess.Contains(procedure.ProcNum) : ProcMultiVisits.IsProcInProcess(procedure.ProcNum);
 		}

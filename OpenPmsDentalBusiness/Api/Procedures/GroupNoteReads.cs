@@ -104,14 +104,21 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			ProcNumsInProcess=facts.Procedures.Where(x => x.MultiVisit?.IsInProcess==true && ToStatus(x.ProcStatus)==ProcStat.C).Select(x => x.ProcNum).ToHashSet();
 		}
 
-		///<summary>READS-TP: waits. Null when there is no group note of this number. patNum: whose it is, 0 when that is not known here. Throws ApiException.</summary>
-		public static GroupNoteData? Read(long procNumGroup,long patNum=0) {
+		///<summary>As it is stored now, for a caller that waits: after somebody else's save, and before a signature is made. Null: it does not exist any more. Throws ApiException.</summary>
+		public static GroupNoteData? ReadNow(long procNum,long patNum) {
+			return Read(procNum,patNum,isReread:true);
+		}
+
+		///<summary>READS-TP: waits. Null when there is no group note of this number. patNum: whose it is, 0 when that is not known here. isReread: not a new opening of the record. Throws ApiException.</summary>
+		public static GroupNoteData? Read(long procNumGroup,long patNum=0,bool isReread=false) {
 			if(procNumGroup<=0) {
 				return null;
 			}
 			GroupNoteQuestion groupNoteQuestion=new GroupNoteQuestion(procNumGroup,patNum);
+			ApiCall apiCall=groupNoteQuestion.MakeCall();
+			apiCall.IsReread=isReread;
 			try {
-				return new GroupNoteData(groupNoteQuestion,ProcedureCalls.GetSession().Send<JsonObject>(groupNoteQuestion.MakeCall()).Value!);
+				return new GroupNoteData(groupNoteQuestion,ProcedureCalls.GetSession().Send<JsonObject>(apiCall).Value!);
 			}
 			catch(ApiException ex) when(ex.Status==404) {
 				return null;

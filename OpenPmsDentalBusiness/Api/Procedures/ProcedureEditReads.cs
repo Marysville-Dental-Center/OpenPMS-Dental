@@ -140,6 +140,19 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			return ((jsonNode as JsonArray)??throw ApiRowValues.MakeInvalidAnswer(_operationId,"a list")).Select(x => ReadRow<T>(x)).ToList();
 		}
 
+		///<summary>As it is stored now, for a caller that waits. It is asked with the window's right, where the lists of claims' and payments' rows need others. Null: it does not exist any more. Throws ApiException.</summary>
+		public static ProcedureEditData? ReadNow(long procNum,long patNum) {
+			ProcedureEditQuestion procedureEditQuestion=new ProcedureEditQuestion(procNum,patNum);
+			ApiCall apiCall=procedureEditQuestion.MakeCall();
+			apiCall.IsReread=true;
+			try {
+				return new ProcedureEditData(procedureEditQuestion,ProcedureCalls.GetSession().Send<JsonObject>(apiCall).Value!);
+			}
+			catch(ApiException ex) when(ex.Status==404) {
+				return null;
+			}
+		}
+
 		///<summary>For a window to work with: its estimates and adjustments are changed there before they are saved.</summary>
 		public ProcEdit.LoadData MakeLoadData() {
 			return new ProcEdit.LoadData { ListPatPlans=LoadData.ListPatPlans.ToList(),ListInsSubs=LoadData.ListInsSubs.ToList(),ListInsPlans=LoadData.ListInsPlans.ToList(),ListBenefits=LoadData.ListBenefits.ToList(),
@@ -174,6 +187,14 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 
 		public static bool IsOn() {
 			return ApiRouting.IsReadInThisBuild(ApiArea.Procedures);
+		}
+
+		///<summary>Whether one of them has an insurance payment that was received or belongs to a capitation claim, and whether one has a payment: then its provider stays. The lists of claims' and
+		///payments' rows need rights that somebody who completes an appointment need not have; the list of procedures says it without giving more away.</summary>
+		//NOT TO BE SWITCHED ON before listProcedures answers these two members: until then the answer is refused as incomplete (ListWithFlags), never read as "no".
+		public static (bool hasReceivedClaimProc,bool hasPaySplits) GetWhatKeepsProvider(List<long> listProcNums) {
+			List<(DbProcedure row,bool[] arrayIsOn)> listAnswers=ApiRows.ListWithFlags(new ProcedureFilter { ProcNums=listProcNums },"HasReceivedClaimProc","HasPaySplits");
+			return (listAnswers.Exists(x => x.arrayIsOn[0]),listAnswers.Exists(x => x.arrayIsOn[1]));
 		}
 	}
 }

@@ -185,3 +185,21 @@ does not have.
 - An appointment that was changed was new in the grid only, not in the texts and the tooth chart.
 - A saved patient refreshed the dashboard twice.
 - When the alerts of a prescription could not be read, choosing it ended in an error; now the program says why, and makes no prescription without them.
+
+## 11. What the open windows ask while one works in them
+
+Opening Edit Procedure, a group note and the Chart is one answer each. What their commands asked besides, of the database, now comes from where it is already, or from the window's own answer once more:
+
+| Where | What | From |
+|---|---|---|
+| Edit Procedure | the estimates after another code was chosen, the laboratory procedures at the save, what the patient paid before the collections warning | `getProcedureEditData` again (`ProcedureEditData.ReadNow`): the lists of claims' and payments' rows need rights that a clinical user need not have |
+| Group note | the links to its procedures, in the order of the signature's text, before a signature is made or shown; the statuses for the audit trail | `getProcedureGroupNote` again (`GroupNoteData.ReadNow`) |
+| Both, and the note in the Chart's row | the newest note, before a changed note is saved over somebody else's | `listProcNotes` (`ProcNotes.GetNewestForProc`) |
+| Attaching procedures to a group note | the chosen procedures, at once instead of one by one | `Procedures.GetManyProc` |
+| Chart | whether a procedure is on a claim, the procedures of an appointment, today's appointments, which teeth will be missing, the clinic on the printed day sheet, the question about a planned appointment on leaving | the rows that it shows (`ControlChart.Reads.cs`) |
+| Everywhere | which procedures are a lingual Class V | `IsLingualClassV` of `listProcedures` |
+
+**Set Complete on an appointment** asks whether insurance or the patient already paid for a completed procedure with another provider; then its provider stays. `listProcedures` is to say both of each procedure (`ProcedureReads.GetWhatKeepsProvider`).
+**It is not to be switched on before the service answers them:** until then the answer counts as incomplete and is refused, never taken for "no".
+
+Not moved yet: the fees and the discount plan that the Chart reads for a new procedure, the histories for the window of an estimate, and the reminder about preauthorizations.
