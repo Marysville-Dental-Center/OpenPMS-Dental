@@ -266,6 +266,12 @@ namespace ApiTrialTests.Reads {
 			}));
 			yield return Make("Clearinghouses, the clinics' rows",ApiOperations.ListClearinghouses,new[] { "Clearinghouses.GetAllNonHq" },x => new[] { Ask("whose they are, and the export path",() => Clearinghouses.GetAllNonHq()
 				.Select(y => y.HqClearinghouseNum+" "+y.ClinicNum+" "+y.ExportPath).OrderBy(y => y,StringComparer.Ordinal).ToList()) });
+			yield return Make("Clearinghouse of a clinic",ApiOperations.ListClearinghouses,new[] { "Clearinghouses.GetForClinic" },x => Clearinghouses.GetAllNonHq().Take(COUNT).Select(y => Ask(
+				"ClearinghouseNum "+y.HqClearinghouseNum+", ClinicNum "+y.ClinicNum,() => {//what the API has of it: without the sign-in and what only a send needs
+					Clearinghouse clearinghouse=Clearinghouses.GetForClinic(new Clearinghouse { ClearinghouseNum=y.HqClearinghouseNum },y.ClinicNum);
+					return new List<string> { string.Join("|",clearinghouse.ClearinghouseNum,clearinghouse.ExportPath,clearinghouse.ResponsePath,clearinghouse.SenderName,clearinghouse.SenderTelephone,
+						clearinghouse.IsClaimExportAllowed,clearinghouse.IsEraDownloadAllowed,clearinghouse.IsAttachmentSendAllowed,clearinghouse.CommBridge,clearinghouse.Eformat) };
+				})));
 			yield return Make("Edit Clearinghouse",ApiOperations.GetClearinghouseEdit,Array.Empty<string>(),x => GetNums(x,"clearinghouse","HqClearinghouseNum").Take(COUNT).Select(y => Ask("ClearinghouseNum "+y,() => ShowClearinghouse(y))));
 			ReadTrial readTrialMerge=Make("Patients to merge",ApiOperations.GetFamilyModule,new[] { "PatientForMerge.Get" },x => GetNums(x,"patient","PatNum").Where(y => y!=NONE).Select(y => new ReadCase("PatNum "+y,() => {
 				SecurityLogs.MakeLogEntry(EnumPermType.FamilyModule,y,"");//the program's own window writes none (the port note)

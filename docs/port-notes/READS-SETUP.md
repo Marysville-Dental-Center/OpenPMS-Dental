@@ -107,6 +107,8 @@ The parts below say what was needed when both were compared. This is what the sp
 | Medications, "InUse" | `listMedicationsInUse`: the numbers alone | sets the mark in the list it has |
 | Code groups, code systems | `getCodeGroupsReset`; `countCodeSystemCodes`, without the headings of ICD-10 | asks when the window opens and after an import |
 | The server's facts (9) | `getServerInfo` for every signed-in user; `DatabaseBytes` is 0 without `Setup`, and counts the tables that the service uses | About, Computers, Database Maintenance; the line with the name of the database's service goes |
+| What a clinic has of its own for a clearinghouse (`GetForClinic`) | `listClearinghouses` by clearinghouse and clinic, for every signed-in user | lays it over the practice's row. The sign-in, the sender's tax number and what else only a send needs are "not known" in the result (`Clearinghouse.IsKnown`), and come with the operation of the send. So the reports' folder can be looked at, and what is in it imported, without a sign-in |
+| Preferences that were read around the memory (`PrefC.GetStringNoCache`, `Prefs.GetBoolNoCache`) | nothing: the lists in memory, which the events keep as new; also what only a job writes, such as when the reports were fetched last | |
 | Before a delete (6) | `deleteEmployer` refuses with 409 `in_use` and names the first 100 | |
 
 Edit Maintenance Item needs nothing more.

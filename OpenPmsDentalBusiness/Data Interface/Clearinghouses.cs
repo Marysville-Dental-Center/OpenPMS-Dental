@@ -242,6 +242,9 @@ namespace OpenPmsDentalBusiness {
 			if(clinicNum==0) { //HQ
 				return null;
 			}
+			if(Api.InsuranceSetup.ClearinghouseCalls.IsReadOn()) {//READS-SETUP: without the sign-in and what only a send needs
+				return Api.InsuranceSetup.ClearinghouseCalls.GetClinicRow(clearinghouseHq.ClearinghouseNum,clinicNum);
+			}
 			string command="SELECT * FROM clearinghouse WHERE HqClearinghouseNum="+clearinghouseHq.ClearinghouseNum+" AND ClinicNum="+POut.Long(clinicNum);
 			Clearinghouse clearinghouseRetVal=Crud.ClearinghouseCrud.SelectOne(command);
 			if(clearinghouseRetVal==null) {
@@ -354,7 +357,8 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Replaces all clinic-level fields in ClearinghouseHq with non-blank fields in clearinghouseClin.
-		///Non clinic-level fields are commented out and not replaced.</summary>
+		///Non clinic-level fields are commented out and not replaced. A clinic-level field that the clinic's row came without (READS-SETUP) is not known in the result either: the practice's may not be
+		///the clinic's.</summary>
 		public static Clearinghouse OverrideFields(Clearinghouse clearinghouseHq,Clearinghouse clearinghouseClin) {
 			Meth.NoCheckMiddleTierRole();
 			if(clearinghouseHq==null) {
@@ -388,7 +392,7 @@ namespace OpenPmsDentalBusiness {
 			//if(!String.IsNullOrEmpty(clearinghouseClin.ISA05)) {
 			//	clearinghouseRetVal.ISA05=clearinghouseClin.ISA05;
 			//}
-			if(!String.IsNullOrEmpty(clearinghouseClin.SenderTIN)) {
+			if(clearinghouseClin.IsKnown(nameof(SenderTIN)) && !String.IsNullOrEmpty(clearinghouseClin.SenderTIN)) {
 				clearinghouseRetVal.SenderTIN=clearinghouseClin.SenderTIN;
 			}
 			//if(!String.IsNullOrEmpty(clearinghouseClin.ISA07)) {
@@ -400,7 +404,7 @@ namespace OpenPmsDentalBusiness {
 			//if(!String.IsNullOrEmpty(clearinghouseClin.ISA15)) {
 			//	clearinghouseRetVal.ISA15=clearinghouseClin.ISA15;
 			//}
-			if(!String.IsNullOrEmpty(clearinghouseClin.Password)) {
+			if(clearinghouseClin.IsKnown(nameof(Password)) && !String.IsNullOrEmpty(clearinghouseClin.Password)) {
 				clearinghouseRetVal.Password=clearinghouseClin.Password;
 			}
 			if(!String.IsNullOrEmpty(clearinghouseClin.ResponsePath)) {
@@ -409,14 +413,14 @@ namespace OpenPmsDentalBusiness {
 			//if(clearinghouseClin.CommBridge!=0 && clearinghouseClin.CommBridge!=null) {
 			//	clearinghouseRetVal.CommBridge=clearinghouseClin.CommBridge;
 			//}
-			if(!String.IsNullOrEmpty(clearinghouseClin.ClientProgram)) {
+			if(clearinghouseClin.IsKnown(nameof(ClientProgram)) && !String.IsNullOrEmpty(clearinghouseClin.ClientProgram)) {
 				clearinghouseRetVal.ClientProgram=clearinghouseClin.ClientProgram;
 			}
 			//clearinghouseRetVal.LastBatchNumber=;//Not editable is UI and should not be updated here.  See GetNextBatchNumber() above.
 			//if(clearinghouseClin.ModemPort!=0 && clearinghouseClin.ModemPort!=null) {
 			//	clearinghouseRetVal.ModemPort=clearinghouseClin.ModemPort;
 			//}
-			if(!String.IsNullOrEmpty(clearinghouseClin.LoginID)) {
+			if(clearinghouseClin.IsKnown(nameof(LoginID)) && !String.IsNullOrEmpty(clearinghouseClin.LoginID)) {
 				clearinghouseRetVal.LoginID=clearinghouseClin.LoginID;
 			}
 			if(!String.IsNullOrEmpty(clearinghouseClin.SenderName)) {
@@ -443,12 +447,16 @@ namespace OpenPmsDentalBusiness {
 			//if(!String.IsNullOrEmpty(clearinghouseClin.SeparatorSegment)) {
 			//	clearinghouseRetVal.SeparatorSegment=clearinghouseClin.SeparatorSegment;
 			//}
-			if(!String.IsNullOrEmpty(clearinghouseClin.LocationID)) {
+			if(clearinghouseClin.IsKnown(nameof(LocationID)) && !String.IsNullOrEmpty(clearinghouseClin.LocationID)) {
 				clearinghouseRetVal.LocationID=clearinghouseClin.LocationID;
 			}
 			clearinghouseRetVal.IsAttachmentSendAllowed=clearinghouseClin.IsAttachmentSendAllowed;
 			//Open Dental 25.2: XConnect is turned on per clinic, like attachment sending.
-			clearinghouseRetVal.EnableXConnect=clearinghouseClin.EnableXConnect;
+			if(clearinghouseClin.IsKnown(nameof(Clearinghouse.EnableXConnect))) {
+				clearinghouseRetVal.EnableXConnect=clearinghouseClin.EnableXConnect;
+			}
+			clearinghouseRetVal.SetNotKnownAs(clearinghouseClin,nameof(Clearinghouse.SenderTIN),nameof(Clearinghouse.Password),nameof(Clearinghouse.ClientProgram),nameof(Clearinghouse.LoginID),
+				nameof(Clearinghouse.LocationID),nameof(Clearinghouse.EnableXConnect));
 			return clearinghouseRetVal;
 		}
 

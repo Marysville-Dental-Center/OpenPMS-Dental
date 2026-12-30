@@ -178,6 +178,20 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(_standIn.ListFills.All(x => x.Contains("Prefs")==x.Contains("PrefsOfJobs")));
 		}
 
+		///<summary>What used to go around the memory, because another computer or a job may have written it: the events keep the lists as new, and there is no database here to ask.</summary>
+		[TestMethod]
+		public void APreferenceThatMustBeNew_ComesFromTheLists() {
+			_standIn.Set("Prefs",new Pref { PrefNum=1,PrefName="ReportsShowPatNum",ValueString="1" });
+			_standIn.Set("PrefsOfJobs",new Pref { PrefNum=2,PrefName="ClaimReportReceiveLastDateTime",ValueString="2026-01-05 08:00:00" });
+			Assert.IsTrue(Prefs.GetBoolNoCache(PrefName.ReportsShowPatNum));
+			Assert.IsFalse(Prefs.GetBoolNoCache(PrefName.EasyNoClinics),"without a row");
+			Assert.AreEqual("",PrefC.GetStringNoCache(PrefName.DateLastAging));
+			Assert.AreEqual("2026-01-05 08:00:00",PrefC.GetStringNoCache(PrefName.ClaimReportReceiveLastDateTime));
+			_standIn.Set("PrefsOfJobs",new Pref { PrefNum=2,PrefName="ClaimReportReceiveLastDateTime",ValueString="2026-01-05 09:00:00" });
+			_lists.Load(new[] { "PrefsOfJobs" },isAgain:false,isBackground:true);
+			Assert.AreEqual("2026-01-05 09:00:00",PrefC.GetStringNoCache(PrefName.ClaimReportReceiveLastDateTime));
+		}
+
 		[TestMethod]
 		public void ACacheThatWasCleared_IsAskedForAgain_UsedOrNot() {
 			_standIn.Set("Sites",MakeSite(1,"North"));

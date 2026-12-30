@@ -318,6 +318,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),prefName);
 			}
+			if(Prefs.TryGetFromApiLists(prefName,out string value)) {
+				return value;
+			}
 			string command="SELECT ValueString FROM preference WHERE PrefName='"+POut.String(prefName.ToString())+"'";
 			return Db.GetScalar(command);
 		}

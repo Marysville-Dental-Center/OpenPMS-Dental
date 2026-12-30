@@ -181,6 +181,19 @@ namespace OpenPmsDentalBusiness{
 			return _prefCache.GetWhere(x => !Api.Rows.ApiLeftOut.IsNotKnown(x,nameof(Pref.ValueString))).ToDictionary(x => x.PrefName,x => x.ValueString??"");
 		}
 
+		///<summary>For a value that must be as new as it is stored. READS-L1: the lists in memory are, when they are the OpenPMS API's: its events change them, also what only a job writes
+		///(PrefsOfJobs). False when the database has to be asked: the lists are its own, or the value is one that the lists come without. value: "" for one that has no row.</summary>
+		public static bool TryGetFromApiLists(PrefName prefName,out string value) {
+			value="";
+			if(!Api.ApiLists.IsOn() || !IsValueKnown(prefName.ToString())) {
+				return false;
+			}
+			if(_prefCache.GetContainsKey(prefName.ToString())) {
+				value=_prefCache.GetOne(prefName.ToString()).ValueString??"";
+			}
+			return true;
+		}
+
 		public static void RemoveFlagNoCache<T>(PrefName prefName,T enumFlag) where T : Enum {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),prefName,enumFlag);
@@ -219,6 +232,9 @@ namespace OpenPmsDentalBusiness{
 		public static bool GetBoolNoCache(PrefName prefName) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),prefName);
+			}
+			if(TryGetFromApiLists(prefName,out string value)) {
+				return PIn.Bool(value);
 			}
 			string command="SELECT ValueString FROM preference WHERE PrefName = '"+POut.String(prefName.ToString())+"'";
 			return PIn.Bool(Db.GetScalar(command));

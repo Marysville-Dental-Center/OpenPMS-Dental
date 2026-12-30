@@ -175,6 +175,18 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 			}
 		}
 
+		///<summary>READS-SETUP: what a clinic has of its own for one clearinghouse, or null. Any signed-in user may ask: it is without the sign-in and what else only a send or a request needs, as the
+		///practice's row in memory is (Clearinghouse.IsKnown). Throws ApiException.</summary>
+		public static DbClearinghouse? GetClinicRow(long clearinghouseNumHq,long clinicNum) {
+			ApiOperation apiOperation=ApiOperations.ListClearinghouses;
+			JsonObject jsonObject=SetupListCalls.Send<JsonObject>(new ApiCall(apiOperation) { Query=new[] {
+				KeyValuePair.Create(nameof(DbClearinghouse.HqClearinghouseNum),clearinghouseNumHq.ToString(CultureInfo.InvariantCulture)),
+				KeyValuePair.Create(nameof(DbClearinghouse.ClinicNum),clinicNum.ToString(CultureInfo.InvariantCulture)) } }).Value!;
+			JsonArray jsonArray=(jsonObject["Items"] as JsonArray)??throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,"Items");
+			return jsonArray.Select(x => (DbClearinghouse)ApiRowValues.FromRead(ApiReferenceLists.Get("Clearinghouses").Table,(x as JsonObject)??throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,"a row"),
+				apiOperation.OperationId)).OrderBy(x => x.ClearinghouseNum).FirstOrDefault();//a clinic can have several rows from long ago; they are alike
+		}
+
 		///<summary>READS-SETUP: the practice's row with those of its clinics, as Edit Clearinghouse shows them. Throws ApiException.</summary>
 		public static (DbClearinghouse clearinghouseHq,List<DbClearinghouse> listClinics) GetEdit(long clearinghouseNum) {
 			ApiOperation apiOperation=ApiOperations.GetClearinghouseEdit;

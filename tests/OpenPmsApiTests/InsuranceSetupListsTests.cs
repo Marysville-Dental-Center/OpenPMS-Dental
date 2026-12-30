@@ -420,6 +420,40 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>What a clinic has of its own lies over the practice's row. What the answer is without is not known in the result, whatever the practice's row has there, and can be asked for without an
+		///exception; what is always the practice's stays.</summary>
+		[TestMethod]
+		public void ClearinghouseOfAClinic_LiesOverThePractices_AndSaysWhatIsNotKnown() {
+			JsonObject MakeRow(long clearinghouseNum,string responsePath) {
+				return new JsonObject { ["ClearinghouseNum"]=clearinghouseNum,["Description"]="Sample",["ExportPath"]="",["Payors"]="",["Eformat"]="x837D_5010_dental",["ISA05"]="ZZ",["ISA07"]="ZZ",["ISA08"]="CLINIC",
+					["ISA15"]="P",["ResponsePath"]=responsePath,["SenderName"]="Example Clinic",["SenderTelephone"]="",["GS03"]="CLINIC",["ISA16"]="",["SeparatorData"]="",["SeparatorSegment"]="",["ClinicNum"]=5,
+					["HqClearinghouseNum"]=14,["IsEraDownloadAllowed"]="None",["IsClaimExportAllowed"]=false,["IsAttachmentSendAllowed"]=true,["LocationID"]="",["CommBridge"]="ClaimConnect" };
+			}
+			JsonArray jsonArray=new JsonArray(MakeRow(32,"C:\\Example\\Later"),MakeRow(31,"C:\\Example\\Reports"));
+			_kit.Lists.Serve(ApiOperations.ListClearinghouses,call => new JsonObject { ["Items"]=jsonArray.DeepClone() });
+			Clearinghouse clearinghouseHq=new Clearinghouse { ClearinghouseNum=14,HqClearinghouseNum=14,ISA08="PRACTICE",ISA02="A",GS03="PRACTICE",ExportPath="C:\\Example\\Out",ResponsePath="C:\\Example\\In",
+				SenderTIN="000000000",Password="Sample",ClientProgram="",LoginID="practice",SenderName="Example Dental",SenderTelephone="5035550101",LocationID="L1",EnableXConnect=true };
+			ReadThroughTheApi(() => {
+				Clearinghouse clearinghouse=Clearinghouses.OverrideFields(clearinghouseHq,Clearinghouses.GetForClinic(clearinghouseHq,5));
+				_kit.AssertRequests("GET /clearinghouses?HqClearinghouseNum=14&ClinicNum=5");
+				Assert.AreEqual((31L,5L,"C:\\Example\\Reports","C:\\Example\\Out","Example Clinic","5035550101"),(clearinghouse.ClearinghouseNum,clearinghouse.ClinicNum,clearinghouse.ResponsePath,clearinghouse.ExportPath,
+					clearinghouse.SenderName,clearinghouse.SenderTelephone));
+				Assert.AreEqual(("PRACTICE","A","PRACTICE","L1"),(clearinghouse.ISA08,clearinghouse.ISA02,clearinghouse.GS03,clearinghouse.LocationID));
+				string[] arrayColumns={ "SenderTIN","Password","ClientProgram","LoginID","EnableXConnect" };
+				Assert.IsTrue(arrayColumns.All(x => !clearinghouse.IsKnown(x) && clearinghouseHq.IsKnown(x)));
+				Assert.IsTrue(clearinghouse.IsKnown("ISA02") && clearinghouse.IsKnown("LocationID"));
+				Assert.Throws<ColumnNotKnownException>(() => clearinghouse.LoginID);
+				Assert.Throws<ColumnNotKnownException>(() => clearinghouse.EnableXConnect);
+				Assert.AreEqual("practice",clearinghouseHq.LoginID,"the practice's own row stays");
+				jsonArray.Clear();
+				clearinghouse=Clearinghouses.OverrideFields(clearinghouseHq,Clearinghouses.GetForClinic(clearinghouseHq,5));
+				Assert.AreEqual((14L,"practice"),(clearinghouse.ClearinghouseNum,clearinghouse.LoginID),"a clinic without a row of its own");
+				_kit.TakeRequests();
+				Assert.IsNull(Clearinghouses.GetForClinic(clearinghouseHq,0));
+				_kit.AssertRequests();
+			});
+		}
+
 		[TestMethod]
 		public void Clearinghouse_IsDeletedWhole() {
 			_kit.Lists.Documents["/clearinghouses/14/Edit"]=new JsonObject { ["ClearinghouseNum"]=14 };

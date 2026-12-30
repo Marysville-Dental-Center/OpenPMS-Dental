@@ -43,7 +43,7 @@ namespace ODOPTSTests {
 					try {
 						actual=new AutomationCase(jsonElement).Run();
 					}
-					catch(Exception ex) when(ex is not UnitTestAssertException) {
+					catch(Exception ex) when(!(ex is UnitTestAssertException)) {
 						actual=ex.GetType().Name+" "+ex.Message+" "+ex.StackTrace!.Split('\n').FirstOrDefault(x => x.Contains("OpenPmsDentalBusiness"))?.Trim();
 					}
 					if(actual!=expected) {

@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Runtime.Serialization;
 using System.Text;
 using System.Xml;
@@ -77,6 +78,18 @@ namespace OpenPmsDentalBusiness {
 		///<summary>For a copy made column by column: what the other row came without is not known here either.</summary>
 		public void TakeColumnsNotKnown(TableBase row) {
 			_arrayColumnsNotKnown=row._arrayColumnsNotKnown;
+		}
+
+		///<summary>These columns are not known here when the other row came without them: whatever stands here is not the other row's.</summary>
+		internal void SetNotKnownAs(TableBase row,params string[] arrayColumns) {
+			string[] arrayNotKnown=arrayColumns.Where(x => Api.Rows.ApiLeftOut.IsNotKnown(row,x)).ToArray();
+			if(arrayNotKnown.Length==0) {
+				return;
+			}
+			foreach(System.Reflection.FieldInfo fieldInfo in arrayNotKnown.Select(x => TableColumns.GetField(GetType(),x))) {
+				fieldInfo.SetValue(this,fieldInfo.FieldType==typeof(string) ? "" : Activator.CreateInstance(fieldInfo.FieldType));
+			}
+			SetColumnsNotKnown((_arrayColumnsNotKnown??new string[0]).Union(arrayNotKnown).ToArray());
 		}
 
 		internal void SetColumnsNotKnown(string[] arrayColumns) {

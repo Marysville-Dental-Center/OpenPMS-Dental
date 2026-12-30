@@ -44,10 +44,19 @@ namespace OpenPmsDental{
 			if(!IsAutomaticMode) {
 				return;
 			}
+			if(OpenPmsDentalBusiness.Eclaims.OpenPmsApiClearinghouse.IsSendingTheApis()) {//CLAIMS-MOVE-10 (E11): the API imports the reports, so nothing of the clearinghouse is asked for
+				Close();
+				return;
+			}
 			labelRetrieving.Visible=true;
 			Cursor=Cursors.WaitCursor;
 			Clearinghouse clearinghouseHq=_listClearinghousesHq[comboClearhouse.SelectedIndex];
-			Clearinghouse clearinghouseClin=Clearinghouses.OverrideFields(clearinghouseHq,Clinics.ClinicNum);
+			Clearinghouse clearinghouseClin=GetForClinic(clearinghouseHq);
+			if(clearinghouseClin==null) {
+				Cursor=Cursors.Default;
+				Close();
+				return;
+			}
 			string errorMessage="";
 			if(OpenPmsDentalBusiness.Eclaims.OpenPmsApiClearinghouse.IsClaimsAreaTheApis() && !OpenPmsDentalBusiness.Eclaims.OpenPmsApiClearinghouse.IsSendingTheApis()) {
 				//LEGACY-SEND, slice LS-5: each file goes to the OpenPMS API, so off the UI thread. Stopped, what is left stays in the folder for the next time.
@@ -61,6 +70,17 @@ namespace OpenPmsDental{
 			}
 			Cursor=Cursors.Default;
 			Close();
+		}
+
+		///<summary>The clearinghouse with what the clinic of the main window has of its own. Null, with the reason shown, when the OpenPMS API was asked for that and didn't answer (READS-SETUP).</summary>
+		private Clearinghouse GetForClinic(Clearinghouse clearinghouseHq) {
+			try {
+				return Clearinghouses.OverrideFields(clearinghouseHq,Clinics.ClinicNum);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				MessageBox.Show(ex.Message);
+				return null;
+			}
 		}
 
 		private void butRetrieve_Click(object sender,EventArgs e) {
@@ -85,7 +105,10 @@ namespace OpenPmsDental{
 				return;
 			}
 			Clearinghouse clearhouseHq=_listClearinghousesHq[comboClearhouse.SelectedIndex];
-			Clearinghouse clearinghouseClin=Clearinghouses.OverrideFields(clearhouseHq,Clinics.ClinicNum);
+			Clearinghouse clearinghouseClin=GetForClinic(clearhouseHq);
+			if(clearinghouseClin==null) {
+				return;
+			}
 			if(clearhouseHq.CommBridge==EclaimsCommBridge.OpenPmsApi) {
 				//CH-AUTO (docs/specs/clearinghouse-automation-program.md, part A): the connection has no report folder (its reports come through the API),
 				//so the folder is not checked; when the API imports every report itself there is nothing to pick up.
