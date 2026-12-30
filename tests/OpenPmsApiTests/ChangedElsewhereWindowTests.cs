@@ -208,6 +208,27 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual(2,_listAsked.Count);
 			});
 		}
+
+		///<summary>The e-mail is out and the API doesn't answer: it is said, the window stays open, and Save marks the statement as sent.</summary>
+		[TestMethod]
+		public void TheStatementWindow_EmailedWithoutAnAnswer_IsSaid_AndSaveMarksItSent() {
+			using Rig rig=MakeStatementRig(out List<string> listUpdates);
+			List<string> listMessages=InWindow(MakeStatementWindow,"FormStatementOptions_Load",form => {
+				WindowRig.Get<dynamic>(form,"checkIsSent").Checked=true;
+				form.StatementCur.IsSent=true;
+				rig.Kit!.Api.RefusalNext=new FakeSetupListsApi.Refusal(409,"in_use","Not now.");
+				Assert.IsFalse(Do<bool>(form,"Saves_TryUpdateEmailed"));
+				Assert.AreEqual((DialogResult.None,true),(form.DialogResult,(bool)WindowRig.Get<dynamic>(form,"checkIsSent").Checked));
+				Assert.IsFalse((bool)rig[STATEMENT]["IsSent"]!);
+				Assert.IsTrue(Do<bool>(form,"SaveToDb"));
+			});
+			StringAssert.Contains(listMessages.Single(),"The e-mail was sent. Press Save to mark the statement as sent.");
+			Assert.AreEqual(("IsSent",true),(listUpdates.Single(),(bool)rig[STATEMENT]["IsSent"]!));
+			Assert.AreEqual(0,_listAsked.Count);
+			string text=File.ReadAllText(Path.Combine(FrontDeskTests.FindRoot(),"OpenPmsDental","Forms","FormStatementOptions.cs"));
+			int index=text.IndexOf("private void butEmail_Click",StringComparison.Ordinal);
+			StringAssert.Contains(text.Substring(index,text.IndexOf("private bool CreatePdfForSheet",StringComparison.Ordinal)-index),"if(!Saves_TryUpdateEmailed()) {");
+		}
 		#endregion Statement
 
 		#region Edit Recall, Edit Reactivation

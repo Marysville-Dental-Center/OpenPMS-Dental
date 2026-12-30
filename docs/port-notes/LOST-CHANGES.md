@@ -12,11 +12,12 @@ sends what was changed in it since it read the record, and nothing else.
 | Window | What is new |
 |---|---|
 | Statement, for one | `ApiStatements.Update` with the statement as the window read it. A new statement is still saved whole: nobody else has it |
+| Statement, E-mail | When the API doesn't answer after the e-mail was sent, it is said, and Save marks the statement as sent |
 | Statement, for many | What the window showed for all of them and was left so is not sent |
 | Edit Recall, and "Remove" in the ASAP list | `ApiRecalls.Update` with the recall as it was read; the due date that the server works out stays |
 | Account, Auto Ortho setup | `PatPlans.UpdateAutoOrtho`: the fee and the next claim date alone, not the position of the coverage as the module read it. Refused, the window comes again with what was entered |
 | Treatment Plan module, the note under the plan | `TreatPlans.UpdateNote` with the plan as it is shown. No: the other person's note takes the place of the typed one, which the message has shown |
-| Procedure Info, Add Existing Adjustment | `Adjustments.UpdateChanged`: the procedure and its date alone. One that is on another procedure by now is refused |
+| Procedure Info, Add Existing Adjustment | `Adjustments.UpdateChanged`: the procedure and its date alone. One that is on another procedure by now is refused. Cancel of a new procedure deletes only the adjustments that came with it or were made in its window, also when an answer was lost |
 | Edit Reactivation | `Reactivations.Update` with both rows |
 | Vital signs, after the window of what was not performed | Only the link to it is taken over (`HealthSaves.TakeNotPerformedLink`) |
 | Fee schedule group | Name, schedule and clinics are compared with those that the window loaded |

@@ -612,7 +612,7 @@ namespace OpenPmsDental{
 			}
 			//Email was sent. Update the statement.
 			StatementCur.IsSent=checkIsSent.Checked;
-			if(!Saves_TryUpdate()) {
+			if(!Saves_TryUpdateEmailed()) {//the window stays open, with Sent ticked: Save tries again
 				Cursor=Cursors.Default;
 				return;
 			}

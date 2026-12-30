@@ -228,6 +228,94 @@ namespace BPROCTests {
 			Assert.AreEqual(-20,adjustment.AdjAmt);
 		}
 
+		private const string FIELD_SAVE_ADJ="_actionSaveExistingAdj";
+
+		///<summary>A new procedure with an adjustment of the account put on it, then Cancel, and the Chart's delete of the procedure. Returns what was said; textDelete: why the procedure was not deleted.</summary>
+		private static List<string> AttachThenCancel(Patient patient,Procedure procedure,Adjustment adjustment,Action<Adjustment,Adjustment> actionSave,Action<Adjustment,Adjustment> actionPutBack,out string textDelete,
+			Action<FormProcEdit>? actionBetween=null)
+		{
+			List<string> listMessages=EditProcedure(patient,procedure,formProcEdit => {
+				formProcEdit.IsNew=true;
+				WindowRig.Set(formProcEdit,FIELD_SAVE_ADJ,actionSave);
+				WindowRig.CallThis(formProcEdit,"ExistingAdj_Attach",Adjustments.GetOne(adjustment.AdjNum));
+				actionBetween?.Invoke(formProcEdit);
+				WindowRig.Call(formProcEdit,"RefreshAdj");
+				WindowRig.Set(formProcEdit,FIELD_SAVE_ADJ,actionPutBack);
+				formProcEdit.DialogResult=System.Windows.Forms.DialogResult.Cancel;
+				WindowRig.CallWith(formProcEdit,"FormProcEdit_FormClosing",new System.Windows.Forms.FormClosingEventArgs(System.Windows.Forms.CloseReason.UserClosing,false));
+			});
+			textDelete="";
+			try {
+				Procedures.Delete(procedure.ProcNum);//as the Chart does after Cancel
+			}
+			catch(Exception ex) {
+				textDelete=ex.Message;
+			}
+			return listMessages;
+		}
+
+		private static double GetBalance(Patient patient) {
+			Ledgers.ComputeAging(patient.PatNum,DateTime.Today);
+			return Patients.GetPat(patient.PatNum).BalTotal;
+		}
+
+		///<summary>LOST-CHANGES: the adjustment was put on the new procedure and the answer never came, or it was refused. Cancel never deletes it, and never an adjustment that somebody else put on the procedure
+		///meanwhile; the one that came with the procedure and the one made in the window go.</summary>
+		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void EditProcedure_New_AddExistingAdj_WithoutAnAnswerOrRefused_ThenCancel_DeletesNothingOfTheAccount(bool isDone) {
+			Patient patient=NewPatient("AdjLost");
+			Adjustment adjustmentBefore=AdjustmentT.MakeAdjustment(patient.PatNum,-20,adjDate:DateTime.Today.AddDays(-30),procDate:DateTime.Today.AddDays(-30),adjNote:"Before");
+			Adjustment adjustmentOther=AdjustmentT.MakeAdjustment(patient.PatNum,-7,adjDate:DateTime.Today.AddDays(-20),procDate:DateTime.Today.AddDays(-20));
+			double balance=GetBalance(patient);
+			Assert.AreEqual(-27,balance);
+			Procedure procedure=ProcedureT.CreateProcedure(patient,"Z7310",ProcStat.C,"",100,provNum:PrefC.GetLong(PrefName.PracticeDefaultProv));
+			Adjustment adjustmentOfPlan=AdjustmentT.MakeAdjustment(patient.PatNum,-3,procNum:procedure.ProcNum);
+			Adjustment adjustmentMade=null!;
+			List<string> listMessages=AttachThenCancel(patient,procedure,adjustmentBefore,(adjustment,adjustmentOld) => {
+				if(isDone) {
+					Adjustments.UpdateChanged(adjustment,adjustmentOld);
+				}
+				throw new OpenPmsDentalBusiness.Api.ApiUnavailableException("updateAdjustment","The OpenPMS API is not answering.");
+			},Adjustments.UpdateChanged,out string textDelete,formProcEdit => {
+				adjustmentMade=AdjustmentT.MakeAdjustment(patient.PatNum,-5,procNum:procedure.ProcNum);
+				WindowRig.CallThis(formProcEdit,"ExistingAdj_Made",adjustmentMade);
+				Adjustment adjustmentMoved=Adjustments.GetOne(adjustmentOther.AdjNum);//on another computer
+				adjustmentMoved.ProcNum=procedure.ProcNum;
+				Adjustments.Update(adjustmentMoved);
+			});
+			Assert.AreEqual(1,listMessages.Count,string.Join("\n",listMessages));
+			Adjustment adjustmentAfter=Adjustments.GetOne(adjustmentBefore.AdjNum);
+			Assert.IsNotNull(adjustmentAfter,"It was on the account before.");
+			Assert.AreEqual((0L,adjustmentBefore.ProcDate,-20.0,"Before"),(adjustmentAfter.ProcNum,adjustmentAfter.ProcDate,adjustmentAfter.AdjAmt,adjustmentAfter.AdjNote));
+			Assert.IsNotNull(Adjustments.GetOne(adjustmentOther.AdjNum),"Somebody else put it there.");
+			Assert.IsNull(Adjustments.GetOne(adjustmentMade.AdjNum));
+			Assert.IsNull(Adjustments.GetOne(adjustmentOfPlan.AdjNum));
+			Assert.AreNotEqual("",textDelete,"The procedure stays for the other one's sake, and it is said.");
+			adjustmentOther=Adjustments.GetOne(adjustmentOther.AdjNum);
+			adjustmentOther.ProcNum=0;
+			Adjustments.Update(adjustmentOther);
+			Procedures.Delete(procedure.ProcNum);
+			Assert.AreEqual(balance,GetBalance(patient));
+		}
+
+		///<summary>The same when the network is away as it is put back: nothing is deleted, and it is said.</summary>
+		[TestMethod]
+		public void EditProcedure_New_AddExistingAdj_ThenCancelWithoutAnAnswer_IsSaid() {
+			Patient patient=NewPatient("AdjAway");
+			Procedure procedure=ProcedureT.CreateProcedure(patient,"Z7310",ProcStat.C,"",100,provNum:PrefC.GetLong(PrefName.PracticeDefaultProv));
+			Adjustment adjustmentBefore=AdjustmentT.MakeAdjustment(patient.PatNum,-20,adjDate:new DateTime(2026,12,1));
+			List<string> listMessages=AttachThenCancel(patient,procedure,adjustmentBefore,Adjustments.UpdateChanged,
+				(adjustment,adjustmentOld) => throw new OpenPmsDentalBusiness.Api.ApiUnavailableException("updateAdjustment","The OpenPMS API is not answering."),out string textDelete);
+			StringAssert.Contains(listMessages.Single(),"The adjustment of "+new DateTime(2026,12,1).ToShortDateString()+", "+(-20.0).ToStringNetFx("c")+", may still be on this procedure");
+			Adjustment adjustmentAfter=Adjustments.GetOne(adjustmentBefore.AdjNum);
+			Assert.IsNotNull(adjustmentAfter);
+			Assert.AreEqual((procedure.ProcNum,-20.0),(adjustmentAfter.ProcNum,adjustmentAfter.AdjAmt));
+			Assert.AreNotEqual("",textDelete,"The procedure stays with it.");
+			Assert.AreEqual(ProcStat.C,Procedures.GetOneProc(procedure.ProcNum,false).ProcStatus);
+		}
+
 		///<summary>Procedures 4: Complete is picked and the window is cancelled, then saved.</summary>
 		[TestMethod]
 		public void EditProcedure_PickComplete_SetsTheFirstVisitOnlyWhenSaved() {

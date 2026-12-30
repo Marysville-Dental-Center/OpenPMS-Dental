@@ -3,6 +3,7 @@
 #nullable enable
 using System.Collections.Generic;
 using System.Reflection;
+using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 
@@ -36,6 +37,17 @@ namespace OpenPmsDental {
 				Statements.Update(StatementCur);
 			}
 			return true;
+		}
+
+		///<summary>After the e-mail was sent. Without the answer the statement may still stand as not sent, and would be billed once more, so it is said what to do. False when it was not saved.</summary>
+		private bool Saves_TryUpdateEmailed() {
+			try {
+				return Saves_TryUpdate();
+			}
+			catch(ApiException ex) {
+				MessageBox.Show(this,ex.Message+"\r\n\r\n"+Lan.g(this,"The e-mail was sent. Press Save to mark the statement as sent."));
+				return false;
+			}
 		}
 
 		///<summary>The window's own step gave the statement a document, and with it this date.</summary>

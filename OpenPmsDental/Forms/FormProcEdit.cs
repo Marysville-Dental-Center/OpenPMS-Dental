@@ -1401,6 +1401,7 @@ namespace OpenPmsDental {
 		private void FillAdj(){
 			Adjustment[] adjustmentArray=_loadData.ArrAdjustments;
 			_listAdjustments=Adjustments.GetForProc(_procedure.ProcNum,adjustmentArray);
+			ExistingAdj_KeepOwn();
 			gridAdj.BeginUpdate();
 			gridAdj.Columns.Clear();
 			GridColumn col=new GridColumn(Lan.g("TableProcAdj","Entry Date"),71,HorizontalAlignment.Center);
@@ -1481,6 +1482,7 @@ namespace OpenPmsDental {
 			if(formAdjust.ShowDialog()!=DialogResult.OK && !OpenPmsDentalBusiness.Api.Ledger.LedgerCalls.IsMaybeThere(adjustment)) {
 				return;
 			}
+			ExistingAdj_Made(adjustment);
 			RefreshAdj();
 			Signalods.SetInvalid(InvalidType.BillingList);
 		}
@@ -3045,14 +3047,7 @@ namespace OpenPmsDental {
 					ClaimProcs.Delete(_listClaimProcs[i]);
 					//}
 				}
-				ExistingAdj_PutBack();
-				//delete any newly created adjustments (typically from a discount plan
-				for(int i = 0;i<_listAdjustments.Count;++i) {
-					if(_listAdjustmentsBefore.Exists(x => x.AdjNum==_listAdjustments[i].AdjNum)) {
-						continue;//it was there before
-					}
-					Adjustments.Delete(_listAdjustments[i]);
-				}
+				ExistingAdj_Cancel();//deletes any newly created adjustments (typically from a discount plan), and puts back those that were there before
 				Signalods.SetInvalid(InvalidType.BillingList);
 			}
 			else {
