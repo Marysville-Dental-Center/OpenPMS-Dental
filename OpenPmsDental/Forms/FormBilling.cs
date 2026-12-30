@@ -717,6 +717,9 @@ namespace OpenPmsDental {
 			if(radioSent.Checked || gridBill.ListGridRows.Count==0){
 				return;
 			}
+			if(PatientNoteL.IsLogOffForced) {
+				return;//as No: nobody may be there to answer, and the question would keep the user signed in
+			}
 			//this MessageBox will activate every time the window is closed.
 			//If the OD shutdown signal causes this window to close, the msgbox will show for a second or two and then forcefully close anyway.
 			//In that case, it will not delete unsent bills.

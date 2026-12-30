@@ -266,9 +266,13 @@ namespace OpenPmsDental {
 			if(DialogResult!=DialogResult.Cancel) {
 				return;
 			}
-			if(!LedgerL.IsCloseConfirmed(this,_depositCur)) {
+			bool isUnfinished=LedgerCalls.IsUnfinished(_depositCur);
+			if(!LedgerL.IsCloseConfirmed(this,isUnfinished)) {
 				e.Cancel=true;
 				return;
+			}
+			if(isUnfinished && PatientNoteL.IsLogOffForced) {
+				return;//nobody was asked: what may be there stays, and its user is told
 			}
 			if(_isFinishedRouted) {
 				DialogResult=DialogResult.OK;

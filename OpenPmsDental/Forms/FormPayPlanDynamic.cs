@@ -1702,7 +1702,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(LedgerCalls.IsOn()) {//there is no plan before it is saved, so there is none to delete
-				e.Cancel=!LedgerL.IsCloseConfirmed(this,_dynamicPaymentPlanData.PayPlan);
+				e.Cancel=!LedgerL.IsCloseConfirmed(this,_dynamicPaymentPlanData.PayPlan,textPatient.Text);
 				return;
 			}
 			if(!_dynamicPaymentPlanData.PayPlan.IsNew){

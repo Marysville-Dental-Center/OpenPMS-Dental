@@ -4,6 +4,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading;
 using System.Windows.Forms;
@@ -163,6 +164,55 @@ namespace OpenPmsApi.Tests {
 				PatientNoteL.Tell("Not forced any more");
 				Assert.AreEqual("Not forced any more",_listShown[1]);
 			});
+		}
+
+		///<summary>A payment window whose last save got no answer, when the program logs off by itself: its question kept the user signed in, or was closed and nobody heard of it.</summary>
+		[TestMethod]
+		public void ALedgerWindowWithoutAnAnswer_AtAForcedLogOff_AsksNothing_AndItsUserIsTold() {
+			List<string> listTexts=WindowRig.Run(() => {
+				using Form form=new Form { Text="Payment",ShowInTaskbar=false,Opacity=0 };
+				form.Show();
+				PatientNoteL.IsLogOffForced=true;
+				Assert.IsTrue(LedgerL.IsCloseConfirmed(form,false,"Example, Ann"),"nothing is unfinished");
+				Assert.IsTrue(LedgerL.IsCloseConfirmed(form,true,"Example, Ann"),"it closes");
+				SignIn(78);
+				Assert.AreEqual(0,_listShown.Count);
+				SignIn(77);
+				StringAssert.Contains(_listShown[0],"Payment, Example, Ann\r\nThe last save got no answer");
+				Assert.AreEqual(1,_listShown.Count);
+			},PressNo);
+			Assert.AreEqual(0,listTexts.Count,"no question");
+		}
+
+		[TestMethod]
+		public void ALedgerWindowsQuestion_ThatALogOffCloses_IsTold_AndANoIsNot() {
+			WindowRig.Run(() => {
+				using Form form=new Form { Text="Payment",ShowInTaskbar=false,Opacity=0 };
+				form.Show();
+				Assert.IsFalse(LedgerL.IsCloseConfirmed(form,true));
+				SignIn(77);
+				Assert.AreEqual(0,_listShown.Count,"No: the user is there, and goes on in the window");
+			},PressNo);
+			WindowRig.Run(() => {
+				using Form form=new Form { Text="Payment",ShowInTaskbar=false,Opacity=0 };
+				form.Show();
+				Assert.IsFalse(LedgerL.IsCloseConfirmed(form,true));
+				Assert.AreEqual(0,_listShown.Count);
+				SignIn(77);
+				StringAssert.Contains(_listShown[0],"Payment\r\nThe last save got no answer");
+			},form => {
+				PatientNoteL.IsLogOffForced=true;//and then it is closed
+				return PressNo(form);
+			});
+		}
+
+		private static bool PressNo(Form form) {
+			IButtonControl? button=form.Controls.OfType<IButtonControl>().FirstOrDefault(x => ((Control)x).Text.Replace("&","")=="No");
+			if(button==null) {
+				return false;
+			}
+			form.BeginInvoke(new Action(button.PerformClick));
+			return true;
 		}
 
 		///<summary>The user went away while the question stood on the screen, and the program logged them off, which closes it: nobody has answered it, so the typed text is not dropped, and the next user has nothing of it.</summary>

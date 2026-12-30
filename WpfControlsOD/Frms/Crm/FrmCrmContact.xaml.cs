@@ -949,13 +949,13 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>Whether the details have edits not saved.</summary>
 		///<summary>A note typed in the note box, or in the box under the History: a new one, or one that was changed.</summary>
 		public bool HasUnsavedNote() {
 			return textNote.Text.Trim()!=""
 				|| ((_crmHistoryBox==CrmHistoryBox.AddNote || _crmHistoryBox==CrmHistoryBox.EditNote) && textBox.Text.Trim()!=_textNoteBox.Trim());
 		}
 
+		///<summary>Whether the details have edits not saved.</summary>
 		private bool HasUnsavedEdits() {
 			if(_commContact.IsNoCallerId) {
 				return false;

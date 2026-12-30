@@ -45,6 +45,7 @@ Releases are not code-signed yet: how to check this release's files is in the [c
 - **A note that can't be saved stays in its box** until it is: the treatment note and group notes in the Chart, the financial note in the Account, the note of a perio exam. Before, some were lost without a word. The Perio Chart asks before it closes, and shows no other exam until then.
 - **When it can't stay there, a window shows it to be copied:** a note that somebody else has deleted, signed or locked, one that is not saved when you log off or close the program, and a text that you typed on an image.
 - **A financial note** can also be shown to you at your next sign-in on the same computer, as long as Open PMS stays open there. Nobody else gets your notes.
+- **When Open PMS logs you off by itself** while a payment or an adjustment waits for its answer, you read there which window it was. Its question could keep you signed in, or go without a word.
 - **A commlog that could not be saved when the program was closed for you** is kept on that computer and offered when you sign in there again.
 - **An open e-mail that can't be saved** stops the log-off and stays open. Before, it closed after the message.
 - **The CRM's contact window** asks before it closes over a note that you typed and did not save. A task that somebody else changed says that Refresh replaces the description you typed.
@@ -472,7 +473,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - Recalculating a plan with a down payment spreads the rest over the right number of payments. Printing before OK no longer adjusts the account twice.
 - **Overcharged Payment Plans** lists only plans that charged too much, and Fix no longer takes back a charge that was right. **Close Payment Plans** closes a plan that is paid to the cent, with its recurring card charge.
 - **Edit Multiple Repeating Charges** does nothing when an amount or a date is mistyped. Such an amount counted as 0, and every charge of the code could become free. The question before it now names the number of charges and the amount before and after.
-- **A mistyped amount, number or date is refused** in more places, where it counted as 0 or as no date: Billing/Finance Charges, Update in Add Multiple Adjustments, a card run from the payment window, Ortho Auto Fee in Edit Insurance Plan, Send QB in a deposit, and the ortho placement
+- **A mistyped amount, number or date is refused** in more places, where it counted as 0 or as no date: Billing/Finance Charges, Update in Add Multiple Adjustments, a card run from the payment window, Amount Override in a payment plan, Ortho Auto Fee in Edit Insurance Plan, Send QB in a deposit, and the ortho placement
   date in the Account.
 - Edit Payment Plan, Create Schedule: when the plan's date is in locked time, the old schedule stays in the window. It was gone after the message.
 - **Edit Multiple Repeating Charges** does nothing with an amount or a date that is mistyped. Such an amount counted as 0, so every charge of the code could become free. The question before it now says how many charges change, and from which amount to which.

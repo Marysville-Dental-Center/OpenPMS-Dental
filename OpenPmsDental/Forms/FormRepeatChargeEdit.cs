@@ -247,7 +247,7 @@ namespace OpenPmsDental{
 
 		///<summary>A save or an Add Manual that got no answer may have been done.</summary>
 		protected override void OnFormClosing(FormClosingEventArgs e) {
-			if(DialogResult!=DialogResult.OK && (!LedgerL.IsCloseConfirmed(this,_repeatCharge) || !LedgerL.IsCloseConfirmed(this,this,Lan.g(this,"Add Manual")))) {
+			if(DialogResult!=DialogResult.OK && (!LedgerL.IsCloseConfirmed(this,_repeatCharge) || !LedgerL.IsCloseConfirmedOfButton(this,this,Lan.g(this,"Add Manual")))) {
 				e.Cancel=true;
 				return;
 			}

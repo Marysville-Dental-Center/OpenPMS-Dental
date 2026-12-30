@@ -872,7 +872,8 @@ namespace OpenPmsDental{
 				return true;
 			}
 			if(PatientNoteL.IsLogOffForced) {
-				PatientNoteL.Tell(Lan.g(this,"A card was run for an insurance payment, and the payment was not saved. A charge is not taken back.")+"\r\n"+textCarrierName.Text+", "+textAmount.Text+"\r\n\r\n"
+				PatientNoteL.Tell((IsMaybeSaved ? Lan.g(this,"A card was run for an insurance payment, and it isn't known whether the payment was saved. A charge is not taken back.")
+					: Lan.g(this,"A card was run for an insurance payment, and the payment was not saved. A charge is not taken back."))+"\r\n"+textCarrierName.Text+", "+textAmount.Text+"\r\n\r\n"
 					+cardNote);
 				return true;
 			}
@@ -891,7 +892,7 @@ namespace OpenPmsDental{
 				e.Cancel=true;
 				return;
 			}
-			if(!IsMaybeSaved && !IsCloseWithoutCardNoteConfirmed(e)) {//else the question above was that one
+			if((!IsMaybeSaved || PatientNoteL.IsLogOffForced) && !IsCloseWithoutCardNoteConfirmed(e)) {//else the question above was that one
 				e.Cancel=true;
 				return;
 			}

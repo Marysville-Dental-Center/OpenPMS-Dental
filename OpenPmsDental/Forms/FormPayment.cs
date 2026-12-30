@@ -5121,7 +5121,7 @@ namespace OpenPmsDental {
 				DialogResult=DialogResult.OK;
 				return;
 			}
-			if(!LedgerL.IsCloseConfirmed(this,_payment)) {//MA-ROUTE-LEDGER
+			if(!LedgerL.IsCloseConfirmed(this,_payment,_patient?.GetNameLF()??"")) {//MA-ROUTE-LEDGER
 				e.Cancel=true;
 				return;
 			}

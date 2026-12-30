@@ -56,7 +56,7 @@ namespace OpenPmsDental {
 
 		///<summary>A save that got no answer may have been done.</summary>
 		protected override void OnFormClosing(FormClosingEventArgs e) {
-			if(DialogResult!=DialogResult.OK && !LedgerL.IsCloseConfirmed(this,this)) {
+			if(DialogResult!=DialogResult.OK && !LedgerL.IsCloseConfirmed(this,this,_patient?.GetNameLF()??"")) {
 				e.Cancel=true;
 				return;
 			}

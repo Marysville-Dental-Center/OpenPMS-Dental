@@ -186,21 +186,43 @@ namespace OpenPmsDental {
 			return countNotDeleted==0;
 		}
 
-		///<summary>When a window closes without saving: a save that got no answer may have been done. True when staff close it all the same, or there is none.</summary>
-		public static bool IsCloseConfirmed(IWin32Window? owner,object saved) {
-			return IsCloseConfirmed(owner,LedgerCalls.IsUnfinished(saved));
-		}
-
-		///<summary>For a window with a button beside Save that saves by itself: nameButton, as staff read it.</summary>
-		public static bool IsCloseConfirmed(IWin32Window? owner,object saved,string nameButton) {
-			return !LedgerCalls.IsUnfinished(saved) || MessageBox.Show(owner,string.Format(Lan.g("Ledger","The last {0} got no answer from the OpenPMS API, so it may have been done. Press it again to find out: nothing "
-				+"is saved twice. Close the window all the same?"),nameButton),"",MessageBoxButtons.YesNo)==DialogResult.Yes;
+		///<summary>When a window closes without saving: a save that got no answer may have been done. True when staff close it all the same, or there is none. patientName: for the message after a forced log-off, when the
+		///window's title does not have it.</summary>
+		public static bool IsCloseConfirmed(Form owner,object saved,string patientName="") {
+			return IsCloseConfirmed(owner,LedgerCalls.IsUnfinished(saved),patientName);
 		}
 
 		///<summary>isUnfinished: the window's last save got no answer.</summary>
-		public static bool IsCloseConfirmed(IWin32Window? owner,bool isUnfinished) {
-			return !isUnfinished || MessageBox.Show(owner,Lan.g("Ledger","The last save got no answer from the OpenPMS API, so it may have been done, or done in part. Press Save again to "
-				+"find out: nothing is saved twice. If you close the window and it was saved only in part, it is in Card Transactions, under To settle, after a minute. Close the window all the same?"),"",MessageBoxButtons.YesNo)==DialogResult.Yes;
+		public static bool IsCloseConfirmed(Form owner,bool isUnfinished,string patientName="") {
+			return !isUnfinished || AskClose(owner,Lan.g("Ledger","The last save got no answer from the OpenPMS API, so it may have been done, or done in part. Press Save again to "
+				+"find out: nothing is saved twice. If you close the window and it was saved only in part, it is in Card Transactions, under To settle, after a minute. Close the window all the same?"),
+				patientName,Lan.g("Ledger","The last save got no answer from the OpenPMS API, so it may have been done, or done in part. Look whether it is there before you enter it again. What was saved only in part is in Card "
+				+"Transactions, under To settle."));
+		}
+
+		///<summary>For a window with a button beside Save that saves by itself: nameButton, as staff read it.</summary>
+		public static bool IsCloseConfirmedOfButton(Form owner,object saved,string nameButton) {
+			return !LedgerCalls.IsUnfinished(saved) || AskClose(owner,string.Format(Lan.g("Ledger","The last {0} got no answer from the OpenPMS API, so it may have been done. Press it again to find out: nothing "
+				+"is saved twice. Close the window all the same?"),nameButton),
+				"",string.Format(Lan.g("Ledger","The last {0} got no answer from the OpenPMS API, so it may have been done. Look at the account before you press it again."),nameButton));
+		}
+
+		///<summary>When the program logs off by itself, nobody may be there to answer: the question would keep the user signed in (Windows was locked), or be closed without an answer. The window closes, and textLater waits
+		///for the user's next sign-in here.</summary>
+		private static bool AskClose(Form owner,string question,string patientName,string textLater) {
+			TypedTextOwner typedTextOwner=new TypedTextOwner();
+			string textLaterWhole=owner.Text+(patientName=="" ? "" : ", "+patientName)+"\r\n"+textLater;
+			if(PatientNoteL.IsLogOffForced) {
+				typedTextOwner.Tell(textLaterWhole);
+				return true;
+			}
+			if(MessageBox.Show(owner,question,"",MessageBoxButtons.YesNo)==DialogResult.Yes) {
+				return true;
+			}
+			if(typedTextOwner.IsGone) {//the log-off closed the question, and closes the window next
+				typedTextOwner.Tell(textLaterWhole);
+			}
+			return false;
 		}
 	}
 }

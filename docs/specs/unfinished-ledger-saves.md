@@ -129,6 +129,7 @@ have one home (`MoneySaves`):
 - **Batch and This Claim Only** (`createClaimPaymentBatch`) ask "Try it once more now?" too, as the button itself would find the claim's rows on the check already and nothing to attach. After No staff read where to look for the check.
 - **Every window of the ledger with a Save asks before it closes** after a save without an answer: Edit Payment, both payment plan windows, Edit Deposit Slip, Edit Adjustment, Add Multiple Adjustments and Repeating Charge (also
   after its Add Manual). Not when nothing went out, nor once staff have read that it is there. The Income Transfer Manager doesn't ask: the account is worked out anew each time, and what was moved is not moved again.
+  When the program logs off by itself, nobody is asked: the window closes, and its user reads at the next sign-in on that computer which window had no answer (`LedgerL.IsCloseConfirmed`).
 - **Staff's own change is not called another computer's.** When a change of a stored payment, adjustment, charge or deposit got no answer and is then changed again in the same window, staff read that the save before got no answer and was
   probably done, and nothing is written over it.
 - **What has no button any more** when it is saved asks "Try it once more now?": the income transfer after a received claim, a payment plan's charge that was changed or deleted in its own window, and the account's

@@ -178,6 +178,28 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(listMessages.Single(),"Waiting in Print Batches to be printed: 2.");
 		}
 
+		///<summary>The program logs off by itself while the list is open: its question stood on the screen, and the user stayed signed in. As No: nothing is deleted.</summary>
+		[TestMethod]
+		public void Closing_AtAForcedLogOff_AsksNothing_AndDeletesNothing() {
+			using Rig rig=new Rig(isApi:true);
+			rig.Practice.DictLists[BILLING]=x => MakeBilling(x,"Birch","Cedar","Alder");
+			FormClosingEventArgs formClosingEventArgs=new FormClosingEventArgs(CloseReason.UserClosing,false);
+			try {
+				List<string> listMessages=InWindow(() => new FormBilling(),"FormBilling_Load",form => {
+					WaitUntil(() => WindowRig.Get<GridOD>(form,"gridBill").ListGridRows.Count==3,"the list");
+					rig.TakeAsked();
+					PatientNoteL.IsLogOffForced=true;
+					WindowRig.CallWith(form,"FormBilling_FormClosing",formClosingEventArgs);
+					Assert.AreEqual("",rig.TakeAsked());
+				});
+				Assert.AreEqual(0,listMessages.Count);
+				Assert.IsFalse(formClosingEventArgs.Cancel);
+			}
+			finally {
+				PatientNoteL.IsLogOffForced=false;
+			}
+		}
+
 		///<summary>A statement can outlive its patient's row: Go To says so, whichever way the list was read. It stopped with an error.</summary>
 		[TestMethod]
 		public void GoTo_SomebodyWhoIsGone_IsSaid_AndNobodyIsChosen() {

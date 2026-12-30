@@ -62,8 +62,12 @@ namespace OpenPmsDental {
 
 		///<summary>The window closes without a save. A new plan that was stored to be printed or signed goes, with its adjustments. False to stay open.</summary>
 		private bool CloseRouted() {
-			if(!LedgerL.IsCloseConfirmed(this,_payPlan)) {
+			bool isUnfinished=LedgerCalls.IsUnfinished(_payPlan);
+			if(!LedgerL.IsCloseConfirmed(this,isUnfinished,_patient?.GetNameLF()??"")) {
 				return false;
+			}
+			if(isUnfinished && PatientNoteL.IsLogOffForced) {
+				return true;//nobody was asked: what may be there stays, and its user is told
 			}
 			return !IsNew || _payPlan.PayPlanNum==0 || LedgerL.TrySave(this,() => PayPlanSaves.Delete(_payPlan,_payPlanOld,isCanceled:true));
 		}
