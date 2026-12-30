@@ -18,6 +18,7 @@
 # Added on purpose since (READS-FORMS): the automations (AutomationL, Automations.Trigger) fill their sheet through the OpenPMS API on the window's thread, for 10 seconds at most (FormFills.TimeoutOnWindow), and then say why there is none; to go with the automations as a whole. It is a call, not a read of the database, so no line here counts it. FormOpenL reads the stored sheet or eForm that Account, Chart, Patient Forms and the kiosk manager open; each of them asked for it itself before. The kiosk manager's fifth, Kiosks.GetForManager, runs behind the window (KioskWatch).
 # Added on purpose since (READS-BILLING): FormStatementOptions waits for one answer about a stored statement, and for the text of its e-mail, in place of three reads of the database; LedgerL.OpenPayment has the reads that PortalPaymentL had, for every list that opens a payment.
 # Added on purpose since (batches 124 and 125): ClaimL reads which claims nobody knows of behind its progress window; FormClaimEdit and FormClaimPayTotal ask what else was written off through ClaimPayEntry.GetRowsError; FormClaimEdit also looks for the claim's newest transaction and for its payments with a scan; FormExamSheets, FormPayPlanChargeEdit and StatementEmailL have the question to the OpenPMS API beside the program's own; FormRecallList puts a patient's name together with Patients.GetNameFL, which shares its name with a read; FormRpProcNotBilledIns makes its claims through the API; CaptureChecksRouted reads a device's lines of the Audit Trail, as its window did; EmailReadsL has two reads that stood in the windows of e-mail.
+# Counted anew: a region with a bracket in its name (#region Rules (no database)) hid the name of the method below it. The reads were there before; 14 windows have one or two more, or one less, by the right names.
 AccountChargeRunL	2
 AiDental	1
 Allocator	2
@@ -47,11 +48,11 @@ ComboBoxClinicPicker	1
 ComboClinic	1
 CommlogL	2
 ContrPerio	6
-ControlAccount	63
+ControlAccount	64
 ControlAppt	45
-ControlApptPanel	10
+ControlApptPanel	9
 ControlCameraSession	6
-ControlChart	79
+ControlChart	80
 ControlFamily	43
 ControlFamilyEcw	1
 ControlImageDisplay	37
@@ -76,7 +77,7 @@ DemandForce	1
 DesignerUtility	3
 DexisIntegrator	2
 DictationDesk	1
-DictationRecords	8
+DictationRecords	9
 DictationSetupWindowData	4
 DictationVisitNoteWriter	2
 DocumentWindows	8
@@ -85,7 +86,7 @@ EdsValidationL	8
 EmailAttachL	7
 EmailPreviewControl	14
 EmailReadsL	2
-EtransL	29
+EtransL	30
 FeeL	5
 FeeSchedSetup	1
 FileAtoZ	2
@@ -115,7 +116,7 @@ FormApptViewEdit	1
 FormApptsOther	19
 FormArManager	8
 FormAudit	2
-FormAutoNoteEdit	1
+FormAutoNoteEdit	2
 FormAutoNotes	1
 FormBackup	9
 FormBenefitEdit	1
@@ -154,7 +155,7 @@ FormClaimAttachSnipDXC	2
 FormClaimAttachment	6
 FormClaimCreate	3
 FormClaimCustomTrackingUpdate	1
-FormClaimEdit	56
+FormClaimEdit	57
 FormClaimFormEdit	2
 FormClaimOverpay	2
 FormClaimPayBatch	10
@@ -164,7 +165,7 @@ FormClaimPayList	2
 FormClaimPayPreAuth	2
 FormClaimPayTotal	6
 FormClaimPrint	22
-FormClaimProc	27
+FormClaimProc	29
 FormClaimReports	1
 FormClaimsHeld	2
 FormClaimsSend	15
@@ -204,6 +205,7 @@ FormDiscountPlanEdit	3
 FormDiscountPlanSubEdit	4
 FormDiscountPlans	2
 FormDiseaseDefEdit	4
+FormDiseaseDefMerge	1
 FormDiseaseDefs	2
 FormDispensary	2
 FormDisplayFieldCategories	1
@@ -274,7 +276,7 @@ FormEtrans277Edit	1
 FormEtrans834Import	1
 FormEtrans834Preview	2
 FormEtrans835ClaimEdit	2
-FormEtrans835ClaimPay	11
+FormEtrans835ClaimPay	12
 FormEtrans835ClaimSelect	10
 FormEtrans835Edit	13
 FormEtrans835ProcEdit	1
@@ -322,7 +324,7 @@ FormImageSelect	1
 FormImageSelectClaimAttach	9
 FormImages	6
 FormImagingSetup	1
-FormIncomeTransferManage	6
+FormIncomeTransferManage	7
 FormInfobutton	5
 FormInnoDb	3
 FormInsBenefits	1
@@ -568,16 +570,16 @@ FormSheetFieldComboBox	1
 FormSheetFieldEditPatImage	5
 FormSheetFieldImage	2
 FormSheetFillEdit	15
-FormSheetImport	18
+FormSheetImport	19
 FormSheetOutputFormat	1
 FormSheetProcSelect	1
 FormShutdown	1
-FormSignNotes	1
+FormSignNotes	2
 FormSnomeds	7
 FormSoftphoneSettings	1
 FormSshHostKeys	1
 FormStateAbbrs	1
-FormStatementOptions	17
+FormStatementOptions	18
 FormSubscriberMove	2
 FormSubscriberSelect	2
 FormSubscribersList	1

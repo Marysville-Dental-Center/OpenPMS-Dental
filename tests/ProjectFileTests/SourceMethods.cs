@@ -23,6 +23,8 @@ namespace ProjectFileTests {
 	}
 
 	internal static class SourceMethods {
+		///<summary>#region and the like. Their words are no code: from "#region Rules (no database)" the method below would be called Rules, and "#endregion classes" would hide one.</summary>
+		private static readonly Regex _regexDirective=new Regex(@"^[ \t]*#[^\n]*",RegexOptions.Compiled|RegexOptions.Multiline);
 		private static readonly Regex _regexToken=new Regex("//[^\\n]*|/\\*.*?\\*/|\"\"\"+.*?\"\"\"+|(?<hole>\\$@\"|@\\$\"|\\$\")|@\"(?:[^\"]|\"\")*\"|\"(?:\\\\.|[^\"\\\\\\n])*\"|'(?:\\\\.|[^'\\\\\\n])[^'\\n]{0,8}'|[{};]",
 			RegexOptions.Compiled|RegexOptions.Singleline);
 		private static readonly Regex _regexType=new Regex(@"\b(class|struct|interface|enum|record)\s+(\w+)",RegexOptions.Compiled);
@@ -149,7 +151,7 @@ namespace ProjectFileTests {
 					}
 					continue;
 				}
-				string header=stringBuilder.ToString(startOfHeader,match.Index-startOfHeader);
+				string header=_regexDirective.Replace(stringBuilder.ToString(startOfHeader,match.Index-startOfHeader),"");//here, and not in the whole text: "#endregion*/" ends a comment
 				stringBuilder.Append(first);
 				Block blockAround=stack.Count>0 ? stack.Peek() : null;
 				if(first=='{') {

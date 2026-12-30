@@ -22,13 +22,10 @@ namespace ProjectFileTests {
 				.Where(x => !x.Contains(Path.DirectorySeparatorChar+"obj"+Path.DirectorySeparatorChar) && !x.Contains(Path.DirectorySeparatorChar+"bin"+Path.DirectorySeparatorChar));
 		}
 
-		///<summary>#region and the like: from the name of a region with a bracket in it SourceMethods would take a word for the name of the method below.</summary>
-		private static readonly Regex _regexDirective=new Regex(@"^[ \t]*#[^\r\n]*",RegexOptions.Multiline);
-
 		///<summary>The methods of a source text that ask whether a read is routed. The switch itself is none of them.</summary>
 		private static IEnumerable<string> FindRouted(string text) {
 			return !_arrayRouted.Any(text.Contains) ? Enumerable.Empty<string>()
-				: SourceMethods.Read(_regexDirective.Replace(text,""),false).Where(x => _arrayRouted.Any(x.Text.Contains) && x.Class!="ApiRouting").Select(x => x.FullName);
+				: SourceMethods.Read(text,false).Where(x => _arrayRouted.Any(x.Text.Contains) && x.Class!="ApiRouting").Select(x => x.FullName);
 		}
 
 		private static List<string> FindMissing(IEnumerable<string> methodsRouted,string textReads) {

@@ -146,6 +146,8 @@ namespace ProjectFileTests {
 			Assert.AreEqual("",Waits("class FormA { void Save() { Patients.Update(p); Patients.UpdateAll(); } }"),"A save, whatever it reads.");
 			Assert.AreEqual("FormA: Patients.GetName",Waits("class FormA { async void Load() { p=await Task.Run(() => Patients.GetPat(Get(1))); s=Patients.GetName(1); } }"),"In the background.");
 			Assert.AreEqual("FormA: Patients.GetPat",Waits("class FormA { string X => $\"{Patients.GetPat(1).LName+\"}\"} {{\"; string Y { get { return Patients.GetPat(1).FName; } } }"));
+			Assert.AreEqual("Sites.GetSite Sites.GetNames Sites.GetLast",string.Join(" ",SourceMethods.Read("class Sites {\r\n\t#region Rules (no database)\r\n\tstatic Site GetSite() { return null; }\r\n\t#endregion Rules (no database)\r\n"
+				+"\t#region Other class (names)\r\n\tstatic string GetNames() { return \"\"; }\r\n\t#endregion\r\n\t/*\r\n\t#region Old\r\n\tstatic string GetOld() { return \"\"; }\r\n\t#endregion*/\r\n\tstatic int GetLast() { return 1; }\r\n}",false).Select(x => x.FullName)),"The words of a region are no code.");
 		}
 
 		private static IEnumerable<(string path,string text)> ReadFiles(string root) {
