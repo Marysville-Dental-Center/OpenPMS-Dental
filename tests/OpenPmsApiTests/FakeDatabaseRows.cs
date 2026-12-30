@@ -111,10 +111,13 @@ namespace OpenPmsApi.Tests {
 				["Next"]=listRows.Count>limit ? "/api/v1"+apiRowTable.Collection+"?Offset="+(offset+limit).ToString(CultureInfo.InvariantCulture) : null,["ServerDateTime"]="2026-12-01T00:00:00Z" };
 		}
 
-		///<summary>ProcDateFrom and ProcDateTo, an appointment's DateStart and DateEnd: from a day on and up to one, both with it. Null for another filter.</summary>
+		///<summary>ProcDateFrom and ProcDateTo, an appointment's and a schedule's DateStart and DateEnd: from a day on and up to one, both with it. Null for another filter.</summary>
 		internal static ApiRowColumn? FindDayColumn(ApiRowTable apiRowTable,string filter) {
 			if(apiRowTable.TypeRow==typeof(OpenPmsDentalBusiness.Appointment) && (filter=="DateStart" || filter=="DateEnd")) {
 				return apiRowTable.Columns.First(x => x.Name=="AptDateTime");
+			}
+			if(apiRowTable.TypeRow==typeof(OpenPmsDentalBusiness.Schedule) && (filter=="DateStart" || filter=="DateEnd")) {
+				return apiRowTable.Columns.First(x => x.Name=="SchedDate");
 			}
 			string column=filter.EndsWith("From",StringComparison.Ordinal) ? filter.Substring(0,filter.Length-4) : filter.EndsWith("To",StringComparison.Ordinal) ? filter.Substring(0,filter.Length-2) : "";
 			return apiRowTable.Columns.FirstOrDefault(x => x.Name==column && (x.Kind==ApiRowKind.Date || x.Kind==ApiRowKind.DateTime));

@@ -82,7 +82,7 @@ namespace P262MiscTests {
 			StringAssert.Contains(source,"ImportVitalSignRows();");
 			Assert.IsTrue(source.IndexOf("ImportPatFieldRows();")<source.IndexOf("ImportVitalSignRows();"));
 			string partial=Read("OpenPmsDental","Forms","FormSheetImport.VitalSigns.cs");
-			StringAssert.Contains(partial,"EFormVitalSigns.GetImports(EFormCur,Vitalsigns.GetMostRecent(_patient.PatNum))");
+			StringAssert.Contains(partial,"EFormVitalSigns.GetImports(EFormCur,_formImportRecords.GetVitalsign())");
 			StringAssert.Contains(partial,"EFormVitalSigns.Import(_patient.PatNum,_dateVitalsTaken,listImports,");
 			//The evaluated items, so the check holds for the classic project file and the SDK-style one of the .NET 10 move alike.
 			ProjectFile.Load(MiscDb.FindRepoFile(System.IO.Path.Combine("OpenPmsDental","OpenPmsDental.csproj"))).AssertCompiles(@"Forms\FormSheetImport.VitalSigns.cs");
