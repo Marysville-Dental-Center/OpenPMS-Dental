@@ -139,6 +139,46 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(def.IsHidden);
 		}
 
+		///<summary>READS-SETUP, Procedure Code Tools: the API deletes no definition of this category, so those that are there become the default ones, more are added, and what is left over is hidden.</summary>
+		[TestMethod]
+		public void QuickAddOfTheAppointments_TheOnesThere_BecomeTheDefaults() {
+			string Reset(int countThere) {
+				List<B.Def> listDefs=Enumerable.Range(11,countThere).Select(x => new B.Def { DefNum=x,Category=B.DefCat.ApptProcsQuickAdd,ItemOrder=x,ItemName="Own "+x,ItemValue="D0150",ItemColor=Color.FromArgb(0),Supp="",IsHidden=x==12 }).ToList();
+				B.Defs.FillCacheFromTable(B.Crud.DefCrud.ListToTable(listDefs,"Def"));
+				listDefs.ForEach(x => Documents["/definitions/"+x.DefNum]=new JsonObject { ["DefNum"]=x.DefNum,["Category"]="ApptProcsQuickAdd",["ItemOrder"]=x.ItemOrder,["ItemName"]=x.ItemName,["ItemValue"]=x.ItemValue,
+					["ItemColor"]=0,["IsHidden"]=x.IsHidden,["Supp"]="" });
+				B.ProcedureCodes.ResetApptProcsQuickAdd();
+				return string.Join(",",_kit.TakeRequests().Where(x => !x.StartsWith("GET",StringComparison.Ordinal)));
+			}
+			JsonNode? Save(FakeSetupListsApi.Call call) {
+				JsonObject jsonObject=Documents["/definitions/"+call.Values[0]];
+				call.Body.ToList().ForEach(x => jsonObject[x.Key]=x.Value?.DeepClone());
+				return jsonObject.DeepClone();
+			}
+			string Show(int defNum) => Documents["/definitions/"+defNum]["ItemName"]+" "+Documents["/definitions/"+defNum]["ItemValue"]+" "+Documents["/definitions/"+defNum]["IsHidden"];
+			Lists.Serve(ApiOperations.UpdateDefinition,Save,x => "/definitions/"+x.Values[0]);
+			Lists.Serve(ApiOperations.HideDefinition,x => Documents["/definitions/"+x.Values[0]].DeepClone());
+			Lists.Serve(ApiOperations.CreateDefinition,call => {
+				JsonObject jsonObject=call.Body.DeepClone().AsObject();
+				jsonObject["DefNum"]=99;
+				jsonObject["ItemOrder"]=9;
+				Documents["/definitions/99"]=jsonObject.DeepClone().AsObject();
+				return jsonObject;
+			});
+			try {
+				B.ProcedureCodes.FillCacheFromTable(B.Crud.ProcedureCodeCrud.ListToTable(new[] { "D0150","D0120","D0140" }.Select((x,i) => new B.ProcedureCode { CodeNum=i+1,ProcCode=x }).ToList(),"ProcedureCode"));
+				ApiRouting.FuncIsReadRoutedOverride=x => true;
+				Assert.AreEqual("PUT /definitions/11,PUT /definitions/12,POST /definitions",Reset(2));
+				Assert.AreEqual("Comp Exam D0150 false/Per Exam D0120 false/Lim Exam D0140 false",Show(11)+"/"+Show(12)+"/"+Show(99));
+				Assert.AreEqual("PUT /definitions/11,PUT /definitions/12,PUT /definitions/13,POST /definitions/14/Hide",Reset(4));
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+				B.ProcedureCodes.ClearCache();
+				B.Defs.ClearCache();
+			}
+		}
+
 		[TestMethod]
 		public void Delete_RefusalsAreTheProgramsMessages() {
 			Lists.Serve(ApiOperations.DeleteDefinition,x => null,x => "/definitions/5");

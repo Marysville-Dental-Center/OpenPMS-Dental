@@ -281,6 +281,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod());
 			}
+			if(Api.ApiLists.IsOn()) {
+				return false;//READS-SETUP: the servers of the database are set up at the host, and only the service writes to them
+			}
 			//For the majority of calling methods, they should treat the program as if replication is not being used. 
 			//For the few places in the program that the database is cloud hosted it needs to check DatabaseGlobalVariablesDontSet to know if replication should be skipped.
 			if(PrefC.GetBoolSilent(PrefName.DatabaseGlobalVariablesDontSet,false)) {

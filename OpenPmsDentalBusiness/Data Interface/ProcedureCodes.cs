@@ -911,8 +911,6 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod());
 				return;
 			}
-			string command= "DELETE FROM definition WHERE Category=3";
-			Db.NonQ(command);
 			string[] array=new string[] {
 				"CompEx-4BW-Pano-Pro-Flo","D0150,D0274,D0330,D1110,D1208",
 				"CompEx-2BW-Pano-ChPro-Flo","D0150,D0272,D0330,D1120,D1208",
@@ -934,7 +932,7 @@ namespace OpenPmsDentalBusiness{
 				"DentAdj","N4102",
 				"Consult","D9310"
 			};
-			Def def;
+			List<Def> listDefsDefault=new List<Def>();
 			string[] arrayCodes;
 			bool allvalid;
 			int itemorder=0;
@@ -950,17 +948,40 @@ namespace OpenPmsDentalBusiness{
 				if(!allvalid) {
 					continue;
 				}
-				def=new Def();
-				def.Category=DefCat.ApptProcsQuickAdd;
-				def.ItemOrder=itemorder;
-				def.ItemName=array[i];
-				def.ItemValue=array[i+1];
-				Defs.Insert(def);
-				string logText=Lans.g("Defintions","Definition created:")+" "+def.ItemName+" "
-					+Lans.g("Defintions","with category:")+" "+def.Category.GetDescription();
-				Defs.MakeLogEntry(logText);
+				listDefsDefault.Add(new Def { Category=DefCat.ApptProcsQuickAdd,ItemOrder=itemorder,ItemName=array[i],ItemValue=array[i+1] });
 				itemorder++;
 			}
+			ReplaceApptProcsQuickAdd(listDefsDefault);
+		}
+
+		///<summary>The category gets these definitions. Through the OpenPMS API, which deletes none of this category, the first of those that are there become them, and what is left over is hidden.</summary>
+		private static void ReplaceApptProcsQuickAdd(List<Def> listDefsDefault) {
+			Meth.NoCheckMiddleTierRole();
+			if(!Api.PatientsArea.RecordUseReads.IsAskedByDelete(Api.ApiArea.SetupLists)) {
+				Db.NonQ("DELETE FROM definition WHERE Category="+POut.Int((int)DefCat.ApptProcsQuickAdd));
+				listDefsDefault.ForEach(InsertApptProcsQuickAdd);
+				return;
+			}
+			List<Def> listDefsThere=Defs.GetDefsForCategory(DefCat.ApptProcsQuickAdd);
+			for(int i=0;i<listDefsThere.Count;i++) {//READS-SETUP
+				if(i<listDefsDefault.Count) {
+					Def def=listDefsThere[i].Copy();
+					def.ItemName=listDefsDefault[i].ItemName;
+					def.ItemValue=listDefsDefault[i].ItemValue;
+					def.IsHidden=false;
+					Api.SetupLists.ApiDefinitions.Update(def,listDefsThere[i],null);
+				}
+				else if(!listDefsThere[i].IsHidden) {
+					Api.SetupLists.ApiDefinitions.Hide(listDefsThere[i],null);
+				}
+			}
+			listDefsDefault.Skip(listDefsThere.Count).ToList().ForEach(InsertApptProcsQuickAdd);
+		}
+
+		private static void InsertApptProcsQuickAdd(Def def) {
+			Meth.NoCheckMiddleTierRole();
+			Defs.Insert(def);
+			Defs.MakeLogEntry(Lans.g("Defintions","Definition created:")+" "+def.ItemName+" "+Lans.g("Defintions","with category:")+" "+def.Category.GetDescription());
 		}
 
 		public static void ResetApptProcsQuickAddCA() {
@@ -968,8 +989,6 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod());
 				return;
 			}
-			string command= "DELETE FROM definition WHERE Category=3";
-			Db.NonQ(command);
 			string[] array=new string[] {
 				"Exam Recall","01202",
 				"Exam Spec","01204",
@@ -1002,23 +1021,15 @@ namespace OpenPmsDentalBusiness{
 				"OHI","13211",
 				"Post-op Check","79601"
 			};
-			Def def;
+			List<Def> listDefsDefault=new List<Def>();
 			int itemorder=0;
 			for(int i=0;i<array.Length;i+=2) {
 				if(!ProcedureCodes.IsValidCode(array[i+1])) {//first, test all procedures for valid
 					continue;
 				}
-				def=new Def {
-					Category=DefCat.ApptProcsQuickAdd,
-					ItemOrder=itemorder++,
-					ItemName=array[i],
-					ItemValue=array[i+1]
-				};
-				Defs.Insert(def);
-				string logText=Lans.g("Defintions","Definition created:")+" "+def.ItemName+" "
-					+Lans.g("Defintions","with category:")+" "+def.Category.GetDescription();
-				Defs.MakeLogEntry(logText);
+				listDefsDefault.Add(new Def { Category=DefCat.ApptProcsQuickAdd,ItemOrder=itemorder++,ItemName=array[i],ItemValue=array[i+1] });
 			}
+			ReplaceApptProcsQuickAdd(listDefsDefault);
 		}
 
 		///<summary>Returns true if the ADA missed appointment procedure code is in the database to identify how to track missed appointments.</summary>

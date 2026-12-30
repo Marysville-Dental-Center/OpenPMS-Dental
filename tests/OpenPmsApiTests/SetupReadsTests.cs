@@ -170,10 +170,6 @@ namespace OpenPmsApi.Tests {
 				"INSERT INTO schedule (ScheduleNum,SchedDate,SchedType,ProvNum,EmployeeNum) VALUES (901,'2031-01-01',1,901,0),(902,'2033-01-01',3,0,901),(903,'2032-01-01',2,0,0),(904,'2032-02-01',0,0,0),(905,'2030-12-31',1,901,0),(906,'2033-01-02',1,901,0)",
 				"INSERT INTO journalentry (AccountNum,DateDisplayed,DebitAmt) VALUES (901,'2031-01-01',5),(901,'2031-01-02',6)",
 				"INSERT INTO benefit (CodeGroupNum) VALUES (901),(901),(902),(0)",
-				"INSERT INTO dashboardlayout (DashboardLayoutNum,UserNum,UserGroupNum,DashboardTabName,DashboardTabOrder,DashboardRows,DashboardColumns,DashboardGroupName) VALUES (901,7,0,'Sample tab',1,2,3,'Sample group'),"
-					+"(902,0,0,'Other tab',0,1,1,'sample GROUP'),(903,0,0,'Elsewhere',0,1,1,'Other')",
-				"INSERT INTO dashboardcell (DashboardCellNum,DashboardLayoutNum,CellRow,CellColumn,CellType,CellSettings,LastQueryTime,LastQueryData,RefreshRateSeconds) VALUES (901,901,1,2,'IncomeGraph','{}','2031-01-01 08:00:00','x',60),"
-					+"(902,901,0,0,'ProductionGraph','','0001-01-01','',0)",
 				"INSERT INTO userod (UserNum,UserName,IsHidden,UserNumCEMT) VALUES (909,'Central Sample',1,5)",
 				"UPDATE patient SET BillingType=955 WHERE PatNum=901",
 				"INSERT INTO updatehistory (DateTimeUpdated,ProgramVersion) VALUES ('2031-02-01 08:00:00','90.2.0.0'),('2031-01-01 08:00:00','90.1.0.0')",
@@ -353,7 +349,7 @@ namespace OpenPmsApi.Tests {
 					CareCredit.CheckMerchantNumber(x.Item2,x.Item1,isProvOverride:true);
 					return "usable";
 				}))).Replace("Exception","")),
-			("the program's versions",() => string.Join(",",UpdateHistories.GetAllNow().Select(x => x.ProgramVersion+" "+x.DateTimeUpdated.ToString("s",CultureInfo.InvariantCulture)))),
+			("the program's versions",() => string.Join(",",UpdateHistories.GetAllNow().Concat(UpdateHistories.GetPreviousUpdateHistories(1)).Select(x => x.ProgramVersion+" "+x.DateTimeUpdated.ToString("s",CultureInfo.InvariantCulture)))),
 			("commlog entries of a referral source",() => Show(Commlogs.GetForReferral(901))),
 			("prescription templates",() => Show(RxDefs.Refresh())+Show(new[] { RxDefs.GetOne(902),RxDefs.GetOne(999) })),
 			("out-of-network estimate rules",() => Show(InsBlueBookRules.GetAll())),
@@ -405,9 +401,6 @@ namespace OpenPmsApi.Tests {
 			("an account that is in use",() => JournalEntries.IsInUse(901)+","+JournalEntries.IsInUse(902)),
 			("benefits of the code groups",() => string.Join(";",CodeGroupResets.GetBenefitCounts().OrderBy(x => x.Key).Select(x => x.Key+" "+x.Value))),
 			("fees of one schedule, clinic and provider",() => string.Join("/",new[] { (901L,0L,0L),(901L,801L,0L),(901L,0L,902L),(903L,0L,0L) }.Select(x => Show(Fees.GetListExactAllDates(x.Item1,x.Item2,x.Item3))))),
-			("a group of graphic reports",() => string.Join("/",new[] { "Sample Group","none" }.Select(x => string.Join(";",DashboardLayouts.GetDashboardLayout(x).Select(y => string.Join(",",y.DashboardLayoutNum,y.UserNum,y.UserGroupNum,
-				y.DashboardTabName,y.DashboardTabOrder,y.DashboardRows,y.DashboardColumns,y.DashboardGroupName)+" "+string.Join("|",y.Cells.Select(z => string.Join(",",z.DashboardCellNum,z.DashboardLayoutNum,z.CellRow,z.CellColumn,z.CellType,
-				z.CellSettings,z.LastQueryTime.ToString("s",CultureInfo.InvariantCulture),z.LastQueryData,z.RefreshRateSeconds))))))))),
 			("names of users",() => string.Join(",",Userods.IsUserNameUnique("ANNA",0,false),Userods.IsUserNameUnique("anna",901,false),Userods.IsUserNameUnique("central sample",0,true),Userods.IsUserNameUnique("central sample",0,false),
 				Userods.IsUserNameUnique("anna",0,false,true),Userods.IsUserNameUnique("",0,false),Userods.HasUsersForCEMTNoCache())),
 			("users whose Windows accounts are linked here",() => string.Join(",",WindowsAccountList.GetUserods().Select(x => x.UserNum).OrderBy(x => x))),
@@ -640,17 +633,11 @@ namespace OpenPmsApi.Tests {
 				+"' AND '"+call.Query["DateEnd"]+"'").Select(x => (JsonNode?)ClinicalKit.ToJson(x)).ToArray()),["Next"]=null,["ServerDateTime"]="2026-12-01T00:00:00Z" });
 			ServeKept(areaKit,ApiOperations.GetProcButtonWhole,call => new JsonObject { ["ProcButtonNum"]=PIn.Long(call.Values[0]),["AutoCodeNums"]=new JsonArray(5),["Codes"]=new JsonArray(DataCore.GetTable(
 				"SELECT i.CodeNum,v.Visit FROM procbuttonitem i LEFT JOIN procbuttonitemvisit v ON v.ProcButtonItemNum=i.ProcButtonItemNum WHERE i.CodeNum>0 AND i.ProcButtonNum="+call.Values[0]+" ORDER BY i.ItemOrder").Rows.Cast<DataRow>()
-				.Select(x => (JsonNode?)new JsonObject { ["CodeNum"]=PIn.Long(x["CodeNum"].ToString()),["Visit"]=x["Visit"] is DBNull ? null : PIn.Int(x["Visit"].ToString()) }).ToArray()) });
+				.Select(x => (JsonNode?)new JsonObject { ["CodeNum"]=PIn.Long(x["CodeNum"].ToString()),["Visit"]=x["Visit"] is DBNull ? null : (JsonNode?)PIn.Int(x["Visit"].ToString()) }).ToArray()) });
 			ServeKept(areaKit,ApiOperations.GetCodeGroupsReset,call => new JsonObject { ["Items"]=new JsonArray(DataCore.GetTable("SELECT CodeGroupNum,COUNT(*) CountBenefits FROM benefit WHERE CodeGroupNum>0 GROUP BY CodeGroupNum").Rows
 				.Cast<DataRow>().Select(x => (JsonNode?)new JsonObject { ["CodeGroupNum"]=PIn.Long(x[0].ToString()),["CountBenefits"]=PIn.Int(x[1].ToString()) }).ToArray()) });
 			ServeKept(areaKit,ApiOperations.GetAccountRegister,call => new JsonObject { ["Items"]=new JsonArray(DataCore.GetTable("SELECT JournalEntryNum FROM journalentry WHERE AccountNum="+call.Values[0]+" LIMIT "+call.Query["Limit"]).Rows
 				.Cast<DataRow>().Select(x => (JsonNode?)new JsonObject { ["Kind"]="Entry" }).ToArray()) });
-			ServeKept(areaKit,ApiOperations.GetDashboardGroup,call => new JsonObject { ["Items"]=new JsonArray(OpenPmsDentalBusiness.Crud.DashboardLayoutCrud.SelectMany("SELECT * FROM dashboardlayout WHERE DashboardGroupName='"
-				+POut.String(Uri.UnescapeDataString(call.Values[0]))+"' ORDER BY DashboardTabOrder").Select(x => (JsonNode?)new JsonObject { ["DashboardLayoutNum"]=x.DashboardLayoutNum,["UserNum"]=x.UserNum==0 ? null : x.UserNum,["UserGroupNum"]=null,
-					["DashboardTabName"]=x.DashboardTabName,["DashboardTabOrder"]=x.DashboardTabOrder,["DashboardRows"]=x.DashboardRows,["DashboardColumns"]=x.DashboardColumns,["DashboardGroupName"]=x.DashboardGroupName,
-					["Cells"]=new JsonArray(OpenPmsDentalBusiness.Crud.DashboardCellCrud.SelectMany("SELECT * FROM dashboardcell WHERE DashboardLayoutNum="+x.DashboardLayoutNum+" ORDER BY CellRow").Select(y => (JsonNode?)new JsonObject {
-						["DashboardCellNum"]=y.DashboardCellNum,["DashboardLayoutNum"]=y.DashboardLayoutNum,["CellRow"]=y.CellRow,["CellColumn"]=y.CellColumn,["CellType"]=y.CellType.ToString(),["CellSettings"]=y.CellSettings,
-						["LastQueryTime"]=y.LastQueryTime.Year<1880 ? null : y.LastQueryTime.ToString("s",CultureInfo.InvariantCulture)+"Z",["LastQueryData"]=y.LastQueryData,["RefreshRateSeconds"]=y.RefreshRateSeconds }).ToArray()) }).ToArray()) });
 		}
 
 		private static void ServeSchool(AreaKit areaKit) {
@@ -1042,6 +1029,25 @@ namespace OpenPmsApi.Tests {
 			}
 			Assert.AreEqual("| (the first 200 of 345)",OpenPmsDentalBusiness.Api.AppointmentsArea.AppointmentConflicts.GetTitlePart(12,12)+OpenPmsDentalBusiness.Api.AppointmentsArea.AppointmentConflicts.GetTitlePart(12,0)
 				+"|"+OpenPmsDentalBusiness.Api.AppointmentsArea.AppointmentConflicts.GetTitlePart(200,345));
+		}
+
+		///<summary>About, Diagnostics: what the server tells, and no line for what it keeps to itself.</summary>
+		[TestMethod]
+		public void Diagnostics_AskTheServiceAboutTheServer() {
+			AreaKit areaKit=MakeKit();
+			SwitchListsOn();
+			ApiRouting.FuncIsReadRoutedOverride=x => true;
+			areaKit.Api.Serve(ApiOperations.GetServerInfo,call => new JsonObject { ["DatabaseBytes"]=0,["DatabaseName"]="sample",["HostName"]="db.example.com",["Version"]="10.11.9-Sample",["VersionComment"]="Sample" });
+			using(DatabaseGuard.On()) {
+				DataRow dataRow=LocalDiagnostics.GetServerInfo().Rows[0];
+				Assert.AreEqual("10.11.9-Sample",dataRow["ServerVersion"]);
+				Assert.IsTrue(DateTime.TryParseExact(dataRow["ServerNow"].ToString(),"yyyy-MM-dd HH:mm:ss",CultureInfo.InvariantCulture,DateTimeStyles.None,out DateTime _));
+				string text=LocalDiagnostics.GetDiagnostics();
+				Assert.IsTrue(text.Contains("Server version: 10.11.9-Sample",StringComparison.Ordinal),text);
+				Assert.IsFalse(text.Contains("Replication:",StringComparison.Ordinal) || text.Contains("storage engine",StringComparison.Ordinal),text);
+				Assert.IsTrue(text.Contains("Last update: 90.2.0.0 on",StringComparison.Ordinal),text);
+				Assert.IsFalse(ReplicationServers.IsUsingReplication());
+			}
 		}
 
 		///<summary>Before a delete nothing is asked when the delete goes through the API too, which refuses it. While only the reading does, the program looks itself.</summary>

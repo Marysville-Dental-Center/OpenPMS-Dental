@@ -60,6 +60,8 @@ Switched off (`ApiRouting.AreasReadInThisBuild` stays empty). The menus reach 27
 | Definitions, a definition that records use | the question about it comes at Hide, or at Save of a definition that is now hidden; what a preference uses is said before, as today | the service looks for the records, once (`definition_in_use`, `billing_type_in_use`) |
 | Edit Account, another description for the account of the retained earnings | the question about the Splits column also comes when only a year's end stands in its journal | the first row of the journal is asked for (`getAccountRegister`) |
 | Windows Accounts, a user whom somebody else has changed meanwhile | said in the words of every other window, and only when the same part was changed | the save compares (`saveUserod`) |
+| Procedure Code Tools, Appt Procs Quick Add | the entries that are there become the default ones, one after the other, and what is left over is hidden, not deleted | the service deletes no definition of this category |
+| About, Diagnostics | no lines about the storage engine and the replication; the server's time is the practice's | the program no longer knows the server |
 | Edit Grading Scale | a scale in use opens for changes, and its Save is refused | the same |
 | Combine Operatories | the service asks and refuses; the window's other changes are saved before the question | the same |
 | Providers of a school | the numbers of patients are counted only when their box is ticked | no count that nobody sees |

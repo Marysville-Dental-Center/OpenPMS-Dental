@@ -128,6 +128,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<UpdateHistory>>(MethodBase.GetCurrentMethod(),count);
 			}
+			if(Api.ApiLists.IsOn()) {//READS-SETUP
+				return _updateHistoryCache.GetRowsNow().OrderByDescending(x => x.DateTimeUpdated).Take(count).ToList();
+			}
 			string command=@"SELECT * 
 				FROM updatehistory
 				ORDER BY DateTimeUpdated DESC

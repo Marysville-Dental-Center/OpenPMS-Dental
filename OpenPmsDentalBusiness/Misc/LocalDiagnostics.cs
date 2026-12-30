@@ -161,11 +161,15 @@ namespace OpenPmsDentalBusiness {
 			diagnosticsText.AddLine("Database name",() => DataConnection.GetDatabaseName());
 			diagnosticsText.AddLine("MySQL user",() => DataConnection.GetMysqlUser());
 			diagnosticsText.AddLine("Server version",() => funcServerValue("ServerVersion"));
-			diagnosticsText.AddLine("Default storage engine",() => funcServerValue("StorageEngine"));
+			if(!Api.ApiLists.IsOn()) {
+				diagnosticsText.AddLine("Default storage engine",() => funcServerValue("StorageEngine"));
+			}
 			diagnosticsText.AddLine("Open Dental schema",() => ForkVersions.GetMarker(ForkVersions.PREF_OD_SCHEMA_COMPAT)??"");
 			diagnosticsText.AddLine("Fork schema level",() => ForkVersions.GetMarker(ForkVersions.PREF_FORK_SCHEMA_LEVEL)??"");
 			diagnosticsText.AddLine("Adopted from",() => ForkVersions.GetMarker(ForkVersions.PREF_FORK_ADOPTED_FROM)??"");
-			diagnosticsText.AddLine("Replication",() => ReplicationServers.IsUsingReplication() ? "true" : "false");
+			if(!Api.ApiLists.IsOn()) {
+				diagnosticsText.AddLine("Replication",() => ReplicationServers.IsUsingReplication() ? "true" : "false");
+			}
 			diagnosticsText.AddLine("Clinics",() => {
 				int countTotal=Clinics.GetCount();
 				return countTotal+" ("+(countTotal-Clinics.GetCount(true))+" hidden)";
@@ -390,6 +394,15 @@ namespace OpenPmsDentalBusiness {
 		public static DataTable GetServerInfo() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod());
+			}
+			if(Api.ApiLists.IsOn()) {//READS-SETUP: the practice's time and its zone are the server's; what the server keeps to itself has no line
+				DataTable table=new DataTable();
+				foreach(string column in new[] { "ServerNow","ServerVersion","SystemTimeZone","SessionTimeZone" }) {
+					table.Columns.Add(column);
+				}
+				string timeZone=Api.PracticeClock.GetTimeZone().Id;
+				table.Rows.Add(MiscData.GetNowDateTime().ToString("yyyy-MM-dd HH:mm:ss",CultureInfo.InvariantCulture),Api.SetupLists.ServerInfo.Get().Version,timeZone,timeZone);
+				return table;
 			}
 			string command="SELECT DATE_FORMAT(NOW(),'%Y-%m-%d %H:%i:%s') ServerNow,@@version ServerVersion,@@system_time_zone SystemTimeZone,"
 				+"@@time_zone SessionTimeZone,"

@@ -138,6 +138,9 @@ namespace OpenPmsDentalBusiness.VendorDirect.GlobalPayments {
 				VendorCredentials.EnsureSetting(programNum,PropUseSandbox,0,"0");
 				isInserted=true;
 			}
+			if(Api.ApiLists.IsOn()) {
+				return isInserted;//READS-SETUP: a terminal without an integration is taken for one of PayConnect everywhere; its next save writes it
+			}
 			try {
 				PayTerminals.BackfillPayConnectIntegration();
 			}
