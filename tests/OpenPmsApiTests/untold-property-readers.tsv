@@ -7,7 +7,6 @@ CardLogins.cs	6	server	showProgramLinkCredentials with each card transaction; th
 ClerriProgram.cs	6	server	showProgramLinkCredentials for each opening; the setup asks SecretReadResult
 DatabaseMaintenances.cs	1	none	the password of a user, no program link's
 DentalStudio.cs	1	server	showProgramLinkCredentials for each start (ProgramLinkCredentialsL)
-DentalTek.cs	1	server	showProgramLinkCredentials for each call: the name of the Windows user or the vendor's program on this computer can go with it (ProgramLinkCredentialsL)
 DivvyPostcardSending.cs	1	none	only whether the row is there
 DoseSpot.cs	3	server	openErxPage and refreshErx; stops only where this computer would sign in by itself (SecretReadResult)
 DoseSpotConfig.cs	7	server	openErxPage and refreshErx; the setup asks IsValueTold
@@ -49,7 +48,7 @@ Podium.cs	1	none	the setting's name; the invitations are a job of the server
 PostcardManiaProgram.cs	19	server	its calls are the server's; the setup says "saved" (SecretReadResult)
 PreXion.cs	1	server	showProgramLinkCredentials for each start (ProgramLinkCredentialsL)
 ProgramLinkSave.cs	6	asks	sends nothing of one that was neither told nor typed
-ProgramLinkSecrets.cs	10	server	showProgramLinkCredentials for DemandForce's file and Pearl; blank for CallFire and Divvy, whose connections are still to be rebuilt and send nothing
+ProgramLinkSecrets.cs	12	server	callPhoneNumber in DentalTek's place (PhoneCallCalls); showProgramLinkCredentials for DemandForce's file and Pearl; blank for CallFire and Divvy, whose connections are still to be rebuilt and send nothing
 ProgramProperties.cs	25	asks	IsValueTold; X-Web's key and PaySimple's stop only whoever makes the call by itself
 QboSettings.cs	15	server	its calls are the server's; the setup says whether it is connected (SecretReadResult)
 QboTokenManager.cs	2	server	the next token is stored with rotateProgramLinkSecret

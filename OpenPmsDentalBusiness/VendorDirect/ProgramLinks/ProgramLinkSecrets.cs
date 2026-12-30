@@ -12,7 +12,6 @@ namespace OpenPmsDentalBusiness.VendorDirect.ProgramLinks {
 	public static class ProgramLinkSecrets {
 		public const string DescCallFireKey="Key From CallFire";
 		public const string DescDemandForceLicenseKey="Enter your DemandForce license key (required)";
-		///<summary>Read by the bridge (ProgramLinkCredentialsL.GetApiKey).</summary>
 		public const string DescDentalTekApiToken="Enter your API Token";
 		public const string DescDivvyApiKey="API Key";
 		public const string DescDivvyPassword="Password";
@@ -24,6 +23,13 @@ namespace OpenPmsDentalBusiness.VendorDirect.ProgramLinks {
 		///<summary>For the file that the program on this computer takes over. Asks the OpenPMS API when it was not told, so not on the window's thread; throws ApiException then.</summary>
 		public static string GetDemandForceLicenseKey() {
 			return ReadOrAsk(ProgramName.DemandForce,DescDemandForceLicenseKey);
+		}
+
+		///<summary>False when it was not told: the OpenPMS API asks DentalTek then (PhoneCallCalls), and nobody asks for the token. "" for none.</summary>
+		public static bool TryGetDentalTekApiToken(out string apiToken) {
+			bool isTold=!IsNotTold(ProgramName.DentalTekSmartOfficePhone,DescDentalTekApiToken,out _);
+			apiToken=isTold ? Read(ProgramName.DentalTekSmartOfficePhone,DescDentalTekApiToken) : "";
+			return isTold;
 		}
 
 		public static string GetDivvyApiKey() {

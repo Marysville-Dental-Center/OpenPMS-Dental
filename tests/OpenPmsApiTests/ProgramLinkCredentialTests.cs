@@ -14,6 +14,7 @@ using OpenPmsDentalBusiness.Api.ProgramLinks;
 using OpenPmsDentalBusiness.Api.SetupLists;
 using OpenPmsDentalBusiness.VendorDirect.ProgramLinks;
 using B=OpenPmsDentalBusiness;
+using B_DentalTek=OpenPmsDental.Bridges.DentalTek;
 
 namespace OpenPmsApi.Tests {
 	[TestClass]
@@ -30,12 +31,14 @@ namespace OpenPmsApi.Tests {
 			_kit=new AreaKit(ApiArea.Ledger);
 			ApiRouting.FuncIsReadRoutedOverride=x => true;
 			ProgramLinkCredentialsL.ActionMessageOverride=_listMessages.Add;
+			PhoneCallL.ActionMessageOverride=_listMessages.Add;
 			ProgramLinkCredentialsL.FuncShowOverride=(program,clinicNum) => ProgramLinkCredentialCalls.Show(program.ProgramNum,clinicNum);
 		}
 
 		[TestCleanup]
 		public void TestCleanup() {
 			ProgramLinkCredentialsL.ActionMessageOverride=null;
+			PhoneCallL.ActionMessageOverride=null;
 			ProgramLinkCredentialsL.FuncShowOverride=null;
 			ApiRouting.FuncIsReadRoutedOverride=null;
 			_listPrograms.Clear();
@@ -43,8 +46,8 @@ namespace OpenPmsApi.Tests {
 			FillCaches();
 			List<string> listLog=_kit.ListLog;
 			_kit.Dispose();
-			foreach(string secret in new[] { SECRET,TOKEN }) {
-				Assert.IsFalse(listLog.Concat(_listMessages).Any(x => x.Contains(secret)),"A credential in the log or in a message.");
+			foreach(string secret in new[] { SECRET,TOKEN,PHONE }) {
+				Assert.IsFalse(listLog.Concat(_listMessages).Any(x => x.Contains(secret)),"A credential, or a telephone number, in the log or in a message.");
 			}
 		}
 
@@ -339,7 +342,6 @@ namespace OpenPmsApi.Tests {
 		///ask nobody.</summary>
 		[TestMethod]
 		public void KeysThatAreHiddenByTheirName_AreAskedForWhenThisComputerMakesTheCall() {
-			B.Program program=AddLink(B.ProgramName.DentalTekSmartOfficePhone,ProgramLinkSecrets.DescDentalTekApiToken);
 			AddLink(B.ProgramName.DemandForce,ProgramLinkSecrets.DescDemandForceLicenseKey);
 			AddLink(B.ProgramName.Pearl,B.Bridges.Pearl.PEARL_CLIENT_SECRET_PROPERTY);
 			AddLink(B.ProgramName.CallFire,ProgramLinkSecrets.DescCallFireKey);
@@ -348,18 +350,92 @@ namespace OpenPmsApi.Tests {
 			FillCaches();
 			_kit.Api.Serve(ApiOperations.ShowProgramLinkCredentials,call => new JsonObject { ["ProgName"]="Any",["ClinicNum"]=0,["ApiKey"]=SECRET });
 			_kit.TakeRequests();
-			Assert.AreEqual(SECRET,ProgramLinkCredentialsL.GetApiKey(program,ProgramLinkSecrets.DescDentalTekApiToken));
 			Assert.AreEqual(SECRET,ProgramLinkSecrets.GetDemandForceLicenseKey());
 			Assert.AreEqual(SECRET,ProgramLinkSecrets.GetPearlClientSecret());
-			CollectionAssert.AreEqual(new[] { "POST /programs/1/Credentials","POST /programs/2/Credentials","POST /programs/3/Credentials" },_kit.TakeRequests());
+			CollectionAssert.AreEqual(new[] { "POST /programs/1/Credentials","POST /programs/2/Credentials" },_kit.TakeRequests());
 			Assert.AreEqual("||",ProgramLinkSecrets.GetCallFireKey()+"|"+ProgramLinkSecrets.GetDivvyApiKey()+"|"+ProgramLinkSecrets.GetDivvyPassword());
 			Assert.AreEqual(0,_kit.TakeRequests().Count);
-			//A service that doesn't hand them out yet: nothing is dialled, and staff read why.
+			//A service that doesn't hand them out yet: the caller tells staff why.
 			_kit.Api.Serve(ApiOperations.ShowProgramLinkCredentials,call => throw new FakeSetupListsApi.Refusal(409,"by_server","This link has no credentials here."));
-			Assert.IsNull(ProgramLinkCredentialsL.GetApiKey(program,ProgramLinkSecrets.DescDentalTekApiToken));
-			StringAssert.Contains(_listMessages.Single(),"was not started:");
 			Assert.AreEqual("by_server",Assert.ThrowsExactly<ApiException>(() => ProgramLinkSecrets.GetDemandForceLicenseKey()).Code);
 		}
+
+		#region DentalTek dials
+		private const string PHONE="5550100";
+
+		///<summary>One click: what was dialled from this computer (the token), and what the user was told. Exactly one request goes out, whatever comes of it, with a key of its own.</summary>
+		private (string dialedHere,string told) Click(B.Program program,string textHere="") {
+			List<string> listDialed=new List<string>();
+			_kit.TakeRequests();
+			_listMessages.Clear();
+			PhoneCallL.CallAsync(program,PHONE,token => {
+				listDialed.Add("'"+token+"'");
+				return textHere;
+			}).Wait(TimeSpan.FromSeconds(30));
+			CollectionAssert.AreEqual(new[] { "POST /programs/1/PhoneCall" },_kit.TakeRequests());
+			return (string.Join(",",listDialed),string.Join("|",_listMessages));
+		}
+
+		///<summary>The server asks DentalTek. This computer dials only where the server says that it can't, and nothing is ever asked twice. The number is in no line of the log (TestCleanup).</summary>
+		[TestMethod]
+		public void AClickOnANumber_IsDialledByTheServer() {
+			B.Program program=AddLink(B.ProgramName.DentalTekSmartOfficePhone,ProgramLinkSecrets.DescDentalTekApiToken);
+			string result="Placed";
+			List<string> listBodies=new List<string>();
+			_kit.Api.Serve(PhoneCallCalls.CallPhoneNumber,call => {
+				listBodies.Add(call.Body.ToJsonString());
+				return new JsonObject { ["Result"]=result };
+			});
+			Assert.AreEqual(("",""),Click(program));
+			Assert.AreEqual("{\"PhoneNumber\":\""+PHONE+"\"}",listBodies.Single());
+			result="Refused";
+			Assert.AreEqual(("","Unable to place phone call."),Click(program));
+			foreach(string unclear in new[] { "Unknown","SomethingNew" }) {
+				result=unclear;
+				(string dialedHere,string told)=Click(program);
+				Assert.AreEqual("",dialedHere);
+				StringAssert.Contains(told,"a phone may have rung already");
+			}
+			void Refuse(int status,string code) => _kit.Api.Serve(PhoneCallCalls.CallPhoneNumber,call => throw new FakeSetupListsApi.Refusal(status,code,"In the server's words."));
+			Refuse(409,PhoneCallCalls.CodeByWindowsUser);
+			Assert.AreEqual(("''",""),Click(program));
+			Refuse(409,PhoneCallCalls.CodeByLocalToken);
+			Assert.AreEqual(("'premise'","Please login"),Click(program,"Please login"));
+			//Nothing was sent: DentalTek doesn't answer the server, or a server that can't dial yet.
+			foreach((int status,string code) in new[] { (502,PhoneCallCalls.CodeUnreachable),(404,"not_found"),(409,"not_configured") }) {
+				Refuse(status,code);
+				(string dialedHere,string told)=Click(program);
+				Assert.AreEqual("",dialedHere,code);
+				StringAssert.StartsWith(told,"Unable to place phone call.\r\n",code);
+			}
+			//An error of the server after it may have asked.
+			Refuse(500,"internal_error");
+			StringAssert.Contains(Click(program).told,"a phone may have rung already");
+		}
+
+		///<summary>The window goes on at once, and a second click on the number that is being dialled is no second call.</summary>
+		[TestMethod]
+		public void AClickOnANumber_DoesNotWaitForTheAnswer() {
+			AddLink(B.ProgramName.DentalTekSmartOfficePhone,ProgramLinkSecrets.DescDentalTekApiToken);
+			using System.Threading.ManualResetEventSlim manualResetEventSlim=new System.Threading.ManualResetEventSlim(false);
+			using System.Threading.CountdownEvent countdownEvent=new System.Threading.CountdownEvent(2);
+			_kit.Api.Serve(PhoneCallCalls.CallPhoneNumber,call => {
+				manualResetEventSlim.Wait(TimeSpan.FromSeconds(30));
+				countdownEvent.Signal();
+				return new JsonObject { ["Result"]="Placed" };
+			});
+			_kit.TakeRequests();
+			Assert.IsTrue(B_DentalTek.PlaceCall("555-0100"));
+			Assert.IsTrue(B_DentalTek.PlaceCall("(555) 0100"));
+			Assert.IsTrue(B_DentalTek.PlaceCall("555-0101"));
+			Assert.IsFalse(B_DentalTek.PlaceCall("none"));
+			Assert.AreEqual(2,countdownEvent.CurrentCount,"No answer yet.");
+			manualResetEventSlim.Set();
+			Assert.IsTrue(countdownEvent.Wait(TimeSpan.FromSeconds(30)));
+			CollectionAssert.AreEqual(new[] { "POST /programs/1/PhoneCall","POST /programs/1/PhoneCall" },_kit.TakeRequests());
+			Assert.AreEqual(0,_listMessages.Count);
+		}
+		#endregion DentalTek dials
 
 		///<summary>XVWeb: the server signs in and answers a token for the address, anew for each start. Without one the viewer is opened as well, and asks for its own sign-in.</summary>
 		[TestMethod]

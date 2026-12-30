@@ -628,8 +628,7 @@ namespace OpenPmsApi.Tests {
 			(ProgramName programName,string desc,Func<string> funcRead)[] arrayReaders=new (ProgramName,string,Func<string>)[] {
 				(ProgramName.CallFire,"Key From CallFire",ProgramLinkSecrets.GetCallFireKey),
 				(ProgramName.DemandForce,"Enter your DemandForce license key (required)",ProgramLinkSecrets.GetDemandForceLicenseKey),
-				(ProgramName.DentalTekSmartOfficePhone,"Enter your API Token",
-					() => ProgramLinkCredentialsL.GetApiKey(Programs.GetCur(ProgramName.DentalTekSmartOfficePhone)!,ProgramLinkSecrets.DescDentalTekApiToken)!),
+				(ProgramName.DentalTekSmartOfficePhone,"Enter your API Token",() => ProgramLinkSecrets.TryGetDentalTekApiToken(out string apiToken) ? apiToken : "not told"),
 				(ProgramName.Divvy,"API Key",ProgramLinkSecrets.GetDivvyApiKey),
 				(ProgramName.Divvy,"Password",ProgramLinkSecrets.GetDivvyPassword),
 				(ProgramName.Pearl,"Client Secret",ProgramLinkSecrets.GetPearlClientSecret),

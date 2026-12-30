@@ -87,7 +87,7 @@ server for the credentials with `showProgramLinkCredentials`: for each call anew
 | X-Charge, EdgeExpress's terminal, PaySimple's typed number | the card transaction that was started (`startCardTransaction`) | who may start it |
 | X-Charge, for a saved card | the card | `AccountModule` to change or remove it; `Setup` for the check in Database Maintenance |
 | PreXion, Dental Studio, Clerri | nothing | whoever may click the link's button: the right is the button's, not one of its own |
-| DentalTek, DemandForce, Pearl (each the practice's, as `ApiKey`) | nothing | the same. No server hands these out yet: until one does, it refuses (409 `by_server`) and staff read why |
+| DemandForce, Pearl (each the practice's, as `ApiKey`) | nothing | the same. No server hands these out yet: until one does, it refuses (409 `by_server`) and staff read why |
 
 Each answer is a line in the Audit Trail. When it is refused, the user reads why and the other program is not started. PreXion, Dental Studio, Clerri and the X-Charge Token Tool ask in this way (`ProgramLinkCredentialsL`, `FormXchargeTokenTool`) as soon as the list
 doesn't tell the credential, so there is no switch of its own. Clerri asks only when the address of its dashboard has `[ClientKey]`. The card windows ask just after the start of a transaction that this computer sends (`CardLogins`), and Edit Credit Card for each card.
@@ -124,7 +124,7 @@ No computer gets the password of the SFTP server for images: files go through th
 | PDMP: the report of a patient, the check of the setup | passwords, client key, the client certificate and its password | every request | `requestPdmpReport`, `openPdmpReport` (each writes its record itself), `testPdmpSetup`, `importPdmpCertificate`. A client certificate that is kept in a computer's own store can't be used by the server: it has to be imported into the link, and the setup window says so |
 | XVWeb | password | signs in at the viewer | `getProgramLinkToken`. Program: the bridge |
 | Recall postcards through Divvy | `API Key`, `Password` | the request that sends them | none needed: the connection stays in the program (owner, 2026-11-08) and is still to be rebuilt; the button says so |
-| DentalTek: a click on a telephone number | `Enter your API Token` | the request that dials. Without a token it has the name of the Windows user, and with "premise" what the vendor's program on this computer gives: so the call is this computer's | `showProgramLinkCredentials` |
+| DentalTek: a click on a telephone number | `Enter your API Token` | the request that dials | `callPhoneNumber`. This computer dials only when no token is stored (the request has the name of the Windows user) and with "premise" (the vendor's program on this computer gives the token) |
 | DemandForce | `Enter your DemandForce license key (required)` | goes into the file that the program on this computer takes over | `showProgramLinkCredentials` |
 | Pearl: an image is sent and its findings are fetched | `Client Secret` | the sign-in, once in some days | `showProgramLinkCredentials` for now. `saveImageAnalysis` keeps the state of a request already; the server could make the whole request itself |
 | Text messages through CallFire | `Key From CallFire` | every message | none needed: the connection is still to be rebuilt (owner, 2026-11-08), and the window says that nothing was sent |
@@ -133,6 +133,10 @@ No computer gets the password of the SFTP server for images: files go through th
 
 **What the program does when the server makes these calls.** Where the server doesn't make them (409 `not_by_server`), the program goes on as before:
 - **A patient's prescription monitoring report** is asked for once and never repeated by the program (`PdmpCalls`, `ApiOperation.IsNeverRepeated`), with 60 seconds of time and no button to stop it, since each question stays on the state's record. After a lost answer the window says: "No answer came. The state's service may have been asked already, and each question is kept on its record. Ask again only if you need the report."
+- **A click on a telephone number** (DentalTek; `PhoneCallCalls`, `PhoneCallL`) is one request to the server, never repeated by the program, and the window goes on at once. A second click on the same number while it is being dialled does nothing. The user reads only what went wrong:
+  - DentalTek refused, or wasn't asked: "Unable to place phone call.", with the server's reason.
+  - No clear answer: "No clear answer came, so a phone may have rung already. Dial again only if none did."
+  - 409 `dialed_by_windows_user` and `dialed_with_local_token`: this computer dials, as without the API.
 - **A client certificate of this computer's own store:** the program exports the chosen one with its key in memory and hands it to the server, without a file. Where the key can't be exported, the window says: "The key of this certificate can't be exported from this computer. Ask your vendor for a new one, or have IT export it as a .pfx file, and import that here."
 - **The certificate's line in the setup** (whose it is, who issued it, until when, or why it can't be used) comes from `getProgramWhole` (`ClientCertificates`), beside the window; when that doesn't answer, the line says what this computer knows.
 - **A postcard mailing** (`PostcardCalls`, `PostcardMailing`) names the patients by number; the server counts the cards, makes them from what is stored, and writes the lines of the audit trail. One of more than 50,000 patients is split by the window, one estimate and one order for each part and one question with the sum; with one card per household, a household is in one part. It stops at a part whose outcome isn't known.

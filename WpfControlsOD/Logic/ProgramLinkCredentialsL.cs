@@ -95,20 +95,11 @@ namespace OpenPmsDental {
 
 		///<summary>The password of a link that has one for the practice, as it is stored here or, when it was not told, as the API answers it. Null: the user was told why there is none.</summary>
 		public static string? GetPassword(Program program,string propertyDesc) {
-			return Get(program,propertyDesc,x => x.Password);
-		}
-
-		///<summary>As GetPassword, for a link that has a key.</summary>
-		public static string? GetApiKey(Program program,string propertyDesc) {
-			return Get(program,propertyDesc,x => x.ApiKey);
-		}
-
-		private static string? Get(Program program,string propertyDesc,Func<ProgramLinkCredentials,string?> funcGet) {
 			if(!ProgramLinkCredentialCalls.IsNotTold(program.ProgramNum,propertyDesc,0)) {
 				return CodeBase.Secrets.TryDecrypt(ProgramProperties.GetPropVal(program.ProgramNum,propertyDesc))??"";
 			}
 			ProgramLinkCredentials? programLinkCredentials=Show(program,Clinics.ClinicNum);
-			return programLinkCredentials==null ? null : funcGet(programLinkCredentials)??"";
+			return programLinkCredentials==null ? null : programLinkCredentials.Password??"";
 		}
 	}
 }

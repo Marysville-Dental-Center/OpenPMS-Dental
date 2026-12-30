@@ -6,6 +6,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.VendorDirect.ProgramLinks;
 using System.Net;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
@@ -22,18 +23,30 @@ namespace OpenPmsDental.Bridges {
 		}
 
 		///<summary>Attempt to send a phone number to place a call using DentalTek.  Already surrounded in try-catch. 
-		///Returns false if unsuccessful or a phone number wasn't passed in.</summary>
+		///Returns false if unsuccessful or a phone number wasn't passed in. When the token was not told, the OpenPMS API asks DentalTek (PhoneCallL): true at once, and the user is told later if it failed.</summary>
 		public static bool PlaceCall(string phoneNumber) {
 			phoneNumber=new string(phoneNumber.Where(x => char.IsDigit(x)).ToArray());
-			string request="";
 			if(phoneNumber=="") {
 				return false;
 			}
-			string apiToken=ProgramLinkCredentialsL.GetApiKey(Programs.GetCur(ProgramName.DentalTekSmartOfficePhone),
-				OpenPmsDentalBusiness.VendorDirect.ProgramLinks.ProgramLinkSecrets.DescDentalTekApiToken);//"": it knows the caller by the Windows user
-			if(apiToken==null) {
-				return false;//told already
+			if(!ProgramLinkSecrets.TryGetDentalTekApiToken(out string apiToken)) {
+				_=PhoneCallL.CallAsync(Programs.GetCur(ProgramName.DentalTekSmartOfficePhone),phoneNumber,token => {
+					bool isPlacedHere=Dial(phoneNumber,token,out string errorHere);
+					return isPlacedHere ? "" : errorHere!="" ? errorHere : Lang.g("DentalTek","Unable to place phone call.");
+				});
+				return true;
 			}
+			bool isPlaced=Dial(phoneNumber,apiToken,out string error);
+			if(error!="") {
+				MessageBox.Show(error);
+			}
+			return isPlaced;
+		}
+
+		///<summary>From this computer. apiToken "": DentalTek knows the caller by the Windows user. error: what the user is told, "" when there is nothing useful to tell. Shows nothing, for any thread.</summary>
+		private static bool Dial(string phoneNumber,string apiToken,out string error) {
+			string request="";
+			error="";
 			using(WebClient client = new WebClient()) {
 				string response="";
 				try {
@@ -61,7 +74,7 @@ namespace OpenPmsDental.Bridges {
 								}
 							}
 							catch(Exception e) {
-								MessageBox.Show(Lang.g("DentalTek","Error occurred:")+" "+e.Message+"\r\n"+Lang.g("DentalTek","Please login to your Xbeyon/DentalTek Application and try again."));
+								error=Lang.g("DentalTek","Error occurred:")+" "+e.Message+"\r\n"+Lang.g("DentalTek","Please login to your Xbeyon/DentalTek Application and try again.");
 								return false;
 							}
 							request="https://extapi.dentaltek.com/v1/pbx/rest/ClickToCall?phoneNumber="+phoneNumber+"&token="+token+"&premise=true";
