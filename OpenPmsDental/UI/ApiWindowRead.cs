@@ -16,7 +16,7 @@ namespace OpenPmsDental.UI {
 		///Neither is called when the window was closed meanwhile.</summary>
 		public static async void Open<TData>(FormODBase form,LayoutManagerForms layoutManager,Func<TData> funcRead,Action<TData> actionFill,Action<ApiException> actionRefused) where TData:class {
 			_=form.Handle;//BeginInvoke needs it
-			Control controlParent=form.PanelClient;
+			Control controlParent=form.PanelClient??(Control)form;//a window has it from its Load on; one that was never shown has none
 			List<Control> listControlsCovered=controlParent.Controls.Cast<Control>().Where(x => x.Enabled).ToList();
 			listControlsCovered.ForEach(x => x.Enabled=false);//or Tab and Enter would reach them under the cover
 			ScreenNoticePanel screenNoticePanel=new ScreenNoticePanel(layoutManager,_ => controlParent.ClientRectangle);

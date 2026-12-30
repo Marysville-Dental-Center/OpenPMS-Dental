@@ -142,7 +142,7 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion The history of the benefits
 
-		///<summary>An appointment loses its last procedure, one keeps another; planned ones count by their own number.</summary>
+		///<summary>An appointment loses its last procedure, one keeps another. Asked for the planned ones, a planned one counts besides, and whoever deletes takes the planned ones alone (DeletePlannedApptsLeftEmpty).</summary>
 		[TestMethod]
 		public void AppointmentsThatWouldBeEmpty() {
 			long AddAppointment(string aptStatus) => _kit.Add<B.Appointment>(new JsonObject { ["PatNum"]=PATIENT,["AptStatus"]=aptStatus,["AptDateTime"]="2026-12-01T09:00:00-08:00" });
@@ -153,7 +153,7 @@ namespace OpenPmsApi.Tests {
 			AddProcedure(aptNumFull,0);
 			List<B.Procedure> listProcedures=B.Procedures.GetManyProc(new List<long> { procNumFirst,procNumOne },includeNote:false);
 			CollectionAssert.AreEquivalent(new[] { aptNumOne },B.Appointments.GetApptsGoingToBeEmpty(listProcedures).Select(x => x.AptNum).ToList());
-			CollectionAssert.AreEquivalent(new[] { aptNumPlanned },B.Appointments.GetApptsGoingToBeEmpty(listProcedures,isForPlanned:true).Select(x => x.AptNum).ToList());
+			CollectionAssert.AreEquivalent(new[] { aptNumPlanned,aptNumOne },B.Appointments.GetApptsGoingToBeEmpty(listProcedures,isForPlanned:true).Select(x => x.AptNum).ToList());
 		}
 	}
 }

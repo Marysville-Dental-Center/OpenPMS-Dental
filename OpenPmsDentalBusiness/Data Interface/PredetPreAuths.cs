@@ -162,6 +162,13 @@ namespace OpenPmsDentalBusiness {
 			return TreatPlanDeclines.GetDeclinedOnlyForPat(patNum).Keys.ToHashSet();
 		}
 
+		///<summary>PLAIN-READS: the same for what a window shows, off its thread. Left empty when the treatment plans are read through the API: its states say it.</summary>
+		public static void FillDeclinedOnly(PredetRead predetRead,long patNum) {
+			if(!Api.ApiRouting.IsReadRouted(Api.ApiArea.TreatmentPlans)) {
+				predetRead.DeclinedOnly=TreatPlanDeclines.GetDeclinedOnlyForPat(patNum);
+			}
+		}
+
 		///<summary>Adds what a check stopped, as the report says it: the reason (Other when the check gave none), the plan (none with NoInsurance), the
 		///preauthorization (none when it is the one missing). Procedures no longer treatment planned are not reported: nothing is left to ask the payer,
 		///and the API clears its alert by itself. The log gets the numbers and the reason, never the check's text.</summary>

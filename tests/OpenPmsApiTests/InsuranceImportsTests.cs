@@ -211,7 +211,7 @@ namespace OpenPmsApi.Tests {
 				ImportCalls.FuncIsCanadianListKeptOverride=null;
 				PracticeClock.FuncGetPracticeTimeOverride=null;
 			}
-			Assert.IsFalse(ImportCalls.IsCanadianListKept(),"Not yet: this fails once the client has ListText. Then the way through the database goes, with its FALLBACK.");
+			Assert.IsTrue(ImportCalls.IsCanadianListKept(),"The client has ListText. The way through the database goes with its FALLBACK.");
 		}
 		#endregion Trojan and the Canadian list
 

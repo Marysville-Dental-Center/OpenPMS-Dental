@@ -39,8 +39,8 @@ namespace OpenPmsDental {
 			}
 			return Task.Run<PredetRead?>(() => {
 				PredetRead predetRead=predetClient.Read(patNum);
-				if(predetRead.IsShown && !ApiRouting.IsReadRouted(ApiArea.TreatmentPlans)) {//else the API's states say it (PLAIN-READS)
-					predetRead.DeclinedOnly=TreatPlanDeclines.GetDeclinedOnlyForPat(patNum);
+				if(predetRead.IsShown) {
+					PredetPreAuths.FillDeclinedOnly(predetRead,patNum);
 				}
 				return predetRead;
 			});
