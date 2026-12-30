@@ -18,8 +18,8 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		}
 
 		///<summary>The patient's group notes that are not deleted, each with the numbers of what is attached to it.</summary>
-		public static List<ProcedureGroupNote> GetGroupNotes(long patNum) {
-			return patNum<=0 ? new List<ProcedureGroupNote>() : ProcedureCalls.Send<ProcedureGroupNoteList>(new ApiCall(ApiOperations.ListProcedureGroupNotes) {
+		public static List<ProcedureGroupNoteListItemsItem> GetGroupNotes(long patNum) {
+			return patNum<=0 ? new List<ProcedureGroupNoteListItemsItem>() : ProcedureCalls.Send<ProcedureGroupNoteList>(new ApiCall(ApiOperations.ListProcedureGroupNotes) {
 				Query=new[] { KeyValuePair.Create("PatNum",ProcedureCalls.ToText(patNum)) } }).Value!.Items;
 		}
 
@@ -28,7 +28,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			return ToGroupItems(GetGroupNotes(patNum));
 		}
 
-		public static List<ProcGroupItem> ToGroupItems(IEnumerable<ProcedureGroupNote> enumerableGroupNotes) {
+		public static List<ProcGroupItem> ToGroupItems(IEnumerable<ProcedureGroupNoteListItemsItem> enumerableGroupNotes) {
 			return enumerableGroupNotes.SelectMany(x => x.ProcNums.Select(y => new ProcGroupItem { GroupNum=x.ProcNum,ProcNum=y })).ToList();
 		}
 

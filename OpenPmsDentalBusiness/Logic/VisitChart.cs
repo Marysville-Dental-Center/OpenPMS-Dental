@@ -45,7 +45,7 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		private static VisitChart ReadApi(long patNum,DateTime date) {
-			List<ProcedureGroupNote> listGroupNotes=Api.Procs.ProcedureRows.GetGroupNotes(patNum);
+			List<ProcedureGroupNoteListItemsItem> listGroupNotes=Api.Procs.ProcedureRows.GetGroupNotes(patNum);
 			List<ProcGroupItem> listProcGroupItems=Api.Procs.ProcedureRows.ToGroupItems(listGroupNotes);
 			List<Procedure> listProcedures=ApiRows.List(new ProcedureFilter { PatNum=patNum,ProcDate=date.Date });
 			HashSet<long> hashSetProcNums=listProcedures.Select(x => x.ProcNum).ToHashSet();
