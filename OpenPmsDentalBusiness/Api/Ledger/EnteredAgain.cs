@@ -38,8 +38,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 
 		///<summary>apiKeptEntry: what got no answer. dateTimeTried: when, of its first try. isOneOfSeveral: that save made several, and what is entered now may be one of them.</summary>
 		public static ApiQuestion MakeQuestion(ApiKeptEntry apiKeptEntry,DateTimeOffset dateTimeTried,bool isOneOfSeveral=false) {
-			DateTime dateTime=dateTimeTried.ToLocalTime().DateTime;
-			string time=(dateTime.Date==DateTime.Today ? "" : dateTime.ToShortDateString()+" ")+dateTime.ToShortTimeString();
+			DateTime dateTime=PracticeClock.FromApi(dateTimeTried);//staff read it on the practice's clock
+			string time=(dateTime.Date==PracticeClock.GetNow().Date ? "" : dateTime.ToShortDateString()+" ")+dateTime.ToShortTimeString();
 			return new ApiQuestion(CodeEnteredAgain,string.Format(G("{0} got no answer at {1}."),apiKeptEntry.Text,time)+" "+(isOneOfSeveral ? G("Is this one of them?") : G("Is this the same one?"))+"\r\n\r\n"
 				+(isOneOfSeveral ? G("If it is, nothing more is saved, and the first ones are kept.") : G("If it is, it is saved only when the first one is not there."))+" "
 				+G("If you aren't sure, choose Cancel and look at the account."),
