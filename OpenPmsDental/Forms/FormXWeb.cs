@@ -147,7 +147,7 @@ namespace OpenPmsDental {
 			if(LedgerCalls.IsOn() && _xWebTransactionType==XWebTransactionType.CreditReturnTransaction) {
 				CardStart cardStart=FuncMakeCardStart((decimal)amount);
 				cardStart.PayNote=textPayNote.Text;
-				XWebResponse_=CardRunL.RunXWeb(this,cardStart,CardLogins.AreLeftOut() ? null : () => XWebs.ReturnPayment(_creditCard.PatNum,textPayNote.Text,amount,_creditCard.CreditCardNum,_createPayment,PayNumOriginal),
+				XWebResponse_=CardRunL.RunXWeb(this,cardStart,CardLogins.AreLeftOut() ? (Func<XWebResponse>)null : () => XWebs.ReturnPayment(_creditCard.PatNum,textPayNote.Text,amount,_creditCard.CreditCardNum,_createPayment,PayNumOriginal),
 					creditCard:_creditCard);
 				return XWebResponse_!=null;
 			}

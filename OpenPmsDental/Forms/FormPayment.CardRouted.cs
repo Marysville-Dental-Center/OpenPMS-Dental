@@ -560,7 +560,7 @@ namespace OpenPmsDental {
 				OriginalPayNum=_xWebResponse.PaymentNum,CanRun=true,NumberForServer=_xWebResponse.TransactionID??"",PayNote=payNote };
 			cardStart.ListNumbersOriginal.Add(_xWebResponse.TransactionID);
 			return CardVoidL.TrySetOriginal(this,cardStart,_xWebResponse.PaymentNum,_xWebResponse.TransactionID)
-				&& CardRunL.RunXWeb(this,cardStart,CardLogins.AreLeftOut() ? null : () => XWebs.VoidPayment(_patient.PatNum,payNote,_xWebResponse.XWebResponseNum),isPositive:isRefund)!=null;
+				&& CardRunL.RunXWeb(this,cardStart,CardLogins.AreLeftOut() ? (Func<XWebResponse>?)null : () => XWebs.VoidPayment(_patient.PatNum,payNote,_xWebResponse.XWebResponseNum),isPositive:isRefund)!=null;
 		}
 		#endregion X-Web
 
