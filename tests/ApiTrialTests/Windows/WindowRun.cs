@@ -190,7 +190,8 @@ namespace ApiTrialTests.Windows {
 			}
 			List<string> GetErrors(CrawlLine crawlLine) => crawlLine.Exceptions.Concat(crawlLine.Requests.Where(x => {
 				Match match=_regexStatus.Match(x);
-				return !match.Success || int.Parse(match.Groups[2].Value,CultureInfo.InvariantCulture)>=400 && !_arrayRefusals.Contains(match.Groups[2].Value);
+				return !match.Success || int.Parse(match.Groups[2].Value,CultureInfo.InvariantCulture)>=400 && !_arrayRefusals.Contains(match.Groups[2].Value)
+					&& !x.Contains("\"file_missing\"",StringComparison.Ordinal);//the made-up rows name files that nobody made
 			}).Select(x => (_regexStatus.Match(x) is Match match && match.Success && dictUnserved.TryGetValue(match.Groups[1].Value,out string? word) ? "["+word+"] " : "")+x)).ToList();
 			ILookup<string,string[]> lookupDatabase=(Directory.Exists(_folderWatch) ? Directory.GetFiles(_folderWatch,"*.tsv") : Array.Empty<string>()).SelectMany(File.ReadAllLines)
 				.Select(x => x.Split('\t')).Where(x => x.Length>3 && (x[0]=="Window" || x[0]=="Thread")).ToLookup(x => x[1].Split('.')[0]);

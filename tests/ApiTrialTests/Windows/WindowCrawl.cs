@@ -95,7 +95,7 @@ namespace ApiTrialTests.Windows {
 						hwnd=IntPtr.Zero;
 						break;
 					}
-					hwnd=Press(hwnd,crawlStep.Window,clickable,new CrawlLine(),out _);
+					hwnd=PressChosen(hwnd,crawlStep.Window,clickable,new CrawlLine());
 					if(hwnd==IntPtr.Zero) {
 						break;
 					}
@@ -239,7 +239,7 @@ namespace ApiTrialTests.Windows {
 			_hashSetDone.Add(CrawlJournal.GetName(window,clickable.Key));
 			_crawlJournal.Add(new CrawlLine { Kind=CrawlLineKind.PressBegins,Window=window,Key=clickable.Key,Text=clickable.Text,Way=listWay });
 			CrawlLine crawlLine=new CrawlLine { Kind=CrawlLineKind.PressEnds,Window=window,Key=clickable.Key,Text=clickable.Text,IsSave=clickable.Kind==ClickKind.Save };
-			IntPtr hwndOpened=Press(hwnd,window,clickable,crawlLine,out _);
+			IntPtr hwndOpened=PressChosen(hwnd,window,clickable,crawlLine);
 			_crawlJournal.Add(crawlLine);
 			List<CrawlStep> listWayOpened=listWay.Append(new CrawlStep { Window=window,Key=clickable.Key }).ToList();
 			for(int i=0;i<REOPENED && hwndOpened!=IntPtr.Zero && listWayOpened.Count<=DEPTH && !IsTimeUp;i++) {
@@ -260,9 +260,39 @@ namespace ApiTrialTests.Windows {
 				if(clickableAgain==null) {
 					break;
 				}
-				hwndOpened=Press(hwnd,window,clickableAgain,new CrawlLine(),out _);
+				hwndOpened=PressChosen(hwnd,window,clickableAgain,new CrawlLine());
 			}
 			CloseBut(listKeep);
+		}
+
+		private static readonly Regex _regexChooseFirst=new Regex(@"\b(select|choose|pick|highlight)(ed)?\b",RegexOptions.CultureInvariant|RegexOptions.IgnoreCase);
+
+		///<summary>Press; and when the window says that something has to be chosen first, once more with the first row chosen.</summary>
+		private IntPtr PressChosen(IntPtr hwnd,string window,Clickable clickable,CrawlLine crawlLine) {
+			IntPtr hwndOpened=Press(hwnd,window,clickable,crawlLine,out _);
+			if(hwndOpened!=IntPtr.Zero || window==MAIN || crawlLine.IsClosed || !crawlLine.Messages.Any(_regexChooseFirst.IsMatch)
+				|| !Ask(() => Control.FromHandle(hwnd) is Control control && Clickables.ChooseFirst(control)))
+			{
+				return hwndOpened;
+			}
+			Clickable? clickableAgain=FindIn(hwnd).FirstOrDefault(x => x.Key==clickable.Key);
+			if(clickableAgain==null) {
+				return IntPtr.Zero;
+			}
+			CrawlLine crawlLineChosen=new CrawlLine();
+			hwndOpened=Press(hwnd,window,clickableAgain,crawlLineChosen,out _);
+			crawlLine.Opened=crawlLineChosen.Opened;
+			crawlLine.MsShown=crawlLineChosen.MsShown;
+			crawlLine.MsQuiet=crawlLineChosen.MsQuiet;
+			crawlLine.IsClosed=crawlLineChosen.IsClosed;
+			crawlLine.Why=crawlLineChosen.Why;
+			if(crawlLineChosen.Opened!="") {
+				crawlLine.Messages.Clear();//they were of the window before, and are none of the one that opened
+			}
+			crawlLine.Messages.AddRange(crawlLineChosen.Messages);
+			crawlLine.Requests.AddRange(crawlLineChosen.Requests);
+			crawlLine.Exceptions.AddRange(crawlLineChosen.Exceptions);
+			return hwndOpened;
 		}
 
 		///<summary>Returns the window that opened, zero for none. Message boxes are answered with No, else Cancel, else OK, and their words kept.</summary>
@@ -459,13 +489,10 @@ namespace ApiTrialTests.Windows {
 			throw new WindowLostException("Windows stay open: "+string.Join("; ",GetWindows().Select(GetTypeName))+string.Concat(listMessages.Distinct().Select(x => " | "+x)));
 		}
 
-		///<summary>As its X would. One that refuses, because what is in it is not right, is closed without being asked.</summary>
+		///<summary>As its X would. One that refuses, because what is in it is not right, is closed without being asked. The log-on window of the start, whose closing ends the program, is none that a press opens
+		///(notpressed.tsv).</summary>
 		private void Close(IntPtr hwnd) {
 			string name=GetTypeName(hwnd);
-			if(name=="FormLogOn") {
-				_ui.Close(hwnd);//it signs in: closing it would end the program
-				return;
-			}
 			List<string> listMessages=new List<string>();
 			for(int i=0;i<2;i++) {
 				List<IntPtr> listBefore=GetWindows();

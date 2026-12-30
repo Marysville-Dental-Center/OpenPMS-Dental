@@ -99,6 +99,53 @@ namespace ApiTrialTests.Windows {
 			}
 		}
 
+		///<summary>As staff do when a window says that something has to be chosen first: the first row of each grid and list that is shown and has nothing chosen. False when there was nothing to choose.</summary>
+		public static bool ChooseFirst(Control root) {
+			bool isChosen=false;
+			foreach(Control control in Ui.AllControls(root).Where(x => x.Visible && x.Enabled).ToList()) {
+				if(control is GridOD gridOD && gridOD.ListGridRows.Count>0 && gridOD.SelectionMode!=OpenPmsDental.UI.GridSelectionMode.None && gridOD.GetSelectedIndex()==-1) {
+					int y=Enumerable.Range(0,gridOD.Height).FirstOrDefault(x => gridOD.PointToRow(x)==0);
+					Ui.Call(gridOD,"OnMouseDown",new MouseEventArgs(MouseButtons.Left,1,10,y,0));//some windows note the choice when a row is clicked
+					Ui.Call(gridOD,"OnMouseUp",new MouseEventArgs(MouseButtons.Left,1,10,y,0));
+					isChosen=true;
+				}
+				else if(control is OpenPmsDental.UI.ListBox listBox && listBox.Items.Count>0 && listBox.SelectedIndex==-1) {
+					listBox.SetSelected(0,true);
+					isChosen=true;
+				}
+				else if(control is ElementHost elementHost && elementHost.Child!=null) {
+					isChosen|=ChooseFirstWpf(elementHost.Child);
+				}
+			}
+			return isChosen;
+		}
+
+		private static bool ChooseFirstWpf(System.Windows.DependencyObject dependencyObject) {
+			if(dependencyObject is System.Windows.UIElement uIElement && (!uIElement.IsVisible || !uIElement.IsEnabled)) {
+				return false;
+			}
+			if(dependencyObject is WpfControls.UI.Grid grid) {
+				if(grid.ListGridRows.Count==0 || grid.SelectionMode==WpfControls.UI.GridSelectionMode.None || grid.GetSelectedIndex()!=-1) {
+					return false;
+				}
+				grid.SetSelected(0,true);
+				Raise(grid,"CellClick",new WpfControls.UI.GridClickEventArgs(0,0,System.Windows.Input.MouseButton.Left));
+				return true;
+			}
+			if(dependencyObject is WpfControls.UI.ListBox listBox) {
+				if(listBox.Items.Count==0 || listBox.SelectedIndex!=-1) {
+					return false;
+				}
+				listBox.SetSelected(0,true);
+				return true;
+			}
+			bool isChosen=false;
+			for(int i=0;i<System.Windows.Media.VisualTreeHelper.GetChildrenCount(dependencyObject);i++) {
+				isChosen|=ChooseFirstWpf(System.Windows.Media.VisualTreeHelper.GetChild(dependencyObject,i));
+			}
+			return isChosen;
+		}
+
 		#region Windows Forms
 		private static void Walk(Control control,string prefix,List<Clickable> listClickables) {
 			foreach(Control child in control.Controls.Cast<Control>().ToList()) {
@@ -176,12 +223,16 @@ namespace ApiTrialTests.Windows {
 		private static void AddContextMenu(Control control,string prefix,List<Clickable> listClickables) {
 			int count=listClickables.Count;
 			AddItems(control.ContextMenuStrip!.Items,prefix,listClickables);
-			ContextMenuStrip contextMenuStrip=control.ContextMenuStrip;
 			foreach(Clickable clickable in listClickables.Skip(count)) {
 				string text=clickable.Key.Substring(prefix.Length);
 				clickable.Press=() => {
-					if(control is GridOD gridOD && gridOD.SelectionMode!=OpenPmsDental.UI.GridSelectionMode.None && gridOD.GetSelectedIndex()==-1) {
-						gridOD.SetSelected(0,true);
+					if(control is GridOD gridOD) {
+						int y=Enumerable.Range(0,gridOD.Height).FirstOrDefault(x => gridOD.PointToRow(x)==0);
+						Ui.Call(gridOD,"OnMouseDown",new MouseEventArgs(MouseButtons.Right,1,10,y,0));//it chooses the row, and some windows make their menu here
+					}
+					ContextMenuStrip? contextMenuStrip=control.ContextMenuStrip;
+					if(contextMenuStrip==null) {
+						return;
 					}
 					//As a right click: the menu is made ready for what is chosen, and may then not offer it.
 					System.ComponentModel.CancelEventArgs cancelEventArgs=new System.ComponentModel.CancelEventArgs();
