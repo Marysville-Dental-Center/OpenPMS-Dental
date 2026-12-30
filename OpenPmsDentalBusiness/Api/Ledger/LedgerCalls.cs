@@ -77,11 +77,11 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///<para>eTagShown: the version that the window shows, when the API brought it. It is sent without a read, and funcReadETag is called only when it is no longer the stored one: a change that does not
 		///matter to this save does not stop it.</para></summary>
 		public static ApiResponse<T> Save<T>(object saved,ApiOperation apiOperation,object? body,Func<ApiQuestion,string?>? funcAsk=null,IReadOnlyDictionary<string,long>? pathValues=null,
-			Func<string>? funcReadETag=null,bool isCreating=false,string what="item",TimeSpan? timeout=null,string eTagShown="") where T:class
+			Func<string>? funcReadETag=null,bool isCreating=false,string what="item",TimeSpan? timeout=null,string eTagShown="",(string name,string value)? query=null) where T:class
 		{
 			ApiSession apiSession=GetSession();
 			JsonObject? jsonObjectBody=body==null ? null : body as JsonObject??ProcedureCalls.ToBody(body);
-			string signature=GetSignature(apiOperation,pathValues)+" "+jsonObjectBody?.ToJsonString();
+			string signature=GetSignature(apiOperation,pathValues)+(query==null ? "" : " "+query.Value.name+"="+query.Value.value)+" "+jsonObjectBody?.ToJsonString();
 			ApiKeptSave? apiKeptSave=apiSession.KeptSaves.Get(saved);
 			ApiKeptSave? apiKeptSaveOther=null;//sent before without an answer, and what is saved was changed since
 			if(apiKeptSave==null || apiKeptSave.Signature!=signature) {
@@ -100,6 +100,9 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				}
 				if(timeout!=null) {
 					apiCall.Timeout=timeout;
+				}
+				if(query!=null) {
+					apiCall.Query=new[] { new KeyValuePair<string,string>(query.Value.name,query.Value.value) };
 				}
 				try {
 					ApiResponse<T> apiResponse=ApiKeptSaves.Send<T>(apiSession,saved,apiKeptSave,apiCall);

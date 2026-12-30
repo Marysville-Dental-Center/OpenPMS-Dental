@@ -36,6 +36,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			CreditCard creditCard=CreditCardSaves.ToCreditCard(savedCard);
 			creditCard.ClinicNum=savedCard.ClinicNum??0;
 			creditCard.ItemOrder=savedCard.ItemOrder;
+			creditCard.XChargeToken=creditCard.PayConnectToken=creditCard.PaySimpleToken="";
 			creditCard.CCSource=Enum.TryParse(savedCard.CCSource,out CreditCardSource creditCardSource) && Enum.IsDefined(creditCardSource) ? creditCardSource
 				: throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,nameof(savedCard.CCSource));
 			return creditCard;
@@ -82,6 +83,11 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///<summary>For X-Charge, Global Payments or X-Web, which share a column.</summary>
 		public bool HasXChargeToken(CreditCard creditCard) {
 			return HasTokenFor(creditCard,"XCharge","GlobalPaymentsV1","GlobalPaymentsV2","XWeb");
+		}
+
+		///<summary>X-Charge's program holds the card itself.</summary>
+		public bool IsHeldByXCharge(CreditCard creditCard) {
+			return HasTokenFor(creditCard,"XCharge");
 		}
 
 		public bool HasPayConnectToken(CreditCard creditCard) {

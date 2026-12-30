@@ -4270,10 +4270,7 @@ namespace OpenPmsDental {
 			CreditCard creditCard=null;
 			decimal amount=Math.Abs(PIn.Decimal(textAmount.Text));//PaySimple always wants a positive number even for voids and returns.
 			if(prepaidAmt==0) {
-				List<CreditCard> listCreditCards=CreditCards.Refresh(_patient.PatNum);//PaySimple's cards keep their rows for now (READS-PAYMENTS P10)
-				if(comboCreditCards.SelectedIndex < listCreditCards.Count) {
-					creditCard=listCreditCards[comboCreditCards.SelectedIndex];
-				}
+				creditCard=GetCardToRun();
 			}
 			else {//Prepaid card
 				amount=(decimal)prepaidAmt;
@@ -4307,12 +4304,11 @@ namespace OpenPmsDental {
 			Program program=Programs.GetCur(ProgramName.PaySimple);
 			if(prepaidAmt==0) {//Regular credit cards (not prepaid cards).
 				//If PaySimple response is not null, refresh comboCreditCards and select the index of the card used for this payment if the token was saved
-				List<CreditCard> listCreditCards=CreditCards.Refresh(_patient.PatNum);
 				string paySimpleToken=creditCard==null ? "" : creditCard.PaySimpleToken;
 				if(formPaySimple.ApiResponseOut!=null && !formPaySimple.ApiResponseOut.TransType.In(PaySimple.TransType.RETURN,PaySimple.TransType.VOID)) {//which name the card of the payment they undo
 					paySimpleToken=formPaySimple.ApiResponseOut.PaySimpleToken;
 				}
-				AddCreditCardsToCombo(listCreditCards,x => x.PaySimpleToken==paySimpleToken && !string.IsNullOrEmpty(paySimpleToken));
+				ShowCardsAfterRun(x => x.PaySimpleToken==paySimpleToken && !string.IsNullOrEmpty(paySimpleToken),creditCard?.CreditCardNum??0);
 				//still need to add functionality for accountingAutoPay
 				//paytype could be an empty string
 				string paytype=ProgramProperties.GetPropValForClinicOrDefault(program.ProgramNum,PaySimple.PropertyDescs.PaySimplePayTypeCC,_payment.ClinicNum);

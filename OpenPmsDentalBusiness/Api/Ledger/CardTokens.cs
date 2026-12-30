@@ -45,6 +45,14 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 					}
 					if(token!="") {
 						creditCard.PaySimpleToken=token;
+						return true;
+					}
+					if(cardRun.Start.Kind==CardKinds.Refund) {
+						return true;//PaySimple gives back by the number of the payment
+					}
+					if(creditCard.IsPaySimpleACH()!=(cardRun.Start.Source==CreditCardSource.PaySimpleACH)) {//a bank account's number was typed while a card is chosen, or the other way round
+						creditCard.PaySimpleToken="";
+						return true;
 					}
 					break;
 				default://X-Charge, Global Payments and X-Web share a column

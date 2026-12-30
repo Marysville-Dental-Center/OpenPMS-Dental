@@ -249,7 +249,12 @@ namespace OpenPmsApi.Tests {
 			CreditCardSaves.FuncIsAtProcessorOverride=() => true;
 			B.CreditCard creditCard=new B.CreditCard { CreditCardNum=41,PatNum=5,CCSource=B.CreditCardSource.PaySimple,PaySimpleToken="7300000001",CCNumberMasked="XXXXXXXXXXXX1111",Procedures="" };
 			Assert.IsTrue(CreditCardSaves.CanDeleteAtProcessor(creditCard));
-			Assert.IsFalse(CreditCardSaves.CanDeleteAtProcessor(new B.CreditCard { CCSource=B.CreditCardSource.XWeb }));
+			foreach((B.CreditCardSource creditCardSource,string expected) in new[] { (B.CreditCardSource.XWeb,"True True"),(B.CreditCardSource.EdgeExpressRCM,"True True"),(B.CreditCardSource.PaySimpleACH,"True False"),
+				(B.CreditCardSource.PayConnect,"False False"),(B.CreditCardSource.XServer,"False False"),(B.CreditCardSource.MeetInTheCloudTerminal,"False False") })
+			{
+				B.CreditCard creditCardOther=new B.CreditCard { CCSource=creditCardSource };
+				Assert.AreEqual(expected,CreditCardSaves.CanDeleteAtProcessor(creditCardOther)+" "+CreditCardSaves.CanChangeAtProcessor(creditCardOther),creditCardSource+": removed, changed");
+			}
 			_kit.StoreCard(creditCard);
 			foreach(string code in new[] { "processor_refused",CreditCardSaves.CodeProcessorUnclear,CreditCardSaves.CodeByWorkstation }) {
 				_kit.Api.RefusalNext=ProceduresApiKit.Refused(409,code,"PaySimple said no.");

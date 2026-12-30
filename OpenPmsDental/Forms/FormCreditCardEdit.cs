@@ -547,6 +547,10 @@ namespace OpenPmsDental {
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Are you sure you want to delete this credit card?")) {
 				return;
 			}
+			if(Reads_IsWhole) {
+				DeleteThroughApi();
+				return;
+			}
 			if(!Reads_LoadTokens()) {
 				return;
 			}
@@ -658,10 +662,12 @@ namespace OpenPmsDental {
 					+"sufficient permissions.");
 				return true;
 			}
-			string xUsername=ProgramProperties.GetPropVal(program.ProgramNum,"Username",Clinics.ClinicNum);
-			string xPassword=CodeBase.MiscUtils.Decrypt(ProgramProperties.GetPropVal(program.ProgramNum,"Password",Clinics.ClinicNum));
+			bool? isHeld=GetXChargeLogin(program,out string xUsername,out string xPassword,out string token);
+			if(isHeld!=true) {
+				return isHeld==false;//X-Charge doesn't hold it: nothing to delete there
+			}
 			processStartInfo.Arguments+="/TRANSACTIONTYPE:ARCHIVEVAULTDELETE ";
-			processStartInfo.Arguments+="/XCACCOUNTID:"+CreditCardCur.XChargeToken+" ";
+			processStartInfo.Arguments+="/XCACCOUNTID:"+token+" ";
 			processStartInfo.Arguments+="/RESULTFILE:\""+resultFile+"\" ";
 			processStartInfo.Arguments+="/USERID:"+xUsername+" ";
 			processStartInfo.Arguments+="/PASSWORD:"+xPassword+" ";
@@ -761,6 +767,76 @@ namespace OpenPmsDental {
 			return true;
 		}
 
+		///<summary>Tells X-Charge the card's new expiration. False when X-Charge refused, gave no clear answer or is not set up: the card then stays as it was, and staff know.</summary>
+		private bool ChangeXChargeAlias() {
+			Program program=Programs.GetCur(ProgramName.Xcharge);
+			string path=Programs.GetProgramPath(program);
+			if(program==null){
+				MsgBox.Show(this,"X-Charge entry is missing from the database.");//should never happen
+				return false;
+			}
+			if(!program.Enabled){
+				if(Security.IsAuthorized(EnumPermType.Setup)){
+					using FormXchargeSetup formXchargeSetup=new FormXchargeSetup();
+					formXchargeSetup.ShowDialog();
+				}
+				return false;
+			}
+			if(!File.Exists(path)){
+				MsgBox.Show(this,"Path is not valid.");
+				if(Security.IsAuthorized(EnumPermType.Setup)){
+					using FormXchargeSetup formXchargeSetup=new FormXchargeSetup();
+					formXchargeSetup.ShowDialog();
+				}
+				return false;
+			}
+			ProcessStartInfo processStartInfo=new ProcessStartInfo(path);
+			processStartInfo.UseShellExecute=true;//Through the shell, the .NET Framework default (the .NET default is false).
+			string resultFile=PrefC.GetRandomTempFile("txt");
+			try {
+				File.Delete(resultFile);//delete the old result file.
+			}
+			catch {
+				MsgBox.Show(this,"Could not delete XResult.txt file.  It may be in use by another program, flagged as read-only, or you might not have sufficient permissions.");
+				return false;
+			}
+			bool? isHeld=GetXChargeLogin(program,out string xUsername,out string xPassword,out string token);
+			if(isHeld!=true) {
+				return isHeld==false;//X-Charge doesn't hold it: nothing to change there
+			}
+			//We can only change exp date for X-Charge via ARCHIVEAULTUPDATE.
+			processStartInfo.Arguments+="/TRANSACTIONTYPE:ARCHIVEVAULTUPDATE ";
+			processStartInfo.Arguments+="/XCACCOUNTID:"+token+" ";
+			if(CreditCardCur.CCExpiration!=null && CreditCardCur.CCExpiration.Year>2005) {
+				processStartInfo.Arguments+="/EXP:"+CreditCardCur.CCExpiration.ToString("MMyy")+" ";
+			}
+			processStartInfo.Arguments+="/RESULTFILE:\""+resultFile+"\" ";
+			processStartInfo.Arguments+="/USERID:"+xUsername+" ";
+			processStartInfo.Arguments+="/PASSWORD:"+xPassword+" ";
+			processStartInfo.Arguments+="/AUTOPROCESS ";
+			processStartInfo.Arguments+="/AUTOCLOSE ";
+			Cursor=Cursors.WaitCursor;
+			Process process=new Process();
+			process.StartInfo=processStartInfo;
+			process.EnableRaisingEvents=true;
+			process.Start();
+			process.WaitForExit();
+			Thread.Sleep(200);//Wait 2/10 second to give time for file to be created.
+			Cursor=Cursors.Default;
+			string[] stringArrayLines=new string[0];
+			try {
+				stringArrayLines=File.ReadAllLines(resultFile);
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+				ex.DoNothing();//no file, or it can't be read: no clear answer, as below
+			}
+			if(!stringArrayLines.Contains("RESULT=SUCCESS")) {
+				MsgBox.Show(this,"There was a problem updating the credit card.  The card stays as it was.  Please try again.");
+				return false;
+			}
+			return true;
+		}
+
 		private void butSave_Click(object sender,EventArgs e) {
 			if(_textLimits.IsTooLong()) {
 				return;
@@ -769,9 +845,6 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(!VerifyData()) {
-				return;
-			}
-			if(!CreditCardCur.IsNew && !Reads_LoadTokens()) {
 				return;
 			}
 			CreditCardCur.ExcludeProcSync=checkExcludeProcSync.Checked;
@@ -816,6 +889,18 @@ namespace OpenPmsDental {
 				#region EdgeExpress
 				//Only the month and the year are told, so the processor is asked only when one of them changes (the day kept here differs by where the card came from). After a refusal nothing is saved here.
 				bool isExpirationChanged=_creditCard.CCExpiration.Year!=CreditCardCur.CCExpiration.Year || _creditCard.CCExpiration.Month!=CreditCardCur.CCExpiration.Month;
+				if(Reads_IsWhole) {//the card has no tokens here, so nobody is asked below
+					bool? isSaved=isExpirationChanged ? ChangeAtCardCompany() : null;
+					if(isSaved!=null) {
+						if(isSaved.Value) {
+							DialogResult=DialogResult.OK;
+						}
+						return;
+					}
+				}
+				else if(!Reads_LoadTokens()) {
+					return;
+				}
 				if(_isEdgeExpressEnabled && CreditCardCur.XChargeToken!="" && !CreditCardCur.IsGlobalPaymentsV2() && isExpirationChanged)
 				{
 					Cursor=Cursors.WaitCursor;
@@ -852,67 +937,7 @@ namespace OpenPmsDental {
 				//Special logic for had a token and changed expiration date X-Charge
 				else if(_isXChargeEnabled && CreditCardCur.XChargeToken!="" && !CreditCardCur.IsGlobalPaymentsV2() && isExpirationChanged)
 				{ 
-					Program program=Programs.GetCur(ProgramName.Xcharge);
-					string path=Programs.GetProgramPath(program);
-					if(program==null){
-						MsgBox.Show(this,"X-Charge entry is missing from the database.");//should never happen
-						return;
-					}
-					if(!program.Enabled){
-						if(Security.IsAuthorized(EnumPermType.Setup)){
-							using FormXchargeSetup formXchargeSetup=new FormXchargeSetup();
-							formXchargeSetup.ShowDialog();
-						}
-						return;
-					}
-					if(!File.Exists(path)){
-						MsgBox.Show(this,"Path is not valid.");
-						if(Security.IsAuthorized(EnumPermType.Setup)){
-							using FormXchargeSetup formXchargeSetup=new FormXchargeSetup();
-							formXchargeSetup.ShowDialog();
-						}
-						return;
-					}
-					ProcessStartInfo processStartInfo=new ProcessStartInfo(path);
-					processStartInfo.UseShellExecute=true;//Through the shell, the .NET Framework default (the .NET default is false).
-					string resultFile=PrefC.GetRandomTempFile("txt");
-					try {
-						File.Delete(resultFile);//delete the old result file.
-					}
-					catch {
-						MsgBox.Show(this,"Could not delete XResult.txt file.  It may be in use by another program, flagged as read-only, or you might not have sufficient permissions.");
-						return;
-					}
-					string xUsername=ProgramProperties.GetPropVal(program.ProgramNum,"Username",Clinics.ClinicNum);
-					string xPassword=CodeBase.MiscUtils.Decrypt(ProgramProperties.GetPropVal(program.ProgramNum,"Password",Clinics.ClinicNum));
-					//We can only change exp date for X-Charge via ARCHIVEAULTUPDATE.
-					processStartInfo.Arguments+="/TRANSACTIONTYPE:ARCHIVEVAULTUPDATE ";
-					processStartInfo.Arguments+="/XCACCOUNTID:"+CreditCardCur.XChargeToken+" ";
-					if(CreditCardCur.CCExpiration!=null && CreditCardCur.CCExpiration.Year>2005) {
-						processStartInfo.Arguments+="/EXP:"+CreditCardCur.CCExpiration.ToString("MMyy")+" ";
-					}
-					processStartInfo.Arguments+="/RESULTFILE:\""+resultFile+"\" ";
-					processStartInfo.Arguments+="/USERID:"+xUsername+" ";
-					processStartInfo.Arguments+="/PASSWORD:"+xPassword+" ";
-					processStartInfo.Arguments+="/AUTOPROCESS ";
-					processStartInfo.Arguments+="/AUTOCLOSE ";
-					Cursor=Cursors.WaitCursor;
-					Process process=new Process();
-					process.StartInfo=processStartInfo;
-					process.EnableRaisingEvents=true;
-					process.Start();
-					process.WaitForExit();
-					Thread.Sleep(200);//Wait 2/10 second to give time for file to be created.
-					Cursor=Cursors.Default;
-					string[] stringArrayLines=new string[0];
-					try {
-						stringArrayLines=File.ReadAllLines(resultFile);
-					}
-					catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
-						ex.DoNothing();//no file, or it can't be read: no clear answer, as below
-					}
-					if(!stringArrayLines.Contains("RESULT=SUCCESS")) {
-						MsgBox.Show(this,"There was a problem updating the credit card.  The card stays as it was.  Please try again.");
+					if(!ChangeXChargeAlias()) {
 						return;
 					}
 				}//End of special token logic

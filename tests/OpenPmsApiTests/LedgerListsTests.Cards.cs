@@ -273,7 +273,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("",string.Join("\n",listMessages));
 		}
 
-		///<summary>The card company needs it, and the API never gives it: the card's own row is read then. A card without one needs none, and one that is gone is said.</summary>
+		///<summary>With the reads alone through the API the card's own row is read for the card company. A card without a token needs none, and one that is gone is said.</summary>
 		[TestMethod]
 		public void EditCreditCard_TheTokenIsReadForTheCardCompanyOnly() {
 			using Cards cards=new Cards();
@@ -338,6 +338,11 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(CardTokens.TryTake(creditCardXCharge,StartOnCard(creditCardXCharge,CreditCardSource.XServer,CardKinds.Refund)),"The answer has no card.");
 			Assert.AreEqual("/XCACCOUNTID: ",CardTokens.Fill("/XCACCOUNTID:"+creditCardXCharge.XChargeToken+" ",creditCardXCharge.XChargeToken),"The mark goes to nobody.");
 			Assert.AreEqual("",CardTokens.GetForResult(creditCardXCharge));
+			CreditCard creditCardPaySimple=new CreditCard { CreditCardNum=creditCardXCharge.CreditCardNum,CCSource=CreditCardSource.PaySimple,PaySimpleToken=CardTokens.ON_FILE };
+			Assert.IsFalse(CardTokens.TryTake(creditCardPaySimple,StartOnCard(creditCardPaySimple,CreditCardSource.PaySimple,CardKinds.Authorize)));
+			Assert.IsTrue(CardTokens.TryTake(creditCardPaySimple,StartOnCard(creditCardPaySimple,CreditCardSource.PaySimple,CardKinds.Refund)),"PaySimple goes by the number of the payment.");
+			Assert.IsTrue(CardTokens.TryTake(creditCardPaySimple,StartOnCard(creditCardPaySimple,CreditCardSource.PaySimpleACH,CardKinds.Authorize)),"The bank account was typed.");
+			Assert.AreEqual("",creditCardPaySimple.PaySimpleToken);
 			rig.Kit!.CardOfStart=new JsonObject { ["Token"]=TOKEN,["TokenExpiration"]="2030-05-31" };
 			Assert.IsTrue(CardTokens.TryTake(creditCardXCharge,StartOnCard(creditCardXCharge,CreditCardSource.XServer,CardKinds.Authorize)));
 			Assert.AreEqual("/XCACCOUNTID:"+TOKEN+" ",CardTokens.Fill("/XCACCOUNTID:"+CardTokens.ON_FILE+" ",creditCardXCharge.XChargeToken));
@@ -400,6 +405,88 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("XXXXXXXXXXXX1111 25.5 XServer ",creditCard.CCNumberMasked+" "+creditCard.ChargeAmt.ToString("0.0")+" "+creditCard.CCSource+" "+creditCard.XChargeToken);
 			Assert.AreEqual("/creditcards/"+creditCard.CreditCardNum,rig.TakeAsked());
 			Assert.IsNull(SavedCards.ReadOne(999999));
+		}
+		///<summary>The server has the company change and remove the card: nothing here needs its token. What the company says no to stays as it was.</summary>
+		[TestMethod]
+		public void EditCreditCard_ACardOfGlobalPayments_IsChangedAndRemovedByTheServer() {
+			using Cards cards=new Cards();
+			using Rig rig=new Rig(isApi:true);
+			cards.Store(rig.Kit!);
+			string path="/creditcards/"+cards.ListCreditCards[0].CreditCardNum;
+			rig.Kit!.Api.Documents[path]["CCSource"]="EdgeExpressCNP";
+			rig.Kit.Api.Documents[path]["TokensFor"]=new JsonArray("GlobalPaymentsV1");
+			SavedCards savedCards=ReadCards(rig.Kit);
+			CreditCardSaves.FuncIsAtProcessorOverride=() => true;
+			try {
+				FormCreditCardEdit Make() => new FormCreditCardEdit(_patientDora) { CreditCardCur=savedCards.ListAll.Find(x => x.CreditCardNum==cards.ListCreditCards[0].CreditCardNum)!.Copy(),SavedCardsRead=savedCards };
+				List<string> listMessages=InWindow(Make,"FormCreditCardEdit_Load",form => {
+					rig.TakeAsked();
+					WindowRig.Get<Control>(form,"textExpDate").Text="0631";
+					WindowRig.Call(form,"butSave_Click");
+					Assert.AreEqual(DialogResult.OK,form.DialogResult);
+					Assert.AreEqual(path+"\nPUT "+path+"?AtProcessor=true",rig.TakeAsked());
+				});
+				Assert.AreEqual("",string.Join("\n",listMessages));
+				listMessages=InWindow(Make,"FormCreditCardEdit_Load",form => {
+					rig.Kit.Api.RefusalNext=ProceduresApiKit.Refused(409,CreditCardSaves.CodeProcessorRefused,"Synthetic words of the company.");
+					Invoke(form,"DeleteThroughApi");
+					Assert.AreEqual(DialogResult.None,form.DialogResult);
+					rig.TakeAsked();
+					Invoke(form,"DeleteThroughApi");
+					Assert.AreEqual(DialogResult.OK,form.DialogResult);
+					Assert.AreEqual(path+"\nDELETE "+path+"?AtProcessor=true",rig.TakeAsked());
+				});
+				StringAssert.Contains(listMessages.Single(),"Global Payments V1: ");
+				StringAssert.Contains(listMessages.Single(),"Synthetic words of the company.");
+			}
+			finally {
+				CreditCardSaves.FuncIsAtProcessorOverride=null;
+			}
+		}
+
+		///<summary>For one start of X-Charge: its login and the token of this one card are one answer. A card that X-Charge doesn't hold is no reason to stop, any other refusal is.</summary>
+		[TestMethod]
+		public void EditCreditCard_XChargeIsAskedWithOneAnswerOfTheApi() {
+			using Cards cards=new Cards();
+			using Rig rig=new Rig(isApi:true);
+			cards.Store(rig.Kit!);
+			SavedCards savedCards=ReadCards(rig.Kit!);
+			JsonObject jsonObjectAnswer=new JsonObject { ["ProgName"]="Xcharge",["ClinicNum"]=0,["UserName"]="shared",["Password"]="alpha-secret",["CardToken"]=TOKEN };
+			string code="";
+			rig.Kit!.Api.Serve(ApiOperations.ShowProgramLinkCredentials,call => code=="" ? jsonObjectAnswer.DeepClone() : throw new FakeSetupListsApi.Refusal(409,code,"Synthetic refusal."));
+			List<string> listTold=new List<string>();
+			ProgramLinkCredentialsL.FuncShowOverride=(program,clinicNum) => throw new InvalidOperationException("Not without the card");
+			ProgramLinkCredentialsL.ActionMessageOverride=listTold.Add;
+			try {
+				List<string> listMessages=InWindow(() => new FormCreditCardEdit(_patientDora) { CreditCardCur=savedCards.ListAll.Find(x => x.CreditCardNum==cards.ListCreditCards[0].CreditCardNum)!.Copy(),SavedCardsRead=savedCards },
+					"FormCreditCardEdit_Load",form =>
+				{
+					string Read() {
+						object?[] arrayArguments=new object?[] { Programs.GetCur(ProgramName.Xcharge),null,null,null };
+						object? isHeld=Invoke(form,"GetXChargeLogin",arrayArguments!);
+						return (isHeld??"none")+" "+string.Join(" ",arrayArguments.Skip(1));
+					}
+					rig.TakeAsked();
+					Assert.AreEqual("True shared alpha-secret "+TOKEN,Read());
+					Assert.AreEqual("POST /programs/"+Programs.GetCur(ProgramName.Xcharge).ProgramNum+"/Credentials",rig.TakeAsked());
+					foreach(string codeNotHeld in new[] { "no_token","other_source" }) {
+						code=codeNotHeld;
+						Assert.AreEqual("False   ",Read());
+					}
+					Assert.AreEqual(0,listTold.Count);
+					code="link_off";
+					Assert.AreEqual("none   ",Read());
+					StringAssert.Contains(listTold.Single(),"Synthetic refusal.");
+					code="";
+					jsonObjectAnswer.Remove("CardToken");
+					StringAssert.StartsWith(Read(),"none ","A server that doesn't tell the token yet.");
+				});
+				StringAssert.Contains(listMessages.Single(),"The card stays as it was.");
+			}
+			finally {
+				ProgramLinkCredentialsL.FuncShowOverride=null;
+				ProgramLinkCredentialsL.ActionMessageOverride=null;
+			}
 		}
 		#endregion The token of a run
 	}

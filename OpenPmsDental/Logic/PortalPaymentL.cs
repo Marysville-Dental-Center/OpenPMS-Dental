@@ -170,6 +170,23 @@ namespace OpenPmsDental {
 					isPositive:xWebResponse.XTransactionType==XWebTransactionType.CreditReturnTransaction)!=null;
 		}
 
+		///<summary>X-Web gives back by the card of the payment, which the server finds: the window shows what the list has of it.</summary>
+		private static bool ReturnXWebByServer(Form owner,DataRow dataRow,Payment payment) {
+			if(payment==null) {
+				MsgBox.Show(owner,"This payment no longer exists.");
+				return false;
+			}
+			long patNum=PIn.Long(dataRow["PatNum"].ToString());
+			DateTime.TryParseExact(dataRow["ExpDate"].ToString(),"MM/yy",System.Globalization.CultureInfo.InvariantCulture,System.Globalization.DateTimeStyles.None,out DateTime dateExpiration);
+			CreditCard creditCard=new CreditCard { PatNum=patNum,CCSource=CreditCardSource.XWeb,CCNumberMasked=dataRow["MaskedAcctNum"].ToString(),CCExpiration=dateExpiration,Zip="" };
+			using FormXWeb formXWeb=new FormXWeb(patNum,creditCard,XWebTransactionType.CreditReturnTransaction,createPayment:false,PIn.Double(dataRow["Amount"].ToString()));
+			formXWeb.LockCardInfo=true;
+			formXWeb.IsCardFoundByServer=true;
+			formXWeb.PayNumOriginal=payment.PayNum;
+			formXWeb.FuncMakeCardStart=x => new CardStart(CardKinds.Refund,CreditCardSource.XWeb,payment.ClinicNum,x) { PatNum=patNum,OriginalPayNum=payment.PayNum,CanRun=true };
+			return CardApprovalL.AskOpenGivenBack(owner,patNum) && formXWeb.ShowDialog()==DialogResult.OK;
+		}
+
 		///<summary>False when nothing was given back: the reason was shown, or the user stopped.</summary>
 		public static bool Return(Form owner,DataRow dataRow) {
 			//using DateTime.Today because this process will create a new payment (refund)
@@ -187,7 +204,10 @@ namespace OpenPmsDental {
 			if(IsXWeb(dataRow)) {
 				long patNum=PIn.Long(dataRow["PatNum"].ToString());
 				string alias=dataRow["Alias"].ToString();
-				if(alias=="") {//the API's list has no token. FALLBACK until listPortalPayments.CreditCardNum
+				if(LedgerL.IsReadThroughApi && LedgerCalls.IsOn()) {
+					return ReturnXWebByServer(owner,dataRow,payment);
+				}
+				if(alias=="") {//the API's list has no token
 					alias=XWebResponses.GetOne(PIn.Long(dataRow["ResponseNum"].ToString()))?.Alias??"";
 				}
 				List<CreditCard> listCreditCards=CreditCards.GetCardsByToken(alias,

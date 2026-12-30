@@ -30,6 +30,11 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			return programProperty!=null && !programProperty.IsValueTold();
 		}
 
+		///<summary>X-Charge doesn't hold the saved card that was named: under no token, or it is another company's.</summary>
+		public static bool IsCardNotHeld(ApiException apiException) {
+			return apiException.Status==409 && (apiException.Code=="no_token" || apiException.Code=="other_source");
+		}
+
 		///<summary>The credentials, for the call that is made with them right after. Not on the window's thread. X-Charge, EdgeExpress and PaySimple need the card transaction that was started
 		///(cardTransactionNum), or X-Charge the saved card (creditCardNum); PreXion, Dental Studio and Clerri neither. The other links' calls are the server's own. Throws ApiException.</summary>
 		public static ProgramLinkCredentials Show(long programNum,long clinicNum,long cardTransactionNum=0,long creditCardNum=0) {

@@ -32,6 +32,8 @@ namespace OpenPmsDental {
 		public Func<decimal,CardStart> FuncMakeCardStart;
 		///<summary>The payment that is given back, 0 when it is not known.</summary>
 		public long PayNumOriginal;
+		///<summary>The server finds the card by the payment that is given back: what is shown of it is not checked.</summary>
+		public bool IsCardFoundByServer;
 
 		public FormXWeb(long patNum,CreditCard creditCard,XWebTransactionType xWebTransactionType,bool createPayment,double payAmtOriginal=0) {
 			InitializeComponent();
@@ -77,6 +79,10 @@ namespace OpenPmsDental {
 
 		///<summary>Returns true if all data is entered correctly, false otherwise.</summary>
 		private bool VerifyData() {
+			return (IsCardFoundByServer || VerifyCard()) && VerifyAmountAndNote();
+		}
+
+		private bool VerifyCard() {
 			int expYear=0;
 			int expMonth=0;
 			if(textCardNumber.Text.Trim().Length<5) {
@@ -112,6 +118,10 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"There is no saved XWeb token for this credit card.  The card number and expiration must be re-entered.");
 				return false;
 			}
+			return true;
+		}
+
+		private bool VerifyAmountAndNote() {
 			if(!Regex.IsMatch(textAmount.Text,"^[0-9]+$") && !Regex.IsMatch(textAmount.Text,"^[0-9]*\\.[0-9]+$")) {
 				MsgBox.Show(this,"Invalid amount.");
 				return false;

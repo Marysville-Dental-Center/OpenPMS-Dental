@@ -9,18 +9,29 @@ using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	public static class ProgramLinkCredentialsL {
-		///<summary>Tests only: in place of the call behind its progress window, and of the message.</summary>
+		///<summary>Tests only: in place of the call behind its progress window, and of the message. While it is set, ShowForCard asks without the progress window too.</summary>
 		public static Func<Program,long,ProgramLinkCredentials>? FuncShowOverride;
 		public static Action<string>? ActionMessageOverride;
 
 		///<summary>Asks for the link's credentials behind a progress window. Null when there are none: the user was told why, and the other program is not started. The caller uses them at once and keeps
 		///them nowhere.</summary>
 		public static ProgramLinkCredentials? Show(Program program,long clinicNum) {
+			return Show(program,() => FuncShowOverride!=null ? FuncShowOverride(program,clinicNum) : ProgramLinkCredentialCalls.Show(program.ProgramNum,clinicNum),null,out _);
+		}
+
+		///<summary>As Show, for one start of X-Charge with a saved card: with the card's token (CardToken). Null with isNotHeld: X-Charge doesn't hold the card, which is not told.</summary>
+		public static ProgramLinkCredentials? ShowForCard(Program program,long clinicNum,long creditCardNum,out bool isNotHeld) {
+			return Show(program,() => ProgramLinkCredentialCalls.Show(program.ProgramNum,clinicNum,creditCardNum:creditCardNum),ProgramLinkCredentialCalls.IsCardNotHeld,out isNotHeld);
+		}
+
+		///<summary>funcIsExpected: a refusal that the caller goes by, and nobody is told; null for none.</summary>
+		private static ProgramLinkCredentials? Show(Program program,Func<ProgramLinkCredentials> funcShow,Func<ApiException,bool>? funcIsExpected,out bool isExpected) {
 			ProgramLinkCredentials? programLinkCredentials=null;
 			ApiException? apiException=null;
+			isExpected=false;
 			void Ask() {
 				try {
-					programLinkCredentials=FuncShowOverride!=null ? FuncShowOverride(program,clinicNum) : ProgramLinkCredentialCalls.Show(program.ProgramNum,clinicNum);
+					programLinkCredentials=funcShow();
 				}
 				catch(ApiException ex) {//caught here: ProgressWin throws the inner exception in its place
 					apiException=ex;
@@ -38,6 +49,10 @@ namespace OpenPmsDental {
 			}
 			if(apiException==null) {
 				return programLinkCredentials;
+			}
+			if(funcIsExpected?.Invoke(apiException)==true) {
+				isExpected=true;
+				return null;
 			}
 			ApiLog.Write("READS-L1: the credentials of program link "+program.ProgramNum+" were not answered: "+apiException.ToLogLine());
 			string message=program.ProgDesc+" "+Lans.g("ProgramLinks","was not started:")+" "+SetupListRefusal.GetText(apiException);

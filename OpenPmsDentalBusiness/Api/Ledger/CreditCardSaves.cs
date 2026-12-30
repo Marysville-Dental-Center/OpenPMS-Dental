@@ -36,8 +36,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		}
 
 		///<summary>What the window changed. creditCardOld: the card as the window read it. Nothing is sent when nothing changed. A token the program dropped is not sent: the API drops it by the same
-		///rule.</summary>
-		public static void Update(CreditCard creditCard,CreditCard creditCardOld,IEnumerable<string> listAnswered,Func<ApiQuestion,string?>? funcAsk) {
+		///rule. isAtProcessor: the API tells the card company the new expiration first (CanChangeAtProcessor). Where it can't, or the company says no, the card is as it was: IsOfProcessor.</summary>
+		public static void Update(CreditCard creditCard,CreditCard creditCardOld,IEnumerable<string> listAnswered,Func<ApiQuestion,string?>? funcAsk,bool isAtProcessor=false) {
 			JsonObject jsonObjectOld=ToBody(creditCardOld);
 			JsonObject body=new JsonObject(ToBody(creditCard).Where(x => !IsSame(x.Value,jsonObjectOld[x.Key])).Select(x => new KeyValuePair<string,JsonNode?>(x.Key,x.Value?.DeepClone())));
 			if(body.Count==0) {
@@ -52,7 +52,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 					throw SetupListCalls.MakeChangedElsewhere(apiOperation,What);
 				}
 				return apiResponse.ETag;
-			},what:What);
+			},what:What,timeout:isAtProcessor ? _timeoutAtProcessor : (TimeSpan?)null,query:isAtProcessor ? ("AtProcessor","true") : ((string name,string value)?)null);
 		}
 
 		///<summary>A card that the card company has forgotten already. xWebResponseNum: X-Web's answer to that, whose row loses the token too; 0 for none.</summary>
@@ -62,24 +62,49 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		}
 
 		private const string FEATURE_AT_PROCESSOR="RemovedAtProcessor";
+		private const string FEATURE_CHANGE_AT_PROCESSOR="ChangedAtProcessor";
 		public const string CodeProcessorUnclear="processor_unclear";
+		///<summary>The card company said no: its words are in the refusal.</summary>
+		public const string CodeProcessorRefused="processor_refused";
 		///<summary>The card has to be removed by the program: its processor isn't the server's here.</summary>
 		public const string CodeByWorkstation="by_workstation";
 		///<summary>The answer waits for the processor, at most half a minute.</summary>
 		private static readonly TimeSpan _timeoutAtProcessor=TimeSpan.FromSeconds(60);
-		///<summary>Tests only: decides CanDeleteAtProcessor's half that is in the capabilities.</summary>
+		///<summary>Tests only: decides the half of CanDeleteAtProcessor and CanChangeAtProcessor that is in the capabilities.</summary>
 		public static Func<bool>? FuncIsAtProcessorOverride { get; set; }
 
-		///<summary>A card or bank account that PaySimple holds, and an API that can have PaySimple remove it. Whether it does is in its answer (CodeByWorkstation).</summary>
+		///<summary>A card or bank account that PaySimple holds.</summary>
+		public static bool IsOfPaySimple(CreditCard creditCard) {
+			return creditCard.IsPaySimpleACH() || creditCard.CCSource==CreditCardSource.PaySimple;
+		}
+
+		///<summary>Global Payments V1's or X-Web's own card. One of X-Charge has the program on this computer ask X-Charge.</summary>
+		public static bool IsOfWebProcessor(CreditCard creditCard) {
+			return creditCard.IsXWeb() || creditCard.CCSource==CreditCardSource.EdgeExpressRCM || creditCard.CCSource==CreditCardSource.EdgeExpressCNP
+				|| creditCard.CCSource==CreditCardSource.EdgeExpressPaymentPortal || creditCard.CCSource==CreditCardSource.EdgeExpressPaymentPortalGuest;
+		}
+
+		///<summary>What the API says when it did not have the card company do it: the card is as it was.</summary>
+		public static bool IsOfProcessor(ApiException apiException) {
+			return apiException.Code==CodeByWorkstation || apiException.Code==CodeProcessorUnclear || apiException.Code==CodeProcessorRefused;
+		}
+
+		///<summary>An API that can have PaySimple remove the card, or X-Web or Global Payments V1. Whether it does is in its answer (CodeByWorkstation).</summary>
 		public static bool CanDeleteAtProcessor(CreditCard creditCard) {
-			if(!creditCard.IsPaySimpleACH() && creditCard.CCSource!=CreditCardSource.PaySimple) {
-				return false;
-			}
+			return (IsOfPaySimple(creditCard) || IsOfWebProcessor(creditCard)) && IsServedAtProcessor(FEATURE_AT_PROCESSOR);
+		}
+
+		///<summary>As CanDeleteAtProcessor, for a new expiration. PaySimple and PayConnect are told none: the API drops the token with it.</summary>
+		public static bool CanChangeAtProcessor(CreditCard creditCard) {
+			return IsOfWebProcessor(creditCard) && IsServedAtProcessor(FEATURE_CHANGE_AT_PROCESSOR);
+		}
+
+		private static bool IsServedAtProcessor(string feature) {
 			if(FuncIsAtProcessorOverride!=null) {
 				return FuncIsAtProcessorOverride();
 			}
 			SystemCapabilities? systemCapabilities=LedgerCalls.IsOn() ? ApiConnection.GetCapabilities() : null;
-			return systemCapabilities!=null && ApiRouting.IsFeatureServed(systemCapabilities,"/creditcards",FEATURE_AT_PROCESSOR);
+			return systemCapabilities!=null && ApiRouting.IsFeatureServed(systemCapabilities,"/creditcards",feature);
 		}
 
 		///<summary>The API has the processor remove the card, then deletes it. Throws ApiException, the card is still here then: CodeByWorkstation, CodeProcessorUnclear, or a refusal.</summary>

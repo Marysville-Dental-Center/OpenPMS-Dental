@@ -61,7 +61,6 @@ Switched off, with [LedgerListsTests](../../tests/OpenPmsApiTests/LedgerListsTes
 - **Finance Charges, Late Charges and Charges Not Finished:** the names of the patients whose charge an undo left come with `getBillingChargeRun`; those of the other rows of Charges Not Finished with `listPatients`, one call for each 500.
   Patients that the user may not see are counted, not named, and the first 500 have a name; from the database all are named.
 - **A payment that is opened from a list** is read then, by its number (`LedgerL.OpenPayment`): the payment, its patient and the family. So are the payments and patients of an unfinished save or of an answer that only this computer has, in Card Transactions.
-- **Still read from the database:** which saved card a portal payment was made with, when it is given back (the list would need its `CreditCardNum`).
 - **Patient Portal Transactions** is not changed: with the ledger saved through the API it is not in the menu, and Card Transactions has its rows.
 - **Missing in the specification:** the payments of the saves in `listLedgerSaves`.
 
@@ -73,7 +72,7 @@ Switched off, with [LedgerListsTests.Cards](../../tests/OpenPmsApiTests/LedgerLi
 - **Edit Credit Card** opened from the list has the list's answer and asks nothing. Opened by itself it asks once, and is covered until the answer is there.
 - **After a save** the list comes in the save's answer. The new card is selected, else the same one, and the first when the card was deleted.
 - **The present payment plan** of a card is always in the box, closed or not (YB1).
-- **A token** comes from the API only with the start of a card transaction (P10). Before a card company is told of a change or a deletion, the card's own row is read for it.
+- **A token** comes from the API only with the start of a card transaction (P10). Nobody here needs it for a change or a deletion (P10).
 - **Approved cards that are on no payment** were read from `listOpenCardApprovals` already, before a card is run. The payment that may be such an approval is named by its day and amount from `listPayments`; when it does not come, the question is asked without them. The Settle window opened from that question takes its names from the API too.
 - **Still read from the database:** that row, whether another card has the same token, and the card after X-Charge refused a change.
 - **Missing in the specification:** nothing.
@@ -127,7 +126,6 @@ Switched off, with [LedgerListsTests.Payment](../../tests/OpenPmsApiTests/Ledger
 - **An online payment that is voided or given back** goes by what the window's answer has of it: company, number, amount, clinic. A voided one of Card Transactions goes by the list's row.
 - **Before a card is charged** the start of its transaction refuses what the window looked up: a locked accounting transaction, or one that can't be changed.
 - **A payment without splits,** and money paid ahead that is given back, go by the plain readers of payments, splits, patients and claim procedures ([PLAIN-READS](PLAIN-READS.md)).
-- **Still read from the database:** the rows of PaySimple's cards.
 - **Who of `Patients` is in the super family** is in the answer (`IsInSuperFamily`).
 - **The order of charges of one day** decides which one the automatic split pays first, and it is the same as before (compared with the service for new payments). Splits of one day, which only a transfer lists, can come in another order: the program's own sorting leaves them in any, and no split is made by it.
 
@@ -186,7 +184,7 @@ Built, switched off (area `Images`), with [EobWindowTests](../../tests/OpenPmsAp
 
 ### P10: a saved card is run without its row
 
-Built, switched off, with three tests in [LedgerListsTests.Cards](../../tests/OpenPmsApiTests/LedgerListsTests.Cards.cs). No new operation: `startCardTransaction` answers with the card's token for the company that is asked (`Card`) where the program sends the transaction, and with none where the server does.
+Built, switched off, with five tests in [LedgerListsTests.Cards](../../tests/OpenPmsApiTests/LedgerListsTests.Cards.cs). No new operation: `startCardTransaction` answers with the card's token for the company that is asked (`Card`) where the program sends the transaction, and with none where the server does.
 
 - **Until the start a card has a mark** (`CardTokens.ON_FILE`) for each company that has a token for it. So every place that asks whether there is a token goes on as it did, in Edit Payment and in the windows of the card companies.
 - **`FormPayment.StartCard` is the one place** that puts the token where the mark is. An answer without a token ends the transaction as not sent, and staff are told; a void needs none. The mark itself is sent to nobody and recorded nowhere.
@@ -195,11 +193,13 @@ Built, switched off, with three tests in [LedgerListsTests.Cards](../../tests/Op
 - **"This card shares a token with another card"** (X-Charge) is `IsTokenShared` of the list.
 - **Global Payments V1's page, run by the program,** goes to the account of the card's clinic. The database's way looks for the first answer of the card company with that token before that. Only an API that doesn't run the page itself (`CardWaitsByServer`) comes there.
 - **One saved card by its number** (`getCreditCard`): the card that a question names as entered since.
-- **Not part of it:**
-  - PaySimple's button reads the cards' rows as before.
-  - Edit Credit Card reads the card's row before a company is told of a change or a deletion: `showCreditCardXChargeToken` is for the right Setup alone, and the window is for everybody with the Account module.
-  - X-Web's void and return that the program sends, and a card saved on Global Payments V1's page, look in the database whether the card or the token is there.
-  - Where only the reads go through the API, as in their trial, nothing is started there, and the rows are read.
+- **PaySimple's cards go the same way, on one condition:** the API has to run PaySimple's sales on saved cards and remove such cards by itself (`CardCallsByServer`, `RemovedAtProcessor`), and the practice has to have PaySimple switched over there. A computer gets no login of PaySimple for a saved card ([READS-L1](READS-L1.md)), so without that such a card can't be charged.
+- **Edit Credit Card, a change or a deletion:** the API has X-Web, Global Payments V1 or PaySimple do it (`updateCreditCard` and `deleteCreditCard` with `AtProcessor`).
+  - A deletion that the company refuses leaves the card, as before. When the company gives no clear answer, or isn't the server's here, staff are asked whether to go on in Open PMS alone.
+  - A new expiration that the company doesn't have is asked about in the same way: until now it stopped there. The terminal program of Global Payments V1 is not asked first any more.
+- **X-Charge itself** is asked by this computer, as before. Its login and the token of this one card are one answer of `showProgramLinkCredentials` (`CardToken`), asked for each start and kept nowhere. The API's client doesn't have `CardToken` yet: until then the window says that the card stays as it was. A card that X-Charge doesn't hold (`no_token`, `other_source`) is changed or deleted here.
+- **A payment of the patient portal that is given back** (X-Web): the server finds the card by the payment, so the window shows the card as the list has it, and nothing is looked up.
+- **Not part of it:** a card saved on Global Payments V1's page that the program runs itself looks in the database whether the token is there already. Where only the reads go through the API, as in their trial, nothing is started there, and the rows are read.
 
 ## Published since
 
