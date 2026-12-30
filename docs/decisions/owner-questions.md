@@ -4061,3 +4061,9 @@ Asked in the OpenPMS API's session whether Open PMS may drop the old electronic 
 - **Before Remove Old Data and the big database repairs** the program shows the time of the last good backup and asks; it makes no copy of its own once the server makes the backups: "Yes, show and ask (Recommended)".
 - **The repository of the OpenPMS API server** stays private with the release that needs the server, and the public pages say that the server is not available yet. The owner is asked again before it is published, after its code and history were checked:
   "Private now, public later (Recommended)".
+
+## The number of API operations (2026-12-29)
+
+- **The OpenPMS API keeps a manageable number of operations, organized so that small questions need none of their own:** "I'd like you think about keeping the number APIs to a manageable number. You should organize the APIs in a way so that
+  not all small questions need a new API". The order for anything a window needs: the plain table operations, which follow one pattern for every table; a part or filter of an operation that exists; one read for a whole screen; one action for a
+  whole save. A new operation comes only when none of these can do it, and its design says why. The operations that exist are reviewed for merging after the move.

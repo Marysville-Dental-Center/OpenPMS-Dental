@@ -28,6 +28,9 @@ Rules for every session in this repository. They override defaults. Owner decisi
 - **A new feature's API part is written from here** (owner, 2026-12-04): its operations go into the specification repository
   (OpenPMS-Dental-API, by its own rules), and a design for building them into the API's implementation repository; that repository's own
   session builds it (no Rust toolchain here).
+- **Few API operations, well organized** (owner, 2026-12-29): a small question never gets an operation of its own. In this order: the plain
+  table operations (one pattern for every table), a part or filter of an operation that exists, one read for a whole screen, one action for a
+  whole save; a new operation only when none of these can do it, with the reason in the design.
 - **An area moved to the API switches with its release** (owner, 2026-12-05): the release that routes an area through the OpenPMS API routes
   it on every computer, with no setting or switch; the area then needs the API (no direct database mode at a practice). Claims alone have
   one setting, Legacy Open Dental claims (owner, 2026-12-16 and 2026-12-22): on, the program sends claims through its own connections; all
