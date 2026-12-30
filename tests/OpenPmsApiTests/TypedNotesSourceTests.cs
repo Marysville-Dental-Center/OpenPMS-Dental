@@ -84,10 +84,11 @@ namespace OpenPmsApi.Tests {
 				+@"|UpdateCommNote|SetPatientNoteFamilyFinancial|SaveTransaction)\b",13);
 		}
 
-		///<summary>The urgent note is a column of the patient's row, which many windows save: what counts is who puts a text into it.</summary>
+		///<summary>The urgent note is a column of the patient's row, which many windows save: what counts is who puts a text into it.
+		///textBegun (ControlAccount) is what was stored before somebody typed, put back after a save that failed, for the next one to compare with; the typed text goes into the box only.</summary>
 		[TestMethod]
 		public void WhoeverPutsATextIntoTheFamilysNotes_AsksTypedNotes() {
-			AssertEachAsks(@"\.(FamFinUrgNote|FamFinancial)\s*=(?!=)(?!\s*patientNoteGuarantor\.)",4);
+			AssertEachAsks(@"\.(FamFinUrgNote|FamFinancial)\s*=(?!=)(?!\s*(?:patientNoteGuarantor\.|textBegun;))",4);
 		}
 
 		///<summary>A signature is made over the text that is stored.</summary>
