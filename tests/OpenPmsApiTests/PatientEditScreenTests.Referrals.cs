@@ -295,6 +295,35 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>An answer without the number: the window opens, says that it isn't shown, and a save of something else neither sends nor empties it.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ASourceWhoseNumberIsNotTold_IsShown_AndKeepsIt() {
+			foreach(Referral referral in new[] { _referralDoctor,_referralPatient }) {
+				WindowRig.Run(() => {
+					using ReferralRig referralRig=new ReferralRig(true);
+					referralRig.ServeUses(referral);
+					string path="/referrals/"+referral.ReferralNum;
+					referralRig.Kit!.Lists.Documents[path+"/Whole"]["Referral"]!.AsObject().Remove("SSN");
+					referralRig.Kit.Lists.Documents[path]=referralRig.Kit.Lists.Documents[path+"/Whole"]["Referral"]!.DeepClone().AsObject();
+					List<JsonObject> listSaves=new List<JsonObject>();
+					referralRig.Kit.Lists.Serve(ApiOperations.UpdateReferral,call => {
+						listSaves.Add(call.Body);
+						return referralRig.Kit.Lists.Documents[path].DeepClone();
+					},call => path);
+					FrmReferralEdit frmReferralEdit=referralRig.Open(new FrmReferralEdit(referral.Copy()));
+					WpfControls.UI.TextBox textBox=(WpfControls.UI.TextBox)frmReferralEdit.FindName("textSSN");
+					Assert.AreEqual("(not shown)",textBox.Text);
+					Assert.IsTrue(textBox.ReadOnly);
+					Assert.IsFalse(((WpfControls.UI.Button)frmReferralEdit.FindName("butViewSSN")).Visible);
+					((WpfControls.UI.TextRich)frmReferralEdit.FindName("textNotes")).Text="A new note";
+					WindowRig.Call(frmReferralEdit,"butSave_Click");
+					Assert.AreEqual("",string.Join("\n",referralRig.ListTold));
+					Assert.AreEqual("{\"Note\":\"A new note\"}",listSaves.Single().ToJsonString());
+				});
+			}
+		}
+
 		[TestMethod]
 		[Timeout(180000)]
 		public void ANewSourceMadeOfAPatient_WhoseNumberIsMasked_TakesItFromThePatient() {

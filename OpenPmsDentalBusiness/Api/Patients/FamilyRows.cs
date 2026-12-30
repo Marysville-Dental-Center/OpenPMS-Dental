@@ -55,7 +55,13 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			}
 			List<DbPatientLink> listPatientLinks=new List<DbPatientLink>();
 			foreach(long patNum in listPatNums) {
-				PatientMergedInto patientMergedInto=SetupListCalls.Send<PatientMergedInto>(new ApiCall(ApiOperations.GetPatientMergedInto) { PathValues=SetupListCalls.Path("PatNum",patNum) }).Value!;
+				PatientMergedInto patientMergedInto;
+				try {
+					patientMergedInto=SetupListCalls.Send<PatientMergedInto>(new ApiCall(ApiOperations.GetPatientMergedInto) { PathValues=SetupListCalls.Path("PatNum",patNum) }).Value!;
+				}
+				catch(ApiException ex) when(ex.Status==404) {//nobody has this number any more: an old record can still name one
+					continue;
+				}
 				if(!patientMergedInto.IsMerged) {
 					continue;
 				}

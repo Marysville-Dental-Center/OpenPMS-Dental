@@ -12,6 +12,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.PatientsArea;
+using OpenPmsDentalBusiness.Api.Rows;
 using WpfControls;
 using WpfControls.UI;
 using OpenPmsDentalBusiness.Softphone;
@@ -21,6 +22,8 @@ namespace OpenPmsDental {
 	public partial class FrmReferralEdit:FrmODBase {
 		///<summary>An SSN with its two dashes. The nine digits alone are stored (Referrals.GetSsnToStore).</summary>
 		private const int SSN_TYPED_MAX=11;
+		///<summary>The number is stored or not, and this computer wasn't told.</summary>
+		private bool _isSsnNotKnown;
 		///<summary></summary>
 		public bool IsNew;
 		///<summary></summary>
@@ -189,8 +192,15 @@ namespace OpenPmsDental {
 			textZip.Text=ReferralCur.Zip;
 			//25.4: 10-digit values are shown in the office phone format, anything else as stored.
 			textPhone.Text=ReferralPhones.GetDisplay(ReferralCur.Telephone);
-			textSSN.Text=ReferralCur.SSN;
-			if(_isPatient) {
+			_isSsnNotKnown=ApiLeftOut.IsNotKnown(ReferralCur,nameof(Referral.SSN));
+			if(_isSsnNotKnown) {//the OpenPMS API didn't tell it: it is not shown as none, and the save leaves it alone
+				textSSN.Text=Lang.g(this,"(not shown)");
+				textSSN.ReadOnly=true;
+			}
+			else {
+				textSSN.Text=ReferralCur.SSN;
+			}
+			if(_isPatient && !_isSsnNotKnown) {
 				_patientFieldShownSsn=PatientFieldShown.Ssn(ReferralCur.PatNum,ReferralCur.SSN,PatientImports.FieldViewPlace.ReferralEdit,ReferralCur.ReferralNum);
 				textSSN.Text=_patientFieldShownSsn.Text;
 				butViewSSN.Visible=_patientFieldShownSsn.CanView;
@@ -444,7 +454,7 @@ namespace OpenPmsDental {
 			if(!IsNew && !Security.IsAuthorized(EnumPermType.ReferralEdit)) {//User may have add permissions but may not have access to edit.
 				return;
 			}
-			string ssn=_isPatient ? ReferralCur.SSN : Referrals.GetSsnToStore(textSSN.Text);//a patient's is read-only here, and may be shown masked
+			string ssn=_isSsnNotKnown ? "" : _isPatient ? ReferralCur.SSN : Referrals.GetSsnToStore(textSSN.Text);//a patient's is read-only here, and may be shown masked
 			if(_textLimits.IsTooLong() || TextLimits.IsTooLong<Referral>(ssn,nameof(Referral.SSN),groupSSN.Text)) {
 				return;
 			}
@@ -488,7 +498,9 @@ namespace OpenPmsDental {
 			ReferralCur.Zip=textZip.Text;
 			ReferralCur.Telephone=phone;
 			ReferralCur.Phone2=textOtherPhone.Text;    
-			ReferralCur.SSN=ssn;
+			if(!_isSsnNotKnown) {
+				ReferralCur.SSN=ssn;
+			}
 			ReferralCur.NationalProvID=textNationalProvID.Text;
 			ReferralCur.EMail=textEmail.Text;
 			ReferralCur.BusinessName=textBusinessName.Text;

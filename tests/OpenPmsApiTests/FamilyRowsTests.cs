@@ -151,6 +151,8 @@ namespace OpenPmsApi.Tests {
 				plainRowsKit.TakeRequests().Where(x => x.EndsWith("/MergedInto")).ToList());
 			Assert.AreEqual(patNumKept,PatientLinks.GetPatNumMergedInto(patNumMerged));
 			Assert.IsFalse(PatientLinks.WasPatientMerged(patNumKept),"one patient is asked for whatever the status");
+			fakeSetupListsApi.Delete("/patients/"+(patNumArchived+100)+"/MergedInto");
+			Assert.IsFalse(PatientLinks.WasPatientMerged(patNumArchived+100),"a number that nobody has any more");
 		}
 
 		///<summary>The lines are the program's, in the API's order; the count stands with the two kinds that always had it; a kind that this program doesn't know is shown as it comes.</summary>
