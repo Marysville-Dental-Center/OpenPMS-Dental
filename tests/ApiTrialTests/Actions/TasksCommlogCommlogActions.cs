@@ -55,6 +55,7 @@ namespace ApiTrialTests.Actions {
 				commlog.Note="Asked about the bill, the program was closing";
 				if(!TaskCalls.IsOn()) {//nothing is on its way without the API: the window has saved it
 					Commlogs.Insert(commlog,CommlogOrigin.Window);
+					SecurityLogs.MakeLogEntry(EnumPermType.CommlogCreate,commlog.PatNum,"");//as the window
 					return;
 				}
 				CommlogsKept commlogsKept=new CommlogsKept(x.Folder,"trial",Security.CurUser.UserNum,TimeProvider.System);
