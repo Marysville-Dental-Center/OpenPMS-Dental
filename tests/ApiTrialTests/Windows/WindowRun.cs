@@ -58,6 +58,7 @@ namespace ApiTrialTests.Windows {
 			WindowCrawlOrder windowCrawlOrder=new WindowCrawlOrder { Database=_trialDatabaseAddress,PathSettings=_pathSettings,UserName=UserName,Password=PASSWORD,PatNum=FindPatient(),
 				PathNotPressed=RepoFile.Find("tests","ApiTrialTests","Windows","notpressed.tsv"),
 				PathEveryRow=RepoFile.Find("tests","ApiTrialTests","Windows","everyrow.tsv"),Folder=_folder,Words=Words,Limit=_dateTimeLimit };
+			GiveRows(windowCrawlOrder.PatNum);
 			(windowCrawlOrder.AptNum,windowCrawlOrder.AptDate)=FindAppointment(windowCrawlOrder.PatNum);
 			int countNoProgress=0;
 			while(true) {
@@ -164,6 +165,22 @@ namespace ApiTrialTests.Windows {
 				+"WHERE member.Guarantor=patient.Guarantor) ORDER BY "+string.Join("+",arrayTables.Select(x => "EXISTS(SELECT 1 FROM `"+x+"` WHERE `"+x
 				+"`.PatNum=patient.PatNum)"))+" DESC,PatNum LIMIT 1",mySqlConnection);
 			return Convert.ToInt64(mySqlCommand.ExecuteScalar()??throw new InvalidOperationException("The start has no patient."),CultureInfo.InvariantCulture);
+		}
+
+		///<summary>The start has each kind of record with another made-up patient. Two of each kind that the patient has none of become theirs, so that its windows can be opened. Only kinds whose rows need no
+		///other row of the patient.</summary>
+		private void GiveRows(long patNum) {
+			using MySqlConnection mySqlConnection=_trialDatabaseAddress.Open();
+			foreach(string table in new[] { "perioexam","medlab","orthochartrow","vaccinepat","ehrcareplan","patfield","labcase","repeatcharge","mount","allergy","disease","commlog","rxpat" }) {
+				using MySqlCommand mySqlCommandCount=new MySqlCommand("SELECT COUNT(*) FROM `"+table+"` WHERE PatNum=@patNum",mySqlConnection);
+				mySqlCommandCount.Parameters.AddWithValue("@patNum",patNum);
+				if(Convert.ToInt64(mySqlCommandCount.ExecuteScalar(),CultureInfo.InvariantCulture)>0) {
+					continue;
+				}
+				using MySqlCommand mySqlCommand=new MySqlCommand("UPDATE `"+table+"` SET PatNum=@patNum WHERE PatNum<>0 LIMIT 2",mySqlConnection);
+				mySqlCommand.Parameters.AddWithValue("@patNum",patNum);
+				mySqlCommand.ExecuteNonQuery();
+			}
 		}
 
 		///<summary>Of the patient, else of anybody. Their latest one in the schedule.</summary>
