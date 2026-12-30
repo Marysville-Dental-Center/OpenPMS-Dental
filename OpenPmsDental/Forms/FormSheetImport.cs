@@ -3445,7 +3445,7 @@ namespace OpenPmsDental {
 			}
 			Bitmap bitmap=null;
 			try {
-				bitmap=ImageHelper.GetBitmapOfDocumentFromDb(doc.DocNum);
+				bitmap=ImageHelper.GetBitmapOfDocumentFromDb(doc.DocNum,isForScreen:true);
 			}
 			catch(Exception e) {
 				Logger.WriteException(new Exception("FormSheetImport - Could not find Image for document with docNum: "+doc.DocNum, innerException:e), "EClipboard");

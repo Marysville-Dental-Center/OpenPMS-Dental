@@ -904,6 +904,7 @@ Here is the desired behavior:
 		}
 
 		public void printDocument_PrintPage(object sender,System.Drawing.Printing.PrintPageEventArgs e) {
+			using IDisposable drawing=DrawForPaper();
 			Graphics g=e.Graphics;
 			g.InterpolationMode=InterpolationMode.HighQualityBicubic;
 			g.CompositingQuality=CompositingQuality.HighQuality;
@@ -1781,6 +1782,7 @@ Here is the desired behavior:
 
 		///<summary>The image at idx as this display shows it, at the image's full resolution: rotated, flipped and cropped, with its brightness/contrast and the drawings shown on it. Null when it is not loaded. The caller disposes it.</summary>
 		public Bitmap GetViewerBitmap(int idx){
+			using IDisposable drawing=DrawForScreen();//PII-MASK
 			if(_documentArrayShowing==null || _bitmapArrayShowing==null || idx<0 || idx>_documentArrayShowing.Length-1 || idx>_bitmapArrayShowing.Length-1){
 				return null;
 			}
@@ -3075,6 +3077,7 @@ Here is the desired behavior:
 			if(IsMountShowing()) {
 				FrmMountEdit frmMountEdit=new FrmMountEdit();
 				frmMountEdit.MountCur=_mountShowing;
+				frmMountEdit.TextMask=GetTextMask();
 				frmMountEdit.ShowDialog();
 				//Always reload because layout could have changed
 				Cursor=Cursors.WaitCursor;//because it can take a few seconds to reload.
@@ -3824,6 +3827,7 @@ Here is the desired behavior:
 				//double click inside existing text
 				FrmImageDrawEdit frmImageDrawEdit=new FrmImageDrawEdit();
 				frmImageDrawEdit.ImageDrawCur=_listImageDraws[_idxTextMouseDown];
+				frmImageDrawEdit.TextMask=GetTextMask();
 				frmImageDrawEdit.ZoomVal=ZoomSliderValue;
 				if(IsBitmapShowing()){
 					frmImageDrawEdit.SizeBitmap.Width=GetBitmapShowing(0).Size.Width;
@@ -3868,6 +3872,7 @@ Here is the desired behavior:
 						}
 						FrmMountItemEdit frmMountItemEdit=new FrmMountItemEdit();
 						frmMountItemEdit.MountItemCur=_listMountItems[idx];
+						frmMountItemEdit.TextMask=GetTextMask();
 						frmMountItemEdit.ShowDialog();
 						if(frmMountItemEdit.IsMountGone){
 							EventFillTree?.Invoke(this,true);
@@ -5017,6 +5022,7 @@ Here is the desired behavior:
 		}
 
 		private void panelMain_Paint(object sender, PaintEventArgs e){
+			using IDisposable drawing=DrawForScreen();//PII-MASK
 			//consider original image, crop, and zoom
 			Graphics g=e.Graphics;//alias
 			if(IsMountShowing()){
@@ -5136,7 +5142,7 @@ Here is the desired behavior:
 				}
 				if(_listImageDraws[i].DrawType==ImageDrawType.Text){
 					Point pointText=_listImageDraws[i].GetTextPoint();
-					string str=_listImageDraws[i].GetTextString();
+					string str=GetTextDrawn(_listImageDraws[i],isOnScreen:true);
 					using Font font=new Font(FontFamily.GenericSansSerif,_listImageDraws[i].GetFontSize());
 					Rectangle rectangleText=new Rectangle(pointText,MeasureTextDrawn(str,font));
 					if(!rectangleText.Contains(Point.Round(pointF))){
@@ -5623,7 +5629,7 @@ Here is the desired behavior:
 				XPoint xpoint=imageDraw.GetTextPointPDF();
 				xg.TranslateTransform(xpoint.X,xpoint.Y);
 				using Font font=new Font(FontFamily.GenericSansSerif,imageDraw.GetFontSize());
-				string str=imageDraw.GetTextString();
+				string str=GetTextDrawn(imageDraw);
 				SizeF sizeF=ImageHelper.MeasureTextInPoints(str,font);
 				Rectangle rectangle=new Rectangle(new Point(0,0),new Size((int)sizeF.Width,(int)sizeF.Height));
 				xg.RotateTransform(rotateText);
@@ -5677,7 +5683,7 @@ Here is the desired behavior:
 				Point point=imageDraw.GetTextPoint();
 				g.TranslateTransform(point.X,point.Y);
 				using Font font=new Font(FontFamily.GenericSansSerif,imageDraw.GetFontSize());
-				string str=imageDraw.GetTextString();
+				string str=GetTextDrawn(imageDraw);
 				Size size= g.MeasureString(str,font).ToSize();//as large as DrawString draws it, at any scale of the screen
 				Rectangle rectangle=new Rectangle(new Point(0,0),size);
 				g.RotateTransform(rotateText);
@@ -5742,8 +5748,8 @@ Here is the desired behavior:
 				g.FillRectangle(solidBrushBack,rectangleF);
 				using Font font=new Font(FontFamily.GenericSansSerif,LayoutManager.ScaleFontODZoom(_listMountItems[i].FontSize));
 				using SolidBrush solidBrushFore=new SolidBrush(_mountShowing.ColorFore);
-				string str=_listMountItems[i].TextShowing;
-				str=Patients.ReplacePatient(str,PatientCur,isLast:false);//This method makes a db call, but only when the tag that requires it is present.
+				string str=GetTextOfItem(_listMountItems[i]);
+				str=Patients.ReplacePatient(str,GetPatientOfText(str),isLast:false);//This method makes a db call, but only when the tag that requires it is present.
 				str=Mounts.ReplaceMount(str,_mountShowing,isLast:false);
 				if(str.Contains("[SubscriberID]")) {//Only make db calls if the tag is used.
 					str=InsSubs.ReplaceInsSub(str,GetInsSubForText(),isLast:false);
@@ -5864,7 +5870,7 @@ Here is the desired behavior:
 				}
 				if(_listImageDraws[i].DrawType==ImageDrawType.Text){
 					Point pointText=_listImageDraws[i].GetTextPoint();
-					string str=_listImageDraws[i].GetTextString();
+					string str=GetTextDrawn(_listImageDraws[i],isOnScreen:true);
 					using Font font=new Font(FontFamily.GenericSansSerif,_listImageDraws[i].GetFontSize());
 					Size sizeText=MeasureTextDrawn(str,font);
 					//this isn't really the rectangle where the text is.  It's adjusted for the eraser size.
@@ -6111,7 +6117,7 @@ Here is the desired behavior:
 				//Font must be in panel scale rather than image scale
 				float sizeFont=_listImageDraws[i].GetFontSize()*ZoomSliderValue/100f;
 				using Font font=new Font(FontFamily.GenericSansSerif,sizeFont);
-				string str=_listImageDraws[i].GetTextString();
+				string str=GetTextDrawn(_listImageDraws[i],isOnScreen:true);
 				//Using panel coords, define a rectangle where this text is located.
 				Rectangle rectangleText=new Rectangle(pointTextInPanel,MeasureTextDrawn(str,font));
 				//See if the point passed in is within that rectangle

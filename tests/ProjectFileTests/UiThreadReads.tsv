@@ -26,6 +26,7 @@
 # Added on purpose since (batch 127): FormEhrLabOrders counts, after it has saved an order that was another patient's, the images that stay with that patient; it goes with the database's way.
 # Added on purpose since (batch 127, READS-SETUP): the lists in memory from the OpenPMS API are without payroll and tax numbers, so FormEmployeeSelect, FormSetupWizard and the Setup Wizard's pages for employees and providers read the rows whole, under a progress window.
 # Added on purpose since (batch 128): FormClaimPayBatch compares the payment's EOBs before and after its EOB window, for its line in the Audit Trail, on the database's way only; FormPractice and FormRpStatement ask for the practice's bank number as before (PreferenceReads.Get), which is a read of the generated client now and so is counted.
+# Added on purpose (PII-MASK, 2026-12-30): what a clinical document and the texts on a picture hide is asked of the user's rights, in memory (HealthRecordShown, PictureTextMask.ForUser), in FormEhrSummaryOfCare, ControlImageDisplay, FrmImageDrawEdit, FrmMountItemEdit and FrmMountLayoutEdit. ControlImageDisplay reads the patient once when a mount is printed whose text names what this user was not told (PatientRows.WithHiddenValues), and ClaimAttachDicomL when a text stands on the image that it shows; for nobody who may see everything.
 AccountChargeRunL	2
 AiDental	1
 Allocator	2
@@ -45,7 +46,7 @@ CardRunL	1
 CardSameAmountL	1
 CareCreditL	3
 ChartLetterL	5
-ClaimAttachDicomL	4
+ClaimAttachDicomL	5
 ClaimEditL	3
 ClaimL	35
 ClaimsApiQuestionL	1
@@ -62,7 +63,7 @@ ControlCameraSession	6
 ControlChart	81
 ControlFamily	43
 ControlFamilyEcw	1
-ControlImageDisplay	37
+ControlImageDisplay	40
 ControlImageEnhance	4
 ControlImages	29
 ControlManage	7
@@ -260,7 +261,7 @@ FormEhrReminders	4
 FormEhrSettings	7
 FormEhrSetup	1
 FormEhrSummaryCcdEdit	3
-FormEhrSummaryOfCare	6
+FormEhrSummaryOfCare	9
 FormEhrTimeSynch	2
 FormEhrVaccinePatEdit	2
 FormEhrVaccines	2
@@ -710,13 +711,14 @@ FrmFeeSchedEdit	2
 FrmFeeSchedNoteEdit	1
 FrmFeeSchedNotes	2
 FrmGuardianEdit	1
+FrmImageDrawEdit	1
 FrmInsPendingReview	6
 FrmInsPlanSelect	3
 FrmMountAndAcquire	1
 FrmMountEdit	3
 FrmMountGroup	1
-FrmMountItemEdit	2
-FrmMountLayoutEdit	1
+FrmMountItemEdit	3
+FrmMountLayoutEdit	2
 FrmPatFieldPickItem	1
 FrmPatientAddAll	9
 FrmPatientRaceEthnicity	1

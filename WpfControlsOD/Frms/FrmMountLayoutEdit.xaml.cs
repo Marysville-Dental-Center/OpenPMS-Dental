@@ -19,6 +19,8 @@ namespace OpenPmsDental {
 	public partial class FrmMountLayoutEdit : FrmODBase{
 		#region Fields - Public
 		public Mount MountCur;
+		///<summary>PII-MASK: of the patient whose picture it is. Null: no digit of a text is shown to a user who may not see everything.</summary>
+		public PictureTextMask TextMask;
 		#endregion Fields - Public
 
 		#region Fields - Private
@@ -331,6 +333,7 @@ namespace OpenPmsDental {
 			FrmMountItemEdit frmMountItemEdit=new FrmMountItemEdit();
 			frmMountItemEdit.MountItemCur=_listMountItems[_selectedIndex];
 			frmMountItemEdit.IsLayout=true;
+			frmMountItemEdit.TextMask=TextMask;
 			frmMountItemEdit.ShowDialog();
 			FillItems();
 		}
@@ -391,6 +394,11 @@ namespace OpenPmsDental {
 			_rectMount=new Rect(xMain,yMain,MountCur.Width*_ratio,MountCur.Height*_ratio);
 		}
 
+		private string GetTextShown(MountItem mountItem){
+			TextMask??=PictureTextMask.ForUser(null);
+			return TextMask.GetShown(mountItem.TextShowing);
+		}
+
 		private void Draw(){
 			Graphics g=Graphics.ScreenInit(panelDrawing);
 			g.FillRectangle(ColorOD.FromString("#FFFCFDFE"),_rectBack);
@@ -429,7 +437,7 @@ namespace OpenPmsDental {
 					g.DrawString(s,font,Colors.DarkBlue,point.X,point.Y);
 				}
 				else{
-					s=_listMountItems[i].TextShowing;
+					s=GetTextShown(_listMountItems[i]);
 					point=new Point((int)(_rectMount.X+_listMountItems[i].Xpos*_ratio),(int)(_rectMount.Y+_listMountItems[i].Ypos*_ratio));
 					Font font=Font.ForDocument();//UI-2b: the mount's own text keeps its font, as MountHelper draws it
 					font.Size=_listMountItems[i].FontSize*_ratio;
@@ -460,7 +468,7 @@ namespace OpenPmsDental {
 				g.DrawString(s,font,Colors.DarkRed,point);
 			}
 			else{
-				s=_listMountItems[_selectedIndex].TextShowing;
+				s=GetTextShown(_listMountItems[_selectedIndex]);
 				point=new Point((int)(_rectMount.X+_listMountItems[_selectedIndex].Xpos*_ratio),(int)(_rectMount.Y+_listMountItems[_selectedIndex].Ypos*_ratio));
 				Font font=Font.ForDocument();//UI-2b: the mount's own text keeps its font, as MountHelper draws it
 				font.Size=_listMountItems[_selectedIndex].FontSize*_ratio;

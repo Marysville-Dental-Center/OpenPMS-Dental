@@ -142,9 +142,10 @@ namespace OpenPmsDentalBusiness {
 		///<summary>GetBitmapOfMountFromDb. When listDocumentsDicomUnreadable is not null (CLAIM-DCM: a mount sent as a claim attachment), every
 		///DICOM document of the mount whose file cannot be read is added to it instead of throwing or silently leaving its slot empty, so the
 		///caller can say so and not attach the mount. Null when the mount is gone.</summary>
-		public static Bitmap GetBitmapOfMountFromDb(long mountNum,List<Document> listDocumentsDicomUnreadable){
+		///<param name="isForScreen">PII-MASK: the texts without what this user may not see. False for paper, a file and what is sent.</param>
+		public static Bitmap GetBitmapOfMountFromDb(long mountNum,List<Document> listDocumentsDicomUnreadable,bool isForScreen=false){
 			if(Api.ImagesArea.ImageFiles.IsOn) {//READS-IMAGES
-				return mountNum<=0 ? null : Api.ImagesArea.ImageFiles.GetBitmapOfMount(mountNum,null,listDocumentsDicomUnreadable);
+				return mountNum<=0 ? null : Api.ImagesArea.ImageFiles.GetBitmapOfMount(mountNum,null,listDocumentsDicomUnreadable,isForScreen);
 			}
 			Mount mount=Mounts.GetByNum(mountNum);
 			if(mount.MountNum==0) {
@@ -155,7 +156,17 @@ namespace OpenPmsDentalBusiness {
 			List<ImageDraw> listImageDraws=ImageDraws.RefreshForMount(mount.MountNum);
 			List<MountItem> listMountItems=MountItems.GetItemsForMount(mount.MountNum);
 			List<Document> listDocuments=Documents.GetDocumentsForMountItems(listMountItems).ToList();
+			if(isForScreen) {
+				(listMountItems,listImageDraws)=GetShown(patient,mount.PatNum,listMountItems,listImageDraws);
+			}
 			return GetBitmapOfMount(mount,patient,listMountItems,listDocuments,listImageDraws,patFolder,listDocumentsDicomUnreadable,isCropSaved:true);
+		}
+
+		///<summary>PII-MASK: the texts as this user may see them, in copies.</summary>
+		internal static (List<MountItem>,List<ImageDraw>) GetShown(Patient patient,long patNum,List<MountItem> listMountItems,List<ImageDraw> listImageDraws){
+			PictureTextMask pictureTextMask=PictureTextMask.ReadForUser(patient,patNum,listMountItems.Select(x => x.TextShowing)
+				.Concat(listImageDraws.Where(x => x.DrawType==ImageDrawType.Text).Select(x => x.GetTextString())));
+			return (pictureTextMask.GetShown(listMountItems),pictureTextMask.GetShown(listImageDraws));
 		}
 
 		///<summary>GetBitmapOfMountFromDb once the rows are read. listDocuments: for each slot its image, null for none. isCropSaved: a crop of before 21.4 is stored in its new form too.</summary>

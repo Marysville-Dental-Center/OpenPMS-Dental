@@ -50,6 +50,16 @@ Raw Message, Send Claims' history, eligibility, the HL7 windows and a collection
 A CCD or CCR opens in a window of its own (`FormEhrSummaryOfCare.DisplayCCD`, for a document that was received and for one that the program makes). For a user without the right it is shown without the birth date or the Social Security number (`HealthRecordShown`): in the places that the document has for them, where the page says "Masked", and wherever the same values stand in its texts and in Show XML. One that is too large or not well-formed is shown as text and masked by pattern.
 **Print** (and Ctrl+P) prints the whole page, from a browser that no window shows. What is stored, e-mailed or saved as a file is whole, and the reconcile buttons read the document itself.
 
+## 2c. The texts on a mount and on an image
+
+The mount's own texts, with their fields, and what somebody wrote onto a mount or an image can hold both values. For a user without the right they are masked on the screen (`PictureTextMask`), by the right alone: a picture has no View.
+
+- **A field** ([Birthdate], [SSN]) has the mask in its place. **A typed text** is masked by the patient's own values, however they are written, and by pattern (DOB: ..., SSN ...), as the text of a message is (section 2a). Another date, a tooth number or a measurement stays, and so do the words of an image analysis service.
+- **Where:** the Images module with its magnifier and the image viewer, Mount Layout, the pictures to choose from for an e-mail, a sheet or a claim, a sheet that is filled in, and the scan beside Import Form.
+- **Editing:** a text with a mask is read-only, in Edit Mount Item and in Edit Text; Save keeps the stored text and stores what else was changed.
+- **Whole:** what is stored, and what is printed, copied, exported, e-mailed, put on a printed sheet or attached to a claim. The small picture of a list is made of the whole mount; at its size no text can be read.
+- When the OpenPMS API did not tell the value, no digit of a typed text is shown until it is there. A mount's field is filled in on paper; in a copy, a file or an e-mail it stays as it is written until the API has an answer for that.
+
 ## 3. The places
 
 | Screen | Masked | View |
@@ -73,10 +83,11 @@ A CCD or CCR opens in a window of its own (`FormEhrSummaryOfCare.DisplayCCD`, fo
 | The windows, lists and messages of electronic EOBs (ERAs): the person's identification with the qualifier 34, a Social Security number | number, for everybody, also with the right | no: the message may have no patient whose Audit Trail could take the look |
 | A message or a report as its text: Raw Message of an ERA and of a claim status answer, Send Claims' history, Show Request and Show Response of eligibility, the benefits page of a clearinghouse, HL7 Message Edit, MedLab's Show HL7, TSI Message History | both, by the right alone (section 2a) | no |
 | A clinical document (CCD, CCR), and its Show XML | both, by the right alone (section 2b) | no |
+| The texts of a mount, and those written onto a mount or an image | both, by the right alone (section 2c) | no |
 | Central Manager's lists of patients | both | no: the look would be in the Audit Trail of the wrong database |
 
-**As they were** (owner, 2026-12-27, and their like): the banner of an X-ray capture or a camera, merging patients, matching a contact or an insurance company's member, what a patient wrote in a form, a new family's own entries, report pages (but for the number in Capitation Utilization, section 3b) and the window of the report Outstanding Insurance Claims, the laboratory message made for a public health agency, also as text to copy, an e-mail as it was received, a User
-Query, the texts on a mount of images; and people who are not patients: providers, referral sources that are not patients, contacts, children of a daycare, an anonymous screening.
+**As they were** (owner, 2026-12-27, and their like; clinical documents and the texts on mounts were among them until 2026-12-30): the banner of an X-ray capture or a camera, merging patients, matching a contact or an insurance company's member, what a patient wrote in a form, a new family's own entries, report pages (but for the number in Capitation Utilization, section 3b) and the window of the report Outstanding Insurance Claims, the laboratory message made for a public health agency, also as text to copy, an e-mail as it was received, a User
+Query; and people who are not patients: providers, referral sources that are not patients, contacts, children of a daycare, an anonymous screening.
 
 ## 3a. Fields that staff choose
 
@@ -105,5 +116,6 @@ value stays masked. (`OutstandingInsClaims` was planned as one; that window mask
 ## 6. Tests
 
 `tests/EhrTests/HealthRecordShownTests.cs`: a clinical document and the page made of it.
+`tests/BPROCTests/PictureTextMaskDbTests.cs`: the texts on a mount and an image: on the screen, copied and on paper, point by point, and the two windows that edit them.
 `tests/BPROCTests/PrivateFieldsDbTests.cs`: the rule; a grid on the screen, on paper and in a file; the box; each window that saves, opened with a mask and saved without a change; the texts; each wording of the Audit Trail; the sweep of the sources.
 `PrivateFieldsGallery.cs` draws the windows that got View.

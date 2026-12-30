@@ -134,16 +134,16 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 			return new ClaimAttachPictureFile(ClaimAttachImage.Encode(bitmap,ClaimAttachImage.GetImageFormat(document.FileName)),extension,document.FileName);
 		}
 
-		private static Bitmap RenderDicom(DbDocument document,ImageViewData imageViewData) {
+		private static Bitmap RenderDicom(DbDocument document,ImageViewData imageViewData,List<OpenPmsDentalBusiness.ImageDraw>? listImageDraws=null) {
 			BitmapDicom bitmapDicom=ClaimAttachDicom.ReadDocument(document,"");
-			return ClaimAttachDicom.Render(document,bitmapDicom,imageViewData.ListImageDraws.ToList(),imageViewData.GetAdjust(document.DocNum)?.ToSettings()!);
+			return ClaimAttachDicom.Render(document,bitmapDicom,listImageDraws??imageViewData.ListImageDraws.ToList(),imageViewData.GetAdjust(document.DocNum)?.ToSettings()!);
 		}
 
 		///<summary>The picture beside the list of what can be sent to DentalXChange, for the image or for the mount: what would be sent, a page's sign for a PDF. Null when it is gone or is no picture.</summary>
 		public static Bitmap? ReadPreviewToSend(DbPatient patient,long claimNum,long docNum,long mountNum) {
 			using IDisposable access=UseAccess(patient.PatNum,claimNum);
 			if(mountNum>0) {
-				return ImageFiles.GetBitmapOfMount(mountNum,patient,new List<DbDocument>());//one that cannot be read leaves its place empty here
+				return ImageFiles.GetBitmapOfMount(mountNum,patient,new List<DbDocument>(),isForScreen:true);//one that cannot be read leaves its place empty here
 			}
 			ImageViewData? imageViewData=ImageViewReads.Get(docNum,0,patient.PatNum);
 			if(imageViewData?.Document==null) {
@@ -154,11 +154,11 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 				return DxcPdfAttachment.CreatePreviewBitmap(400,520,document.Description);
 			}
 			if(!ClaimAttachDicom.IsDicomFileName(document.FileName)) {
-				return ImageFiles.GetBitmapOfDocument(docNum,patient.PatNum);
+				return ImageFiles.GetBitmapOfDocument(docNum,patient.PatNum,isForScreen:true);
 			}
 			ImageFiles.GetBytes(document);
 			try {
-				return RenderDicom(document,imageViewData);
+				return RenderDicom(document,imageViewData,ImageHelper.GetShown(patient,patient.PatNum,imageViewData.ListImageDraws.ToList()));
 			}
 			catch(ODException) {//Send says why
 				return null;

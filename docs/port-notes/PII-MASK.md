@@ -21,8 +21,10 @@ deployed before the program, as always. A 13th, `OutstandingInsClaims`, isn't se
 - The reports whose fields staff choose (Patients - Raw, Referrals - Raw, those of the Recall and Confirmation lists) offer no column and no condition on a field the user may not see, and refuse to run one that comes about otherwise.
 - Outstanding Insurance Claims shows both birth dates whole on the screen as well, for whoever may run the report, as in Open Dental: no mask, no View and no line in the Audit Trail (owner, 2026-12-28: "Yes, on the screen too (Recommended)").
   A date that is missing is blank there, no longer 1/1/0001.
+- The window of a clinical document and the texts on mounts and images are masked on the screen, by the right alone (owner, 2026-12-30; [sections 2b and 2c](../specs/private-fields-on-screens.md#2b-a-clinical-document)). A picture for paper,
+  a file, the clipboard or an e-mail is drawn whole: `ControlImageDisplay` masks only what it paints (`DrawForScreen`), and `MountHelper` and `ImageHelper` only with `isForScreen`.
 - Central Manager has no View: a look would be written to the Audit Trail of the wrong database.
 
 ## Tests
 
-`tests/BPROCTests/PrivateFieldsDbTests.cs`; the pictures `PrivateFieldsGallery.cs` (`OPMS_PRIVATE_FIELDS_GALLERY`).
+`tests/BPROCTests/PrivateFieldsDbTests.cs`, `tests/BPROCTests/PictureTextMaskDbTests.cs`, `tests/EhrTests/HealthRecordShownTests.cs`; the pictures `PrivateFieldsGallery.cs` (`OPMS_PRIVATE_FIELDS_GALLERY`).

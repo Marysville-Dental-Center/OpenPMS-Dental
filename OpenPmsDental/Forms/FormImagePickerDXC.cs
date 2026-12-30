@@ -117,10 +117,10 @@ namespace OpenPmsDental {
 				}
 				else if(ClaimAttachDicom.IsDicomFileName(documentSelected.FileName)) {
 					//CLAIM-DCM: the 8-bit copy that would be sent. No preview when the file cannot be read; Send says why.
-					bitmap=ClaimAttachDicomL.GetBitmapForDocument(this,documentSelected,_patFolder,doIncludeDrawings:true,doShowMessage:false);
+					bitmap=ClaimAttachDicomL.GetBitmapForDocument(this,documentSelected,_patFolder,doIncludeDrawings:true,doShowMessage:false,isForScreen:true);
 				}
 				else {
-					bitmap=ImageHelper.GetBitmapOfDocumentFromDb(docNum);
+					bitmap=ImageHelper.GetBitmapOfDocumentFromDb(docNum,isForScreen:true);
 				}
 				pictureBox.Image?.Dispose();
 				pictureBox.Image=bitmap;
@@ -132,7 +132,7 @@ namespace OpenPmsDental {
 			if(nodeType==EnumImageNodeType.Mount) {
 				long mountNum=priKey;
 				//CLAIM-DCM: a DICOM image in the mount that cannot be read leaves its slot empty in the preview instead of throwing; Send refuses it.
-				Bitmap bitmap=MountHelper.GetBitmapOfMountFromDb(mountNum,new List<Document>());
+				Bitmap bitmap=MountHelper.GetBitmapOfMountFromDb(mountNum,new List<Document>(),isForScreen:true);
 				if(bitmap==null) {
 					ShowGone("Mount was previously deleted.");
 					return;

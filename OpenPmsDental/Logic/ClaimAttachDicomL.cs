@@ -16,12 +16,16 @@ namespace OpenPmsDental {
 		///<summary>The 8-bit copy of a DICOM document for a claim, with its stored window, crop, rotation and flip, and its drawings when
 		///doIncludeDrawings is true (as the DentalXChange image picker sends other images). Returns null when the file cannot be read, after
 		///showing why unless doShowMessage is false (a preview). The caller disposes the bitmap.</summary>
-		public static Bitmap GetBitmapForDocument(IWin32Window owner,Document document,string patFolder,bool doIncludeDrawings,bool doShowMessage=true) {
+		public static Bitmap GetBitmapForDocument(IWin32Window owner,Document document,string patFolder,bool doIncludeDrawings,bool doShowMessage=true,bool isForScreen=false) {
 			try {
 				BitmapDicom bitmapDicom=ClaimAttachDicom.ReadDocument(document,patFolder);
 				ImageAdjustSettings imageAdjustSettings=DocumentAdjusts.GetSettings(document);//IMG-P3: as the module shows the image
 				if(doIncludeDrawings) {
-					return ClaimAttachDicom.Render(document,bitmapDicom,ImageDraws.RefreshForDoc(document.DocNum),imageAdjustSettings);
+					List<ImageDraw> listImageDraws=ImageDraws.RefreshForDoc(document.DocNum);
+					if(isForScreen) {//PII-MASK
+						listImageDraws=ImageHelper.GetShown(null,document.PatNum,listImageDraws);
+					}
+					return ClaimAttachDicom.Render(document,bitmapDicom,listImageDraws,imageAdjustSettings);
 				}
 				return ClaimAttachDicom.Render(document,bitmapDicom,imageAdjustSettings);
 			}

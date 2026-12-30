@@ -77,7 +77,7 @@ namespace OpenPmsDental {
 			long priKey=imageSelector.GetSelectedKey();
 			if(nodeType==EnumImageNodeType.Document){
 				long docNum=priKey;
-				Bitmap bitmap=ImageHelper.GetBitmapOfDocumentFromDb(docNum);
+				Bitmap bitmap=ImageHelper.GetBitmapOfDocumentFromDb(docNum,isForScreen:true);
 				pictureBox.Image?.Dispose();
 				pictureBox.Image=bitmap;
 				if(bitmap==null){//its file cannot be shown, or another computer deleted it: then the list no longer has it
@@ -90,7 +90,7 @@ namespace OpenPmsDental {
 			}
 			if(nodeType==EnumImageNodeType.Mount){
 				long mountNum=priKey;
-				Bitmap bitmap=MountHelper.GetBitmapOfMountFromDb(mountNum);
+				Bitmap bitmap=MountHelper.GetBitmapOfMountFromDb(mountNum,null,isForScreen:true);
 				pictureBox.Image?.Dispose();
 				pictureBox.Image=bitmap;
 				if(bitmap==null){

@@ -146,7 +146,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 
 		private static Bitmap? TryGetPicture(long docNum,long patNum) {
 			try {
-				return ImageFiles.GetBitmapOfDocument(docNum,patNum);
+				return ImageFiles.GetBitmapOfDocument(docNum,patNum,isForScreen:true);
 			}
 			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
 				ApiLog.Write("Form import: the scan of an insurance card, document "+docNum+", could not be shown: "+ex.GetType().Name);

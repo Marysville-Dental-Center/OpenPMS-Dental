@@ -15,6 +15,9 @@ using CodeBase;
 namespace OpenPmsDental {
 	public partial class FrmImageDrawEdit:FrmODBase {
 		public ImageDraw ImageDrawCur;
+		///<summary>PII-MASK: of the patient whose picture it is. Null: no digit of a text is shown to a user who may not see everything.</summary>
+		public PictureTextMask TextMask;
+		private bool _isTextMasked;
 		///<summary>It was deleted here, which is an OK too.</summary>
 		public bool IsDeleted;
 		/// <summary>Or, for a mount, the size of the mount.</summary>
@@ -34,8 +37,10 @@ namespace OpenPmsDental {
 
 		private void FrmImageDrawEdit_Load(object sender, EventArgs e){
 			Lang.F(this);
-			textDrawText.Text=ImageDrawCur.GetTextString();
-			textDrawText.ReadOnly=IsFinding();//bugs 82 and 83: the words are the analysis service's, and its findings are never deleted by hand
+			string textShown=ImageDrawCur.IsNew ? ImageDrawCur.GetTextString() : (TextMask??PictureTextMask.ForUser(null)).GetShown(ImageDrawCur);
+			_isTextMasked=textShown!=ImageDrawCur.GetTextString();
+			textDrawText.Text=textShown;
+			textDrawText.ReadOnly=_isTextMasked || IsFinding();//bugs 82 and 83: the words are the analysis service's, and its findings are never deleted by hand
 			butDelete.IsEnabled=!IsFinding();
 			Point pointLoc=new Point();
 			pointLoc.X=ImageDrawCur.GetTextPoint().X;
@@ -141,7 +146,7 @@ namespace OpenPmsDental {
 			System.Drawing.Point point=new System.Drawing.Point();
 			point.X=(int)pointLoc.X;
 			point.Y=(int)pointLoc.Y;
-			ImageDrawCur.SetLocAndText(point,IsFinding() ? ImageDrawCur.GetTextString() : textDrawText.Text);
+			ImageDrawCur.SetLocAndText(point,_isTextMasked || IsFinding() ? ImageDrawCur.GetTextString() : textDrawText.Text);
 			if(!Programs.IsEnabled(ProgramName.Pearl)){
 				ImageDrawCur.FontSize=(float)textFontSize.Value;
 			}

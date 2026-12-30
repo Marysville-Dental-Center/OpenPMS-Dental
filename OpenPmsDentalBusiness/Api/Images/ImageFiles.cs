@@ -251,19 +251,21 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 
 		#region Whole pictures
 		///<summary>ImageHelper.GetBitmapOfDocumentFromDb. Null when it is gone or its file is no picture.</summary>
-		public static Bitmap? GetBitmapOfDocument(long docNum,long patNum,bool isWithDrawings=true) {
+		///<param name="isForScreen">PII-MASK: the texts written onto it without what this user may not see.</param>
+		public static Bitmap? GetBitmapOfDocument(long docNum,long patNum,bool isWithDrawings=true,bool isForScreen=false) {
 			ImageViewData? imageViewData=ImageViewReads.Get(docNum,0,patNum);
-			return imageViewData==null ? null : MakeBitmap(imageViewData,isWithDrawings);
+			return imageViewData==null ? null : MakeBitmap(imageViewData,isWithDrawings,isForScreen);
 		}
 
-		private static Bitmap? MakeBitmap(ImageViewData imageViewData,bool isWithDrawings) {
+		private static Bitmap? MakeBitmap(ImageViewData imageViewData,bool isWithDrawings,bool isForScreen=false) {
 			DbDocument document=imageViewData.Document!;
 			using Bitmap? bitmapShowing=ImageHelper.LoadBitmap(document,"",imageViewData.GetAdjust(document.DocNum)?.ToSettings());
 			if(bitmapShowing==null) {
 				return null;
 			}
 			ImageHelper.ConvertCropIfNeeded(document,bitmapShowing,doSave:false);
-			return ImageHelper.GetBitmapOfDocument(document,bitmapShowing,isWithDrawings ? imageViewData.ListImageDraws.ToList() : new List<OpenPmsDentalBusiness.ImageDraw>());
+			List<OpenPmsDentalBusiness.ImageDraw> listImageDraws=isWithDrawings ? imageViewData.ListImageDraws.ToList() : new List<OpenPmsDentalBusiness.ImageDraw>();
+			return ImageHelper.GetBitmapOfDocument(document,bitmapShowing,isForScreen ? ImageHelper.GetShown(null!,document.PatNum,listImageDraws) : listImageDraws);
 		}
 
 		///<summary>As a sheet prints an image: cropped, turned, with its window and filters; the drawings are on a DICOM image only. Nulls when it is gone or its file is no picture.</summary>
@@ -290,13 +292,14 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		}
 
 		///<summary>MountHelper.GetBitmapOfMountFromDb. Null when it is gone. patient: whose name the mount's texts can have; null: asked for when there is such a text. listDocumentsDicomUnreadable: as there, for a mount that is sent with a claim.</summary>
-		public static Bitmap? GetBitmapOfMount(long mountNum,OpenPmsDentalBusiness.Patient? patient,List<DbDocument>? listDocumentsDicomUnreadable=null) {
+		public static Bitmap? GetBitmapOfMount(long mountNum,OpenPmsDentalBusiness.Patient? patient,List<DbDocument>? listDocumentsDicomUnreadable=null,bool isForScreen=false) {
 			ImageViewData? imageViewData=ImageViewReads.Get(0,mountNum,patient?.PatNum??0);
 			if(imageViewData==null) {
 				return null;
 			}
 			List<DbMountItem> listMountItems=imageViewData.ListMountItems.ToList();
-			patient??=listMountItems.Exists(x => (x.TextShowing??"").Contains('[')) ? Patients.GetPat(imageViewData.Mount!.PatNum) : new OpenPmsDentalBusiness.Patient { PatNum=imageViewData.Mount!.PatNum };
+			OpenPmsDentalBusiness.Patient? patientRead=patient??(listMountItems.Exists(x => (x.TextShowing??"").Contains('[')) ? Patients.GetPat(imageViewData.Mount!.PatNum) : null);
+			patient=patientRead??new OpenPmsDentalBusiness.Patient { PatNum=imageViewData.Mount!.PatNum };
 			List<DbDocument?> listDocuments=imageViewData.GetDocumentsOfItems(listMountItems).ToList();
 			if(listDocumentsDicomUnreadable!=null) {
 				foreach(DbDocument? document in listDocuments) {
@@ -305,7 +308,11 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 					}
 				}
 			}
-			return MountHelper.GetBitmapOfMount(imageViewData.Mount!,patient,listMountItems,listDocuments!,imageViewData.ListImageDraws.ToList(),"",listDocumentsDicomUnreadable!,isCropSaved:false);
+			List<OpenPmsDentalBusiness.ImageDraw> listImageDraws=imageViewData.ListImageDraws.ToList();
+			if(isForScreen) {//PII-MASK
+				(listMountItems,listImageDraws)=MountHelper.GetShown(patientRead!,imageViewData.Mount!.PatNum,listMountItems,listImageDraws);
+			}
+			return MountHelper.GetBitmapOfMount(imageViewData.Mount!,patient,listMountItems,listDocuments!,listImageDraws,"",listDocumentsDicomUnreadable!,isCropSaved:false);
 		}
 		#endregion Whole pictures
 

@@ -74,7 +74,7 @@ namespace CLAIMDCMTests {
 			StringAssert.Contains(source,"*.tiff;*.dcm|","Send File offers .dcm files.");
 			string preview=MethodBody(source,"private void imageSelector_SelectionChangeCommitted(object sender,EventArgs e) {");
 			StringAssert.Contains(preview,"doShowMessage:false");
-			StringAssert.Contains(preview,"MountHelper.GetBitmapOfMountFromDb(mountNum,new List<Document>())");
+			StringAssert.Contains(preview,"MountHelper.GetBitmapOfMountFromDb(mountNum,new List<Document>(),isForScreen:true)");
 		}
 
 		[TestMethod]
@@ -109,7 +109,7 @@ namespace CLAIMDCMTests {
 			//M16 integration follow-up: the mount render for a claim converts a pre-21.4 crop of a DICOM item on its in-memory copy only, so
 			//attaching a mount never writes to the DICOM document's row (the claim path's rule, ClaimAttachDicom).
 			string source=TestSupport.ReadSource("OpenPmsDentalBusiness","Imaging","MountHelper.cs").Replace("\r\n","\n");
-			string mountFromDb=MethodBody(source,"public static Bitmap GetBitmapOfMountFromDb(long mountNum,List<Document> listDocumentsDicomUnreadable){");
+			string mountFromDb=MethodBody(source,"public static Bitmap GetBitmapOfMountFromDb(long mountNum,List<Document> listDocumentsDicomUnreadable,bool isForScreen=false){");
 			StringAssert.Contains(mountFromDb,"return GetBitmapOfMount(mount,patient,listMountItems,listDocuments,listImageDraws,patFolder,listDocumentsDicomUnreadable,isCropSaved:true);");
 			string mount=MethodBody(source,"internal static Bitmap GetBitmapOfMount(Mount mount,Patient patient,List<MountItem> listMountItems,List<Document> listDocuments,List<ImageDraw> listImageDraws,string patFolder,");
 			int idxDicom=mount.IndexOf("ClaimAttachDicom.IsDicomFileName(listDocuments[i].FileName)",StringComparison.Ordinal);

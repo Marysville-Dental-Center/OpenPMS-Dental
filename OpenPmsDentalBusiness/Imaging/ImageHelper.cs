@@ -442,6 +442,11 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
+		///<summary>PII-MASK: the texts written onto an image as this user may see them, in copies. patient null: read when a text needs one.</summary>
+		public static List<ImageDraw> GetShown(Patient patient,long patNum,List<ImageDraw> listImageDraws){
+			return PictureTextMask.ReadForUser(patient,patNum,listImageDraws.Where(x => x.DrawType==ImageDrawType.Text).Select(x => x.GetTextString())).GetShown(listImageDraws);
+		}
+
 		///<summary>Applies cropping, flip, and rotation to the bitmap and returns the resulting bitmap.</summary>
 		public static Bitmap GetBitmapOfDocument(Document document,Bitmap bitmapShowing,List<ImageDraw> listImageDraws){
 			Bitmap bitmap;
@@ -460,9 +465,10 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Applies cropping, flip, and rotation to the bitmap and returns the resulting bitmap.</summary>
-		public static Bitmap GetBitmapOfDocumentFromDb(long docNum){
+		///<param name="isForScreen">PII-MASK: the texts written onto it without what this user may not see.</param>
+		public static Bitmap GetBitmapOfDocumentFromDb(long docNum,bool isForScreen=false){
 			if(Api.ImagesArea.ImageFiles.IsOn) {//READS-IMAGES: the image, its file and its drawings through the OpenPMS API
-				return docNum<=0 ? null : Api.ImagesArea.ImageFiles.GetBitmapOfDocument(docNum,0);
+				return docNum<=0 ? null : Api.ImagesArea.ImageFiles.GetBitmapOfDocument(docNum,0,isForScreen:isForScreen);
 			}
 			Document document=Documents.GetByNum(docNum);
 			if(document.DocNum==0) {
@@ -471,6 +477,9 @@ namespace OpenPmsDentalBusiness {
 			Patient patient=Patients.GetPat(document.PatNum);
 			string patFolder=ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath());
 			List<ImageDraw> listImageDraws=ImageDraws.RefreshForDoc(document.DocNum);
+			if(isForScreen) {
+				listImageDraws=GetShown(patient,document.PatNum,listImageDraws);
+			}
 			Bitmap bitmapShowing=LoadBitmap(document,patFolder);
 			if(bitmapShowing is null){
 				return null;

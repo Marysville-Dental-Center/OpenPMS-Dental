@@ -21,6 +21,9 @@ namespace OpenPmsDental {
 		public bool IsMountGone;
 		///<summary>In layout mode, the delete button is available.</summary>
 		public bool IsLayout=false;
+		///<summary>PII-MASK: of the patient whose picture it is. Null: no digit of a text is shown to a user who may not see everything.</summary>
+		public PictureTextMask TextMask;
+		private bool _isTextMasked;
 
 		public FrmMountItemEdit() {
 			InitializeComponent();
@@ -41,7 +44,13 @@ namespace OpenPmsDental {
 			textHeight.Text=MountItemCur.Height.ToString();
 			textRotate.Value=MountItemCur.RotateOnAcquire;
 			textToothNumbers.Text=Tooth.DisplayRange(MountItemCur.ToothNumbers);
-			textTextShowing.Text=MountItemCur.TextShowing;
+			string textShown=(TextMask??PictureTextMask.ForUser(null)).GetShown(MountItemCur.TextShowing);
+			_isTextMasked=textShown!=(MountItemCur.TextShowing??"");
+			textTextShowing.Text=textShown;
+			if(_isTextMasked){
+				textTextShowing.ReadOnly=true;
+				butAddField.IsEnabled=false;
+			}
 			textFontSize.Value=MountItemCur.FontSize;
 		}
 
@@ -105,7 +114,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please enter a font size.");
 				return;
 			}
-			if(textTextShowing.Text!=MountItemCur.TextShowing && Patients.GetHiddenFieldNamed(textTextShowing.Text)!="") {//one that stands there already does not keep anybody from the rest
+			if(!_isTextMasked && textTextShowing.Text!=MountItemCur.TextShowing && Patients.GetHiddenFieldNamed(textTextShowing.Text)!="") {//one that stands there already does not keep anybody from the rest
 				MessageBox.Show(Patients.GetHiddenFieldProblem(textTextShowing.Text));
 				return;
 			}
@@ -122,7 +131,9 @@ namespace OpenPmsDental {
 			MountItemCur.Width=PIn.Int(textWidth.Text);
 			MountItemCur.Height=PIn.Int(textHeight.Text);
 			MountItemCur.RotateOnAcquire=textRotate.Value;
-			MountItemCur.TextShowing=textTextShowing.Text;
+			if(!_isTextMasked){//a mask is never saved
+				MountItemCur.TextShowing=textTextShowing.Text;
+			}
 			MountItemCur.FontSize=(float)textFontSize.Value;
 			if(MountItemCur.IsNew){
 				MountItems.Insert(MountItemCur);

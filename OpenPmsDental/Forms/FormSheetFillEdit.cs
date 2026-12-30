@@ -2016,11 +2016,11 @@ namespace OpenPmsDental {
 			using IDisposable patImages=SheetPictures.UsePatImages(SheetCur);//READS-FORMS
 			if(sheetField.FieldValue.StartsWith("MountNum:")){
 				long mountNum=PIn.Long(sheetField.FieldValue.Substring(9));
-				sheetField.BitmapLoaded=MountHelper.GetBitmapOfMountFromDb(mountNum);
+				sheetField.BitmapLoaded=MountHelper.GetBitmapOfMountFromDb(mountNum,null,isForScreen:true);//paper reads it itself (SheetDrawingJob)
 				return;
 			}
 			long docNum=PIn.Long(sheetField.FieldValue);
-			sheetField.BitmapLoaded=ImageHelper.GetBitmapOfDocumentFromDb(docNum);
+			sheetField.BitmapLoaded=ImageHelper.GetBitmapOfDocumentFromDb(docNum,isForScreen:true);
 		}
 		
 		///<summary>Just during load.</summary>

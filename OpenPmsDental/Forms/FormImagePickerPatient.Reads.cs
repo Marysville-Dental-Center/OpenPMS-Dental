@@ -29,7 +29,7 @@ namespace OpenPmsDental {
 
 		///<summary>On a background thread.</summary>
 		private Bitmap? ReadBitmap(EnumImageNodeType nodeType,long key) {
-			return nodeType==EnumImageNodeType.Mount ? ImageFiles.GetBitmapOfMount(key,PatientCur) : ImageFiles.GetBitmapOfDocument(key,PatientCur.PatNum);
+			return nodeType==EnumImageNodeType.Mount ? ImageFiles.GetBitmapOfMount(key,PatientCur,isForScreen:true) : ImageFiles.GetBitmapOfDocument(key,PatientCur.PatNum,isForScreen:true);
 		}
 	}
 }

@@ -4086,3 +4086,8 @@ Asked whether staff should still be able to read the old wiki pages, without cha
 - **What it stored stays** in the database and the image folder as it is. A practice that still needs a page copies it before the update.
 - **Its code is deleted after that release,** as a piece of its own ([wiki-removal.md](../specs/wiki-removal.md)).
 - The internal site is built beside the OpenPMS API, as decided before.
+
+## Clinical documents and the texts on X-ray mounts (2026-12-30)
+
+- **The window of a clinical document** (CCD, summary of care) **and the texts written onto X-ray mounts** hide birth dates and Social Security numbers from a user without the permission to see them, as every other screen does: "Yes, hide them".
+  What is printed, exported or sent stays complete ([where](../specs/private-fields-on-screens.md#2b-a-clinical-document)). They were among the places that stayed as they were on 2026-12-27.

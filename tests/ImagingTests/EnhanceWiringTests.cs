@@ -141,7 +141,7 @@ namespace ImagingTests {
 		[TestMethod]
 		public void ClaimDicomRenders_GetTheFilters() {
 			string logic=Read("OpenPmsDental","Logic","ClaimAttachDicomL.cs");
-			StringAssert.Contains(logic,"ClaimAttachDicom.Render(document,bitmapDicom,ImageDraws.RefreshForDoc(document.DocNum),imageAdjustSettings);");
+			StringAssert.Contains(logic,"ClaimAttachDicom.Render(document,bitmapDicom,listImageDraws,imageAdjustSettings);");
 			StringAssert.Contains(logic,"ClaimAttachDicom.Render(document,bitmapDicom,imageAdjustSettings);");
 			StringAssert.Contains(logic,"ClaimAttachDicom.Render(document,bitmapDicom,imageAdjustSettings);");
 			StringAssert.Contains(logic,"imageAdjustSettings=documentOfFile==null ? null : DocumentAdjusts.GetSettings(documentOfFile);");
