@@ -30,7 +30,9 @@ namespace ApiTrialTests.Reads {
 				Cases=x => GetPatNums(x).Select(y => new ReadCase("PatNum "+y,() => ShowOtherDirect(y),() => ShowOtherRouted(y)) { Rules=new ReadRules {
 					Keys={ [TABLE+"Family"]="PatNum",[TABLE+"Appointments"]="AptNum",[TABLE+"Unscheduled"]="AptNum" },OrderColumns={ [TABLE+"Appointments"]="AptDateTime" },TablesWithoutOrder=new[] { TABLE+"Unscheduled" } } }) };
 			yield return new ReadTrial(LAB_CASE) { Operations=new[] { ApiOperations.GetLabCaseEdit },Rights=new[] { EnumPermType.AppointmentsModule,EnumPermType.ChartModule,EnumPermType.TPModule },
-				Cases=x => x.GetNums("SELECT LabCaseNum FROM labcase ORDER BY AptNum>0 DESC,PlannedAptNum>0 DESC,LabCaseNum DESC LIMIT 15").Select(y => new ReadCase("LabCaseNum "+y,() => ShowLabCaseDirect(y),() => ShowLabCaseRouted(y))) };
+				Cases=x => x.GetNums("SELECT LabCaseNum FROM labcase ORDER BY AptNum>0 DESC,PlannedAptNum>0 DESC,LabCaseNum DESC LIMIT 15")
+					.Concat(x.GetNums("SELECT DISTINCT labcase.LabCaseNum FROM labcase INNER JOIN sheetfield ON sheetfield.FieldName='LabCaseNum' AND sheetfield.FieldValue=labcase.LabCaseNum ORDER BY labcase.LabCaseNum DESC LIMIT 5"))
+					.Distinct().Select(y => new ReadCase("LabCaseNum "+y,() => ShowLabCaseDirect(y),() => ShowLabCaseRouted(y))) };
 		}
 
 		private static DataTable Add(DataSet dataSet,string name,params string[] arrayColumns) {

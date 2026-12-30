@@ -156,6 +156,28 @@ namespace ApiTrialTests.Actions {
 				DataCore.NonQ("UPDATE appointment SET AptStatus=6 WHERE AptNum="+POut.Long(x.Keys["appointment"]));
 			},x => LabCases.AttachToPlannedAppt(new List<long> { x.Keys["labcase"] },x.Keys["appointment"])) { Permission=EnumPermType.AppointmentsModule },
 			new TrialAction("A lab case is deleted",ArrangeLabCase,x => EditLabCase(x,"butDelete_Click")) { Permission=EnumPermType.AppointmentsModule },
+			new TrialAction("A lab case with a slip is not deleted",x => {
+				ArrangeLabCase(x);
+				Sheet sheet=SheetUtil.CreateSheet(SheetsInternal.GetSheetDef(SheetInternalType.LabSlip),x.Keys["patient"]);
+				SheetParameter.SetParameter(sheet,"LabCaseNum",x.Keys["labcase"]);
+				Sheets.Insert(sheet);
+				Sheets.SaveParameters(sheet);
+			},x => EditLabCase(x,"butDelete_Click",isClosedAfter:true)) { Permission=EnumPermType.AppointmentsModule },
+			//The second click opens the slip of the first one: a new one would be a row more
+			new TrialAction("The slip of a lab case is made and opened again",ArrangeLabCase,x => {
+				x.Windows[nameof(FormSheetFillEdit)]=form => {
+					x.Say("The note",Get<System.Windows.Forms.TextBox>(form,"textNote").Text);
+					Type(form,"textNote","Sample note");
+					Press(form,"butOK_Click");
+				};
+				x.Windows[nameof(FormLabCaseEdit)]=form => {
+					Press(form,"butSlip_Click");
+					Press(form,"butSlip_Click");
+					form.DialogResult=DialogResult.Cancel;
+				};
+				using FormLabCaseEdit formLabCaseEdit=new FormLabCaseEdit { LabCaseCur=LabCases.GetOne(x.Keys["labcase"]) };
+				x.Say("Closed with",formLabCaseEdit.ShowDialog());
+			}) { Permission=EnumPermType.AppointmentsModule },
 			new TrialAction("A double booking rule is added",x => { },x => {
 				x.SayKey("The rule","appointmentrule",AppointmentRules.Insert(MakeRule()));
 				AppointmentL.SetInvalid(InvalidType.Views);//as the list of rules when it is closed
@@ -310,13 +332,17 @@ namespace ApiTrialTests.Actions {
 			trialContext.Say("Closed with",formLaboratoryEdit.ShowDialog());
 		}
 
-		private static void EditLabCase(TrialContext trialContext,string handler) {
+		///<summary>isClosedAfter: the handler leaves the window open.</summary>
+		private static void EditLabCase(TrialContext trialContext,string handler,bool isClosedAfter=false) {
 			trialContext.Windows[nameof(FormLabCaseEdit)]=form => {
 				if(handler=="butSave_Click") {
 					Type(form,"textInstructions","Shade A2.");
 					Type(form,"textLabFee","145.50");
 				}
 				Press(form,handler);
+				if(isClosedAfter) {
+					form.DialogResult=DialogResult.Cancel;
+				}
 			};
 			using FormLabCaseEdit formLabCaseEdit=new FormLabCaseEdit { LabCaseCur=LabCases.GetOne(trialContext.Keys["labcase"]) };
 			trialContext.Say("Closed with",formLabCaseEdit.ShowDialog());

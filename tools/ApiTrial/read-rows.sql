@@ -244,3 +244,15 @@ INSERT INTO claimproc (ClaimProcNum,ProcNum,ClaimNum,PatNum,ProvNum,FeeBilled,In
 /* Substitution codes of the newest plans: always, for molars, and never. */
 INSERT INTO substitutionlink (SubstitutionLinkNum,PlanNum,CodeNum,SubstitutionCode,SubstOnlyIf) VALUES (8000921,8000901,(SELECT MIN(CodeNum) FROM procedurecode WHERE ProcCode='D2740'),'D2750',0),
   (8000922,8000901,(SELECT MIN(CodeNum) FROM procedurecode WHERE ProcCode='D2392'),'D2150',1),(8000923,8000401,(SELECT MIN(CodeNum) FROM procedurecode WHERE ProcCode='D2740'),'',3);
+/* Sheets that are found by what they were made from (sheetfield.FieldType 3, a parameter): a lab case's slip, behind one that was deleted; the paper of a prescription; two slips of one referral source. */
+INSERT INTO laboratory (LaboratoryNum,Description,Phone,Notes) VALUES (8001001,'Sample laboratory','(206)555-0101','');
+INSERT INTO labcase (LabCaseNum,PatNum,LaboratoryNum,DateTimeCreated,ProvNum,Instructions) VALUES (8001001,8000012,8001001,@readday-INTERVAL 9 DAY,1,'Sample instructions'),
+  (8001002,8000012,8001001,@readday-INTERVAL 8 DAY,1,'Without a slip');
+INSERT INTO rxpat (RxNum,PatNum,RxDate,Drug,Sig,Disp,Refills,ProvNum) VALUES (8001001,8000012,@readday-INTERVAL 9 DAY,'Synthetic tablet','1 a day','10','0',1);
+INSERT INTO sheet (SheetNum,SheetType,PatNum,DateTimeSheet,FontSize,FontName,Width,Height,InternalNote,Description,IsDeleted) VALUES
+  (8001001,12,8000012,@readday-INTERVAL 9 DAY+INTERVAL 600 MINUTE,9,'Arial',850,1100,'','Lab Slip',1),(8001002,12,8000012,@readday-INTERVAL 8 DAY+INTERVAL 600 MINUTE,9,'Arial',850,1100,'Sample note','Lab Slip',0),
+  (8001003,5,8000012,@readday-INTERVAL 9 DAY+INTERVAL 610 MINUTE,9,'Arial',425,550,'','Rx',0),(8001004,3,8000012,@readday-INTERVAL 9 DAY+INTERVAL 620 MINUTE,9,'Arial',550,850,'','Referral Slip',0),
+  (8001005,3,8000012,@readday-INTERVAL 8 DAY+INTERVAL 620 MINUTE,9,'Arial',550,850,'','Referral Slip',0);
+INSERT INTO sheetfield (SheetFieldNum,SheetNum,FieldType,FieldName,FieldValue,FontSize,FontName,XPos,YPos,Width,Height,ReportableName) VALUES (8001001,8001001,3,'LabCaseNum','8001001',0,'',0,0,0,0,''),
+  (8001002,8001002,3,'LabCaseNum','8001001',0,'',0,0,0,0,''),(8001003,8001003,3,'RxNum','8001001',0,'',0,0,0,0,''),(8001004,8001004,3,'ReferralNum','8000011',0,'',0,0,0,0,''),
+  (8001005,8001005,3,'ReferralNum','8000011',0,'',0,0,0,0,'');

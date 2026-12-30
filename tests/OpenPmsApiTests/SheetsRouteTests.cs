@@ -13,7 +13,11 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
+using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDentalBusiness.Api.ImagesArea;
+using OpenPmsDentalBusiness.Api.PatientsArea;
+using OpenPmsDentalBusiness.Api.Rows;
 using B=OpenPmsDentalBusiness;
 
 namespace OpenPmsApi.Tests {
@@ -32,6 +36,78 @@ namespace OpenPmsApi.Tests {
 		public void TestCleanup() {
 			_kit.Dispose();
 		}
+
+		#region Found again by what it was made from
+		///<summary>Saved new, then changed as its window does when it is opened again.</summary>
+		private B.Sheet SaveMadeFrom(B.SheetTypeEnum sheetType,params B.SheetParameter[] arrayParameters) {
+			B.Sheet sheet=NewSheet(sheetType);
+			sheet.Parameters=arrayParameters.Prepend(new B.SheetParameter(true,"PatNum") { ParamValue=11L }).ToList();
+			Save(new SheetWindowSave(sheet),sheet,new SheetSaveOptions { IsUnlocked=true });
+			sheet=_kit.StoredSheet(sheet.SheetNum);
+			sheet.InternalNote="Sample note";
+			Save(new SheetWindowSave(sheet),sheet,new SheetSaveOptions { IsUnlocked=true });
+			Assert.AreEqual("Sample note",_kit.StoredSheet(sheet.SheetNum).InternalNote);
+			return sheet;
+		}
+
+		private static B.SheetParameter MadeFrom(string name,object value) {
+			return new B.SheetParameter(true,name) { ParamValue=value };
+		}
+
+		private long? Find(B.SheetTypeEnum sheetType,string parameter,long value) {
+			List<long> listSheetNums=_kit.FindSheets(sheetType,11,parameter,value);
+			return listSheetNums.Count==0 ? (long?)null : listSheetNums[0];
+		}
+
+		///<summary>Edit Lab Case, Slip a second time: the slip that is there, with its note, not another new one.</summary>
+		[TestMethod]
+		public void ALabSlip_IsFoundByItsLabCase() {
+			B.Sheet sheet=SaveMadeFrom(B.SheetTypeEnum.LabSlip,MadeFrom("LabCaseNum",44L));
+			JsonObject jsonObjectCase=ApiRowValues.ToJson(ApiRowTables.Get<B.LabCase>(),new B.LabCase { LabCaseNum=44,PatNum=11,LaboratoryNum=2,Instructions="",InvoiceNum="" });
+			jsonObjectCase["Products"]=new JsonArray();
+			jsonObjectCase["ETag"]="\"1\"";
+			LabCaseWindow GetWindow() {
+				_kit.Api.Documents["/labcases/44/Edit"]=new JsonObject { ["LabCase"]=jsonObjectCase.DeepClone(),["LabSlipSheetNum"]=Find(B.SheetTypeEnum.LabSlip,"LabCaseNum",44) };
+				return LabCaseReads.GetWindow(44)!;
+			}
+			Assert.AreEqual(sheet.SheetNum,GetWindow().LabSlipSheetNum);
+			Assert.IsNull(Find(B.SheetTypeEnum.LabSlip,"LabCaseNum",45),"Another lab case has none.");
+			_kit.Api.Documents[FormsKit.PathSheet(sheet.SheetNum)]["Sheet"]!["IsDeleted"]=true;
+			Assert.AreEqual(0,GetWindow().LabSlipSheetNum);
+		}
+
+		[TestMethod]
+		public void ThePaperOfAPrescription_IsFoundByIt() {
+			B.Sheet sheet=SaveMadeFrom(B.SheetTypeEnum.Rx,MadeFrom("RxNum",901L));
+			JsonObject jsonObject=new JsonObject { ["PatNum"]=11,["RxPat"]=ApiRowValues.ToJson(ApiRowTables.Get<B.RxPat>(),new B.RxPat { RxNum=901,PatNum=11 }),["RowETag"]="\"r\"",
+				["SheetNum"]=Find(B.SheetTypeEnum.Rx,"RxNum",901),["PatientClinicNum"]=null,["PriProv"]=1,["Procedures"]=new JsonArray(),["Covers"]=new JsonObject { ["PatNums"]=new JsonArray(11) } };
+			Assert.AreEqual(sheet.SheetNum,new RxPatEditData(new RxPatEditQuestion(901,11),jsonObject).SheetNum);
+		}
+
+		[TestMethod]
+		public void AReferralSlip_IsFoundByItsSource() {
+			B.Sheet sheet=SaveMadeFrom(B.SheetTypeEnum.ReferralSlip,MadeFrom("ReferralNum",7L));
+			SaveMadeFrom(B.SheetTypeEnum.ReferralSlip,MadeFrom("ReferralNum",8L));
+			JsonObject jsonObject=new JsonObject { ["RefAttaches"]=new JsonArray(),["Procedures"]=new JsonArray(),["PriProv"]=1,["LastVisitProvNum"]=null,
+				["Slips"]=new JsonArray(new[] { 7L,8L }.SelectMany(x => _kit.FindSheets(B.SheetTypeEnum.ReferralSlip,11,"ReferralNum",x).Select(y => (JsonNode?)new JsonObject { ["SheetNum"]=y,["ReferralNum"]=x,
+					["DateTimeSheet"]=_kit.Api.Documents[FormsKit.PathSheet(y)]["Sheet"]!["DateTimeSheet"]!.DeepClone() })).ToArray()) };
+			B.Sheet sheetSlip=PatientReferralsParts.FromAnswer(11,jsonObject).GetSlips(7).Single();
+			Assert.AreEqual((sheet.SheetNum,sheet.DateTimeSheet),(sheetSlip.SheetNum,sheetSlip.DateTimeSheet));
+		}
+
+		///<summary>Consents and letters are opened from the lists by their own number. What they were made from is still theirs then: the procedures and the source.</summary>
+		[TestMethod]
+		public void AConsentAndALetter_StillHaveWhatTheyWereMadeFrom() {
+			foreach(B.SheetTypeEnum sheetType in new[] { B.SheetTypeEnum.Consent,B.SheetTypeEnum.ReferralLetter,B.SheetTypeEnum.PatientLetter }) {
+				B.Sheet sheet=_kit.StoredSheet(SaveMadeFrom(sheetType,MadeFrom("ListProcNums",new List<long> { 3,4 }),MadeFrom("ReferralNum",7L)).SheetNum);
+				sheet.SheetDefNum=5;
+				SheetFill sheetFill=FormFills.MakeQuestion(sheet);
+				CollectionAssert.AreEqual(new List<long> { 3,4 },sheetFill.ProcNums,sheetType.ToString());
+				Assert.AreEqual(7L,sheetFill.ReferralNum);
+				Assert.AreEqual(1,sheet.SheetFields.Count(x => x.FieldName=="ListProcNums"));
+			}
+		}
+		#endregion Found again by what it was made from
 
 		#region A sheet
 		private static B.SheetField Field(B.SheetFieldType sheetFieldType,string name,string value,int y,int tabOrder=0) {

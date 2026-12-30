@@ -205,6 +205,17 @@ namespace OpenPmsApi.Tests {
 			return string.Concat(enumerableFields.Where(x => !IsBox(x)).OrderBy(x => (long)x["SheetFieldNum"]!).Select(x => (string)x["FieldValue"]!));
 		}
 
+		///<summary>The sheets that are found by what they were made from, the oldest first, as Sheets.GetLabSlip, GetRx and GetReferralSlips find them in the database: by the numbers that are stored there, a
+		///parameter's FieldType 3 among them.</summary>
+		public List<long> FindSheets(B.SheetTypeEnum sheetType,long patNum,string parameter,long value) {
+			const int FIELD_TYPE_PARAMETER=3;
+			return Api.Documents.Where(x => x.Key.StartsWith("/sheets/",StringComparison.Ordinal)).Select(x => x.Value).Where(x => (string)x["Sheet"]!["SheetType"]! ==sheetType.ToString()
+				&& (long)x["Sheet"]!["PatNum"]! ==patNum && !(bool)x["Sheet"]!["IsDeleted"]!
+				&& x["Fields"]!.AsArray().Any(y => (int)Enum.Parse<B.SheetFieldType>((string)y!["FieldType"]!) ==FIELD_TYPE_PARAMETER && (string)y["FieldName"]! ==parameter
+					&& (string)y["FieldValue"]! ==value.ToString(System.Globalization.CultureInfo.InvariantCulture)))
+				.Select(x => (long)x["Sheet"]!["SheetNum"]!).OrderBy(x => x).ToList();
+		}
+
 		///<summary>Serves the operations on sheets by the rules of the specification that a client must keep.</summary>
 		public void ServeSheets() {
 			Api.Serve(ApiOperations.SaveSheet,call => SaveSheet(call.Body),call => call.Body["SheetNum"]==null ? "" : PathSheet((long)call.Body["SheetNum"]!));
