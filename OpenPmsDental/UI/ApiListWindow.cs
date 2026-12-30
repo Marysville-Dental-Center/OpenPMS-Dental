@@ -47,6 +47,16 @@ namespace OpenPmsDental.UI {
 			}
 			return error==null && !progressWin.IsCancelled;
 		}
+
+		///<summary>READS-SETUP: for whole rows of what is a list in memory (Providers.GetWhole). Only while those lists come from the API there is something to wait for; else action runs at once, and no progress
+		///window flashes. As after a cancelled TryRead action may still be at work, it leaves what the window shows alone: the caller takes the result when this is true.</summary>
+		public static bool TryReadWhole(Form? owner,Action action) {
+			if(ApiLists.IsOn()) {
+				return TryRead(owner,action);
+			}
+			action();
+			return true;
+		}
 	}
 
 	///<summary>For one grid. All methods are called on the window's thread. It ends with the grid.</summary>

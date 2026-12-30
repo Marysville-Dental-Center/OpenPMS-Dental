@@ -25,18 +25,23 @@ namespace OpenPmsDental.User_Controls.SetupWizard {
 		}
 
 		private void UserControlSetupWizEmployee_Load(object sender,EventArgs e) {
-			FillGrid();
+			if(!FillGrid()) {
+				return;//why there are none was shown
+			}
 			if(_listEmployees.Where(x => x.FName.ToLower() != "default").ToList().Count==0) {
 				MsgBox.Show(this,"You have no valid employees. Please click the 'Add' button to add an employee.");
 				timerBlink.Start();
 			}
 		}
 
-		private void FillGrid() {
-			if(!SetupListsL.TrySave(() => _listEmployees=Employees.GetWhole(true))) {//READS-SETUP: with their payroll numbers. Refused, it was shown, and what is shown stays.
+		///<summary>READS-SETUP: with their payroll numbers. False: they could not be read; the reason was shown, and what is shown stays.</summary>
+		private bool FillGrid() {
+			List<Employee> listEmployees=null;
+			if(!ApiListWindow.TryReadWhole(FindForm(),() => listEmployees=Employees.GetWhole(true))) {
 				_listEmployees=_listEmployees??new List<Employee>();
-				return;
+				return false;
 			}
+			_listEmployees=listEmployees;
 			Color colorNeedsAttn = OpenPmsDental.SetupWizard.GetColor(ODSetupStatus.NeedsAttention);
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
@@ -80,6 +85,7 @@ namespace OpenPmsDental.User_Controls.SetupWizard {
 			else {
 				IsDone=false;
 			}
+			return true;
 		}
 
 		private void timerBlink_Tick(object sender,EventArgs e) {

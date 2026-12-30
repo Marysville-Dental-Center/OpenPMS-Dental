@@ -56,8 +56,17 @@ namespace OpenPmsDental {
 			//Add more here.
 		}
 
+		///<summary>READS-SETUP: once for all that the grid shows of them. Without an answer, which was said, their status is worked out from the list in memory.</summary>
+		private void ReadProviders() {
+			List<Provider> listProviders=null;
+			if(ApiListWindow.TryReadWhole(this,() => listProviders=Providers.GetWhole(true))) {
+				_listSetupWizClassesItems.OfType<SetupWizard.ProvSetup>().First().ListProviders=listProviders;
+			}
+		}
+
 		private void FillGrid() {
 			FillListSetupItems();
+			ReadProviders();
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			//ODGridColumn col = new ODGridColumn("Setup Item",250);
@@ -83,10 +92,12 @@ namespace OpenPmsDental {
 			List<GridRow> listRowsCategory = new List<GridRow>();
 			List<GridRow> listRowsAll = new List<GridRow>();
 			int statusCellNum = 0;
+			Dictionary<SetupWizard.SetupWizClass,ODSetupStatus> dictStatuses=new Dictionary<SetupWizard.SetupWizClass,ODSetupStatus>();//each is worked out anew whenever it is asked for
 			for(int i=0;i<_listSetupWizClassesItems.Count;i++) {
 				GridRow row = new GridRow();
 				row.Cells.Add("     "+_listSetupWizClassesItems[i].Name);
-				ODSetupStatus odSetupStatus=_listSetupWizClassesItems[i].GetStatus;//it is worked out anew each time it is asked for
+				ODSetupStatus odSetupStatus=_listSetupWizClassesItems[i].GetStatus;
+				dictStatuses.Add(_listSetupWizClassesItems[i],odSetupStatus);
 				row.Cells.Add(odSetupStatus.GetDescription());
 				statusCellNum=row.Cells.Count-1;
 				row.Cells[statusCellNum].ColorBackG = SetupWizard.GetColor(odSetupStatus);
@@ -132,7 +143,7 @@ namespace OpenPmsDental {
 			//Assign colors to parent rows.
 			for (int i=0;i<listRowsCategory.Count();i++) {
 				if(listRowsSetup.FindAll(x => ((SetupWizard.SetupWizClass)x.Tag).GetCategory == ((ODSetupCategory)listRowsCategory[i].Tag))
-					.All(x => ((SetupWizard.SetupWizClass)x.Tag).GetStatus == ODSetupStatus.Complete || ((SetupWizard.SetupWizClass)x.Tag).GetStatus == ODSetupStatus.Optional))
+					.All(x => dictStatuses[(SetupWizard.SetupWizClass)x.Tag].In(ODSetupStatus.Complete,ODSetupStatus.Optional)))
 				{
 					listRowsCategory[i].Cells[statusCellNum].Text="\r\n"+ODSetupStatus.Complete.GetDescription();
 					listRowsCategory[i].Cells[statusCellNum].ColorBackG=SetupWizard.GetColor(ODSetupStatus.Complete);

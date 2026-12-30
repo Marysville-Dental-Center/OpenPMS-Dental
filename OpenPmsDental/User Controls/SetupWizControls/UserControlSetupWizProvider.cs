@@ -30,7 +30,7 @@ namespace OpenPmsDental.User_Controls.SetupWizard {
 
 		private void FillGrid() {
 			List<Provider> listProvs=null;
-			if(!SetupListsL.TrySave(() => listProvs=Providers.GetWhole(true))) {//READS-SETUP: with their tax numbers. Refused, it was shown, and what is shown stays.
+			if(!ApiListWindow.TryReadWhole(FindForm(),() => listProvs=Providers.GetWhole(true))) {//READS-SETUP: with their tax numbers. Else the reason was shown, and what is shown stays.
 				return;
 			}
 			Color needsAttnCol = OpenPmsDental.SetupWizard.GetColor(ODSetupStatus.NeedsAttention);

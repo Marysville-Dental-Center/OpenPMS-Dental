@@ -246,6 +246,8 @@ namespace OpenPmsDental {
 
 		public class ProvSetup:SetupWizClass {
 			private SetupWizControl _ctrl= new UserControlSetupWizProvider();
+			///<summary>READS-SETUP: those that are not hidden, with their tax numbers, read once by the window. Null: the list in memory, which may come without the tax numbers; that is no missing one.</summary>
+			public List<Provider> ListProviders { get; set; }
 			public override string Name {
 				get {
 					return "Providers";
@@ -273,13 +275,7 @@ namespace OpenPmsDental {
 
 			public ODSetupStatus GetSetupStatus(List<Provider> listProviders=null) {
 				if(listProviders==null) {
-					try {
-						listProviders=Providers.GetWhole(true);//READS-SETUP: with their tax numbers
-					}
-					catch(OpenPmsDentalBusiness.Api.ApiException ex) {//the page itself says so when it is opened
-						OpenPmsDentalBusiness.Api.ApiLog.Write("Setup Wizard: the providers were not read whole: "+ex.ToLogLine());
-						listProviders=Providers.GetDeepCopy(true);
-					}
+					listProviders=ListProviders??Providers.GetDeepCopy(true);
 				}
 				if(listProviders.Count == 0) {
 					return ODSetupStatus.NotStarted;

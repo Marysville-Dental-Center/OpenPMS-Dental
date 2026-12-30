@@ -39,7 +39,10 @@ namespace OpenPmsDental{
 				return;
 			}
 			_listEmployeesFull=_listEmployeesFull??new List<Employee>();
-			SetupListsL.TrySave(() => _listEmployeesFull=Employees.GetWhole());//refused, it was shown, and what is shown stays
+			List<Employee> listEmployees=null;
+			if(ApiListWindow.TryReadWhole(this,() => listEmployees=Employees.GetWhole())) {//else the reason was shown, and what is shown stays
+				_listEmployeesFull=listEmployees;
+			}
 		}
 
 		private void FillGrid(){
