@@ -21,7 +21,7 @@ namespace ApiTrialTests.Reads {
 
 		public static IEnumerable<ReadTrial> Get() {
 			yield return new ReadTrial(LIST) { Operations=new[] { ApiOperations.GetEraList },Rights=new[] { EnumPermType.InsPayCreate },Cases=GetLists };
-			yield return new ReadTrial(TRANSACTION) { Operations=new[] { ApiOperations.GetEtransEdit },Rights=new[] { EnumPermType.ClaimView },Cases=GetTransactions };
+			yield return new ReadTrial(TRANSACTION) { Operations=new[] { ApiOperations.GetEtransEdit },Rights=new[] { EnumPermType.ClaimView,EnumPermType.ClaimSend },Cases=GetTransactions };
 		}
 
 		///<summary>The newest of each kind that Insurance Claims' history opens: what Edit Transaction shows of it, the messages by their length and hash.</summary>

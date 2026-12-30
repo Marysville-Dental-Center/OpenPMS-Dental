@@ -40,7 +40,7 @@ namespace ApiTrialTests.Reads {
 					+(int)EtransType.BenefitInquiry270+" AND AckEtransNum=0 ORDER BY EtransNum DESC LIMIT 1)").Select(y => new ReadCase("EtransNum "+y,() => ToText(BenefitRequestData.Read(Etranss.GetEtrans(y),
 						Etranss.GetEtrans(y).PlanNum,x.GetNums("SELECT Subscriber FROM inssub WHERE InsSubNum="+Etranss.GetEtrans(y).InsSubNum).FirstOrDefault())))) };
 			yield return new ReadTrial("The history of requests for benefits") { Covers=new[] { "BenefitRequestShown.Read" },Operations=new[] { ApiOperations.ListInsPlanBenefitRequests },
-				Rights=new[] { EnumPermType.FamilyModule,EnumPermType.InsuranceVerification },
+				Rights=new[] { EnumPermType.FamilyModule,EnumPermType.ClaimView,EnumPermType.TPModule,EnumPermType.InsuranceVerification },
 				Cases=x => x.GetNums("(SELECT InsSubNum FROM etrans WHERE InsSubNum!=0 AND Etype IN ("+(int)EtransType.BenefitInquiry270+","+(int)EtransType.Eligibility_CA+") GROUP BY InsSubNum ORDER BY COUNT(*) DESC,InsSubNum LIMIT 3) UNION "
 					+"(SELECT InsSubNum FROM inssub WHERE PlanNum IN (SELECT PlanNum FROM insplan) AND InsSubNum NOT IN (SELECT InsSubNum FROM etrans) ORDER BY InsSubNum LIMIT 1)").Select(y => new ReadCase("InsSubNum "+y,() => {
 						InsSub insSub=InsSubs.GetOne(y);
