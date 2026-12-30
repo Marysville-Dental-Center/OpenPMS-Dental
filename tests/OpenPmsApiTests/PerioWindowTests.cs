@@ -454,6 +454,15 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>A window of the program with nothing in it, never seen.</summary>
+		private sealed class PlainWindow:FormODBase {
+			public PlainWindow() {
+				ShowInTaskbar=false;
+				Opacity=0;
+				InitializeLayoutManager();
+			}
+		}
+
 		private static ApiException NotRead(int status) => new ApiException(ApiOperations.SavePerioExam.OperationId,status,"","","The lists were not read.");
 
 		///<summary>Outside a closing the caller still hears that the lists were not read, and so does a window that a closing one has opened; after it the closing goes on as one. A closing that was cancelled is over.</summary>
@@ -468,10 +477,10 @@ namespace OpenPmsApi.Tests {
 					bool isCancelled=true;
 					int countOpened=0;
 					int countSaid=0;
-					using FormODBase formODBase=new FormODBase { ShowInTaskbar=false,Opacity=0 };
+					using PlainWindow formODBase=new PlainWindow();
 					formODBase.FormClosing+=(sender,e) => {
 						DataValid.SetInvalid(B.InvalidType.Defs);
-						using(FormODBase formOpened=new FormODBase { ShowInTaskbar=false,Opacity=0 }) {
+						using(PlainWindow formOpened=new PlainWindow()) {
 							formOpened.Shown+=(sender2,e2) => {
 								countOpened++;
 								try {
@@ -520,7 +529,7 @@ namespace OpenPmsApi.Tests {
 					Assert.AreEqual(2,countOpened);
 					Assert.AreEqual(2,countSaid,"The window that is opened on the way closes nothing.");
 					Assert.ThrowsExactly<ApiException>(() => DataValid.SetInvalid(B.InvalidType.Defs));
-				});
+				},form => form is PlainWindow);//they close themselves
 			}
 			finally {
 				DataValid.EventInvalid-=ReadAgain;
