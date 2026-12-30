@@ -192,6 +192,16 @@ namespace BSHELLTests {
 				"the notes that the modules save as they close are waited for before their session ends");
 			Assert.IsTrue(logOff.IndexOf("PatientNoteL.TellWaiting",StringComparison.Ordinal)>logOff.IndexOf("ShowLogOn(",StringComparison.Ordinal),"what was kept shows after the sign-in");
 			StringAssert.Contains(TestPaths.GetMethodBody(source,"private void FormOpenDentalClosing("),"ModuleWindows_PutBackAll");
+			string closing=TestPaths.GetMethodBody(source,"private void FormOpenDentalClosing(");
+			int indexChart=closing.IndexOf("controlChart.ProgramCloses",StringComparison.Ordinal);
+			int indexAccount=closing.IndexOf("controlAccount.ProgramCloses",StringComparison.Ordinal);
+			Assert.IsTrue(indexChart>0 && indexAccount>indexChart && indexAccount<closing.IndexOf("ApiConnection.EndSession();",StringComparison.Ordinal),
+				"the Chart waits for the notes under way, then both save what is typed, before the session ends");
+			StringAssert.Contains(TestPaths.GetMethodBody(TestPaths.ReadRepoFile("OpenPmsDental","Main Modules","ControlChart.cs"),"public void ModuleUnselected(bool isLoggingOff=false)"),
+				"if(!isLoggingOff && !PatientNoteL.IsLogOffForced) {","a Chart in its own window asks nothing when the program logs off");
+			int indexCheck=logOff.IndexOf("IsLoggedOffMeanwhile(generationSignIn)",StringComparison.Ordinal);
+			Assert.IsTrue(indexCheck>logOff.IndexOf("UnselectActive(true);",StringComparison.Ordinal) && indexCheck<logOff.IndexOf("AccessLog.SignInOrOut",StringComparison.Ordinal),
+				"a log-off that another one has overtaken logs nobody off");
 			StringAssert.Contains(TestPaths.GetMethodBody(source,"private List<Form> GetOpenForms("),"formOpen is FormModuleWindow");
 			StringAssert.Contains(TestPaths.GetMethodBody(source,"private void moduleBar_ButtonClicked("),"ModuleWindows_TryShowInsteadOfSwitch");
 			StringAssert.Contains(TestPaths.GetMethodBody(source,"private void RefreshCurrentModule("),"_moduleRefreshGuard.EnterMain()");

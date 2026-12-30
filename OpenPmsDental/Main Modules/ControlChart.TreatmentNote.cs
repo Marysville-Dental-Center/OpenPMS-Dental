@@ -2,6 +2,7 @@
 // the text that the box was filled with, so that a colleague's note is asked about and never written over.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
+using System;
 using System.Threading;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
@@ -78,7 +79,7 @@ namespace OpenPmsDental {
 			}
 			//The question whether the program closes took the focus, so a note can be on its way in the background. Refused, it comes back into its box (or is shown) with a message to this window.
 			BackgroundSaves.Shared.WaitForClosing(PatientNoteL.TimeSpanLogOffMax);
-			Application.DoEvents();
+			Invoke((Action)(() => { }));//runs what was sent to this module, and nothing else: with every message of the program, a second click on the X would close it in the middle of this
 			NoteRow_BeforePatientOrModuleChange(0);
 			if(BackgroundSaves.Shared.IsBusy() && TreatmentNote_IsKept()) {//no answer yet, and nobody waits for it any more
 				string text=textTreatmentNotes.Text;

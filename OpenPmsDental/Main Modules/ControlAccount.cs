@@ -2897,6 +2897,21 @@ namespace OpenPmsDental {
 			Plugins.HookAddCode(this,"ContrAccount.ModuleUnselected_end");
 		}
 
+		///<summary>TYPED-TEXT: the program closes, after ControlChart.ProgramCloses has waited for the notes under way. One that was refused in the background is back in its box by now, and nothing else leaves the module: it is
+		///saved, or shown to be copied.</summary>
+		public void ProgramCloses() {
+			if(Security.CurUser==null) {
+				return;
+			}
+			Invoke((Action)(() => { }));//runs what was sent to this module
+			if(canUpdateUrgFinNote()) {
+				UpdateUrgFinNote(EnumNoteSave.BoxReplaced);
+			}
+			if(canUpdateFinNote()) {
+				UpdateFinNote(EnumNoteSave.BoxReplaced);
+			}
+		}
+
 		/// <summary>Only for use in FormOpenDental.cs form deactivate event handler. Used to prevent a bug that would clear out the FamUrgFinNote when closing the program sometimes.
 		/// There is a case where a user has a note on load, intentionally clears that note and OD is shutdown via shutdown signal or other process termination before they leave the textbox. This will result in the note that they deleted not being updated and still being present when OD is opened again as if the changes made were not committed.</summary>
 		public bool canUpdateFinNote() {

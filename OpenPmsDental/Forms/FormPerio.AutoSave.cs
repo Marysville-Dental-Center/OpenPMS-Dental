@@ -156,15 +156,17 @@ namespace OpenPmsDental {
 			PerioExam perioExam=_perioExam.Copy();
 			perioExam.Note=textExamNotes.Text;
 			bool isSaved=false;
+			TypedTextOwner typedTextOwner=new TypedTextOwner();
 			using IDisposable? scope=Reads_Saves();
 			try {
 				if(PatientNoteL.IsLogOffForced) {//nobody is there to be asked
 					PerioExams.UpdateNote(perioExam,perioExamOld);
+					TakeNote(perioExam.Note);//a new exam for the readings has it too
 					return true;
 				}
 				ChangedElsewhereL.Save(this,() => isSaved=PerioExams.UpdateNote(perioExam,perioExamOld),entered:perioExam.Note);
 			}
-			catch(ApiConfirmDeclinedException ex) when(ex.InnerException is ApiFieldsChangedException) {//the colleague's note stays, and takes the place of the typed one, which the question has shown
+			catch(ApiConfirmDeclinedException ex) when(!typedTextOwner.IsGone && ex.InnerException is ApiFieldsChangedException) {//the colleague's note stays, and takes the place of the typed one, which the question has shown
 				((ApiFieldsChangedException)ex.InnerException).Accept();
 				TakeNote(perioExamOld.Note);
 				textExamNotes.Text=_noteFilled;
@@ -172,8 +174,11 @@ namespace OpenPmsDental {
 				return true;
 			}
 			catch(ApiException ex) {//MA-ROUTE-CHART
-				if(PatientNoteL.IsLogOffForced) {
-					PatientNoteL.Tell(Lan.g(this,"This note was not saved:")+" "+SetupListsL.GetText(ex)+"\r\n\r\n"+GetExamOf()+":\r\n\r\n"+perioExam.Note);
+				if(typedTextOwner.IsGone) {
+					if(IsNoteTyped()) {//else told already, as the window was closed under the question
+						typedTextOwner.Tell(Lan.g(this,"This note was not saved:")+" "+SetupListsL.GetText(ex)+"\r\n\r\n"+GetExamOf()+":\r\n\r\n"+perioExam.Note);
+						_noteFilled=perioExam.Note;
+					}
 					return true;
 				}
 				SetupListsL.ShowRefusal(ex);

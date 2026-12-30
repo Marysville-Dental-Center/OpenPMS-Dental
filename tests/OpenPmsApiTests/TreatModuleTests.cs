@@ -609,6 +609,41 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(listTold.Single(),_treatDb.Tina.GetNameLF());
 		}
 
+		///<summary>TYPED-TEXT: the program logs the user off while the question stands on the screen: nobody has answered it, and the typed note waits for its user.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ANoteWhoseQuestionALogOffCloses_WaitsForItsUser() {
+			List<string> listTold=new List<string>();
+			PatientNoteL.ActionShowOverride=listTold.Add;
+			ChangedElsewhereL.FuncAskOverride=x => {
+				PatientNoteL.IsLogOffForced=true;
+				return false;
+			};
+			try {
+				WindowRig.Run(() => {
+					using ModuleRig moduleRig=new ModuleRig(isApi:true);
+					moduleRig.SwitchSavesOn();
+					moduleRig.Show(_treatDb.Tina);
+					moduleRig.ClickPlan(_treatDb.TreatPlanNumInactive);
+					JsonObject jsonObjectStored=moduleRig.Kit!.AddDocument(ApiRowTables.Get<TreatPlan>(),ApiOperations.UpdateTreatPlan,
+						moduleRig.Plans.First(x => x.TreatPlanNum==_treatDb.TreatPlanNumInactive));
+					jsonObjectStored["Note"]="Saved by a colleague.";
+					moduleRig.Note.Text="Half a sentence";
+					moduleRig.Module.UpdateTPNoteIfNeeded();
+					Assert.AreEqual("Saved by a colleague.",(string?)jsonObjectStored["Note"]);
+					Assert.AreEqual(0,listTold.Count);
+					PatientNoteL.TellWaiting();
+				},AnswerNo);
+			}
+			finally {
+				ChangedElsewhereL.FuncAskOverride=null;
+				PatientNoteL.ActionShowOverride=null;
+				PatientNoteL.IsLogOffForced=false;
+			}
+			StringAssert.Contains(listTold.Single(),"Half a sentence");
+			StringAssert.Contains(listTold.Single(),_treatDb.Tina.GetNameLF());
+		}
+
 		///<summary>TYPED-TEXT: a colleague's note of the plan comes while another one is typed: before, the save took it for the text that it began from, and wrote over it without the question.</summary>
 		[TestMethod]
 		[Timeout(180000)]

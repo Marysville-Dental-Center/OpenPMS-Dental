@@ -163,6 +163,7 @@ namespace OpenPmsDental {
 
 		///<summary>True to try again.</summary>
 		private bool AskDrawing(ApiException apiException,bool canTryAgain,IReadOnlyList<string> listTexts) {
+			TypedTextOwner typedTextOwner=new TypedTextOwner();
 			string text=Lan.g(this,"The drawing could not be saved")+": "+SetupListsL.GetText(apiException);
 			if(!canTryAgain) {
 				if(listTexts.Count>0) {
@@ -175,8 +176,8 @@ namespace OpenPmsDental {
 			if(MessageBox.Show(this,text+"\r\n\r\n"+Lan.g(this,"Retry saves it again. Cancel gives up what was drawn and not saved yet."),"",MessageBoxButtons.RetryCancel)==DialogResult.Retry) {
 				return true;
 			}
-			if(listTexts.Count>0) {
-				PatientNoteL.Tell(Lan.g(this,"What was drawn last on an image may not be saved. Look at the image.")+GetTextTyped(listTexts));
+			if(listTexts.Count>0 || typedTextOwner.IsGone) {//the question was closed by a log-off, too
+				typedTextOwner.Tell(Lan.g(this,"What was drawn last on an image may not be saved. Look at the image.")+GetTextTyped(listTexts));
 			}
 			return false;
 		}

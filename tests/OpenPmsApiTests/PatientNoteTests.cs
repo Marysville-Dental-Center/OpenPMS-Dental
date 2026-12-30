@@ -165,6 +165,51 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>The user went away while the question stood on the screen, and the program logged them off, which closes it: nobody has answered it, so the typed text is not dropped, and the next user has nothing of it.</summary>
+		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void AQuestionThatALogOffCloses_IsNoAnswer(bool isNextUserThere) {
+			ChangedElsewhereL.FuncAskOverride=x => {
+				if(isNextUserThere) {//Windows was locked: the log-off and the next sign-in ran inside the question's own loop
+					ApiConnection.EndSession();
+					SignIn(78);
+				}
+				else {
+					PatientNoteL.IsLogOffForced=true;
+				}
+				return false;
+			};
+			WithBox(control => {
+				bool isLeft=false;
+				PatientNoteL.Save(control,EnumNoteSave.BoxLeft,NOTE,() => throw ChangedElsewhere(),() => throw new InvalidOperationException("The box is not the user's any more."),NOTE_OF,actionLeft:x => isLeft=true);
+				Assert.IsFalse(isLeft);
+				Assert.AreEqual(0,_listShown.Count);
+				SignIn(77);
+				StringAssert.Contains(_listShown[0],NOTE_OF);
+				StringAssert.EndsWith(_listShown[0],NOTE);
+			});
+		}
+
+		///<summary>What is shown to be copied is closed by the log-off, perhaps before anybody read it: it comes again.</summary>
+		[TestMethod]
+		public void ATextThatALogOffCloses_IsShownAgain() {
+			PatientNoteL.ActionShowOverride=null;
+			List<string> listTitles=WindowRig.Run(() => {
+				PatientNoteL.Tell(NOTE);
+				SignIn(78);
+				PatientNoteL.ActionShowOverride=_listShown.Add;
+				SignIn(78);
+				Assert.AreEqual(0,_listShown.Count);
+				SignIn(77);
+				StringAssert.EndsWith(_listShown[0],NOTE);
+			},form => {
+				PatientNoteL.IsLogOffForced=true;//and then it is closed
+				return false;
+			});
+			Assert.AreEqual(1,listTitles.Count);
+		}
+
 		[TestMethod]
 		public void ChangedElsewhere_WithoutYes_TheNoteStaysOrTheCallerHearsOfIt() {
 			WithBox(control => {

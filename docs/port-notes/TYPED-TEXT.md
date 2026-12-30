@@ -17,5 +17,9 @@ these a typed text could be lost, or a colleague's text written over without a w
 | Perio Chart, when the program logs off by itself | The refusal and the questions stood on the screen, and the user stayed signed in | The note and the readings are saved without a question; what could not be saved is told at the user's next sign-in |
 | Treatment Plan: Print, Email and Save TP while the note is still in its box | They took the note without the last words, since a click on the toolbar leaves no box | They save the note first, as Sign did (`TrySaveTPNote`) |
 | Images, a text or another drawing | A refused text went from the screen without its words being shown. A log-off by the program stood still at Retry and Cancel. A drawing made beside another module could be saved in the next user's session, or be lost when the program closed | The message has the words. The log-off asks nothing (`DrawingSaves.GiveUp`), and the user is told at the next sign-in. Each save belongs to the sign-in it was made in, and the log-off and the closing wait for it (`ControlImages.UserLeaves`) |
+| Any of these questions, when the program logs off while it stands on the screen | Closing it counted as No, and the typed text was dropped | It is no answer: the text waits for its user (`TypedTextOwner`). A text that is shown to be copied comes again when the log-off has closed it |
+| Account, the financial notes when the program is closed | Refused in the background they went back into their box, and the program ended | They are saved, or shown to be copied (`ControlAccount.ProgramCloses`) |
 
-Tests: `ChartTypedTextTests` (a part of `ChartModuleTests`), `PerioWindowTests`, `TreatModuleTests` and `DrawingsRouteTests`, in `tests/OpenPmsApiTests`.
+A log-off by hand can be overtaken by one of the program, while a question of the first stands on the screen. The first one then ends (`FormOpenDental.IsLoggedOffMeanwhile`); before, it logged off whoever had signed in since.
+
+Tests: `ChartTypedTextTests` (a part of `ChartModuleTests`), `PerioWindowTests`, `TreatModuleTests`, `PatientNoteTests` and `DrawingsRouteTests`, in `tests/OpenPmsApiTests`.

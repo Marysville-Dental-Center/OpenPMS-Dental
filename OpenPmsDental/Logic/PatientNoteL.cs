@@ -24,6 +24,20 @@ namespace OpenPmsDental {
 		BoxReplaced,
 	}
 
+	///<summary>Whose text is typed here. While a question about it stands on the screen, the program can log the user off by itself: the question is closed without an answer, and whoever goes on after it can be in the
+	///next user's sign-in.</summary>
+	public sealed class TypedTextOwner {
+		private readonly long _userNum=Security.CurUser?.UserNum??0;
+		private readonly long _generationSignIn=ApiConnection.GetGenerationSignIn();
+
+		public bool IsGone => PatientNoteL.IsLogOffForced || _generationSignIn!=ApiConnection.GetGenerationSignIn();
+
+		///<summary>As PatientNoteL.Tell, for the user who typed it and nobody else.</summary>
+		public void Tell(string text) {
+			PatientNoteL.Tell(_userNum,text);
+		}
+	}
+
 	public static class PatientNoteL {
 		///<summary>The longest that a log-off waits for the notes under way.</summary>
 		public static readonly TimeSpan TimeSpanLogOffMax=TimeSpan.FromSeconds(5);
@@ -48,6 +62,7 @@ namespace OpenPmsDental {
 				SaveInBackground(control,noteSave,text,actionSave,funcPutBack,noteOf);
 				return;
 			}
+			TypedTextOwner typedTextOwner=new TypedTextOwner();
 			try {
 				if(IsLogOffForced) {
 					actionSave();//nobody may be there to answer
@@ -56,17 +71,17 @@ namespace OpenPmsDental {
 					ChangedElsewhereL.Save(control,actionSave,entered:text);
 				}
 			}
-			catch(ApiConfirmDeclinedException ex) when(actionLeft!=null && ex.InnerException is ApiFieldsChangedException) {
+			catch(ApiConfirmDeclinedException ex) when(!typedTextOwner.IsGone && actionLeft!=null && ex.InnerException is ApiFieldsChangedException) {
 				actionLeft((ApiFieldsChangedException)ex.InnerException);
 			}
 			catch(ApiException ex) {
-				if(noteSave==EnumNoteSave.BoxLeft && !IsLogOffForced && funcPutBack()) {
+				if(noteSave==EnumNoteSave.BoxLeft && !typedTextOwner.IsGone && funcPutBack()) {
 					if(!(ex is ApiConfirmDeclinedException)) {//the user answered No, and knows
 						SetupListsL.ShowRefusal(ex);
 					}
 					return;
 				}
-				Tell(GetText(ex,text,noteOf));
+				typedTextOwner.Tell(GetText(ex,text,noteOf));
 			}
 		}
 
@@ -106,14 +121,14 @@ namespace OpenPmsDental {
 			Tell(Security.CurUser?.UserNum??0,text);
 		}
 
-		private static void Tell(long userNum,string text) {
+		internal static void Tell(long userNum,string text) {
 			if(IsLogOffForced || Security.CurUser==null || Security.CurUser.UserNum!=userNum) {
 				if(userNum!=0) {
 					_listWaiting.Add((userNum,text));
 				}
 				return;
 			}
-			Show(text);
+			Show(userNum,"",new List<string> { text });
 		}
 
 		///<summary>After a sign-in: what waited for this user, and nobody else's.</summary>
@@ -123,16 +138,22 @@ namespace OpenPmsDental {
 			List<string> listTexts=_listWaiting.Where(x => x.userNum==userNum && userNum!=0).Select(x => x.text).ToList();
 			_listWaiting.RemoveAll(x => x.userNum==userNum);
 			if(listTexts.Count>0) {
-				Show(Lan.g("PatientNoteL","From before you were logged off:")+"\r\n\r\n"+string.Join("\r\n\r\n",listTexts));
+				Show(userNum,Lan.g("PatientNoteL","From before you were logged off:")+"\r\n\r\n",listTexts);
 			}
 		}
 
-		private static void Show(string text) {
+		private static void Show(long userNum,string heading,List<string> listTexts) {
+			string text=heading+string.Join("\r\n\r\n",listTexts);
 			if(ActionShowOverride!=null) {
 				ActionShowOverride(text);
 				return;
 			}
 			using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(text);
+			msgBoxCopyPaste.FormClosing+=(sender,e) => {
+				if(IsLogOffForced) {//the program closes it, and nobody has read it perhaps: it is shown again
+					_listWaiting.AddRange(listTexts.Select(x => (userNum,x)));
+				}
+			};
 			msgBoxCopyPaste.ShowDialog();
 		}
 		#endregion A text that has no box any more

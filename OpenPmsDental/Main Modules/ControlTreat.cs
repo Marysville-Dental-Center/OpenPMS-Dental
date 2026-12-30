@@ -244,6 +244,7 @@ namespace OpenPmsDental{
 		public void ModuleUnselected(){
 			PredetModuleUnselected();//PREDET-2: makes the decided predeterminations now, in ControlTreat.Predet.cs
 			UpdateTPNoteIfNeeded();//Handle this here because this happens before textNote_Leave() and we dont want anything nulled before saving;
+			HasNoteChanged=false;//refused, it was shown: not once more below
 			if(IsReadThroughApi && _apiScreenTreat!=null) {//READS-TP: the next time is an opening again, of whomever, and nothing of this patient shows until then
 				TreatClear();
 			}
@@ -3058,6 +3059,8 @@ namespace OpenPmsDental{
 			TreatPlan treatPlan=_listTreatPlans[gridPlans.SelectedIndices[0]];
 			string note=PIn.String(textNote.Text);
 			string messageProblem;
+			string planOf=PatientCur.GetNameLF()+", "+treatPlan.Heading;//for a message that is read later: which plan of whom
+			TypedTextOwner typedTextOwner=new TypedTextOwner();
 			using ApiSaveScope apiSaveScope=SavesOfTreat();
 			try {
 				messageProblem="";
@@ -3065,25 +3068,24 @@ namespace OpenPmsDental{
 					messageProblem=TreatPlans.UpdateNote(treatPlan,note);
 				}
 				else if(!ChangedElsewhereL.TrySave(this,() => messageProblem=TreatPlans.UpdateNote(treatPlan,note),entered:note)) {//somebody else's note stays, and is shown
+					if(typedTextOwner.IsGone) {//nobody answered: a log-off by the program closed the question
+						typedTextOwner.Tell(planOf+"\r\n"+Lan.g(this,"The note was not saved:")+"\r\n"+note);
+						return;
+					}
 					ShowStoredNote(treatPlan,note);
 					return;
 				}
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//MA-ROUTE-TP: the text stays in the box, and leaving it tries again; shown too, since another patient empties the box
-				PatientNoteL.Tell(TreatPlanCalls.GetUserText(ex)+"\r\n\r\n"+GetPlanOf(treatPlan)+"\r\n"+(ex.IsMaybeSaved ? Lan.g(this,"The note:") : Lan.g(this,"The note was not saved:"))+"\r\n"+note);
-				HasNoteChanged=true;
+				typedTextOwner.Tell(TreatPlanCalls.GetUserText(ex)+"\r\n\r\n"+planOf+"\r\n"+(ex.IsMaybeSaved ? Lan.g(this,"The note:") : Lan.g(this,"The note was not saved:"))+"\r\n"+note);
+				HasNoteChanged=!typedTextOwner.IsGone;
 				return;
 			}
 			if(messageProblem!="") {
-				PatientNoteL.Tell(messageProblem+"\r\n\r\n"+GetPlanOf(treatPlan)+"\r\n"+Lan.g(this,"The note was not saved:")+"\r\n"+note);
+				typedTextOwner.Tell(messageProblem+"\r\n\r\n"+planOf+"\r\n"+Lan.g(this,"The note was not saved:")+"\r\n"+note);
 				return;
 			}
 			treatPlan.Note=note;
-		}
-
-		///<summary>For a message that is read later: which plan of whom.</summary>
-		private string GetPlanOf(TreatPlan treatPlan) {
-			return PatientCur.GetNameLF()+", "+treatPlan.Heading;
 		}
 
 		///<summary>Before the plan is printed, sent, saved or signed: a click on the toolbar does not take the focus from the note's box. False when the note could not be saved now; it is still in its box.</summary>

@@ -5032,7 +5032,7 @@ namespace OpenPmsDental {
 			Observations_ModuleUnselected();//SCRIBE-2b: the microphone closes
 			//toothChart.Dispose();?
 			UpdateTreatmentNote(EnumNoteSave.BoxReplaced);//READS-ASOF: refused, the text is shown to be copied, as the Account's
-			if(!isLoggingOff) {
+			if(!isLoggingOff && !PatientNoteL.IsLogOffForced) {//a Chart in its own window is put back first, as when it is left: its question would stand there, and the user would stay signed in
 				PlannedApptPromptHelper();
 			}
 			_isModuleSelected=false;

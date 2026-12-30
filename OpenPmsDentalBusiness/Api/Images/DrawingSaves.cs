@@ -238,7 +238,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		public static (int count,IReadOnlyList<string> listTexts) GiveUp(TimeSpan timeSpanMax) {
 			DateTime dateTimeEnd=DateTime.UtcNow+timeSpanMax;
 			lock(_lock) {
-				while(_isRunning) {
+				while(_isRunning && _listWaiting.Count>0) {//without: the one under way was given up before, and is not waited for twice
 					TimeSpan timeSpanLeft=dateTimeEnd-DateTime.UtcNow;
 					if(timeSpanLeft<=TimeSpan.Zero || !Monitor.Wait(_lock,timeSpanLeft)) {
 						break;
