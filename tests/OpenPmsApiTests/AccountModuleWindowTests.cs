@@ -255,6 +255,37 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>A colleague deletes an adjustment that the account still shows: Invoice and Payment stopped with an error. They say so, and the account is read again.</summary>
+		[TestMethod]
+		[Timeout(240000)]
+		public void AnAdjustmentDeletedElsewhere_InvoiceAndPaymentSaySo_AndTheAccountIsReadAgain() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:false);
+				foreach(bool isInvoice in new[] { true,false }) {
+					B.Adjustment adjustment=new B.Adjustment { PatNum=_accountDb.Anna.PatNum,ProvNum=_accountDb.ProvNum,AdjType=_accountDb.AdjType,AdjAmt=12.34,AdjDate=DateTime.Today,ProcDate=DateTime.Today,DateEntry=DateTime.Today,AdjNote="Gone soon" };
+					adjustment.AdjNum=B.Crud.AdjustmentCrud.Insert(adjustment);
+					moduleRig.Show(_accountDb.Anna);
+					System.Data.DataTable table=((System.Data.DataSet)moduleRig.GetField("_dataSetMain")!).Tables["account"]!;
+					int index=table.Rows.Cast<System.Data.DataRow>().ToList().FindIndex(x => x["AdjNum"].ToString()==adjustment.AdjNum.ToString());
+					Assert.IsTrue(index>=0);
+					B.Crud.AdjustmentCrud.Delete(adjustment.AdjNum);
+					moduleRig.Grid("gridAccount").SetAll(false);
+					moduleRig.Grid("gridAccount").SetSelected(index,true);
+					if(isInvoice) {
+						moduleRig.Call("menuItemInvoice_Click",null,EventArgs.Empty);
+					}
+					else {
+						moduleRig.Call("toolBarButPay_Click",0d,false,false,false,false);
+					}
+					moduleRig.WaitShown();
+					table=((System.Data.DataSet)moduleRig.GetField("_dataSetMain")!).Tables["account"]!;
+					Assert.IsFalse(table.Rows.Cast<System.Data.DataRow>().Any(x => x["AdjNum"].ToString()==adjustment.AdjNum.ToString()),"read again");
+				}
+			});
+			Assert.AreEqual(2,listMessages.Count,string.Join(" | ",listMessages));
+			Assert.IsTrue(listMessages.All(x => x.Contains("was deleted meanwhile")),string.Join(" | ",listMessages));
+		}
+
 		///<summary>What Limited Statement Select chooses from: two families, one page after the other, with the notes that the practice's statements have.</summary>
 		[TestMethod]
 		[Timeout(240000)]

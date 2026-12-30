@@ -613,6 +613,15 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>A blockout whose type a colleague just added, before the lists of this computer have it: a move onto it stopped with an error, and so did a right click.</summary>
+		[TestMethod]
+		public void ABlockoutOfAnUnknownType_HasNoFlags() {
+			ScratchDb.Connect(_dbName);
+			Assert.IsTrue(Schedules.CanScheduleInBlockout(987654,new List<Def>()));
+			Schedule schedule=new Schedule { SchedDate=_monday,SchedType=ScheduleType.Blockout,BlockoutType=987654,StartTime=TimeSpan.FromHours(9),StopTime=TimeSpan.FromHours(10) };
+			Assert.AreEqual(0,Appointments.GetBlockoutsOverlappingNoSchedule(new Appointment { AptDateTime=_monday.AddHours(9),Pattern="XXXXXX" },new List<Schedule> { schedule }).Count);
+		}
+
 		///<summary>A schedule can outlive its employee or provider: Edit Day stopped with an error, and the program with it.</summary>
 		[TestMethod]
 		public void EditDay_SchedulesOfWhoIsGone_StandAtTheEnd() {

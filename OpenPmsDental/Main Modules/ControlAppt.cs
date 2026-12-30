@@ -457,7 +457,7 @@ namespace OpenPmsDental {
 				for(int p=0;p<ListSchedulesBlockout[i].Ops.Count;p++) {
 					if(ListSchedulesBlockout[i].Ops[p]==e.OpNum) {
 						clickedOnBlockCount++;
-						blockoutFlags=Defs.GetDef(DefCat.BlockoutTypes,ListSchedulesBlockout[i].BlockoutType).ItemValue;
+						blockoutFlags=Defs.GetDef(DefCat.BlockoutTypes,ListSchedulesBlockout[i].BlockoutType)?.ItemValue??"";//a type just added elsewhere, or gone: no flags, as IsBlockoutTypeFlagged has it
 						break;//out of ops loop
 					}
 				}

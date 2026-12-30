@@ -18,6 +18,11 @@ namespace OpenPmsDental {
 	public static class ChangedElsewhereL {
 		private const string LAN="ChangedElsewhere";
 		private const int LENGTH_VALUE_MAX=1000;
+		///<summary>What was chosen in a module was deleted since it was drawn. The module is read again afterwards.</summary>
+		public static void ShowChosenGone(IWin32Window? owner) {
+			MessageBox.Show(owner,Lan.g(LAN,"What you chose was deleted meanwhile, and nothing was done. The list is read again: please look at it once more."));
+		}
+
 		///<summary>Tests only: answers the question instead of the message box.</summary>
 		public static Func<string,bool>? FuncAskOverride { get; set; }
 		///<summary>What the window calls a field that is not its name in small letters.</summary>

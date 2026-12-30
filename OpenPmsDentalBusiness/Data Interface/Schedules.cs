@@ -2420,10 +2420,10 @@ namespace OpenPmsDentalBusiness{
 			return tableReturn;
 		}
 
-		///<summary>True if this blockout is not marked 'Do not schedule'.</summary>
+		///<summary>True if this blockout is not marked 'Do not schedule', and for a type that is not in the list (just added elsewhere, or gone).</summary>
 		public static bool CanScheduleInBlockout(long blockoutType,List<Def> listDefs=null) {
 			Def defBlockoutType=Defs.GetDef(DefCat.BlockoutTypes,blockoutType,listDefs);
-			if(defBlockoutType.ItemValue.Contains(BlockoutType.NoSchedule.GetDescription())) {
+			if(defBlockoutType!=null && defBlockoutType.ItemValue.Contains(BlockoutType.NoSchedule.GetDescription())) {
 				return false;
 			}
 			return true;

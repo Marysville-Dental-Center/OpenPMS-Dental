@@ -1405,7 +1405,7 @@ namespace OpenPmsDental {
 					}
 					else if(table.Rows[i]["PayPlanChargeNum"].ToString()!="0") {//selected item is pay plan charge
 						PayPlanCharge payPlanCharge=PayPlanCharges.GetOne(PIn.Long(table.Rows[i]["PayPlanChargeNum"].ToString()));
-						if(payPlanCharge.PatNum!=_patient.PatNum) {
+						if(payPlanCharge==null || payPlanCharge.PatNum!=_patient.PatNum) {//null: deleted since the account was drawn
 							continue;
 						}
 						if(payPlanCharge.ChargeType!=PayPlanChargeType.Debit) {
@@ -1417,7 +1417,7 @@ namespace OpenPmsDental {
 					}
 					else {//item must be adjustment
 						Adjustment adjustment=Adjustments.GetOne(PIn.Long(table.Rows[i]["AdjNum"].ToString()));
-						if(adjustment.StatementNum!=0) {//already attached so don't autoselect
+						if(adjustment==null || adjustment.StatementNum!=0) {//deleted since the account was drawn, or already attached so don't autoselect
 							continue;
 						}
 						if(adjustment.PatNum!=_patient.PatNum) {
@@ -1455,6 +1455,10 @@ namespace OpenPmsDental {
 				}
 				if(dataRow["ProcNum"].ToString()!="0") {//the selected item is a proc
 					Procedure procedure=Procedures.GetOneProc(PIn.Long(dataRow["ProcNum"].ToString()),false);
+					if(procedure.ProcNum==0) {
+						ReadAgainChosenGone();
+						return;
+					}
 					if(procedure.PatNum!=_patient.PatNum) {
 						MsgBox.Show(this,"You can only select procedures, payment plan charges or adjustments for the current patient on an invoice.");
 						gridAccount.SetAll(false);
@@ -1468,6 +1472,10 @@ namespace OpenPmsDental {
 				}
 				else if(dataRow["PayPlanChargeNum"].ToString()!="0") {
 					PayPlanCharge payPlanCharge=PayPlanCharges.GetOne(PIn.Long(dataRow["PayPlanChargeNum"].ToString()));
+					if(payPlanCharge==null) {
+						ReadAgainChosenGone();
+						return;
+					}
 					if(payPlanCharge.PatNum!=_patient.PatNum) {
 						MsgBox.Show(this,"You can only select procedures, payment plan charges or adjustments for a single patient on an invoice.");
 						gridAccount.SetAll(false);
@@ -1486,6 +1494,10 @@ namespace OpenPmsDental {
 				}
 				else{//the selected item must be an adjustment
 					Adjustment adjustment=Adjustments.GetOne(PIn.Long(dataRow["AdjNum"].ToString()));
+					if(adjustment==null) {
+						ReadAgainChosenGone();
+						return;
+					}
 					if(adjustment.AdjDate.Date > DateTime.Today.Date && !PrefC.GetBool(PrefName.FutureTransDatesAllowed)) {
 						MsgBox.Show(this,"Adjustments cannot be made for future dates");
 						return;
@@ -3049,6 +3061,12 @@ namespace OpenPmsDental {
 			ModuleSelected(_patient.PatNum);
 		}
 
+		///<summary>A colleague deleted a chosen row of the account since it was drawn.</summary>
+		private void ReadAgainChosenGone() {
+			ChangedElsewhereL.ShowChosenGone(this);
+			ModuleSelected(_patient.PatNum);
+		}
+
 		private void toolBarButPay_Click(double payAmt,bool preferCurrentPat=false,bool isPrePay=false,bool isIncomeTransfer=false,bool isTsiPayment=false) {
 			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			Payment payment=new Payment();
@@ -3090,14 +3108,28 @@ namespace OpenPmsDental {
 					long procNum=PIn.Long(table.Rows[listIndicesSelected[i]]["ProcNum"].ToString());
 					//Add each selected proc to the list
 					if(procNum > 0) {
-						listAccountEntries.Add(new AccountEntry(Procedures.GetOneProc(procNum,false)));
+						Procedure procedure=Procedures.GetOneProc(procNum,false);
+						if(procedure.ProcNum==0) {
+							ReadAgainChosenGone();
+							return;
+						}
+						listAccountEntries.Add(new AccountEntry(procedure));
 					}
 					//Add selected positive pay plan debit to the list. Important to check for chargesDouble because there can be negative debits.
 					if(CompareDecimal.IsGreaterThanZero(chargesDouble) && payPlanChargeNum > 0) {
-						listAccountEntries.Add(new AccountEntry(PayPlanCharges.GetOne(payPlanChargeNum)));
+						PayPlanCharge payPlanCharge=PayPlanCharges.GetOne(payPlanChargeNum);
+						if(payPlanCharge==null) {
+							ReadAgainChosenGone();
+							return;
+						}
+						listAccountEntries.Add(new AccountEntry(payPlanCharge));
 					}
 					if(adjNum > 0) {
 						Adjustment adjustment=Adjustments.GetOne(adjNum);
+						if(adjustment==null) {
+							ReadAgainChosenGone();
+							return;
+						}
 						//Don't include negative adjustments or ones attached to procs because of the way we pay off procs.
 						if(adjustment.AdjAmt>0 && adjustment.ProcNum==0) {
 							listAccountEntries.Add(new AccountEntry(adjustment));

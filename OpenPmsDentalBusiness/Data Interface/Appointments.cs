@@ -4562,7 +4562,7 @@ namespace OpenPmsDentalBusiness{
 			List<Schedule> listSchedulesOverlappingBlockouts=listSchedulesBlockouts
 				.FindAll(x => MiscUtils.DoSlotsOverlap(x.SchedDate.Add(x.StartTime),x.SchedDate.Add(x.StopTime),appointment.AptDateTime,appointment.AptDateTime.AddMinutes(appointment.Length)));
 			List<Schedule> listSchedulesOverlappingBlockoutsNoSchedule=listSchedulesOverlappingBlockouts
-				.FindAll(x => Defs.GetDef(DefCat.BlockoutTypes,x.BlockoutType,listDefs).ItemValue.Contains(BlockoutType.NoSchedule.GetDescription()));
+				.FindAll(x => !Schedules.CanScheduleInBlockout(x.BlockoutType,listDefs));
 			//See if apt has an AppointmentType associated to it. Also see if the AppointmentType is associated to any blockout types in the first place.
 			AppointmentType appointmentType=AppointmentTypes.GetOne(appointment.AppointmentTypeNum);
 			if(appointmentType!=null && !appointmentType.BlockoutTypes.IsNullOrEmpty()) {

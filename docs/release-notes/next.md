@@ -476,7 +476,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - An amount typed with a comma counts, in Billing Options and in finance and late charges.
 - The Account lists a completed lab fee whose procedure was deleted. "(split)" stands only where a part went elsewhere.
 - **A payment, a statement or another command that waits for the family's aging** is not done when another patient was chosen meanwhile. It opened for that other patient.
-- Edit Payment and other windows open when a plan's procedure or its code no longer exists.
+- Edit Payment and other windows open when a plan's procedure or its code no longer exists. Invoice, Payment and Set Complete say when what you chose was just deleted on another computer; the program ended there. The same happened on a blockout whose type was just added.
 - Add Multiple Adjustments, Detach, CareCredit's errors, X-Charge's reconciliation and Credit Card Manage each act on the right ones.
 - Add Multiple Adjustments stays open when Save has nothing to add, for example after No to "Remaining amount on 1 procedure(s) is negative. Continue?". It closed as if it had saved.
 

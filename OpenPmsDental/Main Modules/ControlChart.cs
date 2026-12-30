@@ -1332,6 +1332,11 @@ namespace OpenPmsDental {
 				}
 				DataRow dataRowApt=listDataRowsSelected.First();
 				Appointment appointment=Appointments.GetOneApt(PIn.Long(dataRowApt["AptNum"].ToString()));
+				if(appointment==null) {//deleted while the question was open
+					ChangedElsewhereL.ShowChosenGone(this);
+					ModuleSelected(patNum);
+					return;
+				}
 				if(ProceduresArea.IsOn()) {
 					CompleteAppointmentRouted(appointment);//MA-ROUTE-PROC, ControlChart.Routed.cs
 					ModuleSelected(Pd.PatNum);
