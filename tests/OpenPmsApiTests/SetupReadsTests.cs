@@ -164,6 +164,8 @@ namespace OpenPmsApi.Tests {
 					+"(904,901,'S0001',12.4,'2031-01-05',1),(905,901,'S0002',12.35,'2031-01-05',1)",
 				"INSERT IGNORE INTO repeatcharge (RepeatChargeNum,PatNum,ProcCode,ChargeAmt,DateStart,IsEnabled) VALUES (906,901,'S0001',12.35,'0000-00-00',1)",
 				"UPDATE patient SET SuperFamily=901 WHERE PatNum IN (901,902)",
+				"INSERT INTO dunning (DunningNum,DunMessage,BillingType,AgeAccount,InsIsPending,MessageBold,EmailSubject,EmailBody,DaysInAdvance,ClinicNum,IsSuperFamily,EmailType) VALUES (901,'Second',3,90,1,'','','',0,801,0,0),"
+					+"(902,'First',3,90,2,'Bold','Sample','<b>Text</b>',5,801,1,1),(903,'For all clinics',0,30,0,'','','',0,-2,0,0),(904,'Without a clinic',0,60,0,'','','',0,0,0,0)",
 				"INSERT INTO cert (CertNum,Description,ItemOrder,CertCategoryNum) VALUES (901,'Second sample',1,901),(902,'First sample',0,901),(903,'Of another kind',0,902)",
 				"INSERT INTO autonote (AutoNoteNum,AutoNoteName,MainText,Category) VALUES (901,'Sample note','Text',0),(902,'Without codes','Text',0),(903,'Another note','Text',0)",
 				"INSERT INTO autonoteproccode (AutoNoteNum,ProcCodes) VALUES (903,'D2950'),(901,'D2330-D2394,D2950')",
@@ -402,6 +404,7 @@ namespace OpenPmsApi.Tests {
 				+Show(Hcpcses.GetBySearchText("item sample"))+Show(new[] { Hcpcses.GetByCode("S9001"),Hcpcses.GetByCode("S9") })+Hcpcses.CodeExists("S9002")),
 			("a patient field",() => PatFields.IsFieldNameInUse("Sample field")+","+PatFields.IsFieldNameInUse("Other")),
 			("a problem",() => DiseaseDefs.IsDiseaseDefInUse(901)+","+DiseaseDefs.IsDiseaseDefInUse(999)+","+DiseaseDefs.GetPatientCount(901)+","+DiseaseDefs.GetPatientCount(999)),
+			("dunning messages",() => string.Join("/",new[] { null,new List<long>(),new List<long> { 801,-2 },new List<long> { 999 } }.Select(x => Show(Dunnings.Refresh(x))))),
 			("certifications",() => Show(Certs.GetAllForCategory(901))+"/"+Show(Certs.GetAllForCategory(903))+"/"+Show(new[] { Certs.GetOne(902),Certs.GetOne(999) })),
 			("procedure codes of the auto notes",() => string.Join(";",AutoNoteProcCodes.GetAll().Select(x => x.AutoNoteNum+" "+x.ProcCodes))+";"+AutoNoteProcCodes.GetForAutoNote(903)+AutoNoteProcCodes.GetForAutoNote(902)),
 			("codes of a procedure button",() => string.Join(";",ProcButtonItemVisits.GetCodeVisitsForButton(901).Select(x => x.CodeNum+" "+x.Visit))),
@@ -481,6 +484,7 @@ namespace OpenPmsApi.Tests {
 			Store(OpenPmsDentalBusiness.Crud.HcpcsCrud.SelectMany("SELECT * FROM hcpcs"));
 			Store(OpenPmsDentalBusiness.Crud.MedicationPatCrud.SelectMany("SELECT * FROM medicationpat"));
 			Store(OpenPmsDentalBusiness.Crud.CertCrud.SelectMany("SELECT * FROM cert"));
+			Store(OpenPmsDentalBusiness.Crud.DunningCrud.SelectMany("SELECT * FROM dunning"));
 			ServeSetupOfTheChart(areaKit);
 			ServeInsurance(areaKit);
 			ServeStudentAndClock(areaKit);

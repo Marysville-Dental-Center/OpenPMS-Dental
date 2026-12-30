@@ -13,11 +13,20 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Dunning>>(MethodBase.GetCurrentMethod(),listClinicNums);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Statements)) {//READS-SETUP: a small list, read whole
+				List<Dunning> listDunnings=Api.Rows.ApiRows.List<Dunning>();
+				return Sort(listClinicNums==null || listClinicNums.Count==0 ? listDunnings : listDunnings.FindAll(x => listClinicNums.Contains(x.ClinicNum)));
+			}
 			string command="SELECT * FROM dunning";
 			if(listClinicNums!=null && listClinicNums.Count>0) {
 				command+=" WHERE ClinicNum IN ("+string.Join(",",listClinicNums)+")";
 			}
-			return Crud.DunningCrud.SelectMany(command)
+			return Sort(Crud.DunningCrud.SelectMany(command));
+		}
+
+		private static List<Dunning> Sort(List<Dunning> listDunnings) {
+			Meth.NoCheckMiddleTierRole();
+			return listDunnings
 				.OrderBy(x => x.ClinicNum) //ensures that the highest precedence is Specific Clinics > Unassigned > All Clinics
 				.ThenBy(x => x.BillingType)
 				.ThenBy(x => x.AgeAccount-x.DaysInAdvance)
