@@ -37,7 +37,7 @@ namespace OpenPmsApi.Tests {
 		#region Chart letters
 		private static JsonObject Letter(long docNum,bool isSigned=false,bool isState=false) {
 			JsonObject letter=new JsonObject { ["DocNum"]=docNum,["PatNum"]=11,["DateCreated"]=FormsKit.ToText(_dateTime),["Description"]="Referral",["ProvNum"]=3,["UserNum"]=7,
-				["FileName"]="Letter_"+docNum+".docx",["Status"]="Current",["ChartLetterHash"]=B.ChartLetters.ComputeHash(_arrayFile),["IsSigned"]=isSigned,["ETag"]="\"e"+docNum+"\"" };
+				["FileName"]="Letter_"+docNum+".docx",["Status"]="Current",["ChartLetterHash"]=B.ChartLetters.ComputeHash(_arrayFile),["IsSigned"]=isSigned,["Signature"]="",["SigIsTopaz"]=false,["Note"]="",["ETag"]="\"e"+docNum+"\"" };
 			if(isState) {
 				letter["File"]="Match";
 				letter["FileHash"]=B.ChartLetters.ComputeHash(_arrayFile);

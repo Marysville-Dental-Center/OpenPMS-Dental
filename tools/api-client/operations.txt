@@ -1651,3 +1651,11 @@ getScreenGroupEdit
 # A transaction (etrans) as it is opened from a history, in one read; and which alerts a user is subscribed to.
 getEtransEdit
 listAlertSubs
+# A statement as a file, the benefit requests of an insurance plan, Edit Lab Case and a patient's list of appointments, each in one read.
+getStatementCsv
+listInsPlanBenefitRequests
+getLabCaseEdit
+getPatientAppointments
+# The group notes of a patient's procedures, and the vaccine codes.
+listProcedureGroupNotes
+listCvxs

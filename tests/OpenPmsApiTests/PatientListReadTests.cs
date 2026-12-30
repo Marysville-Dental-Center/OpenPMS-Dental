@@ -44,7 +44,7 @@ namespace OpenPmsApi.Tests {
 		#region A/R Manager
 		private static JsonObject MakeAccount(string? lastTransType=null,string? lastTransDateTime=null,string? lastStatusType=null,string? lastStatusDateTime=null,string? dateTimeSuspended=null,string? serviceType=null) {
 			return new JsonObject { ["PatNum"]=9,["LName"]="Sample",["FName"]="Bo",["MiddleI"]="",["Preferred"]="",["ClinicNum"]=null,["PriProv"]=3,["BillingType"]=21,["Bal_0_30"]=10m,["Bal_31_60"]=20m,["Bal_61_90"]=30m,
-				["BalOver90"]=40m,["BalTotal"]=100m,["InsEst"]=25.5m,["PayPlanDue"]=5m,["DateLastPay"]="2026-01-02",["DateLastProc"]=null,["DateBalBegan"]="2025-06-01",["HasInsPending"]=true,["HasUnsentProcs"]=false,
+				["BalOver90"]=40m,["BalTotal"]=100m,["InsEst"]=25.5m,["PayPlanDue"]=5m,["DateLastPay"]="2026-01-02",["DateLastProc"]=null,["DateBalBegan"]="2025-06-01",["HasInsPending"]=true,["HasUnreceivedClaim"]=true,["HasUnsentProcs"]=false,
 				["HasAddress"]=false,["IsAdult"]=true,["LastTransType"]=lastTransType,["LastTransDateTime"]=lastTransDateTime,["LastStatusType"]=lastStatusType,["LastStatusDateTime"]=lastStatusDateTime,
 				["DateTimeSuspended"]=dateTimeSuspended,["ServiceType"]=serviceType };
 		}

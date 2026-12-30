@@ -110,7 +110,7 @@ CLASS_NAMES = {"Patient": "ApiPatient", "PayPlanCharge": "ApiPayPlanCharge", "Re
                 # MA-ROUTE-5: the treatment plans' tables.
                 "ProcTP": "ApiProcTP", "TreatPlan": "ApiTreatPlan", "TreatPlanAttach": "ApiTreatPlanAttach", "TreatPlanSignBox": "ApiTreatPlanSignBox",
                 # MA-ROUTE-CHART: the chart and clinical tables.
-                "Allergy": "ApiAllergy", "AllergyDef": "ApiAllergyDef", "Disease": "ApiDisease", "FamilyHealth": "ApiFamilyHealth", "DiseaseDef": "ApiDiseaseDef",
+                "Allergy": "ApiAllergy", "AllergyDef": "ApiAllergyDef", "Disease": "ApiDisease", "FamilyHealth": "ApiFamilyHealth", "Cvx": "ApiCvx", "DiseaseDef": "ApiDiseaseDef",
                 "DiseaseDefMergeResult": "ApiDiseaseDefMergeResult",
                 "Medication": "ApiMedication", "MedicationPat": "ApiMedicationPat", "OrthoChart": "ApiOrthoChart",
                 "OrthoChartRow": "ApiOrthoChartRow", "OrthoChartTab": "ApiOrthoChartTab",

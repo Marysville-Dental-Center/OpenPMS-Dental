@@ -157,7 +157,7 @@ namespace OpenPmsApi.Tests {
 			using Rig rig=new Rig(isApi:true);
 			JsonObject MakeAccount(long patNum) => new JsonObject { ["PatNum"]=patNum,["LName"]="Sample",["FName"]="Bo",["MiddleI"]="",["Preferred"]="",["ClinicNum"]=null,["PriProv"]=3,["BillingType"]=21,["Bal_0_30"]=10m,
 				["Bal_31_60"]=20m,["Bal_61_90"]=30m,["BalOver90"]=40m,["BalTotal"]=100m,["InsEst"]=25.5m,["PayPlanDue"]=5m,["DateLastPay"]=null,["DateLastProc"]=null,["DateBalBegan"]=null,["HasInsPending"]=true,
-				["HasUnsentProcs"]=false,["HasAddress"]=true,["IsAdult"]=true,["LastTransType"]=null,["LastTransDateTime"]=null,["LastStatusType"]=null,["LastStatusDateTime"]=null,["DateTimeSuspended"]=null,["ServiceType"]=null };
+				["HasUnreceivedClaim"]=false,["HasUnsentProcs"]=false,["HasAddress"]=true,["IsAdult"]=true,["LastTransType"]=null,["LastTransDateTime"]=null,["LastStatusType"]=null,["LastStatusDateTime"]=null,["DateTimeSuspended"]=null,["ServiceType"]=null };
 			rig.Practice.DictLists[ACCOUNTS]=x => ListsPractice.MakePage(x,new long[] { 5,6,6,7 }.Select(MakeAccount).ToList(),2);//6 moved while the pages were read
 			CollectionAssert.AreEqual(new long[] { 5,6,7 },PatientListCalls.GetReceivableAccounts(0).Select(x => x.PatNum).ToList());
 			Assert.AreEqual("/accountmodules/Receivables\n/accountmodules/Receivables?Offset=2",rig.TakeAsked());//without clinics no clinic is named

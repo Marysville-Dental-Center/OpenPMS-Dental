@@ -183,8 +183,10 @@
 # To 601763d with what is left of a plan's deductible and the subscriber's names in the insurance summary; a clearinghouse connection's test with its details; the medical history, a prescription with its alerts and what a change calls for, each in one read; a procedure's insurance history with what its window shows; a class with its students' requirements, and whether a grading scale is in use; the card charge that is still open, for the question before the next one; whether QuickBooks Online is connected.
 # To ea4d3ea with the windows of a patient's forms (what an import puts where, the kiosk's forms, the records a sheet can be about, the referral letter's tooth chart), the laboratory's e-mail address with a lab slip, what a form offers of a family's insurance, the window of a
 # screening group in one read, the records that a claim's missing information is about, the carrier of a claim to send, and a transaction opened from a history in one read.
+# To f7da321 with a statement as a file, the benefit requests of an insurance plan, the windows of a lab case and of a patient's appointments in one read, what a claim's check found and its clearinghouse, a chart letter's signature and note, whether an account has a claim that is still
+# to come, what a dictation takes from the practice's words, and what a medical lab report says otherwise of the patient.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=ea4d3ea5d71e68ee809aa586919efe6558a3fc88
+commit=f7da321b7b440e21e9b8a40e053c78a3ea05952a
 version=1.0.0-draft
-bundle-sha256=7e3e5066c71c759301a7a112affd004ccefdfee6fb71bbd8d35296c5a0972640
+bundle-sha256=a64f9bac140d649a4f50ff59499522fed5fc1889330ccd77787269b90ddf2dec
