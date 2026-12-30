@@ -181,7 +181,7 @@ namespace ApiTrialTests.Reads {
 			//Everybody may read the popups, but who has none of the modules can choose no patient
 			yield return new ReadTrial("Popups.GetForFamily") { Covers=new[] { "Popups.GetForFamily" },Operations=new[] { ApiOperations.ListFamilyPopups },
 				IsForUser=() => (ApiOperations.GetPatient.Permission??"").Split(',').Any(y => Security.IsAuthorized(Enum.Parse<EnumPermType>(y),DateTime.Today,true)),Cases=x =>
-				x.GetNums("SELECT DISTINCT PatNum FROM popup WHERE PatNum>0 ORDER BY PatNum LIMIT 5").Select(y => MakeValueCase("PatNum "+y,() => string.Join(",",Popups.GetForFamily(Patients.GetPat(y))
+				x.GetNums("SELECT DISTINCT popup.PatNum FROM popup INNER JOIN patient ON patient.PatNum=popup.PatNum ORDER BY popup.PatNum LIMIT 5").Select(y => MakeValueCase("PatNum "+y,() => string.Join(",",Popups.GetForFamily(Patients.GetPat(y))
 					.GroupBy(z => (z.PopupLevel,z.PatNum)).Select(z => z.Key.PopupLevel+" "+z.Key.PatNum+" "+string.Join(" ",z.Select(a => a.PopupNum).OrderBy(a => a)))))) };
 			yield return new ReadTrial("DocumentPairs.GetForDocs") { Operations=new[] { ApiOperations.ListDocumentPairs },Rights=new[] { EnumPermType.ImagingModule },Cases=x => new[] {
 				MakeValueCase("of every document",() => string.Join(",",DocumentPairs.GetForDocs(x.GetNums("SELECT DocNum FROM document ORDER BY DocNum").ToList())
