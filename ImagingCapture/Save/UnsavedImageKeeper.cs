@@ -47,7 +47,9 @@ namespace ImagingCapture.Save {
 				MountItemNum=photoUnsaved.MountItemNum,DateCreated=photoUnsaved.DateTimeTaken,ImgType=ImageType.Photo,ToothNumbers=photoUnsaved.ToothNumbers??"" };
 			captureToFile.ListImages.Add(new CaptureImage { File=ImageFile.Of(PhotoSaver.ToFile(bitmap,"image/jpeg")),Extension=".jpg",DocCategory=photoUnsaved.CategoryDefNum });
 			try {
-				return FileOrBeside(captureToFile);
+				CaptureFiled captureFiled=FileOrBeside(captureToFile);
+				message=Recovery.CaptureRecoveryText.GetMergedText(captureToFile.PatNum,captureFiled);//saved, and not in the chart that the window shows
+				return captureFiled;
 			}
 			catch(ApiException ex) {
 				photoUnsaved.Reason=ex.Message;
@@ -71,7 +73,9 @@ namespace ImagingCapture.Save {
 				ToothNumbers=captureUnsaved.ToothNumbers??"",ImagingDeviceNum=captureUnsaved.ImagingDeviceNum };
 			captureToFile.ListImages.Add(new CaptureImage { File=ImageFile.Of(PhotoSaver.ToFile(bitmap,"image/tiff")),Extension=".tif",DocCategory=captureUnsaved.DocCategory });
 			try {
-				return FileOrBeside(captureToFile);
+				CaptureFiled captureFiled=FileOrBeside(captureToFile);
+				message=Recovery.CaptureRecoveryText.GetMergedText(captureToFile.PatNum,captureFiled);//saved, and not in the chart that the window shows
+				return captureFiled;
 			}
 			catch(ApiException ex) {
 				captureUnsaved.Reason=ex.Message;

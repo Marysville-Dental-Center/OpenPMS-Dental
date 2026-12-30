@@ -1884,7 +1884,7 @@ namespace OpenPmsDental{
 			if(OpenPmsDentalBusiness.Api.ImagesArea.ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: in its place, in one save
 				OpenPmsDentalBusiness.Api.ImagesArea.CaptureFiled captureFiled=ImagingCapture.Save.UnsavedImageKeeper.FilePhoto(bitmap,
 					GetPhotoUnsaved(controlImageDisplay,defNumCategory),out string messageKept);
-				if(captureFiled==null) {
+				if(captureFiled==null || messageKept!="") {//also one that is in the chart into which this patient was merged
 					MessageBox.Show(messageKept);
 					return;
 				}
@@ -4590,7 +4590,7 @@ namespace OpenPmsDental{
 					() => ImageStore.Import(bitmap,GetCategoryForPlace(),ImageType.Radiograph,_patient,mimeType:"image/tiff",doPrintHeading:true),
 					() => GetCaptureUnsaved(imagingDevice),out messageUnsaved);
 			}
-			if(document==null) {
+			if(document==null || messageUnsaved!="") {//also one that is in the chart into which this patient was merged
 				bitmap?.Dispose();
 				MessageBox.Show(messageUnsaved);
 				return false;

@@ -83,6 +83,8 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		public MountItem? MountItem { get; set; }
 		///<summary>It was in the chart already: an earlier save, whose answer was lost.</summary>
 		public bool IsRepeated { get; set; }
+		///<summary>Whose chart has it (Document.PatNum), when the patient was merged into another meanwhile and the API told the name. Shown only, never logged or stored.</summary>
+		public string? NameOfKept { get; set; }
 	}
 
 	public static class CaptureSaves {
@@ -94,33 +96,62 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		///<summary>How often a person can file the same image again after it was deleted from the chart.</summary>
 		private const int _countAgainMax=20;
 		public const string CodeDeleted="capture_deleted";
+		private const string CodeMerged="patient_merged";
 
 		///<summary>Files a capture. Throws ApiException: with IsToWait the caller keeps the image and sends the same later, by itself; with any other it keeps the image for a
 		///person. Sent again with the same CaptureKey it is found, not doubled. One that was filed and then deleted from the chart is refused, unless a person files it
-		///(IsByPerson, Recovery): it then gets the next of the keys that are made from its own, so the same filing sent twice is one image all the same.</summary>
+		///(IsByPerson, Recovery): it then gets the next of the keys that are made from its own, so the same filing sent twice is one image all the same.
+		///A patient who was merged into another since: the API names whose chart was kept, and the image is filed there (Document.PatNum), with a key of its own and its file given again, as a file
+		///belongs to the patient it was given for. Not one that a person reassigns: they choose again.</summary>
 		public static CaptureFiled File(CaptureToFile captureToFile) {
 			if(captureToFile.CaptureKey==Guid.Empty) {
 				throw new InvalidOperationException("A capture is filed by its key.");
 			}
+			long patNum=captureToFile.PatNum;
 			Guid captureKey=captureToFile.CaptureKey;
-			for(int i=1;;i++) {
+			HashSet<long> hashSetPatNums=new HashSet<long> { patNum };
+			string? nameOfKept=null;
+			while(true) {
 				try {
-					return File(captureToFile,captureKey);
+					CaptureFiled captureFiled=File(captureToFile,patNum,captureKey);
+					captureFiled.NameOfKept=nameOfKept;
+					return captureFiled;
 				}
-				catch(ApiException ex) when(ex.Status==409 && ex.Code==CodeDeleted && (captureToFile.IsByPerson || captureToFile.Recovery!=null) && i<=_countAgainMax) {
-					ApiLog.Write("MA-ROUTE-IMAGES: a person files an image again that was deleted from the chart: "+ex.ToLogLine());
-					captureKey=MakeKey(captureToFile.CaptureKey.ToString("D"),"again",i.ToString(CultureInfo.InvariantCulture));
+				catch(ApiException ex) when(ex.Status==409 && ex.Code==CodeMerged && captureToFile.Recovery?.Kind!=KindReassigned) {
+					RecordReference? recordReference=ex.References.FirstOrDefault(x => x.Kind==RecordKind.Patient);//after every further merge
+					long patNumKept=recordReference?.Num??0;
+					if(patNumKept<=0 || !hashSetPatNums.Add(patNumKept)) {
+						throw;//nobody can say whose the chart is
+					}
+					ApiLog.Write("MA-ROUTE-IMAGES: patient "+patNum.ToString(CultureInfo.InvariantCulture)+" was merged, the image is filed for patient "+patNumKept.ToString(CultureInfo.InvariantCulture)
+						+": "+ex.ToLogLine());
+					patNum=patNumKept;
+					nameOfKept=recordReference!.Name;
+					captureKey=MakeKey(captureToFile.CaptureKey.ToString("D"),"merged",patNum.ToString(CultureInfo.InvariantCulture));//the same at every try
 				}
 			}
 		}
 
-		private static CaptureFiled File(CaptureToFile captureToFile,Guid captureKey) {
+		private static CaptureFiled File(CaptureToFile captureToFile,long patNum,Guid captureKeyOfPatient) {
+			Guid captureKey=captureKeyOfPatient;
+			for(int i=1;;i++) {
+				try {
+					return FileOnce(captureToFile,patNum,captureKey);
+				}
+				catch(ApiException ex) when(ex.Status==409 && ex.Code==CodeDeleted && (captureToFile.IsByPerson || captureToFile.Recovery!=null) && i<=_countAgainMax) {
+					ApiLog.Write("MA-ROUTE-IMAGES: a person files an image again that was deleted from the chart: "+ex.ToLogLine());
+					captureKey=MakeKey(captureKeyOfPatient.ToString("D"),"again",i.ToString(CultureInfo.InvariantCulture));
+				}
+			}
+		}
+
+		private static CaptureFiled FileOnce(CaptureToFile captureToFile,long patNum,Guid captureKey) {
 			JsonArray jsonArrayImages=new JsonArray();
 			List<(Guid fileKey,string fileName)> listStored=new List<(Guid,string)>();
 			foreach(CaptureImage captureImage in captureToFile.ListImages) {
 				//The same file of the same capture has the same key at every try, also after the program was started again.
-				Guid fileKey=MakeKey(captureKey.ToString("D"),captureToFile.PatNum.ToString(CultureInfo.InvariantCulture),captureImage.Role,captureImage.File.Sha256);
-				JsonObject recordFile=new JsonObject { [nameof(Document.PatNum)]=captureToFile.PatNum,["Extension"]=captureImage.Extension };
+				Guid fileKey=MakeKey(captureKey.ToString("D"),patNum.ToString(CultureInfo.InvariantCulture),captureImage.Role,captureImage.File.Sha256);
+				JsonObject recordFile=new JsonObject { [nameof(Document.PatNum)]=patNum,["Extension"]=captureImage.Extension };
 				if(captureToFile.Recovery?.Kind==KindReassigned) {//to another patient: Image Edit is enough, for the file too
 					recordFile["Reassign"]=new JsonObject { ["ReceivedAt"]=ToText(captureToFile.Recovery.ReceivedAt) };
 				}
@@ -140,11 +171,11 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			//A file that is refused here is left in the store: filed by a person the capture has the same file, and the API gives one that nobody files to this capture.
 			JsonObject answer;
 			try {
-				answer=ImagesCalls.Save<JsonObject>(new object(),ApiOperations.FileCapture,ToBody(captureToFile,captureKey,jsonArrayImages),what:What).Value!;
+				answer=ImagesCalls.Save<JsonObject>(new object(),ApiOperations.FileCapture,ToBody(captureToFile,patNum,captureKey,jsonArrayImages),what:What).Value!;
 			}
-			catch(ApiException ex) when(ex.Status==409 && ex.Code==CodeDeleted) {
+			catch(ApiException ex) when(ex.Status==409 && (ex.Code==CodeDeleted || ex.Code==CodeMerged)) {
 				foreach(Guid fileKey in listStored.Select(x => x.fileKey)) {
-					DocumentSaves.DiscardFile(fileKey);//nothing is filed by this key any more: left there, the API would file it by itself
+					DocumentSaves.DiscardFile(fileKey);//nothing is filed by this key, or for this patient, any more: left there, the API would file it by itself
 				}
 				throw;
 			}
@@ -158,7 +189,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 				foreach((Guid fileKey,string fileName) in listStored.Where(x => x.fileName!=captureFiled.Document.FileName && x.fileName!=captureFiled.DocumentOriginal?.FileName)) {
 					DocumentSaves.DiscardFile(fileKey);//written anew, the picture has other bytes
 				}
-				if(captureFiled.Document.PatNum!=captureToFile.PatNum) {
+				if(captureFiled.Document.PatNum!=patNum) {
 					throw ImagesCalls.MakeRefused(ApiOperations.FileCapture,409,"filed_for_other_patient",Lans.g("CaptureSaves","This image is already in another patient's chart, as image #")
 						+captureFiled.Document.DocNum+Lans.g("CaptureSaves",". Move that image in the Imaging module instead."));
 				}
@@ -166,8 +197,8 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			return captureFiled;
 		}
 
-		private static JsonObject ToBody(CaptureToFile captureToFile,Guid captureKey,JsonArray jsonArrayImages) {
-			JsonObject body=new JsonObject { ["CaptureKey"]=captureKey.ToString("D"),[nameof(Document.PatNum)]=captureToFile.PatNum,["Images"]=jsonArrayImages,
+		private static JsonObject ToBody(CaptureToFile captureToFile,long patNum,Guid captureKey,JsonArray jsonArrayImages) {
+			JsonObject body=new JsonObject { ["CaptureKey"]=captureKey.ToString("D"),[nameof(Document.PatNum)]=patNum,["Images"]=jsonArrayImages,
 				["ImgType"]=captureToFile.ImgType.ToString(),[nameof(Document.PrintHeading)]=captureToFile.PrintHeading,
 				[nameof(Document.ProvNum)]=SetupListCalls.ToKey(captureToFile.ProvNum),[nameof(DocumentPair.ImagingDeviceNum)]=SetupListCalls.ToKey(captureToFile.ImagingDeviceNum) };
 			if(captureToFile.MountNum!=0) {

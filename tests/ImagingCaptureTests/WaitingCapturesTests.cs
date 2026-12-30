@@ -33,6 +33,9 @@ namespace ImagingCapture.Tests {
 		public string CodeRefused;
 		///<summary>A server that gives an image in a slot the slot's teeth and rotation, whatever is sent.</summary>
 		public bool IsSlotDeciding;
+		///<summary>Not 0: the patients were merged into this one, whom CaptureSaves.File files for then.</summary>
+		public long PatNumKept;
+		public string NameOfKept;
 		private long _docNumNext=2000;
 
 		public FilingStore() {
@@ -58,7 +61,7 @@ namespace ImagingCapture.Tests {
 			if(!captureToFile.IsExtra && captureToFile.MountItemNum!=0 && !HashSetSlotsTaken.Add(captureToFile.MountItemNum)) {
 				throw ImagesCalls.MakeRefused(ApiOperations.FileCapture,409,"slot_taken","The slot has an image.");
 			}
-			Document document=new Document { DocNum=_docNumNext++,PatNum=captureToFile.PatNum,DocCategory=captureToFile.ListImages.Last().DocCategory,DateCreated=captureToFile.DateCreated,
+			Document document=new Document { DocNum=_docNumNext++,PatNum=PatNumKept!=0 ? PatNumKept : captureToFile.PatNum,DocCategory=captureToFile.ListImages.Last().DocCategory,DateCreated=captureToFile.DateCreated,
 				Description=captureToFile.IsExtra && captureToFile.MountItemNum!=0 ? "Recovered: slot" : captureToFile.Description,ToothNumbers=captureToFile.ToothNumbers,
 				FileName="Stored"+captureToFile.ListImages.Last().Extension,ImgType=captureToFile.ImgType,IsFlipped=captureToFile.IsFlipped };
 			if(IsSlotDeciding && captureToFile.MountItemNum!=0) {
@@ -73,13 +76,13 @@ namespace ImagingCapture.Tests {
 					: new MountItem { MountItemNum=captureToFile.MountItemNum,MountNum=captureToFile.MountNum,ItemOrder=(int)(captureToFile.MountItemNum-100) };
 				document.MountItemNum=mountItem.MountItemNum;
 			}
-			_dictFiled[captureToFile.CaptureKey]=new CaptureFiled { Document=document,MountItem=mountItem };
+			_dictFiled[captureToFile.CaptureKey]=new CaptureFiled { Document=document,MountItem=mountItem,NameOfKept=NameOfKept };
 			DictStored[captureToFile.CaptureKey]=captureToFile;
 			if(CountAnswersToLose>0) {
 				CountAnswersToLose--;
 				throw new ApiUnavailableException("fileCapture","The answer did not come.");
 			}
-			return new CaptureFiled { Document=document.Copy(),MountItem=mountItem };
+			return new CaptureFiled { Document=document.Copy(),MountItem=mountItem,NameOfKept=NameOfKept };
 		}
 
 		public MountItem RetakeImage(Document document,long mountNum,Guid sessionGuid) {
@@ -470,6 +473,30 @@ namespace ImagingCapture.Tests {
 					CaptureToFile captureToFile=filingStore.DictStored.Values.Single();
 					Assert.AreEqual(expected,captureToFile.PatNum+" "+captureToFile.Recovery.PatNumFrom);
 				}
+			}
+		}
+
+		///<summary>Without the OpenPMS API staff are told to reassign it; through it the image is filed for the patient whose chart was kept, nobody is asked first, and staff read where it is.</summary>
+		[TestMethod]
+		public void AMergedPatientsImage_IsFiledInTheChartThatWasKept_AndStaffAreTold() {
+			using(RecoveryHarness harness=Kept(new FilingStore { PatNumKept=43,NameOfKept="Sampleton, Anna" })) {
+				harness.Store.DictPatients[42].PatStatus=PatientStatus.Archived;
+				harness.Store.DictMergedInto[42]=43;//what the database would say
+				CaptureFilingResult result=harness.Filer.Assign(Keep(harness,1),0,0);
+				Assert.IsTrue(result.IsDone,result.Error);
+				Assert.AreEqual(43,result.PatNum);
+				Assert.AreEqual("This patient was merged into another chart. The image is in the chart of Sampleton, Anna.",result.MergedText);
+				Assert.IsFalse(result.ListWarnings.Any(x => x.Contains("Sampleton")),"The warnings go into the log.");
+			}
+			using(RecoveryHarness harness=Kept(new FilingStore())) {
+				CaptureFilingResult result=harness.Filer.Assign(Keep(harness,1),0,0);
+				Assert.IsTrue(result.IsDone,result.Error);
+				Assert.AreEqual("",result.MergedText);
+			}
+			using(Bitmap bitmap=new Bitmap(4,3)) {
+				PhotoSaveResult result=PhotoSaver.Save(new PhotoFilingStore(new FilingStore { PatNumKept=43 }),bitmap,new PhotoShotPlan(),42,30);
+				Assert.AreEqual(43,result.Document.PatNum);
+				Assert.AreEqual("This patient was merged into another chart. The image is in the chart that was kept.",result.Error,"A name that the user may not see is not told.");
 			}
 		}
 

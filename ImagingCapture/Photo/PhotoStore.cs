@@ -124,6 +124,7 @@ namespace ImagingCapture.Photo {
 					result.Error="The photo was saved but not placed in its slot, which has an image already: it is unmounted.";
 				}
 				result.Document=captureFiled.Document;
+				result.Error=((result.Error??"")+" "+Recovery.CaptureRecoveryText.GetMergedText(patNum,captureFiled)).Trim();
 				if(captureFiled.IsRepeated) {
 					result.IsPlaced=true;
 					return result;//as it is now, whatever was done to it since

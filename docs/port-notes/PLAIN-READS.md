@@ -157,7 +157,7 @@ The number 0 is what a row has that belongs to none. It is never asked for.
 |---|---|---|
 | `Guardians.Refresh` | `listGuardians` by the dependant | by relationship |
 | `Patients.GetBySuperFamily`, `GetSuperFamilyGuarantors` | `listPatients` by super family | without deleted ones |
-| `PatientLinks.GetLinks` for merges, and with it `WasPatientMerged`, `GetPatNumMergedInto` | `getPatientMergedInto` | one question for a patient. Of several patients only the archived ones are asked for, since a merge archives the chart it is made from; a chart that was merged and has another status since then is found only when it is asked for alone |
+| `PatientLinks.GetLinks` for merges, and with it `WasPatientMerged`, `GetPatNumMergedInto` | `getPatientMergedInto` | one question for a patient. Of several patients only the archived ones are asked for, since a merge archives the chart it is made from; a chart that was merged and has another status since then is found only when it is asked for alone. An X-ray or a photo that is filed asks nothing: the refusal of `fileCapture` names whose chart was kept ([MA-ROUTE-IMAGES](MA-ROUTE-IMAGES.md)) |
 | `Patients.GetPatientSpecialtyDef` | `listDefLinks` by the patient | |
 | `Procedures.GetProcsByStatusForPat` | `listProcedures` by patient | those of the statuses, by date |
 | `Counties.DoesExist` | the list in memory | |

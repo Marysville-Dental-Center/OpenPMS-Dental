@@ -82,6 +82,8 @@ namespace ImagingCapture.Save {
 		public bool IsRowDeleted { get; set; }
 		///<summary>Problems after the save that did not undo it (a security-log entry, the mount's provider, Pearl), and the plan's warnings.</summary>
 		public List<string> ListWarnings { get; set; }=new List<string>();
+		///<summary>MA-ROUTE-IMAGES: saved in another chart, into which the patient was merged meanwhile: where it is, by the patient's name. For the screen only, never logged or stored; "" otherwise.</summary>
+		public string MergedText { get; set; }="";
 		///<summary>IMG-DISP-2: a pair was stored: Document is the working image (in the target), DocumentOriginal the 16-bit original (in the category
 		///for originals), DocumentPair the link row.</summary>
 		public bool IsPair { get; set; }
@@ -242,6 +244,7 @@ namespace ImagingCapture.Save {
 			if(request.Target.Mount!=null && request.ProvNum!=0) {
 				request.Target.Mount.ProvNum=request.ProvNum;//as it is stored now
 			}
+			result.MergedText=Recovery.CaptureRecoveryText.GetMergedText(request.Patient.PatNum,captureFiled);
 			try {
 				//Also when it was in the chart already: the answer to its save was lost, so it was not sent then. One that was sent is not sent again (PearlRequests.CanSendToPearl).
 				_radiographStore.SendToPearlIfConfigured(request.Patient,result.Document,plan.IsPair ? plan.DisplayFileBytes : plan.FileBytes,result.MountItem);

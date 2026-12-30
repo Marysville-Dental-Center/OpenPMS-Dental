@@ -104,6 +104,9 @@ namespace ImagingCapture.Recovery {
 		}
 
 		public long GetMergedIntoPatNum(long patNum) {
+			if(ImagesCalls.IsOn()) {
+				throw new InvalidOperationException("The OpenPMS API says it when the image is filed (fileCapture, patient_merged).");
+			}
 			return PatientLinks.GetPatNumMergedInto(patNum);
 		}
 

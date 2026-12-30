@@ -1481,6 +1481,10 @@ namespace ImagingCapture.Session {
 					Log("Saved with a warning: "+warning);
 				}
 			}
+			if(result.MergedText!="") {
+				NoticeText=(result.MergedText+" "+string.Join(" ",result.ListWarnings)).Trim();
+				Log("The patient was merged into another: the image is in the chart of patient "+result.Document.PatNum+".");//no name in the log
+			}
 			Log("Saved DocNum "+result.Document.DocNum+" ("+result.Plan?.Format+") to "+target.GetLabel()+".");
 			PlaySound(CaptureSound.Saved);
 			OnImageSavedExt(image,record,result);

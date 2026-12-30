@@ -7,6 +7,7 @@ using System.Text;
 using ImagingCapture.Save;
 using ImagingDeviceManager.Capture;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace ImagingCapture.Recovery {
 	///<summary>The texts of the quarantine window and Recover recent captures (design 7.1, 7.12, 10.7): the document labels, the security-log
@@ -16,6 +17,14 @@ namespace ImagingCapture.Recovery {
 		public const string RecoveredLabelPrefix="Recovered: ";
 		///<summary>Document.Description of a reassigned capture: it says where the image came from without naming the other patient.</summary>
 		public const string ReassignedDescription="Reassigned capture";
+		///<summary>For the screen only, as it has a patient's name: where the image is when its patient, patNum, was merged into another meanwhile; "" for any other.</summary>
+		public static string GetMergedText(long patNum,CaptureFiled captureFiled) {
+			if(captureFiled.Document.PatNum==patNum) {
+				return "";
+			}
+			return "This patient was merged into another chart. The image is in the chart "+(string.IsNullOrEmpty(captureFiled.NameOfKept) ? "that was kept." : "of "+captureFiled.NameOfKept+".");
+		}
+
 		public const string AssignLogPrefix="Unassigned capture assigned: ";
 		public const string RecoverLogPrefix="Journal capture recovered: ";
 		public const string ReassignLogPrefix="Unassigned capture reassigned: ";

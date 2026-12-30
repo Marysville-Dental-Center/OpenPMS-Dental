@@ -21,6 +21,8 @@ namespace OpenPmsApi.Tests {
 		private readonly List<string> _listDiscarded=new List<string>();
 		///<summary>Captures whose image somebody deleted from the chart: the API refuses their keys for good.</summary>
 		private readonly HashSet<string> _hashSetDeleted=new HashSet<string>(StringComparer.Ordinal);
+		///<summary>Merged patients: whom the refusal names, 0 for nobody.</summary>
+		private readonly Dictionary<long,long> _dictMergedInto=new Dictionary<long,long>();
 		private FormsKit _kit=null!;
 
 		[TestInitialize]
@@ -45,6 +47,13 @@ namespace OpenPmsApi.Tests {
 					filed=filed.DeepClone().AsObject();
 					filed["IsRepeated"]=true;
 					return filed;
+				}
+				if(_dictMergedInto.TryGetValue((long)call.Body["PatNum"]!,out long patNumKept)) {
+					throw new FakeSetupListsApi.Refusal(409,"patient_merged","The patient was merged into another",x => {
+						if(patNumKept!=0) {
+							x["references"]=new JsonArray(new JsonObject { ["kind"]="Patient",["num"]=patNumKept,["text"]="patient #"+patNumKept,["name"]="Sampleton, Anna" });
+						}
+					});
 				}
 				JsonArray jsonArrayImages=call.Body["Images"]!.AsArray();
 				filed=new JsonObject { ["CaptureKey"]=captureKey,["IsRepeated"]=false,["Document"]=MakeDocument(call.Body,jsonArrayImages.Last()!,81),["DocumentOriginal"]=null,
@@ -230,6 +239,69 @@ namespace OpenPmsApi.Tests {
 			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(403,"not_granted","Not granted",x => x["Permissions"]=new JsonArray("ImageEdit"));
 			ex=Assert.Throws<ApiException>(() => CaptureSaves.File(captureToFile));
 			Assert.AreEqual("Not authorized for "+B.GroupPermissions.GetDesc(B.EnumPermType.ImageEdit)+".",ex.Message,"What the API says it needed.");
+		}
+
+		///<summary>Nobody asks first whether the patient was merged: that would need a right that who takes X-rays may not have. The refusal names whose chart was kept, over every further merge, and the image
+		///goes there: with a key of its own, and its file given again, as the first one belongs to the merged patient and is taken back. Once, however often it is sent.</summary>
+		[TestMethod]
+		public void APatientWhoWasMerged_TheImageGoesIntoTheChartThatWasKept_Once() {
+			foreach(string kind in new[] { "","Assigned","Recovered" }) {//the one who took it, by itself, and a person who files it later
+				foreach(long patNumKept in new long[] { 12,13 }) {
+					_dictMergedInto.Clear();
+					_dictMergedInto[11]=patNumKept;
+					if(patNumKept==13) {
+						_dictMergedInto[12]=13;//merged twice: the first answer names the last
+					}
+					_dictFiled.Clear();
+					_listDiscarded.Clear();
+					CaptureToFile captureToFile=Capture();
+					captureToFile.CaptureKey=Guid.NewGuid();
+					if(kind!="") {
+						captureToFile.Recovery=new CaptureRecovery { Kind=kind,ReceivedAt=_dateTime,TakenByUserNum=9,Text="file x.bmp" };
+					}
+					_kit.TakeRequests();
+					CaptureFiled captureFiled=CaptureSaves.File(captureToFile);
+					Assert.AreEqual(patNumKept+" Sampleton, Anna",captureFiled.Document.PatNum+" "+captureFiled.NameOfKept);
+					Assert.IsFalse(_kit.ListLog.Any(x => x.Contains("Sampleton")),"No name in the log.");
+					Assert.IsFalse(captureFiled.IsRepeated);
+					Assert.AreEqual(40L,(long)_kit.GetBody()["MountNum"]!,"The merge moved the mount, and the image keeps its place.");
+					CollectionAssert.AreEqual(new[] { "POST /documents/Files","POST /documents/Captures","POST /documents/Files/Discard","POST /documents/Files","POST /documents/Captures" },
+						_kit.TakeRequests().Where(x => x.StartsWith("POST",StringComparison.Ordinal)).ToList());
+					List<JsonObject> listFiles=_kit.Api.ListFiles.TakeLast(2).Select(x => x.body).ToList();
+					Assert.AreEqual("11 "+patNumKept,listFiles[0]["PatNum"]+" "+listFiles[1]["PatNum"]);
+					Assert.AreNotEqual((string?)listFiles[0]["FileKey"],(string?)listFiles[1]["FileKey"]);
+					Assert.AreEqual((string?)listFiles[0]["FileKey"],_listDiscarded.Single());
+					Assert.AreNotEqual(captureToFile.CaptureKey.ToString("D"),_dictFiled.Keys.Single());
+					Assert.IsTrue(CaptureSaves.File(captureToFile).IsRepeated,"Its answer was lost, and it is sent again: the same image.");
+					Assert.AreEqual(1,_dictFiled.Count);
+				}
+			}
+		}
+
+		///<summary>The kept chart is merged too before the image is there; then merges that lead in a circle, a refusal that names nobody, and a second refusal for another reason: the image waits.</summary>
+		[TestMethod]
+		public void APatientWhoWasMerged_ASecondRefusal() {
+			_dictMergedInto[11]=12;
+			_dictMergedInto[12]=13;
+			Assert.AreEqual(13,CaptureSaves.File(Capture()).Document.PatNum);
+			_dictFiled.Clear();
+			void AssertRefused(string code,CaptureToFile captureToFile) {
+				ApiException ex=Assert.Throws<ApiException>(() => CaptureSaves.File(captureToFile));
+				Assert.AreEqual(code,ex.Code);
+				Assert.IsFalse(CaptureSaves.IsToWait(ex));
+				Assert.AreEqual(0,_dictFiled.Count);
+			}
+			_dictMergedInto[13]=11;
+			AssertRefused("patient_merged",Capture());
+			_dictMergedInto.Clear();
+			_dictMergedInto[11]=0;
+			AssertRefused("patient_merged",Capture());
+			_dictMergedInto[11]=12;
+			_hashSetDeleted.Add(CaptureSaves.MakeKey(_captureKey.ToString("D"),"merged","12").ToString("D"));
+			AssertRefused("capture_deleted",Capture());
+			CaptureToFile captureToFileReassigned=Capture();
+			captureToFileReassigned.Recovery=new CaptureRecovery { Kind="Reassigned",ReceivedAt=_dateTime,TakenByUserNum=9,PatNumFrom=14,Reason="Wrong chart",Text="file x.bmp" };
+			AssertRefused("patient_merged",captureToFileReassigned);//a person chose this patient, and chooses again
 		}
 
 		[TestMethod]

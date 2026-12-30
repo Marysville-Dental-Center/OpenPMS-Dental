@@ -518,7 +518,7 @@ namespace ImagingCapture.Recovery {
 			ListResults.Add(result);
 			item.IsDone=true;
 			item.DoneText=GetDoneText(result);
-			ResultText=item.DoneText+(result.ListWarnings.Count==0 ? "" : " "+string.Join(" ",result.ListWarnings));
+			ResultText=string.Join(" ",new[] { item.DoneText,result.MergedText }.Concat(result.ListWarnings).Where(x => !string.IsNullOrEmpty(x)));
 			ErrorText="";
 			ClearStep();
 			NotifyChanged();

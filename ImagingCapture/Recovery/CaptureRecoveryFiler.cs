@@ -80,6 +80,8 @@ namespace ImagingCapture.Recovery {
 		public string Error { get; set; }="";
 		///<summary>Problems after the filing that did not undo it (a security-log entry, the file's move), for the window.</summary>
 		public List<string> ListWarnings { get; set; }=new List<string>();
+		///<summary>RadiographSaveResult.MergedText: for the window, never logged or stored.</summary>
+		public string MergedText { get; set; }="";
 		///<summary>The patient the capture was filed for (0 for a Discard).</summary>
 		public long PatNum { get; set; }
 		public Document Document { get; set; }
@@ -200,7 +202,8 @@ namespace ImagingCapture.Recovery {
 				error="The originating patient (patient #"+entry.PatNum+") was deleted. Use Reassign.";
 				return null;
 			}
-			long patNumMergedInto=Store.GetMergedIntoPatNum(patient.PatNum);
+			//Through the OpenPMS API nobody is asked first, which would need a right that who takes X-rays may not have: filing says it, and files for the patient whose chart was kept (CaptureSaves.File).
+			long patNumMergedInto=FilingStore!=null ? 0 : Store.GetMergedIntoPatNum(patient.PatNum);
 			if(patNumMergedInto>0) {
 				error="The originating patient (patient #"+entry.PatNum+") was merged into patient #"+patNumMergedInto
 					+". Use Reassign to file the image for that patient.";
@@ -380,7 +383,8 @@ namespace ImagingCapture.Recovery {
 				resultRefused.IsStillWaiting=resultSave.IsWaiting;
 				return resultRefused;
 			}
-			CaptureFilingResult result=NewResult(action,entry,plan.Patient.PatNum,resultSave,plan.Mount,plan.TargetText);
+			long patNumFiled=resultSave.IsLoggedByApi ? resultSave.Document.PatNum : plan.Patient.PatNum;//another one when the patient was merged
+			CaptureFilingResult result=NewResult(action,entry,patNumFiled,resultSave,plan.Mount,plan.TargetText);
 			string copyText=GetCopyText(entry,resultSave);
 			if(!resultSave.IsLoggedByApi) {
 				WriteLog(EnumPermType.ImageCreate,plan.Patient.PatNum,CaptureRecoveryText.GetAssignLogText(entry,plan.Patient,plan.TargetText,
@@ -388,7 +392,7 @@ namespace ImagingCapture.Recovery {
 			}
 			List<KeyValuePair<string,string>> listFields=new List<KeyValuePair<string,string>> {
 				Pair("DispositionUser",Store.GetUserName()),
-				Pair("DispositionPatNum",ToText(plan.Patient.PatNum)),
+				Pair("DispositionPatNum",ToText(patNumFiled)),
 				Pair("DispositionDocNum",ToText(resultSave.Document.DocNum)),
 				Pair("DispositionTarget",plan.TargetText),
 			};
@@ -957,6 +961,7 @@ namespace ImagingCapture.Recovery {
 				IsCopy8BitOf16Bit=resultSave.Plan!=null && resultSave.Plan.IsCopyOf16Bit,
 			};
 			result.ListWarnings.AddRange(resultSave.ListWarnings);
+			result.MergedText=resultSave.MergedText;
 			return result;
 		}
 

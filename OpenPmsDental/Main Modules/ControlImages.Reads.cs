@@ -144,7 +144,7 @@ namespace OpenPmsDental {
 			string message;
 			bool isFiled=ImagesCalls.IsOn() ? ImagingCapture.Save.UnsavedImageKeeper.FilePhoto(bitmap,photoUnsaved,out message)!=null
 				: ImagingCapture.Save.UnsavedImageKeeper.SavePhoto(bitmap,() => ImageStore.Import(bitmap,defNumCategory,ImageType.Photo,Patients.GetPat(patNum)),() => photoUnsaved,out message)!=null;
-			if(!isFiled) {
+			if(!isFiled || message!="") {//also one that is in the chart into which this patient was merged
 				MessageBox.Show(message);
 				return;
 			}
