@@ -30,6 +30,8 @@ namespace OpenPmsDentalBusiness.Api {
 		public string Message { get; }
 		///<summary>With GoOn: this build is not the published one, and this computer may publish it: asked once somebody has signed in. Else null.</summary>
 		public ReleaseDecision? DecisionPublish { get; internal set; }
+		///<summary>With NoAddress and Refused, where the program ends.</summary>
+		public int ExitCode { get; internal set; }=106;//as without a connection to the database
 
 		public StartAnswer(StartOutcome startOutcome,string message) {
 			Outcome=startOutcome;
@@ -71,6 +73,17 @@ namespace OpenPmsDentalBusiness.Api {
 				return new StartAnswer(StartOutcome.NoAnswer,ex.Message);
 			}
 			StartAnswer startAnswer=Judge(runningProgramCheck);
+			if(startAnswer.Outcome==StartOutcome.Update && releaseIdentityRunning!=null && programGate.StatusLast!=null) {
+				//Judge says only that this build may not go on beside the published one. A build that is newer, on a computer that may not publish it, finds nothing to fetch: it says so and ends (174),
+				//as with a database (PrefL.CheckProgramVersion).
+				RunningProgramFacts runningProgramFacts=ProgramGate.GetFacts(programGate.StatusLast,funcIsThisComputer);
+				ReleaseIdentity? releaseIdentityPublished=ForkReleases.ParseProgramVersion(runningProgramFacts.State.ForkProgramVersion);
+				ReleaseDecision? releaseDecisionStart=releaseIdentityPublished==null ? null : ForkReleases.Decide(runningProgramFacts.FuncGetManifest(releaseIdentityPublished),releaseIdentityRunning,
+					runningProgramFacts.FuncGetUpdateServerRole(),isDebugBuild:false,programGate.StatusLast.UpdateServerName??"");
+				if(releaseDecisionStart?.Action==ReleaseAction.RefuseNewerThanPublished) {
+					return new StartAnswer(StartOutcome.Refused,releaseDecisionStart.Message) { ExitCode=ForkVersionGuard.EXIT_CODE_RELEASE_NEWER_THAN_PUBLISHED };
+				}
+			}
 			if(startAnswer.Outcome==StartOutcome.GoOn && !runningProgramCheck.IsPublishedBuild && releaseIdentityRunning!=null && programGate.StatusLast!=null) {
 				ReleaseDecision releaseDecision=ProgramGate.Decide(programGate.StatusLast,releaseIdentityRunning,funcIsThisComputer);
 				startAnswer.DecisionPublish=releaseDecision.Action==ReleaseAction.Publish ? releaseDecision : null;

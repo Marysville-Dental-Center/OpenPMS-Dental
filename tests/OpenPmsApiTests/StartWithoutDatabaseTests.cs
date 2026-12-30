@@ -222,6 +222,29 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(Ask().Message,"OpenPmsDentalDbSettings.exe");
 		}
 
+		///<summary>The new release was installed on a computer that does not publish, before it was published: the start says which computer publishes and ends with 174. It closed without a word.</summary>
+		[TestMethod]
+		public void ANewerBuildThanThePublishedOne_OnAnotherComputer_SaysWhy_AndEnds() {
+			SystemProgramStatus systemProgramStatus=Current();
+			systemProgramStatus.ReleaseVersion="0.5.3";
+			systemProgramStatus.BuildId="bbbbbbbbbbbb2222";
+			systemProgramStatus.UpdateServerName="SERVER-2";
+			SetStatus(systemProgramStatus);
+			StartAnswer startAnswer=Ask();
+			Assert.AreEqual(StartOutcome.Refused,startAnswer.Outcome,"There is nothing to fetch.");
+			Assert.AreEqual(174,startAnswer.ExitCode);
+			StringAssert.Contains(startAnswer.Message,"newer than the published release");
+			StringAssert.Contains(startAnswer.Message,"SERVER-2");
+			systemProgramStatus.UpdateServerName="SERVER-1";//the computer that publishes: it runs, and is asked after the sign-in
+			Assert.AreEqual(StartOutcome.GoOn,Ask().Outcome);
+			systemProgramStatus.UpdateServerName="SERVER-2";
+			systemProgramStatus.ReleaseVersion="0.7";
+			Assert.AreEqual(StartOutcome.Update,Ask().Outcome,"A newer one is published: it is fetched.");
+			systemProgramStatus.ReleaseVersion=null;
+			systemProgramStatus.BuildId=null;
+			Assert.AreEqual(StartOutcome.GoOn,Ask().Outcome,"Nothing is published yet.");
+		}
+
 		///<summary>READS-TP: the check for a new version while somebody works (UPDATE-CHECK) asks the service only, and says what the startup rules would do.</summary>
 		[TestMethod]
 		public void ANewVersionWhileSomebodyWorks_IsToldFromTheServicesAnswer() {

@@ -70,7 +70,7 @@ namespace OpenPmsDental {
 						return false;
 					default:
 						MessageBox.Show(startAnswer.Message,"Open PMS - Dental");
-						ExitCode=106;//as without a connection to the database
+						ExitCode=startAnswer.ExitCode;
 						Environment.Exit(ExitCode);
 						return false;
 				}
