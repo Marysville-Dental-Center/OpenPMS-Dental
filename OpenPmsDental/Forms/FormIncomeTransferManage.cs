@@ -15,6 +15,8 @@ namespace OpenPmsDental {
 		private Family _family;
 		private Patient _patient;
 		private PaymentEdit.ConstructResults _constructResults;
+		///<summary>For the Audit Trail.</summary>
+		private const string LOG_TRANSFER_CLAIMS="Automatic transfer of claims pay as total from income transfer.";
 
 		public FormIncomeTransferManage(Family family,Patient patient) {
 			_family=family;
@@ -26,9 +28,9 @@ namespace OpenPmsDental {
 
 		private void FormIncomeTransferManage_Load(object sender,EventArgs e) {
 			//Intentionally check by the payment create permission even though it is claim supplementals (InsPayCreate).
-			if(Security.IsAuthorized(EnumPermType.PaymentCreate,DateTime.Today,true)) {
+			if(Security.IsAuthorized(EnumPermType.PaymentCreate,DateTime.Today,true) && !Reads_TransferClaimsFirst()) {
 				try {
-					PaymentEdit.TransferClaimsPayAsTotal(_patient.PatNum,_family.GetPatNums(),"Automatic transfer of claims pay as total from income transfer.");
+					PaymentEdit.TransferClaimsPayAsTotal(_patient.PatNum,_family.GetPatNums(),LOG_TRANSFER_CLAIMS);
 				}
 				catch(ApplicationException ex) {
 					FriendlyException.Show(ex.Message,ex);

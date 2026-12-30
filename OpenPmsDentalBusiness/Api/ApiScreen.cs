@@ -18,6 +18,8 @@ namespace OpenPmsDentalBusiness.Api {
 		ApiScreenScope ToScope();
 		///<summary>Whether it asks for another part or view of the same record, whose opening is written down already: the API then writes no second one.</summary>
 		bool IsSameOpening(IApiScreenAsked apiScreenAskedBefore) => false;
+		///<summary>What the window saves before it is asked, for the first time; its answer brings the screen when it can. Null for nearly every window.</summary>
+		ApiFirstSave? FirstSave => null;
 	}
 
 	///<summary>A list whose answer comes in pages (Offset, Next, Items): all of them are asked for before it is drawn, so that whoever chooses all rows or prints has them all.</summary>
@@ -180,6 +182,10 @@ namespace OpenPmsDentalBusiness.Api {
 			ApiScreenRefresh<TData>? apiScreenRefresh=null;
 			apiScreenRefresh=new ApiScreenRefresh<TData>(new ApiScreenDescription(_name,question.MakeCall().Operation.ChangedBy!,question.ToScope(),_surroundings.FuncGetTimeZone()),
 				async (apiScreenQuestion,cancellationToken) => {
+					ApiScreenAnswer<TData>? apiScreenAnswer=SaveFirst(question);
+					if(apiScreenAnswer!=null) {
+						return apiScreenAnswer;
+					}
 					ApiCall apiCall=question.MakeCall();
 					apiCall.IsBackground=apiScreenQuestion.Why==ApiScreenWhy.ByItself;
 					apiCall.IsReread|=_isOpened;
@@ -191,6 +197,21 @@ namespace OpenPmsDentalBusiness.Api {
 				actionFailed:x => Failed(apiScreenRefresh!,x),actionAnswered:() => Answered(apiScreenRefresh),actionChanged:_actionChanged==null ? (Action<bool>?)null : x => Changed(apiScreenRefresh!,x));
 			_apiScreenRefresh=apiScreenRefresh;
 			apiScreenRefresh.Start();
+		}
+
+		///<summary>Off the window's thread. Null: the screen is still to be asked for.</summary>
+		private ApiScreenAnswer<TData>? SaveFirst(TQuestion question) {
+			ApiNamedScreenAnswer? apiNamedScreenAnswer=question.FirstSave?.Run(question.ToNamed());
+			if(apiNamedScreenAnswer?.Outcome!=ApiNamedScreenOutcome.There) {
+				return null;
+			}
+			try {
+				return ApiScreenReads.ReadSaved(apiNamedScreenAnswer,x => _funcRead(question,x));
+			}
+			catch(ApiException ex) {
+				ApiLog.Write(_name+": what the first save brought cannot be used: "+ex.ToLogLine());
+				return null;
+			}
 		}
 
 		private void Draw(ApiScreenRefresh<TData> apiScreenRefresh,TData data) {

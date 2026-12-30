@@ -18,6 +18,8 @@ namespace OpenPmsDentalBusiness.Api {
 		public bool IsFirstPageOnly { get; }
 		///<summary>For a window beside a screen that has opened the same record already: its first reading is no second opening in the audit trail (ApiCall.IsReread).</summary>
 		public bool IsReread { get; set; }
+		///<summary>For a window that saves something as it opens. No part of what is asked.</summary>
+		public ApiFirstSave? FirstSave { get; set; }
 
 		///<param name="parameters">By the names of the specification; one that is null or empty is left out.</param>
 		///<param name="dateFrom">With dateTo, for an operation whose events are compared by day: the days asked for.</param>

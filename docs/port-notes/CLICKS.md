@@ -42,6 +42,7 @@ Every area read and saved through the API, each answer after 5 ms. "One after an
 | Edit Claim opened from Account | 3 (before 5) | 5 | 3 | 3 | 1 | the window's two measured (the claim, then the hold on it), the rest by code |
 | New Payment opened | 1 | 1 | 1 | 0 | 0 | measured |
 | A task opened | 1 | 1 | 1 | 0 | 0 | measured |
+| Income Transfer Manager opened | 2 (before 3, and one for each row that was moved) | 2 | 1 | 1 | 0 | by code; the save that puts claim payments by total onto procedures brings the charges, the transfers are asked for beside it |
 | Edit Procedure saved | 1 (before 3; 4 with the claims' area) | 3 | 1 | 3 | 1 | by code |
 | Edit Claim: Save, a claim that does not wait to be sent | 1 (before 3) | 3 | 1 | 3 | 1 | by code; the hold on the claim is given back after it |
 | Edit Claim: Save, a claim that waits to be sent | 3 (before 4) | 4 | 3 | 4 | 3 | by code; the claim's row for sending and the check of what is missing come after the save |
@@ -50,6 +51,10 @@ Every area read and saved through the API, each answer after 5 ms. "One after an
 | A commlog opened; saved | 1; 1 | 1 | 1 | 1; 1 | 1; 1 | the save measured, the name by code |
 
 In the tests of these windows 418 of about 3,000 questions repeated one of the same click and are no longer sent, 151 of them for the same family. Some of them are the tests' own.
+
+### A window that saves as it opens
+
+The save goes first, in the background, and names the window's list, so its answer brings the list (`ApiFirstSave`, given to the list's question). Refused, or by an API that does not bring it, the list is asked for as ever.
 
 ### One request for a save
 

@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
+using System.Threading;
 using System.Windows.Forms;
 using BPROCTests;
 using GroupNoteTests;
@@ -438,6 +439,80 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(arrayTexts[0],arrayTexts[1],"Database:\n"+string.Join("\n",arrayTexts[0])+"\nAPI:\n"+string.Join("\n",arrayTexts[1]));
 			StringAssert.Contains(string.Join("\n",arrayTexts[1]),"DocT|Fay Sampleton|");
 			StringAssert.Contains(string.Join("\n",arrayTexts[1]),"Interest","A plan's charge.");
+		}
+
+		///<summary>The claims are the API's too: what insurance paid by total goes onto the procedures as the window opens.</summary>
+		private static void OpenIncomeTransfer(Owed owed,Func<TransferClaimsPayAsTotalResponse> funcTransfer,Action<Rig,FormIncomeTransferManage> action,Action<List<string>> actionMessages) {
+			using Rig rig=new Rig(isApi:true);
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Ledger || x==ApiArea.Claims;
+			ApiClaims.FuncGetSessionOverride=OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride;
+			try {
+				Assert.IsTrue(Security.IsAuthorized(EnumPermType.PaymentCreate,DateTime.Today,true),"Without the right nothing is transferred.");
+				ServeCharges(rig,owed.PatientCur);
+				rig.Practice.PathInSaves=PathCharges(owed.PatientCur);
+				rig.Kit!.Api.Serve(ApiOperations.TransferClaimsPayAsTotal,call => ScreenPractice.ToNode(funcTransfer()));
+				Family family=Patients.GetFamily(owed.PatientCur.PatNum);
+				rig.TakeAsked();
+				actionMessages(InWindow(() => new FormIncomeTransferManage(family,owed.PatientCur),"FormIncomeTransferManage_Load",form => action(rig,form)));
+			}
+			finally {
+				ApiClaims.FuncGetSessionOverride=null;
+			}
+		}
+
+		private static string AskedCharges(Patient patient) {
+			return "/accountmodules/"+patient.PatNum+"/Charges?Transfer=true&AsOf="+ToDate(DateTime.Today);
+		}
+
+		///<summary>CLICKS: the window waited for the save, then asked for the charges. Now the save is sent beside the question for the transfers, brings the charges, and the window waits for nothing.</summary>
+		[TestMethod]
+		public void IncomeTransferManager_TheSaveAsItOpens_BringsTheCharges_AndTheWindowDoesNotWait() {
+			using Owed owed=new Owed();
+			owed.AddPayment(0,payType:0);
+			using ManualResetEventSlim manualResetEventSlim=new ManualResetEventSlim();
+			OpenIncomeTransfer(owed,() => {
+				Assert.IsTrue(manualResetEventSlim.Wait(TimeSpan.FromSeconds(20)),"The window waits for its save.");
+				return new TransferClaimsPayAsTotalResponse();
+			},(rig,form) => {
+				GridOD gridImbalances=WindowRig.Get<GridOD>(form,"gridImbalances");
+				WaitUntil(() => WindowRig.Get<GridOD>(form,"gridTransfers").ListGridRows.Count==1,"the transfers, which do not wait for the save");
+				Assert.AreEqual(0,gridImbalances.ListGridRows.Count);
+				Assert.IsFalse(WindowRig.Get<Control>(form,"butTransfer").Enabled);
+				manualResetEventSlim.Set();
+				WaitUntil(() => gridImbalances.ListGridRows.Count>0,"the charges");
+				Pump();
+				Assert.AreEqual("getAccountCharges?PatNum="+owed.PatientCur.PatNum+"&Transfer=true&AsOf="+ToDate(DateTime.Today),
+					Uri.UnescapeDataString(rig.Kit!.Server.GetRequests().Single(x => x.Method=="POST").GetHeader("Openpms-Screen")));
+				CollectionAssert.AreEqual(new[] { "/payments?PatNums="+owed.PatientCur.PatNum+"&PayType=0","POST /claimprocs/TransferPayAsTotal" },rig.TakeAsked().Split('\n').Order(StringComparer.Ordinal).ToArray());
+				WindowRig.Get<DateTimePicker>(form,"datePickerAsOf").Value=DateTime.Today.AddDays(-1);
+				WindowRig.Call(form,"RefreshWindow");
+				Pump();
+				Assert.IsFalse(rig.TakeAsked().Contains("POST "),"Once, as the window opens.");
+			},listMessages => Assert.AreEqual(0,listMessages.Count,string.Join("\n",listMessages)));
+		}
+
+		///<summary>Money of a claim without procedures becomes a payment, which belongs among the transfers: they were asked for before it was there.</summary>
+		[TestMethod]
+		public void IncomeTransferManager_APaymentMadeAsItOpens_IsAmongTheTransfers() {
+			using Owed owed=new Owed();
+			OpenIncomeTransfer(owed,() => ListsPractice.FromDatabase(() => new TransferClaimsPayAsTotalResponse { PaymentNums=new List<long> { owed.AddPayment(0,payType:0) },PaySplitNums=new List<long> { 990001 } }),
+				(rig,form) => {
+					WaitUntil(() => WindowRig.Get<GridOD>(form,"gridImbalances").ListGridRows.Count>0 && WindowRig.Get<GridOD>(form,"gridTransfers").ListGridRows.Count==1,"the payment that the save made");
+					Pump();
+					Assert.AreEqual(2,rig.TakeAsked().Split('\n').Count(x => x.StartsWith("/payments?")),"Once beside the save, and once after it.");
+				},
+				listMessages => Assert.AreEqual(0,listMessages.Count,string.Join("\n",listMessages)));
+		}
+
+		///<summary>It is said, and the window has the account as it is.</summary>
+		[TestMethod]
+		public void IncomeTransferManager_TheSaveAsItOpens_Refused_IsSaid_AndTheChargesAreThere() {
+			using Owed owed=new Owed();
+			OpenIncomeTransfer(owed,() => throw new FakeSetupListsApi.Refusal(422,"validation_failed","Not this one."),(rig,form) => {
+				WaitUntil(() => WindowRig.Get<GridOD>(form,"gridImbalances").ListGridRows.Count>0,"the charges");
+				Pump();
+				CollectionAssert.Contains(rig.TakeAsked().Split('\n'),AskedCharges(owed.PatientCur));
+			},listMessages => Assert.AreEqual(1,listMessages.Count,string.Join("\n",listMessages)));
 		}
 		#endregion Income Transfer Manager
 	}
