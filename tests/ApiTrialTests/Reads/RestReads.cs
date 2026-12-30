@@ -77,7 +77,7 @@ namespace ApiTrialTests.Reads {
 						Rules=new ReadRules { Keys={ [ReadResult.NAME]="What,Num" },TablesWithoutOrder=new[] { ReadResult.NAME } } });
 			} };
 			yield return new ReadTrial("Medical Labs") { Operations=new[] { ApiOperations.ListMedLabOrders },Rights=new[] { EnumPermType.ChartModule },Cases=GetMedLabs };
-			yield return new ReadTrial("Patients.GetPatBySSN") { Covers=new[] { "Patients.GetPatBySSN" },Operations=new[] { ApiOperations.SearchPatients,ApiRowTables.Get<Patient>().Get! },Rights=_arrayRightsPatient,
+			yield return new ReadTrial("Patients.GetPatBySSN") { Covers=new[] { "Patients.GetPatBySSN" },Operations=new[] { ApiRowTables.Get<Patient>().Get! },Rights=_arrayRightsPatient,//and searchPatients before it, for whoever is signed in
 				//Only numbers that one patient has: with several the program takes any of them
 				Cases=x => x.GetNums("SELECT MIN(PatNum) FROM patient WHERE SSN!='' AND PatStatus!="+(int)PatientStatus.Deleted+" GROUP BY SSN HAVING COUNT(*)=1 ORDER BY MIN(PatNum) LIMIT 5").Select(patNum => {
 					string ssn=Patients.GetPat(patNum).SSN;
