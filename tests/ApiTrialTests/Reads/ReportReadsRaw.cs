@@ -79,6 +79,7 @@ namespace ApiTrialTests.Reads {
 			readTrial.Rights=new[] { permType };
 			readTrial.Writes=new[] { EnumPermType.Reports,EnumPermType.UserQuery }.Append(permType).Distinct().ToArray();
 			if(permType==EnumPermType.UserQuery) {
+				readTrial.IsRawReport=true;
 				readTrial.Cases=readData => {
 					StoreFirstLook();
 					return funcCases(readData);

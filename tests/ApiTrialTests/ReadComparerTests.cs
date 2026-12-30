@@ -322,6 +322,22 @@ namespace ApiTrialTests {
 			StringAssert.Contains(Judge(200,2),"(a second one within 60 minutes)");
 		}
 
+		///<summary>The program's lines have the query's words; the service's are those of any report, with each run or once within an hour.</summary>
+		[TestMethod]
+		public void ARawReport_HasTheLineOfAReport() {
+			LineWritten lineProgram=new LineWritten("19","1","0","SELECT 1");
+			LineWritten lineService=new LineWritten("19","1","0","Patients - Raw report run.");
+			ReadWrites readWrites=new ReadWrites(new[] { "19","22" },isLineEachHour:true,isRawReport:true);
+			string Judge(double minutes,params LineWritten[] arrayLines) => string.Join("\r\n",readWrites.Judge(MakeWritten(lineProgram),new[] { (MakeWritten(arrayLines),_dateTime.AddMinutes(minutes)) }));
+			StringAssert.Contains(Judge(0),"(the API writes no such line)");
+			Assert.AreEqual("",Judge(1,lineService));
+			Assert.AreEqual("",Judge(2,lineService));
+			Assert.AreEqual("",Judge(30));
+			StringAssert.Contains(Judge(31,lineService,lineService),"(not the one line of a report)");
+			StringAssert.Contains(Judge(32,lineProgram),"(not the one line of a report)");
+			StringAssert.Contains(Judge(200),"(the API writes no such line)");
+		}
+
 		[TestMethod]
 		public void Written_AReread_HasNoLine_AndASecondOpeningHasItsOwn() {
 			ReadWrites readWrites=new ReadWrites(new[] { "66" },isLineEachTime:true,isReread:true);

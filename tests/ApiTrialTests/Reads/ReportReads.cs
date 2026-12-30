@@ -9,6 +9,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
+using DataConnectionBase;
 using OpenPmsDental;
 using OpenPmsDental.ReportingComplex;
 using OpenPmsDental.UI;
@@ -42,6 +43,7 @@ namespace ApiTrialTests.Reads {
 		///<summary>The menu writes a line for each report that it opens, the service one within an hour.</summary>
 		private static ReadTrial Make(string name,Func<ReadData,IEnumerable<ReadCase>> cases) {
 			return new ReadTrial(name) { Covers=new[] { "ReportRuns.Run" },Rights=new[] { EnumPermType.Reports },Writes=new[] { EnumPermType.Reports },IsLineEachHour=true,Cases=cases,
+				NameOfLine=string.Join(", ",name.Split(", ").Take(2)),//"Report, Unearned Income" of "Report, Unearned Income, net"
 				Operations=new[] { ApiOperations.RunReport,ApiOperations.GetReportRun,ApiOperations.ListReportRunRows } };
 		}
 
@@ -189,6 +191,22 @@ namespace ApiTrialTests.Reads {
 			return new ReadCase(name,open,Security.IsAuthorized(EnumPermType.Reports,true) ? open : () => new ReportRuns().Run(report,reportRunRequest));
 		}
 
+		///<summary>The middle initial that only the API's name has on this page (decided, READS-REPORTS). A name as it is stored gets it, when it can be only one.</summary>
+		private static void AddInitials(DataSet dataSet) {
+			using DataTable tablePatients=new DataConnection().GetTable("SELECT LName,FName,MiddleI FROM patient");
+			Dictionary<string,string[]> dictNames=tablePatients.Rows.Cast<DataRow>().GroupBy(x => TrimBlank(x["LName"]+", "+x["FName"]),x => TrimBlank(x["LName"]+", "+x["FName"]+" "+x["MiddleI"]))
+				.ToDictionary(x => x.Key,x => x.Distinct().ToArray());
+			foreach(DataTable table in dataSet.Tables) {
+				foreach(DataColumn dataColumn in table.Columns.Cast<DataColumn>().Where(x => x.ColumnName.EndsWith(" Patient",StringComparison.Ordinal))) {
+					foreach(DataRow dataRow in table.Rows) {
+						if(dictNames.TryGetValue((string)dataRow[dataColumn],out string[]? arrayNames) && arrayNames.Length==1) {
+							dataRow[dataColumn]=arrayNames[0];
+						}
+					}
+				}
+			}
+		}
+
 		private static DataSet Open(string internalName,string window,Action<Form,DataSet> actionInWindow) {
 			DataSet dataSet=new DataSet();
 			List<string> listSaid=SideHost.RunInWindows(new Dictionary<string,Action<Form>> { [window]=form => actionInWindow(form,dataSet),[nameof(FormReportComplex)]=form => AddPage(dataSet,form) },() => {
@@ -217,6 +235,9 @@ namespace ApiTrialTests.Reads {
 			});
 			if(listSaid.Exists(x => x.StartsWith(SideHost.FAILED,StringComparison.Ordinal) || x.StartsWith("Not possible",StringComparison.Ordinal))) {
 				throw new ApplicationException(string.Join(" | ",listSaid));//else both ways failing alike would be the same
+			}
+			if(internalName=="ODBrokenAppointments" && !ReportRuns.IsByApi("BrokenAppointments")) {
+				AddInitials(dataSet);
 			}
 			DataTable tableSaid=MakeBeside("Said","Text");
 			listSaid.ForEach(x => tableSaid.Rows.Add(x));

@@ -190,9 +190,10 @@ namespace ApiTrialTests.Reads {
 			if(listReadCases.Count==0) {
 				return readAnswer;
 			}
-			if(!_dictWrites.TryGetValue(readTrial.Name,out ReadWrites? readWrites)) {
-				_dictWrites[readTrial.Name]=readWrites=new ReadWrites(readTrial.Writes.Select(x => ((int)x).ToString(CultureInfo.InvariantCulture)),readTrial.IsLineEachTime || _requestRecorder==null,
-					readTrial.IsReread && _requestRecorder!=null,readTrial.IsLineEachHour && _requestRecorder!=null);//the program's own way has a line each time, on both sides
+			string nameOfLine=readTrial.NameOfLine=="" ? readTrial.Name : readTrial.NameOfLine;
+			if(!_dictWrites.TryGetValue(nameOfLine,out ReadWrites? readWrites)) {
+				_dictWrites[nameOfLine]=readWrites=new ReadWrites(readTrial.Writes.Select(x => ((int)x).ToString(CultureInfo.InvariantCulture)),readTrial.IsLineEachTime || _requestRecorder==null,
+					readTrial.IsReread && _requestRecorder!=null,readTrial.IsLineEachHour && _requestRecorder!=null,readTrial.IsRawReport && _requestRecorder!=null);//the program's own way has a line each time, on both sides
 			}
 			TakeChanges();//what finding the arguments wrote is none of the reading
 			//The API first: the line of an opening is then its own.

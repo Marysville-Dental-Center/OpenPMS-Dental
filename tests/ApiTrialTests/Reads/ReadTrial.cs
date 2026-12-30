@@ -97,6 +97,10 @@ namespace ApiTrialTests.Reads {
 		///<summary>A report: the program writes a line each time its window is opened from the menu, the service one for all runs of the same user within an hour, whatever is chosen (the specification's runReport,
 		///"The audit trail").</summary>
 		public bool IsLineEachHour { get; set; }
+		///<summary>Reads with the same one share that line: the four forms of Unearned Income are one report. "": the read's own.</summary>
+		public string NameOfLine { get; set; }="";
+		///<summary>A raw report: the program logs each run of its query, the service the report ("... report run.") as all others (READS-REPORTS, group 4).</summary>
+		public bool IsRawReport { get; set; }
 
 		///<summary>The program does not read it through the API yet (TimeReads): both ways are measured and have to answer, and nothing is compared.</summary>
 		public bool IsOnlyTimed { get; set; }

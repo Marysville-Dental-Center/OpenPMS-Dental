@@ -78,13 +78,16 @@ namespace ApiTrialTests.Reads {
 		private readonly bool _isLineEachTime;
 		private readonly bool _isReread;
 		private readonly bool _isLineEachHour;
+		private readonly bool _isRawReport;
 		private readonly List<(LineWritten line,DateTime dateTime)> _listLinesRouted=new List<(LineWritten line,DateTime dateTime)>();
 
 		///<param name="permTypes">As the database has them, by number.</param>
 		///<param name="isLineEachTime">ReadTrial.IsLineEachTime.</param>
 		///<param name="isReread">ReadTrial.IsReread.</param>
 		///<param name="isLineEachHour">ReadTrial.IsLineEachHour.</param>
-		public ReadWrites(IEnumerable<string> permTypes,bool isLineEachTime=false,bool isReread=false,bool isLineEachHour=false) {
+		///<param name="isRawReport">ReadTrial.IsRawReport.</param>
+		public ReadWrites(IEnumerable<string> permTypes,bool isLineEachTime=false,bool isReread=false,bool isLineEachHour=false,bool isRawReport=false) {
+			_isRawReport=isRawReport;
 			_isLineEachHour=isLineEachHour;
 			_timeSpanOnce=isLineEachHour ? TimeSpan.FromHours(1) : TimeSpan.FromMinutes(30);
 			_isLineEachTime=isLineEachTime;
@@ -109,6 +112,10 @@ namespace ApiTrialTests.Reads {
 			listDifferences.AddRange(direct.Others.Select(x => new Difference(DifferenceKind.Wrote,x.Split(':')[0],"","","",x,"")));
 			listDifferences.AddRange(direct.Lines.Where(x => !_hashSetPermTypes.Contains(x.PermType)).Select(x => new Difference(DifferenceKind.Wrote,TABLE,"","","",x.ToString(),"","(not a line this read may write)")));
 			List<LineWritten> listLinesToFind=direct.Lines.Where(x => _hashSetPermTypes.Contains(x.PermType)).ToList();
+			if(_isRawReport) {
+				listDifferences.AddRange(JudgeRawReport(listRouted));
+				return listDifferences;
+			}
 			if(_isLineEachTime) {
 				_listLinesRouted.Clear();//those of the case before say nothing about this one
 			}
@@ -132,6 +139,24 @@ namespace ApiTrialTests.Reads {
 			listDifferences.AddRange(listLinesToFind.Distinct().Where(x => !_listLinesRouted.Exists(y => y.line.Equals(x) && dateTimeLast-y.dateTime<_timeSpanOnce))
 				.Select(x => new Difference(DifferenceKind.Wrote,TABLE,"","","",x.ToString(),"","(the API writes no such line)")));
 			return listDifferences;
+		}
+
+		///<summary>One line at most for a run, in the words of every report, and one within the hour. The program's own lines, of its query and of its window, are none of the service's.</summary>
+		private IEnumerable<Difference> JudgeRawReport(IReadOnlyList<(ReadWritten written,DateTime dateTime)> listRouted) {
+			foreach((ReadWritten written,DateTime dateTime) in listRouted) {
+				foreach(string other in written.Others) {
+					yield return new Difference(DifferenceKind.Wrote,other.Split(':')[0],"","","","",other);
+				}
+				for(int i=0;i<written.Lines.Count;i++) {
+					if(i>0 || !_hashSetPermTypes.Contains(written.Lines[i].PermType) || !written.Lines[i].LogText.EndsWith(" report run.",StringComparison.Ordinal)) {
+						yield return new Difference(DifferenceKind.Wrote,TABLE,"","","","",written.Lines[i].ToString(),"(not the one line of a report)");
+					}
+					_listLinesRouted.Add((written.Lines[i],dateTime));
+				}
+				if(!_listLinesRouted.Exists(x => dateTime-x.dateTime<_timeSpanOnce)) {
+					yield return new Difference(DifferenceKind.Wrote,TABLE,"","","","... report run.","","(the API writes no such line)");
+				}
+			}
 		}
 
 		private bool WasWritten(LineWritten lineWritten,DateTime dateTime) {
