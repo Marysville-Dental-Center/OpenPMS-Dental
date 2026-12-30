@@ -241,6 +241,15 @@ Beside the saves, which move with their areas:
 
 The name of the patient chosen in Procedures Overpaid, Payment Plans Overcharged and Laser Labels comes through `NamesOfPatients`. Outstanding Insurance Claims no longer reads who works on which claim beside its report.
 
+**Beside the reports, not built yet,** as the client has no operation for them:
+
+| Part | What it reads | What it waits for |
+|---|---|---|
+| Patient Dashboard | the patient's texts, picture, insurance, appointments and tooth chart, each with questions of its own | one read of a dashboard for a patient. The two insurance boxes take their coverages from the same answer, not each by itself |
+| Dictation, where a dictation is stored | the patient's name, who speaks, today's visit and its group notes, and which of them the user may change | one read of the places for a note |
+| Dictation, the practice's own terms (`SpeechPrompt.ReadForPractice`) | the abbreviations of the codes completed most often | `getSpeechTranscriber` with `PracticeTerms=true`, asked once for each sign-in, and only where `/speech` lists the feature `PracticeTerms`. Elsewhere no terms are sent, and the database is not asked |
+| Manage module, messages and lights | the messages since a time, and those not acknowledged | `listSigMessages` |
+
 # Part 1. What all of them have in common
 
 ## 1. What a report is today
