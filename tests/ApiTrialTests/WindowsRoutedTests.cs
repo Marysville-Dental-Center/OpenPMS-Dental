@@ -27,6 +27,10 @@ namespace ApiTrialTests {
 			int minutes=int.TryParse(Environment.GetEnvironmentVariable(RoutedTests.VARIABLE_MINUTES),NumberStyles.None,CultureInfo.InvariantCulture,out int minutesAsked) ? minutesAsked : 60;
 			WindowRun windowRun=new WindowRun(kitPair.AddressB,pathSettings,TrialResult.GetFolder(),DateTime.Now.AddMinutes(minutes)) {
 				Words=Environment.GetEnvironmentVariable(RoutedTests.VARIABLE_ACTION)??"" };
+			string userName=Environment.GetEnvironmentVariable(RoutedTests.VARIABLE_USER)??"";
+			if(userName!="") {
+				windowRun.UserName=userName;
+			}
 			windowRun.Run();
 			TestContext.WriteLine("Written to "+windowRun.Write());
 			Assert.IsTrue(windowRun.IsGood,windowRun.ToString());

@@ -19,6 +19,8 @@ namespace ApiTrialTests.Windows {
 	public sealed class WindowRun {
 		///<summary>A file with an operation in each line, and behind a tab a word about it for the table: those that the service of the run does not have yet.</summary>
 		public const string VARIABLE_UNSERVED="OPMS_API_TRIAL_UNSERVED";
+		///<summary>The number of a made-up patient of the start, instead of the one that is found.</summary>
+		public const string VARIABLE_PATIENT="OPMS_API_TRIAL_PATIENT";
 		///<summary>The path of .NET's tool dotnet-stack: a window that does not answer is then written down with where its thread stands.</summary>
 		public const string VARIABLE_STACK="OPMS_API_TRIAL_STACK";
 		private const string VARIABLE_WATCH="OPMS_NO_DATABASE";
@@ -147,6 +149,9 @@ namespace ApiTrialTests.Windows {
 		///<summary>The made-up patient who has the most kinds of records, so that most grids have a row to open. Nobody with a pop-up in the family: it would stand before the main
 		///window.</summary>
 		private long FindPatient() {
+			if(long.TryParse(Environment.GetEnvironmentVariable(VARIABLE_PATIENT),NumberStyles.None,CultureInfo.InvariantCulture,out long patNum)) {
+				return patNum;
+			}
 			string[] arrayTables=new[] { "appointment","claim","payment","payplan","treatplan","document","commlog","recall","rxpat","disease","medicationpat","allergy","adjustment","patplan","labcase","sheet",
 				"refattach","statement" };
 			using MySqlConnection mySqlConnection=_trialDatabaseAddress.Open();
