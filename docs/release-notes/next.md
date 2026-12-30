@@ -1135,6 +1135,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
   the totals only, and in the daily report nowhere. In the daily report the clinic of what has none reads "Unassigned" also when a hidden clinic has no description (it read "(hidden)"), and rows of the same
   patient and day are always in the same order. Patients stand there in the order of every other list: last name, then first name, and O'Brien before Oates.
 - **Production and Income** and **Monthly Production Goal:** a total of old amounts with half a cent is no longer a cent less than its parts add up to.
+- **Payment Plans, Production and Income, Monthly Production Goal, Provider Payroll, Receivables Breakdown and Custom Aging:** the sum under a column adds the amounts as they are stored and is rounded once. With old amounts that have
+  parts of a cent it added the rounded rows, so it could be some cents off, and Payment Plans had two different sums for one clinic.
 - **Net Production Detail** has no column "Clinic" in a practice without clinics; it showed the names of old clinics there.
 - **Payment Plans Overcharged** opens also when the code of a procedure on a dynamic payment plan no longer exists.
 - **Recall List, E-Cards (Divvy):** in a practice without clinics, or without a key in the program link, the button says that these postcards cannot be sent yet; it ended in an error.

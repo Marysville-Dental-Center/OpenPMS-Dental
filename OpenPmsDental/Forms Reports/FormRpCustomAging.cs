@@ -369,11 +369,12 @@ namespace OpenPmsDental {
 			foreach(AgingPat agingPatCur in gridMain.ListGridRows.Select(x => (AgingPat)x.Tag)) {
 				DataRow row = tableReportCur.NewRow();
 				row["Patient"] = agingPatCur.FullNameAnswered ?? agingPatCur.Pat.GetNameLF();
-				row["0_30"] = agingPatCur.BalZeroThirty.ToStringNetFx("f");
-				row["31_60"] = agingPatCur.BalThirtySixty.ToStringNetFx("f");
-				row["61_90"] = agingPatCur.BalSixtyNinety.ToStringNetFx("f");
-				row["Over90"] = agingPatCur.BalOverNinety.ToStringNetFx("f");
-				row["BatTotal"] = agingPatCur.BalTotal.ToStringNetFx("f");
+				//unrounded, for the sums under them: the page writes them with cents
+				row["0_30"] = agingPatCur.BalZeroThirty.ToStringNetFx();
+				row["31_60"] = agingPatCur.BalThirtySixty.ToStringNetFx();
+				row["61_90"] = agingPatCur.BalSixtyNinety.ToStringNetFx();
+				row["Over90"] = agingPatCur.BalOverNinety.ToStringNetFx();
+				row["BatTotal"] = agingPatCur.BalTotal.ToStringNetFx();
 				tableReportCur.Rows.Add(row);
 			}
 			ReportComplex report=new ReportComplex(true,false);

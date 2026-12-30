@@ -458,23 +458,23 @@ namespace OpenPmsDentalBusiness {
 					totalPtIncome=ptincome+unearnedPtIncome;
 					totalincome=totalPtIncome+insincome;
 					string clinicDesc=listClinics[it].Description;
-					row["Production"]=production.ToString("n");
-					row["Adjustments"]=adjust.ToString("n");
+					row["Production"]=production.ToString();
+					row["Adjustments"]=adjust.ToString();
 					if(writeoffType==PPOWriteoffDateCalc.ClaimPayDate) {
-						row["Writeoff Est"]=inswriteoffest.ToString("n");
-						row["Writeoff Adj"]=inswriteoffadj.ToString("n");
+						row["Writeoff Est"]=inswriteoffest.ToString();
+						row["Writeoff Adj"]=inswriteoffadj.ToString();
 					}					
 					else {
-						row["Writeoff"]=inswriteoff.ToString("n");
+						row["Writeoff"]=inswriteoff.ToString();
 					}
-					row["Tot Prod"]=totalproduction.ToString("n");
-					row["Pt Income"]=ptincome.ToString("n");
+					row["Tot Prod"]=totalproduction.ToString();
+					row["Pt Income"]=ptincome.ToString();
 					if(isUnearnedIncluded) {
-						row["Unearned Pt Income"]=unearnedPtIncome.ToString("n");
+						row["Unearned Pt Income"]=unearnedPtIncome.ToString();
 					}
-					row["Total Pt Income"]=totalPtIncome.ToString("n");
-					row["Ins Income"]=insincome.ToString("n");
-					row["Total Income"]=totalincome.ToString("n");
+					row["Total Pt Income"]=totalPtIncome.ToString();
+					row["Ins Income"]=insincome.ToString();
+					row["Total Income"]=totalincome.ToString();
 					row["Clinic"]=string.IsNullOrEmpty(clinicDesc) ? Lans.g("FormRpProdInc","Unassigned"):clinicDesc;
 					row["ClinicNum"]=listClinics[it].ClinicNum;
 					if(hasData) {
@@ -556,23 +556,23 @@ namespace OpenPmsDentalBusiness {
 				}
 				totalPtIncome=ptincome+unearnedPtIncome;
 				totalincome=totalPtIncome+insincome;
-				row["Production"]=production.ToString("n");
-				row["Adjustments"]=adjust.ToString("n");
+				row["Production"]=production.ToString();
+				row["Adjustments"]=adjust.ToString();
 				if(writeoffType==PPOWriteoffDateCalc.ClaimPayDate) {
-					row["Writeoff Est"]=inswriteoffest.ToString("n");
-					row["Writeoff Adj"]=inswriteoffadj.ToString("n");
+					row["Writeoff Est"]=inswriteoffest.ToString();
+					row["Writeoff Adj"]=inswriteoffadj.ToString();
 				}
 				else {
-					row["Writeoff"]=inswriteoff.ToString("n");
+					row["Writeoff"]=inswriteoff.ToString();
 				}
-				row["Tot Prod"]=totalproduction.ToString("n");
-				row["Pt Income"]=ptincome.ToString("n");
+				row["Tot Prod"]=totalproduction.ToString();
+				row["Pt Income"]=ptincome.ToString();
 				if(isUnearnedIncluded) {
-					row["Unearned Pt Income"]=unearnedPtIncome.ToString("n");
+					row["Unearned Pt Income"]=unearnedPtIncome.ToString();
 				}
-				row["Total Pt Income"]=totalPtIncome.ToString("n");
-				row["Ins Income"]=insincome.ToString("n");
-				row["Total Income"]=totalincome.ToString("n");
+				row["Total Pt Income"]=totalPtIncome.ToString();
+				row["Ins Income"]=insincome.ToString();
+				row["Total Income"]=totalincome.ToString();
 				if(hasData) {
 					dt.Rows.Add(row);//prevents adding row if there is no data for the provider
 				}
@@ -727,16 +727,16 @@ namespace OpenPmsDentalBusiness {
 						netIncome=ptIncomeAllocated+insIncome;
 						rowCur[0]=dayCur.ToShortDateString();
 						rowCur[1]=patCur.GetNameLFnoPref();
-						rowCur[2]=production.ToString("n");
-						rowCur[3]=insWriteoffEst.ToString("n");
-						rowCur[4]=adjust.ToString("n");
-						rowCur[5]=insWriteoffEstMinusWriteoff.ToString("n");
-						rowCur[6]=netProduction.ToString("n");
-						rowCur[7]=ptIncomeAllocated.ToString("n");
-						rowCur[8]=ptIncomeUnallocated.ToString("n");
-						rowCur[9]=insIncome.ToString("n");
-						rowCur[10]=insIncomeNotFinalized.ToString("n");
-						rowCur[11]=netIncome.ToString("n");
+						rowCur[2]=production.ToString();
+						rowCur[3]=insWriteoffEst.ToString();
+						rowCur[4]=adjust.ToString();
+						rowCur[5]=insWriteoffEstMinusWriteoff.ToString();
+						rowCur[6]=netProduction.ToString();
+						rowCur[7]=ptIncomeAllocated.ToString();
+						rowCur[8]=ptIncomeUnallocated.ToString();
+						rowCur[9]=insIncome.ToString();
+						rowCur[10]=insIncomeNotFinalized.ToString();
+						rowCur[11]=netIncome.ToString();
 						if(production!=0 
 							|| insWriteoffEst!=0 
 							|| adjust!=0 
@@ -784,16 +784,16 @@ namespace OpenPmsDentalBusiness {
 					netIncome=ptIncomeAllocated+insIncome;
 					rowCur[0]=dayCur.ToShortDateString();
 					rowCur[1]=dayCur.DayOfWeek.ToString();
-					rowCur[2]=production.ToString("n");
-					rowCur[3]=insWriteoffEst.ToString("n");
-					rowCur[4]=adjust.ToString("n");
-					rowCur[5]=insWriteoffEstMinusWriteoff.ToString("n");
-					rowCur[6]=netProduction.ToString("n");
-					rowCur[7]=ptIncomeAllocated.ToString("n");
-					rowCur[8]=ptIncomeUnallocated.ToString("n");
-					rowCur[9]=insIncome.ToString("n");
-					rowCur[10]=insIncomeNotFinalized.ToString("n");
-					rowCur[11]=netIncome.ToString("n");
+					rowCur[2]=production.ToString();
+					rowCur[3]=insWriteoffEst.ToString();
+					rowCur[4]=adjust.ToString();
+					rowCur[5]=insWriteoffEstMinusWriteoff.ToString();
+					rowCur[6]=netProduction.ToString();
+					rowCur[7]=ptIncomeAllocated.ToString();
+					rowCur[8]=ptIncomeUnallocated.ToString();
+					rowCur[9]=insIncome.ToString();
+					rowCur[10]=insIncomeNotFinalized.ToString();
+					rowCur[11]=netIncome.ToString();
 					if(production!=0 
 						|| insWriteoffEst!=0 
 						|| adjust!=0 
@@ -1764,24 +1764,24 @@ namespace OpenPmsDentalBusiness {
 					if(clinicDesc!=null && listClinics[it].IsHidden) {
 						clinicDesc+=" "+Lans.g("FormRpProdInc","(hidden)");
 					}
-					row["Production"]=production.ToString("n");
-					row["Sched"]=sched.ToString("n");
-					row["Adjustments"]=adjust.ToString("n");
+					row["Production"]=production.ToString();
+					row["Sched"]=sched.ToString();
+					row["Adjustments"]=adjust.ToString();
 					if(hasChangeInWriteoff) {
-						row["Writeoff Est"]=inswriteoffest.ToString("n");
-						row["Writeoff Adj"]=inswriteoffadj.ToString("n");
+						row["Writeoff Est"]=inswriteoffest.ToString();
+						row["Writeoff Adj"]=inswriteoffadj.ToString();
 					}
 					else {
-						row["Writeoff"]=inswriteoff.ToString("n");
+						row["Writeoff"]=inswriteoff.ToString();
 					}
-					row["Tot Prod"]=totalproduction.ToString("n");
-					row["Pt Income"]=ptincome.ToString("n");
+					row["Tot Prod"]=totalproduction.ToString();
+					row["Pt Income"]=ptincome.ToString();
 					if(isUnearnedIncluded) {
-						row["Unearned Pt Income"]=unearnedPtIncome.ToString("n");
+						row["Unearned Pt Income"]=unearnedPtIncome.ToString();
 					}
-					row["Total Pt Income"]=totalPtIncome.ToString("n");
-					row["Ins Income"]=insincome.ToString("n");
-					row["Total Income"]=totalincome.ToString("n");
+					row["Total Pt Income"]=totalPtIncome.ToString();
+					row["Ins Income"]=insincome.ToString();
+					row["Total Income"]=totalincome.ToString();
 					row["Clinic"]=string.IsNullOrEmpty(clinicDesc) ? Lans.g("FormRpProdInc","Unassigned"):clinicDesc;
 					row["ClinicNum"]=listClinics[it].ClinicNum;
 					dtClinic.Rows.Add(row);
@@ -1871,24 +1871,24 @@ namespace OpenPmsDentalBusiness {
 				}
 				totalPtIncome=ptincome+unearnedPtIncome;
 				totalincome=totalPtIncome+insincome;
-				row["Production"]=production.ToString("n");
-				row["Sched"]=sched.ToString("n");
-				row["Adjustments"]=adjust.ToString("n");
+				row["Production"]=production.ToString();
+				row["Sched"]=sched.ToString();
+				row["Adjustments"]=adjust.ToString();
 				if(hasChangeInWriteoff) {
-					row["Writeoff Est"]=inswriteoffest.ToString("n");
-					row["Writeoff Adj"]=inswriteoffadj.ToString("n");
+					row["Writeoff Est"]=inswriteoffest.ToString();
+					row["Writeoff Adj"]=inswriteoffadj.ToString();
 				}
 				else {
-					row["Writeoff"]=inswriteoff.ToString("n");
+					row["Writeoff"]=inswriteoff.ToString();
 				}
-				row["Tot Prod"]=totalproduction.ToString("n");
-				row["Pt Income"]=ptincome.ToString("n");
+				row["Tot Prod"]=totalproduction.ToString();
+				row["Pt Income"]=ptincome.ToString();
 				if(isUnearnedIncluded) {
-					row["Unearned Pt Income"]=unearnedPtIncome.ToString("n");
+					row["Unearned Pt Income"]=unearnedPtIncome.ToString();
 				}
-				row["Ins Income"]=insincome.ToString("n");
-				row["Total Income"]=totalincome.ToString("n");
-				row["Total Pt Income"]=totalPtIncome.ToString("n");
+				row["Ins Income"]=insincome.ToString();
+				row["Total Income"]=totalincome.ToString();
+				row["Total Pt Income"]=totalPtIncome.ToString();
 				dt.Rows.Add(row);
 			}
 			DataSet ds=null;
@@ -2383,23 +2383,23 @@ namespace OpenPmsDentalBusiness {
 					if(clinicDesc!=null && listClinics[it].IsHidden) {
 						clinicDesc+=" "+Lans.g("FormRpProdInc","(hidden)");
 					}
-					row["Production"]=production.ToString("n");
-					row["Adjustments"]=adjust.ToString("n");
+					row["Production"]=production.ToString();
+					row["Adjustments"]=adjust.ToString();
 					if(hasChangeInWriteoff) {
-						row["Writeoff Est"]=inswriteoffest.ToString("n");
-						row["Writeoff Adj"]=inswriteoffadj.ToString("n");
+						row["Writeoff Est"]=inswriteoffest.ToString();
+						row["Writeoff Adj"]=inswriteoffadj.ToString();
 					}
 					else {
-						row["Writeoff"]=inswriteoff.ToString("n");
+						row["Writeoff"]=inswriteoff.ToString();
 					}
-					row["Tot Prod"]=totalproduction.ToString("n");
-					row["Pt Income"]=ptincome.ToString("n");
+					row["Tot Prod"]=totalproduction.ToString();
+					row["Pt Income"]=ptincome.ToString();
 					if(isUnearnedIncluded) {
-						row["Unearned Pt Income"]=unearnedPtIncome.ToString("n");
+						row["Unearned Pt Income"]=unearnedPtIncome.ToString();
 					}
-					row["Ins Income"]=insincome.ToString("n");
-					row["Total Income"]=totalincome.ToString("n");
-					row["Total Pt Income"]=totalPtIncome.ToString("n");
+					row["Ins Income"]=insincome.ToString();
+					row["Total Income"]=totalincome.ToString();
+					row["Total Pt Income"]=totalPtIncome.ToString();
 					row["Clinic"]=string.IsNullOrEmpty(clinicDesc) ? Lans.g("FormRpProdInc","Unassigned"):clinicDesc;
 					row["ClinicNum"]=listClinics[it].ClinicNum;
 					dtClinic.Rows.Add(row);  //adds row to table
@@ -2474,22 +2474,22 @@ namespace OpenPmsDentalBusiness {
 				}
 				totalPtIncome=ptincome+unearnedPtIncome;
 				totalincome=totalPtIncome+insincome;
-				row["Production"]=production.ToString("n");
-				row["Adjustments"]=adjust.ToString("n");
+				row["Production"]=production.ToString();
+				row["Adjustments"]=adjust.ToString();
 				if(hasChangeInWriteoff) {
-					row["Writeoff Est"]=inswriteoffest.ToString("n");
-					row["Writeoff Adj"]=inswriteoffadj.ToString("n");
+					row["Writeoff Est"]=inswriteoffest.ToString();
+					row["Writeoff Adj"]=inswriteoffadj.ToString();
 				}
 				else {
-					row["Writeoff"]=inswriteoff.ToString("n");
+					row["Writeoff"]=inswriteoff.ToString();
 				}
-				row["Tot Prod"]=totalproduction.ToString("n");
-				row["Pt Income"]=ptincome.ToString("n");
+				row["Tot Prod"]=totalproduction.ToString();
+				row["Pt Income"]=ptincome.ToString();
 				if(isUnearnedIncluded) {
-					row["Unearned Pt Income"]=unearnedPtIncome.ToString("n");
+					row["Unearned Pt Income"]=unearnedPtIncome.ToString();
 				}
-				row["Ins Income"]=insincome.ToString("n");
-				row["Total Income"]=totalincome.ToString("n");
+				row["Ins Income"]=insincome.ToString();
+				row["Total Income"]=totalincome.ToString();
 				row["Total Pt Income"]=totalPtIncome.ToString();
 				dt.Rows.Add(row);
 			}

@@ -178,18 +178,18 @@ namespace OpenPmsDentalBusiness {
 					if(clinicDesc!=null && listClinics[it].IsHidden) {
 						clinicDesc+=" "+Lans.g("FormRpProdInc","(hidden)");
 					}
-					row["Production"]=productionForDay.ToString("n");
-					row["Prod Goal"]=prodGoalForDay.ToString("n");
-					row["Scheduled"]=scheduledForDay.ToString("n");
-					row["Adjusts"]=adjustsForDay.ToString("n");
+					row["Production"]=productionForDay.ToString();
+					row["Prod Goal"]=prodGoalForDay.ToString();
+					row["Scheduled"]=scheduledForDay.ToString();
+					row["Adjusts"]=adjustsForDay.ToString();
 					if(writeoffPayType==PPOWriteoffDateCalc.ClaimPayDate) {
-						row["Writeoff Est"]=inswriteoffsForDay.ToString("n");
-						row["Writeoff Adj"]=insWriteoffAdjsForDay.ToString("n");
+						row["Writeoff Est"]=inswriteoffsForDay.ToString();
+						row["Writeoff Adj"]=insWriteoffAdjsForDay.ToString();
 					}
 					else {
-						row["Writeoff"]=inswriteoffsForDay.ToString("n");
+						row["Writeoff"]=inswriteoffsForDay.ToString();
 					}
-					row["Tot Prod"]=totalproductionForDay.ToString("n");
+					row["Tot Prod"]=totalproductionForDay.ToString();
 					row["Clinic"]=string.IsNullOrEmpty(clinicDesc) ? Lans.g("FormRpProdInc","Unassigned"):clinicDesc;
 					row["ClinicNum"]=listClinics[it].ClinicNum;
 					dtClinic.Rows.Add(row);
@@ -237,18 +237,18 @@ namespace OpenPmsDentalBusiness {
 					}
 				}
 				totalproductionForDay=productionForDay+adjustsForDay+inswriteoffsForDay+insWriteoffAdjsForDay+scheduledForDay;
-				row["Production"]=productionForDay.ToString("n");
-				row["Prod Goal"]=prodGoalForDay.ToString("n");
-				row["Scheduled"]=scheduledForDay.ToString("n");
-				row["Adjusts"]=adjustsForDay.ToString("n");
+				row["Production"]=productionForDay.ToString();
+				row["Prod Goal"]=prodGoalForDay.ToString();
+				row["Scheduled"]=scheduledForDay.ToString();
+				row["Adjusts"]=adjustsForDay.ToString();
 				if(writeoffPayType==PPOWriteoffDateCalc.ClaimPayDate) {
-					row["Writeoff Est"]=inswriteoffsForDay.ToString("n");
-					row["Writeoff Adj"]=insWriteoffAdjsForDay.ToString("n");
+					row["Writeoff Est"]=inswriteoffsForDay.ToString();
+					row["Writeoff Adj"]=insWriteoffAdjsForDay.ToString();
 				}
 				else {
-					row["Writeoff"]=inswriteoffsForDay.ToString("n");
+					row["Writeoff"]=inswriteoffsForDay.ToString();
 				}
-				row["Tot Prod"]=totalproductionForDay.ToString("n");
+				row["Tot Prod"]=totalproductionForDay.ToString();
 				dt.Rows.Add(row);
 			}
 			DataSet ds=null;

@@ -170,7 +170,7 @@ namespace M2TERMTests {
 			Assert.IsFalse(listColumns.Any(x => TermSources.RegexUcrWord.IsMatch(x)),string.Join(", ",listColumns));
 			Assert.AreEqual(12,listColumns.Count);
 			Assert.AreEqual(1,table.Rows.Count);
-			Assert.AreEqual("125.00",table.Rows[0][2].ToString(),"Production lands under the header the form puts third.");
+			Assert.AreEqual(125m,PIn.Decimal(table.Rows[0][2].ToString()),"Production lands under the header the form puts third.");
 			//The form's summary headers: Date, Day, then the production column.
 			List<string> listHeaders=TermSources.GetAddColumnHeaders(TestPaths.ReadRepoFile(TermSources.RP_PROVIDER_PAYROLL));
 			listHeaders.Remove("Patient");
@@ -185,7 +185,7 @@ namespace M2TERMTests {
 			Assert.AreEqual(1,table.Rows.Count);
 			//Positional: the form shows Date, Patient, Standard Fee Production. The data rows put the patient's name second and production third.
 			StringAssert.StartsWith(table.Rows[0][1].ToString(),"Termtest, Pat");
-			Assert.AreEqual("125.00",table.Rows[0][2].ToString());
+			Assert.AreEqual(125m,PIn.Decimal(table.Rows[0][2].ToString()));
 		}
 
 		[TestMethod]

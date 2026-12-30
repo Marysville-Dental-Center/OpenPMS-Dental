@@ -379,9 +379,28 @@ namespace BPROCTests {
 				("Goal",RpProdGoal.GetData(date,date,listProvs,listClinics,true,true,PPOWriteoffDateCalc.InsPayDate)) })
 			{
 				foreach(string table in new[] { "Total","Clinic" }) {
-					Assert.AreEqual(26.07m,dataSet.Tables[table]!.Select().Sum(x => Money(x,"Production")),view+", "+table);
+					Assert.AreEqual(26.07m,Math.Round(dataSet.Tables[table]!.Select().Sum(x => Money(x,"Production")),2,MidpointRounding.AwayFromZero),view+", "+table);
 				}
 			}
+		}
+
+		///<summary>Three days of 10.005 are 30.02 in a month, as in the year, not three times 10.01.</summary>
+		[TestMethod]
+		public void TheSumOfTheDays_AddsWhatIsStored_AndIsRoundedOnce() {
+			DateTime date=DATE.AddYears(-3);
+			Patient patient=PatientT.CreatePatient(lName:"Half");
+			for(int i=0;i<3;i++) {
+				Procedure procedure=ProcedureT.CreateProcedure(patient,"Z7614",ProcStat.C,"",1,date.AddDays(i),provNum:PrefC.GetLong(PrefName.PracticeDefaultProv));
+				DataCore.NonQ("UPDATE procedurelog SET ProcFee=10.005,ClinicNum=0 WHERE ProcNum="+POut.Long(procedure.ProcNum));
+			}
+			foreach(string radioView in new[] { "radioDaily","radioMonthly","radioAnnual","radioProvider" }) {
+				string file=CompareAsEachUser("ProductionIncome",() => new FormRpProdInc(),ChooseProdInc(radioView,"radioWriteoffPay",true,true,true,date,date.AddDays(20)))[0].file;
+				StringAssert.Contains(file,"30.02",radioView);
+				Assert.IsFalse(file.Contains("30.03"),radioView+": "+file);
+			}
+			Security.CurUser=_userodWas!;
+			Assert.AreEqual(30.015m,RpProdGoal.GetData(date,date.AddDays(20),Providers.GetListReports(),Clinics.GetClinicsOfAll(Security.CurUser,"Unassigned"),true,true,PPOWriteoffDateCalc.InsPayDate).Tables["Total"]!
+				.Select().Sum(x => Money(x,"Production")));
 		}
 		#endregion Production and Income
 

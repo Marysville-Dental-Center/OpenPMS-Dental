@@ -606,11 +606,56 @@ namespace BPROCTests {
 				List<decimal> listAfter=arrayRadios.SelectMany(GetBalances).ToList();
 				Assert.AreEqual(2*22,listBefore.Count);
 				CollectionAssert.AreEqual(listBefore.Select(x => x+2*(decimal)expected).ToList(),listAfter);
+				OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=x => false;//the balance is worked out in this database
 				Ledgers.ComputeAging(patient.PatNum,DateTime.Today);
-				Assert.AreEqual(2*expected,Patients.GetPat(patient.PatNum).BalTotal,0.001,"The aging.");
+				//When plans are not aged, the aging takes the completed amount of each plan (15) off the patient's balance; this report has nothing of a plan then.
+				double amountOfPlans=payPlanVersions==PayPlanVersions.DoNotAge ? 2*15 : 0;
+				Assert.AreEqual(2*expected-amountOfPlans,Patients.GetPat(patient.PatNum).BalTotal,0.001,"The aging.");
 			}
 			finally {
+				OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=null;
 				Prefs.UpdateInt(PrefName.PayPlansVersion,versionWas);
+			}
+		}
+
+		///<summary>Three rows of 10.005 are 30.02, not three times 10.01. The page of Payment Plans had one sum under the clinic and another one in its totals.</summary>
+		[TestMethod]
+		public void TheSumUnderAColumn_AddsWhatIsStored_AndIsRoundedOnce() {
+			void AssertSum(string report,string expected,string wrong,Func<Form> funcNew,string load,Action<Form> actionChoose,string button="butOK_Click") {
+				(string file,string _,string title)=RunWindow(() => {
+					using Form form=funcNew();
+					WindowRig.Call(form,load);
+					actionChoose(form);
+					WindowRig.Call(form,button);
+				});
+				StringAssert.Contains(file,expected,report+": "+title);
+				Assert.IsFalse(file.Contains(wrong),report+": "+file);
+			}
+			DateTime date=DATE.AddYears(-3);
+			for(int i=0;i<3;i++) {
+				Procedure procedure=MakeProcedure(_listPatients[i],"D0150",ProcStat.C,1,date.AddDays(i));
+				DataCore.NonQ("UPDATE procedurelog SET ProcFee=10.005 WHERE ProcNum="+POut.Long(procedure.ProcNum));
+			}
+			AssertSum("Receivables Breakdown","30.02","30.03",() => new FormRpReceivablesBreakdown(),"FormRpReceivablesBreakdown_Load",form => SetDay(form,"date1",date.AddDays(20)));
+			AssertSum("Custom Aging","30.02","30.03",() => new FormRpCustomAging(),"FormRpCustomAging_Load",form => {
+				SetText(form,"textDate",date.AddDays(20).ToShortDateString());
+				Check(form,"checkAllProv");
+				Check(form,"checkAllClin");
+				Check(form,"checkAllBillType");
+				WindowRig.Call(form,"butRefresh_Click");
+			},"butPrint_Click");
+			for(int i=0;i<3;i++) {
+				DataCore.NonQ("UPDATE payplancharge SET Principal=Principal+0.005 WHERE ChargeType="+POut.Int((int)PayPlanChargeType.Debit)+" AND ChargeDate="+POut.Date(DATE)+" AND PayPlanNum="+POut.Long(MakePayPlan(_listPatients[0])));
+			}
+			foreach(bool hasRange in new[] { true,false }) {
+				AssertSum("Payment Plans, "+hasRange,"610.52","610.53",() => new FormRpPayPlans(),"FormRpPayPlans_Load",form => {
+					Check(form,"checkHasDateRange",hasRange);
+					WindowRig.Get<DateTimePicker>(form,"dateStart").Value=DATE;
+					WindowRig.Get<DateTimePicker>(form,"dateEnd").Value=DATE.AddDays(9);
+					Check(form,"checkAllProv");
+					Check(form,"checkAllClin");
+					SetRadio(form,"radioBoth");
+				});
 			}
 		}
 

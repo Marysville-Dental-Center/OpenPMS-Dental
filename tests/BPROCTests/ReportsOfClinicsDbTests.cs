@@ -195,7 +195,7 @@ namespace BPROCTests {
 					listProv.ClearSelected();
 					listProv.SetSelected(WindowRig.Get<List<Provider>>(form,"_listProvs").FindIndex(x => x.ProvNum==_dictProvNums["Own"])+1);
 				});
-				Assert.AreEqual(names!=LIMITED_NONE,listRows.Any(x => x.Split('|').Contains("100.00")),names+": "+string.Join("; ",listRows));
+				Assert.AreEqual(names!=LIMITED_NONE,listRows.Any(x => x.Split('|').Any(y => decimal.TryParse(y,out decimal amount) && amount==100)),names+": "+string.Join("; ",listRows));
 			}
 		}
 

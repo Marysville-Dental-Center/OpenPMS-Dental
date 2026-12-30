@@ -211,13 +211,14 @@ namespace OpenPmsDentalBusiness {
 				if(raw.Rows[i]["PlanNum"].ToString()!="0") {//Is Insurance PayPlan
 					row["ins"]="X";
 				}
-				row["princ"]=princ.ToStringNetFx("f");
-				row["accumInt"]=interest.ToStringNetFx("f");
-				row["paid"]=paid.ToStringNetFx("f");
-				row["balance"]=(princ+interest-paid).ToStringNetFx("f");
-				row["due"]=(accumDue-paid).ToStringNetFx("f");
+				//As they are stored: the window writes them with cents, and the sum under them is rounded once.
+				row["princ"]=princ.ToStringNetFx();
+				row["accumInt"]=interest.ToStringNetFx();
+				row["paid"]=paid.ToStringNetFx();
+				row["balance"]=(princ+interest-paid).ToStringNetFx();
+				row["due"]=(accumDue-paid).ToStringNetFx();
 				if(isPayPlanV2) {
-					row["notDue"]=((princ+interest-paid)-(accumDue-paid)).ToStringNetFx("f");
+					row["notDue"]=((princ+interest-paid)-(accumDue-paid)).ToStringNetFx();
 				}
 				if(showFamilyBalance) {
 					// this could be done better, by getting a list of guarantors outside of the loop and pulling the family balance value from a list

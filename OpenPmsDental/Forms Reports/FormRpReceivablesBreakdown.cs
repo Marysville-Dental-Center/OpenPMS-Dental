@@ -277,15 +277,16 @@ namespace OpenPmsDental {
 						//rcvPayPlanCharges and rcvPayPlanCredit will be 0 if not on version 2.
 						rcvDaily = (rcvProd - rcvPayPlanCredit + rcvPayPlanCharges + rcvAdj - rcvWriteoff) - (rcvPayment + rcvInsPayment);
 						runningRcv += (rcvProd - rcvPayPlanCredit + rcvPayPlanCharges + rcvAdj - rcvWriteoff) - (rcvPayment + rcvInsPayment);
-						row["Production"] = rcvProd.ToString("n");
-						row["PayPlanProduction"] = rcvPayPlanCredit.ToString("n");
-						row["Charges"] = rcvCharge.ToString("n");
-						row["PayPlanCharges"] = rcvPayPlanCharges.ToString("n");
-						row["Adjustments"] = rcvAdj.ToString("n");
-						row["Writeoffs"] = rcvWriteoff.ToString("n");
-						row["Payment"] = rcvPayment.ToString("n");
-						row["InsPayment"] = rcvInsPayment.ToString("n");
-						row["Daily"] = rcvDaily.ToString("n");
+						//unrounded, for the sums under them: the page writes them with cents
+						row["Production"] = rcvProd.ToString();
+						row["PayPlanProduction"] = rcvPayPlanCredit.ToString();
+						row["Charges"] = rcvCharge.ToString();
+						row["PayPlanCharges"] = rcvPayPlanCharges.ToString();
+						row["Adjustments"] = rcvAdj.ToString();
+						row["Writeoffs"] = rcvWriteoff.ToString();
+						row["Payment"] = rcvPayment.ToString();
+						row["InsPayment"] = rcvInsPayment.ToString();
+						row["Daily"] = rcvDaily.ToString();
 						row["Running"] = runningRcv.ToString("n");
 						colTotals[1]+=rcvProd;
 						colTotals[2]+=rcvPayPlanCredit;
