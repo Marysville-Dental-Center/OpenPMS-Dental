@@ -107,7 +107,7 @@ Switched off (`ApiRouting.IsReadRouted`): until it is on, the module reads the d
 
 How it behaves:
 
-- **A patient is one call,** with the parts that the practice's display fields and preferences show. The window goes on at once, and no command has the patient before any more. What was drawn stays for 0.15 seconds and takes no click (a click that began before the patient was chosen, or a menu that was open, does nothing);
+- **A patient is one call,** with the parts that the practice's display fields and preferences show. The window goes on at once, and no command has the patient before any more. What was drawn stays for 0.15 seconds and takes no click ([below](#while-a-patient-is-on-the-way));
   then the toolbar is off and "Loading..." stands in place of the content. The module asks the database nothing.
 - **Shown again without a change** costs no call. Coming back from another module is an opening, with its line in the audit trail; reading once more (Refresh, an event) is none.
 - **Somebody chosen in one of its lists** is loaded first, and the main window is told then: a row of the super family or of the clones is no whole patient.
@@ -116,6 +116,18 @@ How it behaves:
 - **No answer:** the text says why, and the patient comes as soon as there is an answer. A patient that is shown stays. A deleted patient, and an archived one that this user may not open, leave nobody selected, as before.
 - **The picture** is read from its folder in the background, and not again while it is the same one.
 - **Windows opened from here** that show, change or compare the patient read the patient for themselves (part C). They still read the database: they move with their own areas.
+
+### While a patient is on the way
+
+The same for the Family, Account, Treatment Plan, Chart and Images modules. The module forgets the patient before the next one is asked for, and the main window's title and commands have the next one's number already; so nothing
+may still end on what is drawn of the one before.
+
+- **What lies over the module** (`ScreenNoticePanel`) takes each new click. When it appears for another patient, the module lets go of the mouse, the keyboard and an open menu (`HeldCommands.LetGo`), so the end of a click that began
+  before falls on it; the keyboard goes back to the same box when the patient is there. When the same patient is asked for again (another day, another part), nothing is taken from the user.
+- **Grids and toolbars raise nothing** while their module says that it holds its commands (`IHoldsCommands`, one property for each module). That is the one place for all their handlers.
+- **What a command does later** (a print dialog, a statement or a payment that waits for the family's aging) is done only while the patient is shown for whom it was asked for.
+- **A photo of the Video window** is filed at once to the patient whom the title shows at that moment, and comes with their images. **A file of the automatic import** waits for that patient; when another one is chosen first, it stays
+  in the folder, and the program says so.
 
 **Program links** use `getPatientForProgramLink` (B2) as soon as patients are read through the API ([READS-LINKS](READS-LINKS.md)).
 

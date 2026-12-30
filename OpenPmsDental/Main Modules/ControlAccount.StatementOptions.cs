@@ -39,7 +39,7 @@ namespace OpenPmsDental {
 			}
 			//BeginInvoke for the same reason as the Statement button: a window opened from a toolbar click otherwise does not get the focus.
 			ToolBarClick toolBarClick=ShowStatementOptions;
-			this.BeginInvoke(toolBarClick);
+			PostForPatient(toolBarClick);
 		}
 
 		///<summary>Opens the Statement Options window and runs the choice. The entries are read from contextMenuStatement each time, so the window

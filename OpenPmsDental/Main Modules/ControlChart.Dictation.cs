@@ -36,7 +36,7 @@ namespace OpenPmsDental {
 
 		///<summary>SCRIBE-5b: the toolbar's Perio Chart, for the worn microphone: where the button is there and can be pressed.</summary>
 		public void OpenPerioChart() {
-			if(ToolBarMain.Buttons["Perio"]?.Enabled==true) {
+			if(ToolBarMain.Buttons["Perio"]?.Enabled==true && !IsHoldingCommands) {
 				Tool_Perio_Click();
 			}
 		}

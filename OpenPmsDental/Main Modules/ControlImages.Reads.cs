@@ -19,7 +19,7 @@ using WpfControls.UI;
 using Task=System.Threading.Tasks.Task;
 
 namespace OpenPmsDental {
-	public partial class ControlImages {
+	public partial class ControlImages:IHoldsCommands {
 		///<summary>Null until the first patient is asked for, and for good while images are read from the database.</summary>
 		private ApiScreen<ImagesModuleQuestion,ImagesModuleData>? _apiScreenImages;
 		private ScreenLoadNotice? _screenLoadNotice;
@@ -46,6 +46,9 @@ namespace OpenPmsDental {
 		public ApiShownAsOf? ShownAsOf => IsReadThroughApi ? _apiScreenImages?.ShownAsOf : null;
 
 		private static bool IsReadThroughApi => ImageFiles.IsOn;
+
+		///<summary>Somebody was chosen, and the answer is on its way: there is nobody yet to work on. The grids and toolbars raise nothing then (HeldCommands).</summary>
+		public bool IsHoldingCommands => IsReadThroughApi && _patient==null && _apiScreenImages?.Question!=null;
 
 		private static bool IsImage(NodeTypeAndKey? nodeTypeAndKey) {
 			return nodeTypeAndKey!=null && (nodeTypeAndKey.NodeType==EnumImageNodeType.Document || nodeTypeAndKey.NodeType==EnumImageNodeType.Mount);
@@ -131,6 +134,44 @@ namespace OpenPmsDental {
 			if(IsHandleCreated && !IsDisposed) {
 				BeginInvoke(action);
 			}
+		}
+
+		///<summary>A photo of the Video window while the next patient is on the way: it is that patient's, whom the title shows already, whoever is chosen after them. It is filed without the module, which
+		///shows it with the patient.</summary>
+		private void FilePhotoOnTheWay(Bitmap bitmap,long defNumCategory) {
+			long patNum=_apiScreenImages!.Question!.PatNum;
+			ImagingCapture.Photo.PhotoUnsaved photoUnsaved=new ImagingCapture.Photo.PhotoUnsaved { PatNum=patNum,CategoryDefNum=defNumCategory,DateTimeTaken=DateTime.Now };
+			string message;
+			bool isFiled=ImagesCalls.IsOn() ? ImagingCapture.Save.UnsavedImageKeeper.FilePhoto(bitmap,photoUnsaved,out message)!=null
+				: ImagingCapture.Save.UnsavedImageKeeper.SavePhoto(bitmap,() => ImageStore.Import(bitmap,defNumCategory,ImageType.Photo,Patients.GetPat(patNum)),() => photoUnsaved,out message)!=null;
+			if(!isFiled) {
+				MessageBox.Show(message);
+				return;
+			}
+			if(_apiScreenImages.Question?.PatNum==patNum) {
+				RefreshImagesAnew();
+			}
+		}
+
+		///<summary>A file of the automatic import while the next patient is on the way waits for them: it is that patient's, whom the title shows already. When another one is chosen before they are there,
+		///actionOther says so. True: one of the two runs later, and the caller returns.</summary>
+		private bool RunWhenPatientHere(Action action,Action actionOther) {
+			if(!IsHoldingCommands) {
+				return false;
+			}
+			long patNum=_apiScreenImages!.Question!.PatNum;
+			System.Windows.Forms.Timer timer=new System.Windows.Forms.Timer { Interval=100 };//not WhenShown: that is dropped when another patient is chosen
+			timer.Tick+=(sender,e) => {
+				if(!IsDisposed && IsHoldingCommands && _apiScreenImages.Question?.PatNum==patNum) {
+					return;
+				}
+				timer.Dispose();
+				if(!IsDisposed) {
+					(_patient?.PatNum==patNum ? action : actionOther)();
+				}
+			};
+			timer.Start();
+			return true;
 		}
 
 		private void ForgetPatient() {

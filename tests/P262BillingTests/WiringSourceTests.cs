@@ -59,7 +59,7 @@ namespace P262BillingTests {
 			StringAssert.Contains(partial,"using FormStatementChoices formStatementChoices=new FormStatementChoices();");
 			StringAssert.Contains(partial,"listMenuItems[formStatementChoices.IndexSelected-1].PerformClick();");
 			StringAssert.Contains(partial,"toolBarButStatement_Click();");
-			StringAssert.Contains(partial,"this.BeginInvoke(toolBarClick);");
+			StringAssert.Contains(partial,"PostForPatient(toolBarClick);","BeginInvoke, and only while the same patient is shown.");
 			ProgramProject().AssertCompiles(@"Main Modules\ControlAccount.StatementOptions.cs");
 		}
 

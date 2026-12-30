@@ -18,7 +18,7 @@ using Claim=OpenPmsDentalBusiness.Claim;
 using ClaimProc=OpenPmsDentalBusiness.ClaimProc;
 
 namespace OpenPmsDental {
-	public partial class ControlTreat {
+	public partial class ControlTreat:IHoldsCommands {
 		///<summary>Null until the first patient is asked for, and for good while the module is read from the database.</summary>
 		private ApiScreen<TreatPlanModuleQuestion,TreatPlanModuleData>? _apiScreenTreat;
 		private ScreenLoadNotice? _screenLoadNotice;
@@ -51,6 +51,9 @@ namespace OpenPmsDental {
 			public string? NoteTyped;
 			public int NoteSelectionStart;
 		}
+
+		///<summary>Somebody was chosen, and the answer is on its way: there is nobody yet to work on. The grids and toolbars raise nothing then (HeldCommands).</summary>
+		public bool IsHoldingCommands => IsReadThroughApi && PatientCur==null && _apiScreenTreat?.Question!=null;
 
 		///<summary>Around what a handler saves: the answer of a save brings the module. Null, which does nothing, while the module is read from the database.</summary>
 		private ApiSaveScope? SavesOfTreat() {

@@ -222,7 +222,7 @@ namespace WpfControls.UI{
 		///<summary>What a click on the button's main part does (the mouse, the keyboard and the toolbar's overflow drop-down): a toggle button flips,
 		///then Click. Nothing when disabled or without a click handler (a label).</summary>
 		public void PerformClick(){
-			if(!IsEnabled || Click==null){
+			if(!IsEnabled || Click==null || IsHeld()){
 				return;
 			}
 			if(ToolBarButtonStyle==ToolBarButtonStyle.ToggleButton){
@@ -318,8 +318,16 @@ namespace WpfControls.UI{
 			}
 		}
 
+		///<summary>In a module whose next patient is on the way (HeldCommands).</summary>
+		private bool IsHeld(){
+			return PresentationSource.FromVisual(this) is System.Windows.Interop.HwndSource hwndSource && OpenPmsDental.UI.HeldCommands.IsHeld(hwndSource.Handle);
+		}
+
 		protected override void OnMouseDown(MouseButtonEventArgs e) {
 			base.OnMouseDown(e);
+			if(IsHeld()){
+				return;
+			}
 			if(_isHover){
 				_isHover=false;
 			}

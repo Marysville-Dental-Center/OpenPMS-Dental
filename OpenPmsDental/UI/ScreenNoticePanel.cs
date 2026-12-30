@@ -13,6 +13,9 @@ namespace OpenPmsDental.UI {
 		private const TextFormatFlags FLAGS=TextFormatFlags.HorizontalCenter|TextFormatFlags.Top|TextFormatFlags.WordBreak|TextFormatFlags.NoPrefix;
 		private readonly LayoutManagerForms _layoutManager;
 		private readonly Func<ScreenLoadNoticeKind,Rectangle> _funcGetBounds;
+		///<summary>The module has let the keyboard go (HeldCommands), and gets it back when its patient is there.</summary>
+		private bool _isLetGo;
+		private Control? _controlActiveBefore;
 
 		///<summary>funcGetBounds: what it covers.</summary>
 		public ScreenNoticePanel(LayoutManagerForms layoutManager,Func<ScreenLoadNoticeKind,Rectangle> funcGetBounds) {
@@ -33,6 +36,7 @@ namespace OpenPmsDental.UI {
 			Kind=screenLoadNoticeKind;
 			Text=text;
 			if(screenLoadNoticeKind==ScreenLoadNoticeKind.None) {
+				GiveBack();//first: hiding what has the keyboard gives it to the next control, whichever that is
 				Visible=false;
 				return;
 			}
@@ -41,7 +45,24 @@ namespace OpenPmsDental.UI {
 				BringToFront();
 				Visible=true;
 			}
+			if(!_isLetGo && Parent is ContainerControl module && module is IHoldsCommands holdsCommands && holdsCommands.IsHoldingCommands) {
+				_isLetGo=true;
+				_controlActiveBefore=module.ActiveControl;
+				HeldCommands.LetGo(module,this);
+			}
 			Invalidate();
+		}
+
+		private void GiveBack() {
+			if(!_isLetGo) {
+				return;
+			}
+			_isLetGo=false;
+			Control? controlActive=_controlActiveBefore;
+			_controlActiveBefore=null;
+			if(Parent is ContainerControl module && module.ActiveControl==this) {//else somebody has chosen another place meanwhile
+				module.ActiveControl=controlActive!=null && !controlActive.IsDisposed && controlActive.CanSelect && module.Contains(controlActive) ? controlActive : null;
+			}
 		}
 
 		///<summary>When what it covers has moved. Through the layout manager, which knows the place of each control.</summary>

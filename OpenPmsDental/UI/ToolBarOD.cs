@@ -738,6 +738,9 @@ Boilerplate for the new WpfControls.UI.ToolBar is over in ToolBar.xaml.cs
 			if(toolBarButton.Style==ODToolBarButtonStyle.Label || toolBarButton.Style==ODToolBarButtonStyle.Separator){
 				return;//lables do not respond with click
 			}
+			if(HeldCommands.IsHeld(this)){
+				return;
+			}
 			if(toolBarButton.Style==ODToolBarButtonStyle.ToggleButton){
 				toolBarButton.IsTogglePushed=!toolBarButton.IsTogglePushed;
 				Invalidate();
@@ -748,6 +751,9 @@ Boilerplate for the new WpfControls.UI.ToolBar is over in ToolBar.xaml.cs
 		///<summary>What a click on a drop-down button's arrow does: its menu below the button, or ButtonDropDownClick when it has none (the arrow
 		///opens a window, P262-BILLING).</summary>
 		private void ShowDropDown(ODToolBarButton toolBarButton){
+			if(HeldCommands.IsHeld(this)){
+				return;
+			}
 			if(toolBarButton.ContextMenuStripDropDown==null){//the arrow opens a window (P262-BILLING); also the overflow drop-down's arrow item
 				_toolBarButtonHot=null;
 				toolBarButton.State=ToolBarButtonState.Normal;

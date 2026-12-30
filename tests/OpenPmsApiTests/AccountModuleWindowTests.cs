@@ -349,6 +349,51 @@ namespace OpenPmsApi.Tests {
 		#endregion Both ways
 
 		#region Asking and showing
+		///<summary>READS-HELD: the click that chose the patient, or a key right after it, can still end on what is drawn of the one before.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ACommandWhileAPatientIsOnTheWay_DoesNothing() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				moduleRig.Show(_accountDb.Anna);
+				using ManualResetEventSlim holdReads=new ManualResetEventSlim();
+				moduleRig.Practice!.HoldReads=holdReads;
+				moduleRig.Module.ModuleSelected(_accountDb.Olga.PatNum);
+				Assert.IsTrue(moduleRig.Module.IsHoldingCommands);
+				moduleRig.TakeCalls();
+				Assert.IsTrue(HeldCommandsTests.Press(moduleRig.Module)>0);
+				Assert.IsTrue(moduleRig.Module.IsHoldingCommands,"Nobody is shown yet, and nobody else was chosen.");
+				Assert.AreEqual("",string.Join(", ",moduleRig.TakeCalls().Where(x => !x.Contains(_accountDb.Olga.PatNum.ToString(),StringComparison.Ordinal))));
+				holdReads.Set();
+				moduleRig.WaitShown();
+				Assert.IsFalse(moduleRig.Module.IsHoldingCommands);
+				Assert.AreEqual(_accountDb.Olga.PatNum,moduleRig.Shown!.PatNum);
+			});
+			Assert.AreEqual("",string.Join(" | ",listMessages));
+		}
+
+		///<summary>A statement or a payment waits for the family's aging. It was asked for one patient, and must not open for the next one.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ACommandThatWaitedForTheAging_IsNotDoneForAnotherPatient() {
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				moduleRig.Show(_accountDb.Anna);
+				int countDone=0;
+				Action action=() => countDone++;
+				System.Threading.Tasks.TaskCompletionSource<List<B.AccountAgingFigures>> taskCompletionSource=new System.Threading.Tasks.TaskCompletionSource<List<B.AccountAgingFigures>>();
+				moduleRig.Call("RunAfterAgingAsync",taskCompletionSource.Task,-1L,action,_accountDb.Anna.PatNum);
+				taskCompletionSource.SetResult(new List<B.AccountAgingFigures>());
+				moduleRig.WaitUntil(() => countDone==1,"the command, for the same patient");
+				taskCompletionSource=new System.Threading.Tasks.TaskCompletionSource<List<B.AccountAgingFigures>>();
+				moduleRig.Call("RunAfterAgingAsync",taskCompletionSource.Task,-1L,action,_accountDb.Anna.PatNum);
+				moduleRig.Show(_accountDb.Olga);
+				taskCompletionSource.SetResult(new List<B.AccountAgingFigures>());
+				moduleRig.Pump(300);
+				Assert.AreEqual(1,countDone);
+			});
+		}
+
 		[TestMethod]
 		[Timeout(180000)]
 		public void WhileAnAccountIsOnTheWay_NothingWorksOnTheOneBefore_AndTheWindowDoesNotWait() {

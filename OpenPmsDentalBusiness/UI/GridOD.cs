@@ -2035,11 +2035,17 @@ using OpenPmsDental.UI;
 				return;//click to call (CRM-3c): a double click on a cell's button is two clicks of the button, not the row's double click
 			}
 			_mouseDownRow=row;
+			if(HeldCommands.IsHeld(this)) {
+				return;
+			}
 			CellDoubleClick?.Invoke(this, new ODGridClickEventArgs(_mouseDownCol,_mouseDownRow,MouseButtons.Left));
 		}
 
 		///<summary></summary>
 		protected override void OnClick(EventArgs e) {
+			if(HeldCommands.IsHeld(this)) {
+				return;
+			}
 			base.OnClick(e);
 			//todo: consider mouse down.
 			if(HasAddButton){ 
@@ -2719,7 +2725,7 @@ using OpenPmsDental.UI;
 				Point pointPressed=_pointActionPressed;
 				_pointActionPressed=new Point(-1,-1);
 				Invalidate();
-				if(e.Button==MouseButtons.Left && HitTestCellAction(e.Location)==pointPressed) {
+				if(e.Button==MouseButtons.Left && HitTestCellAction(e.Location)==pointPressed && !HeldCommands.IsHeld(this)) {
 					CellActionClick?.Invoke(this,new ODGridClickEventArgs(pointPressed.X,pointPressed.Y,MouseButtons.Left));
 				}
 			}
@@ -3116,6 +3122,9 @@ using OpenPmsDental.UI;
 
 		#region Methods - Event Handlers - Key
 		protected override void OnKeyDown(KeyEventArgs e) {
+			if(HeldCommands.IsHeld(this)) {
+				return;
+			}
 			if(_selectionMode!=GridSelectionMode.OneRow) {//row
 				base.OnKeyDown(e);
 				return;
@@ -4329,6 +4338,9 @@ using OpenPmsDental.UI;
 
 		#region Methods - Perform Events
 		public void PerformCellDoubleClick(object sender,ODGridClickEventArgs e){
+			if(HeldCommands.IsHeld(this)) {
+				return;
+			}
 			CellDoubleClick?.Invoke(sender,e);
 		}
 		#endregion Methods - Perform Events

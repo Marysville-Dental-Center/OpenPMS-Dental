@@ -1737,6 +1737,11 @@ namespace OpenPmsDental{
 				Invoke(new MethodInvoker(()=>{_fileSystemWatcher_FileCreated(sender,e);}));
 				return;
 			}
+			if(RunWhenPatientHere(() => _fileSystemWatcher_FileCreated(sender,e),
+				() => MessageBox.Show(Lan.g(this,"Another patient was chosen. This file was not imported, and is still in the folder:")+" "+e.FullPath)))
+			{
+				return;
+			}
 			if(!File.Exists(e.FullPath)) {
 				//When saving a file into the directory being watched, windows may perform multiple operations to save the file, resulting in _fileSystemWatcher detecting mulitple events.
 				//In this case, two create events are detected by _fileSystemWatcher when savings screenshots using 'Save As', so this method attempts to import one file twice.
@@ -1872,6 +1877,10 @@ namespace OpenPmsDental{
 					return;
 				}
 			}
+			if(IsHoldingCommands) {
+				FilePhotoOnTheWay(bitmap,defNumCategory);
+				return;
+			}
 			if(OpenPmsDentalBusiness.Api.ImagesArea.ImagesCalls.IsOn()) {//MA-ROUTE-IMAGES: in its place, in one save
 				OpenPmsDentalBusiness.Api.ImagesArea.CaptureFiled captureFiled=ImagingCapture.Save.UnsavedImageKeeper.FilePhoto(bitmap,
 					GetPhotoUnsaved(controlImageDisplay,defNumCategory),out string messageKept);
@@ -1942,6 +1951,9 @@ namespace OpenPmsDental{
 		}
 
 		private void menuForms_Click(object sender,System.EventArgs e) {
+			if(IsHoldingCommands) {
+				return;
+			}
 			using IDisposable saves=SavesOfShown();//READS-IMAGES
 			string formName=((WpfControls.UI.MenuItem)sender).Text;
 			Document doc;

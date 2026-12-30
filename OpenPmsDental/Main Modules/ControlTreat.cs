@@ -363,6 +363,16 @@ namespace OpenPmsDental{
 
 		private delegate void ToolBarClick();
 
+		///<summary>The rest of a command, as a click of its own. It was meant for the patient shown now: when another one is shown or on the way by then, it is not done.</summary>
+		private void PostForPatient(ToolBarClick toolBarClick) {
+			long patNum=PatientCur?.PatNum??0;
+			BeginInvoke(() => {
+				if((PatientCur?.PatNum??0)==patNum) {
+					toolBarClick();
+				}
+			});
+		}
+
 		private void menuConsent_Click(object sender,EventArgs e) {
 			if(PatientCur==null) {
 				MsgBox.Show("Please select a patient.");
@@ -424,7 +434,7 @@ namespace OpenPmsDental{
 						//when it comes from a toolbar click.
 						//https://social.msdn.microsoft.com/Forums/windows/en-US/681a50b4-4ae3-407a-a747-87fb3eb427fd/first-mouse-click-after-showdialog-hits-the-parent-form?forum=winforms
 						ToolBarClick toolClick=ToolBarMainPrint_Click;
-						this.BeginInvoke(toolClick);
+						PostForPatient(toolClick);
 						break;
 					case "Email":
 						ToolBarMainEmail_Click();

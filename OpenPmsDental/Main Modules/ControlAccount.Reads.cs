@@ -19,7 +19,7 @@ using OpenPmsDentalBusiness.Api.Ledger;
 using OpenPmsDentalBusiness.Api.Procs;
 
 namespace OpenPmsDental {
-	public partial class ControlAccount {
+	public partial class ControlAccount:IHoldsCommands {
 		///<summary>What makes a row of the account, or of the communication log, the same row after a refresh.</summary>
 		private static readonly string[] _arrayColumnsOfAccountRow=new[] { "PatNum","date","ProcNum","AdjNum","PayNum","ClaimNum","ClaimPaymentNum","StatementNum","PayPlanNum","PayPlanChargeNum" };
 		private static readonly string[] _arrayColumnsOfCommRow=new[] { "CommlogNum","EmailMessageNum","FormPatNum","SheetNum" };
@@ -57,6 +57,9 @@ namespace OpenPmsDental {
 
 		///<summary>Whether changes made on other computers come by themselves, so that a signal of them says nothing new.</summary>
 		public bool IsFollowingApi => IsReadThroughApi && !AccountModuleReads.IsSavedPastApi();
+
+		///<summary>Somebody was chosen, and the answer is on its way: there is nobody yet to work on. The grids and toolbars raise nothing then (HeldCommands).</summary>
+		public bool IsHoldingCommands => IsReadThroughApi && _patient==null && _apiScreenAccount?.Question!=null;
 
 		///<summary>Around what a handler saves: the answer of a save brings the module. Null, which does nothing, while the module is read from the database.</summary>
 		private ApiSaveScope? SavesOfAccount() {

@@ -259,6 +259,9 @@ namespace OpenPmsDental.UI {
 		#region Events - Raise
 		///<summary></summary>
 		protected void OnCellDoubleClick(int col,int row) {
+			if(HeldCommands.IsHeld(this)) {
+				return;
+			}
 			CellDoubleClick?.Invoke(this, new ODGridClickEventArgs(col,row,MouseButtons.Left));
 		}
 		[Category("OD")]
@@ -1484,7 +1487,18 @@ namespace OpenPmsDental.UI {
 		}
 
 		///<summary></summary>
+		protected override void OnKeyDown(KeyEventArgs e) {
+			if(HeldCommands.IsHeld(this)) {
+				return;
+			}
+			base.OnKeyDown(e);
+		}
+
+		///<summary></summary>
 		protected override void OnClick(EventArgs e) {
+			if(HeldCommands.IsHeld(this)) {
+				return;
+			}
 			base.OnClick(e);
 			//todo: consider mouse down.
 			if(HasAddButton){ 

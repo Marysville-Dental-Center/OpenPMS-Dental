@@ -652,14 +652,8 @@ namespace OpenPmsApi.Tests {
 				moduleRig.TakeCalls();
 				List<ODToolBarButton> listButtons=WindowRig.Get<ToolBarOD>(moduleRig.Module,"toolBarMain").Buttons.Cast<ODToolBarButton>().Where(x => x.Tag!=null).ToList();
 				Assert.IsTrue(listButtons.Exists(x => x.Tag.ToString()=="Guarantor"));
-				listButtons.ForEach(x => WindowRig.CallWith(moduleRig.Module,"ToolBarMain_ButtonClick",new ODToolBarButtonClickEventArgs(x)));
-				foreach(string grid in new[] { "gridPat","gridFamily","gridIns" }) {
-					Assert.IsTrue(moduleRig.Grid(grid).ListGridRows.Count>0,grid);
-					WindowRig.CallWith(moduleRig.Module,grid+"_CellDoubleClick",new ODGridClickEventArgs(1,0,MouseButtons.Left));
-				}
-				foreach(string menuItem in new[] { "MenuItemUnmaskDOB","MenuItemUnmaskSSN","menuItemRemoveDiscount","menuPlansForFam" }) {
-					WindowRig.Call(moduleRig.Module,menuItem+"_Click");
-				}
+				Assert.IsTrue(moduleRig.Grid("gridPat").ListGridRows.Count>0,"What was drawn is still there.");
+				Assert.IsTrue(HeldCommandsTests.Press(moduleRig.Module)>listButtons.Count);
 				Assert.IsNull(moduleRig.Shown);
 				Assert.AreEqual("",string.Join(", ",moduleRig.TakeCalls().Where(x => x!="GET /familymodules/"+_familyDb.Ben.PatNum)));
 				holdReads.Set();

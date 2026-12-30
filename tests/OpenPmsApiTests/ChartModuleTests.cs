@@ -499,6 +499,32 @@ namespace OpenPmsApi.Tests {
 		#endregion Both ways
 
 		#region Asking and showing
+		///<summary>READS-HELD: the click that chose the patient, or a key right after it, can still end on what is drawn of the one before.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ACommandWhileAPatientIsOnTheWay_DoesNothing() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				moduleRig.Show(_chartDb.Anna);
+				using ManualResetEventSlim holdReads=new ManualResetEventSlim();
+				moduleRig.Practice!.HoldReads=holdReads;
+				moduleRig.Module.ModuleSelected(_chartDb.Ben.PatNum);
+				Assert.IsTrue(moduleRig.Module.IsHoldingCommands);
+				moduleRig.TakeCalls();
+				Assert.IsTrue(HeldCommandsTests.Press(moduleRig.Module)>0);
+				moduleRig.Module.FunctionKeyPressContrChart(Keys.F1);
+				moduleRig.Module.OpenPerioChart();
+				moduleRig.Call("ModuleSelectedDoseSpot");//news of the prescriptions: it must not choose nobody
+				Assert.IsTrue(moduleRig.Module.IsHoldingCommands,"Nobody is shown yet, and nobody else was chosen.");
+				Assert.AreEqual("",string.Join(", ",moduleRig.TakeCalls().Where(x => !x.Contains(_chartDb.Ben.PatNum.ToString(),StringComparison.Ordinal))));
+				holdReads.Set();
+				moduleRig.WaitShown();
+				Assert.IsFalse(moduleRig.Module.IsHoldingCommands);
+				Assert.AreEqual(_chartDb.Ben.PatNum,moduleRig.Module.Pd.PatNum);
+			});
+			Assert.AreEqual("",string.Join(" | ",listMessages));
+		}
+
 		[TestMethod]
 		[Timeout(180000)]
 		public void WhileAPatientIsOnTheWay_NothingWorksOnTheOneBefore_AndTheWindowDoesNotWait() {

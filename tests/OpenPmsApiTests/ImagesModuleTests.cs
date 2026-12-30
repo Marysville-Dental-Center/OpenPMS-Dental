@@ -459,6 +459,48 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>READS-HELD: the click that chose the patient, or a key right after it, can still end on what is drawn of the one before.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ACommandWhileAPatientIsOnTheWay_DoesNothing() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(this,isApi:true,isHosted:true);
+				moduleRig.Show(_imagesDb.Ben);
+				using ManualResetEventSlim holdReads=new ManualResetEventSlim();
+				moduleRig.Practice!.HoldReads=holdReads;
+				moduleRig.Module.ModuleSelected(_imagesDb.Anna.PatNum);
+				Assert.IsTrue(moduleRig.Module.IsHoldingCommands);
+				moduleRig.TakeCalls();
+				HeldCommandsTests.Press(moduleRig.Module);
+				WindowRig.CallThis(moduleRig.Module,"ToolBarCamera_Click",moduleRig.Module,EventArgs.Empty);
+				int countImported=0;
+				int countOther=0;
+				Action actionImport=() => countImported++;
+				Action actionOther=() => countOther++;
+				MethodInfo methodInfoWhenHere=typeof(ControlImages).GetMethod("RunWhenPatientHere",FLAGS)!;
+				Assert.IsTrue((bool)methodInfoWhenHere.Invoke(moduleRig.Module,new object[] { actionImport,actionOther })!,"A file of the automatic import waits for the patient.");
+				ReadingRig.Pump(300);
+				Assert.AreEqual(0,countImported+countOther);
+				Assert.IsTrue(moduleRig.Module.IsHoldingCommands,"Nobody is shown yet, and nobody else was chosen.");
+				Assert.AreEqual("",string.Join(", ",moduleRig.TakeCalls().Where(x => !x.Contains(_imagesDb.Anna.PatNum.ToString(),StringComparison.Ordinal))));
+				holdReads.Set();
+				moduleRig.WaitShown();
+				Assert.IsFalse(moduleRig.Module.IsHoldingCommands);
+				Assert.AreEqual(_imagesDb.Anna.PatNum,moduleRig.Patient_!.PatNum);
+				ReadingRig.WaitUntil(() => countImported==1,"the file, now that the patient is here");
+				using ManualResetEventSlim holdReadsNext=new ManualResetEventSlim();
+				moduleRig.Practice.HoldReads=holdReadsNext;
+				moduleRig.Module.ModuleSelected(_imagesDb.Ben.PatNum);
+				methodInfoWhenHere.Invoke(moduleRig.Module,new object[] { actionImport,actionOther });
+				moduleRig.Module.ModuleSelected(_imagesDb.Anna.PatNum);
+				ReadingRig.WaitUntil(() => countOther==1,"that the file was not imported");
+				Assert.AreEqual(1,countImported,"Never into the images of another patient.");
+				holdReadsNext.Set();
+				moduleRig.WaitShown();
+			});
+			Assert.AreEqual("",string.Join(" | ",listMessages));
+		}
+
 		[TestMethod]
 		[Timeout(180000)]
 		public void WhileAnAnswerIsOnTheWay_NothingOfTheOneBeforeWorks_AndWithoutOneItSaysSo() {

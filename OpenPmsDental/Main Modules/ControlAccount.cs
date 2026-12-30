@@ -2403,7 +2403,7 @@ namespace OpenPmsDental {
 		private void textQuickCharge_KeyDown(object sender,KeyEventArgs e) {
 			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			//This is only the KeyDown event, user can still type if we return here.
-			if(e.KeyCode!=Keys.Enter) {
+			if(e.KeyCode!=Keys.Enter || IsHoldingCommands) {
 				return;
 			}
 			textQuickProcs.Visible=false;
@@ -2533,7 +2533,7 @@ namespace OpenPmsDental {
 						//when it comes from a toolbar click.
 						//https://social.msdn.microsoft.com/Forums/windows/en-US/681a50b4-4ae3-407a-a747-87fb3eb427fd/first-mouse-click-after-showdialog-hits-the-parent-form?forum=winforms
 						ToolBarClick toolBarClick=toolBarButStatement_Click;
-						this.BeginInvoke(toolBarClick);
+						PostForPatient(toolBarClick);
 						break;
 					case "QuickProcs":
 						toolBarButQuickProcs_Click();
@@ -2793,21 +2793,31 @@ namespace OpenPmsDental {
 			if(task.IsCompleted) {
 				return false;
 			}
-			_=RunAfterAgingAsync(task,_accountAgingAfterShow.GetTicket(),action);
+			_=RunAfterAgingAsync(task,_accountAgingAfterShow.GetTicket(),action,_patient?.PatNum??0);
 			return true;
 		}
 
-		private async System.Threading.Tasks.Task RunAfterAgingAsync(System.Threading.Tasks.Task<List<AccountAgingFigures>> task,long ticket,Action action) {
+		///<summary>The rest of a command, as a click of its own. It was meant for the patient shown now: when another one is shown or on the way by then, it is not done.</summary>
+		private void PostForPatient(ToolBarClick toolBarClick) {
+			long patNum=_patient?.PatNum??0;
+			BeginInvoke(() => {
+				if((_patient?.PatNum??0)==patNum) {
+					toolBarClick();
+				}
+			});
+		}
+
+		private async System.Threading.Tasks.Task RunAfterAgingAsync(System.Threading.Tasks.Task<List<AccountAgingFigures>> task,long ticket,Action action,long patNum) {
 			try {
 				ApplyAgingFigures(ticket,await task);
 			}
 			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
 				OpenPmsDentalBusiness.Api.ApiLog.Write("Aging: the family's figures could not be read after its aging: "+ex.GetType().Name);
 			}
-			if(IsDisposed || !IsHandleCreated) {
+			if(IsDisposed || !IsHandleCreated || (_patient?.PatNum??0)!=patNum) {//or another patient was chosen meanwhile: the command was not for them
 				return;
 			}
-			BeginInvoke(action);//as a click of its own: an exception in it goes where a click's goes
+			PostForPatient(() => action());//as a click of its own: an exception in it goes where a click's goes
 		}
 		#endregion PERF-FIX: the aging after the module shows
 

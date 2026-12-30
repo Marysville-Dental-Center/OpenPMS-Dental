@@ -99,9 +99,6 @@ namespace OpenPmsDental{
 		}
 
 		private void gridPat_CellDoubleClick(object sender,ODGridClickEventArgs e) {
-			if(IsPatientOnTheWay) {
-				return;
-			}
 			if(Plugins.HookMethod(this,"ContrFamily.gridPat_CellDoubleClick",_patient)) {
 				return;
 			}
@@ -245,9 +242,6 @@ namespace OpenPmsDental{
 		}
 
 		private void MenuItemUnmaskDOB_Click(object sender,EventArgs e) {
-			if(IsPatientOnTheWay) {
-				return;
-			}
 			//Preference and permissions check has already happened by this point.
 			//Guaranteed to be clicking on a valid row & column.
 			int rowClick=gridPat.PointToRow(_pointLastClicked.Y);
@@ -262,9 +256,6 @@ namespace OpenPmsDental{
 		}
 
 		private void MenuItemUnmaskSSN_Click(object sender,EventArgs e) {
-			if(IsPatientOnTheWay) {
-				return;
-			}
 			//Preference and permissions check has already happened by this point.
 			//Guaranteed to be clicking on a valid row & column.
 			int rowClick=gridPat.PointToRow(_pointLastClicked.Y);
@@ -285,9 +276,6 @@ namespace OpenPmsDental{
 		}
 
 		private void gridFamily_CellDoubleClick(object sender,ODGridClickEventArgs e) {
-			if(IsPatientOnTheWay) {
-				return;
-			}
 			if(!Security.IsAuthorized(EnumPermType.PatientEdit)) {
 				return;
 			}
@@ -326,9 +314,6 @@ namespace OpenPmsDental{
 
 		#region Methods - Event Handlers - GridIns
 		private void gridIns_CellDoubleClick(object sender,ODGridClickEventArgs e) {
-			if(IsPatientOnTheWay) {
-				return;
-			}
 			using ApiSaveScope apiSaveScope=SavesOfFamily();//READS-S3
 			if(e.Col>=1 && e.Col<=_listInsPendings.Count) {//pending insurance columns come first
 				OpenInsPending(_listInsPendings[e.Col-1]);
@@ -458,9 +443,6 @@ namespace OpenPmsDental{
 		}
 
 		private void menuItemRemoveDiscount_Click(object sender,EventArgs e) {
-			if(IsPatientOnTheWay) {
-				return;
-			}
 			if(_discountPlanSub==null) {
 				FillInsData();
 				return;
@@ -492,9 +474,6 @@ namespace OpenPmsDental{
 		}
 
 		private void menuPlansForFam_Click(object sender,EventArgs e) {
-			if(IsPatientOnTheWay) {
-				return;
-			}
 			using ApiSaveScope apiSaveScope=SavesOfFamily();//READS-S3
 			using FormPlansForFamily formPlansForFamily=new FormPlansForFamily();
 			formPlansForFamily.FamilyCur=_family;
@@ -515,9 +494,6 @@ namespace OpenPmsDental{
 
 		#region Methods - Event Handlers - Other
 		private void ToolBarMain_ButtonClick(object sender,ODToolBarButtonClickEventArgs e) {
-			if(IsPatientOnTheWay) {
-				return;
-			}
 			using ApiSaveScope apiSaveScope=SavesOfFamily();//READS-S3
 			if(e.Button.Tag.GetType()==typeof(string)) {
 				//standard predefined button

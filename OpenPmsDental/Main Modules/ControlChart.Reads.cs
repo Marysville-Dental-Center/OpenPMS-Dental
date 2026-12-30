@@ -25,7 +25,7 @@ using Claim=OpenPmsDentalBusiness.Claim;
 using ClaimProc=OpenPmsDentalBusiness.ClaimProc;
 
 namespace OpenPmsDental {
-	public partial class ControlChart {
+	public partial class ControlChart:IHoldsCommands {
 		///<summary>What the list says of its oldest rows.</summary>
 		private enum ChartOlderState {
 			AllHere,
@@ -67,6 +67,9 @@ namespace OpenPmsDental {
 		public ApiShownAsOf? ShownAsOf => IsReadThroughApi ? _apiScreenChart?.ShownAsOf : null;
 
 		private static bool IsReadThroughApi => ApiRouting.IsReadInThisBuild(ApiArea.Clinical);
+
+		///<summary>Somebody was chosen, and the answer is on its way: there is nobody yet to work on. The grids and toolbars raise nothing then (HeldCommands).</summary>
+		public bool IsHoldingCommands => IsReadThroughApi && Pd?.Patient==null && _apiScreenChart?.Question!=null;
 
 		///<summary>Around what a handler saves: the answer of a save brings the module. Null, which does nothing, while the module is read from the database.</summary>
 		private ApiSaveScope? SavesOfChart() {

@@ -2505,6 +2505,9 @@ namespace OpenPmsDental {
 		}
 
 		private void textDate_Leave(object sender,EventArgs e) {
+			if(IsHoldingCommands) {//nobody left it: another patient is on the way
+				return;
+			}
 			if(!DateTime.TryParse(textDate.Text, out DateTime dateTimeSelected)) {
 				MsgBox.Show(this,"Please enter a valid date.");
 				return;
@@ -2522,7 +2525,7 @@ namespace OpenPmsDental {
 		}
 
 		private void textProcCode_KeyDown(object sender,KeyEventArgs e) {
-			if(e.KeyCode!=Keys.Return) {
+			if(e.KeyCode!=Keys.Return || IsHoldingCommands) {
 				return;
 			}
 			EnterTypedCode();
@@ -5392,7 +5395,7 @@ namespace OpenPmsDental {
 		public void UpdateTreatmentNote(EnumNoteSave noteSave=EnumNoteSave.BoxLeft) {
 			//revisit and test this. Since Pd will not necessarily be cleared when ModuleUnselected,
 			//this test is probably not valid. This gets called from
-			if(!_isModuleSelected) {
+			if(!_isModuleSelected || IsHoldingCommands) {
 				return;
 			}
 			if(IsTreatmentNoteChanged) {
@@ -7093,7 +7096,7 @@ namespace OpenPmsDental {
 				});
 				return;
 			}
-			if(_isModuleSelected) {//User might have switched to another module.
+			if(_isModuleSelected && !IsHoldingCommands) {//User might have switched to another module. The next patient on the way comes with what is new.
 				ModuleSelected(Pd.PatNum);//Always use PatCur because by the time this gets called the patient has been changed to reflect in PatCur.
 			}
 		}
