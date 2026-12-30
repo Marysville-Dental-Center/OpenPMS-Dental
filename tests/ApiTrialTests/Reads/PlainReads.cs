@@ -178,7 +178,9 @@ namespace ApiTrialTests.Reads {
 				"TreatPlans.Refresh");
 			yield return MakeByPatient("Appointments.GetOneOrderedByItemOrder","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },
 				x => Appointments.GetOneOrderedByItemOrder(x) is Appointment appointment ? new[] { appointment } : Array.Empty<Appointment>(),"Appointments.GetOneOrderedByItemOrder");
-			yield return new ReadTrial("Popups.GetForFamily") { Covers=new[] { "Popups.GetForFamily" },Operations=new[] { ApiOperations.ListFamilyPopups },Cases=x =>
+			//Everybody may read the popups, but who has none of the modules can choose no patient
+			yield return new ReadTrial("Popups.GetForFamily") { Covers=new[] { "Popups.GetForFamily" },Operations=new[] { ApiOperations.ListFamilyPopups },
+				IsForUser=() => (ApiOperations.GetPatient.Permission??"").Split(',').Any(y => Security.IsAuthorized(Enum.Parse<EnumPermType>(y),DateTime.Today,true)),Cases=x =>
 				x.GetNums("SELECT DISTINCT PatNum FROM popup WHERE PatNum>0 ORDER BY PatNum LIMIT 5").Select(y => MakeValueCase("PatNum "+y,() => string.Join(",",Popups.GetForFamily(Patients.GetPat(y))
 					.GroupBy(z => (z.PopupLevel,z.PatNum)).Select(z => z.Key.PopupLevel+" "+z.Key.PatNum+" "+string.Join(" ",z.Select(a => a.PopupNum).OrderBy(a => a)))))) };
 			yield return new ReadTrial("DocumentPairs.GetForDocs") { Operations=new[] { ApiOperations.ListDocumentPairs },Rights=new[] { EnumPermType.ImagingModule },Cases=x => new[] {

@@ -39,16 +39,19 @@ namespace ApiTrialTests.Reads {
 			yield return MakeRows<Cert>("Certs",new[] { "Certs.GetAllForCategory","Certs.GetOne","Certs.GetAll" },nameof(Cert.ItemOrder),x => Each(x,"cert","CertCategoryNum",y => Certs.GetAllForCategory(y))
 				.Concat(new[] { Ask("all",() => Certs.GetAll(true)),Ask("not hidden",() => Certs.GetAll(false)) }).Concat(Each(x,"cert","CertNum",y => Certs.GetOne(y),"one")));
 			yield return MakeRows<CertEmployee>("CertEmployees",new[] { "CertEmployees.GetAllForCert","CertEmployees.GetAllForEmployee","CertEmployees.GetOne","CertEmployees.GetAll" },"",x => new[] { Ask("all",() => CertEmployees.GetAll()) }
-				.Concat(Each(x,"certemployee","CertNum",y => CertEmployees.GetAllForCert(y))).Concat(Each(x,"certemployee","EmployeeNum",y => CertEmployees.GetAllForEmployee(y)))
-				.Concat(Each(x,"certemployee","CertNum",y => CertEmployees.GetAllForCert(y).Select(z => CertEmployees.GetOne(y,z.EmployeeNum).CertNum+" "+z.EmployeeNum).ToList(),"one of each")));
+				.Concat(Each(x,"certemployee","CertNum",y => CertEmployees.GetAllForCert(y)).Where(IsOfARecord)).Concat(Each(x,"certemployee","EmployeeNum",y => CertEmployees.GetAllForEmployee(y)))
+				.Concat(Each(x,"certemployee","CertNum",y => CertEmployees.GetAllForCert(y).Select(z => CertEmployees.GetOne(y,z.EmployeeNum).CertNum+" "+z.EmployeeNum).ToList(),"one of each").Where(IsOfARecord)));
 			yield return MakeRows<SupplySetting>("SupplySettings",new[] { "SupplySettings.GetForSupplies","SupplySettings.GetAll" },"",x => new[] { Ask("all",() => SupplySettings.GetAll()),
 				Ask("some",() => SupplySettings.GetForSupplies(GetNums(x,"supplysetting","SupplyNum"))) }.Concat(Each(x,"supplysetting","SupplyNum",y => SupplySettings.GetForSupplies(new List<long> { y }))));
-			yield return For(() => Security.IsAuthorized(EnumPermType.SecurityAdmin,true),MakeRows<Userod>("Users, with their Windows accounts",new[] { "WindowsAccountList.GetUserods" },"",x => new[] {
-				Ask("the account of each",() => WindowsAccountList.GetUserods().Select(y => y.UserNum+" "+y.DomainUser).ToList()) }));
+			//Everybody may read the list of users, but only who has the right to the window gets the accounts of others with it
+			yield return MakeRows<Userod>("Users, with their Windows accounts",new[] { "WindowsAccountList.GetUserods" },"",x => new[] {
+				Ask("the account of each",() => WindowsAccountList.GetUserods().Select(y => y.UserNum+(Security.IsAuthorized(EnumPermType.SecurityAdmin,true) ? " "+y.DomainUser : "")).ToList()) });
 			yield return MakeRows<OpenPmsDentalBusiness.Dunning>("Dunnings",new[] { "Dunnings.Refresh" },nameof(OpenPmsDentalBusiness.Dunning.ClinicNum)+","+nameof(OpenPmsDentalBusiness.Dunning.BillingType),x => new[] { Ask("all",() => Dunnings.Refresh(null)) }
 				.Concat(EachClinic(x,y => Dunnings.Refresh(new List<long> { y,-2 }))));
 			yield return MakeRows<Disease>("Diseases, patients of a problem",new[] { "DiseaseDefs.GetPatientCount" },"",x => Each(x,"disease","DiseaseDefNum",y => DiseaseDefs.GetPatientCount(y).ToString()));
-			yield return MakeRows<Schedule>("Schedules, two years",new[] { "Schedules.GetTwoYearPeriod" },"",x => new[] { Ask("since a year",() => Schedules.GetTwoYearPeriod(x.Now.Date.AddYears(-1))) });
+			//without the operatories, which the Setup Wizard does not show
+			yield return Make("Schedules, two years",ApiRowTables.Get<Schedule>().List!,new[] { "Schedules.GetTwoYearPeriod" },x => new[] { Ask("since a year",() => Schedules.GetTwoYearPeriod(x.Now.Date.AddYears(-1))) },
+				columnsLeftOut:ApiRowTables.Get<Schedule>().NotServed.Keys.Append(nameof(Schedule.Ops)).ToList());
 			yield return MakeRows<Schedule>("Schedules, holidays",new[] { "Schedules.GetHolidays" },"",x => new[] { 0L }.Concat(GetNums(x,"clinic","ClinicNum")).Select(y => Ask("two years, clinic "+y,() =>
 				string.Join(",",Schedules.GetHolidays(x.Now.Date.AddYears(-1),x.Now.Date.AddYears(1),y).OrderBy(z => z).Select(z => z.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture))))));
 			yield return MakeRows<CDSPermission>("CDSPermissions",new[] { "CDSPermissions.GetAll","CDSPermissions.GetForUser" },"",x => After(() => CDSPermissions.GetAll(),Ask("all",() => CDSPermissions.GetAll()))
@@ -241,7 +244,8 @@ namespace ApiTrialTests.Reads {
 			})),key:"UserNum");
 			yield return For(() => Security.IsAuthorized(EnumPermType.SecurityAdmin,true),Make("Benefits of the code groups",ApiOperations.GetCodeGroupsReset,new[] { "CodeGroupResets.GetBenefitCounts" },x => new[] {
 				Ask("all",() => CodeGroupResets.GetBenefitCounts()) }));
-			yield return Make("Accounts, in use",ApiOperations.GetAccountRegister,new[] { "JournalEntries.IsInUse" },x => EachThere(x,"journalentry","AccountNum",y => JournalEntries.IsInUse(y).ToString()));
+			yield return Make("Accounts, in use",ApiOperations.GetAccountRegister,new[] { "JournalEntries.IsInUse" },x => x.GetNums("SELECT DISTINCT journalentry.AccountNum FROM journalentry INNER JOIN account ON account.AccountNum=journalentry.AccountNum "
+				+"ORDER BY journalentry.AccountNum DESC LIMIT "+COUNT).Select(y => Ask("AccountNum "+y,() => JournalEntries.IsInUse(y).ToString())));
 			yield return Make("ReqStudents.RefreshOneStudent",ApiOperations.ListStudentRequirements,new[] { "ReqStudents.RefreshOneStudent" },GetStudents,key:"ReqStudentNum");
 			yield return Make("ScheduledProcesses",ApiOperations.ListScheduledProcesses,new[] { "ScheduledProcesses.Refresh","ScheduledProcesses.CheckAlreadyScheduled" },x => new[] { Ask("all",() => ScheduledProcesses.Refresh()),
 				Ask("one kind",() => ScheduledProcesses.CheckAlreadyScheduled(ScheduledActionEnum.RecallSync,FrequencyToRunEnum.Daily,x.Now.Date.AddHours(2))) });
@@ -314,7 +318,7 @@ namespace ApiTrialTests.Reads {
 			}));
 			yield return Make("Clearinghouses, the clinics' rows",ApiOperations.ListClearinghouses,new[] { "Clearinghouses.GetAllNonHq" },x => new[] { Ask("whose they are, and the export path",() => Clearinghouses.GetAllNonHq()
 				.Select(y => y.HqClearinghouseNum+" "+y.ClinicNum+" "+y.ExportPath).OrderBy(y => y,StringComparer.Ordinal).ToList()) });
-			yield return Make("Clearinghouse of a clinic",ApiOperations.ListClearinghouses,new[] { "Clearinghouses.GetForClinic" },x => Clearinghouses.GetAllNonHq().Take(COUNT).Select(y => Ask(
+			yield return Make("Clearinghouse of a clinic",ApiOperations.ListClearinghouses,new[] { "Clearinghouses.GetForClinic" },x => Clearinghouses.GetAllNonHq().Where(y => y.HqClearinghouseNum!=0).DistinctBy(y => (y.HqClearinghouseNum,y.ClinicNum)).Take(COUNT).Select(y => Ask(
 				"ClearinghouseNum "+y.HqClearinghouseNum+", ClinicNum "+y.ClinicNum,() => {//what the API has of it: without the sign-in and what only a send needs
 					Clearinghouse clearinghouse=Clearinghouses.GetForClinic(new Clearinghouse { ClearinghouseNum=y.HqClearinghouseNum },y.ClinicNum);
 					return new List<string> { string.Join("|",clearinghouse.ClearinghouseNum,clearinghouse.ExportPath,clearinghouse.ResponsePath,clearinghouse.SenderName,clearinghouse.SenderTelephone,
@@ -361,6 +365,9 @@ namespace ApiTrialTests.Reads {
 			readTrial.AsShown=actionAsShown;
 			return readTrial;
 		}
+
+		///<summary>Not what stands under the number 0: no window asks for that.</summary>
+		private static bool IsOfARecord(ReadCase readCase) => !readCase.Name.EndsWith(" 0",StringComparison.Ordinal);
 
 		private static bool IsThere(ReadCase readCase) => !readCase.Name.EndsWith(" "+NONE,StringComparison.Ordinal);
 
