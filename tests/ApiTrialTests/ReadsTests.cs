@@ -239,7 +239,49 @@ INSERT INTO payplanlink (PayPlanLinkNum,PayPlanNum,LinkType,FKey) VALUES (800032
 INSERT INTO recurringcharge (RecurringChargeNum,PatNum,ClinicNum,DateTimeCharge,ChargeStatus,FamBal,PayPlanDue,TotalDue,RepeatAmt,ChargeAmt,UserNum,PayNum,CreditCardNum,ErrorMsg) VALUES
   (8000321,8000321,6000001,NOW() - INTERVAL 1 DAY,1,150.5,0,150.5,50,50,6000001,8000321,8000001,''),(8000322,8000322,6000002,NOW() - INTERVAL 1 DAY,3,80,20.25,100.25,60,60,0,0,8000002,'Sample: declined'),
   (8000323,8000322,0,NOW() - INTERVAL 2 DAY,2,80,0,80,60,60,0,0,8000002,'Sample: no answer'),(8000324,8000999,6000001,NOW() - INTERVAL 3 DAY,1,10,0,10,10,10,0,8000322,8000001,''),
-  (8000325,8000321,6000003,NOW() - INTERVAL 4 DAY,0,10,0,10,10,10,6000001,0,8000001,''),(8000326,8000321,6000001,NOW() - INTERVAL 100 DAY,1,45,0,45,45,45,0,8000998,8000001,'');";
+  (8000325,8000321,6000003,NOW() - INTERVAL 4 DAY,0,10,0,10,10,10,6000001,0,8000001,''),(8000326,8000321,6000001,NOW() - INTERVAL 100 DAY,1,45,0,45,45,45,0,8000998,8000001,'');"+SQL_ORTHO;
+
+		///<summary>Automatic ortho claims: a patient with two coverages that are due, of two bandings of which the first counts, with claims sent; one in another clinic, by a code of the plan's own, and with one that is not due yet;
+		///and one without a banding. Two ortho cases: one with a payment plan, two visits in another order than their numbers and an attachment whose procedure is gone, and a transfer. An ortho chart that somebody holds, with
+		///two rows of the same moment and one without a cell, and one that is empty.</summary>
+		private const string SQL_ORTHO=@"
+INSERT INTO procedurecode (CodeNum,ProcCode,Descript,AbbrDesc,ProcCat) VALUES (8000401,'D8080.t','Sample banding','SampBand',(SELECT MIN(DefNum) FROM definition WHERE Category=11)),
+  (8000402,'D8670.t','Sample visit','SampVisit',(SELECT MIN(DefNum) FROM definition WHERE Category=11));
+UPDATE preference SET ValueString='8000401' WHERE PrefName='OrthoPlacementProcsList';
+UPDATE preference SET ValueString='8000402' WHERE PrefName='OrthoAutoProcCodeNum';
+UPDATE preference SET ValueString='24' WHERE PrefName='OrthoDefaultMonthsTreat';
+INSERT INTO patient (PatNum,LName,FName,Guarantor,PriProv,ClinicNum) VALUES (8000401,'Example','Ivy',8000401,1,6000001),(8000402,'Sampleton','Jo',8000402,1,6000002),(8000403,'Example','Kit',8000403,1,6000001);
+INSERT INTO patientnote (PatNum,OrthoMonthsTreatOverride,UserNumOrthoLocked) VALUES (8000401,18,6000001),(8000402,-1,0),(8000403,-1,0);
+INSERT INTO insplan (PlanNum,CarrierNum,GroupName,OrthoType,OrthoAutoProcCodeNumOverride,OrthoAutoFeeBilled) SELECT 8000401,CarrierNum,'Sample ortho',2,0,150 FROM insplan WHERE PlanNum=@plan;
+INSERT INTO insplan (PlanNum,CarrierNum,GroupName,OrthoType,OrthoAutoProcCodeNumOverride,OrthoAutoFeeBilled) SELECT 8000402,CarrierNum,'Sample ortho, own code',2,8000401,175 FROM insplan WHERE PlanNum=@plan;
+INSERT INTO inssub (InsSubNum,PlanNum,Subscriber,SubscriberID,DateEffective) VALUES (8000401,8000401,8000401,'S41','2025-02-01'),(8000402,8000402,8000402,'S42','2025-02-01'),(8000403,8000401,8000403,'S43','2025-02-01'),
+  (8000404,8000402,8000401,'S44','2025-02-01'),(8000405,8000401,8000402,'S45','2025-02-01');
+INSERT INTO patplan (PatPlanNum,PatNum,Ordinal,Relationship,InsSubNum,OrthoAutoNextClaimDate,OrthoAutoFeeBilledOverride) VALUES
+  (8000401,8000401,1,0,8000401,CURDATE() - INTERVAL 10 DAY,-1),(8000402,8000401,2,0,8000404,CURDATE() - INTERVAL 10 DAY,90),(8000403,8000402,1,0,8000402,CURDATE(),-1),
+  (8000404,8000403,1,0,8000403,CURDATE() - INTERVAL 40 DAY,-1),(8000405,8000402,2,0,8000405,CURDATE() + INTERVAL 5 DAY,-1);
+INSERT INTO procedurelog (ProcNum,PatNum,ProcDate,ProcStatus,ProcFee,UnitQty,ProvNum,CodeNum,ClinicNum) VALUES
+  (8000401,8000401,CURDATE() - INTERVAL 200 DAY,2,1000,1,1,8000401,6000001),(8000402,8000401,CURDATE() - INTERVAL 100 DAY,2,500,1,2,8000401,6000002),
+  (8000403,8000402,CURDATE() - INTERVAL 150 DAY,2,900,1,2,8000401,6000002),(8000404,8000401,CURDATE() - INTERVAL 40 DAY,2,75.5,2,1,8000402,6000001),
+  (8000405,8000401,CURDATE() - INTERVAL 70 DAY,2,75.5,1,1,8000402,6000001),(8000406,8000401,CURDATE() + INTERVAL 300 DAY,1,250,1,1,8000401,6000001);
+INSERT INTO claim (ClaimNum,PatNum,DateService,DateSent,ClaimStatus,DateReceived,PlanNum,ProvTreat,ProvBill,ClaimFee,ClaimType,ClinicNum,InsSubNum,ClaimIdentifier) VALUES
+  (8000401,8000401,CURDATE() - INTERVAL 40 DAY,CURDATE() - INTERVAL 39 DAY,'S','0001-01-01',8000401,1,1,150,'P',6000001,8000401,'8000401/8000401'),
+  (8000402,8000401,CURDATE() - INTERVAL 70 DAY,CURDATE() - INTERVAL 69 DAY,'R',CURDATE() - INTERVAL 60 DAY,8000401,1,1,150,'P',6000001,8000401,'8000401/8000402');
+INSERT INTO claimproc (ClaimProcNum,ProcNum,ClaimNum,PatNum,ProvNum,FeeBilled,InsPayAmt,Status,ClaimPaymentNum,PlanNum,InsSubNum,DateCP,ProcDate,ClinicNum) VALUES
+  (8000401,8000404,8000401,8000401,1,150,0,0,0,8000401,8000401,CURDATE() - INTERVAL 40 DAY,CURDATE() - INTERVAL 40 DAY,6000001),
+  (8000402,8000405,8000402,8000401,1,150,0,1,0,8000401,8000401,CURDATE() - INTERVAL 60 DAY,CURDATE() - INTERVAL 70 DAY,6000001);
+INSERT INTO payplan (PayPlanNum,PatNum,Guarantor,PayPlanDate,Note,IsDynamic) VALUES (8000401,8000401,8000401,CURDATE(),'',1);
+INSERT INTO orthocase (OrthoCaseNum,PatNum,ProvNum,ClinicNum,Fee,FeeInsPrimary,FeeInsSecondary,FeePat,BandingDate,DebondDate,DebondDateExpected,IsTransfer,OrthoType,IsActive) VALUES
+  (8000401,8000401,1,6000001,5000,1500.25,500,2999.75,CURDATE() - INTERVAL 200 DAY,'0001-01-01',CURDATE() + INTERVAL 300 DAY,0,0,1),
+  (8000402,8000402,2,6000002,1200,0,0,1200,CURDATE() - INTERVAL 150 DAY,CURDATE() - INTERVAL 5 DAY,'0001-01-01',1,0,0);
+INSERT INTO orthoschedule (OrthoScheduleNum,BandingDateOverride,DebondDateOverride,BandingAmount,VisitAmount,DebondAmount,IsActive) VALUES
+  (8000401,'0001-01-01','0001-01-01',1000,150.5,250,1),(8000402,CURDATE() - INTERVAL 160 DAY,CURDATE() - INTERVAL 4 DAY,0,100,0,0);
+INSERT INTO orthoplanlink (OrthoPlanLinkNum,OrthoCaseNum,LinkType,FKey,IsActive) VALUES (8000401,8000401,0,8000401,1),(8000402,8000401,2,8000401,1),(8000403,8000402,0,8000402,0);
+INSERT INTO orthoproclink (OrthoProcLinkNum,OrthoCaseNum,ProcNum,ProcLinkType) VALUES (8000401,8000401,8000401,0),(8000402,8000401,8000404,2),(8000403,8000401,8000405,2),(8000404,8000401,8000406,1),(8000405,8000401,8000998,2);
+INSERT INTO orthochartrow (OrthoChartRowNum,PatNum,DateTimeService,UserNum,ProvNum,Signature) VALUES (8000401,8000401,CURDATE() - INTERVAL 40 DAY + INTERVAL 9 HOUR,6000001,1,'sample'),
+  (8000402,8000401,CURDATE() - INTERVAL 70 DAY + INTERVAL 10 HOUR,0,2,''),(8000403,8000401,CURDATE() - INTERVAL 70 DAY + INTERVAL 10 HOUR,0,0,''),(8000404,8000402,CURDATE() - INTERVAL 20 DAY,0,1,'');
+INSERT INTO orthochart (OrthoChartNum,PatNum,DateService,FieldName,FieldValue,UserNum,ProvNum,OrthoChartRowNum) VALUES (8000401,8000401,CURDATE() - INTERVAL 40 DAY,'Wire','Sample 16',0,0,8000401),
+  (8000402,8000401,CURDATE() - INTERVAL 40 DAY,'Elastics','Sample',0,0,8000401),(8000403,8000401,CURDATE() - INTERVAL 70 DAY,'Wire','Sample 14',0,0,8000402),(8000404,8000402,CURDATE() - INTERVAL 20 DAY,'Wire','Sample 18',0,0,8000404);
+INSERT INTO patfield (PatNum,FieldName,FieldValue) VALUES (8000401,'Sample field','violet'),(8000401,'Another field','2');";
 		private const string PAYPLAN_ADJUSTMENT="1";
 		private const string ASSET="0";
 		private const string INCOME="3";
@@ -497,6 +539,27 @@ INSERT INTO recurringcharge (RecurringChargeNum,PatNum,ClinicNum,DateTimeCharge,
 					jsonNode!["ChargeStatus"]="ChargeSuccessful";
 				}
 			},"DIFFERENT","ChargeStatus.*8000322");
+		}
+
+		[TestMethod]
+		public void AnOrthoClaim_ACase_AndAChart_ThatAreWrong_AreFound() {
+			AssertFound(OrthoReads.CLAIMS,TrialUser.Administrator,x => x.ActionOnAnswer=(operationId,jsonObject) => {
+				foreach(JsonNode? jsonNode in jsonObject["Items"]!.AsArray().Where(y => (long)y!["PatPlanNum"]! ==8000401)) {
+					jsonNode!["SentCount"]=7;
+				}
+			},"DIFFERENT","NumSent.*8000401");
+			AssertFound(OrthoReads.CASE,TrialUser.FrontDesk,x => x.ActionOnAnswer=(operationId,jsonObject) => {
+				if(jsonObject["Procedures"]!.AsArray().Count>0) {
+					jsonObject["Procedures"]!.AsArray().RemoveAt(1);
+				}
+				jsonObject["HasSecondaryInsurance"]=false;
+			},"DIFFERENT",@"OrthoCaseNum 8000401: .*result\.Procedures",@"result\.Facts\.Value \(row HasSecondaryInsurance");
+			AssertFound(OrthoReads.CHART,TrialUser.Administrator,x => x.ActionOnAnswer=(operationId,jsonObject) => {
+				foreach(JsonNode? jsonNode in jsonObject["Rows"]!.AsArray().SelectMany(y => y!["Cells"]!.AsArray())) {
+					jsonNode!["FieldValue"]="Another";
+				}
+				jsonObject["Lock"]!["Holder"]="Free";
+			},"DIFFERENT",@"result\.Cells\.FieldValue",@"PatNum 8000401.*result\.Facts\.Value \(row UserNumLocked");
 		}
 
 		///<summary>An amount in a row, and a sum that does not fit the rows: each is told by its place.</summary>
