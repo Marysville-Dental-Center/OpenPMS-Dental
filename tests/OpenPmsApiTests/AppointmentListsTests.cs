@@ -471,6 +471,27 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>The last of a family whose appointment is gone left the family's other appointments to the next family's message.</summary>
+		[TestMethod]
+		public void ConfirmationList_WhoseAppointmentIsGone_IsChosenNoMore_BeforeTheMessagesAreMade() {
+			using Rig rig=new Rig(isApi:true);
+			rig.Practice.DictLists[ListsPractice.CONFIRMATIONS]=x => MakeConfirmations(x,"C1","C2","C3");
+			List<string> listMessages=InWindow(() => new FormConfirmList(),"FormConfirmList_Load",form => {
+				SetDays(form);
+				WindowRig.Call(form,"FillMain");
+				GridOD grid=WindowRig.Get<GridOD>(form,"gridMain");
+				WaitUntil(() => grid.ListGridRows.Count==3,"the list");
+				grid.SetAll(true);
+				System.Reflection.MethodInfo methodInfo=typeof(FormConfirmList).GetMethod("LeaveOutDeleted",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!;
+				bool LeaveOut(params string[] arrayNamesThere) => (bool)methodInfo.Invoke(form,new object[] { arrayNamesThere.Select(x => _dictAppts[x]).ToList() })!;
+				Assert.IsTrue(LeaveOut("C1","C3"));
+				CollectionAssert.AreEqual(new[] { 0,2 },grid.SelectedIndices);
+				Assert.IsFalse(LeaveOut());
+				Assert.AreEqual(0,grid.SelectedIndices.Length);
+			});
+			StringAssert.Contains(listMessages.Single(),"No message was sent.");
+		}
+
 		[TestMethod]
 		public void AsapList_HygieneOnly_IsOfTheListThatIsThere() {
 			using Rig rig=new Rig(isApi:true);

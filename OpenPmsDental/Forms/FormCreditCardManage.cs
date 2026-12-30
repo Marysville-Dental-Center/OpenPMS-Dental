@@ -620,8 +620,9 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select a card first.");
 				return;
 			}
+			CreditCard creditCard=_listCreditCards[gridMain.GetSelectedIndex()];//the one that is asked about: the list can change while the windows below are open
 			// block users from moving cards with recurring charges
-			if(CreditCards.IsRecurring(_listCreditCards[gridMain.GetSelectedIndex()])) {
+			if(CreditCards.IsRecurring(creditCard)) {
 				MsgBox.Show(Lan.g(this, "Cannot move a credit card with active recurring charges. Please clear recurring charges before moving the card to another patient."));
 				return;
 			}
@@ -633,8 +634,6 @@ namespace OpenPmsDental {
 			if(frmPatientSelect.IsDialogCancel) {
 				return;
 			}
-			int selectedIndex=gridMain.GetSelectedIndex();
-			CreditCard creditCard=_listCreditCards[selectedIndex];
 			long patNum=creditCard.PatNum;
 			if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: with both log lines
 				using IDisposable saves=_apiList?.Saves();

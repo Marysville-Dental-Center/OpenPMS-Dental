@@ -378,9 +378,9 @@ namespace OpenPmsDental{
 			Cursor=Cursors.Default;
 		}
 
-		///<summary>MA-ROUTE-APPT: the status for all of them in one save, with their times, group notes and entries. A refusal is shown.</summary>
-		private void Routed_SetConfirmed(IReadOnlyCollection<long> listAptNums,long defNum,AppointmentConfirmPlace appointmentConfirmPlace) {
-			AppointmentL.TrySave(this,() => {
+		///<summary>MA-ROUTE-APPT: the status for all of them in one save, with their times, group notes and entries. A refusal is shown, and false returned.</summary>
+		private bool Routed_SetConfirmed(IReadOnlyCollection<long> listAptNums,long defNum,AppointmentConfirmPlace appointmentConfirmPlace) {
+			return AppointmentL.TrySave(this,() => {
 				AppointmentCalls.IsRouted();//throws when the API cannot be used
 				AppointmentSaves.ConfirmMany(listAptNums,defNum,appointmentConfirmPlace);
 			});
@@ -459,6 +459,46 @@ namespace OpenPmsDental{
 			}
 			List<Appointment> listAppointments=null;
 			return TryReadFromApi(() => listAppointments=AppointmentLists.GetForMessages(listAptNums)) ? listAppointments : null;
+		}
+
+		///<summary>Those chosen whose appointment was deleted since the list was read are chosen no more, before the messages are made: left out only when its turn came, the last of a family left the
+		///family's other appointments to the message of the next family. False, having said why, when nobody is left.</summary>
+		private bool LeaveOutDeleted(List<Appointment> listAppointments) {
+			for(int i=gridMain.SelectedIndices.Length-1;i>=0;i--) {
+				int index=gridMain.SelectedIndices[i];
+				long aptNum=PIn.Long(_tableAppointments.Rows[index]["AptNum"].ToString());
+				if(!listAppointments.Exists(x => x.AptNum==aptNum)) {
+					gridMain.SetSelected(index,false);
+				}
+			}
+			if(gridMain.SelectedIndices.Length>0) {
+				return true;
+			}
+			Cursor=Cursors.Default;
+			MsgBox.Show(this,"The appointments were deleted meanwhile. No message was sent.");
+			_apiList?.Forget();
+			FillMain();
+			return false;
+		}
+
+		///<summary>The message went out, and the API did not save the status: without this staff would send it again.</summary>
+		private void ShowNotMarked(List<string> listNames) {
+			if(listNames.Count>0) {
+				MessageBox.Show(this,Lan.g(this,"These patients got their message, but the status of their appointments was not saved. Set it in the list, and do not send the message again:")
+					+"\r\n"+string.Join("\r\n",listNames.Distinct()));
+			}
+		}
+
+		private string GetNameOfRow(int index) {
+			return PIn.String(_tableAppointments.Rows[index]["LName"].ToString())+", "+PIn.String(_tableAppointments.Rows[index]["FName"].ToString());
+		}
+
+		private static void EnterEmailsSent(int count) {
+			if(count<=0) {
+				return;
+			}
+			OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.Enter(new OpenPmsDentalBusiness.Api.ApiAuditLine { Kind="EmailsSent",List="Confirmation",Count=count },
+				() => SecurityLogs.MakeLogEntry(EnumPermType.EmailSend,0,"Confirmation Emails Sent: "+count));
 		}
 
 		private bool TryReadFromApi(Action action) {
@@ -670,6 +710,7 @@ namespace OpenPmsDental{
 					long aptNum=PIn.Long(_tableAddresses.Rows[_patientsPrinted]["AptNum"].ToString());
 					Appointment appt=listAppointments.Find(x => x.AptNum==aptNum);
 					if(appt==null) {
+						_patientsPrinted++;//else it came back to this one for ever
 						continue;//Skipping this confirmation if appointment was deleted, very unlikely to happen.
 					}
 					postcardMessage=PatComm.BuildConfirmMessage(ContactMethod.Mail,patient,appt);
@@ -865,13 +906,18 @@ namespace OpenPmsDental{
 			string confirmationMessage="";
 			List<long> listPatNumsSelected=new List<long>();
 			List<long> listPatNumsFailed=new List<long>();
-			EmailAddress emailAddress=comboEmailFrom.GetSelected<EmailAddress>();
+			EmailAddress emailAddressChosen=comboEmailFrom.GetSelected<EmailAddress>();
+			int countSent=0;
+			List<string> listNamesNotMarked=new List<string>();
 			string errors="";
 			string familyApptList="";
 			List<long> listAptNumsToUpdate=new List<long>();
 			List<Appointment> listAppointments=GetAppointmentsForMessages();
 			if(listAppointments==null) {
 				Cursor=Cursors.Default;
+				return;
+			}
+			if(!LeaveOutDeleted(listAppointments)) {
 				return;
 			}
 			using IDisposable saves=_apiList?.Saves(isSeveral:true);//the rows stay while they are gone through
@@ -903,6 +949,7 @@ namespace OpenPmsDental{
 				listAptNumsToUpdate.Add(aptNum);
 				emailMessage=new EmailMessage();
 				long clinicNum=Clinics.ClinicNum;
+				EmailAddress emailAddress=emailAddressChosen;//of this patient's clinic: the first one's was kept for all who came after
 				emailMessage.PatNum=PIn.Long(_tableAppointments.Rows[gridMain.SelectedIndices[i]][checkGroupFamilies.Checked?"Guarantor":"PatNum"].ToString());
 				emailMessage.ToAddress=_tableAppointments.Rows[gridMain.SelectedIndices[i]][checkGroupFamilies.Checked?"guarEmail":"email"].ToString();//Could be guarantor email.
 				if(emailAddress.EmailAddressNum==0) { //clinic/practice default
@@ -937,6 +984,8 @@ namespace OpenPmsDental{
 				catch(EmailSendRefusedException ex) when(ex.IsUnsubscribePageNotSet) {
 					Cursor=Cursors.Default;
 					MessageBox.Show(this,ex.Message,Text);
+					ShowNotMarked(listNamesNotMarked);
+					EnterEmailsSent(countSent);
 					FillMain();
 					return;
 				}
@@ -950,8 +999,11 @@ namespace OpenPmsDental{
 					listAptNumsToUpdate.Clear();//Not sent, so these must not be marked with the next message that is.
 					continue;
 				}
+				countSent++;
 				if(AppointmentCalls.IsOn()) {
-					Routed_SetConfirmed(listAptNumsToUpdate,PrefC.GetLong(PrefName.ConfirmStatusEmailed),AppointmentConfirmPlace.ConfirmationListMessage);
+					if(!Routed_SetConfirmed(listAptNumsToUpdate,PrefC.GetLong(PrefName.ConfirmStatusEmailed),AppointmentConfirmPlace.ConfirmationListMessage)) {
+						listNamesNotMarked.Add(GetNameOfRow(gridMain.SelectedIndices[i]));
+					}
 					listAptNumsToUpdate.Clear();
 				}
 				for(int j=0; j<listAptNumsToUpdate.Count; j++) {
@@ -964,11 +1016,13 @@ namespace OpenPmsDental{
 				listAptNumsToUpdate.Clear();
 			}
 			Cursor=Cursors.Default;
+			ShowNotMarked(listNamesNotMarked);
+			EnterEmailsSent(countSent);//before the questions: No to the details left the entry out
 			if(listSkippedSending.Count>0) {
 				using FormEmailSkipped formEmailSkipped=new FormEmailSkipped(listSkippedSending,Lan.g(this,"Confirmation"),EmailSkippedWhen.WhileSending);
 				formEmailSkipped.ShowDialog();
 			}
-			if(listPatNumsFailed.Count==gridMain.SelectedIndices.Length){ //all failed
+			if(listPatNumsFailed.Count>0 && listPatNumsFailed.Count==listPatNumsSelected.Count){ //all failed; a family has one message
 				//no need to refresh
 				if(DialogResult.Yes != MessageBox.Show(Lan.g(this,"All emails failed. Possibly due to invalid email addresses, a loss of connectivity, or a firewall blocking communication.  Would you like to see additional details?"),"",MessageBoxButtons.YesNo)){
 					return;
@@ -982,7 +1036,7 @@ namespace OpenPmsDental{
 				gridMain.SetAll(false);
 				//reselect only the failed ones
 				for(int i=0;i<_tableAppointments.Rows.Count;i++) { //table.Rows.Count=grid.Rows.Count
-					long patNum=PIn.Long(_tableAppointments.Rows[i]["PatNum"].ToString());
+					long patNum=PIn.Long(_tableAppointments.Rows[i][checkGroupFamilies.Checked?"Guarantor":"PatNum"].ToString());//who the message was for
 					if(listPatNumsFailed.Contains(patNum)) {
 						gridMain.SetSelected(i,true);
 					}
@@ -992,18 +1046,14 @@ namespace OpenPmsDental{
 				}
 				using MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(StoredTextNamer.ForMessage(errors));//NAMES-2
 				msgBoxCopyPaste.ShowDialog();
-				OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.Enter(new OpenPmsDentalBusiness.Api.ApiAuditLine { Kind="EmailsSent",List="Confirmation",Count=listPatNumsSelected.Count-listPatNumsFailed.Count },
-					() => SecurityLogs.MakeLogEntry(EnumPermType.EmailSend,0,"Confirmation Emails Sent: "+(listPatNumsSelected.Count-listPatNumsFailed.Count)));
 				return;
 			}
 			//none failed
-			OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.Enter(new OpenPmsDentalBusiness.Api.ApiAuditLine { Kind="EmailsSent",List="Confirmation",Count=listPatNumsSelected.Count },
-				() => SecurityLogs.MakeLogEntry(EnumPermType.EmailSend,0,"Confirmation Emails Sent: "+listPatNumsSelected.Count));
 			FillMain();
 			gridMain.SetAll(false);
 			//reselect the original list 
 			for(int i=0;i<_tableAppointments.Rows.Count;i++) {
-				long patNum=PIn.Long(_tableAppointments.Rows[i]["PatNum"].ToString());
+				long patNum=PIn.Long(_tableAppointments.Rows[i][checkGroupFamilies.Checked?"Guarantor":"PatNum"].ToString());
 				if(listPatNumsSelected.Contains(patNum)) {
 					gridMain.SetSelected(i,true);
 				}
@@ -1087,6 +1137,10 @@ namespace OpenPmsDental{
 				Cursor=Cursors.Default;
 				return;
 			}
+			if(!LeaveOutDeleted(listAppointments)) {
+				return;
+			}
+			List<string> listNamesNotMarked=new List<string>();
 			using IDisposable saves=_apiList?.Saves(isSeveral:true);//the rows stay while they are gone through
 			for(int i=0;i<gridMain.SelectedIndices.Length;i++){
 				Patient patient=new Patient();
@@ -1130,7 +1184,9 @@ namespace OpenPmsDental{
 				listAptNums=new List<long>();//Each message marks only its own appointments, and none when it was not sent.
 				if(formTxtMsgEdit.SendText(patNum,wirelessPhone,confirmationMessage,YNtxtMsgOk)) {
 					if(AppointmentCalls.IsOn()) {
-						Routed_SetConfirmed(listAptNumsInMessage,PrefC.GetLong(PrefName.ConfirmStatusTextMessaged),AppointmentConfirmPlace.ConfirmationListMessage);
+						if(!Routed_SetConfirmed(listAptNumsInMessage,PrefC.GetLong(PrefName.ConfirmStatusTextMessaged),AppointmentConfirmPlace.ConfirmationListMessage)) {
+							listNamesNotMarked.Add(GetNameOfRow(gridMain.SelectedIndices[i]));
+						}
 						listAptNumsInMessage=new List<long>();
 					}
 					for(int j=0; j<listAptNumsInMessage.Count; j++) {
@@ -1157,6 +1213,7 @@ namespace OpenPmsDental{
 					}
 				}
 			}
+			ShowNotMarked(listNamesNotMarked);
 			FillMain();
 			Cursor=Cursors.Default;
 		}

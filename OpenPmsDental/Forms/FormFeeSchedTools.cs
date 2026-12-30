@@ -658,11 +658,18 @@ namespace OpenPmsDental {
 			progressOD.ActionMain=() => FeeScheds.ExportFeeSchedule(feeSched.FeeSchedNum,clinicNum,provNum,filePath,doIncludeFutureFees);
 			progressOD.StartingMessage=Lan.g(this,"Preparing to export fees")+"...";
 			progressOD.IsBlocks=true;
-			progressOD.ShowDialog();
-			if(progressOD.IsCancelled){
+			try {
+				progressOD.ShowDialog();
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException || ex is OpenPmsDentalBusiness.Api.ApiException) {
+				Cursor=Cursors.Default;
+				MessageBox.Show(this,Lan.g(this,"The fee schedule was not exported:")+" "+ex.Message);
 				return;
 			}
 			Cursor=Cursors.Default;
+			if(progressOD.IsCancelled){
+				return;
+			}
 			MsgBox.Show(this,"Fee schedule exported.");
 		}
 

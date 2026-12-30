@@ -1208,7 +1208,7 @@ namespace OpenPmsDental {
 			}
 			List<ProcedureCode> listProcedureCodes=new List<ProcedureCode>();
 			for(int i=0;i<gridMain.ListGridRows.Count;i++) {
-				ProcedureCode procedureCode=(ProcedureCode)gridMain.ListGridRows[i].Tag;
+				ProcedureCode procedureCode=((ProcedureCode)gridMain.ListGridRows[i].Tag).Copy();//the list keeps its default providers
 				if(procedureCode.ProcCode=="") {
 					continue;
 				}
@@ -1225,9 +1225,14 @@ namespace OpenPmsDental {
 			}
 			filePath=saveFileDialog.FileName;
 			XmlSerializer xmlSerializer=new XmlSerializer(typeof(List<ProcedureCode>));
-			TextWriter textWriter=new StreamWriter(filePath);
-			xmlSerializer.Serialize(textWriter,listProcedureCodes);
-			textWriter.Close();
+			try {
+				using TextWriter textWriter=new StreamWriter(filePath);
+				xmlSerializer.Serialize(textWriter,listProcedureCodes);
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+				MessageBox.Show(this,Lan.g(this,"The file could not be written:")+" "+ex.Message);
+				return;
+			}
 			MsgBox.Show(this,"Exported");
 		}
 

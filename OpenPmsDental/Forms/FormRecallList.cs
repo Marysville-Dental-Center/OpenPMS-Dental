@@ -1172,6 +1172,7 @@ namespace OpenPmsDental {
 				commItemMode,status,commItemTypeAuto)))
 			{
 				Cursor=Cursors.Default;
+				MsgBox.Show(this,"What was printed or sent stays so, but neither its commlogs nor the status were saved. Set the status with Set Status, so that nobody gets it a second time.");
 				return;
 			}
 			for(int i=0;i<listPatRowTagsSent.Count;i++) {

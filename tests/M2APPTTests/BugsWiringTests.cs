@@ -204,5 +204,14 @@ namespace M2APPTTests {
 			AssertInOrder(failed,"listAptNumsToUpdate.Clear();","continue;","Appointments.SetConfirmed(");
 			AssertInOrder(source.Substring(source.IndexOf("listAptNumsInMessage=listAptNums;",StringComparison.Ordinal)),"listAptNumsInMessage=listAptNums;","listAptNums=new List<long>();","formTxtMsgEdit.SendText(","listAptNumsInMessage[j]");
 		}
+
+		///<summary>The sender of the first patient's clinic was kept for the patients of every other clinic, and No to the details of what failed left the count out of the Audit Trail.</summary>
+		[TestMethod]
+		public void ConfirmationList_EachEmailComesFromItsOwnClinic_AndTheCountIsEnteredBeforeTheQuestions() {
+			string method=Method("Forms","FormConfirmList.cs","butEmail_Click");
+			AssertInOrder(method,"emailAddressChosen=comboEmailFrom","LeaveOutDeleted(","for(int i=0;i<gridMain.SelectedIndices.Length;i++)","EmailAddress emailAddress=emailAddressChosen;","EmailAddresses.GetByClinic(","EmailMessages.SendEmail(");
+			AssertInOrder(method.Substring(method.IndexOf("countSent++;",StringComparison.Ordinal)),"countSent++;","EnterEmailsSent(countSent);","All emails failed.","Some emails failed to send.");
+			AssertInOrder(Method("Forms","FormConfirmList.cs","butText_Click"),"LeaveOutDeleted(","formTxtMsgEdit.SendText(","ShowNotMarked(");
+		}
 	}
 }

@@ -361,6 +361,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - **Postcards, labels, e-mails and texts** of the Recall, Confirmation and Reactivation lists come in the order of the rows on the screen, and the rows you chose stay chosen.
 - **Recall List:** the number of reminders and the choice of the letter agree; each day and way counts once. A recall without an appointment is listed. Carrier Name shows the primary insurance first.
 - **Reactivation List:** contacts since the last visit count, days between contacts are whole days, a broken appointment no longer keeps a patient off, and "All" shows patients who were contacted before too.
+- **Confirmation List:** each e-mail comes from the patient's own clinic, not from that of the first one chosen. An appointment that was deleted meanwhile no longer puts a family's appointments into the next family's message, and when a status could not be saved after a message went out, Open PMS names the patients.
 - **Merge Providers** no longer changes the referral on claims. **Merge Referrals** also moves claims, procedures and commlogs, and counts each patient once.
 - A new family member no longer gets the patient's e-mail address, or in Add Family the member's before secondary provider.
 - Add Family says when a patient would be left out because the first or the last name is missing. Such a patient was not added, without a word.
