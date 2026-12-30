@@ -346,7 +346,7 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual((1,0),(listChanges.Count,listNotImported.Count),string.Join(" | ",listChanges.Concat(listNotImported)));
 			}
 			finally {
-				bool isSent=System.Threading.SpinWait.SpinUntil(() => ApiConnection.AuditLines.CountQueued()==0,TimeSpan.FromSeconds(30));
+				bool isSent=System.Threading.SpinWait.SpinUntil(() => listTold.Count>0 && ApiConnection.AuditLines.CountQueued()==0,TimeSpan.FromSeconds(30));//taken from the queue, it is not sent yet
 				OpenPmsDentalBusiness.Api.SecurityArea.SecurityCalls.FuncAnswerOverride=null;
 				ApiRouting.FuncIsReadRoutedOverride=null;
 				Assert.IsTrue(isSent,"The line is on its way still.");

@@ -115,7 +115,7 @@ namespace OpenPmsApi.Tests {
 			try {
 				plainRowsKit.TakeRequests();
 				Assert.AreEqual("First,Second",Open());
-				CollectionAssert.AreEqual(new[] { "GET /popups?PopupNumArchive="+popupNum },plainRowsKit.TakeRequests());
+				Assert.AreEqual("GET /popups?PopupNumArchive="+popupNum,string.Join(" | ",plainRowsKit.TakeRequests()));
 				Assert.AreEqual(0,Popups.GetArchivesForPopup(0).Count);
 				Assert.AreEqual(0,plainRowsKit.TakeRequests().Count);
 				Assert.AreEqual(0,listRefusals.Count);
