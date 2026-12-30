@@ -1059,6 +1059,95 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(PathOfAppointments(patNum)+" POST /appointments/RecallFamily",TakePaths(rig));
 		}
 
+		///<summary>The patient's note of this window, refused: another member of the family is not shown while it is in the box, and at the window's closing it is shown to be copied.</summary>
+		[TestMethod]
+		public void OtherAppointments_ANoteThatIsRefused_IsNotLost() {
+			using Rig rig=new Rig(isApi:true);
+			long patNum=_dictPatients["Anna"].PatNum;
+			long patNumBen=_dictPatients["Ben"].PatNum;
+			rig.Kit!.Api.Documents[PathOfAppointments(patNum)]=MakePatientAppointments(patNum);
+			rig.Kit.Api.Documents[PathOfAppointments(patNumBen)]=MakePatientAppointments(patNumBen);
+			Func<ApiArea,bool>? funcRouted=ApiRouting.FuncIsRoutedOverride;
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Patients || funcRouted!(x);
+			rig.Kit.Api.Delete("/patients/"+patNum);//every save of the patient's row is refused
+			List<string> listRefusals=new List<string>();
+			List<string> listShown=new List<string>();
+			SetupListsL.ActionShowOverride=listRefusals.Add;
+			PatientNoteL.ActionShowOverride=listShown.Add;
+			try {
+				InWindow(() => new FormApptsOther(patNum,null),"FormApptsOther_Load",form => {
+					TextBox textApptModNote=WindowRig.Get<TextBox>(form,"textApptModNote");
+					ListView listViewFamily=WindowRig.Get<ListView>(form,"listViewFamily");
+					Assert.AreNotEqual(IntPtr.Zero,listViewFamily.Handle);
+					textApptModNote.Text="Likes mornings";
+					listViewFamily.Items.Cast<ListViewItem>().Single(x => ((Patient)x.Tag!).PatNum==patNumBen).Selected=true;
+					WindowRig.Call(form,"listFamily_Click");
+					Assert.AreEqual(patNum,WindowRig.Get<Patient>(form,"_patient").PatNum);
+					Assert.AreEqual("Likes mornings",textApptModNote.Text);
+					Assert.AreEqual(1,listRefusals.Count);
+					Assert.AreEqual(0,listShown.Count);
+					WindowRig.CallWith(form,"FormApptsOther_Closing",new System.ComponentModel.CancelEventArgs());
+					Assert.AreEqual(2,listRefusals.Count);
+					StringAssert.Contains(listShown.Single(),"Likes mornings");
+					//Without a note of its own nothing keeps the window from the other member
+					textApptModNote.Text=WindowRig.Get<Patient>(form,"_patient").ApptModNote;
+					WindowRig.Call(form,"listFamily_Click");
+					Assert.AreEqual(patNumBen,WindowRig.Get<Patient>(form,"_patient").PatNum);
+				});
+				Assert.AreEqual(2,listRefusals.Count,string.Join("\n",listRefusals));
+				Assert.AreEqual(1,listShown.Count);
+			}
+			finally {
+				SetupListsL.ActionShowOverride=null;
+				PatientNoteL.ActionShowOverride=null;
+				ApiRouting.FuncIsRoutedOverride=funcRouted;
+			}
+		}
+
+		///<summary>Make Recall for a patient who was merged into another goes on with the other, and the box has the other's note: it kept the first one's, which the closing then saved as the other's.</summary>
+		[TestMethod]
+		public void OtherAppointments_AfterAMerge_TheNoteIsThatOfTheOtherPatient() {
+			using Rig rig=new Rig(isApi:true);
+			long patNum=_dictPatients["Anna"].PatNum;
+			Patient patientCleo=_dictPatients["Cleo"];
+			JsonObject jsonObject=MakePatientAppointments(patNum);
+			jsonObject["Patient"]!["ApptModNote"]="Likes mornings";
+			JsonObject jsonObjectInto=ToNames(patientCleo);
+			jsonObjectInto["PatStatus"]=patientCleo.PatStatus.ToString();
+			jsonObject["Patient"]!["MergedInto"]=new JsonArray(jsonObjectInto);
+			rig.Kit!.Api.Documents[PathOfAppointments(patNum)]=jsonObject;
+			JsonObject jsonObjectCleo=MakePatientAppointments(patientCleo.PatNum);
+			jsonObjectCleo["Patient"]!["ApptModNote"]="Wheelchair";
+			rig.Kit.Api.Documents[PathOfAppointments(patientCleo.PatNum)]=jsonObjectCleo;
+			Func<ApiArea,bool>? funcRouted=ApiRouting.FuncIsRoutedOverride;
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Patients || funcRouted!(x);
+			try {
+				WindowRig.Run(() => {
+					using FormApptsOther form=new FormApptsOther(patNum,null);
+					Assert.AreNotEqual(IntPtr.Zero,form.Handle);
+					WindowRig.Call(form,"FormApptsOther_Load");
+					TextBox textApptModNote=WindowRig.Get<TextBox>(form,"textApptModNote");
+					Assert.AreEqual("Likes mornings",textApptModNote.Text);
+					WindowRig.Call(form,"butRecall_Click");//the stand-in makes no recall appointment, and the window says so
+					Assert.AreEqual(patientCleo.PatNum,WindowRig.Get<Patient>(form,"_patient").PatNum);
+					Assert.AreEqual("Wheelchair",textApptModNote.Text);
+					rig.TakeAsked();
+					WindowRig.CallWith(form,"FormApptsOther_Closing",new System.ComponentModel.CancelEventArgs());
+					Assert.AreEqual("",rig.TakeAsked(),"Nothing is saved.");
+				},form => {
+					IButtonControl? buttonYes=form.Controls.OfType<IButtonControl>().FirstOrDefault(x => ((Control)x).Text.Replace("&","")=="Yes");
+					if(buttonYes==null) {
+						return false;
+					}
+					buttonYes.PerformClick();
+					return true;
+				});
+			}
+			finally {
+				ApiRouting.FuncIsRoutedOverride=funcRouted;
+			}
+		}
+
 		[TestMethod]
 		public void OtherAppointments_WithoutAnAnswer_SaysSo_AndCloses() {
 			using Rig rig=new Rig(isApi:true);//the stand-in has nothing for the patient

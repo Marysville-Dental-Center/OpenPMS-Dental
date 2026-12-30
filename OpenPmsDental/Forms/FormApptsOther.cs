@@ -206,9 +206,11 @@ namespace OpenPmsDental {
 			if(IsRestricted()) {
 				return;
 			}
+			string noteNotSaved=GetApptModNoteNotSaved();
 			Patient patientMerged=GetPatientMergePrompt();
 			if(patientMerged!=null) {
 				_patient=patientMerged;
+				ShowApptModNote(noteNotSaved);
 				FillFamily();
 				RefreshAppts();
 				GlobalFormOpenDental.PatientSelected(GetPatientWhole(),isRefreshCurModule: true,isApptRefreshDataPat: false);
@@ -478,10 +480,12 @@ namespace OpenPmsDental {
 			if(IsRestricted()) {
 				return;
 			}
+			string noteNotSaved=GetApptModNoteNotSaved();
 			Patient patientMerged=GetPatientMergePrompt();
 			if(patientMerged!=null) {
 				_patient=patientMerged;
 				Text=Lan.g(this,"Appointments for")+" "+_patient.GetNameLF();
+				ShowApptModNote(noteNotSaved);
 				FillFamily();
 				RefreshAppts();
 				GlobalFormOpenDental.PatientSelected(GetPatientWhole(),
@@ -621,6 +625,10 @@ namespace OpenPmsDental {
 			if(patNumNew==patNumOld) {
 				return;
 			}
+			UpdateTextApptModNote();
+			if(GetApptModNoteNotSaved()!="") {
+				return;//the user knows why, and the text would go with the patient
+			}
 			if(_patientAppointments!=null) {
 				if(!Reads_Read(patNumNew)) {
 					return;
@@ -647,6 +655,23 @@ namespace OpenPmsDental {
 				if(SetupListsL.TrySave(() => Patients.Update(patient,patientOld))) {
 					_patient.ApptModNote=patient.ApptModNote;//else the text stays in the box, to be saved when it is left again
 				}
+			}
+		}
+
+		///<summary>What is typed in the note's box and not stored for _patient; "" for nothing.</summary>
+		private string GetApptModNoteNotSaved() {
+			return _patient==null || textApptModNote.Text==_patient.ApptModNote ? "" : textApptModNote.Text;
+		}
+
+		///<summary>The box goes to another patient, now _patient: it kept the note of the one before, which was then saved as this one's. noteNotSaved: of the one before, shown to be copied.</summary>
+		private void ShowApptModNote(string noteNotSaved) {
+			TellApptModNote(noteNotSaved);
+			textApptModNote.Text=_patient.ApptModNote;
+		}
+
+		private void TellApptModNote(string noteNotSaved) {
+			if(noteNotSaved!="") {
+				PatientNoteL.Tell(Lan.g(this,"This note was not saved:")+"\r\n\r\n"+noteNotSaved);
 			}
 		}
 
@@ -692,6 +717,7 @@ namespace OpenPmsDental {
 
 		private void FormApptsOther_Closing(object sender, System.ComponentModel.CancelEventArgs e) {
 			UpdateTextApptModNote();
+			TellApptModNote(GetApptModNoteNotSaved());//refused or too long: the window has done its work and closes, so the text is shown to be copied
 			if(DialogResult==DialogResult.OK) {
 				return;
 			}

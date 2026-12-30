@@ -39,10 +39,13 @@ Nobody waits for the last two, so their save can fail after the box has changed.
 - What cannot be shown because the user is logged off, or because the program logs off by itself, waits in memory for the same user's next sign-in on this computer. It never shows at the log-on window or to anybody else, and is gone when the
   program is closed. A log-off that the program does by itself asks nothing and shows no message for these notes.
 
+The patient's note in Other Appointments is saved when its box is left and when the window closes. Not saved, it stays in the box, and no other member of the family is shown meanwhile; at the closing a window shows the text, to be
+copied. When Make Appointment or Make Recall goes on with the patient into whom this one was merged, the box shows that patient's note: it kept the first one's, and the closing saved it as the other patient's.
+
 An open e-mail is saved at a log-off too. When a draft cannot be saved, its window says why and stays open, and the log-off stops (`FormEmailMessageEdit.IsDraftNotSaved`). When the program logs off by itself, the draft waits as the notes do, without its
 attachments.
 
-Tests: `PatientNoteTests`, `TasksMailWindowTests.ADraftRefusedAtTheLogOff_StopsIt_AndAForcedOneKeepsTheText`, `AccountModuleWindowTests.ANoteRefusedInTheBackground_ComesBackToItsBox_OrIsShown`, `ApiStartTests.WorkOfASignInThatEnded_NeverGetsTheNextUsersSession`.
+Tests: `PatientNoteTests`, `TasksMailWindowTests.ADraftRefusedAtTheLogOff_StopsIt_AndAForcedOneKeepsTheText`, `AccountModuleWindowTests.ANoteRefusedInTheBackground_ComesBackToItsBox_OrIsShown`, `AppointmentListsTests.OtherAppointments_ANoteThatIsRefused_IsNotLost`, `ApiStartTests.WorkOfASignInThatEnded_NeverGetsTheNextUsersSession`.
 
 ## What is left, and the tests
 
