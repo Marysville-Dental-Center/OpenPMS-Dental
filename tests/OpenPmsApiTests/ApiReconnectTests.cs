@@ -12,6 +12,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Comm;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsApi.Tests {
 	[TestClass]
@@ -111,20 +112,45 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(rig.Server.GetRequests().Last(x => x.PathAndQuery=="/api/v1/auth/sessions").Body,"\"UserNum\":7","The same user.");
 		}
 
+		///<summary>The API keeps each user's keys apart, and what one user saved is not another's: whoever signs in next has none of them, also when the program did not say that the user changed.</summary>
+		[TestMethod]
+		public void KeptSaves_AreNeverAnotherUsers() {
+			using Rig rig=new Rig();
+			long userNum=UserNum;
+			ApiSignInSession apiSignInSession=new ApiSignInSession(() => ApiSession.Open(rig.Transport,rig.Clock,userNum,ApiAuthMethod.Password,"EXAMPLE-WS1"),rig.Clock,() => rig.LastActivity,rig.Log,() => userNum);
+			ApiSession apiSessionFirst=apiSignInSession.GetSession(null);
+			object saved=new object[1];
+			apiSessionFirst.KeptSaves.Keep(saved,new ApiKeptSave("saved","",new System.Text.Json.Nodes.JsonObject()));
+			rig.Clock.Advance(TimeSpan.FromHours(12)+TimeSpan.FromMinutes(1));//and the session has timed out, too
+			Assert.IsTrue(apiSignInSession.GetKeptSaves()!.IsMaybeDone(saved));
+			userNum=UserNum+1;
+			rig.Act();
+			Assert.IsNull(apiSignInSession.GetKeptSaves());
+			ApiSession apiSessionSecond=apiSignInSession.GetSession(null);
+			Assert.AreEqual(UserNum+1,apiSessionSecond.UserNum);
+			Assert.AreNotSame(apiSessionFirst.KeptSaves,apiSessionSecond.KeptSaves);
+			Assert.IsFalse(apiSessionSecond.KeptSaves.IsMaybeDone(saved));
+		}
+
 		[TestMethod]
 		public void Idle_ReopenedOnTheUsersActivity() {
 			using Rig rig=new Rig("00:20:00");
 			ApiSession apiSessionFirst=rig.SignIn.GetSession(null);
 			Assert.AreEqual(TimeSpan.FromMinutes(20),apiSessionFirst.IdleTimeout);
+			object saved=new object[1];
+			apiSessionFirst.KeptSaves.Keep(saved,new ApiKeptSave("saved","",new System.Text.Json.Nodes.JsonObject()));
 			rig.Clock.Advance(TimeSpan.FromMinutes(25));
 			rig.Server.EndAllSessions();//the API's idle end
 			Assert.AreEqual(ApiSession.MessageTimedOut,rig.CallFails().Message);
 			Assert.AreEqual(ApiSessionEnd.Idle,apiSessionFirst.EndReason);
 			Assert.AreEqual(ApiSession.MessageTimedOut,rig.GetSessionFails().Message,"No input since the end: nothing opened.");
+			Assert.IsTrue(rig.SignIn.GetKeptSaves()!.IsMaybeDone(saved),"A window that closes now asks, and nothing is opened for it.");
+			Assert.AreEqual(1,rig.CountCreates);
 			rig.Act();
 			ApiSession apiSessionSecond=rig.SignIn.GetSession(null);
 			Assert.AreNotEqual(apiSessionFirst.SessionNum,apiSessionSecond.SessionNum);
 			Assert.AreEqual(2,rig.CountCreates);
+			Assert.IsTrue(apiSessionSecond.KeptSaves.IsMaybeDone(saved),"The save that got no answer goes again with its key: with a new one it would be done twice.");
 		}
 
 		[TestMethod]

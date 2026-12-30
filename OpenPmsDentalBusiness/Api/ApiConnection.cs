@@ -222,6 +222,11 @@ namespace OpenPmsDentalBusiness.Api {
 			return _apiSignInSession.GetCapabilities();
 		}
 
+		///<summary>The saves of this sign-in that got no answer; null when no session was opened. Never sends anything: a window that closes while the API is not there asks for them.</summary>
+		public static Rows.ApiKeptSaves? GetKeptSaves() {
+			return _apiSignInSession.GetKeptSaves();
+		}
+
 		///<summary>The practice's time as this sign-in's session read it (PracticeClock asks for it), null when it is not known. Never sends anything.</summary>
 		public static ApiPracticeTime? GetPracticeTime() {
 			return _apiSignInSession.GetPracticeTime();

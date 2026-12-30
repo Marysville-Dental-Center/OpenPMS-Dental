@@ -352,6 +352,9 @@ namespace OpenPmsDentalBusiness.Api {
 				Monitor.PulseAll(_lock);
 				if(generation==_generationSignIn && IsOfUserSignedIn(apiSessionOpened)) {
 					if(_apiSession==null || !_apiSession.IsOpen) {
+						if(_apiSession!=null && _apiSession.UserNum==apiSessionOpened.UserNum) {//never another user's: the API keeps each user's keys apart
+							apiSessionOpened.TakeKeptSaves(_apiSession);//a save that got no answer before the session timed out is not entered twice after it
+						}
 						_apiSession=apiSessionOpened;
 						_hashSetSessionNumsOpened.Add(apiSessionOpened.SessionNum);
 						_systemCapabilities=systemCapabilities;
@@ -408,6 +411,13 @@ namespace OpenPmsDentalBusiness.Api {
 		public ApiPracticeTime? GetPracticeTime() {
 			lock(_lock) {
 				return _apiPracticeTime;
+			}
+		}
+
+		///<summary>The saves of this sign-in that got no answer, also after its session timed out or while the API is not there; null when it has opened none. Never sends anything.</summary>
+		public Rows.ApiKeptSaves? GetKeptSaves() {
+			lock(_lock) {
+				return _apiSession==null || !IsOfUserSignedIn(_apiSession) ? null : _apiSession.KeptSaves;
 			}
 		}
 
