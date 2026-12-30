@@ -62,6 +62,17 @@ The program does more with the two values than show them, for every user: what i
 
 The API's list has no deleted patients unless they are asked for. Whoever is missing in the answer is asked for once more among the deleted (`PatientRows.GetMany`), because an old row can still name one. The names beside lists (`NamesOfPatients`, Card Transactions) and the eligibility request go the same way now.
 
+## Subscriptions, plans and coverage
+
+| Reader | Asks | |
+|---|---|---|
+| `InsSubs.GetOne`, `InsPlans.RefreshOne`, `PatPlans.GetByPatPlanNum` | the table's get | `InsSubs.GetSub` and `InsPlans.GetPlan` ask only for what is not in the list that the caller has |
+| `InsSubs.GetMany`, `InsPlans.GetPlans`, `RefreshForSubList`, `PatPlans.GetPatPlans` | the table's list by numbers | by number, each once |
+| `PatPlans.Refresh`, `GetPatPlan`, `GetPatPlansForPat`, `GetPatPlansForPats` | `listPatPlans` by patients | in the order that each had: by `Ordinal`, or by number |
+| `InsSubs.GetListForSubscriber` | `listInsSubs` by subscriber | |
+| `InsSubs.RefreshForFam` | `listInsSubs` once for each member, `listPatPlans` for all, then the subscriptions of others that cover somebody | the list takes one subscriber; with a filter by several the members are one question |
+| `InsSubs.GetNumbersOfPlans` | coverage, subscriptions and plans, one question each | |
+
 ## Rights
 
 The operations ask these rights, any one of which is enough. A user without them is refused, where the database gave every user every row:
@@ -70,10 +81,13 @@ The operations ask these rights, any one of which is enough. A user without them
 |---|---|
 | `getPatient`, `listPatients` | Family, Appointments, Chart, Account or Treatment Plan module |
 | `getPatientFamily` | Family module |
+| `getInsSub`, `listInsSubs` | Family module or Claims View |
+| `getInsPlan`, `listInsPlans`, `getPatPlan`, `listPatPlans` | Family module, Claims View or Treatment Plan module |
 
 ## Tests
 
 | What | Where |
 |---|---|
-| Each reader both ways, every column, for every user of the trial: patients of each status, large families, without a birth date, deleted, nobody, 2,500 at once | `tests/ApiTrialTests/Reads/PlainReads.cs` |
+| Each reader both ways, every column, for every user of the trial: patients of each status, large families, without a birth date, deleted, nobody, 2,500 at once; the insurance tables' first and last rows, and more than one question takes | `tests/ApiTrialTests/Reads/PlainReads.cs` |
 | The questions counted; what is hidden, typed, stored as a mask; the class by reflection, in XML and as a copy; deleted and missing patients; `KeepDirect` and `KeepWhole` | `tests/OpenPmsApiTests/PatientRowsTests.cs` |
+| The questions counted; a family's own subscriptions and those that cover it; what is in the caller's list is not asked for | `tests/OpenPmsApiTests/InsuranceRowsTests.cs` |

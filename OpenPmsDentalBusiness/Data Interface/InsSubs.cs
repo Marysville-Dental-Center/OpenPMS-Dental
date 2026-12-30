@@ -58,6 +58,9 @@ namespace OpenPmsDentalBusiness{
 		///<summary>The member IDs and group numbers of a patient's plans, or of those of the patient's whole family: numbers that stay in a note although they look like a card's (TypedNotes).
 		///</summary>
 		public static List<string> GetNumbersOfPlans(long patNum,bool isFamily) {
+			if(InsuranceRows.IsOn()) {//PLAIN-READS
+				return InsuranceRows.GetNumbersOfPlans(patNum,isFamily);
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<string>>(MethodBase.GetCurrentMethod(),patNum,isFamily);
 			}
@@ -71,6 +74,9 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Gets one InsSub from the db.</summary>
 		public static InsSub GetOne(long insSubNum) {
+			if(InsuranceRows.IsOn()) {//PLAIN-READS
+				return Api.Rows.ApiRows.Get<InsSub>(insSubNum);
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<InsSub>(MethodBase.GetCurrentMethod(),insSubNum);
 			}
@@ -80,6 +86,9 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Gets a list of InsSubs from the db.</summary>
 		public static List<InsSub> GetMany(List<long> listInsSubNums) {
+			if(listInsSubNums!=null && InsuranceRows.IsOn()) {//PLAIN-READS
+				return InsuranceRows.GetInsSubs(listInsSubNums);
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<InsSub>>(MethodBase.GetCurrentMethod(),listInsSubNums);
 			}
@@ -116,6 +125,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<InsSub> RefreshForFam(Family family) {
 			if(family.ListPats.IsNullOrEmpty()) {//of a patient who is gone: an old coverage can still name one
 				return new List<InsSub>();
+			}
+			if(InsuranceRows.IsOn()) {//PLAIN-READS
+				return InsuranceRows.GetOfFamily(family.ListPats.Select(x => x.PatNum));
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<InsSub>>(MethodBase.GetCurrentMethod(),family);
@@ -356,6 +368,9 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Used in FormInsSelectSubscr to get a list of insplans for one subscriber directly from the database.</summary>
 		public static List<InsSub> GetListForSubscriber(long subscriber) {
+			if(InsuranceRows.IsOn()) {//PLAIN-READS
+				return InsuranceRows.GetOfSubscriber(subscriber);
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<InsSub>>(MethodBase.GetCurrentMethod(),subscriber);
 			}

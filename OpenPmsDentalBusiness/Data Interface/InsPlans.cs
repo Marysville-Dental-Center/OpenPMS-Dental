@@ -84,6 +84,9 @@ namespace OpenPmsDentalBusiness {
 			if(listPlanNums==null || listPlanNums.Count==0) {
 				return new List<InsPlan>();
 			}
+			if(InsuranceRows.IsOn()) {//PLAIN-READS
+				return InsuranceRows.GetInsPlans(listPlanNums);
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<InsPlan>>(MethodBase.GetCurrentMethod(),listPlanNums);
 			}
@@ -132,6 +135,9 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Only loads one plan from db. Can return null.</summary>
 		public static InsPlan RefreshOne(long planNum) {
+			if(InsuranceRows.IsOn()) {//PLAIN-READS
+				return Api.Rows.ApiRows.Get<InsPlan>(planNum);
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<InsPlan>(MethodBase.GetCurrentMethod(),planNum);
 			} 
@@ -168,6 +174,9 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Gets List of plans based on the subList.  The list won't be in the same order.</summary>
 		public static List<InsPlan> RefreshForSubList(List<InsSub> listInsSubs) {
+			if(listInsSubs!=null && InsuranceRows.IsOn()) {//PLAIN-READS
+				return InsuranceRows.GetInsPlans(listInsSubs.Select(x => x.PlanNum));
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<InsPlan>>(MethodBase.GetCurrentMethod(),listInsSubs);
 			}

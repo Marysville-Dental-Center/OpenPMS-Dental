@@ -19,6 +19,9 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Gets a list of all patplans for a given patient</summary>
 		public static List<PatPlan> Refresh(long patNum) {
+			if(InsuranceRows.IsOn()) {//PLAIN-READS
+				return InsuranceRows.GetPatPlansOf(new[] { patNum }).OrderBy(x => x.Ordinal).ToList();
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PatPlan>>(MethodBase.GetCurrentMethod(),patNum);
 			} 
@@ -94,6 +97,9 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		public static PatPlan GetByPatPlanNum(long patPlanNum) {
+			if(InsuranceRows.IsOn()) {//PLAIN-READS
+				return Api.Rows.ApiRows.Get<PatPlan>(patPlanNum);
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<PatPlan>(MethodBase.GetCurrentMethod(),patPlanNum);
 			}
@@ -375,6 +381,9 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Will return null if none exists.</summary>
 		public static PatPlan GetPatPlan(long patNum,int ordinal) {
+			if(InsuranceRows.IsOn()) {//PLAIN-READS
+				return InsuranceRows.GetPatPlansOf(new[] { patNum }).Find(x => x.Ordinal==ordinal);
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<PatPlan>(MethodBase.GetCurrentMethod(),patNum,ordinal);
 			}
@@ -385,6 +394,9 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Will return an empty list if none exists.</summary>
 		public static List<PatPlan> GetPatPlans(List<long> listPatPlanNums) {
+			if(InsuranceRows.IsOn()) {//PLAIN-READS
+				return Api.Rows.ApiRows.GetMany<PatPlan>(listPatPlanNums);
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PatPlan>>(MethodBase.GetCurrentMethod(),listPatPlanNums);
 			}
@@ -396,6 +408,9 @@ namespace OpenPmsDentalBusiness{
 			if(patNum==0) {
 				return new List<PatPlan>();
 			}
+			if(InsuranceRows.IsOn()) {//PLAIN-READS
+				return InsuranceRows.GetPatPlansOf(new[] { patNum });
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PatPlan>>(MethodBase.GetCurrentMethod(),patNum);
 			}
@@ -404,6 +419,9 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		public static List<PatPlan> GetPatPlansForPats(List<long> listPatNums) {
+			if(InsuranceRows.IsOn()) {//PLAIN-READS
+				return InsuranceRows.GetPatPlansOf(listPatNums??new List<long>()).OrderBy(x => x.PatNum).ThenBy(x => x.Ordinal).ToList();
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PatPlan>>(MethodBase.GetCurrentMethod(),listPatNums);
 			}

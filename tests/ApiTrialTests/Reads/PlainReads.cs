@@ -18,7 +18,7 @@ namespace ApiTrialTests.Reads {
 		private static readonly EnumPermType[] _arrayRightsPatient={ EnumPermType.FamilyModule,EnumPermType.AppointmentsModule,EnumPermType.ChartModule,EnumPermType.AccountModule,EnumPermType.TPModule };
 
 		public static IEnumerable<ReadTrial> Get() {
-			return GetPatients();
+			return GetPatients().Concat(GetInsurance());
 		}
 
 		#region Patients
@@ -78,5 +78,52 @@ namespace ApiTrialTests.Reads {
 			return table;
 		}
 		#endregion Patients
+
+		#region Insurance
+		private static readonly EnumPermType[] _arrayRightsInsSub={ EnumPermType.FamilyModule,EnumPermType.ClaimView };
+		private static readonly EnumPermType[] _arrayRightsInsPlan={ EnumPermType.FamilyModule,EnumPermType.ClaimView,EnumPermType.TPModule };
+
+		private static IEnumerable<ReadTrial> GetInsurance() {
+			yield return MakeByKey("InsSubs.GetOne","inssub","InsSubNum",ApiOperations.GetInsSub,_arrayRightsInsSub,InsSubs.GetOne,"InsuranceRows.IsOn");
+			yield return MakeByKey("InsPlans.RefreshOne","insplan","PlanNum",ApiOperations.GetInsPlan,_arrayRightsInsPlan,InsPlans.RefreshOne);
+			yield return MakeByKey("PatPlans.GetByPatPlanNum","patplan","PatPlanNum",ApiOperations.GetPatPlan,_arrayRightsInsPlan,PatPlans.GetByPatPlanNum);
+			yield return MakeByKeys("InsSubs.GetMany","inssub","InsSubNum",ApiOperations.ListInsSubs,_arrayRightsInsSub,InsSubs.GetMany);
+			yield return MakeByKeys("InsPlans.GetPlans","insplan","PlanNum",ApiOperations.ListInsPlans,_arrayRightsInsPlan,InsPlans.GetPlans);
+			yield return MakeByKeys("InsPlans.RefreshForSubList","insplan","PlanNum",ApiOperations.ListInsPlans,_arrayRightsInsPlan,
+				x => InsPlans.RefreshForSubList(x.ConvertAll(y => new OpenPmsDentalBusiness.InsSub { PlanNum=y })));
+			yield return MakeByKeys("PatPlans.GetPatPlans","patplan","PatPlanNum",ApiOperations.ListPatPlans,_arrayRightsInsPlan,PatPlans.GetPatPlans);
+			yield return MakeByPatient("PatPlans.Refresh","PatPlanNum",new[] { ApiOperations.ListPatPlans },_arrayRightsInsPlan,PatPlans.Refresh);
+			yield return MakeByPatient("PatPlans.GetPatPlansForPat","PatPlanNum",new[] { ApiOperations.ListPatPlans },_arrayRightsInsPlan,PatPlans.GetPatPlansForPat);
+			yield return MakeByPatient("InsSubs.GetListForSubscriber","InsSubNum",new[] { ApiOperations.ListInsSubs },_arrayRightsInsSub,InsSubs.GetListForSubscriber);
+			//Its rights are those that both lists have.
+			yield return MakeByPatient("InsSubs.RefreshForFam","InsSubNum",new[] { ApiOperations.ListInsSubs,ApiOperations.ListPatPlans },_arrayRightsInsSub,
+				x => InsSubs.RefreshForFam(new Family(new List<Patient> { new Patient { PatNum=x } })));
+		}
+		#endregion Insurance
+
+		#region Any table
+		private static ReadCase MakeRowsCase<T>(string name,string key,Func<IEnumerable<T>> funcRead) where T:TableBase {
+			return new ReadCase(name,() => FamilyReads.MakeRows("Rows",funcRead())) { Rules=new ReadRules { Keys={ [ReadResult.NAME]=key } } };
+		}
+
+		///<summary>The first and the last rows of the table, and nobody.</summary>
+		private static ReadTrial MakeByKey<T>(string name,string table,string key,ApiOperation apiOperation,EnumPermType[] arrayRights,Func<long,T> funcRead,params string[] arrayCovers) where T:TableBase {
+			return new ReadTrial(name) { Covers=arrayCovers,Operations=new[] { apiOperation },Rights=arrayRights,
+				Cases=x => x.GetNums("(SELECT "+key+" FROM "+table+" ORDER BY "+key+" LIMIT 5) UNION (SELECT "+key+" FROM "+table+" ORDER BY "+key+" DESC LIMIT 5)").Append(NOBODY)
+					.Select(y => MakeRowsCase(key+" "+y,key,() => funcRead(y) is T row ? new[] { row } : Array.Empty<T>())) };
+		}
+
+		///<summary>More than one question takes, the last first, and nobody among them.</summary>
+		private static ReadTrial MakeByKeys<T>(string name,string table,string key,ApiOperation apiOperation,EnumPermType[] arrayRights,Func<List<long>,IEnumerable<T>> funcRead) where T:TableBase {
+			return new ReadTrial(name) { Operations=new[] { apiOperation },Rights=arrayRights,Cases=x => {
+				List<long> listNums=x.GetNums("SELECT "+key+" FROM "+table+" ORDER BY "+key+" DESC LIMIT 1200").Append(NOBODY).ToList();
+				return new[] { MakeRowsCase("the last ones",key,() => funcRead(listNums.ToList())) };
+			} };
+		}
+
+		private static ReadTrial MakeByPatient<T>(string name,string key,ApiOperation[] arrayOperations,EnumPermType[] arrayRights,Func<long,IEnumerable<T>> funcRead) where T:TableBase {
+			return new ReadTrial(name) { Operations=arrayOperations,Rights=arrayRights,Cases=x => FamilyReads.GetPatNums(x).Append(NOBODY).Select(y => MakeRowsCase("PatNum "+y,key,() => funcRead(y))) };
+		}
+		#endregion Any table
 	}
 }
