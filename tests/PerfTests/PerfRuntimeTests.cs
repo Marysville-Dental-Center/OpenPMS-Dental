@@ -19,7 +19,7 @@ namespace PerfTests {
 		///<summary>crossgen2.exe of the package microsoft.netcore.app.crossgen2.win-x64, of the version of the program's runtime. Without it the
 		///ReadyToRun variant is left out.</summary>
 		public const string VARIABLE_CROSSGEN="OPMS_PERF_CROSSGEN";
-		///<summary>Another folder with the program, a release's staging folder for example (docs/port-notes/PRECOMPILED.md): then it, the program as it is built and, with the variable above, the copy take turns, and
+		///<summary>Another folder with the program, a release's staging folder for example (docs/specs/speed.md, section 7): then it, the program as it is built and, with the variable above, the copy take turns, and
 		///the runtime's settings are left out.</summary>
 		public const string VARIABLE_OTHER="OPMS_PERF_OTHER";
 		private static readonly string[] _arraySteps=new[] { "patient:10","patient:40","day:1","day:0","clickappt:5","openappt","closewindow","module:Family","module:Account",

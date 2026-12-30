@@ -188,4 +188,19 @@ Measured on a Debug build, two runs, on a busy computer, so only the size of the
 | From start to the first window | 5.1 to 9.9 s | 3.7 to 7.5 s |
 | Size of the 70 files | 84 MB | 182 MB |
 
-The first use of each window gets faster too; afterwards there is no difference. Before a decision it should be measured with a Release build on a quiet computer.
+The first use of each window gets faster too; afterwards there is no difference.
+
+**Measured on a Release build, 2026-12-30: no clear gain, so it isn't built in.** Four rounds, in turns, of the program as it is built, of a release whose own 14 largest files were precompiled
+(55 MB became 120 MB, about 33 MB more in each update), and of the program with all 70 files precompiled. Medians; the 14 steps are patients, days, an appointment, and every module but Manage:
+
+| | Now | Own 14 files | All 70 files |
+|---|---|---|---|
+| Start: methods compiled | 9,800 | 8,100 | 4,800 |
+| Start: time spent compiling, all threads | 3.6 s | 2.8 s | 1.9 s |
+| Start: processor time | 6.8 s | 6.6 s | 5.7 s |
+| First use of the 14 steps together: processor time | 7.8 s | 6.5 s | 7.2 s |
+| Second use of the 14 steps together: processor time | 5.1 s | 4.8 s | 5.4 s |
+
+The time from the start to the first window says nothing here: other work ran on the computer, and the same program took between 4.1 and 12.2 s. Even by the processor's time the own files save
+0.2 s at the start and 0.1 s at the first use of a window, once a day. A start right after Windows itself has started was not measured. To take it up again, measure on a quiet computer first
+(`PerfRuntimeTests`, with `OPMS_PERF_OTHER` naming the other program folder).
