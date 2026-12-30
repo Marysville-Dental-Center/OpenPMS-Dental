@@ -37,7 +37,7 @@ namespace OpenPmsDentalBusiness.Api {
 			string? eTagRead=null,ApiNamedScreen? apiNamedScreen=null)
 		{
 			string eTag=eTagRead??GetClaimETag(claimNum);
-			ApiResponse<Claim>? apiResponse=SendAnswering(dictAnswers => {
+			return SendAnswering(dictAnswers => {
 				JsonObject jsonObjectBody=(JsonObject)jsonObjectSave.DeepClone();
 				if(dictAnswers!=null) {
 					JsonObject jsonObjectAnswers=new JsonObject();
@@ -49,10 +49,6 @@ namespace OpenPmsDentalBusiness.Api {
 				return Send<Claim>(new ApiCall(ApiOperations.SaveClaimEdit) { PathValues=PathClaim(claimNum),IfMatch=eTag,Body=jsonObjectBody,
 					Query=QueryContext(context),Screen=apiNamedScreen });
 			},funcAsk);
-			if(apiResponse!=null) {
-				GetSession().KeptSaves.SettleRecord(GetRecord(PathClaim(claimNum)));
-			}
-			return apiResponse;
 		}
 
 		///<summary>splitClaim: the procedures leave the claim for a new claim, as the program's InsertSplitClaim makes it. Throws ApiException (409 when
@@ -99,9 +95,11 @@ namespace OpenPmsDentalBusiness.Api {
 		///delete as published. opener (CLAIMS-MOVE-13): with ContextClaimProcWindow, ContextProcEdit for the window opened from Edit Procedure's
 		///insurance grid, OpenerEraClaimPay for the one opened from an ERA's payment. isInsEditLog (MA-ROUTE-INS): with ContextInsuranceAdjustment, the API writes the coverage's edit log too. Throws ApiException (409 with the
 		///program's words when refused).</summary>
-		public static void DeleteClaimProc(long claimProcNum,string? context=null,string? opener=null,bool isInsEditLog=false) {
+		public static void DeleteClaimProc(long claimProcNum,string? context=null,string? opener=null,bool isInsEditLog=false,Action<ClaimProc>? actionRead=null) {
 			Dictionary<string,long> dictPath=PathClaimProc(claimProcNum);
-			string eTag=Send<ClaimProc>(new ApiCall(ApiOperations.GetClaimProc) { PathValues=dictPath }).ETag;
+			ApiResponse<ClaimProc> apiResponseRead=Send<ClaimProc>(new ApiCall(ApiOperations.GetClaimProc) { PathValues=dictPath });
+			actionRead?.Invoke(apiResponseRead.Value??new ClaimProc());//SaveClaimProc
+			string eTag=apiResponseRead.ETag;
 			Send<ApiEmpty>(new ApiCall(ApiOperations.DeleteClaimProc) { PathValues=dictPath,IfMatch=eTag,Query=QueryContext(context,opener,isInsEditLog) });
 		}
 		#endregion Claim procedures

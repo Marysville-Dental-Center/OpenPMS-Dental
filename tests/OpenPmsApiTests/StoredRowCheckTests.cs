@@ -114,6 +114,21 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(B.ClaimsEditRouted.SaveClaimProc(claimProc,claimProcRead,out errorText,out _),errorText);
 			Assert.AreEqual(4,Count("saveClaimProc"));
 		}
+
+		///<summary>Delete of a row that was paid since the window was opened took the payment with it.</summary>
+		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void ClaimProcedure_PaidMeanwhile_IsNotDeleted(bool isPaid) {
+			Fake.AnswerJson("deleteClaimProc",new ApiEmpty());
+			_claimProcStored.InsPayAmt=isPaid ? 500 : 0;
+			_claimProcStored.Status=isPaid ? "Received" : "NotReceived";
+			_claimProcStored.InsPayEst=480;//an estimate that changed is no payment
+			_claimProcStored.SecDateTEdit=ToTime(30);
+			Assert.AreEqual(!isPaid,B.ClaimsEditRouted.DeleteClaimProc(ReadRow(),out string errorText,ApiClaims.ContextClaimProcWindow,claimProcRead:ReadRow()),errorText);
+			Assert.AreEqual(isPaid ? 0 : 1,Count("deleteClaimProc"));
+			Assert.AreEqual(isPaid,errorText.StartsWith("This procedure of the claim was changed after this window read it, so nothing was deleted.",StringComparison.Ordinal),errorText);
+		}
 		#endregion Edit Claim Procedure
 
 		#region Edit Insurance Payment

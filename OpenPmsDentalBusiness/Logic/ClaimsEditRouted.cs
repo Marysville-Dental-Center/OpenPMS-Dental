@@ -415,11 +415,12 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The Claim Procedure window's delete (ClaimProcs.DeleteAfterValidating, the supplemental transfers) through deleteClaimProc. False
 		///with errorText when refused (the program's own refusals are the API's). context: the caller's case (CLAIMS-MOVE-12: ClaimProcWindow,
 		///NewProcedureCancel), null for the delete as published. opener (CLAIMS-MOVE-13): ApiClaims.ContextProcEdit with ClaimProcWindow when the
-		///window was opened from Edit Procedure's insurance grid, ApiClaims.OpenerEraClaimPay when it was opened from an ERA's payment.</summary>
-		public static bool DeleteClaimProc(ClaimProc claimProc,out string errorText,string? context=null,string? opener=null) {
+		///window was opened from Edit Procedure's insurance grid, ApiClaims.OpenerEraClaimPay when it was opened from an ERA's payment. claimProcRead: the row as the window was opened on it; one that was paid since is not deleted.</summary>
+		public static bool DeleteClaimProc(ClaimProc claimProc,out string errorText,string? context=null,string? opener=null,ClaimProc? claimProcRead=null) {
 			errorText="";
 			try {
-				ApiClaims.DeleteClaimProc(claimProc.ClaimProcNum,context,opener);
+				ApiClaims.DeleteClaimProc(claimProc.ClaimProcNum,context,opener,actionRead:claimProcRead==null ? (Action<Api.ClaimProc>?)null
+					: x => StoredRowCheck.ThrowIfPaymentChanged(ApiOperations.DeleteClaimProc.OperationId,x,claimProcRead));
 				return true;
 			}
 			catch(ApiException ex) {

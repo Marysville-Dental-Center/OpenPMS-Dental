@@ -357,7 +357,7 @@ namespace BPAYTests {
 			},isAnother:isAnother));
 			StringAssert.Contains(messages,"this one may be there already");
 			StringAssert.Contains(messages,DateTime.Today.ToShortDateString()+", Supplemental: Ins Pay 500.00");
-			StringAssert.Contains(messages,"You entered: Ins Pay 500.00");
+			StringAssert.Contains(messages,": Ins Pay 500.00, Deduct 0.00");
 			Assert.AreEqual(isAnother ? 1 : 0,_claimServer.CallsOf("receiveClaimPayment").Count,messages);
 			Assert.AreEqual(isAnother ? 1300d : 800d,PaidInAll(),messages);
 		}
@@ -372,10 +372,21 @@ namespace BPAYTests {
 				shown=GetPaidShown(x);
 			}));
 			StringAssert.Contains(messages,"Ins Pay 450.00");
-			StringAssert.Contains(messages,"You entered: Ins Pay 500.00");
+			StringAssert.Contains(messages,": Ins Pay 500.00, Deduct 0.00");
 			Assert.IsFalse(messages.Contains("Enter it as another payment?",StringComparison.Ordinal),messages);
 			Assert.AreEqual(0,_claimServer.CallsOf("receiveClaimPayment").Count,messages);
 			Assert.AreEqual("300 450",shown);
+		}
+
+		///<summary>What somebody else changed on another procedure of the claim is no reason to stop By Procedure.</summary>
+		[TestMethod]
+		public void ByProcedure_AnotherRowIsChangedMeanwhile_Goes() {
+			string messages=string.Join(" | ",Work(x => {
+				ClaimServer.PayElsewhere(_claimProcNumFilling,310);
+				Press(x,"By Procedure");
+			}));
+			Assert.AreEqual(1,_claimServer.CallsOf("receiveClaimPayment").Count,messages);
+			Assert.AreEqual(810d,PaidInAll(),messages);
 		}
 
 		///<summary>An ortho auto procedure whose payments belong to the banding's claim is set to 0.00, but not when it was paid while the question was open.</summary>

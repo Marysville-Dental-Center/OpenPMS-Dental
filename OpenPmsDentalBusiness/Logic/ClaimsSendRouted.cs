@@ -137,7 +137,9 @@ namespace OpenPmsDentalBusiness {
 			ClaimLaunchReport? claimLaunchReport=null)
 		{
 			Stopwatch stopwatch=Stopwatch.StartNew();
+			bool isEarlier=false;
 			try {
+				isEarlier=ApiClaims.IsResendUnsettled(claimNum,isReplacement);
 				return ClaimsNextInsurance.SendAsking(funcAskUsed => ApiClaims.ResendClaim(claimNum,isReplacement,x => {
 					string? answer=Ask(x,funcAskUsed,claimLaunchReport,1);
 					stopwatch.Restart();
@@ -149,7 +151,7 @@ namespace OpenPmsDentalBusiness {
 				ApiLog.Write("CLAIMS-MOVE: resendClaim for claim "+claimNum.ToString(CultureInfo.InvariantCulture)+" failed: "+ex.ToLogLine());
 				claimLaunchReport??=new ClaimLaunchReport();
 				bool isTaken=IsTakenAnyway(ex,new List<long> { claimNum },stopwatch.Elapsed,actionShow,claimLaunchReport,isResend:true);
-				if(!claimLaunchReport.IsUnconfirmed) {
+				if(isTaken || (ex.Status>=500 && !isEarlier && !claimLaunchReport.IsUnconfirmed)) {//looked into: it went, or this first try left nothing. What is refused, ResendClaim has settled itself
 					ApiClaims.SettleResend(claimNum,isReplacement);
 				}
 				return isTaken;

@@ -1294,8 +1294,9 @@ namespace OpenPmsDental {
 				if(_claimProc.ClaimProcNum!=0
 					&& !ClaimsEditRouted.DeleteClaimProc(_claimProc,out string errorText,OpenPmsDentalBusiness.Api.ApiClaims.ContextClaimProcWindow,
 						IsOpenedFromProcEdit ? OpenPmsDentalBusiness.Api.ApiClaims.ContextProcEdit
-							: IsOpenedFromEraClaimPay ? OpenPmsDentalBusiness.Api.ApiClaims.OpenerEraClaimPay : null))
+							: IsOpenedFromEraClaimPay ? OpenPmsDentalBusiness.Api.ApiClaims.OpenerEraClaimPay : null,claimProcRead:_claimProcOld))
 				{
+					IsChangedElsewhere=true;//or refused for another reason: read again it is right either way
 					MessageBox.Show(errorText);
 					return;
 				}

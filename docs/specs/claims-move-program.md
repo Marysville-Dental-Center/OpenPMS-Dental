@@ -167,7 +167,8 @@ does the same, and Mark All Received after By Procedure and Pay in Place (`updat
 
 **The windows of one row** (`StoredRowCheck`, 2026-12-30): Edit Claim Procedure, Edit Insurance Payment, an insurance adjustment and a claim's tracking entry save their row whole. The row that is read with the ETag is compared with
 the one that the window was opened on. With the same `SecDateTEdit` it is the same row, whatever the window has worked out for its drawing since. Else a column that is stored with another value than the window read, and than it
-saves now, stops the save: nothing is written, staff read what is there now and what the window has, and what they typed stays. The window behind reads the row again.
+saves now, stops the save: nothing is written, staff read what is there now and what the window has, and what they typed stays. The window behind reads the row again. Edit Claim Procedure's
+Delete is refused when the row was paid since.
 
 A payment or a split counts as the window's own only when it was done (`ClaimSeen.OwnWrite`, 2026-12-26). After a refused one, what changed
 meanwhile is somebody else's, and the save keeps it. Known is only the last value a column had by the window's own doing: when an earlier one stands there again after a save of the window, somebody else

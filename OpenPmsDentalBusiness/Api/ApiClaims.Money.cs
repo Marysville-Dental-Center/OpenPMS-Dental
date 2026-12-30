@@ -16,14 +16,17 @@ namespace OpenPmsDentalBusiness.Api {
 				+" "+string.Join("&",(listQuery??Array.Empty<KeyValuePair<string,string>>()).Select(x => x.Key+"="+x.Value))+" "+body.ToJsonString();
 		}
 
+		///<summary>The API looked at this very save and refused it, so nothing of it is there: with its key, one that was done would have been answered. Anything else says nothing of an earlier try with the same key:
+		///it never went out, the sign-in or the right was missing, or another save had the record.</summary>
+		private static bool IsSaveRefused(ApiException apiException) {
+			return new[] { 400,404,409,412,422 }.Contains(apiException.Status) && !apiException.IsRecordBusy && !apiException.IsMaybeSaved && !Ledger.MoneySaves.IsAnotherUnfinished(apiException.Status,apiException.Code);
+		}
+
 		///<summary>Of the saves whose record shows what became of an earlier one, and whose unfinished ones keep the API from taking another: the claim, the insurance payment. "" for the rest: an ERA has many claims,
 		///and Resend comes after a save of its claim each time.</summary>
 		private static string GetRecord(ApiOperation apiOperation,Dictionary<string,long>? dictPath) {
-			return dictPath!=null && new[] { ApiOperations.ReceiveClaimPayment,ApiOperations.SplitClaim,ApiOperations.UpdateClaimPayment }.Any(x => x.OperationId==apiOperation.OperationId) ? GetRecord(dictPath) : "";
-		}
-
-		private static string GetRecord(Dictionary<string,long> dictPath) {
-			return string.Join(",",dictPath.Select(x => x.Key+"="+Procs.ProcedureCalls.ToText(x.Value)));
+			return dictPath!=null && new[] { ApiOperations.ReceiveClaimPayment,ApiOperations.SplitClaim,ApiOperations.UpdateClaimPayment }.Any(x => x.OperationId==apiOperation.OperationId)
+				? string.Join(",",dictPath.Select(x => x.Key+"="+Procs.ProcedureCalls.ToText(x.Value))) : "";
 		}
 
 		///<summary>One save of money. The same one sent again, after a try that got no answer, goes with that try's key, from whichever window (ApiKeptSaves.GetUnsettled): createClaimPayment has no other
@@ -69,7 +72,9 @@ namespace OpenPmsDentalBusiness.Api {
 						IfMatch=apiKeptSave.ETag=="" ? null : apiKeptSave.ETag,Query=listQuery });
 					apiSession.KeptSaves.Forget(saved);
 					apiSession.KeptSaves.NoteMoney(apiKeptSave,isSettled:true);
-					apiSession.KeptSaves.SettleRecord(record);
+					if(apiKeptSave.IdempotencyKey!=apiKeptSaveFound?.IdempotencyKey) {//the answer to an old key can be the stored one of that time, which says nothing of another save since
+						apiSession.KeptSaves.SettleRecord(record);
+					}
 					if(isEarlier) {
 						Ledger.MoneySaves.ActionTellEarlier?.Invoke(Ledger.MoneySaves.GetTextOfEarlier());
 					}
@@ -85,8 +90,11 @@ namespace OpenPmsDentalBusiness.Api {
 					throw;
 				}
 				catch(ApiException ex) {
+					if(apiKeptSave.IdempotencyKey==apiKeptSaveFound?.IdempotencyKey && (ex is ApiUnavailableException || ex.IsRecordBusy)) {
+						ex.IsEarlierTryLost=true;//also from a new window: this try did nothing, and the first one may be done
+					}
 					bool isMaybeUnfinished=Ledger.MoneySaves.IsMaybeUnfinishedSave(ex);
-					if(isMaybeUnfinished || (!ex.IsRecordBusy && ex.Status!=401 && ex.Status!=429)) {//those say nothing of an earlier try
+					if(isMaybeUnfinished || IsSaveRefused(ex)) {
 						apiSession.KeptSaves.NoteMoney(apiKeptSave,isSettled:!isMaybeUnfinished,record);
 					}
 					throw;

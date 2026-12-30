@@ -97,6 +97,17 @@ namespace OpenPmsDentalBusiness {
 			return dictNow.Count!=_dictTimes.Count || dictNow.Any(x => Get(_dictTimes,x.Key)!=x.Value);
 		}
 
+		///<summary>Whether one of these rows is not stored as the window read it last.</summary>
+		public bool IsChanged(IEnumerable<ClaimProc> listClaimProcsNow,IEnumerable<long> listClaimProcNums) {
+			Dictionary<long,DateTime> dictNow=ClaimProcsSeen.GetTimes(listClaimProcsNow);
+			return listClaimProcNums.Any(x => Get(dictNow,x)!=Get(_dictTimes,x));
+		}
+
+		///<summary>Whether there is a payment that the window has not read.</summary>
+		public bool HasNewPayment(IEnumerable<ClaimProc> listClaimProcsNow) {
+			return listClaimProcsNow.Any(x => x.InsPayAmt!=0 && !_dictTimes.ContainsKey(x.ClaimProcNum));
+		}
+
 		///<summary>Null: not a row that the window read.</summary>
 		public DateTime? GetTime(long claimProcNum) {
 			return Get(_dictTimes,claimProcNum);

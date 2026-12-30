@@ -169,6 +169,45 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(claimRowsKnown.IsChanged(ReadStored()));
 		}
 
+		///<summary>Which changes of the claim stop which payment.</summary>
+		[TestMethod]
+		[DataRow("By Procedure, another row changed","ByProcedure",false)]
+		[DataRow("By Procedure, its row was paid","ByProcedure",true)]
+		[DataRow("Supplemental, another row changed","Supplemental",true)]
+		[DataRow("By Total, another row changed","ByTotal",true)]
+		[DataRow("Pay in Place, a new payment beside a row that waits","InPlace",false)]
+		[DataRow("Pay in Place, a new payment beside a correction","InPlace",true)]
+		public void OnlyWhatThePaymentCanMeet_StopsIt(string what,string mode,bool isStopped) {
+			B.ClaimRowsKnown claimRowsKnown=new B.ClaimRowsKnown();
+			claimRowsKnown.Read(ReadStored());
+			ClaimPaymentEntry claimPaymentEntry=new ClaimPaymentEntry { Mode=mode,Procedures=new List<ClaimPaymentEntryProceduresItem> {
+				new ClaimPaymentEntryProceduresItem { ClaimProcNum=mode=="ByTotal" ? 0 : what.EndsWith("correction",StringComparison.Ordinal) ? 701 : 702,InsPayAmt=80 } } };
+			B.ClaimsPaymentRouted.CheckRows(claimPaymentEntry,claimRowsKnown,ReadStored());
+			if(what.Contains("its row was paid",StringComparison.Ordinal)) {
+				Store(702,B.ClaimProcStatus.Received,500);
+			}
+			else if(mode=="InPlace") {
+				Store(703,B.ClaimProcStatus.Supplemental,50);
+			}
+			else {
+				Store(701,B.ClaimProcStatus.Received,310);
+			}
+			void Check() => B.ClaimsPaymentRouted.CheckRows(claimPaymentEntry,claimRowsKnown,ReadStored());
+			if(isStopped) {
+				Assert.ThrowsExactly<ApiPreconditionFailedException>(Check);
+				claimRowsKnown.Read(ReadStored());
+			}
+			Check();
+		}
+
+		///<summary>By Total split over the procedures writes theirs: Yes to "another payment" would only be refused.</summary>
+		[TestMethod]
+		public void OnlyANewRow_CanBeAnotherPayment() {
+			Assert.IsTrue(B.ClaimsPaymentRouted.IsNewPayment(new ClaimPaymentEntry { Mode="ByTotal",Procedures=new List<ClaimPaymentEntryProceduresItem> { new ClaimPaymentEntryProceduresItem { NewRow="Total" } } }));
+			Assert.IsFalse(B.ClaimsPaymentRouted.IsNewPayment(new ClaimPaymentEntry { Mode="ByTotal",Procedures=new List<ClaimPaymentEntryProceduresItem> { new ClaimPaymentEntryProceduresItem { ClaimProcNum=702 } } }));
+			Assert.IsFalse(B.ClaimsPaymentRouted.IsNewPayment(B.ClaimsPaymentRouted.MakeByTotalWithoutTotalRow()));
+		}
+
 		///<summary>A window that closes with its save reads the rows only when it stays open after all.</summary>
 		[TestMethod]
 		public void ASaveThatClosesTheWindow_StaysOpen_TheRowsAreKnown() {

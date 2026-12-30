@@ -64,7 +64,7 @@ namespace OpenPmsDentalBusiness.Api {
 		public static Claim? ResendClaim(long claimNum,bool isReplacement,Func<ApiQuestion,string?>? funcAsk=null,Action? actionWasEarlier=null) {
 			Dictionary<string,long> dictPath=PathClaim(claimNum);
 			JsonObject jsonObjectBody=MakeResendBody(isReplacement);
-			bool isEarlier=GetSession().KeptSaves.GetUnsettled(GetSignature(ApiOperations.ResendClaim,dictPath,jsonObjectBody))!=null;
+			bool isEarlier=IsResendUnsettled(claimNum,isReplacement);
 			ApiResponse<Claim>? SendOnce() => SaveMoney<Claim>(new object(),ApiOperations.ResendClaim,dictPath,jsonObjectBody,funcAsk,() => GetClaimETag(claimNum),isTellingEarlier:false);
 			ApiResponse<Claim>? apiResponse;
 			try {
@@ -82,6 +82,11 @@ namespace OpenPmsDentalBusiness.Api {
 
 		private static JsonObject MakeResendBody(bool isReplacement) {
 			return Procs.ProcedureCalls.ToBody(new ResendClaimRequest { AsReplacement=isReplacement ? (bool?)true : null });
+		}
+
+		///<summary>Whether a Resend of this claim got no answer, and nobody knows what became of it.</summary>
+		internal static bool IsResendUnsettled(long claimNum,bool isReplacement) {
+			return GetSession().KeptSaves.GetUnsettled(GetSignature(ApiOperations.ResendClaim,PathClaim(claimNum),MakeResendBody(isReplacement)))!=null;
 		}
 
 		///<summary>What became of a Resend without an answer is known by now: the next one is a new one.</summary>

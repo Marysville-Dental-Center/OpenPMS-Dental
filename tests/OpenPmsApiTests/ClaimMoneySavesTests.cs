@@ -419,13 +419,16 @@ namespace OpenPmsApi.Tests {
 			ClaimPaymentEntry claimPaymentEntry=new ClaimPaymentEntry { Mode="ByTotal",DateCP=new DateOnly(2026,12,17),Procedures=new List<ClaimPaymentEntryProceduresItem> {
 				new ClaimPaymentEntryProceduresItem { InsPayAmt=80,Remarks="EOB 1" },new ClaimPaymentEntryProceduresItem { InsPayAmt=20,DedApplied=10 } } };
 			string typed=B.ClaimsPaymentRouted.GetEntryText(claimPaymentEntry);
-			StringAssert.Contains(typed,"Ins Pay "+100.ToString("n")+", Deduct "+10.ToString("n"));
+			StringAssert.Contains(typed,"- Ins Pay "+80.ToString("n")+", Deduct "+0.ToString("n"));
+			StringAssert.Contains(typed,"- Ins Pay "+20.ToString("n")+", Deduct "+10.ToString("n"));
+			claimPaymentEntry.Procedures[0].ClaimProcNum=701;
+			StringAssert.Contains(B.ClaimsPaymentRouted.GetEntryText(claimPaymentEntry,x => x==701 ? "D2740 #14" : ""),"- D2740 #14: Ins Pay "+80.ToString("n"));
 			StringAssert.Contains(typed,new DateOnly(2026,12,17).ToString("d"));
 			StringAssert.Contains(typed,"EOB 1");
 		}
 
 		///<summary>The first one was lost and done, another amount was saved over it, and then the first amount is meant after all: with the first one's key the API would answer as the first time, and the other amount
-		///would stay stored. The claim's saves of money and its own save settle what came before them in the same way.</summary>
+		///would stay stored. Another payment of the claim, which the API takes only when the first one is over, does the same.</summary>
 		[TestMethod]
 		public void ALaterSaveOfTheSameRecord_TheFirstContentAgain_IsDone() {
 			Func<double,string> save=Open("A stored payment");
@@ -440,11 +443,89 @@ namespace OpenPmsApi.Tests {
 				save=Open("By Total");
 				_countToLose=2;
 				save(100);
+				Assert.AreEqual("",Open("By Procedure")(60));
+				Assert.AreEqual("",(isSameWindow ? save : Open("By Total"))(isSameWindow ? 90 : 100));
+				Assert.AreEqual(3,_countDone,"The claim was read since, with the first one: this one is meant.");
+			}
+		}
+
+		///<summary>The network, on and off.</summary>
+		private sealed class NetworkHandler:System.Net.Http.DelegatingHandler {
+			public volatile bool IsDown;
+
+			private void Check() {
+				if(IsDown) {
+					throw new System.Net.Http.HttpRequestException(System.Net.Http.HttpRequestError.ConnectionError,"down");
+				}
+			}
+
+			protected override System.Net.Http.HttpResponseMessage Send(System.Net.Http.HttpRequestMessage request,System.Threading.CancellationToken cancellationToken) {
+				Check();
+				return base.Send(request,cancellationToken);
+			}
+
+			protected override Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage request,System.Threading.CancellationToken cancellationToken) {
+				Check();
+				return base.SendAsync(request,cancellationToken);
+			}
+		}
+
+		///<summary>The first try was done and its answer lost with the network, something else was saved in between, and a new window tries the same while the network is still away: that try never went out, so it says
+		///nothing of the first one, whose key stays.</summary>
+		[TestMethod]
+		[DataRow("By Total",true)]
+		[DataRow("Edit Insurance Payment",true)]
+		[DataRow("Edit Insurance Payment",false)]
+		[DataRow("Insurance adjustment",true)]
+		public void TheNetworkIsStillAway_LeavesTheFirstKey(string what,bool isOtherBetween) {
+			_transport.Dispose();
+			ApiServerCertificateValidator apiServerCertificateValidator=new ApiServerCertificateValidator(ApiTestKit.Pki.GetOfficeCaCollection(),TimeProvider.System);
+			System.Net.Http.HttpClient httpClient=ApiHttp.CreateHttpClient(ApiAddress.Parse(_server.Address),ApiTestKit.Pki.Client,apiServerCertificateValidator,x => { });
+			NetworkHandler networkHandler=new NetworkHandler { InnerHandler=(System.Net.Http.HttpMessageHandler)typeof(System.Net.Http.HttpMessageInvoker)
+				.GetField("_handler",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.GetValue(httpClient)! };
+			_transport=new ApiTransport(ApiAddress.Parse(_server.Address),new System.Net.Http.HttpClient(networkHandler),apiServerCertificateValidator,x => { });
+			_session=ApiSession.Open(_transport,TimeProvider.System,7,ApiAuthMethod.Password,"WORKSTATION-1",null);
+			_countToLose=2;
+			Open(what)(80);
+			Assert.AreEqual(1,_countDone);
+			if(isOtherBetween) {
+				Assert.AreEqual("",Open("Batch")(0));
+			}
+			int countBefore=_countDone;
+			networkHandler.IsDown=true;
+			string text=Open(what)(80);
+			Assert.IsTrue(text.Contains("Don't enter it again.",StringComparison.Ordinal) || text.Contains("it is not saved twice",StringComparison.Ordinal),"The first one may be there: "+text);
+			networkHandler.IsDown=false;
+			Assert.AreEqual("",Open(what)(80));
+			Assert.AreEqual(countBefore,_countDone,"There once.");
+		}
+
+		///<summary>What says nothing of the first try leaves its key: a try that never went out, a missing right, the claim's own save, or the stored answer to another old key.</summary>
+		[TestMethod]
+		[DataRow("The right is missing")]
+		[DataRow("Too many requests")]
+		[DataRow("Another save is unfinished")]
+		[DataRow("The claim's own save")]
+		public void WhatSaysNothingOfTheFirstTry_LeavesItsKey(string what) {
+			for(int i=0;i<2;i++) {
+				Fake.Answer("receiveClaimPayment",call => new FakeAnswer { IsAbort=true });
+			}
+			if(what!="The claim's own save") {
+				Fake.Answer("receiveClaimPayment",call => what=="The right is missing" ? FakeClaimsApi.Problem(403,"permission_denied","No",null) : what=="Too many requests"
+					? FakeClaimsApi.Problem(429,"too_many_requests","Later",null) : FakeClaimsApi.Problem(409,"save_unfinished","Another",null));
+			}
+			StringAssert.Contains(Open("By Total")(80),"Don't enter it again.");
+			Assert.AreEqual("",Open("Batch")(0));//so that it isn't the session's last save any more
+			Func<double,string> save=Open("By Total");
+			if(what=="The claim's own save") {
 				Fake.AnswerJson("saveClaimEdit",new Claim { ClaimNum=81 });
 				Assert.IsTrue(B.ClaimsEditRouted.SaveClaim(new B.Claim { ClaimNum=81 },null,null,null,null,x => null,out string errorText),errorText);
-				Assert.AreEqual("",(isSameWindow ? save : Open("By Total"))(isSameWindow ? 90 : 100));
-				Assert.AreEqual(2,_countDone,"The claim was read and saved since: this one is meant.");
 			}
+			for(int i=0;i<4 && save(80)!="";i++) {
+				save=Open("By Total");
+			}
+			Assert.AreEqual(2,_countDone,"By Total once, and Batch.");
+			Assert.AreEqual(1,Fake.Calls.Where(x => x.OperationId=="receiveClaimPayment").Select(x => x.IdempotencyKey).Distinct().Count());
 		}
 
 		///<summary>A new window that sends what an earlier one had sent goes as that one, and staff are told: it may have been deleted since, or another one was meant. Entered once more, it is a new one.</summary>

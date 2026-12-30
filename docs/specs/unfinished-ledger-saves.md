@@ -110,9 +110,11 @@ have one home (`MoneySaves`):
   payment window of an ERA, whose answers to the API's questions go with it. Nothing is read anew before the same save is sent again; after No the claim is.
 - **A payment on a claim that is not as the window read it** is not sent. By Total and Supplemental make new rows, which nothing in the request tells from ones that are there already, and the row that a supplemental payment follows
   need not change with it. So the claim is read with its version (`If-Match`), and its rows are compared with those that the window read last (`ClaimRowsKnown`); a change after that look is refused by the API. Edit Claim then shows the
-  claim as it is now, and the message has the payments that are stored, with their dates and amounts, and what was typed. For By Total and Supplemental it asks "Enter it as another payment?"; By Procedure is entered again from the rows as
-  they are. Pay in Place compares the rows that were typed on.
-- **An old key is not used for something new.** Once a later save of the same claim or insurance payment went through, the earlier ones are over, and the window shows what became of them: the same content again is a new save. Where no record
+  claim as it is now, and the message has the payments that are stored, with their dates and amounts, and what was typed. For By Total with its total row and for Supplemental it asks "Enter it as another payment?" By Procedure
+  is stopped only when one of its own rows is another now, and is entered again. Pay in Place compares the rows that were typed on; the correction of a received row is stopped once, too, when there is a payment that the window has not read. What
+  was typed stays in the grid.
+- **An old key is not used for something new.** Once a later payment, split or change of the same claim or insurance payment went through with a key of its own, the earlier ones are over (the API takes none while one is unfinished), and the window shows what became of them: the same content again is a new save. A refusal ends a key only when the API looked at that
+  very save; one that never went out, a missing right or a busy record says nothing of the first try. Where no record
   tells that (a new check, an ERA's Auto Process, an insurance adjustment), a new window's save that went as an earlier one says so: "it is done once, not twice. Look whether it is there. If somebody deleted or changed it since then, or if you
   meant another one, enter it once more."
 - **Batch and This Claim Only** (`createClaimPaymentBatch`) ask "Try it once more now?" too, as the button itself would find the claim's rows on the check already and nothing to attach. After No staff read where to look for the check.

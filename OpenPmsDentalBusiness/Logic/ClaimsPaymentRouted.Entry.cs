@@ -111,17 +111,47 @@ namespace OpenPmsDentalBusiness {
 			return new ClaimPaymentEntry { Mode=ModeByTotal,Procedures=new List<ClaimPaymentEntryProceduresItem>(),InsPayAmt=0,WriteOff=0,DedApplied=0 };
 		}
 
-		///<summary>What staff typed in, for a message when its window is closed already.</summary>
-		public static string GetEntryText(ClaimPaymentEntry claimPaymentEntry) {
-			List<ClaimPaymentEntryProceduresItem> listRows=claimPaymentEntry.Procedures??new List<ClaimPaymentEntryProceduresItem>();
-			string Sum(Func<ClaimPaymentEntryProceduresItem,decimal?> funcAmount) => listRows.Sum(x => funcAmount(x)??0).ToString("n",CultureInfo.CurrentCulture);
-			string text=Lans.g("FormClaimEdit","You entered:")+" "+Lans.g("TableClaimProc","Ins Pay")+" "+Sum(x => x.InsPayAmt)+", "+Lans.g("TableClaimProc","Deduct")+" "+Sum(x => x.DedApplied)
-				+", "+Lans.g("TableClaimProc","Write-off")+" "+Sum(x => x.WriteOff);
-			if(claimPaymentEntry.DateCP!=null) {
-				text+=", "+claimPaymentEntry.DateCP.Value.ToString("d",CultureInfo.CurrentCulture);
+		///<summary>Whether the claim is not as the window read it last, for what this entry writes: throws MoneySaves.MakeClaimChanged. By Total and Supplemental make new rows, which may be there already, so every row counts.
+		///By Procedure writes the rows of the entry alone, and the API refuses one that is received. Pay in Place has compared the rows that were typed on; a correction of a received one can be what somebody else has
+		///entered as a new payment meanwhile.</summary>
+		public static void CheckRows(ClaimPaymentEntry claimPaymentEntry,ClaimRowsKnown claimRowsKnown,List<ClaimProc> listClaimProcsNow) {
+			List<long> listClaimProcNums=(claimPaymentEntry.Procedures??new List<ClaimPaymentEntryProceduresItem>()).Select(x => x.ClaimProcNum).Where(x => x>0).ToList();
+			bool isChanged;
+			switch(claimPaymentEntry.Mode) {
+				case ModeInPlace:
+					isChanged=claimRowsKnown.HasNewPayment(listClaimProcsNow) && listClaimProcsNow.Any(x => x.Status!=ClaimProcStatus.NotReceived && listClaimProcNums.Contains(x.ClaimProcNum));
+					break;
+				case ModeByProcedure:
+					isChanged=claimRowsKnown.IsChanged(listClaimProcsNow,listClaimProcNums);
+					break;
+				default:
+					isChanged=claimRowsKnown.IsChanged(listClaimProcsNow);
+					break;
 			}
-			string remarks=string.Join("; ",listRows.Select(x => x.Remarks).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct());
-			return text+(remarks=="" ? "" : ", "+Lans.g("TableClaimProc","Remarks")+": "+remarks);
+			if(isChanged) {
+				throw Api.Ledger.MoneySaves.MakeClaimChanged();
+			}
+		}
+
+		///<summary>Whether it makes a new row, so that staff can say that it is another payment. By Total split over the procedures writes theirs, and the API refuses those that are received.</summary>
+		public static bool IsNewPayment(ClaimPaymentEntry claimPaymentEntry) {
+			return claimPaymentEntry.Procedures?.Any(x => !string.IsNullOrEmpty(x.NewRow))==true;
+		}
+
+		///<summary>What staff typed in, for a message when its window is closed already. funcDescribe: a stored row in staff's words (code and tooth), "" for none.</summary>
+		public static string GetEntryText(ClaimPaymentEntry claimPaymentEntry,Func<long,string>? funcDescribe=null) {
+			List<ClaimPaymentEntryProceduresItem> listRows=claimPaymentEntry.Procedures??new List<ClaimPaymentEntryProceduresItem>();
+			string GetRowText(ClaimPaymentEntryProceduresItem item) {
+				string description=funcDescribe?.Invoke(item.FromClaimProcNum??item.ClaimProcNum)??"";
+				string text=(description=="" ? "" : description+": ")+Lans.g("TableClaimProc","Ins Pay")+" "+(item.InsPayAmt??0).ToString("n",CultureInfo.CurrentCulture)+", "+Lans.g("TableClaimProc","Deduct")+" "
+					+(item.DedApplied??0).ToString("n",CultureInfo.CurrentCulture)+", "+Lans.g("TableClaimProc","Write-off")+" "+(item.WriteOff??0).ToString("n",CultureInfo.CurrentCulture);
+				DateOnly? dateCP=item.DateCP??claimPaymentEntry.DateCP;
+				if(dateCP!=null) {
+					text+=", "+dateCP.Value.ToString("d",CultureInfo.CurrentCulture);
+				}
+				return text+(string.IsNullOrWhiteSpace(item.Remarks) ? "" : ", "+Lans.g("TableClaimProc","Remarks")+": "+item.Remarks);
+			}
+			return Lans.g("FormClaimEdit","You entered:")+(listRows.Count==1 ? " "+GetRowText(listRows[0]) : string.Concat(listRows.Select(x => "\r\n- "+GetRowText(x))));
 		}
 
 		///<summary>After staff have seen the claim as it is now and said that this is another payment: the rows that the entry follows go with their times of now.</summary>

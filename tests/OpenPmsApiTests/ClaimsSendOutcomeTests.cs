@@ -372,6 +372,23 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(ClaimSendOutcome.NotKnown,Send(false,out _));
 		}
 
+		///<summary>Nobody knows what became of the first Resend, and a refusal that does not look at it says nothing of it: the next one is still the first.</summary>
+		[TestMethod]
+		[DataRow(403,"permission_denied")]
+		[DataRow(409,"idempotency_in_progress")]
+		[DataRow(409,"record_busy")]
+		[DataRow(500,"internal")]
+		public void Resend_AnswerLost_ThenRefusedForAnotherReason_StaysTheSame(int status,string code) {
+			Fake.Answer("resendClaim",call => new FakeAnswer { IsAbort=true });
+			Assert.AreEqual(ClaimSendOutcome.NotKnown,Send(isResend:true,out _));
+			for(int i=0;i<6;i++) {//the last answer is dequeued too
+				Fake.Answer("resendClaim",call => FakeClaimsApi.Problem(status,code,"Not now",null));
+			}
+			Send(isResend:true,out _);
+			Send(isResend:true,out _);
+			Assert.AreEqual(1,Fake.Calls.Where(x => x.OperationId=="resendClaim").Select(x => x.IdempotencyKey).Distinct().Count());
+		}
+
 		[TestMethod]
 		public void AnApiThatIsNotThere_IsNotSent() {
 			_server.Dispose();

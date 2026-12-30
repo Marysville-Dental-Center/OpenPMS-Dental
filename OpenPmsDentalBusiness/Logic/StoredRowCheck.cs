@@ -50,6 +50,19 @@ namespace OpenPmsDentalBusiness {
 				+(listLines.Count==0 ? "" : "\r\n"+string.Join("\r\n",listLines))+"\r\n\r\n"+G("What you typed is still in the window. Close it and open it again to see what is there now, before you save anything."));
 		}
 
+		///<summary>Before a row of a claim is deleted: throws when its payment is not as the window read it, for example since it arrived meanwhile.</summary>
+		public static void ThrowIfPaymentChanged(string operationId,Api.ClaimProc claimProcStored,ClaimProc claimProcRead) {
+			bool IsMoney(decimal? stored,double read) => stored!=null && Math.Abs(stored.Value-(decimal)read)>=0.005m;
+			bool isChanged=(!string.IsNullOrEmpty(claimProcStored.Status) && claimProcStored.Status!=claimProcRead.Status.ToString()) || IsMoney(claimProcStored.InsPayAmt,claimProcRead.InsPayAmt)
+				|| IsMoney(claimProcStored.WriteOff,claimProcRead.WriteOff) || (claimProcStored.ClaimPaymentNum!=null && claimProcStored.ClaimPaymentNum!=claimProcRead.ClaimPaymentNum);
+			if(!isChanged || (claimProcStored.SecDateTEdit!=null && claimProcRead.SecDateTEdit.Year>1880 && PracticeClock.FromApi(claimProcStored.SecDateTEdit)==claimProcRead.SecDateTEdit)) {
+				return;
+			}
+			throw ApiPreconditionFailedException.WithMessage(operationId,"changed_since_read","",G("This procedure of the claim was changed after this window read it, so nothing was deleted.")+"\r\n- "
+				+G("Insurance Paid")+": "+G("now")+" "+(claimProcStored.InsPayAmt??0).ToString("n",CultureInfo.CurrentCulture)+", "+G("in this window")+" "+claimProcRead.InsPayAmt.ToString("n",CultureInfo.CurrentCulture)
+				+"\r\n\r\n"+G("Close the window and open it again to see what is there now."));
+		}
+
 		private static string ToText(JsonNode? jsonNode) {
 			if(jsonNode==null) {
 				return "";

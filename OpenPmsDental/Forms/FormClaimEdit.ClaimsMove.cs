@@ -153,9 +153,15 @@ namespace OpenPmsDental {
 		///<summary>The server may have saved the last payment, though this window got no answer.</summary>
 		private bool _isPaymentMaybeSaved;
 
+		///<summary>A row of the claim by its procedure's code and tooth; "" for a total payment.</summary>
+		private string DescribeRow(long claimProcNum) {
+			Procedure procedure=Procedures.GetProcFromList(_listProcedures,_listClaimProcs.Find(x => x.ClaimProcNum==claimProcNum)?.ProcNum??0);
+			return procedure.ProcNum==0 ? "" : ProcedureCodes.GetStringProcCode(procedure.CodeNum)+(string.IsNullOrEmpty(procedure.ToothNum) ? "" : " #"+Tooth.Display(procedure.ToothNum));
+		}
+
 		///<summary>CLAIMS-MOVE-13: the entry through receiveClaimPayment, its questions asked; a refusal shown in the API's words. When nobody knows whether it was saved, the user is asked whether to send the
 		///same one again, since what was typed is not in a window any more; else the claim is read again. On a claim that was changed meanwhile nothing is sent: it is shown anew, with the payments that are stored and what was typed, and for By
-		///Total and Supplemental, which make new rows, the user says whether it is another payment.</summary>
+		///Total and Supplemental, which make new rows, the user says whether it is another payment (ClaimsPaymentRouted.CheckRows).</summary>
 		private bool ReceivePaymentRouted(ClaimPaymentEntry claimPaymentEntry) {
 			string errorText="";
 			bool isReceived;
@@ -170,9 +176,7 @@ namespace OpenPmsDental {
 			string ReadVersion() => OpenPmsDentalBusiness.Api.ClaimsArea.ClaimReads.Read(_claim.ClaimNum)?.ETag??throw OpenPmsDentalBusiness.Api.Ledger.MoneySaves.MakeClaimChanged();
 			void VersionRead() {
 				_claimSeen.BeforeOwnWrite(ReadClaimSeen());//what was saved until then is not the payment's
-				if(claimPaymentEntry.Mode!=ClaimsPaymentRouted.ModeInPlace && _claimRowsKnown.IsChanged(ReadRowsSeen())) {//Pay in Place has compared its rows
-					throw OpenPmsDentalBusiness.Api.Ledger.MoneySaves.MakeClaimChanged();
-				}
+				ClaimsPaymentRouted.CheckRows(claimPaymentEntry,_claimRowsKnown,ReadRowsSeen());
 			}
 			using(Reads_BeginSaves()) {
 				isReceived=_claimSeen.OwnWrite(ReadClaimSeen,
@@ -187,8 +191,8 @@ namespace OpenPmsDental {
 				}
 				RefreshRows();
 				FillGrids();
-				string text=textClaimChanged+"\r\n\r\n"+ClaimsPaymentRouted.GetStoredText(GetClaimProcsShown())+"\r\n\r\n"+ClaimsPaymentRouted.GetEntryText(claimPaymentEntry);
-				if(!isByTotal && claimPaymentEntry.Mode!=ClaimsPaymentRouted.ModeSupplemental) {
+				string text=textClaimChanged+"\r\n\r\n"+ClaimsPaymentRouted.GetStoredText(GetClaimProcsShown())+"\r\n\r\n"+ClaimsPaymentRouted.GetEntryText(claimPaymentEntry,DescribeRow);
+				if(!ClaimsPaymentRouted.IsNewPayment(claimPaymentEntry)) {//entered again from the rows as they are now; what was typed into the grid is still there
 					MessageBox.Show(this,text);
 					return false;
 				}
