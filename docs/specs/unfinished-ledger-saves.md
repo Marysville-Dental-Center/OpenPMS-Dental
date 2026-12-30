@@ -117,6 +117,9 @@ have one home (`MoneySaves`):
   very save; one that never went out, a missing right or a busy record says nothing of the first try. Where no record
   tells that (a new check, an ERA's Auto Process, an insurance adjustment), a new window's save that went as an earlier one says so: "it is done once, not twice. Look whether it is there. If somebody deleted or changed it since then, or if you
   meant another one, enter it once more."
+- **An answer to the key of an earlier try is looked up** before a window believes it (`MoneySaves.CheckStillThere`): the API answers an old key as it did the first time, also when the check, the payment or the adjustment was deleted since, here
+  or on another computer. When it is gone, the key is over, and staff read "This was saved at an earlier try, whose answer did not arrive, and it has been deleted or changed since then. Nothing was saved now." The next press is a new save. When
+  it can't be read, the key stays and the window says what it says for a missing answer. By Total, By Procedure, Supplemental and an ERA's payment look for their rows by the amount, as the answer names none. An ordinary save reads nothing more.
 - **Batch and This Claim Only** (`createClaimPaymentBatch`) ask "Try it once more now?" too, as the button itself would find the claim's rows on the check already and nothing to attach. After No staff read where to look for the check.
 - **Edit Insurance Payment** asks before it closes after a Save without an answer, and the list of insurance payments behind it is read again. `createClaimPayment` has no guard of its own against a second one, nor against a second automatic deposit.
 - **The open windows are asked for again** 75 and 150 seconds after such a save, whether or not an event told of it (`ApiSaveScope`).

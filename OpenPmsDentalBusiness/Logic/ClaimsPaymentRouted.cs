@@ -419,7 +419,8 @@ namespace OpenPmsDentalBusiness {
 			};
 			try {
 				ApiEmpty? apiEmpty=ClaimsNextInsurance.SendAsking(funcAskUsed => Api.Ledger.MoneySaves.TryAgain(() =>
-					ApiClaims.ReceiveEraClaim(eraClaimPayRouted.EtransNum,receiveEraClaimRequest,funcAskUsed,eraClaimPayRouted.Saved) ? new ApiEmpty() : null,funcAskAgain),
+					ApiClaims.ReceiveEraClaim(eraClaimPayRouted.EtransNum,receiveEraClaimRequest,funcAskUsed,eraClaimPayRouted.Saved,
+						() => IsEntryThere(receiveEraClaimRequest.Payment,ClaimsEditRouted.ReadRows(eraClaimPayRouted.ClaimNum))) ? new ApiEmpty() : null,funcAskAgain),
 					eraClaimPayRouted.AskOnce(funcAsk));
 				return apiEmpty!=null;
 			}

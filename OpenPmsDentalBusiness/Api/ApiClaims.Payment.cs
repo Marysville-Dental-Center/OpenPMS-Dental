@@ -12,14 +12,16 @@ namespace OpenPmsDentalBusiness.Api {
 		///ApiException (422 with the program's words, 409 row_changed for a typed row another user changed). actionVersionRead runs when the ETag is read: what
 		///it reads of the claim is what the payment goes on, since a later change refuses the payment. saved: SaveMoney. It throws MoneySaves.MakeClaimChanged when the claim's rows
 		///are not as the window read them; a claim that is changed after that refuses the payment, which is said in the same words.</summary>
-		public static Claim? ReceiveClaimPayment(long claimNum,ClaimPaymentEntry claimPaymentEntry,Func<ApiQuestion,string?> funcAsk,Action? actionVersionRead=null,object? saved=null,Func<string>? funcReadVersion=null) {
+		public static Claim? ReceiveClaimPayment(long claimNum,ClaimPaymentEntry claimPaymentEntry,Func<ApiQuestion,string?> funcAsk,Action? actionVersionRead=null,object? saved=null,Func<string>? funcReadVersion=null,
+			Func<bool>? funcIsThere=null)
+		{
 			ApiResponse<Claim>? apiResponse;
 			try {
 				apiResponse=SaveMoney<Claim>(saved??new object(),ApiOperations.ReceiveClaimPayment,PathClaim(claimNum),claimPaymentEntry,funcAsk,() => {
 					string eTag=funcReadVersion!=null ? funcReadVersion() : GetClaimETag(claimNum);
 					actionVersionRead?.Invoke();
 					return eTag;
-				},isNew:true);
+				},isNew:true,funcIsThere:_ => funcIsThere==null || funcIsThere());
 			}
 			catch(ApiPreconditionFailedException ex) when(actionVersionRead!=null && ex.UserDetail=="" && ex.Code!=Ledger.MoneySaves.CodeClaimChanged) {
 				throw Ledger.MoneySaves.MakeClaimChanged(ex.RequestId);

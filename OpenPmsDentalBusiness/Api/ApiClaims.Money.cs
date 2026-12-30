@@ -16,6 +16,16 @@ namespace OpenPmsDentalBusiness.Api {
 				+" "+string.Join("&",(listQuery??Array.Empty<KeyValuePair<string,string>>()).Select(x => x.Key+"="+x.Value))+" "+body.ToJsonString();
 		}
 
+		///<summary>For SaveMoney's funcIsThere: throws 404 when the record is gone.</summary>
+		private static bool IsThere(ApiOperation apiOperationRead,Dictionary<string,long> dictPath) {
+			Send<JsonObject>(new ApiCall(apiOperationRead) { PathValues=dictPath });
+			return true;
+		}
+
+		private static bool IsClaimPaymentThere(long? claimPaymentNum) {
+			return claimPaymentNum==null || claimPaymentNum==0 || IsThere(ApiOperations.GetClaimPayment,PathClaimPayment(claimPaymentNum.Value));
+		}
+
 		///<summary>The API looked at this very save and refused it, so nothing of it is there: with its key, one that was done would have been answered. Anything else says nothing of an earlier try with the same key:
 		///it never went out, the sign-in or the right was missing, or another save had the record.</summary>
 		private static bool IsSaveRefused(ApiException apiException) {
@@ -32,9 +42,10 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>One save of money. The same one sent again, after a try that got no answer, goes with that try's key, from whichever window (ApiKeptSaves.GetUnsettled): createClaimPayment has no other
 		///guard against a second insurance payment. saved: what the window saves, which stays the same when its button is pressed again; a bare new object() where it has none. body: without Answers. funcAsk: as for SendAnswering; null: none are asked. funcReadETag: called for a new save only: one that is sent
 		///again goes with the ETag it had. isNew: something is made; changed since a try that got no answer, it goes with that one's key, so that the API refuses it and never makes a second one.
-		///isTellingEarlier: staff are told when it went as an earlier one of another window (MoneySaves.GetTextOfEarlier). answersIn: the member of the body that has the Answers, "" for the body itself. Null when a question was cancelled. Throws ApiException.</summary>
+		///funcIsThere: whether what the answer names is still there, asked only of an answer to the key of an earlier try (MoneySaves.CheckStillThere). isTellingEarlier: staff are told when it went as an earlier one of another window (MoneySaves.GetTextOfEarlier). answersIn: the member of the body that has the Answers, "" for the body itself. Null when a question was cancelled. Throws ApiException.</summary>
 		private static ApiResponse<T>? SaveMoney<T>(object saved,ApiOperation apiOperation,Dictionary<string,long>? dictPath,object? body,Func<ApiQuestion,string?>? funcAsk=null,Func<string>? funcReadETag=null,
-			bool isNew=false,string answersIn="",IReadOnlyList<KeyValuePair<string,string>>? listQuery=null,bool isTellingEarlier=true) where T:class
+			bool isNew=false,string answersIn="",IReadOnlyList<KeyValuePair<string,string>>? listQuery=null,bool isTellingEarlier=true,
+			Func<T,bool>? funcIsThere=null) where T:class
 		{
 			ApiSession apiSession=GetSession();
 			JsonObject jsonObjectBody=body==null ? new JsonObject() : body as JsonObject??Procs.ProcedureCalls.ToBody(body);
@@ -71,6 +82,9 @@ namespace OpenPmsDentalBusiness.Api {
 				try {
 					ApiResponse<T> apiResponse=ApiKeptSaves.Send<T>(apiSession,saved,apiKeptSave,new ApiCall(apiOperation) { PathValues=dictPath,Body=body==null ? null : apiKeptSave.Body,
 						IfMatch=apiKeptSave.ETag=="" ? null : apiKeptSave.ETag,Query=listQuery });
+					if(funcIsThere!=null && apiKeptSave.IdempotencyKey==apiKeptSaveUnsettled?.IdempotencyKey && apiResponse.Value!=null) {
+						Ledger.MoneySaves.CheckStillThere(apiOperation,() => funcIsThere(apiResponse.Value));
+					}
 					apiSession.KeptSaves.Forget(saved);
 					apiSession.KeptSaves.NoteMoney(apiKeptSave,isSettled:true);
 					if(apiKeptSave.IdempotencyKey!=apiKeptSaveFound?.IdempotencyKey) {//the answer to an old key can be the stored one of that time, which says nothing of another save since
@@ -88,6 +102,11 @@ namespace OpenPmsDentalBusiness.Api {
 				catch(ApiException ex) when(isNew && Ledger.LedgerCalls.IsPartThere(ex)) {
 					apiSession.KeptSaves.Keep(saved,apiKeptSave);//part of it is there: a new key would make a second one
 					apiSession.KeptSaves.NoteMoney(apiKeptSave,isSettled:ex.Code==Ledger.LedgerCalls.CodeSaveClosed,record);//a person has settled it: another window may mean a new one
+					throw;
+				}
+				catch(ApiException ex) when(ex.Code==Ledger.MoneySaves.CodeDeletedSince) {
+					apiSession.KeptSaves.Forget(saved);
+					apiSession.KeptSaves.NoteMoney(apiKeptSave,isSettled:true);
 					throw;
 				}
 				catch(ApiException ex) {

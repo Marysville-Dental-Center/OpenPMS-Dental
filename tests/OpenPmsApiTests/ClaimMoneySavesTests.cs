@@ -35,12 +35,54 @@ namespace OpenPmsApi.Tests {
 			ApiClaims.FuncGetSessionOverride=() => _session;
 			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Claims;
 			B.ClaimsAreaRouted.FuncReadClaimOverride=x => new B.Claim { ClaimNum=x };
+			B.ClaimsEditRouted.FuncReadClaimProcsOverride=x => {
+				lock(_lock) {
+					return _listRows.Select(y => y.Copy()).ToList();
+				}
+			};
+			foreach(string operationId in new[] { "getClaimPayment","getClaimProc" }) {
+				Fake.Answer(operationId,call => _statusRead!=200 ? FakeClaimsApi.Problem(_statusRead,"not_now","Not now",null) : _isDeleted ? FakeClaimsApi.Problem(404,"not_found","Gone",null)
+					: operationId=="getClaimProc" ? FakeClaimsApi.Json(200,new ClaimProc { ClaimProcNum=705 },"\"1\"") : FakeClaimsApi.Json(200,new ClaimPayment { ClaimPaymentNum=90 },"\"6\""));
+			}
+		}
+
+		///<summary>What the first try saved was deleted since, by whomever.</summary>
+		private bool _isDeleted;
+		private int _statusRead=200;
+		///<summary>The claim's rows, as the last payment left them.</summary>
+		private readonly List<B.ClaimProc> _listRows=new List<B.ClaimProc>();
+
+		private void WriteRows(FakeClaimsApi.Call call) {
+			System.Text.Json.Nodes.JsonNode? jsonNodeEntry=call.OperationId=="receiveEraClaim" ? call.BodyJson!["Payment"] : call.OperationId=="receiveClaimPayment" ? call.BodyJson : null;
+			if(jsonNodeEntry==null) {
+				return;
+			}
+			_listRows.Clear();
+			_listRows.Add(new B.ClaimProc { ClaimProcNum=701,ProcNum=501,ClaimNum=81,Status=B.ClaimProcStatus.Received,InsPayAmt=60 });
+			foreach(System.Text.Json.Nodes.JsonNode? jsonNode in jsonNodeEntry["Procedures"]!.AsArray()) {
+				double insPayAmt=(double)(decimal)jsonNode!["InsPayAmt"]!;
+				if(((long)jsonNode["ClaimProcNum"]!)==701) {
+					_listRows[0].InsPayAmt=insPayAmt;
+				}
+				else {
+					_listRows.Add(new B.ClaimProc { ClaimProcNum=702,ProcNum=(string?)jsonNode["NewRow"]=="Supplemental" ? 501 : 0,ClaimNum=81,Status=B.ClaimProcStatus.Received,InsPayAmt=insPayAmt });
+				}
+			}
+		}
+
+		private void Delete() {
+			lock(_lock) {
+				_isDeleted=true;
+				_listRows.RemoveAll(x => x.ClaimProcNum==702);
+				_listRows.ForEach(x => x.InsPayAmt=0);
+			}
 		}
 
 		[TestCleanup]
 		public void TestCleanup() {
 			B.ClaimsNextInsurance.ActionPrintProgram=null;
 			B.ClaimsAreaRouted.FuncReadClaimOverride=null;
+			B.ClaimsEditRouted.FuncReadClaimProcsOverride=null;
 			ApiRouting.FuncIsRoutedOverride=null;
 			ApiClaims.FuncGetSessionOverride=null;
 			_transport.Dispose();
@@ -59,6 +101,8 @@ namespace OpenPmsApi.Tests {
 					else {
 						_dictKeys[call.IdempotencyKey]=content;
 						_countDone++;
+						_isDeleted=false;
+						WriteRows(call);
 					}
 					if(_countToLose>0) {
 						_countToLose--;
@@ -117,7 +161,6 @@ namespace OpenPmsApi.Tests {
 				case "Edit Insurance Payment, with its deposit":
 				case "A stored payment, with its deposit":
 					bool isStored=what=="A stored payment, with its deposit";
-					Fake.AnswerJson("getClaimPayment",new ClaimPayment { ClaimPaymentNum=90 },"\"6\"");
 					Serve(isStored ? "updateClaimPayment" : "createClaimPayment",new ClaimPayment { ClaimPaymentNum=90,DepositNum=22 });
 					B.ClaimPayment claimPaymentDeposit=new B.ClaimPayment { ClaimPaymentNum=isStored ? 90 : 0,CheckDate=new DateTime(2026,12,16),CheckNum="1002" };
 					ClaimPaymentAutoDeposit claimPaymentAutoDeposit=new ClaimPaymentAutoDeposit { Batch="B7",DateDeposit=new DateOnly(2026,12,16),DepositAccountNum=88 };
@@ -155,7 +198,6 @@ namespace OpenPmsApi.Tests {
 						return errorText;
 					};
 				case "A stored payment":
-					Fake.AnswerJson("getClaimPayment",new ClaimPayment { ClaimPaymentNum=90 },"\"6\"");
 					Serve("updateClaimPayment",new ClaimPayment { ClaimPaymentNum=90 });
 					B.ClaimPayment claimPaymentStored=new B.ClaimPayment { ClaimPaymentNum=90,CheckDate=new DateTime(2026,12,16) };
 					return amount => {
@@ -229,11 +271,12 @@ namespace OpenPmsApi.Tests {
 				Assert.IsFalse(text.Contains("Please try again",StringComparison.Ordinal),text);
 				int countCalls=Fake.Calls.Count;
 				Assert.AreEqual("",save(80),what+" "+statusLost);
-				Assert.AreEqual(countCalls+1,Fake.Calls.Count,"Nothing is read anew before it is sent again: with the claim as it is now it would be another payment.");
+				Assert.AreEqual(Fake.Calls[countCalls-1].OperationId,Fake.Calls[countCalls].OperationId,"Nothing is read anew before it is sent again: with the claim as it is now it would be another payment.");
+				Assert.IsTrue(Fake.Calls.Skip(countCalls+1).All(x => x.OperationId.StartsWith("get",StringComparison.Ordinal)),"Only whether it is still there.");
 				Assert.AreEqual(1,_countDone,what+" "+statusLost);
 				Assert.AreEqual(1,_dictKeys.Count);
 				if(what=="Supplemental") {
-					StringAssert.Contains(Fake.Calls.Last().Body,"\"SecDateTEdit\":","The time of the row that it follows, as the window read it.");
+					StringAssert.Contains(Fake.Calls[countCalls].Body,"\"SecDateTEdit\":","The time of the row that it follows, as the window read it.");
 				}
 				//The next one is a save of its own.
 				Assert.AreEqual("",save(80));
@@ -426,6 +469,62 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(B.ClaimsPaymentRouted.GetEntryText(claimPaymentEntry,x => x==701 ? "D2740 #14" : ""),"- D2740 #14: Ins Pay "+80.ToString("n"));
 			StringAssert.Contains(typed,new DateOnly(2026,12,17).ToString("d"));
 			StringAssert.Contains(typed,"EOB 1");
+		}
+
+		///<summary>The first try was done and its answer lost; staff found it in the list and deleted it, here or on another computer, and enter the same again. The API answers the old key as the first time, so the
+		///window would close with nothing there: it says so, and the next press is a new save.</summary>
+		[TestMethod]
+		[DataRow("Edit Insurance Payment",false)]
+		[DataRow("Edit Insurance Payment",true)]
+		[DataRow("Edit Insurance Payment, with its deposit",false)]
+		[DataRow("Edit Insurance Payment, with its deposit",true)]
+		[DataRow("Batch",false)]
+		[DataRow("Batch of an ERA",false)]
+		[DataRow("Insurance adjustment",false)]
+		[DataRow("Insurance adjustment",true)]
+		[DataRow("By Total",false)]
+		[DataRow("By Total",true)]
+		[DataRow("By Procedure",false)]
+		[DataRow("Supplemental",false)]
+		[DataRow("ERA",false)]
+		public void DeletedSince_IsSaid_AndTheNextPressIsANewSave(string what,bool isSameWindow) {
+			Func<double,string> save=Open(what);
+			_countToLose=2;
+			save(77);
+			Delete();
+			if(!isSameWindow) {
+				save=Open(what);
+			}
+			string text=save(77);
+			StringAssert.Contains(text,"it has been deleted or changed since then. Nothing was saved now.",what);
+			Assert.AreEqual(1,_countDone,what);
+			Assert.AreEqual("",save(77),what);
+			Assert.AreEqual(2,_countDone,what);
+			Assert.IsFalse(_isDeleted,"It is there.");
+		}
+
+		///<summary>Whether it is still there can't be read now: nothing is believed, the key stays, and it is there once.</summary>
+		[TestMethod]
+		[DataRow("Edit Insurance Payment")]
+		[DataRow("Insurance adjustment")]
+		public void WhetherItIsThere_CantBeRead_StaysOpen(string what) {
+			_countToLose=2;
+			Open(what)(77);
+			_statusRead=503;
+			string text=Open(what)(77);
+			Assert.IsTrue(text.Contains("nothing is saved twice",StringComparison.Ordinal) || text.Contains("it is not saved twice",StringComparison.Ordinal),text);
+			_statusRead=200;
+			Assert.AreEqual("",Open(what)(77));
+			Assert.AreEqual(1,_countDone);
+		}
+
+		///<summary>No request more in ordinary work: only an answer to the key of an earlier try is looked up.</summary>
+		[TestMethod]
+		public void AnOrdinarySave_ReadsNothingAfterIt() {
+			foreach(string what in new[] { "Edit Insurance Payment","Batch","Insurance adjustment" }) {
+				Assert.AreEqual("",Open(what)(77));
+			}
+			Assert.AreEqual(3,Fake.Calls.Count);
 		}
 
 		///<summary>The first one was lost and done, another amount was saved over it, and then the first amount is meant after all: with the first one's key the API would answer as the first time, and the other amount

@@ -267,7 +267,7 @@ namespace OpenPmsDentalBusiness {
 						eTagRead=ApiClaims.GetClaimETag(claim.ClaimNum);//first: a change after the row is read below is then refused by the API
 						claimNow=ClaimsAreaRouted.ReadClaim(claim.ClaimNum);
 						if(claimRowsKnown!=null) {
-							listClaimProcsNow=FuncReadClaimProcsOverride!=null ? FuncReadClaimProcsOverride(claim.ClaimNum) : ClaimProcs.RefreshForClaims(new List<long> { claim.ClaimNum });
+							listClaimProcsNow=ReadRows(claim.ClaimNum);
 						}
 					}
 					if(claimNow!=null) {//gone: the API says so
@@ -487,6 +487,11 @@ namespace OpenPmsDentalBusiness {
 		#region Batch Insurance Payment
 		///<summary>Tests only: reads a claim's procedures instead of the database (ClaimProcs.RefreshForClaim).</summary>
 		public static Func<long,List<ClaimProc>>? FuncReadClaimProcsOverride { get; set; }
+
+		///<summary>Every row of the claim, the labs too.</summary>
+		internal static List<ClaimProc> ReadRows(long claimNum) {
+			return FuncReadClaimProcsOverride!=null ? FuncReadClaimProcsOverride(claimNum) : ClaimProcs.RefreshForClaims(new List<long> { claimNum });
+		}
 
 		private static List<ClaimProc> ReadClaimProcs(long claimNum) {
 			return FuncReadClaimProcsOverride!=null ? FuncReadClaimProcsOverride(claimNum) : ClaimProcs.RefreshForClaim(claimNum);

@@ -133,6 +133,27 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
+		///<summary>Whether the claim has what this entry wrote at an earlier try. The API's answer names no row, so it is looked for by its amount: the entry's own rows, and for each new one a row of its kind.</summary>
+		public static bool IsEntryThere(ClaimPaymentEntry claimPaymentEntry,List<ClaimProc> listClaimProcsNow) {
+			bool IsAmount(ClaimPaymentEntryProceduresItem item,ClaimProc claimProc) => item.InsPayAmt==null || Math.Abs(item.InsPayAmt.Value-(decimal)claimProc.InsPayAmt)<0.005m;
+			foreach(ClaimPaymentEntryProceduresItem item in claimPaymentEntry.Procedures??new List<ClaimPaymentEntryProceduresItem>()) {
+				if(item.ClaimProcNum>0) {
+					if(!listClaimProcsNow.Any(x => x.ClaimProcNum==item.ClaimProcNum && IsAmount(item,x))) {
+						return false;
+					}
+					continue;
+				}
+				if(string.IsNullOrEmpty(item.NewRow)) {
+					continue;//an ERA's new row does not say its kind
+				}
+				long procNum=item.NewRow==NewRowSupplemental ? listClaimProcsNow.Find(x => x.ClaimProcNum==item.FromClaimProcNum)?.ProcNum??-1 : 0;
+				if(!listClaimProcsNow.Any(x => x.ProcNum==procNum && x.ClaimProcNum!=item.FromClaimProcNum && IsAmount(item,x))) {
+					return false;
+				}
+			}
+			return true;
+		}
+
 		///<summary>Whether it makes a new row, so that staff can say that it is another payment. By Total split over the procedures writes theirs, and the API refuses those that are received.</summary>
 		public static bool IsNewPayment(ClaimPaymentEntry claimPaymentEntry) {
 			return claimPaymentEntry.Procedures?.Any(x => !string.IsNullOrEmpty(x.NewRow))==true;
@@ -196,7 +217,7 @@ namespace OpenPmsDentalBusiness {
 			object savedUsed=saved??new object();
 			try {
 				Api.Claim? claim=ClaimsNextInsurance.SendAsking(funcAskUsed => Api.Ledger.MoneySaves.TryAgain(
-					() => ApiClaims.ReceiveClaimPayment(claimNum,claimPaymentEntry,funcAskUsed,actionVersionRead,savedUsed,funcReadVersion),funcAskAgain),funcAsk);
+					() => ApiClaims.ReceiveClaimPayment(claimNum,claimPaymentEntry,funcAskUsed,actionVersionRead,savedUsed,funcReadVersion,() => IsEntryThere(claimPaymentEntry,ClaimsEditRouted.ReadRows(claimNum))),funcAskAgain),funcAsk);
 				return claim!=null;
 			}
 			catch(ApiException ex) {

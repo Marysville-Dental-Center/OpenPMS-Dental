@@ -41,7 +41,8 @@ namespace OpenPmsDentalBusiness.Api {
 		///the claim rows attached. Null when the question was answered No or cancelled: nothing was made. Throws ApiException.</summary>
 		public static FinalizeEraPaymentResponse? FinalizeEraPaymentPartial(long etransNum,Func<ApiQuestion,string?> funcAsk) {
 			FinalizeEraPaymentRequest finalizeEraPaymentRequest=new FinalizeEraPaymentRequest { Partial=true };
-			ApiResponse<FinalizeEraPaymentResponse>? apiResponse=SaveMoney<FinalizeEraPaymentResponse>(new object(),ApiOperations.FinalizeEraPayment,PathEtrans(etransNum),finalizeEraPaymentRequest,funcAsk);
+			ApiResponse<FinalizeEraPaymentResponse>? apiResponse=SaveMoney<FinalizeEraPaymentResponse>(new object(),ApiOperations.FinalizeEraPayment,PathEtrans(etransNum),finalizeEraPaymentRequest,funcAsk,
+				funcIsThere:x => IsClaimPaymentThere(x.ClaimPaymentNum));
 			return apiResponse==null ? null : apiResponse.Value??new FinalizeEraPaymentResponse();
 		}
 
@@ -79,8 +80,9 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>receiveEraClaim: the ERA claim payment window's save (G18) with the window's rows (rows previewEraClaim made named by RowKey), its
 		///questions asked through funcAsk. False when a question was cancelled: nothing was written. Throws ApiException. saved: SaveMoney.</summary>
-		public static bool ReceiveEraClaim(long etransNum,ReceiveEraClaimRequest receiveEraClaimRequest,Func<ApiQuestion,string?> funcAsk,object? saved=null) {
-			return SaveMoney<ApiEmpty>(saved??new object(),ApiOperations.ReceiveEraClaim,PathEtrans(etransNum),receiveEraClaimRequest,funcAsk,isNew:true,answersIn:nameof(ReceiveEraClaimRequest.Payment))!=null;
+		public static bool ReceiveEraClaim(long etransNum,ReceiveEraClaimRequest receiveEraClaimRequest,Func<ApiQuestion,string?> funcAsk,object? saved=null,Func<bool>? funcIsThere=null) {
+			return SaveMoney<ApiEmpty>(saved??new object(),ApiOperations.ReceiveEraClaim,PathEtrans(etransNum),receiveEraClaimRequest,funcAsk,isNew:true,answersIn:nameof(ReceiveEraClaimRequest.Payment),
+				funcIsThere:_ => funcIsThere==null || funcIsThere())!=null;
 		}
 
 		///<summary>splitEraClaim: the ERA claim payment window's Split Procs (G18), the overpaid check's question asked through funcAsk. Null when a

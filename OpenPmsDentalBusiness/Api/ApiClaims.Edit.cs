@@ -54,7 +54,8 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>splitClaim: the procedures leave the claim for a new claim, as the program's InsertSplitClaim makes it. Throws ApiException (409 when
 		///a procedure is not on the claim, has a payment, or would leave the claim empty).</summary>
 		public static ClaimSplitResult SplitClaim(long claimNum,List<long> listProcNums) {
-			return SaveMoney<ClaimSplitResult>(new object(),ApiOperations.SplitClaim,PathClaim(claimNum),new SplitClaimRequest { ProcNums=Distinct(listProcNums) })!.Value ?? new ClaimSplitResult();
+			return SaveMoney<ClaimSplitResult>(new object(),ApiOperations.SplitClaim,PathClaim(claimNum),new SplitClaimRequest { ProcNums=Distinct(listProcNums) },
+				funcIsThere:x => (x.NewClaim?.ClaimNum??0)==0 || IsThere(ApiOperations.GetClaim,PathClaim(x.NewClaim!.ClaimNum!.Value)))!.Value ?? new ClaimSplitResult();
 		}
 		#endregion Edit Claim
 
@@ -119,7 +120,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>createClaimPayment: a payment with nothing attached (partial), as the program's insert. jsonObjectCreate is a ClaimPaymentToCreate.
 		///Throws ApiException.</summary>
 		public static ClaimPayment CreateClaimPayment(JsonObject jsonObjectCreate,object? saved=null) {
-			return SaveMoney<ClaimPayment>(saved??new object(),ApiOperations.CreateClaimPayment,null,jsonObjectCreate,isNew:true)!.Value ?? new ClaimPayment();
+			return SaveMoney<ClaimPayment>(saved??new object(),ApiOperations.CreateClaimPayment,null,jsonObjectCreate,isNew:true,funcIsThere:x => IsClaimPaymentThere(x.ClaimPaymentNum))!.Value ?? new ClaimPayment();
 		}
 
 		///<summary>updateClaimPayment with the payment's ETag read now: jsonObjectUpdate is a ClaimPaymentToUpdate. context (CLAIMS-MOVE-13, S8):
@@ -127,7 +128,10 @@ namespace OpenPmsDentalBusiness.Api {
 		///Throws ApiException. actionRead: SaveClaimProc.</summary>
 		public static ClaimPayment? UpdateClaimPayment(long claimPaymentNum,JsonObject jsonObjectUpdate,string? context=null,object? saved=null,Action<ClaimPayment>? actionRead=null) {
 			return SaveMoney<ClaimPayment>(saved??new object(),ApiOperations.UpdateClaimPayment,PathClaimPayment(claimPaymentNum),jsonObjectUpdate,funcReadETag:() => GetClaimPaymentETag(claimPaymentNum,actionRead),
-				isNew:jsonObjectUpdate.ContainsKey("AutoDeposit"),listQuery:QueryContext(context))!.Value;
+				isNew:jsonObjectUpdate.ContainsKey("AutoDeposit"),listQuery:QueryContext(context),funcIsThere:_ => {
+					decimal? checkAmt=Send<ClaimPayment>(new ApiCall(ApiOperations.GetClaimPayment) { PathValues=PathClaimPayment(claimPaymentNum) }).Value?.CheckAmt;
+					return checkAmt==null || jsonObjectUpdate["CheckAmt"]==null || checkAmt==(decimal)jsonObjectUpdate["CheckAmt"]!;//somebody can have saved another amount since
+				})!.Value;
 		}
 
 		///<summary>deleteClaimPayment with the payment's ETag read now: the program's delete (its claim procedures detached, an automatic deposit
@@ -166,7 +170,7 @@ namespace OpenPmsDentalBusiness.Api {
 			if(jsonArrayClaimProcs!=null) {
 				body["ClaimProcs"]=jsonArrayClaimProcs;
 			}
-			return SaveMoney<ClaimPayment>(saved??new object(),ApiOperations.CreateClaimPaymentBatch,null,body)!.Value ?? new ClaimPayment();
+			return SaveMoney<ClaimPayment>(saved??new object(),ApiOperations.CreateClaimPaymentBatch,null,body,funcIsThere:x => IsClaimPaymentThere(x.ClaimPaymentNum))!.Value ?? new ClaimPayment();
 		}
 
 		///<summary>setClaimPaymentRowOrder: each listed claim's rows on the payment get its row (ClaimProcs.SetPaymentRow); claims not listed keep

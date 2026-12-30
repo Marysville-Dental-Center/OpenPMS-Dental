@@ -69,6 +69,43 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				+G("Look whether it is there. If somebody deleted or changed it since then, or if you meant another one, enter it once more.");
 		}
 
+		///<summary>What was saved at an earlier try is not there any more: the key of that try is over, nothing was saved now, and the same again is a new save.</summary>
+		public const string CodeDeletedSince="deleted_since";
+		private const string CODE_NOT_LOOKED_UP="not_looked_up";
+
+		///<summary>After a success that went with the key of an earlier try without an answer, and before anybody believes it: the API answers an old key as it did the first time, also when the record was deleted since,
+		///here or on another computer. apiOperation: the save's. funcIsThere reads the record. Throws ApiException with CodeDeletedSince when it is gone (404 too): the caller then ends the key. When it can't be read
+		///now, it throws as for a save without an answer: the key stays, and the same button tries again. A reading that is refused for another reason tells nothing, and the save is taken as done.</summary>
+		public static void CheckStillThere(ApiOperation apiOperation,Func<bool> funcIsThere) {
+			bool isThere;
+			try {
+				isThere=funcIsThere();
+			}
+			catch(ApiException ex) when(ex.Status==404) {
+				isThere=false;
+			}
+			catch(ApiException ex) when(ex is ApiUnavailableException || ex.Status==0 || ex.Status>=500 || ex.Status==401 || ex.Status==408 || ex.Status==429) {
+				throw MakeNotLookedUp(apiOperation,ex);
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("What "+apiOperation.OperationId+" saved at an earlier try may not be read: "+ex.ToLogLine());
+				return;
+			}
+			catch(System.Data.Common.DbException ex) {
+				throw MakeNotLookedUp(apiOperation,ex);
+			}
+			if(isThere) {
+				return;
+			}
+			ApiLog.Write("What "+apiOperation.OperationId+" saved at an earlier try is not there any more: its key is over.");
+			throw new ApiException(apiOperation.OperationId,409,CodeDeletedSince,"",G("This was saved at an earlier try, whose answer did not arrive, and it has been deleted or changed since then. Nothing was saved now.")
+				+"\r\n\r\n"+G("Look at what is there. To enter it again, press the button once more."));
+		}
+
+		private static ApiException MakeNotLookedUp(ApiOperation apiOperation,Exception exception) {
+			return new ApiException(apiOperation.OperationId,503,CODE_NOT_LOOKED_UP,"",G("It was not possible to look whether this is saved."),null,exception);
+		}
+
 		///<summary>A payment that was not sent, or refused, since the claim is not as the window showed it: the payment that is there now may be the same one. The window shows the claim again after it.</summary>
 		public static ApiException MakeClaimChanged(string requestId="") {
 			return ApiPreconditionFailedException.WithMessage(ApiOperations.ReceiveClaimPayment.OperationId,CodeClaimChanged,requestId,

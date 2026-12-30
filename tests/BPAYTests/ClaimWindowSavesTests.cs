@@ -51,7 +51,12 @@ namespace BPAYTests {
 			Api.ApiRouting.FuncIsRoutedOverride=x => x==Api.ApiArea.Claims;
 			Claims.Answer("getClaim",call => FakeClaimsApi.Json(200,new Api.Claim { ClaimNum=_claimNum },GetVersion()));
 			Claims.Answer("getClaimProc",call => FakeClaimsApi.Json(200,ReadRow(NumIn(call.Path)),"\"1\""));
-			Claims.Answer("getClaimPayment",call => FakeClaimsApi.Json(200,new Api.ClaimPayment { ClaimPaymentNum=NumIn(call.Path) },"\"1\""));
+			Claims.Answer("getClaimPayment",call => DataCore.GetScalar("SELECT COUNT(*) FROM claimpayment WHERE ClaimPaymentNum="+POut.Long(NumIn(call.Path)))=="0" ? FakeClaimsApi.Problem(404,"not_found","Gone",null)
+				: FakeClaimsApi.Json(200,new Api.ClaimPayment { ClaimPaymentNum=NumIn(call.Path) },"\"1\""));
+			Claims.Answer("deleteClaimPayment",call => {
+				DataCore.NonQ("DELETE FROM claimpayment WHERE ClaimPaymentNum="+POut.Long(NumIn(call.Path)));
+				return FakeClaimsApi.Json(200,new Api.ApiEmpty());
+			});
 			Claims.Answer("saveClaimProc",call => {
 				WriteRow(NumIn(call.Path),call.BodyJson!);
 				return FakeClaimsApi.Json(200,ReadRow(NumIn(call.Path)));
@@ -340,6 +345,20 @@ namespace BPAYTests {
 			Assert.AreEqual(800d,PaidInAll(),messages);
 		}
 
+		///<summary>The payment by total whose answer was lost arrived and was deleted by somebody, and is entered again in a new window: it is not taken for saved.</summary>
+		[TestMethod]
+		public void AnswerLost_DeletedSince_TheSameByTotal_IsSavedAnew() {
+			_claimServer.CountToLose=2;
+			Work(x => Press(x,"By Total"));
+			Assert.AreEqual(800d,PaidInAll());
+			DataCore.NonQ("DELETE FROM claimproc WHERE ProcNum=0 AND ClaimNum="+POut.Long(_claimNum));
+			string messages=string.Join(" | ",Work(x => Press(x,"By Total")));
+			StringAssert.Contains(messages,"it has been deleted or changed since then. Nothing was saved now.");
+			Assert.AreEqual(300d,PaidInAll(),messages);
+			messages=string.Join(" | ",Work(x => Press(x,"By Total")));
+			Assert.AreEqual(800d,PaidInAll(),messages);
+		}
+
 		///<summary>It arrives after the window was read, and staff enter it once more in the same window: the claim is not as it was shown. The question has what was typed, over the claim as it is now; Yes enters it
 		///as another payment.</summary>
 		[TestMethod]
@@ -569,6 +588,56 @@ namespace BPAYTests {
 			Assert.AreEqual(what!="Another amount",listResults.Last()==DialogResult.OK,messages);
 			Assert.AreEqual(what=="Another amount",messages.Contains("This was saved before",StringComparison.Ordinal),messages);
 			Assert.AreEqual(what!="Pressed again",messages.Contains("Close the window all the same?",StringComparison.Ordinal),messages);
+		}
+
+		///<summary>The check whose answer was lost was found in the list and deleted, in this program or on another computer, and is entered again: the window does not close as if it were there.</summary>
+		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void InsurancePayment_DeletedAfterTheLostAnswer_IsSavedAnew(bool isDeletedHere) {
+			string checkNum="D"+_patient.PatNum;
+			DefT.CreateDefinition(DefCat.InsurancePaymentType,"Check "+checkNum);
+			Cache.Refresh(InvalidType.Defs);
+			long GetNum() => PIn.Long(DataCore.GetScalar("SELECT COALESCE(MAX(ClaimPaymentNum),0) FROM claimpayment WHERE CheckNum='"+POut.String(checkNum)+"'"));
+			List<DialogResult> listResults=new List<DialogResult>();
+			long claimPaymentNumOfWindow=0;
+			void WorkWindow(int countPresses) {
+				FormClaimPayEdit formClaimPayEdit=new FormClaimPayEdit(new ClaimPayment { CheckDate=DateTime.Today,CarrierName="Example Carrier",CheckNum="",BankBranch="",Note="" }) { IsNew=true };
+				Rig.WithOpen(formClaimPayEdit,() => {
+					Rig.Get<Control>(formClaimPayEdit,"textCheckNum").Text=checkNum;
+					Rig.Get<Control>(formClaimPayEdit,"textAmount").Text="77.00";
+					for(int i=0;i<countPresses;i++) {
+						Rig.Call(formClaimPayEdit,"butSave_Click");
+						listResults.Add(formClaimPayEdit.DialogResult);
+					}
+					if(formClaimPayEdit.DialogResult!=DialogResult.OK) {
+						formClaimPayEdit.DialogResult=DialogResult.Cancel;//as its X does when it is shown as a dialog
+						formClaimPayEdit.Close();
+						return;
+					}
+					claimPaymentNumOfWindow=formClaimPayEdit.ClaimPaymentCur.ClaimPaymentNum;
+				});
+			}
+			_claimServer.CountToLose=2;
+			List<string> listMessages=Rig.Run(() => {
+				WorkWindow(1);
+				long claimPaymentNum=GetNum();
+				Assert.IsTrue(claimPaymentNum>0);
+				if(isDeletedHere) {
+					ClaimPaymentsRouted.Delete(ClaimPayments.GetOne(claimPaymentNum));
+				}
+				else {
+					DataCore.NonQ("DELETE FROM claimpayment WHERE ClaimPaymentNum="+POut.Long(claimPaymentNum));
+				}
+				Assert.AreEqual(0,CountChecks(checkNum));
+				WorkWindow(2);
+			},x => x.Contains("Close the window all the same?",StringComparison.Ordinal) ? DialogResult.Yes : (DialogResult?)null);
+			string messages=string.Join(" | ",listMessages);
+			StringAssert.Contains(messages,"it has been deleted or changed since then. Nothing was saved now.");
+			Assert.AreNotEqual(DialogResult.OK,listResults[1],"Not as if it were there: "+messages);
+			Assert.AreEqual(DialogResult.OK,listResults[2],messages);
+			Assert.AreEqual(1,CountChecks(checkNum),messages);
+			Assert.AreEqual(GetNum(),claimPaymentNumOfWindow,"The window goes on with the check that is there.");
 		}
 		#endregion The other two windows
 
