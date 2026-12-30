@@ -537,6 +537,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - **When the program stays open all day,** closed windows give back what they took from Windows.
 - **Screens at 125% or more:** frames, scroll bars, the last column of lists, menus and explanations are whole.
 - **A computer that goes off in the middle of an update** gets the files of its release back at the next start.
+- **The setup renews the updater also where the version before had come as an update.** It stayed the old one there, and only the setup's log said so.
 - The Audit Trail has one line for one thing, none for what nobody changed, and the lines of one second in their order.
 - **Other programs:** DemandForce's file is written whole and in the practice's time, TigerView and Trophy no longer file an image in another chart, and a label for a plan without a carrier says so.
 - On a computer in another time zone than the practice, insurance payments can be entered, and times are the practice's.
@@ -685,6 +686,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - **Three settings that were stored without a clinic are removed:** Default Billing Type, Always Assign Benefits to the Patient, and Auto receive claims with no assignment of benefits. The practice's own settings hold there again. The Audit Trail names each one. Look at the three if you use clinics.
 - **Show Site** (Preferences, Main Window - General) is ticked once where Public Health is on and patients have sites. The title shows the site only with that box.
 - **New tables** of the program's own: `autonoteproccode`, `proclingualclassv`, `payplanperiodskipped`, `benefityearlymax`. Open Dental's tables keep their columns.
+- **When an administrator's password allowed the update, Open PMS doesn't start by itself afterwards.** The window says so: close it and start Open PMS from the desktop. It would be open under the administrator's Windows account otherwise.
 - The setup no longer has `Whisper.net.dll` and `Microsoft.Extensions.AI.Abstractions.dll`, and deletes them from an earlier version.
 
 ### What to look at after the update

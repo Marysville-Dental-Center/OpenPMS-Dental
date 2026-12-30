@@ -52,6 +52,9 @@ checks.
   ahead of time. No taskbar icon: all update status stays in the program (owner, 2026-12-13).
 - **A release that changes the updater** goes through the copier (`UpdaterPull.IsUpdaterChanged`): the copier's end runs `install`, so a
   fix to the updater costs one UAC prompt per computer.
+- **The copier starts the program only for the person at the screen** (`PersonAtScreen`): it runs as the administrator who allowed the update, and what it starts does too. When the account of the Windows session is another
+  one, or Windows does not say which it is, it starts nothing and says to start the program from the desktop. The service starts the program with the caller's own token, so nothing changes there.
+- **The setup deletes `ForkRelease.manifest`** that an update left in the program folder: `install` compares the updater's files with it and refused them (`refused, files differ from the installed release`, exit code 11).
 - **The setup** (`installer/OpenPmsDental.iss`) runs `install` (or `install-quiet` when silent) at the end and `uninstall` before removing
   files; `{app}\Updater` is removed with the program. **The release build** (`tools/Build-Release.ps1`) ships the updater and the signer
   (their exe, dll, `.runtimeconfig.json` and `.deps.json`); both dlls are in the build id (`ForkReleases.ListBuildIdFiles`).

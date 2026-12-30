@@ -38,6 +38,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="..\Shared\SyntheticBuild.cs" Link="Shared\SyntheticBuild.cs" />
+    <Compile Include="..\..\UpdateFileCopier\PersonAtScreen.cs" Link="Copier\PersonAtScreen.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" />

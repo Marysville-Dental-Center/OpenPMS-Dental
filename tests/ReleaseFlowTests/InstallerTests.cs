@@ -427,7 +427,8 @@ namespace ReleaseFlowTests {
 		}
 
 		///<summary>UpdateFileCopier never deletes a file, so setup is what removes the files of an earlier release that this one no longer ships
-		///(ForkReleases.ListRetiredFiles): an upgrade deletes each one from the program folder, and nothing else.</summary>
+		///(ForkReleases.ListRetiredFiles): an upgrade deletes each one from the program folder. Beside them only the manifest that an update left: over the setup's
+		///files it is of another release, and the updater's install step refuses the files that differ from it (UpdaterSetup.GetMismatches).</summary>
 		[TestMethod]
 		public void Iss_DeletesTheRetiredFilesOnAnUpgrade() {
 			string iss=ReadIss();
@@ -435,7 +436,8 @@ namespace ReleaseFlowTests {
 			Assert.IsTrue(match.Success,"No [InstallDelete] section before the next section.");
 			List<string> listEntries=match.Groups[1].Value.Split('\n').Select(x => x.Trim()).Where(x => x!="" && !x.StartsWith(";")).ToList();
 			List<string> listExpected=ForkReleases.ListRetiredFiles.Select(x => @"Type: files; Name: ""{app}\"+x+@"""").ToList();
-			CollectionAssert.AreEquivalent(listExpected,listEntries,"One entry per retired file, and only files in the program folder.");
+			listExpected.Add(@"Type: files; Name: ""{app}\"+ReleaseManifest.FILE_NAME+@"""");
+			CollectionAssert.AreEquivalent(listExpected,listEntries,"One entry per retired file and one for the manifest, and only files in the program folder.");
 			Assert.AreEqual(1,Regex.Matches(iss,@"(?m)^\[InstallDelete\]").Count);
 			//Setup never deletes a file this release installs: CheckFolder_RefusesARetiredFile keeps every retired file off the allow-list.
 			foreach(string name in ForkReleases.ListRetiredFiles) {

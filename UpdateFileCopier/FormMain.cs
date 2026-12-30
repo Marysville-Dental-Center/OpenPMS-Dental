@@ -250,6 +250,11 @@ namespace UpdateFileCopier {
 				SetLabelText("Some files failed to copy.  Verify network access and permissions are correct, then click Retry.");
 				butRetry.Visible=true;
 			}
+			else if(_doLaunchOpenDental && !PersonAtScreen.IsThisProcess()) {
+				//Somebody else's password allowed the update. Started from here the program would run as that administrator, and since people sign in with Windows it would be open under their name at a computer
+				//where others work. So nothing is started: the person starts it as themselves.
+				SetLabelText("The update is done.\r\n\r\nClose this window and start Open PMS - Dental from the desktop.",isLongText:true);
+			}
 			else {//Everything copied correctly, try and launch Open Dental.
 				SetLabelText("Done");
 				Thread.Sleep(300);//Give SetLabelText some time to finish to make sure Application.Exit doesn't get called too soon.

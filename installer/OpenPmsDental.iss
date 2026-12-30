@@ -188,6 +188,9 @@ Type: files; Name: "{app}\Microsoft.Bcl.Cryptography.dll"
 ; The speech layer of SCRIBE-0 (v0.2 to v0.5.3), which no screen used: Whisper.net and its dependency (docs/port-notes/SCRIBE-0.md).
 Type: files; Name: "{app}\Whisper.net.dll"
 Type: files; Name: "{app}\Microsoft.Extensions.AI.Abstractions.dll"
+; What the last update on this computer installed (written by UpdateFileCopier or the updater service). Over this setup's files it would be wrong, and the updater's install step, which compares its files with it,
+; would refuse and leave the updater of the release before.
+Type: files; Name: "{app}\ForkRelease.manifest"
 
 [Files]
 Source: "{#StagingDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
