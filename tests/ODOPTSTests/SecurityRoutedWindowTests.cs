@@ -113,6 +113,50 @@ namespace ODOPTSTests {
 			CollectionAssert.AreEqual(new string[0],AccessRig.LogTexts(_securityLogNum,EnumPermType.AddNewUser));
 		}
 
+		#region The list of users
+		///<summary>READS-SETUP: an empty cell of Strong Pwd says that a password is weak. So the column is there only when it is known of everybody: from the user, or from the OpenPMS API's answer.</summary>
+		[TestMethod]
+		public void UsersInSecurity_WhetherAPasswordIsStrong_IsShownOnlyWhenItIsKnown() {
+			Userod userodStrong=AccessRig.NewUser("Synthetic-1",x => x.PasswordIsStrong=true);
+			Userod userodWeak=AccessRig.NewUser("Synthetic-1",x => x.PasswordIsStrong=false);
+			//"no column", or the cells of the two users
+			string GetShown(UserControlSecurityUserGroup userControlSecurityUserGroup) {
+				OpenPmsDental.UI.GridOD gridUsers=AccessRig.Get<OpenPmsDental.UI.GridOD>(userControlSecurityUserGroup,"gridUsers");
+				List<OpenPmsDental.UI.GridRow> listGridRows=new[] { userodStrong,userodWeak }.Select(x => gridUsers.ListGridRows.Single(y => ((Userod)y.Tag).UserNum==x.UserNum)).ToList();
+				bool isColumn=gridUsers.Columns[gridUsers.Columns.Count-1].Heading.StartsWith("Strong",StringComparison.Ordinal);
+				Assert.IsTrue(listGridRows.All(x => x.Cells.Count==gridUsers.Columns.Count));
+				return isColumn ? string.Join(",",listGridRows.Select(x => x.Cells[x.Cells.Count-1].Text)) : "no column";
+			}
+			try {
+				AccessRig.Run(() => {
+					using UserControlSecurityUserGroup userControlSecurityUserGroup=new UserControlSecurityUserGroup();
+					AccessRig.Call(userControlSecurityUserGroup,"UserControlUserGroupSecurity_Load");
+					Assert.AreEqual("X,",GetShown(userControlSecurityUserGroup),"As today.");
+					//The list in memory as the OpenPMS API fills it
+					List<TableBase> listRows=Userods.GetDeepCopy().Select(x => {
+						x.PasswordIsStrong=false;
+						typeof(TableBase).GetMethod("SetColumnsNotKnown",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!
+							.Invoke(x,new object[] { new[] { nameof(Userod.PasswordIsStrong) } });
+						return (TableBase)x;
+					}).ToList();
+					((IRowsCache)typeof(Userods).GetField("_userodCache",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic)!.GetValue(null)!).FillFromRows(listRows);
+					AccessRig.Call(userControlSecurityUserGroup,"FillGridUsersShown");
+					Assert.AreEqual("no column",GetShown(userControlSecurityUserGroup),"No answer: nobody is called weak.");
+					Dictionary<long,bool> dictStrengths=listRows.Cast<Userod>().ToDictionary(x => x.UserNum,x => x.UserNum==userodStrong.UserNum);
+					typeof(UserControlSecurityUserGroup).GetField("_dictStrengths",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.SetValue(userControlSecurityUserGroup,dictStrengths);
+					AccessRig.Call(userControlSecurityUserGroup,"FillGridUsersShown");
+					Assert.AreEqual("X,",GetShown(userControlSecurityUserGroup));
+					dictStrengths.Remove(userodWeak.UserNum);//added since on another computer
+					AccessRig.Call(userControlSecurityUserGroup,"FillGridUsersShown");
+					Assert.AreEqual("no column",GetShown(userControlSecurityUserGroup));
+				});
+			}
+			finally {
+				Userods.RefreshCache();
+			}
+		}
+		#endregion The list of users
+
 		#region Edit User
 		[TestMethod]
 		public void EditUser_IsOneRequest_AndWritesNothingItself() {

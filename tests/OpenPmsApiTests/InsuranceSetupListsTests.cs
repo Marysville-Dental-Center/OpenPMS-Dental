@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
+using BPROCTests;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
@@ -461,6 +462,16 @@ namespace OpenPmsApi.Tests {
 			StringAssert.EndsWith(text,"\r\n- Password\r\n- ISA02\r\n- Location ID, North\r\n- Password, North\r\n- Password, a clinic that you can't open\r\n\r\nSomebody who works in all clinics has to make this change.");
 			Assert.IsFalse(ClearinghouseCalls.GetTextNeededAgain(ex,"Location ID",x => true,x => "North").Contains("Somebody"));
 			Assert.AreEqual("",ClearinghouseCalls.GetTextNeededAgain(new ApiException("saveClearinghouse",409,"in_use","",""),"Location ID",x => true,x => "North"));
+			//The window shows it once and stays open
+			List<string> listMessages=WindowRig.Run(() => {
+				using OpenPmsDental.FormClearinghouseEdit formClearinghouseEdit=new OpenPmsDental.FormClearinghouseEdit { ClearinghouseHq=clearinghouse,ClearinghouseHqOld=clearinghouseOld,
+					ListClearinghousesClin=listClinicsOld.ConvertAll(x => x.Copy()),ListClearinghousesClinOld=listClinicsOld,ListClinics=new List<Clinic>() };
+				Assert.IsFalse((bool)typeof(OpenPmsDental.FormClearinghouseEdit).GetMethod("SaveRouted",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!
+					.Invoke(formClearinghouseEdit,null)!);
+			});
+			string message=listMessages.Single();
+			Assert.IsTrue(new[] { "- Password","- ISA02","- Location ID, a clinic that you can't open" }.All(x => message.Contains(x)),message);
+			Assert.IsFalse(message.Contains("Enter them again."),"The window's words, not the server's beside them.");
 		}
 
 		///<summary>The list of clearinghouses: every page, only the clinics' rows; a refusal is not "no clinic has its own".</summary>

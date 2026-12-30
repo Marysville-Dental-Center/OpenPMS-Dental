@@ -131,6 +131,51 @@ namespace UiRefreshTests {
 			});
 		}
 
+		///<summary>READS-SETUP: ISA02, ISA04 and the location ID, of which the OpenPMS API can say only that they are stored: the empty box says so, and the Delete key in it takes away what is stored.</summary>
+		[TestMethod]
+		public void ABoxOfWhatIsNotTold_SaysThatItIsStored_AndTheDeleteKeyTakesItAway() {
+			const string MARK=ClearinghouseCalls.PasswordNotTold;
+			Check(0,false,form => {
+				form.GetType().GetMethod("MakeNotToldBoxes",FLAGS)!.Invoke(form,null);
+				TextBox textBox=(TextBox)Get(form,"textLocationID");
+				object box=form.GetType().GetField("_boxLocationID",FLAGS)!.GetValue(form)!;
+				void Fill(string value,string rowOld,string rowShown,string? practice) => box.GetType().GetMethod("Fill")!.Invoke(box,new object?[] { value,rowOld,rowShown,practice });
+				string GetEntered(string rowOld,string? practice) => (string)box.GetType().GetMethod("GetEntered")!.Invoke(box,new object?[] { rowOld,practice,practice!=null })!;
+				void Press(Keys keys) => typeof(Control).GetMethod("OnKeyDown",FLAGS)!.Invoke(textBox,new object[] { new KeyEventArgs(keys) });
+				//The practice's own
+				Fill(MARK,MARK,MARK,null);
+				Assert.AreEqual(("","(set)",MARK),(textBox.Text,textBox.PlaceholderText,GetEntered(MARK,null)),"Blank keeps it.");
+				Press(Keys.Tab);
+				textBox.Text="S";
+				Press(Keys.Back);//corrects what is being typed
+				Assert.AreEqual("(set)",textBox.PlaceholderText);
+				textBox.Text="";
+				Press(Keys.Delete);
+				Assert.AreEqual(("(cleared)",""),(textBox.PlaceholderText,GetEntered(MARK,null)));
+				textBox.Text="Sample-2";
+				Assert.AreEqual("Sample-2",GetEntered(MARK,null));
+				//Shown again after another clinic was looked at
+				Fill("",MARK,"",null);
+				Assert.AreEqual("(cleared)",textBox.PlaceholderText);
+				//A clinic that has none of its own
+				Fill(MARK,"","",MARK);
+				Press(Keys.Delete);
+				Assert.AreEqual(("","(the practice's)",""),(textBox.Text,textBox.PlaceholderText,GetEntered("",MARK)));
+				//Nobody changes it who may only look
+				Fill(MARK,MARK,MARK,null);
+				textBox.ReadOnly=true;
+				Press(Keys.Delete);
+				Assert.AreEqual(("(set)",MARK),(textBox.PlaceholderText,GetEntered(MARK,null)));
+				textBox.ReadOnly=false;
+				//Told, as from the database: an ordinary box
+				Fill("Sample-1","Sample-1","Sample-1",null);
+				Assert.AreEqual(("Sample-1",""),(textBox.Text,textBox.PlaceholderText));
+				textBox.Text="";
+				Press(Keys.Delete);
+				Assert.AreEqual(("",""),(textBox.PlaceholderText,GetEntered("Sample-1",null)));
+			});
+		}
+
 		[TestMethod]
 		[DataRow(1f,false)]
 		[DataRow(1f,true)]

@@ -614,6 +614,40 @@ namespace ODOPTSTests {
 			}
 		}
 
+		///<summary>READS-SETUP: a folder that is stored as a setting has the line of its save; this computer's own has none, so the API is told of it, once, and the program writes none beside.</summary>
+		[TestMethod]
+		public void DataPaths_TheApiIsToldOfThisComputersOwnFolder_AndOfNoOther() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.AtoZfolderUsed,"0"),(PrefName.ExportPath,""));
+			string pathWas=OpenPmsDentalBusiness.FileIO.FileAtoZ.LocalAtoZpath;
+			OpenPmsDentalBusiness.FileIO.FileAtoZ.LocalAtoZpath="";//as the main window sets it
+			SwitchOn();
+			try {
+				foreach((string control,string text,string told) in new[] { ("textExportPath","sample-export",""),("textLocalPath","images-of-this-computer","ImagePathChanged"),
+					("textLocalPath","images-of-this-computer","") })
+				{
+					_listCalls.Clear();
+					AccessRig.Run(() => {
+						using FormPath formPath=new FormPath();
+						AccessRig.Call(formPath,"FormPath_Load");
+						SetText(formPath,control,text);
+						ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Security;
+						AccessRig.Call(formPath,"butSave_Click");
+						Assert.AreEqual(DialogResult.OK,formPath.DialogResult);
+					});
+					Assert.IsTrue(System.Threading.SpinWait.SpinUntil(() => ApiConnection.AuditLines.CountQueued()==0,TimeSpan.FromSeconds(30)),"The queue empties.");
+					ApiRouting.FuncIsReadRoutedOverride=null;
+					Assert.AreEqual(told,string.Join(",",_listCalls.Where(x => x.operationId=="logAuditLines").SelectMany(x => x.body!["Lines"]!.AsArray()).Select(x => x!["Kind"])),control);
+				}
+				CollectionAssert.AreEqual(new string[0],AccessRig.LogTexts(_securityLogNum,EnumPermType.Setup));
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+				OpenPmsDentalBusiness.FileIO.FileAtoZ.LocalAtoZpath=pathWas;
+				ComputerPrefs.LocalComputer.AtoZpath=pathWas;
+				ComputerPrefs.Update(ComputerPrefs.LocalComputer);
+			}
+		}
+
 		///<summary>With no key stored for the server the API would take the refused one for its first.</summary>
 		[TestMethod]
 		public void ARefusedKey_OfAServerWithoutARow_IsNotRecorded() {
