@@ -48,16 +48,25 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 
 		///<summary>This one was saved by another button then, alone or with others: that save is sent once more, as it was, and what it made is the one that stays. Throws ApiSameEnteredException with it, and
 		///ApiException when it was refused or got no answer again.</summary>
-		internal static void KeepFirst(ApiSession apiSession,ApiKeptSave apiKeptSave) {
+		internal static void KeepFirst(ApiSession apiSession,object savedOfWindow,ApiKeptSave apiKeptSave,ApiKeptEntry apiKeptEntry) {
 			object saved=new object();
 			apiSession.KeptSaves.Keep(saved,apiKeptSave);
 			ApiOperation apiOperation=apiKeptSave.Entry!.Operation;
-			JsonObject jsonObject=LedgerCalls.Save<JsonObject>(saved,apiOperation,apiKeptSave.Body.DeepClone(),isCreating:true,entry:apiKeptSave.Entry,funcIsThere:x => AdjustmentSaves.AreThere(apiOperation,x)).Value!;
-			JsonNode? jsonNodeRow=jsonObject["Items"] is JsonArray jsonArray ? jsonArray.FirstOrDefault() : jsonObject;
-			if(!(jsonNodeRow?[nameof(Adjustment.AdjNum)] is JsonValue jsonValue) || !jsonValue.TryGetValue(out long adjNum)) {
+			List<Adjustment> listAdjustments;
+			try {
+				listAdjustments=AdjustmentSaves.ToAnswered(apiOperation,LedgerCalls.Save<JsonObject>(saved,apiOperation,apiKeptSave.Body.DeepClone(),isCreating:true,entry:apiKeptSave.Entry,
+					funcIsThere:x => AdjustmentSaves.AreThere(apiOperation,x)).Value!);
+			}
+			catch(ApiException ex) when(ex.Code==MoneySaves.CodeChangedSince) {
+				apiSession.KeptSaves.Keep(savedOfWindow,apiKeptSave);//the API refuses what this window saves with the first one's key: no press of it makes a second one
+				apiSession.KeptSaves.NoteTold(apiKeptSave);
+				throw;
+			}
+			Adjustment? adjustment=listAdjustments.Find(x => apiKeptEntry.Amounts.Contains(ToAmount(x.AdjAmt)))??listAdjustments.FirstOrDefault();
+			if(adjustment==null) {
 				throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,nameof(Adjustment.AdjNum));
 			}
-			throw new ApiSameEnteredException(new ApiException(apiOperation.OperationId,409,CodeEnteredAgain,"","It is there already."),new EnteredSince(EnteredKind.Adjustment,adjNum,0));
+			throw new ApiSameEnteredException(new ApiException(apiOperation.OperationId,409,CodeEnteredAgain,"","It is there already."),new EnteredSince(EnteredKind.Adjustment,adjustment.AdjNum,0));
 		}
 	}
 }

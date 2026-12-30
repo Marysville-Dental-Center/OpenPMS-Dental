@@ -9,6 +9,7 @@ using System.Drawing;
 using System.Linq;
 using System.Text;
 using System.Text.Json.Nodes;
+using CodeBase;
 using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.SetupLists;
 
@@ -319,7 +320,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 					return payPlanChargeAnswered==null || LedgerCalls.IsThere(apiOperation,payPlanChargeAnswered,
 						() => Read(payPlan.PayPlanNum).payPlanStored.ListCharges.Find(y => y.PayPlanChargeNum==payPlanChargeAnswered.PayPlanChargeNum)??throw MoneySaves.MakeDeletedSince(apiOperation),
 						y => new object?[] { y.ChargeDate.Date,PaymentSaves.ToMoney(y.Principal).ToJsonString(),PaymentSaves.ToMoney(y.Interest).ToJsonString() },
-						y => (y.Principal+y.Interest).ToString("c")+", "+y.ChargeDate.ToShortDateString());
+						y => (y.Principal+y.Interest).ToStringNetFx("c")+", "+y.ChargeDate.ToShortDateString());
 				});
 		}
 

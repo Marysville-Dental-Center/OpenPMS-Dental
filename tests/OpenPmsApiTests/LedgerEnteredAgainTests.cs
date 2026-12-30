@@ -185,6 +185,20 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(1,CountOf("adjustments"));
 		}
 
+		///<summary>One of several is there, and somebody has changed it since: no press of this window makes a second one.</summary>
+		[TestMethod]
+		public void OneOfSeveralAdjustments_ThatWasChangedSince_IsNeverMadeAgain() {
+			Lose(() => AdjustmentSaves.CreateMany(new object[1],5,new List<B.Adjustment> { MakeAdjustment(-10),MakeAdjustment(-20) },true,_arrayNone,Never));
+			_kit.Api.Documents.Last(x => x.Key.StartsWith("/adjustments/",StringComparison.Ordinal)).Value["AdjAmt"]=-21m;
+			B.Adjustment adjustment=MakeAdjustment(-20);
+			Assert.AreEqual(MoneySaves.CodeChangedSince,Assert.ThrowsExactly<ApiException>(() => AdjustmentSaves.Create(adjustment,null,false,_arrayNone,Answer(EnteredAgain.ChoiceSame))).Code);
+			for(int i=0;i<2;i++) {
+				Assert.ThrowsExactly<ApiException>(() => AdjustmentSaves.Create(adjustment,null,false,_arrayNone,Never));
+			}
+			Assert.AreEqual(2,CountOf("adjustments"));
+			Assert.IsFalse(LedgerCalls.IsUnfinished(adjustment));
+		}
+
 		///<summary>In the window that is still open too; and while the reading of it gets no answer the key stays, as after any save without one.</summary>
 		[TestMethod]
 		public void InTheOpenWindow_WhatWasDeletedSince_IsTold() {
@@ -333,6 +347,45 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(2,CountOf("payments"));
 		}
 
+		///<summary>100 is stored without an answer; changed to 120, and again no answer. From then on the API refuses 120 with that key at every press, and the key must never be lost over it: 120 would be stored beside
+		///100. In the window, and from a new one.</summary>
+		[TestMethod]
+		public void ChangedAfterNoAnswer_AndAgainNoAnswer_IsNeverStoredBesideTheFirst() {
+			PaymentToSave paymentToSave=ToSave(MakePayment());
+			Lose(() => PaymentSaves.Save(paymentToSave,Never));
+			paymentToSave.PaymentCur.PayAmt=120;
+			paymentToSave.ListPaySplits[0].SplitAmt=120;
+			void NoAnswer() {//not even that it was refused
+				_kit.Server.FuncRaw=x => x.Method=="POST" ? new FakeRawAnswer { Status=503,ContentType="application/problem+json" } : null;
+				Assert.Throws<ApiException>(() => PaymentSaves.Save(paymentToSave,Never));
+				_kit.Server.FuncRaw=null;
+			}
+			NoAnswer();
+			PaymentToSave paymentToSaveNew=ToSave(MakePayment(120));
+			for(int i=0;i<3;i++) {
+				ApiException apiException=Assert.ThrowsExactly<ApiException>(() => PaymentSaves.Save(paymentToSaveNew,Answer(EnteredAgain.ChoiceSame)));
+				Assert.AreEqual("idempotency_mismatch",apiException.Code);
+			}
+			Assert.AreEqual(1,_listQuestions.Count);
+			for(int i=0;i<3;i++) {
+				Assert.AreEqual("idempotency_mismatch",Assert.ThrowsExactly<ApiException>(() => PaymentSaves.Save(paymentToSave,Never)).Code);
+			}
+			Assert.AreEqual(1,CountOf("payments"));
+			Assert.AreEqual(1,_kit.GetKeys().Distinct().Count());
+		}
+
+		///<summary>One save, tried twice with another note: it is one question, not two.</summary>
+		[TestMethod]
+		public void TheSameAmount_TriedTwiceWithAnotherNote_IsAskedAboutOnce() {
+			PaymentToSave paymentToSave=ToSave(MakePayment());
+			LoseBefore(() => PaymentSaves.Save(paymentToSave,Never));
+			paymentToSave.PaymentCur.PayNote="Another note";
+			LoseBefore(() => PaymentSaves.Save(paymentToSave,Never));
+			PaymentSaves.Save(ToSave(MakePayment()),Answer(EnteredAgain.ChoiceOther));
+			Assert.AreEqual(1,_listQuestions.Count);
+			Assert.AreEqual(1,CountOf("payments"));
+		}
+
 		///<summary>Changed in its window before the second try: either may be there, so both amounts are asked about.</summary>
 		[TestMethod]
 		public void ChangedBeforeItWasSentAgain_BothAmountsAreAskedAbout() {
@@ -372,7 +425,7 @@ namespace OpenPmsApi.Tests {
 				}
 				ApiSameEnteredException apiSameEnteredException=Assert.ThrowsExactly<ApiSameEnteredException>(() => AdjustmentSaves.Create(MakeAdjustment(-20),null,false,_arrayNone,Answer(EnteredAgain.ChoiceSame)));
 				Assert.AreEqual(countBefore+2,CountOf("adjustments"));
-				Assert.IsTrue(_kit.IsStored("adjustments",apiSameEnteredException.Entered.Num));
+				Assert.AreEqual(-20,(double)_kit.GetStored("adjustments",apiSameEnteredException.Entered.Num)["AdjAmt"]!,"The one of this amount is shown.");
 				StringAssert.Contains(_listQuestions.Single().Text,"Is this one of them?");
 				Assert.AreEqual("One of Them: Don't Save Again",_listQuestions[0].Choices[0].label);
 				AdjustmentSaves.Create(MakeAdjustment(-20),null,false,_arrayNone,Never);

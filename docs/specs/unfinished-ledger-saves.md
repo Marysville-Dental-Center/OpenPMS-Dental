@@ -160,8 +160,9 @@ same payment), staff are asked before anything is sent (`EnteredAgain`):
 - **Several adjustments, then one alone** (Add Multiple Adjustments, then Edit Adjustment with one of the same amount): "Is this one of them?" One of Them: the first save is settled with its key, this window closes, and what it made is
   shown.
 - **An income transfer** made in Edit Payment is asked about the same way, without an amount. A payment for which a card was run is not asked about: the money has moved, and it is one of its own.
-- **What it can't know:** the entries without an answer are known to the program that is open and its signed-in user, for 23 hours (the API keeps a key for 24), also over a session that timed out. After a restart, or on another computer, nothing is asked; the save is found
-  under To settle, or by its alert.
+- **What it can't know:** the entries without an answer are known to the program that is open and its signed-in user, for 23 hours (the API keeps a key for 24), also over a session that timed out, and when the same user logs off and on again. Another user who
+  signs in between never gets them. After a restart, or on another computer, nothing is asked; the save is found
+  under To settle, or by its alert. Not asked about either: the same amount for another member of the family, and several adjustments against several others with another sum, though one amount is in both.
 - **Edit Procedure** reads its adjustments anew after Add Adjustment also when the window was closed after a save without an answer.
 
 ### Add Charge on a dynamic plan

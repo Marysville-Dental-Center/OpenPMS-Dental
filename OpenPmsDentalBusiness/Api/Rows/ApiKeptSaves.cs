@@ -94,6 +94,8 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		private readonly ConditionalWeakTable<object,HashSet<string>> _conditionalWeakTableOthers=new ConditionalWeakTable<object,HashSet<string>>();
 		///<summary>The keys of saves without an answer of which staff have read since that they are there.</summary>
 		private readonly HashSet<string> _hashSetTold=new HashSet<string>(StringComparer.Ordinal);
+		///<summary>The keys of saves of which the API said at the last try that nothing is there.</summary>
+		private readonly HashSet<string> _hashSetNotThere=new HashSet<string>(StringComparer.Ordinal);
 		///<summary>The API keeps a key 24 hours.</summary>
 		private static readonly TimeSpan _timeUnsettled=TimeSpan.FromHours(23);
 
@@ -169,7 +171,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		public List<(ApiKeptSave apiKeptSave,DateTimeOffset dateTime)> GetUnanswered(object saved,ApiKeptEntry apiKeptEntry) {
 			lock(_lock) {
 				DateTimeOffset dateTimeOldest=_timeProvider.GetUtcNow()-_timeUnsettled;
-				_listUnanswered.RemoveAll(x => x.dateTime<dateTimeOldest);
+				_listUnanswered.RemoveAll(x => x.dateTime<=dateTimeOldest);
 				_conditionalWeakTableOthers.TryGetValue(saved,out HashSet<string>? hashSetOthers);
 				return _listUnanswered.Where(x => x.apiKeptSave.Entry!.IsMaybeSame(apiKeptEntry) && hashSetOthers?.Contains(x.apiKeptSave.IdempotencyKey)!=true).OrderBy(x => x.dateTime).ToList();
 			}
@@ -179,6 +181,20 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		public void NoteOther(object saved,ApiKeptSave apiKeptSave) {
 			lock(_lock) {
 				_conditionalWeakTableOthers.GetOrCreateValue(saved).Add(apiKeptSave.IdempotencyKey);
+			}
+		}
+
+		///<summary>The API said that this save stopped before anything was there, and asked something: the next try with its key makes it.</summary>
+		public void NoteNotThere(ApiKeptSave apiKeptSave) {
+			lock(_lock) {
+				_hashSetNotThere.Add(apiKeptSave.IdempotencyKey);
+			}
+		}
+
+		///<summary>Whether the last try with this key said that nothing is there (NoteNotThere). True once, for the try that comes now: when that one gets no answer, nobody knows any more.</summary>
+		public bool TakeNotThere(ApiKeptSave apiKeptSave) {
+			lock(_lock) {
+				return _hashSetNotThere.Remove(apiKeptSave.IdempotencyKey);
 			}
 		}
 

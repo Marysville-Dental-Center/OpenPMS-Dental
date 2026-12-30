@@ -4,6 +4,7 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
+using System.Collections.Generic;
 using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.SetupLists;
 
@@ -18,7 +19,11 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///<summary>Asks about each entry without an answer that this one may be. Returns the one that it is, whose key it is saved with; null when there is none, or it is another one. When the user goes no further,
 		///it throws ApiConfirmDeclinedException, with nothing sent. saved: what the window saves; it is not asked about again when it is another one.</summary>
 		internal static ApiKeptSave? Ask(ApiSession apiSession,object saved,ApiKeptEntry apiKeptEntry,Func<ApiQuestion,string?> funcAsk) {
+			HashSet<string> hashSetAsked=new HashSet<string>(StringComparer.Ordinal);
 			foreach((ApiKeptSave apiKeptSave,DateTimeOffset dateTime) in apiSession.KeptSaves.GetUnanswered(saved,apiKeptEntry)) {
+				if(!hashSetAsked.Add(apiKeptSave.IdempotencyKey)) {
+					continue;//the same one, sent again with something else changed
+				}
 				string? value=funcAsk(MakeQuestion(apiKeptSave.Entry!,dateTime,isOneOfSeveral:apiKeptSave.Entry!.Amounts.Count>1 && apiKeptEntry.Amounts.Count==1));
 				if(value==ChoiceSame) {
 					return apiKeptSave;

@@ -113,7 +113,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///<summary>The adjustment, or the Items, of an answer: whether they are there as they were entered. False when none is. Throws changed_since when some are gone, or one was changed: a new save would make the others
 		///twice.</summary>
 		internal static bool AreThere(ApiOperation apiOperation,JsonObject jsonObject) {
-			List<Adjustment> listAnswered=jsonObject["Items"] is JsonArray jsonArray ? LedgerCalls.ToRows<Adjustment>(jsonArray,apiOperation) : new List<Adjustment> { LedgerCalls.ToRow<Adjustment>(jsonObject,apiOperation) };
+			List<Adjustment> listAnswered=ToAnswered(apiOperation,jsonObject);
 			List<Adjustment> listStored=listAnswered.Select(x => Find(x.AdjNum)).Where(x => x!=null).Select(x => x!).ToList();
 			if(listStored.Count==0) {
 				return listAnswered.Count==0;
@@ -123,6 +123,11 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			}
 			const int COUNT_TOLD_MAX=10;
 			throw MoneySaves.MakeChangedSince(apiOperation,string.Join("; ",listStored.Take(COUNT_TOLD_MAX).Select(EnteredSinceQuestion.Describe))+(listStored.Count>COUNT_TOLD_MAX ? "; ..." : ""));
+		}
+
+		///<summary>The adjustment, or the Items, of an answer.</summary>
+		internal static List<Adjustment> ToAnswered(ApiOperation apiOperation,JsonObject jsonObject) {
+			return jsonObject["Items"] is JsonArray jsonArray ? LedgerCalls.ToRows<Adjustment>(jsonArray,apiOperation) : new List<Adjustment> { LedgerCalls.ToRow<Adjustment>(jsonObject,apiOperation) };
 		}
 
 		private static bool IsSame(Adjustment adjustment1,Adjustment adjustment2) {

@@ -95,7 +95,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			else if(apiKeptSave==null && entry?.IsAsked==true && funcAsk!=null) {
 				apiKeptSave=EnteredAgain.Ask(apiSession,saved,entry,funcAsk);
 				if(apiKeptSave!=null && apiKeptSave.Entry!.Operation!=entry.Operation) {
-					EnteredAgain.KeepFirst(apiSession,apiKeptSave);//throws
+					EnteredAgain.KeepFirst(apiSession,saved,apiKeptSave,entry);//throws
 				}
 			}
 			bool isOfEarlier=apiKeptSave!=null && apiKeptSave!=apiKeptSaveOfWindow;//of another window
@@ -103,7 +103,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				apiSession.KeptSaves.Keep(saved,apiKeptSave!);//from now on this window's own: a try that finds the record busy, or nobody there, says nothing of the first one
 			}
 			string keySentBefore=apiKeptSave?.IdempotencyKey??"";
-			bool isMaybeOld=apiKeptSave!=null && (isOfEarlier || apiSession.KeptSaves.IsUnanswered(saved));//an answer to its key can be the one of that time; not after tries that only found the record busy
+			//An answer to its key can be the one of that time. Not after tries that only found the record busy, nor when the last one said that nothing is there yet.
+			bool isMaybeOld=apiKeptSave!=null && (isOfEarlier || apiSession.KeptSaves.IsUnanswered(saved)) && !apiSession.KeptSaves.TakeNotThere(apiKeptSave);
 			//This window's change before this one got no answer: when what is stored is not as the window read it, that change is the likely reason, and not another computer.
 			bool isAfterUnanswered=!isCreating && apiKeptSaveOfWindow!=null && apiKeptSaveOfWindow.Signature!=signature && apiSession.KeptSaves.IsUnanswered(saved);
 			ApiPreconditionFailedException MakeChanged(ApiPreconditionFailedException ex) {
@@ -126,7 +127,12 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			//Money entered, or sales tax: known by more than the window, which may be closed by the time that the same is entered again.
 			void Note(ApiException? ex) {
 				if(ex is ApiUnavailableException && !ex.IsMaybeDone && apiKeptSave!.IdempotencyKey!=keySentBefore) {
-					apiSession.KeptSaves.Forget(saved);//nothing went out
+					if(apiKeptSaveOfWindow==null) {
+						apiSession.KeptSaves.Forget(saved);//nothing went out
+					}
+					else {
+						apiSession.KeptSaves.Keep(saved,apiKeptSaveOfWindow);//of this one, but an earlier one of this window did
+					}
 					return;
 				}
 				if(entry==null && !isByContent) {
@@ -135,7 +141,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				if(ex==null || ex.Code==CodeSaveClosed || (ex.Code!=CodeRecordChanged && ex.Code!=CodeEnteredSince && MoneySaves.IsRefused(ex))) {
 					apiSession.KeptSaves.NoteMoney(apiKeptSave!,isSettled:true);
 				}
-				else if(MoneySaves.IsMaybeUnfinishedSave(ex) || ex.Code==CodeRecordChanged || ex.Code==CodeEnteredSince) {
+				else if(MoneySaves.IsMaybeUnfinishedSave(ex) || ex.IsMaybeSaved || ex.Code==CodeRecordChanged || ex.Code==CodeEnteredSince) {
 					apiSession.KeptSaves.NoteMoney(apiKeptSave!,isSettled:false);
 				}
 			}
@@ -191,9 +197,10 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 					}
 					return apiResponse;
 				}
-				catch(ApiException ex) when(ex.Code==CodeIdempotencyMismatch && apiKeptSaveOther!=null) {
-					apiSession.KeptSaves.Keep(saved,apiKeptSaveOther);//it is there: a third Save must not make a second one either
-					apiSession.KeptSaves.NoteTold(apiKeptSaveOther);
+				catch(ApiException ex) when(ex.Code==CodeIdempotencyMismatch && isCreating && apiKeptSave.IdempotencyKey==keySentBefore) {
+					ApiKeptSave apiKeptSaveThere=apiKeptSaveOther??apiKeptSave;//the same content was sent before, too, and the one that is there is from a try before that
+					apiSession.KeptSaves.Keep(saved,apiKeptSaveThere);//it is there: no further Save must make a second one either
+					apiSession.KeptSaves.NoteTold(apiKeptSaveThere);
 					if(isOfEarlier) {
 						throw EnteredAgain.MakeDifferent(ex);
 					}
@@ -212,11 +219,14 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				}
 				catch(ApiException ex) when(ex.Code==CodeEnteredSince) {
 					apiSession.KeptSaves.Keep(saved,apiKeptSave);//the answer is about this very request, which is sent again after it: with a new key there would be two
+					isMaybeOld=false;
 					if(ex.EnteredSince==null || funcAsk==null || countEnteredSince++>=QUESTIONS_MAX) {
+						apiSession.KeptSaves.NoteNotThere(apiKeptSave);
 						throw;
 					}
 					string? value=funcAsk(new ApiQuestion(CodeEnteredSince,GetUserText(ex),Array.Empty<(string,string)>()) { EnteredSince=ex.EnteredSince,Saved=saved });
 					if(value==null) {
+						apiSession.KeptSaves.NoteNotThere(apiKeptSave);
 						throw new ApiConfirmDeclinedException(ex);
 					}
 					if(SettleEnteredSince(ex.EnteredSince,value)==StateClosed && value==SettleClose) {//closed though both are meant: another person did, which the API says next
