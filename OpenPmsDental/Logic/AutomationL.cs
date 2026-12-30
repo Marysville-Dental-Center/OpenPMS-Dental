@@ -34,11 +34,17 @@ namespace OpenPmsDental {
 			Func<List<Procedure>,Image> funcCreateToothChartImage=(listProcs) => {
 				return SheetPrinting.GetToothChartHelper(patNum,false,listProceduresFilteredOverride:listProcs);
 			};
-			return Automations.Trigger(
-				automationTrigger,listProcCodes,patNum,
-				FormOpenDental.DicBlockedAutomations,actionShowMsg,funcYesNoMsgPrompt,
-				actionShowCommlog,actionShowSheetFillEdit,funcCreateToothChartImage,aptNum,triggerObj
-			);
+			try {
+				return Automations.Trigger(
+					automationTrigger,listProcCodes,patNum,
+					FormOpenDental.DicBlockedAutomations,actionShowMsg,funcYesNoMsgPrompt,
+					actionShowCommlog,actionShowSheetFillEdit,funcCreateToothChartImage,aptNum,triggerObj
+				);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//What the user was at goes on: only the automations are left out, and that is said.
+				MessageBox.Show(Lan.g("Automations","Not every automation for this step could be done.")+"\r\n"+ex.Message);
+				return false;
+			}
 		}
 
 	}

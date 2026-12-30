@@ -96,6 +96,10 @@ namespace OpenPmsDentalBusiness {
 			if(listCodeNums==null || listCodeNums.Count==0) {
 				return new List<Procedure>();
 			}
+			if(Api.Procs.ProcedureRows.IsOn()) {//PLAIN-READS
+				return patNum<=0 ? new List<Procedure>() : Api.Rows.ApiRows.List(new Api.Rows.ProcedureFilter { PatNum=patNum,DateCompleteFrom=dateComplete,DateCompleteTo=dateComplete })
+					.FindAll(x => x.ProcStatus==ProcStat.C && listCodeNums.Contains(x.CodeNum));
+			}
 			string command="SELECT * FROM procedurelog "
 				+"WHERE PatNum="+POut.Long(patNum)+" "
 				+"AND ProcStatus="+POut.Int((int)ProcStat.C)+" "

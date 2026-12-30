@@ -20,6 +20,11 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			return _areaCalls.IsRouted();
 		}
 
+		///<summary>Whether the plain readers of the clinical records ask the API (docs/port-notes/PLAIN-READS.md).</summary>
+		public static bool IsPlainReadOn() {
+			return ApiRouting.IsReadRouted(ApiArea.Clinical);
+		}
+
 		///<summary>Whether the area is saved through the API in this build, answered without the API: for a window that opens, and for what is not a save.</summary>
 		public static bool IsOn() {
 			return _areaCalls.IsOn();

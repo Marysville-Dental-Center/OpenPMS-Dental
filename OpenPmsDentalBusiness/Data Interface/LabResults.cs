@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 using System.Reflection;
 using System.Text;
 using OpenPmsDentalBusiness.Api.Clinical;
@@ -82,6 +83,10 @@ namespace OpenPmsDentalBusiness{
 		public static List<LabResult> GetAllForPatient(long patNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<LabResult>>(MethodBase.GetCurrentMethod(),patNum);
+			}
+			if(ClinicalCalls.IsPlainReadOn()) {//PLAIN-READS. One question for each panel: the list of results takes one panel.
+				return patNum<=0 ? new List<LabResult>() : ApiRows.List(new LabPanelFilter { PatNum=patNum })
+					.SelectMany(x => ApiRows.List(new LabResultFilter { LabPanelNum=x.LabPanelNum })).OrderBy(x => x.LabResultNum).ToList();
 			}
 			string command="SELECT * FROM labresult WHERE LabPanelNum IN (SELECT LabPanelNum FROM labpanel WHERE PatNum="+POut.Long(patNum)+")";
 			return Crud.LabResultCrud.SelectMany(command);

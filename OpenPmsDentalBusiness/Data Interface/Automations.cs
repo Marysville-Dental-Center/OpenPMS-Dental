@@ -204,7 +204,7 @@ namespace OpenPmsDentalBusiness{
 				Sheet sheet;
 				Appointment appointmentNew;
 				Appointment appointmentOld;
-				bool isPatApptSchedRestricted=PatRestrictions.IsRestricted(patNum,PatRestrict.ApptSchedule);
+				bool isPatApptSchedRestricted;
 				switch(listAutomations[i].AutoAction) {
 					case AutomationAction.CreateCommlog:
 						#region CreateCommLog
