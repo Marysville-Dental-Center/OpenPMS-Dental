@@ -525,6 +525,62 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(listSent.Count>1 && listSent.Skip(1).All(x => x.EndsWith(" "+(procedureCode.IsHygiene && _appointment.ProvHyg!=0 ? _appointment.ProvHyg : _appointment.ProvNum),StringComparison.Ordinal)),string.Join(" | ",listSent));
 		}
 
+		///<summary>The clinic that is chosen in the window is that of what Quick Add and the appointment type enter then, before Save. It was the clinic that the appointment had when the window opened. From the database, with the fees:
+		///BPAYTests.ClinicOfAppointmentProcsTests.</summary>
+		[TestMethod]
+		public void QuickAddAndTheAppointmentType_SendTheClinicThatTheWindowShows() {
+			using Rig rig=new Rig(isApi:true);
+			long clinicNum=Crud.ClinicCrud.Insert(new Clinic { Description="Sample Clinic",Abbr="Sample Clinic" });
+			try {
+				Prefs.UpdateBoolNoCache(PrefName.EasyNoClinics,false);
+				Cache.Refresh(InvalidType.AllLocal);
+				string procCode=ProcedureCodes.GetProcCode(_dictProcs["Free"].CodeNum).ProcCode;
+				List<long?> listClinicNumsSent=new List<long?>();
+				int countRequests=0;
+				long procNum=9100;
+				rig.Kit!.Api.Serve(ApiOperations.CreateProcedures,call => {
+					countRequests++;
+					JsonArray jsonArray=new JsonArray();
+					foreach(JsonNode? jsonNode in call.Body["Entries"]!.AsArray()) {
+						listClinicNumsSent.Add((long?)jsonNode!["ClinicNum"]);
+						JsonObject jsonObject=ApiRowValues.ToJson(ApiRowTables.Get<Procedure>(),new Procedure { PatNum=_patient.PatNum,ProcStatus=ProcStat.TP,ProcDate=DateTime.Today,DateTP=DateTime.Today });
+						foreach(KeyValuePair<string,JsonNode?> keyValuePair in jsonNode.AsObject()) {
+							jsonObject[keyValuePair.Key]=keyValuePair.Value?.DeepClone();
+						}
+						jsonObject["ProcNum"]=++procNum;
+						jsonArray.Add((JsonNode)jsonObject);
+					}
+					return new JsonObject { ["Items"]=jsonArray };
+				});
+				InWindow(() => new FormApptEdit(_appointment.AptNum),form => {
+					Pump();
+					WindowRig.Get<ComboBoxClinicPicker>(form,"comboClinic").ClinicNumSelected=clinicNum;
+					WindowRig.Call(form,"ComboClinic_SelectionChangeCommitted");
+					WindowRig.Set(form,"_isClickLocked",false);
+					WindowRig.Set(form,"_listDefsApptProcsQuickAdd",new List<Def> { new Def { ItemName="Sample",ItemValue=procCode } });
+					OpenPmsDental.UI.ListBox listBox=WindowRig.Get<OpenPmsDental.UI.ListBox>(form,"listQuickAdd");
+					listBox.Items.Clear();
+					listBox.Items.Add("Sample");
+					WindowRig.CallWith(form,"listQuickAdd_MouseDown",new MouseEventArgs(MouseButtons.Left,1,5,8,0));
+					Assert.AreEqual(1,countRequests,"Quick Add");
+					OpenPmsDental.UI.ComboBox comboBox=WindowRig.Get<OpenPmsDental.UI.ComboBox>(form,"comboApptType");
+					comboBox.Items.AddList(new List<AppointmentType> { new AppointmentType { AppointmentTypeNum=77,AppointmentTypeName="Sample visit",Pattern="//XX//",CodeStrRequired="",BlockoutTypes="",
+						CodeStr=string.Join(",",Enumerable.Repeat(procCode,6)) } },x => x.AppointmentTypeName);
+					comboBox.SetSelectedKey<AppointmentType>(77,x => x.AppointmentTypeNum,x => "");
+					WindowRig.Call(form,"comboApptType_SelectionChangeCommitted");
+					Assert.AreEqual(2,countRequests,"The appointment type");
+					Assert.AreEqual("//XX//",WindowRig.Get<Appointment>(form,"_appointment").Pattern,"The type's pattern still goes to the appointment.");
+					Assert.AreEqual(_appointment.ClinicNum,WindowRig.Get<Appointment>(form,"_appointment").ClinicNum,"Its clinic only with Save.");
+				});
+				Assert.IsTrue(listClinicNumsSent.Count>1 && listClinicNumsSent.TrueForAll(x => x==clinicNum),string.Join(", ",listClinicNumsSent));
+			}
+			finally {
+				Prefs.UpdateBoolNoCache(PrefName.EasyNoClinics,true);
+				Crud.ClinicCrud.Delete(clinicNum);
+				Cache.Refresh(InvalidType.AllLocal);
+			}
+		}
+
 		///<summary>Somebody else's change moves nothing in an open window. Save asks where the appointment stands only when something was told.</summary>
 		[TestMethod]
 		public void AChangeElsewhere_LeavesTheWindow_AndIsLookedAtBeforeTheSave() {

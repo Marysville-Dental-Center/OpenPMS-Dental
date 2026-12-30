@@ -58,7 +58,7 @@ With reading on a button asks for what the module does not have, and for no more
 What makes the predeterminations, and the check before an attachment is added to a preauthorization, is of the claims and goes with them.
 
 **For every window that enters a procedure** (Chart, Edit Appointment, dictation) there is one way: `ProcedureSaves.IsLeftToApi` says whether to leave it to the service, by that feature, `ProcedureSaves.GetColumnsTyped` names what is sent, with the columns that the window shows
-or that were chosen (Edit Appointment: `ProvNum` and `ClinicNum`; dictation: `ProvNum`; the Chart: the diagnosis and the prognosis), and `Add`, `EnterClick` and `AppointmentProcedures.Add` take that as `arrayColumnsTyped`. After the call the procedures have
+or that were chosen (Edit Appointment: `ProvNum` and `ClinicNum`, the clinic that the window shows, also before Save; dictation: `ProvNum`; the Chart: the diagnosis and the prognosis), and `Add`, `EnterClick` and `AppointmentProcedures.Add` take that as `arrayColumnsTyped`. After the call the procedures have
 every column as it is stored. A new procedure that opens in Edit Procedure first needs its fee before it is stored: `ProcedureFees.Lookup` asks `lookupFee` for it, and
 `ChartModules.SetFieldsForEntry` and `Procedures.ConstructProcedureForAppt` take that as `funcGetFee`, so that the rule for the provider, the clinic and the rest stays in one place. It is asked with the provider and the clinic that the procedure gets, and for
 a completed one with its date. It has to follow the same rule as `createProcedures`, and is switched on together with it. A plan can exclude a code for some teeth only: the teeth go with the question as soon as the operation takes them.

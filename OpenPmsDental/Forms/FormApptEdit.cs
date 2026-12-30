@@ -639,7 +639,7 @@ namespace OpenPmsDental{
 			}
 			using IDisposable savesOfScreen=Reads_Saves();
 			Reads_NeedCoverageForEntry();
-			List<Procedure> listProceduresAdded=ApptEdit.QuickAddProcs(_appointment,_patient,stringArrayProcCodes.ToList(),comboProv.GetSelectedProvNum(),comboProvHyg.GetSelectedProvNum(),_listInsSubs,_listInsPlans,_listPatPlans,_listBenefits);
+			List<Procedure> listProceduresAdded=ApptEdit.QuickAddProcs(GetAppointmentForNewProcs(),_patient,stringArrayProcCodes.ToList(),comboProv.GetSelectedProvNum(),comboProvHyg.GetSelectedProvNum(),_listInsSubs,_listInsPlans,_listPatPlans,_listBenefits);
 			if(IsReadThroughApi) {
 				Reads_AddRows(listProceduresAdded);
 			}
@@ -1009,10 +1009,11 @@ namespace OpenPmsDental{
 			ProcedureCode procedureCode=ProcedureCodes.GetProcCode(formProcCodes.CodeNumSelected);
 			List<SubstitutionLink> listSubstitutionLinks=SubstitutionLinks.GetAllForPlans(_listInsPlans);
 			long discountPlanNum=DiscountPlanSubs.GetDiscountPlanNumForPat(_patient.PatNum); //Enforcing the discount plan date is done in Procedures.Insert
+			Appointment appointmentShown=GetAppointmentForNewProcs();
 			List<Fee> listFees=Fees.GetListFromObjects(new List<ProcedureCode>(){procedureCode },listMedicalCodes: null,//no procs to pull medical codes from yet
-				new List<long>(){comboProv.GetSelectedProvNum()},_patient.PriProv,_patient.SecProv,_patient.FeeSched,_listInsPlans,new List<long>(){_appointment.ClinicNum},
-				new List<Appointment>(){_appointment},listSubstitutionLinks,discountPlanNum);
-			Procedure procedure=Procedures.ConstructProcedureForAppt(formProcCodes.CodeNumSelected,_appointment,_patient,_listPatPlans,_listInsPlans,_listInsSubs,listFees);
+				new List<long>(){comboProv.GetSelectedProvNum()},_patient.PriProv,_patient.SecProv,_patient.FeeSched,_listInsPlans,new List<long>(){appointmentShown.ClinicNum},
+				new List<Appointment>(){appointmentShown},listSubstitutionLinks,discountPlanNum);
+			Procedure procedure=Procedures.ConstructProcedureForAppt(formProcCodes.CodeNumSelected,appointmentShown,_patient,_listPatPlans,_listInsPlans,_listInsSubs,listFees);
 			if(AppointmentCalls.IsOn()) {
 				Routed_AddProc(procedure);
 				return;
@@ -1538,6 +1539,14 @@ namespace OpenPmsDental{
 		#endregion Methods - Public
 
 		#region Methods - Private
+		///<summary>The appointment for a procedure that is added now: a copy with the clinic that the window shows, which Save gives to every procedure of the appointment (Procedures.ChangeProcInAppointment). So the fee
+		///and the place of service of a new one are that clinic's from the start; Save changes neither for another clinic.</summary>
+		private Appointment GetAppointmentForNewProcs() {
+			Appointment appointment=_appointment.Copy();
+			appointment.ClinicNum=comboClinic.GetClinicNumToStore(0);//nothing chosen, on an old row with a number below 0: no clinic
+			return appointment;
+		}
+
 		///<summary>Returns true if the appointment type was successfully changed, returns false if the user decided to cancel out of doing so.</summary>
 		private bool AptTypeHelper() {
 			if(comboApptType.SelectedIndex==0) {//'None' is selected so maintain grid selections.
@@ -1564,8 +1573,10 @@ namespace OpenPmsDental{
 				}
 				using IDisposable savesOfScreen=Reads_Saves();
 				Reads_NeedCoverageForEntry();
-				Appointments.ApptTypeMissingProcHelper(_appointment,appointmentType,_listProceduresForAppointment,_patient,
+				Appointment appointmentShown=GetAppointmentForNewProcs();
+				Appointments.ApptTypeMissingProcHelper(appointmentShown,appointmentType,_listProceduresForAppointment,_patient,
 					canUpdateApptPattern: true,_listPatPlans,_listInsSubs,_listInsPlans,_listBenefits);
+				_appointment.Pattern=appointmentShown.Pattern;//the type's
 				FillProcedures();
 				//Since we have detached and attached all pertinent procs by this point it is safe to just use the PlannedAptNum or AptNum.
 				gridProc.SetAll(false);
