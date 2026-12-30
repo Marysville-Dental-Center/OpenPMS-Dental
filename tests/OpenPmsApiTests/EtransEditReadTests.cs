@@ -129,9 +129,9 @@ namespace OpenPmsApi.Tests {
 			private FakeRawAnswer? AnswerOther(RecordedRequest recordedRequest) {
 				string[] arrayParts=recordedRequest.PathAndQuery.Split('?');
 				if(recordedRequest.Method=="GET" && arrayParts[0]=="/api/v1/etranss") {
-					long claimNum=long.Parse(ReadQuery(arrayParts[1])["ClaimNum"],CultureInfo.InvariantCulture);
+					List<long> listClaimNums=ReadQuery(arrayParts[1])["ClaimNums"].Split(',').Select(x => long.Parse(x,CultureInfo.InvariantCulture)).ToList();
 					return new FakeRawAnswer { Status=200,Body=Encoding.UTF8.GetBytes(new JsonObject { ["Items"]=new JsonArray(_dictAnswers.Values.Select(x => x["Etrans"]!.AsObject())
-						.Where(x => (long?)x["ClaimNum"]==claimNum).Select(x => (JsonNode)x.DeepClone()).ToArray()),["Next"]=null,["ServerDateTime"]="2026-12-01T09:00:00Z" }.ToJsonString()) };
+						.Where(x => listClaimNums.Contains((long?)x["ClaimNum"]??0)).Select(x => (JsonNode)x.DeepClone()).ToArray()),["Next"]=null,["ServerDateTime"]="2026-12-01T09:00:00Z" }.ToJsonString()) };
 				}
 				if(recordedRequest.Method!="POST" || !arrayParts[0].EndsWith("/Note",StringComparison.Ordinal)) {
 					return null;

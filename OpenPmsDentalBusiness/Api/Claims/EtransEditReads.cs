@@ -93,10 +93,6 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 
 	///<summary>For callers that wait for the answer, off the window's thread. Throws ApiException.</summary>
 	public static class EtransEditReads {
-		///<summary>What Edit Claim's History opens the newest of (Etranss.GetHistoryOneClaim).</summary>
-		private static readonly EtransType[] _arrayTypesSent={ EtransType.Claim_CA,EtransType.ClaimCOB_CA,EtransType.Predeterm_CA,EtransType.ClaimReversal_CA,EtransType.ClaimSent,EtransType.Claim_Ramq,
-			EtransType.ClaimPrinted };
-
 		///<summary>Null: the transaction does not exist any more.</summary>
 		public static EtransEditRead? Read(long etransNum) {
 			EtransEditQuestion etransEditQuestion=new EtransEditQuestion(etransNum);
@@ -117,9 +113,7 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 
 		///<summary>The newest time that the claim was sent or printed. 0: never.</summary>
 		public static long FindNewestSent(long claimNum) {
-			List<Etrans> listEtrans=SetupLists.SetupListCalls.Send<EtransList>(new ApiCall(ApiOperations.ListEtrans) { Query=new[] {
-				KeyValuePair.Create("ClaimNum",claimNum.ToString(CultureInfo.InvariantCulture)),KeyValuePair.Create("Limit","1000") } }).Value!.Items;//a claim never has as many
-			return listEtrans.Where(x => _arrayTypesSent.Any(y => y.ToString()==x.Etype)).OrderByDescending(x => x.DateTimeTrans).FirstOrDefault()?.EtransNum??0;
+			return Eclaims.OpenPmsApiClaimDelivery.GetHistoryForClaims(new List<long> { claimNum }).OrderByDescending(x => x.DateTimeTrans).FirstOrDefault()?.EtransNum??0;
 		}
 	}
 }
