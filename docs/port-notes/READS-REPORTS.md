@@ -187,7 +187,6 @@ What the user would see differently:
 | All with a name | as in [group 2](#built-group-2-the-daily-reports) | as there |
 | Broken Appointments | the name without the middle initial | with it |
 | Referral Analysis, equal numbers | in the order in which the database gives them | by name |
-| Insurance Payment Plans Past Due, nothing found | an empty page | a message |
 | Patients who share an e-mail address | a hidden birth date can be shown with View | it stays hidden |
 
 Procedures Not Billed: the list is read once, but New Claims still reads each procedure as it makes the claim. That moves with the claims.

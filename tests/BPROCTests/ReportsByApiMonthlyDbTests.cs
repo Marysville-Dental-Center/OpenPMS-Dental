@@ -874,6 +874,30 @@ namespace BPROCTests {
 			Assert.AreEqual(1,_listAsked.Count,"So are the providers.");
 		}
 
+		///<summary>A user who doesn't have the plan's clinic got an empty window, as everybody did when no open plan was past due.</summary>
+		[TestMethod]
+		public void InsurancePlansPastDue_WithNoneOfTheUser_SaysSo() {
+			InsPlan insPlan=MakePlan("");
+			long payPlanNum=MakePayPlan(_listPatients[2],insPlan);
+			string Open(Userod userod) {
+				Security.CurUser=userod;
+				OpenPmsDentalBusiness.Api.ApiRouting.FuncIsReadRoutedOverride=null;
+				return RunWindow(() => {
+					using Form form=new FormRpInsPayPlansPastDue();
+					WindowRig.Call(form,"FormRpInsPayPlansPastDue_Load");
+				}).title;
+			}
+			try {
+				Assert.AreEqual("",Open(_userodWas!),"The administrator has it in the list.");
+				StringAssert.Contains(Open(_userodLimited!),"There are no insurance payment plans past due.");
+				DataCore.NonQ("UPDATE payplancharge SET ChargeDate="+POut.Date(DateTime.Today.AddDays(5))+" WHERE PayPlanNum="+POut.Long(payPlanNum));
+				StringAssert.Contains(Open(_userodWas!),"There are no insurance payment plans past due.");
+			}
+			finally {
+				Security.CurUser=_userodWas;
+			}
+		}
+
 		[TestMethod]
 		public void PresentedTreatment_AndItsStatistics_AreTheSame() {
 			foreach(Patient patient in _listPatients) {

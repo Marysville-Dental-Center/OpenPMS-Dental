@@ -88,6 +88,14 @@ namespace OpenPmsDental {
 					listPayPlanClaimProcs.Where(x => x.PayPlanNum == plan.PayPlanNum).ToList(),
 					listInsPlans.FirstOrDefault(x => x.PlanNum == plan.PlanNum)));
 			}
+			//As from the API: open plans that are not past due, or of clinics that the user doesn't have, are none.
+			List<long> listClinicNumsOfAll=Clinics.GetClinicNumsOfAll(Security.CurUser);//empty: no limit
+			if(!_listPayPlanExtended.Exists(x => x.DaysOverdue>=1
+				&& (!PrefC.HasClinicsEnabled || listClinicNumsOfAll.Count==0 || Clinics.IsInClinics(x.ListPayPlanCharges[0].ClinicNum,listClinicNumsOfAll))))
+			{
+				MsgBox.Show(this,"There are no insurance payment plans past due.");
+				return false;
+			}
       return true;
 		}
 

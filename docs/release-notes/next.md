@@ -1408,6 +1408,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
   Insurance Payments says "(one of 3 patients)" where a payment is for several.
 - **PPO Write-offs** has claims without a provider in the list of claims too, as by carrier. Its date is the claim's first one in the period.
 - **Payment Plans:** a clinic's total of the family balance is the sum of its rows. The insurance estimates were taken off the rows only. The clinic shown is that of the plan's first charge.
+- **Insurance Payment Plans Past Due** says so when no plan is past due, or none in the user's clinics. When there were other open plans it showed an empty list.
 - **Insurance Payment Plans Past Due** counts payments of capitation claims. A plan that was paid could be listed.
 - **Balance Sheet:** the result of earlier years is there also when the retained earnings account has no entry of its own. It was left out, and the sheet did not balance.
 - **General Ledger:** the opening balance has the date of the day before the first day, not December 31 of the year before. Two accounts of the same name are listed apart, the second as "Checking (2)".
