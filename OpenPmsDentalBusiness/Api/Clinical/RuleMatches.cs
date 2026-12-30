@@ -14,21 +14,21 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 		///<summary>As many as one question takes.</summary>
 		private const int COUNT_MAX=200;
 
-		///<summary>For each that is entered the rules that hold, in the same order; null for one that no rule concerns. Those entered are DiseaseDef, Medication, RxNorm, AllergyDef, EhrLabResult and Vitalsign.</summary>
-		public static List<List<CDSIntervention>?> Get(long patNum,IReadOnlyList<object?> listEntered,bool isNew) {
-			List<List<CDSIntervention>?> listRules=new List<List<CDSIntervention>?>(listEntered.Count);
+		///<summary>For each that is entered the rules that hold, in the same order; an empty list for one that no rule concerns. Those entered are DiseaseDef, Medication, RxNorm, AllergyDef, EhrLabResult and Vitalsign.</summary>
+		public static List<List<CDSIntervention>> Get(long patNum,IReadOnlyList<object?> listEntered,bool isNew) {
+			List<List<CDSIntervention>> listRules=new List<List<CDSIntervention>>(listEntered.Count);
 			List<object> listAsked=listEntered.Where(x => x!=null).Select(x => x!).ToList();//one whose definition is gone concerns no rule
-			Queue<List<CDSIntervention>?> queueAnswers=new Queue<List<CDSIntervention>?>();
+			Queue<List<CDSIntervention>> queueAnswers=new Queue<List<CDSIntervention>>();
 			for(int i=0;i<listAsked.Count;i+=COUNT_MAX) {
 				Ask(patNum,listAsked.Skip(i).Take(COUNT_MAX).Select(x => ToEntered(x,isNew)).ToList()).ForEach(queueAnswers.Enqueue);
 			}
 			foreach(object? entered in listEntered) {
-				listRules.Add(entered==null ? null : queueAnswers.Dequeue());
+				listRules.Add(entered==null ? new List<CDSIntervention>() : queueAnswers.Dequeue());
 			}
 			return listRules;
 		}
 
-		private static List<List<CDSIntervention>?> Ask(long patNum,List<EnteredForRules> listItems) {
+		private static List<List<CDSIntervention>> Ask(long patNum,List<EnteredForRules> listItems) {
 			ApiOperation apiOperation=ApiOperations.MatchEhrTriggers;
 			JsonObject jsonObject=ClinicalCalls.GetSession().Send<JsonObject>(new ApiCall(apiOperation) { Body=new MatchEhrTriggersRequest { PatNum=patNum,Items=listItems } }).Value!;
 			if(!(jsonObject["Items"] is JsonArray jsonArray) || jsonArray.Count!=listItems.Count) {
@@ -36,7 +36,7 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			}
 			return jsonArray.Select(x => {
 				JsonArray jsonArrayRules=(x?["Rules"] as JsonArray)??throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,"Rules");
-				return jsonArrayRules.Count==0 ? null : jsonArrayRules.Select(y => ToIntervention((y as JsonObject)??throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,"Rules"),apiOperation)).ToList();
+				return jsonArrayRules.Select(y => ToIntervention((y as JsonObject)??throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,"Rules"),apiOperation)).ToList();
 			}).ToList();
 		}
 

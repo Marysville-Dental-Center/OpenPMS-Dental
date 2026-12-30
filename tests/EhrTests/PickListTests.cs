@@ -361,7 +361,11 @@ namespace EhrTests {
 			StringAssert.Contains(partYes,"ehrMeasureEvent.CodeValueEvent=ehrCodeMedsDocumented.CodeValue;");
 			StringAssert.Contains(partYes,"ehrMeasureEvent.CodeSystemEvent=ehrCodeMedsDocumented.CodeSystem;");
 			//The not-performed rows of today are filtered by the same role.
-			StringAssert.Contains(source,"listEhrNotPerformeds[i].CodeValue!=ehrCodeMedsDocumented.CodeValue");
+			string direct=TestPaths.ReadSource(@"OpenPmsDentalBusiness\Api\Clinical\MedicalHistoryDirect.cs");//through the API the answer has it
+			string documentedToday=direct.Substring(direct.IndexOf("GetDocumentedToday(",StringComparison.Ordinal));
+			StringAssert.Contains(documentedToday,"EhrCode? ehrCode=CqmDataEntry.GetDirectCode(CqmCatalog.ROLE_CMS68_MEDS_DOCUMENTED);");
+			StringAssert.Contains(documentedToday,"ehrCode!=null && x.CodeValue==ehrCode.CodeValue && x.CodeSystem==ehrCode.CodeSystem");
+			AssertNoCodeLiteral(direct,"MedicalHistoryDirect.cs");
 			AssertNoCodeLiteral(source,"FormMedical.cs");
 		}
 

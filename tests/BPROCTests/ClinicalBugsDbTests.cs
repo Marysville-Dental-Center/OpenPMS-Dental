@@ -2197,7 +2197,7 @@ namespace BPROCTests {
 			try {
 				AddRule("Holds",problemStored);
 				AddRule("Does not hold",problemStored,problemResolved);
-				Assert.IsNull(EhrTriggers.TriggerMatch(medication,patient),"Not the patient's.");
+				Assert.AreEqual(0,EhrTriggers.TriggerMatch(medication,patient).Count,"Not the patient's.");
 				CDSIntervention cdsIntervention=EhrTriggers.TriggerMatch(medication,patient,isNew:true).Single();
 				Assert.AreEqual("Holds",cdsIntervention.EhrTrigger.Description);
 				StringAssert.Contains(cdsIntervention.InterventionMessage,"  - "+medication.MedName+"\r\n");

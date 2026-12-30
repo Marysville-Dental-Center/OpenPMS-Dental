@@ -192,7 +192,7 @@ namespace OpenPmsDentalBusiness{
 			return TriggerMatch((object)vitalsign,patCur,isNew);
 		}
 
-		///<summary>The rules that hold when this is entered for the patient, each with its text and what FormInfobutton can look up. Null when none does. Which hold: EhrTriggerMatcher. isNew: it is being added, and may not
+		///<summary>The rules that hold when this is entered for the patient, each with its text and what FormInfobutton can look up. Empty when none does. Which hold: EhrTriggerMatcher. isNew: it is being added, and may not
 		///be stored yet.</summary>
 		private static List<CDSIntervention> TriggerMatch(object triggerObject,Patient patCur,bool isNew) {
 			Meth.NoCheckMiddleTierRole();
@@ -201,17 +201,14 @@ namespace OpenPmsDentalBusiness{
 			}
 			List<EhrTrigger> listEhrTriggers=GetAll();
 			if(triggerObject==null || listEhrTriggers.Count==0) {
-				return null;
+				return new List<CDSIntervention>();
 			}
 			EhrTriggerPatient ehrTriggerPatient=GetPatientFacts(triggerObject as Patient??patCur,patCur.PatNum,listEhrTriggers.Exists(x => x.Cardinality!=MatchCardinality.One));
 			List<EhrTriggerMatch> listEhrTriggerMatches=EhrTriggerMatcher.Match(triggerObject,isNew,listEhrTriggers,ehrTriggerPatient,GetNames());
-			if(listEhrTriggerMatches.Count==0) {
-				return null;
-			}
 			return listEhrTriggerMatches.Select(x => new CDSIntervention { EhrTrigger=x.EhrTrigger,InterventionMessage=x.Message,TriggerObjects=ConvertListToKnowledgeRequests(x.ListObjects) }).ToList();
 		}
 
-		///<summary>The same for several that are entered together, as when a list is reconciled: for each, in the same order, the rules that hold, null when none does. Each is a DiseaseDef, Medication or AllergyDef; null for one
+		///<summary>The same for several that are entered together, as when a list is reconciled: for each, in the same order, the rules that hold, an empty list when none does. Each is a DiseaseDef, Medication or AllergyDef; null for one
 		///whose definition is gone.</summary>
 		public static List<List<CDSIntervention>> TriggerMatchEach(IReadOnlyList<object> listTriggerObjects,Patient patCur) {
 			Meth.NoCheckMiddleTierRole();

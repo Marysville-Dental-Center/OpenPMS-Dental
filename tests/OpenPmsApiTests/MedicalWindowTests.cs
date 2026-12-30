@@ -569,17 +569,17 @@ namespace OpenPmsApi.Tests {
 				using(DatabaseGuard.On()) {
 					List<List<B.CDSIntervention>> listRules=B.EhrTriggers.TriggerMatchEach(new object?[] { new B.AllergyDef { AllergyDefNum=932 },null,new B.AllergyDef { AllergyDefNum=931 } },patient);
 					Assert.AreEqual(3,listRules.Count);
-					Assert.IsNull(listRules[0]);
-					Assert.IsNull(listRules[1]);
+					Assert.AreEqual(0,listRules[0].Count);
+					Assert.AreEqual(0,listRules[1].Count);
 					B.CDSIntervention cdsIntervention=listRules[2].Single();
 					Assert.AreEqual("Ask",cdsIntervention.EhrTrigger.Instructions);
 					Assert.AreEqual("Sample rule:\r\n  -(Allergy) Sample pollen\r\n",cdsIntervention.InterventionMessage);
 					Assert.AreEqual("Allergy 931 AllergyDef Sample pollen",cdsIntervention.TriggerObjects.Select(x => x.Type+" "+x.Code+" "+x.CodeSystem+" "+x.Description).Single());
 					ClinicalKit.AssertJson("{\"Items\":[{\"AllergyDefNum\":932,\"Kind\":\"Allergy\"},{\"AllergyDefNum\":931,\"Kind\":\"Allergy\"}],\"PatNum\":901}",areaKit.GetBody());
 					Assert.AreEqual("POST /ehrtriggers/Match",string.Join(", ",areaKit.TakeRequests()));
-					Assert.IsNull(B.EhrTriggers.TriggerMatch(new B.Medication { MedicationNum=912 },patient,isNew:true));
+					Assert.AreEqual(0,B.EhrTriggers.TriggerMatch(new B.Medication { MedicationNum=912 },patient,isNew:true).Count);
 					ClinicalKit.AssertJson("{\"Items\":[{\"IsNew\":true,\"Kind\":\"Medication\",\"MedicationNum\":912}],\"PatNum\":901}",areaKit.GetBody());
-					Assert.IsNull(B.EhrTriggers.TriggerMatch(new B.Vitalsign { VitalsignNum=901,Height=64.5f,Weight=150.3f },patient));
+					Assert.AreEqual(0,B.EhrTriggers.TriggerMatch(new B.Vitalsign { VitalsignNum=901,Height=64.5f,Weight=150.3f },patient).Count);
 					ClinicalKit.AssertJson("{\"Items\":[{\"Height\":64.5,\"Kind\":\"VitalSign\",\"Weight\":150.3}],\"PatNum\":901}",areaKit.GetBody());
 				}
 			}

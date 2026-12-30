@@ -79,6 +79,7 @@ namespace OpenPmsApi.Tests {
 			void Store<T>(List<T> listRows) where T:TableBase {
 				listRows.ForEach(x => areaKit.Rows.AddStored(ApiRowTables.Get<T>(),ClinicalKit.ToJson(x)));
 			}
+			Store(OpenPmsDentalBusiness.Crud.AllergyCrud.SelectMany("SELECT * FROM allergy"));
 			Store(OpenPmsDentalBusiness.Crud.AllergyDefCrud.SelectMany("SELECT * FROM allergydef"));
 			Store(OpenPmsDentalBusiness.Crud.CDSPermissionCrud.SelectMany("SELECT * FROM cdspermission"));
 			Store(OpenPmsDentalBusiness.Crud.LaboratoryCrud.SelectMany("SELECT * FROM laboratory"));
@@ -93,13 +94,44 @@ namespace OpenPmsApi.Tests {
 					.Select(x => (JsonNode)ClinicalKit.ToJson(x)).ToArray());
 				areaKit.Api.Documents["/evaluations/"+evaluation.EvaluationNum+"/Whole"]=jsonObject;
 			}
+			ServeAlertsAndRules(areaKit);
 			return areaKit;
+		}
+
+		///<summary>The API finds out which alerts and rules concern a patient, and names what they are about: one question, and none for a definition (READS-CLINICAL). A definition that is gone has no name.</summary>
+		private static void ServeAlertsAndRules(AreaKit areaKit) {
+			Dictionary<long,string> dictNames=OpenPmsDentalBusiness.Crud.AllergyDefCrud.SelectMany("SELECT * FROM allergydef").ToDictionary(x => x.AllergyDefNum,x => x.Description);
+			ILookup<long,long> lookupActive=OpenPmsDentalBusiness.Crud.AllergyCrud.SelectMany("SELECT * FROM allergy WHERE StatusIsActive=1").ToLookup(x => x.PatNum,x => x.AllergyDefNum);
+			List<RxAlert> listRxAlerts=OpenPmsDentalBusiness.Crud.RxAlertCrud.SelectMany("SELECT * FROM rxalert ORDER BY RxAlertNum");
+			List<EhrTrigger> listEhrTriggers=OpenPmsDentalBusiness.Crud.EhrTriggerCrud.SelectMany("SELECT * FROM ehrtrigger WHERE AllergyDefNumList<>''");
+			areaKit.Api.Serve(ApiOperations.ListRxAlertMatches,call => new JsonObject { ["Items"]=new JsonArray(listRxAlerts
+				.Where(x => x.RxDefNum==long.Parse(call.Values[0]) && lookupActive[long.Parse(call.Query["PatNum"])].Contains(x.AllergyDefNum)).Select(x => (JsonNode)new JsonObject { ["RxAlertNum"]=x.RxAlertNum,
+					["Kind"]="Allergy",["DefNum"]=x.AllergyDefNum,["RowNum"]=1,["Name"]=dictNames.GetValueOrDefault(x.AllergyDefNum),["NotificationMsg"]="",["IsHighSignificance"]=false }).ToArray()) });
+			areaKit.Api.Serve(ApiOperations.MatchEhrTriggers,call => {
+				List<long> listActive=lookupActive[(long)call.Body["PatNum"]!].ToList();
+				JsonArray jsonArrayRules=new JsonArray();
+				foreach(EhrTrigger ehrTrigger in listEhrTriggers) {//each needs two of its allergies
+					List<long> listNums=ehrTrigger.AllergyDefNumList.Split(' ',StringSplitOptions.RemoveEmptyEntries).Select(long.Parse).Where(listActive.Contains).ToList();
+					if(listNums.Count>1) {
+						jsonArrayRules.Add(new JsonObject { ["EhrTrigger"]=ClinicalKit.ToJson(ehrTrigger),["InterventionMessage"]="",["References"]=new JsonArray(listNums.Select(x => (JsonNode)new JsonObject {
+							["Type"]="Allergy",["Code"]=x.ToString(),["CodeSystem"]="AllergyDef",["Description"]=dictNames[x] }).ToArray()) });
+					}
+				}
+				return new JsonObject { ["Items"]=new JsonArray(new JsonObject { ["Rules"]=jsonArrayRules }) };
+			});
 		}
 
 		///<summary>What a window shows for the patient with one row and for the one with many, and how often each of the tables was asked for. Both ways show the same.</summary>
 		private static (string shown,string[] counts)[] AskBothWays(Func<long,string> func,params Type[] arrayTables) {
+			(string shown,string[] counts)[] arrayAnswers=Ask(func,new[] { false,true },arrayTables);
+			Assert.AreEqual(arrayAnswers[0].shown,arrayAnswers[2].shown,"The same through the API");
+			Assert.AreEqual(arrayAnswers[1].shown,arrayAnswers[3].shown,"The same through the API");
+			return arrayAnswers;
+		}
+
+		private static (string shown,string[] counts)[] Ask(Func<long,string> func,bool[] arrayWays,params Type[] arrayTables) {
 			List<(string,string[])> listAnswers=new List<(string,string[])>();
-			foreach(bool isApi in new[] { false,true }) {
+			foreach(bool isApi in arrayWays) {
 				using AreaKit? areaKit=isApi ? MakeKit() : null;
 				Userod? userodWas=Security.CurUser;
 				try {
@@ -125,8 +157,6 @@ namespace OpenPmsApi.Tests {
 					Security.CurUser=userodWas;
 				}
 			}
-			Assert.AreEqual(listAnswers[0].Item1,listAnswers[2].Item1,"The same through the API");
-			Assert.AreEqual(listAnswers[1].Item1,listAnswers[3].Item1,"The same through the API");
 			return listAnswers.ToArray();
 		}
 
@@ -142,13 +172,14 @@ namespace OpenPmsApi.Tests {
 			return string.Join("|",WindowRig.Get<GridOD>(window,field).ListGridRows.Select(x => x.Cells[column].Text));
 		}
 
+		///<summary>Through the API the window's one answer has the names, also that of one whose definition is gone: MedicalWindowTests.</summary>
 		[TestMethod]
 		public void MedicalWindow_AsksForTheNamesOnce() {
-			AssertOnce(AskBothWays(patNum => {
+			AssertOnce(Ask(patNum => {
 				using FormMedical formMedical=new FormMedical(new PatientNote { PatNum=patNum },Patients.GetPat(patNum));
 				WindowRig.Get<OpenPmsDental.UI.CheckBox>(formMedical,"checkShowInactiveAllergies").Checked=true;//fills the list
 				return ShowGrid(formMedical,"gridAllergies");
-			},typeof(AllergyDef),typeof(CDSPermission)),"Sample dust","Sample dust|Sample nuts|Sample latex|Sample wool|MISSING ALLERGY","AllergyDef 1","CDSPermission 1");
+			},new[] { false },typeof(AllergyDef),typeof(CDSPermission)),"Sample dust","Sample dust|Sample nuts|Sample latex|Sample wool|MISSING ALLERGY","AllergyDef 1","CDSPermission 1");
 		}
 
 		[TestMethod]
@@ -173,11 +204,24 @@ namespace OpenPmsApi.Tests {
 					RxAlertL.DisplayAlerts(num,num);//the message is closed by the rig: not "Yes"
 					return "";
 				},typeof(AllergyDef));
-				AssertOnce(arrayAnswers,isEdit ? "1" : "",isEdit ? "2" : "","AllergyDef 1");
+				AssertOnce(arrayAnswers.Take(isEdit ? 4 : 2).ToArray(),isEdit ? "1" : "",isEdit ? "2" : "","AllergyDef 1");
+				if(!isEdit) {//the names come with the alerts
+					Assert.AreEqual("AllergyDef 0,AllergyDef 0",string.Join(",",arrayAnswers.Skip(2).Select(x => x.counts.Single())));
+				}
 			}
-			string message=string.Join(" ",WindowRig.Run(() => RxAlertL.DisplayAlerts(PATIENT_MANY,902)));
-			foreach(string name in new[] { "Sample dust","Sample latex","(an allergy without a name in the list)" }) {
-				StringAssert.Contains(message,name);
+			foreach(bool isApi in new[] { false,true }) {
+				using AreaKit? areaKit=isApi ? MakeKit() : null;
+				string message;
+				try {
+					ApiRouting.FuncIsReadRoutedOverride=x => isApi && x==ApiArea.Clinical;
+					message=string.Join(" ",WindowRig.Run(() => RxAlertL.DisplayAlerts(PATIENT_MANY,902)));
+				}
+				finally {
+					ApiRouting.FuncIsReadRoutedOverride=null;
+				}
+				foreach(string name in new[] { "Sample dust","Sample latex","(an allergy without a name in the list)" }) {
+					StringAssert.Contains(message,name);
+				}
 			}
 		}
 
@@ -237,9 +281,7 @@ namespace OpenPmsApi.Tests {
 				(string shown,string[] counts)[] arrayAnswers=AskBothWays(patNum => string.Join(";",EhrTriggers.TriggerMatch(new AllergyDef { AllergyDefNum=901,Description="Sample dust" },Patients.GetPat(patNum))
 					.Select(x => string.Join(",",x.TriggerObjects.Select(y => y.Description)))),typeof(AllergyDef));
 				StringAssert.Contains(arrayAnswers[1].shown,"Sample latex");
-				foreach((string shown,string[] counts) in arrayAnswers) {
-					Assert.AreEqual("AllergyDef 1",counts.Single());
-				}
+				Assert.AreEqual("AllergyDef 1,AllergyDef 1,AllergyDef 0,AllergyDef 0",string.Join(",",arrayAnswers.Select(x => x.counts.Single())),"Through the API the names come with the rules.");
 			}
 			finally {
 				DataCore.NonQ("DELETE FROM ehrtrigger WHERE AllergyDefNumList<>''");
