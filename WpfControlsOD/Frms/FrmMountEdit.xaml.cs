@@ -17,7 +17,7 @@ namespace OpenPmsDental {
 	public partial class FrmMountEdit : FrmODBase {
 		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public Mount MountCur=null;
-		///<summary>PII-MASK: of the patient whose picture it is. Null: no digit of a text is shown to a user who may not see everything.</summary>
+		///<summary>PII-MASK: of the patient whose picture it is. Null: a text is masked by shape for a user who may not see everything.</summary>
 		public PictureTextMask TextMask;
 		List<Def> _listDefsImageCats;
 

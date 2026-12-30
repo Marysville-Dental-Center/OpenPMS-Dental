@@ -58,7 +58,10 @@ The mount's own texts, with their fields, and what somebody wrote onto a mount o
 - **Where:** the Images module with its magnifier and the image viewer, Mount Layout, the pictures to choose from for an e-mail, a sheet or a claim, a sheet that is filled in, and the scan beside Import Form.
 - **Editing:** a text with a mask is read-only, in Edit Mount Item and in Edit Text; Save keeps the stored text and stores what else was changed.
 - **Whole:** what is stored, and what is printed, copied, exported, e-mailed, put on a printed sheet or attached to a claim. The small picture of a list is made of the whole mount; at its size no text can be read.
-- When the OpenPMS API did not tell the value, no digit of a typed text is shown until it is there. A mount's field is filled in on paper; in a copy, a file or an e-mail it stays as it is written until the API has an answer for that.
+- **With the OpenPMS API** such a user's program does not know the values. A typed text is masked by shape then (`PrivateShapes`), besides a value after a word such as DOB or SSN: every full date, with day, month and year, in any usual spelling and also with a year
+  of two digits; 3-2-4 digits, nine digits in a row, and four digits after SSN or SS#. Tooth numbers, measurements, single years, a month with its year, times and capture settings stay. So a date that somebody wrote for another reason, such as the day of the X-ray, is
+  hidden too, and so are three tooth numbers written like a date (3-14-19).
+- With the API a mount's field is filled in on paper; in a copy, a file, an e-mail or a claim attachment that such a user makes it stays as it is written, until the API has an answer for that.
 
 ## 3. The places
 

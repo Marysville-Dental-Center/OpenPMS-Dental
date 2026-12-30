@@ -15,7 +15,7 @@ using CodeBase;
 namespace OpenPmsDental {
 	public partial class FrmImageDrawEdit:FrmODBase {
 		public ImageDraw ImageDrawCur;
-		///<summary>PII-MASK: of the patient whose picture it is. Null: no digit of a text is shown to a user who may not see everything.</summary>
+		///<summary>PII-MASK: of the patient whose picture it is. Null: a text is masked by shape for a user who may not see everything.</summary>
 		public PictureTextMask TextMask;
 		private bool _isTextMasked;
 		///<summary>It was deleted here, which is an OK too.</summary>

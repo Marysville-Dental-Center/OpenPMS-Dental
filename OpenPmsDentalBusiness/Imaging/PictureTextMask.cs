@@ -11,7 +11,8 @@ using OpenPmsDentalBusiness.Api.PatientsArea;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>By the right alone, since a picture has no View. A text that somebody typed is masked by the patient's own values, however they are written, and by pattern (DOB: ..., SSN ...); a field of a
-	///mount's text ([Birthdate], [SSN]) by its mask. Made once for the patient who is shown: masking asks nothing, so it can be done at each drawing.</summary>
+	///mount's text ([Birthdate], [SSN]) by its mask. The OpenPMS API does not tell the values to such a user: then by shape, every full date and whatever looks like a number (PrivateShapes). Masking asks nothing, so
+	///it can be done at each drawing.</summary>
 	public sealed class PictureTextMask {
 		private static readonly Regex _regexFieldBirthdate=new Regex(@"\[Birthdate\]",RegexOptions.IgnoreCase);
 		private static readonly Regex _regexFieldBirthdateDigits=new Regex(@"\[Birthdate_yyyyMMdd\]",RegexOptions.IgnoreCase);
@@ -20,10 +21,10 @@ namespace OpenPmsDentalBusiness {
 		private readonly bool _isBirthdateHidden;
 		private readonly bool _isSsnHidden;
 		private readonly ConcurrentDictionary<string,string> _dictShown=new ConcurrentDictionary<string,string>(StringComparer.Ordinal);
-		///<summary>Null until they are known.</summary>
-		private volatile Tuple<HashSet<string>,HashSet<DateTime>>? _values;
+		///<summary>Null when they are not known.</summary>
+		private readonly Tuple<HashSet<string>,HashSet<DateTime>>? _values;
 
-		///<summary>patient null: nobody knows whose picture it is, so no digit of a text is shown.</summary>
+		///<summary>patient null: nobody knows whose picture it is, so by shape too.</summary>
 		public PictureTextMask(Patient? patient,bool isBirthdateHidden,bool isSsnHidden) {
 			_patient=patient;
 			_isBirthdateHidden=isBirthdateHidden;
@@ -43,19 +44,6 @@ namespace OpenPmsDentalBusiness {
 		public bool IsFor(Patient? patient) {
 			return ReferenceEquals(patient,_patient) && _isBirthdateHidden==!Security.IsAuthorized(EnumPermType.PatientDOBView,true)
 				&& _isSsnHidden==!Security.IsAuthorized(EnumPermType.PatientSSNView,true);
-		}
-
-		///<summary>Whether this text needs values that are not known yet: until Load no digit of it is shown.</summary>
-		public bool IsLoadNeeded(string? text) {
-			return IsHiding && _patient!=null && _values==null && HasDigit(text);
-		}
-
-		///<summary>For the patient whom the OpenPMS API told without the values. It waits, so on a background thread.</summary>
-		public void Load() {
-			if(_patient!=null && _values==null) {
-				_values=GetValues(PatientRows.WithHiddenValues(_patient,HiddenValuesFor.Masking));
-				_dictShown.Clear();
-			}
 		}
 
 		private Tuple<HashSet<string>,HashSet<DateTime>> GetValues(Patient patient) {
@@ -82,12 +70,14 @@ namespace OpenPmsDentalBusiness {
 			if(!IsHiding || !HasDigit(text)) {
 				return text??"";
 			}
-			Tuple<HashSet<string>,HashSet<DateTime>>? values=_values;
-			if(values==null) {
-				return Regex.Replace(text!,"[0-9]","x");
-			}
 			//Line by line: in a report the date below the word DOB is the birth date; below a line of a picture's text stands another thing.
-			return _dictShown.GetOrAdd(text!,x => MessageTextShown.MaskValues(string.Join("\n",x.Split('\n').Select(y => MessageTextShown.GetShown(y,_isBirthdateHidden,_isSsnHidden))),values.Item1,values.Item2));
+			return _dictShown.GetOrAdd(text!,x => {
+				if(_values==null) {
+					x=PrivateShapes.Mask(x,_isBirthdateHidden,_isSsnHidden);
+				}
+				string shown=string.Join("\n",x.Split('\n').Select(y => MessageTextShown.GetShown(y,_isBirthdateHidden,_isSsnHidden)));
+				return _values==null ? shown : MessageTextShown.MaskValues(shown,_values.Item1,_values.Item2);
+			});
 		}
 
 		///<summary>What somebody wrote onto a picture. The words of an image analysis service are about the picture alone and stay.</summary>
@@ -98,16 +88,22 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The text of a mount before its fields are filled in: the two private ones have their masks.</summary>
 		public string GetShownWithFields(string? text) {
 			string shown=GetShown(text);
-			if(_isBirthdateHidden && (_patient==null || !_patient.IsBirthdateTold || _patient.Birthdate.Year>1880)) {//a patient without one has it as before
+			//The OpenPMS API tells the values to nobody while the practice masks them on its screens (the two preferences): then the mask too, not the field's name.
+			if((_patient!=null && !_patient.IsBirthdateTold) || (_isBirthdateHidden && (_patient==null || _patient.Birthdate.Year>1880))) {//a patient without one has it as before
 				string mask=Patients.DOBFormatHelper(_patient!=null && _patient.IsBirthdateTold ? _patient.Birthdate : new DateTime(2000,12,31),true);
 				shown=_regexFieldBirthdate.Replace(shown,x => mask);
 				shown=_regexFieldBirthdateDigits.Replace(shown,x => "xxxxxxxx");
 			}
-			if(_isSsnHidden) {
-				string mask=Patients.SSNFormatHelper(_patient==null ? "" : _patient.IsSsnMasked ? _patient.SsnShown : _patient.SSN,true);
+			if(_isSsnHidden || (_patient!=null && _patient.IsSsnMasked)) {
+				string mask=_patient==null ? "xxx-xx-xxxx" : Patients.SSNFormatHelper(_patient.IsSsnMasked ? _patient.SsnShown : _patient.SSN,true);
 				shown=_regexFieldSsn.Replace(shown,x => mask);
 			}
 			return shown;
+		}
+
+		///<summary>Whether the mount's text names a value that this patient's object is without: paper asks for it (HiddenValuesFor.Paper).</summary>
+		public static bool IsValueMissing(string? text,Patient? patient) {
+			return patient!=null && text!=null && ((!patient.IsBirthdateTold && (_regexFieldBirthdate.IsMatch(text) || _regexFieldBirthdateDigits.IsMatch(text))) || (patient.IsSsnMasked && _regexFieldSsn.IsMatch(text)));
 		}
 
 		///<summary>For a picture that is made for the screen. Copies where something is hidden; the rows stay as they are.</summary>
@@ -136,17 +132,14 @@ namespace OpenPmsDentalBusiness {
 			});
 		}
 
-		///<summary>For the user, with what the texts need read. It can wait, so for a window that reads its picture itself, or on a background thread. patient null: read when a text needs one.</summary>
+		///<summary>patient null: read when a text needs one, so for a window that reads its picture itself, or on a background thread.</summary>
 		public static PictureTextMask ReadForUser(Patient? patient,long patNum,IEnumerable<string?> enumerableTexts) {
 			PictureTextMask pictureTextMask=ForUser(patient);
-			if(!pictureTextMask.IsHiding || !enumerableTexts.Any(x => HasDigit(x) || (x??"").Contains('['))) {
+			//Through the OpenPMS API the patient's row has only the masks for this user, which a field alone needs.
+			if(patient!=null || !pictureTextMask.IsHiding || !enumerableTexts.Any(x => (x??"").Contains('[') || (HasDigit(x) && !PatientRows.IsOn()))) {
 				return pictureTextMask;
 			}
-			if(patient==null) {
-				pictureTextMask=ForUser(Patients.GetPat(patNum));
-			}
-			pictureTextMask.Load();
-			return pictureTextMask;
+			return ForUser(Patients.GetPat(patNum));
 		}
 	}
 }

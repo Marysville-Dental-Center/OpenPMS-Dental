@@ -19,7 +19,7 @@ namespace OpenPmsDental {
 	public partial class FrmMountLayoutEdit : FrmODBase{
 		#region Fields - Public
 		public Mount MountCur;
-		///<summary>PII-MASK: of the patient whose picture it is. Null: no digit of a text is shown to a user who may not see everything.</summary>
+		///<summary>PII-MASK: of the patient whose picture it is. Null: a text is masked by shape for a user who may not see everything.</summary>
 		public PictureTextMask TextMask;
 		#endregion Fields - Public
 
