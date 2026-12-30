@@ -30,6 +30,13 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 		}
 
+		///<summary>Asks the service unless its answer is still kept, for a window that shows the release right after. Not on the UI thread: it waits. Throws IOException as GetRow.</summary>
+		public static void Load() {
+			lock(_lock) {
+				Open();
+			}
+		}
+
 		///<summary>Null when there is no such row. Throws IOException when the service does not say which release is published.</summary>
 		public static ForkReleasePart? GetRow(ForkReleasePartType forkReleasePartType) {
 			lock(_lock) {

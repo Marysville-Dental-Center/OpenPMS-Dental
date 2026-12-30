@@ -396,6 +396,32 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>Help > Update and Update Setup ask before they show anything: no answer is said, and doesn't end the program.</summary>
+		[TestMethod]
+		public void ThePublishedRelease_ForAWindow_IsLoadedFirst_OrItSaysWhyNot() {
+			List<string> listShown=new List<string>();
+			using ReleaseServer releaseServer=new ReleaseServer();
+			try {
+				PublishedReleaseL.ActionShowOverride=x => listShown.Add(x);
+				ReleaseFromApi.FuncOpenOverride=() => ApiReleaseSource.TryOpen(new HttpClient(releaseServer,false) { BaseAddress=new Uri("https://pms.example.com/api/v1/") },x => { },x => { });
+				WindowRig.Run(() => {
+					using Form form=new Form();
+					Assert.IsTrue(PublishedReleaseL.TryLoad(form));
+					Assert.IsTrue(PublishedReleaseL.TryLoad(form));
+					Assert.AreEqual(1,releaseServer.CountAsked,"The answer is kept for the window.");
+					ReleaseFromApi.Forget();
+					ReleaseFromApi.FuncOpenOverride=() => null;
+					Assert.IsFalse(PublishedReleaseL.TryLoad(form));
+				});
+				Assert.AreEqual("The OpenPMS API did not say which release is published.",listShown.Single());
+			}
+			finally {
+				PublishedReleaseL.ActionShowOverride=null;
+				ReleaseFromApi.FuncOpenOverride=null;
+				ReleaseFromApi.Forget();
+			}
+		}
+
 		[TestMethod]
 		public void WithoutADatabase_ReleasesArePublishedThroughTheApiToo() {
 			Assert.IsTrue(ReleasesThroughApi.IsOn);

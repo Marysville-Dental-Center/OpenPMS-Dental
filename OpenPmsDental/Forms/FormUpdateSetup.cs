@@ -28,6 +28,10 @@ namespace OpenPmsDental{
 		}
 
 		private void FormUpdateSetup_Load(object sender,EventArgs e) {
+			if(!PublishedReleaseL.TryLoad(this)) {//RD-9
+				Close();
+				return;
+			}
 			if(!Security.IsAuthorized(EnumPermType.SecurityAdmin,true)) {
 				butSave.Enabled=false;
 			}
@@ -68,6 +72,9 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,refusal);
 				return;
 			}
+			if(!PublishedReleaseL.TryLoad(this)) {
+				return;
+			}
 			bool isReplace=ReleaseKeys.GetPublishedKeyRow()!=null;
 			if(isReplace && MessageBox.Show(Lan.g(this,ReleaseKeys.GetReplaceQuestion()),Lan.g(this,"Replace Release Key"),MessageBoxButtons.YesNo,
 				MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)!=DialogResult.Yes)
@@ -106,6 +113,9 @@ namespace OpenPmsDental{
 		///signed with it is offered for signing (Yes by default), with Update Install, by Recopy's publish. A release published before the key was
 		///made otherwise needs an administrator on every computer until the next publish.</summary>
 		private void OfferToSignPublished(ReleaseKeyRow releaseKeyRow) {
+			if(!PublishedReleaseL.TryLoad(this)) {
+				return;
+			}
 			ReleaseManifest releaseManifestPublished=ForkReleases.GetPublishedManifest(out string errorPublished);
 			if(releaseManifestPublished==null || !UpdateCheck.IsSignOffered(releaseManifestPublished,ForkReleases.GetRunningIdentity(),
 				ReleaseKeys.ReadPublishedSignatureState(releaseKeyRow),ReleaseKeys.GetSigningPlan(releaseKeyRow,IsThisComputer),PrefL.GetUpdateServerRole(),
@@ -124,7 +134,7 @@ namespace OpenPmsDental{
 			Cursor=Cursors.WaitCursor;
 			PrefL.CopyFromHereToUpdateFiles(ForkVersions.CompatVersion,false,true,true);
 			Cursor=Cursors.Default;
-			if(ReleaseKeys.ReadPublishedSignatureState(releaseKeyRow)==PublishedSignatureState.SignedWithPublishedKey) {
+			if(PublishedReleaseL.TryLoad(this) && ReleaseKeys.ReadPublishedSignatureState(releaseKeyRow)==PublishedSignatureState.SignedWithPublishedKey) {
 				MsgBox.Show(this,"The published release is signed with the office's release key. The other computers update without an administrator.");
 			}
 		}

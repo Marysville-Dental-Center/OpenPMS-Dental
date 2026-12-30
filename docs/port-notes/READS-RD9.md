@@ -100,6 +100,8 @@ It is the server's work, or there is nothing left to ask. None of it has an oper
 
 Never reached without a database, so nothing is to be done for them: the forced change of a password, the check for an administrator without a password, the user's row read again and `DateTLastLogin` (`LogOnOpenDentalUser` goes its own way first, and `ShowLogOn` checks no password with Windows accounts only), `SignInFromDatabase` (`SignInSource.Get`), and the checks of versions, of MySQL and of patients who share an e-mail address (`PrefL`, from `PrefsStartup`).
 
+8. **Help > Update and Update Setup** show the published release, its signature and the office's key from `getPublishedRelease`, asked for under the progress window (`PublishedReleaseL`). Without an answer they say so and close. After a publish or a new key they ask anew.
+
 **Not yet:**
 
 - What comes after the lists (the modules, the reminder of the backup, the command line's patient) asks the database wherever its area does.

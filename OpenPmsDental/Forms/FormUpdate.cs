@@ -26,6 +26,10 @@ namespace OpenPmsDental {
 
 		private void FormUpdate_Load(object sender, System.EventArgs e) {
 			LayoutMenu();
+			if(!PublishedReleaseL.TryLoad(this)) {//RD-9
+				Close();
+				return;
+			}
 			ShowResult(Evaluate());
 		}
 
@@ -83,6 +87,13 @@ namespace OpenPmsDental {
 			butAction.Enabled=!isPublish || isPublishAllowed;
 		}
 
+		///<summary>After an action. What was shown stays when the release can't be read, which was said.</summary>
+		private void ShowAgain() {
+			if(PublishedReleaseL.TryLoad(this)) {
+				ShowResult(Evaluate());
+			}
+		}
+
 		private void LayoutMenu() {
 			menuMain.BeginUpdate();
 			menuMain.Add(new MenuItemOD("Setup",menuItemSetup_Click));
@@ -104,7 +115,7 @@ namespace OpenPmsDental {
 			if(_updateCheckResult.State==UpdateCheckState.UpdateAvailable) {
 				//The startup pull itself: the download, its checks, the copier. The copier ends this program and starts the new one.
 				PrefL.PullPublishedRelease(isSilent:false);
-				ShowResult(Evaluate());
+				ShowAgain();
 				return;
 			}
 			if(_updateCheckResult.State==UpdateCheckState.PublishAvailable) {
@@ -117,7 +128,7 @@ namespace OpenPmsDental {
 				if(isPublished) {
 					MsgBox.Show(this,"This build is published. The other computers update to it.");
 				}
-				ShowResult(Evaluate());
+				ShowAgain();
 				return;
 			}
 			if(_updateCheckResult.State==UpdateCheckState.SignAvailable) {
@@ -128,6 +139,9 @@ namespace OpenPmsDental {
 				Cursor=Cursors.WaitCursor;
 				PrefL.CopyFromHereToUpdateFiles(ForkVersions.CompatVersion,false,true,true);
 				Cursor=Cursors.Default;
+				if(!PublishedReleaseL.TryLoad(this)) {//RD-9
+					return;
+				}
 				UpdateCheckResult updateCheckResultAfter=Evaluate();
 				if(updateCheckResultAfter.State!=UpdateCheckState.SignAvailable
 					&& ReleaseKeys.ReadPublishedSignatureState(ReleaseKeys.GetPublishedKeyRow())==PublishedSignatureState.SignedWithPublishedKey)
@@ -144,7 +158,7 @@ namespace OpenPmsDental {
 			if(PrefL.RunUpdaterTrustStep()) {
 				MsgBox.Show(this,"This computer's updater trusts the release key. Updates need no administrator.");
 			}
-			ShowResult(Evaluate());
+			ShowAgain();
 		}
 
 		private void butShowUpdateHistory_Click(object sender,EventArgs e) {

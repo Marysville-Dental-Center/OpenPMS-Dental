@@ -29,6 +29,7 @@ namespace OpenPmsDentalBusiness.Api {
 		public static void ReplaceReleaseKey(ReleaseKeyRow releaseKeyRow) {
 			GetSession().Send<ApiEmpty>(new ApiCall(ApiOperations.ReplaceReleaseKey) {
 				Body=new SystemReleaseKeyReplace { ReleaseKey=ReleaseSigning.EncodeRow(releaseKeyRow.Serialize()) } });
+			ReleaseFromApi.Forget();//the window shows the new key
 		}
 
 		private static readonly ApiOperation _apiOperationLogRefusal=new ApiOperation(ApiOperations.LogReleaseRefusal.OperationId,ApiOperations.LogReleaseRefusal.Method,
@@ -115,6 +116,9 @@ namespace OpenPmsDentalBusiness.Api {
 			catch(ApiException ex) when(IsAnswerToTheRelease(ex)) {
 				_prepared=null;//the next try asks anew which key and which runtime are published
 				throw;
+			}
+			finally {
+				ReleaseFromApi.Forget();//Help > Update shows what is published now
 			}
 		}
 
