@@ -11,6 +11,7 @@ using System.Windows.Forms;
 using BPROCTests;
 using CodeBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDental;
 using OpenPmsDental.UI;
 
 namespace OpenPmsApi.Tests {
