@@ -208,6 +208,14 @@ namespace OpenPmsDentalBusiness{
 			Insert(rxPat);
 		}
 
+		///<summary>The program's own line about a new prescription. None through the OpenPMS API, whose save has one.</summary>
+		public static void LogCreated(long patNum) {
+			Meth.NoCheckMiddleTierRole();
+			if(!Api.Clinical.ClinicalCalls.IsOn()) {
+				SecurityLogs.MakeLogEntry(EnumPermType.RxCreate,patNum,"Created prescription.");
+			}
+		}
+
 		///<summary>Returns true if RxPatNew differs from RxPatOld</summary>
 		public static bool UpdateComparison(RxPat rxPatNew, RxPat rxPatOld) {
 			Meth.NoCheckMiddleTierRole();

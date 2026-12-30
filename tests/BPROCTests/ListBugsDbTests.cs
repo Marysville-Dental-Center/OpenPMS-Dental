@@ -305,6 +305,29 @@ namespace BPROCTests {
 			Assert.AreEqual(emailMessageNum.ToString(),DataCore.GetScalar("SELECT FKey"+where));
 			Assert.AreEqual("New out",shownAfter);
 		}
+
+		///<summary>What the OpenPMS API enters with its save, the program doesn't enter once more.</summary>
+		[TestMethod]
+		public void WhatTheApiSaves_HasNoLineOfTheProgramBesideIt() {
+			Patient patient=PatientT.CreatePatient(suffix:"Once",lName:"Sample",fName:"Jane");
+			void Log() {
+				RxPats.LogCreated(patient.PatNum);
+				EmailMessages.LogWebMailDeleted(new EmailMessage { EmailMessageNum=901,PatNum=patient.PatNum,MsgDateTime=new DateTime(2026,3,2) });
+			}
+			string Count() => DataCore.GetScalar("SELECT COUNT(*) FROM securitylog WHERE PatNum="+POut.Long(patient.PatNum)+" AND PermType IN ("+(int)EnumPermType.RxCreate+","+(int)EnumPermType.WebMailDelete+")");
+			Func<OpenPmsDentalBusiness.Api.ApiArea,bool>? funcWas=OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride;
+			try {
+				OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=x => true;
+				Log();
+				Assert.AreEqual("0",Count());
+				OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=x => false;
+				Log();
+				Assert.AreEqual("2",Count());
+			}
+			finally {
+				OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=funcWas;
+			}
+		}
 		#endregion E-mail inbox
 
 		#region Statements

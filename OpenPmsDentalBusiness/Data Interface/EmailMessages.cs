@@ -523,6 +523,22 @@ namespace OpenPmsDentalBusiness {
 			return Api.ApiRouting.IsRouted(Api.ApiArea.Email) ? "" : $"EmailMessages on/before {dateCutoff} deleted.";
 		}
 
+		///<summary>The program's own line about a web mail that was deleted, in numbers only: the Audit Trail holds no addresses and no words of a message. None through the OpenPMS API, whose delete has one.</summary>
+		public static void LogWebMailDeleted(EmailMessage emailMessage) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				return;
+			}
+			string logText=Lans.g("FormEmailInbox","Webmail deleted.")+" "+Lans.g("FormEmailInbox","Message")+" #"+emailMessage.EmailMessageNum;
+			if(emailMessage.MsgDateTime!=DateTime.MinValue) {
+				logText+=", "+emailMessage.MsgDateTime.ToShortDateString();
+			}
+			if(emailMessage.PatNumSubj>0) {
+				logText+=", "+RecordReferenceText.Of(RecordKind.Patient,emailMessage.PatNumSubj);
+			}
+			SecurityLogs.MakeLogEntry(EnumPermType.WebMailDelete,emailMessage.PatNum,logText+".",emailMessage.EmailMessageNum,DateTime.MinValue);
+		}
+
 		///<summary></summary>
 		public static void Delete(EmailMessage emailMessage){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

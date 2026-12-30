@@ -1366,17 +1366,7 @@ namespace OpenPmsDental {
 					if(!EmailSaveL.TrySave(this,() => EmailMessages.Delete(emailMessage))) {
 						break;
 					}
-					//Numbers only: the Audit Trail holds no addresses and no words of a message.
-					string logText=Lan.g(this,"Webmail deleted.")+" "+Lan.g(this,"Message")+" #"+emailMessage.EmailMessageNum;
-					if(emailMessage.MsgDateTime!=DateTime.MinValue) {
-						logText+=", "+emailMessage.MsgDateTime.ToShortDateString();
-					}
-					if(emailMessage.PatNumSubj>0) {
-						logText+=", "+RecordReferenceText.Of(RecordKind.Patient,emailMessage.PatNumSubj);
-					}
-					if(!OpenPmsDentalBusiness.Api.ApiRouting.IsRouted(OpenPmsDentalBusiness.Api.ApiArea.Email)) {//else the delete has its line
-						SecurityLogs.MakeLogEntry(EnumPermType.WebMailDelete,emailMessage.PatNum,logText+".",emailMessage.EmailMessageNum,DateTime.MinValue);
-					}
+					EmailMessages.LogWebMailDeleted(emailMessage);
 				}
 				else if(!EmailSaveL.TrySave(this,() => EmailMessages.Delete(emailMessage))) {//Not a web mail message.
 					break;

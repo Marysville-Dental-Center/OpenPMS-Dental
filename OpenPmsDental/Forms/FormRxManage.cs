@@ -177,9 +177,7 @@ namespace OpenPmsDental {
 			if(formRxSelect.DialogResult!=DialogResult.OK) {
 				return;
 			}
-			if(!ClinicalCalls.IsOn()) {//else the prescription's save has its line
-				SecurityLogs.MakeLogEntry(EnumPermType.RxCreate,_patient.PatNum,"Created prescription.");
-			}
+			RxPats.LogCreated(_patient.PatNum);
 			FillGrid();
 		}
 
