@@ -120,6 +120,7 @@ INSERT INTO adjustment (AdjNum,AdjDate,AdjAmt,PatNum,AdjType,ProvNum,AdjNote,Pro
   (8000004,@month + INTERVAL 1 DAY,4.1,8000009,@adjtype,1,'',@month,@month,-1),
   (8000005,@month + INTERVAL 2 DAY,-1,8000002,@adjtype+1,1,'',@month,@month,6000001),
   (8000006,@month + INTERVAL 2 DAY,-2,8000001,@adjtype,1,'',@month,@month,6000003);
+INSERT INTO computerpref (ComputerName,GraphicsSimple,ScanDocResolution,ScanDocQuality,TaskKeepListHidden,TaskDock,TaskX,TaskY,Zoom,ClinicNum) VALUES ('SAMPLE-STATION-1',1,150,40,0,1,700,500,120,6000001),('SAMPLE-STATION-2',0,300,80,1,0,900,625,0,0);
 INSERT INTO patient (PatNum,LName,FName,Guarantor,PriProv,ClinicNum) VALUES (8000021,'Example','Gil',8000021,1,6000001);
 SET @imagecat=(SELECT MIN(DefNum) FROM definition WHERE Category=18 AND IsHidden=0);
 INSERT INTO mount (MountNum,PatNum,DocCategory,DateCreated,Description,Note,Width,Height,ColorBack,ProvNum,ColorFore,ColorTextBack,FlipOnAcquire,AdjModeAfterSeries) VALUES
