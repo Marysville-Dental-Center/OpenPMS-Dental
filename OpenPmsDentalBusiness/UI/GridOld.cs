@@ -4176,6 +4176,18 @@ namespace OpenPmsDental.UI {
 				fontNormal=_fontForSheets;
 				fontBold=_fontForSheetsBold;
 			}
+			//On the screen a text is measured in the size it is painted in, as in GridOD: the columns have the screen's scale, and in the font of 100% a text could take
+			//fewer lines than it is painted in, so its last line was cut. A window's Graphics has 96 dpi whatever the screen (docs/port-notes/SCALED-SCREEN.md).
+			float scaleMeas=_scaleMS*96f/Math.Max(1f,g.DpiX);
+			bool isMeasuredAsPainted=!_areRowHeightsForPrint && _fontForSheets==null && Math.Abs(scaleMeas-1f)>0.001f;
+			using Font fontMeas=isMeasuredAsPainted ? new Font(fontNormal.FontFamily,fontNormal.Size*scaleMeas,fontNormal.Style) : null;
+			using Font fontMeasBold=isMeasuredAsPainted ? new Font(fontBold.FontFamily,fontBold.Size*scaleMeas,fontBold.Style) : null;
+			float measureHeight(string text,Font fontText,int width) {
+				if(!isMeasuredAsPainted) {
+					return ScaleMS(g.MeasureString(text,fontText,width,_stringFormat).Height);
+				}
+				return g.MeasureString(text,fontText==fontBold ? fontMeasBold : fontMeas,width,_stringFormat).Height;
+			}
 			Font font;
 			_heightTotal=0;
 			int heightCell;
@@ -4227,9 +4239,7 @@ namespace OpenPmsDental.UI {
 						if(_hasEditableColumn) {
 							//todo: clean up this math
 							//doesn't seem to calculate right when it ends in a "\r\n". It doesn't make room for the new line. Make it, by adding another one for calculations.
-							heightCell=(int)Math.Ceiling(((1.03) 
-								*(float)(g.MeasureString(ListGridRows[i].Cells[j].Text+"\r\n",font,Columns[j].State.Width,_stringFormat).Height))+4);//because textbox will be bigger
-							heightCell=(int)ScaleMS(heightCell);
+							heightCell=(int)Math.Ceiling(1.03*measureHeight(ListGridRows[i].Cells[j].Text+"\r\n",font,Columns[j].State.Width)+ScaleMS(4));//because textbox will be bigger
 							if(heightCell < HeightEditableRow()) {
 								heightCell=HeightEditableRow();//only used for single line text
 							}
@@ -4241,20 +4251,16 @@ namespace OpenPmsDental.UI {
 							//But both printing and sheets need to calculate slightly differently.
 							//The line below is a compromise for now, until a more rigorous overhaul can be done
 							//to combine all three into one set of drawing commands.
-							hTemp=g.MeasureString(ListGridRows[i].Cells[j].Text,font,Columns[j].State.Width,_stringFormat).Height;
-							hTemp=ScaleMS(hTemp);
+							hTemp=measureHeight(ListGridRows[i].Cells[j].Text,font,Columns[j].State.Width);
 							if(ListGridRows[i].Cells[j].IsButton){
-								hTemp=g.MeasureString(ListGridRows[i].Cells[j].Text,font,Columns[j].State.Width-1,_stringFormat).Height;
-								hTemp=ScaleMS(hTemp);
+								hTemp=measureHeight(ListGridRows[i].Cells[j].Text,font,Columns[j].State.Width-1);
 							}
 							if(_hasDropDowns && j==0) {//only draw the dropdown arrow in the first column of the row.
 								if(ListGridRows[i].State.DropDownState!=ODGridDropDownState.None || ListGridRows[i].DropDownParent!=null) {
-									hTemp=g.MeasureString(ListGridRows[i].Cells[j].Text,font,Columns[j].State.Width-10,_stringFormat).Height;
-									hTemp=ScaleMS(hTemp);
+									hTemp=measureHeight(ListGridRows[i].Cells[j].Text,font,Columns[j].State.Width-10);
 									//might be easier to just not support wrap in a dropdown cell. Oh well.
 									if(WrapText && Columns[j].TextAlign==HorizontalAlignment.Left){
-										hTemp=g.MeasureString(ListGridRows[i].Cells[j].Text,font,Columns[j].State.Width-3,_stringFormat).Height;
-										hTemp=ScaleMS(hTemp);
+										hTemp=measureHeight(ListGridRows[i].Cells[j].Text,font,Columns[j].State.Width-3);
 									}
 								}
 							}
@@ -4293,8 +4299,7 @@ namespace OpenPmsDental.UI {
 					if(strToMeasure.Length>TEXT_LENGTH_LIMIT){
 						strToMeasure=strToMeasure.Substring(0,TEXT_LENGTH_LIMIT)+"\r\n"+Lans.g(this,"...more...");
 					}
-					float heightNote=g.MeasureString(strToMeasure,fontNormal,widthNote,_stringFormat).Height;//Notes cannot be bold.  Always normal font.
-					heightNote=ScaleMS(heightNote);
+					float heightNote=measureHeight(strToMeasure,fontNormal,widthNote);//Notes cannot be bold.  Always normal font.
 					ListGridRows[i].State.HeightNote=(int)heightNote;
 				}
 				if(widthNote>0 && NoteLinesGetter!=null) {

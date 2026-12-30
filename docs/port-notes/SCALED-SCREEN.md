@@ -36,6 +36,10 @@ It now does so after each of those messages.
 Tests: `UiPixelsTests` in `UiRefreshTests` sets both resolutions itself, so it says the same on a computer at 100%; one of them holds the list below. The width of the menu's items and the text of the number boxes have no test of their own: only a scaled screen shows them.
 `LabelLinesTests`, `ScrollBarRedrawTests` (`UiRefreshTests`) and `PerioChart_SavedPicture_IsTheSameFromAScaledScreen` (`PrintGuardTests`) hold the rest.
 
+**The Chart's Progress Notes lost the last line of a description or a note** (`GridOld`), found on 2026-12-29 by a test, not in the photographs. The list measured its texts in the letters of 100% in columns of the screen's scale, so a text that just fitted into its lines there
+had one line too few on the screen, and what belonged on it was not shown. Short texts and clearly longer ones were right, and so were group notes, whose lines come from their typing box. It measures in the letters it paints with now, as `GridOD` always has; at 100%, and on paper, nothing
+changes. `ProgressNotesRowTests` (`UiRefreshTests`) paints the list at 100, 125, 150 and 175% and compares each text with the same text painted alone. The Chart's Progress Notes are the only list of the program that is a `GridOld`.
+
 ## Every place
 
 All calls of `DrawImageUnscaled`, and of `DrawImage` without a size, in the program's own projects; `TextureBrush` is used nowhere.
