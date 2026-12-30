@@ -339,7 +339,8 @@ namespace OpenPmsDentalBusiness{
 			return CountFutureAptsDirect(operatoryNum);
 		}
 
-		private static int CountFutureAptsDirect(long operatoryNum) {
+		///<summary>The same from the database.</summary>
+		public static int CountFutureAptsDirect(long operatoryNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetInt(MethodBase.GetCurrentMethod(),operatoryNum);
 			}
