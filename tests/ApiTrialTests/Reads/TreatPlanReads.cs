@@ -187,7 +187,7 @@ namespace ApiTrialTests.Reads {
 		}
 
 		///<summary>Those that both ways show to the user: each once.</summary>
-		private static List<long> GetOnlyShown(ReadData readData,List<long> listPatNums) {
+		internal static List<long> GetOnlyShown(ReadData readData,List<long> listPatNums) {
 			HashSet<long> hashSetThere=new HashSet<long>(readData.GetNums("SELECT PatNum FROM patient"));//an old row can be of a patient who is gone
 			bool isArchivedAllowed=Security.IsAuthorized(EnumPermType.ArchivedPatientSelect,true);
 			HashSet<long> hashSetArchived=new HashSet<long>(readData.GetNums("SELECT PatNum FROM patient WHERE PatStatus="+(int)PatientStatus.Archived));
@@ -256,7 +256,7 @@ namespace ApiTrialTests.Reads {
 			return dataSet;
 		}
 
-		private static void AddCoverages(DataSet dataSet,IEnumerable<CoverageLeft> listCoverages) {
+		internal static void AddCoverages(DataSet dataSet,IEnumerable<CoverageLeft> listCoverages) {
 			DataTable table=dataSet.Tables.Add("Coverages");
 			foreach(string column in new[] { "PatPlanNum","FamilyAnnualMax","FamilyDeductible","AnnualMax","Deductible","DeductibleRemaining","Remaining","Pending","Used" }) {
 				table.Columns.Add(column,typeof(object));
@@ -268,11 +268,11 @@ namespace ApiTrialTests.Reads {
 		}
 
 		///<summary>An amount as the module writes it, in cents: the database can have a half one, and the program's own calculation 180.39999999999998.</summary>
-		private static string ToShown(decimal amount) {
+		internal static string ToShown(decimal amount) {
 			return amount.ToString("F2",CultureInfo.InvariantCulture);
 		}
 
-		private static string ToShown(double? amount) {
+		internal static string ToShown(double? amount) {
 			return amount==null ? "" : ToShown((decimal)amount.Value);
 		}
 		#endregion What the module shows

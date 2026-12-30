@@ -102,7 +102,7 @@ namespace ApiTrialTests.Reads {
 		///<summary>A raw report: the program logs each run of its query, the service the report ("... report run.") as all others (READS-REPORTS, group 4).</summary>
 		public bool IsRawReport { get; set; }
 
-		///<summary>The program does not read it through the API yet (TimeReads): both ways are measured and have to answer, and nothing is compared.</summary>
+		///<summary>What a time alone is wanted of (ListReads): both ways are measured and have to answer, and nothing is compared.</summary>
 		public bool IsOnlyTimed { get; set; }
 
 		///<summary>Each opening writes its line, and a second reading that the client marks as a reread writes none (the specification's parameter Openpms-Background): it is asked again so. With IsLineEachTime.
@@ -137,7 +137,7 @@ namespace ApiTrialTests.Reads {
 	}
 
 	public static class ReadLists {
-		private static readonly Lazy<ReadTrial[]> _lazyAll=new Lazy<ReadTrial[]>(() => ScheduleReads.Get().Concat(FamilyReads.Get()).Concat(PlainReads.Get()).Concat(PatientEditTrialReads.Get()).Concat(ChartReads.Get()).Concat(ClinicalReads.Get()).Concat(SearchReads.Get()).Concat(AuditReads.Get()).Concat(TaskAreaReads.Get()).Concat(AppointmentWindowReads.Get()).Concat(TimeReads.Get()).Concat(SupplyAreaReads.Get()).Concat(AccountingAreaReads.Get()).Concat(TimeClockAreaReads.Get()).Concat(VaccineReads.Get()).Concat(OrthoReads.Get()).Concat(ListReads.Get()).Concat(ReportReads.Get()).Concat(InsuranceReads.Get()).Concat(ProgramLinkReads.Get()).Concat(InsPlanEditReads.Get()).Concat(SetupReads.Get()).Concat(ImagesReads.Get()).Concat(FormTrialReads.Get()).Concat(TreatPlanReads.Get()).Concat(ClaimWindowReads.Get()).Concat(ClaimListReadTrials.Get()).Concat(EraReadTrials.Get()).Concat(InsPlanListReads.Get()).Concat(CoverageReads.Get()).Concat(VerifyListReads.Get()).Concat(TransworldReads.Get()).Concat(InsPaymentReads.Get()).Concat(AccountPaymentReads.Get()).Concat(PayPlanTrialReads.Get()).Concat(PaymentTrialReads.Get()).Concat(LetterReads.Get()).Concat(AppointmentListsRestReads.Get()).ToArray());
+		private static readonly Lazy<ReadTrial[]> _lazyAll=new Lazy<ReadTrial[]>(() => ScheduleReads.Get().Concat(FamilyReads.Get()).Concat(PlainReads.Get()).Concat(PatientEditTrialReads.Get()).Concat(ChartReads.Get()).Concat(ClinicalReads.Get()).Concat(SearchReads.Get()).Concat(AuditReads.Get()).Concat(TaskAreaReads.Get()).Concat(AppointmentWindowReads.Get()).Concat(AccountReads.Get()).Concat(PatientListReads.Get()).Concat(WindowReads.Get()).Concat(SupplyAreaReads.Get()).Concat(AccountingAreaReads.Get()).Concat(TimeClockAreaReads.Get()).Concat(VaccineReads.Get()).Concat(OrthoReads.Get()).Concat(ListReads.Get()).Concat(ReportReads.Get()).Concat(InsuranceReads.Get()).Concat(ProgramLinkReads.Get()).Concat(InsPlanEditReads.Get()).Concat(SetupReads.Get()).Concat(ImagesReads.Get()).Concat(FormTrialReads.Get()).Concat(TreatPlanReads.Get()).Concat(ClaimWindowReads.Get()).Concat(ClaimListReadTrials.Get()).Concat(EraReadTrials.Get()).Concat(InsPlanListReads.Get()).Concat(CoverageReads.Get()).Concat(VerifyListReads.Get()).Concat(TransworldReads.Get()).Concat(InsPaymentReads.Get()).Concat(AccountPaymentReads.Get()).Concat(PayPlanTrialReads.Get()).Concat(PaymentTrialReads.Get()).Concat(LetterReads.Get()).Concat(AppointmentListsRestReads.Get()).ToArray());
 
 		public static IReadOnlyList<ReadTrial> All => _lazyAll.Value;
 

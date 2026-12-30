@@ -42,7 +42,7 @@ namespace ApiTrialTests.Reads {
 		}
 
 		///<summary>Every page, as the windows read a list. No window waits here.</summary>
-		private static JsonObject Ask(ApiListQuestion apiListQuestion) {
+		internal static JsonObject Ask(ApiListQuestion apiListQuestion) {
 			ApiScreenAnswer<JsonObject> apiScreenAnswer=System.Threading.Tasks.Task.Run(() => ApiScreenReads.ReadAsync(apiListQuestion.MakeCall(),new ApiScreenQuestion(false,default),x => x,CancellationToken.None,
 				apiListQuestion.MakeCall)).GetAwaiter().GetResult();
 			return apiScreenAnswer.Body!;
@@ -302,7 +302,7 @@ namespace ApiTrialTests.Reads {
 		}
 
 		///<summary>The clinics of the box (ComboBoxClinicPicker.ListClinicNumsToShow); null: every one.</summary>
-		private static List<long>? GetClinicNumsShown(Userod userod,long clinicNum) {
+		internal static List<long>? GetClinicNumsShown(Userod userod,long clinicNum) {
 			if(!PrefC.HasClinicsEnabled) {
 				return null;
 			}

@@ -1,6 +1,6 @@
 // READS-G10: the trial of the reads by itself (docs/port-notes/READS-G10.md): on two scratch databases of the tests' MariaDB, the program's own way against itself, and through what stands in for the service
 // (Reads/ReadsStandIn.cs), without a fault and with one of each kind. Synthetic data only.
-// Numbers of the made-up rows, by area; within a table each is given once (Reads/MadeUpRows.cs says at the start which is not). A new area takes the next free hundred, from 80007xx.
+// Numbers of the made-up rows, by area; within a table each is given once (Reads/MadeUpRows.cs says at the start which is not). A new area takes the next free hundred, from 80008xx.
 //   SQL_START     80000xx, shared by several areas: appointments 8000001 to 8000016, their procedures and log entries 8000031 to 8000034; Family 8000009 to 8000013; Images 8000021;
 //                 Chart and Medical: patient 8000031, procedures 8000041 to 8000044
 //   SQL_PAYMENTS  80003xx, insurance payments and deposits: 8000321 to 8000330; its claims' procedures 8000123 to 8000129 are meant to be missing
@@ -10,6 +10,7 @@
 //   SQL_OFFICE    80000xx, in tables of its own: supplies, time cards, accounting
 //   ReportReadsRows.cs  80005xx, the reports
 //   InsuranceReadsRows.cs  80006xx, requests for benefits and messages to the collection agency
+//   PatientListRows.cs  80007xx, the reminders and reactivations of the Recall List
 //   8000099, 8000997, 8000998 and 8000999 are never given: rows point at them whose record is gone.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -39,7 +40,7 @@ namespace ApiTrialTests {
 		private static readonly BlockingCollection<TrialDatabaseAddress> _blockingCollectionFree=new BlockingCollection<TrialDatabaseAddress>();
 		///<summary>The made-up rows, in the order in which they are written.</summary>
 		private static readonly (string Name,string Sql)[] _arrayRows=new[] { ("ReadsTests.SQL_START",SQL_START),("ReadsTests.SQL_PAYMENTS",SQL_PAYMENTS),("ReadsTests.SQL_ACCOUNT",SQL_ACCOUNT),
-			("ReadsTests.SQL_PLANS",SQL_PLANS),("ReadsTests.SQL_ORTHO",SQL_ORTHO),("ReadsTests.SQL_OFFICE",SQL_OFFICE),("ReportReadsRows.SQL",ReportReadsRows.SQL),("InsuranceReadsRows",InsuranceReadsRows.GetSql()) };
+			("ReadsTests.SQL_PLANS",SQL_PLANS),("ReadsTests.SQL_ORTHO",SQL_ORTHO),("ReadsTests.SQL_OFFICE",SQL_OFFICE),("ReportReadsRows.SQL",ReportReadsRows.SQL),("InsuranceReadsRows",InsuranceReadsRows.GetSql()),("PatientListRows.SQL",PatientListRows.SQL) };
 		public TestContext TestContext { get; set; }=null!;
 
 		///<summary>For the class's [ClassInitialize].</summary>
@@ -565,6 +566,7 @@ INSERT INTO deposit (DepositNum,DateDeposit,BankAccountInfo,Amount,Memo,Batch,De
 				&& !x.Name.StartsWith("Setup, ",StringComparison.Ordinal)//the answers for the setup windows and lists: SetupReadsTests and ListReadsTests
 				&& !x.Name.StartsWith("Clinical, ",StringComparison.Ordinal)//ClinicalReadsTests
 				&& (x.Name==PaymentTrialReads.EOBS || !PaymentTrialReads.Get().Any(y => y.Name==x.Name))//LedgerListsTests, EobWindowTests
+				&& !PatientListReads.Get().Concat(WindowReads.Get()).Any(y => y.Name==x.Name)//each list and window has its own tests in OpenPmsApiTests
 				&& !AppointmentWindowReads.Get().Any(y => y.Name==x.Name)).ToList();//those for the windows of appointments: AppointmentEditTests, AppointmentListsTests and ScheduleWindowTests
 		}
 
