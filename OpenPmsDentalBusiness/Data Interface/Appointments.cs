@@ -2416,6 +2416,10 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Returns all appointments for the given patient, ordered from earliest to latest. Used in statements, appt cards, OtherAppts window, etc.</summary>
 		public static Appointment[] GetForPat(long patNum) {
+			if(Api.AppointmentsArea.AppointmentCalls.IsPlainReadOn()) {//PLAIN-READS
+				return patNum<=0 ? new Appointment[0] : Api.Rows.ApiRows.List(new Api.Rows.AppointmentFilter { PatNum=patNum })
+					.FindAll(x => x.AptDateTime.Year>=1880 || x.AptStatus!=ApptStatus.UnschedList).OrderBy(x => x.AptDateTime).ThenBy(x => x.AptNum).ToArray();
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Appointment[]>(MethodBase.GetCurrentMethod(),patNum);
 			}
@@ -2446,6 +2450,9 @@ namespace OpenPmsDentalBusiness{
 		public static Appointment GetOneApt(long aptNum) {
 			if(aptNum==0) {
 				return null;
+			}
+			if(Api.AppointmentsArea.AppointmentCalls.IsPlainReadOn()) {//PLAIN-READS
+				return Api.Rows.ApiRows.Get<Appointment>(aptNum);
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Appointment>(MethodBase.GetCurrentMethod(),aptNum);
@@ -2555,6 +2562,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<Appointment> GetMultApts(List<long> listAptNums) {
 			if(listAptNums.IsNullOrEmpty()) {
 				return new List<Appointment>();
+			}
+			if(Api.AppointmentsArea.AppointmentCalls.IsPlainReadOn()) {//PLAIN-READS
+				return Api.Rows.ApiRows.GetMany<Appointment>(listAptNums);
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Appointment>>(MethodBase.GetCurrentMethod(),listAptNums);

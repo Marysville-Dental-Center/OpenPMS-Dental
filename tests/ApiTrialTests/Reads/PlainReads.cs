@@ -9,7 +9,16 @@ using System.Linq;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.PatientsArea;
+using OpenPmsDentalBusiness.Api.Rows;
+using Appointment=OpenPmsDentalBusiness.Appointment;
+using ClaimProc=OpenPmsDentalBusiness.ClaimProc;
+using InsPlan=OpenPmsDentalBusiness.InsPlan;
+using InsSub=OpenPmsDentalBusiness.InsSub;
+using PatPlan=OpenPmsDentalBusiness.PatPlan;
 using Patient=OpenPmsDentalBusiness.Patient;
+using ProcNote=OpenPmsDentalBusiness.ProcNote;
+using Procedure=OpenPmsDentalBusiness.Procedure;
+using RefAttach=OpenPmsDentalBusiness.RefAttach;
 
 namespace ApiTrialTests.Reads {
 	public static class PlainReads {
@@ -18,24 +27,24 @@ namespace ApiTrialTests.Reads {
 		private static readonly EnumPermType[] _arrayRightsPatient={ EnumPermType.FamilyModule,EnumPermType.AppointmentsModule,EnumPermType.ChartModule,EnumPermType.AccountModule,EnumPermType.TPModule };
 
 		public static IEnumerable<ReadTrial> Get() {
-			return GetPatients().Concat(GetInsurance());
+			return GetPatients().Concat(GetInsurance()).Concat(GetProcedures());
 		}
 
 		#region Patients
 		private static IEnumerable<ReadTrial> GetPatients() {
-			yield return MakePatients("Patients.GetPat",new[] { "PatientRows.IsOn" },new[] { ApiOperations.GetPatient },x => ToList(Patients.GetPat(x)));
-			yield return MakePatients("Patients.GetLim",Array.Empty<string>(),new[] { ApiOperations.GetPatient },x => ToList(Patients.GetLim(x)),PatientRows.ColumnsLim.ToArray());
-			yield return MakePatients("Family.GetLim",Array.Empty<string>(),new[] { ApiOperations.GetPatient },x => ToList(Family.GetLim(x)),GetColumnsLim(false));
+			yield return MakePatients("Patients.GetPat",new[] { "PatientRows.IsOn" },new[] { ApiRowTables.Get<Patient>().Get! },x => ToList(Patients.GetPat(x)));
+			yield return MakePatients("Patients.GetLim",Array.Empty<string>(),new[] { ApiRowTables.Get<Patient>().Get! },x => ToList(Patients.GetLim(x)),PatientRows.ColumnsLim.ToArray());
+			yield return MakePatients("Family.GetLim",Array.Empty<string>(),new[] { ApiRowTables.Get<Patient>().Get! },x => ToList(Family.GetLim(x)),GetColumnsLim(false));
 			//The other rights that a patient's own row is given for are not enough for the family (PLAIN-READS, "Rights").
 			yield return new ReadTrial("Patients.GetFamily") { Operations=new[] { ApiOperations.GetPatientFamily },Rights=new[] { EnumPermType.FamilyModule },
 				Cases=x => FamilyReads.GetPatNums(x).Select(y => MakeCase("PatNum "+y,() => Patients.GetFamily(y).ListPats)) };
-			yield return new ReadTrial("Patients.GetFamilies") { Operations=new[] { ApiOperations.ListPatients },Rights=_arrayRightsPatient,
+			yield return new ReadTrial("Patients.GetFamilies") { Operations=new[] { ApiRowTables.Get<Patient>().List! },Rights=_arrayRightsPatient,
 				Cases=x => MakeForMany(x,false,y => Patients.GetFamilies(y).SelectMany(z => z.ListPats)) };
-			yield return new ReadTrial("Patients.GetLimForPats") { Operations=new[] { ApiOperations.ListPatients },Rights=_arrayRightsPatient,
+			yield return new ReadTrial("Patients.GetLimForPats") { Operations=new[] { ApiRowTables.Get<Patient>().List! },Rights=_arrayRightsPatient,
 				Cases=x => MakeForMany(x,true,y => Patients.GetLimForPats(y),GetColumnsLim(false)) };
-			yield return new ReadTrial("Patients.GetLimForPats, with the clinic") { Operations=new[] { ApiOperations.ListPatients },Rights=_arrayRightsPatient,
+			yield return new ReadTrial("Patients.GetLimForPats, with the clinic") { Operations=new[] { ApiRowTables.Get<Patient>().List! },Rights=_arrayRightsPatient,
 				Cases=x => MakeForMany(x,false,y => Patients.GetLimForPats(y,doIncludeClinicNum:true),GetColumnsLim(true)) };
-			yield return new ReadTrial("Patients.GetMultPats") { Operations=new[] { ApiOperations.ListPatients },Rights=_arrayRightsPatient,
+			yield return new ReadTrial("Patients.GetMultPats") { Operations=new[] { ApiRowTables.Get<Patient>().List! },Rights=_arrayRightsPatient,
 				Cases=x => MakeForMany(x,true,y => Patients.GetMultPats(y)) };
 		}
 
@@ -84,22 +93,73 @@ namespace ApiTrialTests.Reads {
 		private static readonly EnumPermType[] _arrayRightsInsPlan={ EnumPermType.FamilyModule,EnumPermType.ClaimView,EnumPermType.TPModule };
 
 		private static IEnumerable<ReadTrial> GetInsurance() {
-			yield return MakeByKey("InsSubs.GetOne","inssub","InsSubNum",ApiOperations.GetInsSub,_arrayRightsInsSub,InsSubs.GetOne,"InsuranceRows.IsOn");
-			yield return MakeByKey("InsPlans.RefreshOne","insplan","PlanNum",ApiOperations.GetInsPlan,_arrayRightsInsPlan,InsPlans.RefreshOne);
-			yield return MakeByKey("PatPlans.GetByPatPlanNum","patplan","PatPlanNum",ApiOperations.GetPatPlan,_arrayRightsInsPlan,PatPlans.GetByPatPlanNum);
-			yield return MakeByKeys("InsSubs.GetMany","inssub","InsSubNum",ApiOperations.ListInsSubs,_arrayRightsInsSub,InsSubs.GetMany);
-			yield return MakeByKeys("InsPlans.GetPlans","insplan","PlanNum",ApiOperations.ListInsPlans,_arrayRightsInsPlan,InsPlans.GetPlans);
-			yield return MakeByKeys("InsPlans.RefreshForSubList","insplan","PlanNum",ApiOperations.ListInsPlans,_arrayRightsInsPlan,
+			yield return MakeByKey("InsSubs.GetOne","inssub","InsSubNum",ApiRowTables.Get<InsSub>().Get!,_arrayRightsInsSub,InsSubs.GetOne,"InsuranceRows.IsOn");
+			yield return MakeByKey("InsPlans.RefreshOne","insplan","PlanNum",ApiRowTables.Get<InsPlan>().Get!,_arrayRightsInsPlan,InsPlans.RefreshOne);
+			yield return MakeByKey("PatPlans.GetByPatPlanNum","patplan","PatPlanNum",ApiRowTables.Get<PatPlan>().Get!,_arrayRightsInsPlan,PatPlans.GetByPatPlanNum);
+			yield return MakeByKeys("InsSubs.GetMany","inssub","InsSubNum",ApiRowTables.Get<InsSub>().List!,_arrayRightsInsSub,InsSubs.GetMany);
+			yield return MakeByKeys("InsPlans.GetPlans","insplan","PlanNum",ApiRowTables.Get<InsPlan>().List!,_arrayRightsInsPlan,InsPlans.GetPlans);
+			yield return MakeByKeys("InsPlans.RefreshForSubList","insplan","PlanNum",ApiRowTables.Get<InsPlan>().List!,_arrayRightsInsPlan,
 				x => InsPlans.RefreshForSubList(x.ConvertAll(y => new OpenPmsDentalBusiness.InsSub { PlanNum=y })));
-			yield return MakeByKeys("PatPlans.GetPatPlans","patplan","PatPlanNum",ApiOperations.ListPatPlans,_arrayRightsInsPlan,PatPlans.GetPatPlans);
-			yield return MakeByPatient("PatPlans.Refresh","PatPlanNum",new[] { ApiOperations.ListPatPlans },_arrayRightsInsPlan,PatPlans.Refresh);
-			yield return MakeByPatient("PatPlans.GetPatPlansForPat","PatPlanNum",new[] { ApiOperations.ListPatPlans },_arrayRightsInsPlan,PatPlans.GetPatPlansForPat);
-			yield return MakeByPatient("InsSubs.GetListForSubscriber","InsSubNum",new[] { ApiOperations.ListInsSubs },_arrayRightsInsSub,InsSubs.GetListForSubscriber);
+			yield return MakeByKeys("PatPlans.GetPatPlans","patplan","PatPlanNum",ApiRowTables.Get<PatPlan>().List!,_arrayRightsInsPlan,PatPlans.GetPatPlans);
+			yield return MakeByPatient("PatPlans.Refresh","PatPlanNum",new[] { ApiRowTables.Get<PatPlan>().List! },_arrayRightsInsPlan,PatPlans.Refresh);
+			yield return MakeByPatient("PatPlans.GetPatPlansForPat","PatPlanNum",new[] { ApiRowTables.Get<PatPlan>().List! },_arrayRightsInsPlan,PatPlans.GetPatPlansForPat);
+			yield return MakeByPatient("InsSubs.GetListForSubscriber","InsSubNum",new[] { ApiRowTables.Get<InsSub>().List! },_arrayRightsInsSub,InsSubs.GetListForSubscriber);
 			//Its rights are those that both lists have.
-			yield return MakeByPatient("InsSubs.RefreshForFam","InsSubNum",new[] { ApiOperations.ListInsSubs,ApiOperations.ListPatPlans },_arrayRightsInsSub,
+			yield return MakeByPatient("InsSubs.RefreshForFam","InsSubNum",new[] { ApiRowTables.Get<InsSub>().List!,ApiRowTables.Get<PatPlan>().List! },_arrayRightsInsSub,
 				x => InsSubs.RefreshForFam(new Family(new List<Patient> { new Patient { PatNum=x } })));
 		}
 		#endregion Insurance
+
+		#region Procedures, claim procedures, appointments and referrals
+		private static readonly EnumPermType[] _arrayRightsProcedure={ EnumPermType.ChartModule,EnumPermType.TPModule,EnumPermType.AppointmentsModule,EnumPermType.AccountModule };
+		private static readonly EnumPermType[] _arrayRightsClaimProc={ EnumPermType.ClaimView,EnumPermType.AccountModule,EnumPermType.TPModule };
+
+		private static IEnumerable<ReadTrial> GetProcedures() {
+			yield return MakeByKey("Procedures.GetOneProc","procedurelog","ProcNum",ApiRowTables.Get<Procedure>().Get!,_arrayRightsProcedure,x => OrNull(Procedures.GetOneProc(x,includeNote:false)),"ProcedureRows.IsOn");
+			yield return MakeNotes("Procedures.GetOneProc, with its note",x => x.Select(y => Procedures.GetOneProc(y,includeNote:true)).Where(y => y.ProcNum!=0),hasSecond:false);
+			yield return MakeByKeys("Procedures.GetManyProc","procedurelog","ProcNum",ApiRowTables.Get<Procedure>().List!,_arrayRightsProcedure,x => Procedures.GetManyProc(x,includeNote:false));
+			yield return MakeNotes("Procedures.GetManyProc, with their notes",x => Procedures.GetManyProc(x,includeNote:true),hasSecond:true);
+			yield return MakeByPatient("Procedures.Refresh","ProcNum",new[] { ApiRowTables.Get<Procedure>().List! },_arrayRightsProcedure,Procedures.Refresh);
+			yield return new ReadTrial("Procedures.GetProcsForSingle") { Operations=new[] { ApiRowTables.Get<Procedure>().List! },Rights=_arrayRightsProcedure,Cases=x =>
+				x.GetNums("SELECT DISTINCT AptNum FROM procedurelog WHERE AptNum>0 ORDER BY AptNum DESC LIMIT 5").Select(y => MakeRowsCase("AptNum "+y,"ProcNum",() => Procedures.GetProcsForSingle(y,isPlanned:false)))
+					.Concat(x.GetNums("SELECT DISTINCT PlannedAptNum FROM procedurelog WHERE PlannedAptNum>0 ORDER BY PlannedAptNum DESC LIMIT 3")
+						.Select(y => MakeRowsCase("PlannedAptNum "+y,"ProcNum",() => Procedures.GetProcsForSingle(y,isPlanned:true)))) };
+			yield return MakeByPatient("ClaimProcs.Refresh","ClaimProcNum",new[] { ApiRowTables.Get<ClaimProc>().List! },_arrayRightsClaimProc,x => ClaimProcs.Refresh(x),"ClaimProcRows.IsOn");
+			yield return MakeOfClaimProcs("ClaimProcs.GetForProcs","ProcNum",x => ClaimProcs.GetForProcs(x));
+			yield return MakeOfClaimProcs("ClaimProcs.GetForProcs, some statuses","ProcNum",x => ClaimProcs.GetForProcs(x,new List<ClaimProcStatus> { ClaimProcStatus.Received,ClaimProcStatus.Estimate }));
+			yield return MakeOfClaimProcs("ClaimProcs.RefreshForClaims","ClaimNum",ClaimProcs.RefreshForClaims);
+			yield return MakeByKey("Appointments.GetOneApt","appointment","AptNum",ApiRowTables.Get<Appointment>().Get!,new[] { EnumPermType.AppointmentsModule,EnumPermType.ChartModule },Appointments.GetOneApt,
+				"AppointmentCalls.IsPlainReadOn");
+			yield return MakeByPatient("Appointments.GetForPat","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },Appointments.GetForPat);
+			yield return MakeByPatient("RefAttaches.RefreshFiltered","RefAttachNum",new[] { ApiRowTables.Get<RefAttach>().List! },new[] { EnumPermType.FamilyModule,EnumPermType.ChartModule },
+				x => RefAttaches.RefreshFiltered(x,true,0));
+		}
+
+		private static Procedure? OrNull(Procedure procedure) {
+			return procedure.ProcNum==0 ? null : procedure;
+		}
+
+		///<summary>The note and its signatures are no columns of the procedure's table.</summary>
+		private static ReadTrial MakeNotes(string name,Func<List<long>,IEnumerable<Procedure>> funcRead,bool hasSecond) {
+			return new ReadTrial(name) { Operations=new[] { ApiRowTables.Get<ProcNote>().List! },Rights=new[] { EnumPermType.ChartModule },Cases=x => {
+				List<long> listProcNums=x.GetNums("SELECT DISTINCT ProcNum FROM procnote WHERE ProcNum>0 ORDER BY ProcNum DESC LIMIT 20").Append(NOBODY).ToList();
+				return new[] { new ReadCase("the last ones with a note",() => {
+					DataTable table=new DataTable("Notes") { Columns={ { "ProcNum",typeof(long) },"Note","User","Signature","Second" } };
+					foreach(Procedure procedure in funcRead(listProcNums.ToList())) {
+						table.Rows.Add(procedure.ProcNum,procedure.Note,procedure.UserNum,procedure.Signature+"|"+procedure.SigIsTopaz,hasSecond ? procedure.UserNum2+"|"+procedure.Signature2+"|"+procedure.SigIsTopaz2 : "");
+					}
+					return table;
+				}) { Rules=new ReadRules { Keys={ [ReadResult.NAME]="ProcNum" } } } };
+			} };
+		}
+
+		private static ReadTrial MakeOfClaimProcs(string name,string column,Func<List<long>,List<ClaimProc>> funcRead) {
+			return new ReadTrial(name) { Operations=new[] { ApiRowTables.Get<ClaimProc>().List! },Rights=_arrayRightsClaimProc,Cases=x => {
+				List<long> listNums=x.GetNums("SELECT DISTINCT "+column+" FROM claimproc WHERE "+column+">0 ORDER BY "+column+" DESC LIMIT 700").Append(NOBODY).ToList();
+				return new[] { MakeRowsCase("the last ones","ClaimProcNum",() => funcRead(listNums.ToList())) };
+			} };
+		}
+		#endregion Procedures, claim procedures, appointments and referrals
 
 		#region Any table
 		private static ReadCase MakeRowsCase<T>(string name,string key,Func<IEnumerable<T>> funcRead) where T:TableBase {
@@ -121,8 +181,8 @@ namespace ApiTrialTests.Reads {
 			} };
 		}
 
-		private static ReadTrial MakeByPatient<T>(string name,string key,ApiOperation[] arrayOperations,EnumPermType[] arrayRights,Func<long,IEnumerable<T>> funcRead) where T:TableBase {
-			return new ReadTrial(name) { Operations=arrayOperations,Rights=arrayRights,Cases=x => FamilyReads.GetPatNums(x).Append(NOBODY).Select(y => MakeRowsCase("PatNum "+y,key,() => funcRead(y))) };
+		private static ReadTrial MakeByPatient<T>(string name,string key,ApiOperation[] arrayOperations,EnumPermType[] arrayRights,Func<long,IEnumerable<T>> funcRead,params string[] arrayCovers) where T:TableBase {
+			return new ReadTrial(name) { Covers=arrayCovers,Operations=arrayOperations,Rights=arrayRights,Cases=x => FamilyReads.GetPatNums(x).Append(NOBODY).Select(y => MakeRowsCase("PatNum "+y,key,() => funcRead(y))) };
 		}
 		#endregion Any table
 	}

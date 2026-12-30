@@ -73,6 +73,20 @@ The API's list has no deleted patients unless they are asked for. Whoever is mis
 | `InsSubs.RefreshForFam` | `listInsSubs` once for each member, `listPatPlans` for all, then the subscriptions of others that cover somebody | the list takes one subscriber; with a filter by several the members are one question |
 | `InsSubs.GetNumbersOfPlans` | coverage, subscriptions and plans, one question each | |
 
+## Procedures, claim procedures, appointments and referrals
+
+| Reader | Asks | |
+|---|---|---|
+| `Procedures.GetOneProc` | `getProcedure`, with the note `listProcNotes` | an empty procedure when there is none. The newest note, and of several in one second the last one; its second signature is not brought along, as before |
+| `Procedures.GetManyProc`, `GetProcsFromClaimProcs` | `listProcedures` by numbers, with the notes `listProcNotes` for all of them | by number, each once; the second signature, too |
+| `Procedures.Refresh` | `listProcedures` by patient | by date, without deleted ones |
+| `Procedures.GetProcsForSingle` | `listProcedures` by appointment, or by planned appointment | in the order in which they were entered |
+| `ClaimProcs.Refresh`, `GetForProcs`, `RefreshForProcs`, `RefreshForClaims` | `listClaimProcs` by patients, by procedures and statuses, by claims | a patient's by the claim's lines, the others by number |
+| `Appointments.GetOneApt`, `GetMultApts`, `GetForPat` | `getAppointment`, `listAppointments` | a patient's by time, without one on the unscheduled list that never had a time |
+| `RefAttaches.Refresh`, `RefreshFiltered` | `listRefAttachs` by patient | in the window's order, without one whose referral source is gone |
+
+The API's list has no deleted procedures. One that is missing in the answer is asked for by its number, because an old claim or note can still name it.
+
 ## Rights
 
 The operations ask these rights, any one of which is enough. A user without them is refused, where the database gave every user every row:
@@ -83,6 +97,12 @@ The operations ask these rights, any one of which is enough. A user without them
 | `getPatientFamily` | Family module |
 | `getInsSub`, `listInsSubs` | Family module or Claims View |
 | `getInsPlan`, `listInsPlans`, `getPatPlan`, `listPatPlans` | Family module, Claims View or Treatment Plan module |
+| `getProcedure`, `listProcedures` | Chart, Treatment Plan, Appointments or Account module |
+| `listProcNotes` | Chart module |
+| `listClaimProcs` | Claims View, Account or Treatment Plan module |
+| `getAppointment` | Appointments or Chart module |
+| `listAppointments` | Appointments module |
+| `listRefAttachs` | Family or Chart module |
 
 ## Tests
 
@@ -91,3 +111,4 @@ The operations ask these rights, any one of which is enough. A user without them
 | Each reader both ways, every column, for every user of the trial: patients of each status, large families, without a birth date, deleted, nobody, 2,500 at once; the insurance tables' first and last rows, and more than one question takes | `tests/ApiTrialTests/Reads/PlainReads.cs` |
 | The questions counted; what is hidden, typed, stored as a mask; the class by reflection, in XML and as a copy; deleted and missing patients; `KeepDirect` and `KeepWhole` | `tests/OpenPmsApiTests/PatientRowsTests.cs` |
 | The questions counted; a family's own subscriptions and those that cover it; what is in the caller's list is not asked for | `tests/OpenPmsApiTests/InsuranceRowsTests.cs` |
+| The newest note, many notes in one question, deleted procedures, the order of each list | `tests/OpenPmsApiTests/ProcedureRowsTests.cs` |

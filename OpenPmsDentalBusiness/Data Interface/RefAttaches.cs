@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
+using System.Linq;
 using System.Reflection;
 using OpenPmsDentalBusiness.Api.PatientsArea;
 
@@ -43,6 +44,10 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>For the ReferralsPatient window.  showAll is only used for the referred procs view.</summary>
 		public static List<RefAttach> RefreshFiltered(long patNum,bool showAll,long procNum) {
+			if(PatientRows.IsOn()) {//PLAIN-READS
+				return patNum<=0 ? new List<RefAttach>() : Api.Rows.ApiRows.List(new Api.Rows.RefAttachFilter { PatNum=patNum })
+					.FindAll(x => Referrals.GetFirstOrDefault(y => y.ReferralNum==x.ReferralNum)!=null && (procNum==0 || showAll || x.ProcNum==procNum)).OrderBy(x => x.ItemOrder).ThenBy(x => x.RefAttachNum).ToList();
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<RefAttach>>(MethodBase.GetCurrentMethod(),patNum,showAll,procNum);
 			}

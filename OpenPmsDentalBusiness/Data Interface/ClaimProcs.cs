@@ -775,6 +775,9 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary></summary>
 		public static List<ClaimProc> Refresh(long patNum) {
+			if(Api.ClaimsArea.ClaimProcRows.IsOn()) {//PLAIN-READS
+				return Api.ClaimsArea.ClaimProcRows.GetOfPatients(new[] { patNum }).OrderBy(x => x.LineNumber).ToList();
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ClaimProc>>(MethodBase.GetCurrentMethod(),patNum);
 			}
@@ -786,6 +789,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<ClaimProc> Refresh(List<long> listPatNums) {
 			if(listPatNums.Count==0) {
 				return new List<ClaimProc>();
+			}
+			if(Api.ClaimsArea.ClaimProcRows.IsOn()) {//PLAIN-READS
+				return Api.ClaimsArea.ClaimProcRows.GetOfPatients(listPatNums);
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ClaimProc>>(MethodBase.GetCurrentMethod(),listPatNums);
@@ -912,6 +918,9 @@ namespace OpenPmsDentalBusiness{
 			if(listClaimNums.Count==0) {
 				return new List<ClaimProc>();
 			}
+			if(Api.ClaimsArea.ClaimProcRows.IsOn()) {//PLAIN-READS
+				return Api.ClaimsArea.ClaimProcRows.GetOfClaims(listClaimNums);
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ClaimProc>>(MethodBase.GetCurrentMethod(),listClaimNums);
 			}
@@ -980,6 +989,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<ClaimProc> RefreshForProcs(List<long> listProcNums) {
 			if(listProcNums==null || listProcNums.Count==0) {
 					return new List<ClaimProc>();//No point going to middle tier.
+			}
+			if(Api.ClaimsArea.ClaimProcRows.IsOn()) {//PLAIN-READS
+				return Api.ClaimsArea.ClaimProcRows.GetOfProcedures(listProcNums);
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ClaimProc>>(MethodBase.GetCurrentMethod(),listProcNums);
@@ -1470,6 +1482,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<ClaimProc> GetForProcs(List<long> listProcNums,List<ClaimProcStatus> listClaimProcStatuses=null,bool useDataReader=false) {
 			if(listProcNums.IsNullOrEmpty()) {
 				return new List<ClaimProc>();
+			}
+			if(Api.ClaimsArea.ClaimProcRows.IsOn()) {//PLAIN-READS
+				return Api.ClaimsArea.ClaimProcRows.GetOfProcedures(listProcNums,listClaimProcStatuses);
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ClaimProc>>(MethodBase.GetCurrentMethod(),listProcNums,listClaimProcStatuses,useDataReader);

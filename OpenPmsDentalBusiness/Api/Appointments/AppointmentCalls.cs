@@ -72,6 +72,11 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 				: ApiRouting.AreasInThisBuild.Contains(ApiArea.Appointments));
 		}
 
+		///<summary>Whether the plain readers of appointments ask the API (PLAIN-READS). Not inside KeepDirect: a save that writes the tables itself works on the database's rows.</summary>
+		public static bool IsPlainReadOn() {
+			return _asyncLocalKeptDirect.Value==0 && ApiRouting.IsReadRouted(ApiArea.Appointments);
+		}
+
 		///<summary>First in a writer that no routed save calls: were it called, it would write beside the API, so it stops and names itself.</summary>
 		public static void CheckDirect(string method) {
 			if(IsOn()) {

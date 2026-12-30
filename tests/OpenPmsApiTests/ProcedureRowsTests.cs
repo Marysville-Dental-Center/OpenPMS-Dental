@@ -1,0 +1,138 @@
+﻿// PLAIN-READS (docs/port-notes/PLAIN-READS.md): the plain readers of procedures, claim procedures and appointments through the OpenPMS API, against the fake API's rows, with the questions counted.
+// That both ways give the same rows is the trial's (tests/ApiTrialTests/Reads/PlainReads.cs). No database exists in this suite. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.AppointmentsArea;
+using Appointment=OpenPmsDentalBusiness.Appointment;
+using ClaimProc=OpenPmsDentalBusiness.ClaimProc;
+using ProcNote=OpenPmsDentalBusiness.ProcNote;
+using Procedure=OpenPmsDentalBusiness.Procedure;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class ProcedureRowsTests {
+		private const long PATIENT=21;
+		private PlainRowsKit _kit=null!;
+
+		[TestInitialize]
+		public void TestInitialize() {
+			_kit=new PlainRowsKit(ApiArea.Procedures,ApiArea.Claims,ApiArea.Appointments,ApiArea.Patients);
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			_kit.Dispose();
+		}
+
+		private static JsonNode? ToKey(long num) {
+			return num==0 ? null : JsonValue.Create(num);
+		}
+
+		private long AddProcedure(string procDate,string status="C",long aptNum=0) {
+			return _kit.Add<Procedure>(new JsonObject { ["PatNum"]=PATIENT,["ProcDate"]=procDate,["ProcStatus"]=status,["AptNum"]=ToKey(aptNum) });
+		}
+
+		private void AddNote(long procNum,string time,string note,string signature="",string signature2="") {
+			_kit.Add<ProcNote>(new JsonObject { ["PatNum"]=PATIENT,["ProcNum"]=procNum,["EntryDateTime"]="2026-12-01T"+time+":00-08:00",["Note"]=note,["UserNum"]=5,["Signature"]=signature,["SigIsTopaz"]=false,
+				["UserNum2"]=6,["Signature2"]=signature2 });
+		}
+
+		#region Procedures
+		///<summary>The newest note; of two in the same second the one with the higher number. A procedure that is not there is an empty one and no null, as from the database.</summary>
+		[TestMethod]
+		public void OneProcedure_WithItsNewestNote() {
+			long procNum=AddProcedure("2026-11-02");
+			AddNote(procNum,"09:00","first");
+			AddNote(procNum,"10:00","second");
+			AddNote(procNum,"10:00","third",signature:"sig");
+			_kit.TakeRequests();
+			Assert.AreEqual("",Procedures.GetOneProc(procNum,includeNote:false).Note);
+			Assert.AreEqual(1,_kit.TakeRequests().Count);
+			Procedure procedure=Procedures.GetOneProc(procNum,includeNote:true);
+			Assert.AreEqual("third sig 5",procedure.Note+" "+procedure.Signature+" "+procedure.UserNum);
+			Assert.AreEqual(2,_kit.TakeRequests().Count);
+			Assert.AreEqual(0,Procedures.GetOneProc(999999,includeNote:true).ProcNum);
+			_kit.TakeRequests();
+			Assert.AreEqual(0,Procedures.GetOneProc(0,includeNote:true).ProcNum);
+			Assert.AreEqual(0,_kit.TakeRequests().Count);
+		}
+
+		///<summary>The procedures in one question and all their notes in another, never one for each. Here the second signature comes along, too.</summary>
+		[TestMethod]
+		public void ManyProcedures_WithTheirNotes_AreTwoQuestions() {
+			long procNumFirst=AddProcedure("2026-11-02");
+			long procNumSecond=AddProcedure("2026-11-01");
+			AddNote(procNumFirst,"09:00","one",signature:"a",signature2:"b");
+			AddNote(procNumSecond,"09:00","");
+			_kit.TakeRequests();
+			List<Procedure> listProcedures=Procedures.GetManyProc(new List<long> { procNumSecond,procNumFirst,procNumFirst },includeNote:true);
+			CollectionAssert.AreEqual(new[] { procNumFirst,procNumSecond },listProcedures.Select(x => x.ProcNum).ToList());
+			Assert.AreEqual("one a b 6",listProcedures[0].Note+" "+listProcedures[0].Signature+" "+listProcedures[0].Signature2+" "+listProcedures[0].UserNum2);
+			Assert.AreEqual(0,listProcedures[1].UserNum,"an empty note is none");
+			Assert.AreEqual(2,_kit.TakeRequests().Count);
+			Assert.AreEqual(0,Procedures.GetManyProc(new List<long>(),includeNote:true).Count);
+			Assert.AreEqual(0,_kit.TakeRequests().Count);
+		}
+
+		///<summary>A patient's by their dates and without deleted ones; an appointment's in the order in which they were entered.</summary>
+		[TestMethod]
+		public void OfAPatient_AndOfAnAppointment() {
+			long procNumLate=AddProcedure("2026-11-20",aptNum:31);
+			long procNumEarly=AddProcedure("2026-11-03","TP",aptNum:31);
+			AddProcedure("2026-11-01","D");
+			_kit.TakeRequests();
+			CollectionAssert.AreEqual(new[] { procNumEarly,procNumLate },Procedures.Refresh(PATIENT).Select(x => x.ProcNum).ToList());
+			CollectionAssert.AreEqual(new[] { procNumLate,procNumEarly },Procedures.GetProcsForSingle(31,isPlanned:false).Select(x => x.ProcNum).ToList());
+			Assert.AreEqual(0,Procedures.GetProcsForSingle(31,isPlanned:true).Count);
+			Assert.AreEqual(3,_kit.TakeRequests().Count);
+		}
+		#endregion Procedures
+
+		#region Claim procedures
+		[TestMethod]
+		public void ClaimProcedures_OfAPatient_OfProcedures_AndOfClaims() {
+			long Add(long procNum,long claimNum,int lineNumber,string status) => _kit.Add<ClaimProc>(new JsonObject { ["PatNum"]=PATIENT,["ProcNum"]=procNum,["ClaimNum"]=ToKey(claimNum),["LineNumber"]=lineNumber,
+				["Status"]=status });
+			long second=Add(41,51,2,"Received");
+			long first=Add(42,51,1,"NotReceived");
+			long estimate=Add(42,0,0,"Estimate");
+			_kit.TakeRequests();
+			CollectionAssert.AreEqual(new[] { estimate,first,second },ClaimProcs.Refresh(PATIENT).Select(x => x.ClaimProcNum).ToList(),"by the claim's lines");
+			CollectionAssert.AreEqual(new[] { first,estimate },ClaimProcs.GetForProcs(new List<long> { 42 }).Select(x => x.ClaimProcNum).ToList());
+			CollectionAssert.AreEqual(new[] { second,first },ClaimProcs.RefreshForClaims(new List<long> { 51,51 }).Select(x => x.ClaimProcNum).ToList());
+			Assert.AreEqual(3,_kit.TakeRequests().Count);
+			Assert.AreEqual(0,ClaimProcs.RefreshForProcs(new List<long>()).Count);
+			Assert.AreEqual(0,_kit.TakeRequests().Count);
+		}
+		#endregion Claim procedures
+
+		#region Appointments
+		///<summary>A patient's by their times; one on the unscheduled list that never had a time is not among them.</summary>
+		[TestMethod]
+		public void Appointments_One_AndAPatients() {
+			long Add(string? dateTime,string status) => _kit.Add<Appointment>(new JsonObject { ["PatNum"]=PATIENT,["AptDateTime"]=dateTime,["AptStatus"]=status });
+			long late=Add("2026-12-20T09:00:00-08:00","Scheduled");
+			long early=Add("2026-12-02T09:00:00-08:00","Complete");
+			long planned=Add(null,"Planned");
+			Add(null,"UnschedList");
+			_kit.TakeRequests();
+			Assert.AreEqual(PATIENT,Appointments.GetOneApt(late).PatNum);
+			CollectionAssert.AreEqual(new[] { planned,early,late },Appointments.GetForPat(PATIENT).Select(x => x.AptNum).ToList());
+			Assert.AreEqual(2,_kit.TakeRequests().Count);
+			Assert.IsNull(Appointments.GetOneApt(999999));
+			_kit.TakeRequests();
+			Assert.IsNull(Appointments.GetOneApt(0));
+			Assert.AreEqual(0,_kit.TakeRequests().Count);
+			using(AppointmentCalls.KeepDirect()) {
+				Assert.IsFalse(AppointmentCalls.IsPlainReadOn());
+			}
+		}
+		#endregion Appointments
+	}
+}

@@ -146,6 +146,9 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Gets all procedures for a single patient, without notes.  Does not include deleted procedures.</summary>
 		public static List<Procedure> Refresh(long patNum) {
+			if(Api.Procs.ProcedureRows.IsOn()) {//PLAIN-READS
+				return Api.Procs.ProcedureRows.GetOfPatient(patNum);
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Procedure>>(MethodBase.GetCurrentMethod(),patNum);
 			}
@@ -373,6 +376,9 @@ namespace OpenPmsDentalBusiness {
 			if(procNum==0) {
 				return new Procedure();
 			}
+			if(Api.Procs.ProcedureRows.IsOn()) {//PLAIN-READS
+				return Api.Procs.ProcedureRows.Get(procNum,includeNote)??new Procedure();
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Procedure>(MethodBase.GetCurrentMethod(),procNum,includeNote);
 			}
@@ -404,6 +410,9 @@ namespace OpenPmsDentalBusiness {
 		public static List<Procedure> GetManyProc(List<long> listProcNums,bool includeNote) {
 			if(listProcNums==null || listProcNums.Count==0) {
 				return new List<Procedure>();
+			}
+			if(Api.Procs.ProcedureRows.IsOn()) {//PLAIN-READS
+				return Api.Procs.ProcedureRows.GetMany(listProcNums,includeNote);
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Procedure>>(MethodBase.GetCurrentMethod(),listProcNums,includeNote);
@@ -443,6 +452,9 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Gets Procedures for a single appointment directly from the database, in the order they were entered. Without the order MariaDB gave them by their codes or by their place in the file, and the Audit Trail
 		///and the notes of a visit set complete followed that.</summary>
 		public static List<Procedure> GetProcsForSingle(long aptNum,bool isPlanned) {
+			if(Api.Procs.ProcedureRows.IsOn()) {//PLAIN-READS
+				return Api.Procs.ProcedureRows.GetOfAppointment(aptNum,isPlanned);
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Procedure>>(MethodBase.GetCurrentMethod(),aptNum,isPlanned);
 			}
@@ -540,6 +552,9 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Gets all procedures associated with corresponding claimprocs. Returns empty procedure list if an empty list was passed in.</summary>
 		public static List<Procedure> GetProcsFromClaimProcs(List<ClaimProc> listClaimProc) {
+			if(Api.Procs.ProcedureRows.IsOn()) {//PLAIN-READS
+				return Api.Procs.ProcedureRows.GetMany(listClaimProc.Select(x => x.ProcNum),hasNote:false);
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Procedure>>(MethodBase.GetCurrentMethod(),listClaimProc);
 			}
