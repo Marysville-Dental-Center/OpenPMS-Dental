@@ -35,6 +35,13 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		public long PatNum { get; }
 		///<summary>The stored sheet, task or claim; 0 for a new one, and for what has none.</summary>
 		public long Key { get; }
+		///<summary>Of a dashboard's layout, for the pictures that it shows of the patient now; 0 for a list to choose from.</summary>
+		public long SheetDefNum { get; private set; }
+
+		///<summary>With the right to the layout.</summary>
+		public static ImageAccess OfDashboard(long sheetDefNum,long patNum) {
+			return new ImageAccess(ImageChosenFor.Sheet,patNum) { SheetDefNum=sheetDefNum };
+		}
 
 		public ImageAccess(ImageChosenFor imageChosenFor,long patNum,long key=0) {
 			For=imageChosenFor;
@@ -65,6 +72,9 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 
 		///<summary>isPatNumInPath: of the list, whose patient is in the path.</summary>
 		internal List<KeyValuePair<string,string>> ToQuery(bool isPatNumInPath=false) {
+			if(SheetDefNum>0) {
+				return new List<KeyValuePair<string,string>> { KeyValuePair.Create(nameof(SheetDefNum),ToText(SheetDefNum)),KeyValuePair.Create(nameof(PatNum),ToText(PatNum)) };
+			}
 			List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>> { KeyValuePair.Create("For",For.ToString()) };
 			if(!isPatNumInPath) {
 				listQuery.Add(KeyValuePair.Create(nameof(PatNum),ToText(PatNum)));
@@ -86,7 +96,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		}
 
 		public bool Equals(ImageAccess? other) {
-			return other!=null && For==other.For && PatNum==other.PatNum && Key==other.Key;
+			return other!=null && For==other.For && PatNum==other.PatNum && Key==other.Key && SheetDefNum==other.SheetDefNum;
 		}
 
 		public override bool Equals(object? obj) {
@@ -94,7 +104,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		}
 
 		public override int GetHashCode() {
-			return HashCode.Combine(For,PatNum,Key);
+			return HashCode.Combine(For,PatNum,Key,SheetDefNum);
 		}
 	}
 

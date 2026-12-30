@@ -28,6 +28,11 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		///<summary>Whether this build reads it through the API, answered without the API: then the window needs no more of the patient than the number.</summary>
 		public static bool IsOn => ApiRouting.IsReadInThisBuild(ApiArea.Patients);
 
+		///<summary>The patient whom one pop-up is for, for the window that edits it. Null when they are gone.</summary>
+		public static Patient? GetPatient(long patNum) {
+			return IsOn ? Rows.ApiRows.Get<Patient>(patNum) : Patients.GetPat(patNum);
+		}
+
 		///<summary>withArchived: also those that were deleted, each as it was last.</summary>
 		public static FamilyPopupList Get(Patient patient,bool withArchived) {
 			if(ApiRouting.IsReadRouted(ApiArea.Patients)) {

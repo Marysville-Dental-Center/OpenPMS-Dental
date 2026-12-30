@@ -411,7 +411,7 @@ namespace OpenPmsDentalBusiness{
 			return sheetNew;
 		}
 
-		public static Sheet CreateSheetFromSheetDef(SheetDef sheetDef,long patNum = 0,bool hidePaymentOptions = false) {
+		public static Sheet CreateSheetFromSheetDef(SheetDef sheetDef,long patNum = 0,bool hidePaymentOptions = false,string languagePat=null) {
 			bool FieldIsPaymentOptionHelper(SheetFieldDef sheetFieldDef) {
 				if(sheetFieldDef.IsPaymentOption) {
 					return true;
@@ -474,7 +474,7 @@ namespace OpenPmsDentalBusiness{
 				return listSheetFields;
 			}
 			//Blank string will use 'Default' translation. READS-FORMS: filled through the OpenPMS API, the fields come in the patient's language.
-			string language=patNum==0 || FormFills.IsOfApi(sheetDef.SheetType) ? "" : Patients.GetPat(patNum).Language;
+			string language=languagePat??(patNum==0 || FormFills.IsOfApi(sheetDef.SheetType) ? "" : Patients.GetPat(patNum).Language);
 			Sheet sheet=new Sheet();
 			sheet.IsNew=true;
 			sheet.DateTimeSheet=DateTime.Now;

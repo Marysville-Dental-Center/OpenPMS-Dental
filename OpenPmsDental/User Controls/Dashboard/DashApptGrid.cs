@@ -8,6 +8,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 
 namespace OpenPmsDental {
 	public partial class DashApptGrid:UserControl,IDashWidgetField {
@@ -59,7 +60,7 @@ namespace OpenPmsDental {
 			if(e.EventType!=ODEventType.AppointmentEdited){
 				return;
 			}
-			if(PatientCur==null) {
+			if(PatientCur==null || DashboardReads.IsOn()) {//through the API the dashboard hears of it by itself
 				return;
 			}
 			bool isRefreshRequired=false;
@@ -186,7 +187,8 @@ namespace OpenPmsDental {
 		///to the user and RefreshAppts will be invoked in order to remove the invalid appt from the UI.</summary>
 		public bool IsSelectedApptOtherNull() {
 			//The number is the row's own: the grid has fewer rows than ListApptOthers, as a planned appointment that is completed has none.
-			if(gridMain.GetSelectedIndex()==-1 || Appointments.GetOneApt(gridMain.SelectedTag<long>())==null) {
+			//Through the API Edit Appointment itself says that it is gone.
+			if(gridMain.GetSelectedIndex()==-1 || (!DashboardReads.IsOn() && Appointments.GetOneApt(gridMain.SelectedTag<long>())==null)) {
 				MsgBox.Show(this,"Selected appointment no longer exists.");
 				RefreshInPlace();
 				return true;

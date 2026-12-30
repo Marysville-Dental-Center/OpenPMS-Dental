@@ -56,6 +56,7 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 				"RXNORM" => RxNorms.GetByRxCuis(listCodes).Select(x => (x.RxCui,x.Description)),
 				"LOINC" => Loincs.GetForCodeList(string.Join(",",listCodes)).Select(x => (x.LoincCode,x.NameShort)),
 				"ICD9CM" => listCodes.Select(x => (x,ICD9s.GetByCode(x)?.Description)).Where(x => x.Item2!=null).Select(x => (x.x,x.Item2!)),//in memory
+				"CVX" => Cvxs.GetNames(listCodes).Select(x => (x.Key,x.Value)),
 				"CPT" => listCodes.Select(x => Cpts.GetByCode(x)).Where(x => x!=null).Select(x => (x.CptCode,x.Description)),
 				"HCPCS" => listCodes.Select(x => Hcpcses.GetByCode(x)).Where(x => x!=null).Select(x => (x.HcpcsCode,x.DescriptionShort)),
 				"CDT" => listCodes.Select(x => (x,ProcedureCodes.GetProcCode(x).Descript)),//in memory

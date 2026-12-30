@@ -456,8 +456,17 @@ namespace OpenPmsDentalBusiness {
 		private static List<Procedure> GetManyProcApi(List<long> listProcNums,bool includeNote) {
 			Meth.NoCheckMiddleTierRole();
 			List<Procedure> listProcedures=ApiRows.GetMany<Procedure>(listProcNums);
-			if(!includeNote || listProcedures.Count==0) {
-				return listProcedures;
+			if(includeNote) {
+				FillNewestNotesApi(listProcedures);
+			}
+			return listProcedures;
+		}
+
+		///<summary>Each with its newest note, by one call for all.</summary>
+		internal static void FillNewestNotesApi(List<Procedure> listProcedures) {
+			Meth.NoCheckMiddleTierRole();
+			if(listProcedures.Count==0) {
+				return;
 			}
 			ILookup<long,ProcNote> lookupProcNotes=ApiRows.List(new ProcNoteFilter { ProcNums=listProcedures.ConvertAll(x => x.ProcNum) }).ToLookup(x => x.ProcNum);
 			foreach(Procedure procedure in listProcedures) {
@@ -471,7 +480,6 @@ namespace OpenPmsDentalBusiness {
 				procedure.Signature=procNote.Signature;
 				ProcNotes.CopySecondSignatureTo(procNote,procedure);
 			}
-			return listProcedures;
 		}
 
 		///<summary>Gets Procedures for a single appointment directly from the database, in the order they were entered. Without the order MariaDB gave them by their codes or by their place in the file, and the Audit Trail

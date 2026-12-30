@@ -122,6 +122,9 @@ namespace OpenPmsApi.Tests {
 					areaKit.Rows.AddStored(apiRowTable,jsonObject);
 				});
 			}
+			Store(Crud.PatientCrud.SelectMany("SELECT * FROM patient"));
+			Store(Crud.PopupCrud.SelectMany("SELECT * FROM popup"));
+			Store(Crud.AppointmentCrud.SelectMany("SELECT * FROM appointment"));
 			Store(Crud.AllergyCrud.SelectMany("SELECT * FROM allergy"));
 			Store(Crud.DiseaseCrud.SelectMany("SELECT * FROM disease"));
 			Store(Crud.MedicationPatCrud.SelectMany("SELECT * FROM medicationpat"));
@@ -244,8 +247,102 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(2,areaKit.TakeRequests().Count);
 		}
 
+		///<summary>What was charted at a visit, with the group notes that belong to it: one of the other appointment of the day, and one with a procedure of another day. A deleted procedure counts for nothing.</summary>
+		[TestMethod]
+		public void VisitChart_IsTheSame_BothWays_InFiveQuestions() {
+			string today=DateTime.Today.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
+			string yesterday=DateTime.Today.AddDays(-1).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
+			string[] arrayDeletes={ "DELETE FROM appointment WHERE PatNum=904","DELETE FROM procedurelog WHERE PatNum=904","DELETE FROM procnote WHERE PatNum=904","DELETE FROM procgroupitem WHERE ProcGroupItemNum BETWEEN 911 AND 916" };
+			try {
+				foreach(string command in new[] {
+					"INSERT INTO appointment (AptNum,PatNum,AptStatus,AptDateTime,ProvNum,Note,ProcDescript,Pattern) VALUES (911,904,2,'"+today+" 09:00:00',1,'','',''),(912,904,2,'"+today+" 14:00:00',1,'','','')",
+					"INSERT INTO procedurelog (ProcNum,PatNum,AptNum,CodeNum,ProvNum,ProcStatus,ProcDate) VALUES (911,904,911,1,1,2,'"+today+"'),(912,904,912,1,1,2,'"+today+"'),(913,904,0,1,1,3,'"+today+"'),"
+						+"(914,904,0,1,1,3,'"+today+"'),(915,904,0,1,1,2,'"+yesterday+"'),(916,904,912,1,1,"+(int)ProcStat.D+",'"+today+"')",
+					"INSERT INTO procgroupitem (ProcGroupItemNum,ProcNum,GroupNum) VALUES (911,911,913),(912,915,913),(913,912,914),(914,916,913)",
+					"INSERT INTO procnote (ProcNoteNum,PatNum,ProcNum,EntryDateTime,UserNum,Note,SigIsTopaz,Signature,Signature2) VALUES (913,904,913,'2026-03-04 10:00:00',7,'Of the morning',0,'',''),"
+						+"(914,904,914,'2026-03-04 10:00:00',7,'Of the afternoon',0,'','')" })
+				{
+					DataCore.NonQ(command);
+				}
+				string Describe() {
+					VisitChart visitChart=VisitChart.ReadOf(904,911)!;
+					string GetNums(IEnumerable<long> nums) => string.Join(",",nums.OrderBy(x => x));
+					return string.Join("\n",visitChart.ListProcedures.Select(x => x.ProcNum+" "+x.Note+" in "+GetNums(visitChart.GetGroupNums(x.ProcNum))+" has "+GetNums(visitChart.GetAttached(x.ProcNum).Select(y => y.ProcNum))
+						+(visitChart.IsOthers(x,911) ? " other's" : "")+(visitChart.IsOthersNote(x.ProcNum,911) ? " other's note" : "")))+"\n"+(visitChart.Get(916)==null)+(VisitChart.ReadOf(903,911)==null);
+				}
+				string expected=Describe();
+				Assert.AreEqual("911  in 913 has \n912  in 914 has  other's\n913 Of the morning in  has 911,915\n914 Of the afternoon in  has 912 other's note\nTrueTrue",expected);
+				AreaKit areaKit=MakeKit();
+				areaKit.Api.Serve(ApiOperations.ListProcedureGroupNotes,call => new JsonObject { ["Items"]=new JsonArray(call.Query["PatNum"]!="904" ? new JsonNode[0] : new[] { (913L,new long[] { 911,915 }),(914L,new long[] { 912 }) }
+					.Select(x => (JsonNode)new JsonObject { ["ProcNum"]=x.Item1,["PatNum"]=904,["ProcNums"]=new JsonArray(x.Item2.Select(y => (JsonNode)y).ToArray()),["Note"]="",["IsSigned"]=false }).ToArray()) });
+				ApiRouting.FuncIsReadRoutedOverride=x => true;
+				areaKit.TakeRequests();
+				using(DatabaseGuard.On()) {
+					Assert.AreEqual(expected,Describe());
+				}
+				List<string> listRequests=areaKit.TakeRequests();
+				Assert.AreEqual(1+5+1,listRequests.Count,string.Join("\n",listRequests)+"\nWhich day, the day, and the procedure asked for with another patient's number.");
+			}
+			finally {
+				foreach(string command in arrayDeletes) {
+					DataCore.NonQ(command);
+				}
+			}
+		}
+
+		///<summary>One code by itself, several by the whole list: one question. One that the list has not has no name.</summary>
+		[TestMethod]
+		public void VaccineCodes_HaveTheSameNames_BothWays() {
+			DataCore.NonQ("INSERT INTO cvx (CvxCode,Description,IsActive) VALUES ('T01','Sample vaccine',''),('T02','Other vaccine','')");
+			try {
+				string Describe() => string.Join("; ",new[] { new[] { "T01" },new[] { "T01","T02","T99" },new[] { "T99" },new string[0] }
+					.Select(x => string.Join(",",CodedRows.GetNames("CVX",x).OrderBy(y => y.Key,StringComparer.Ordinal).Select(y => y.Key+"="+y.Value))));
+				string expected=Describe();
+				Assert.AreEqual("T01=Sample vaccine; T01=Sample vaccine,T02=Other vaccine; ; ",expected);
+				AreaKit areaKit=MakeKit();
+				areaKit.Api.Serve(ApiOperations.ListCvxs,call => new JsonObject { ["Items"]=new JsonArray(new[] { ("T01","Sample vaccine"),("T02","Other vaccine") }.Where(x => call.Query.GetValueOrDefault("CvxCode",x.Item1)==x.Item1)
+					.Select((x,i) => (JsonNode)new JsonObject { ["CvxNum"]=i+1,["CvxCode"]=x.Item1,["Description"]=x.Item2,["IsActive"]="" }).ToArray()),["Next"]=null,["ServerDateTime"]="2026-03-04T10:00:00-08:00" });
+				ApiRouting.FuncIsReadRoutedOverride=x => true;
+				areaKit.TakeRequests();
+				using(DatabaseGuard.On()) {
+					Assert.AreEqual(expected,Describe());
+				}
+				Assert.AreEqual(3,areaKit.TakeRequests().Count);
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM cvx WHERE CvxCode IN('T01','T02')");
+			}
+		}
+
 		private static string GetText(GridOD gridOD) {
 			return string.Join("\n",gridOD.ListGridRows.Select(x => string.Join(" | ",x.Cells.Select(y => y.Text))));
+		}
+
+		///<summary>The window that edits one: whom it is for, when it was changed last, and the super family among its levels only for somebody who has one.</summary>
+		[TestMethod]
+		public void OnePopup_LooksTheSame_BothWays() {
+			List<string>[] arrayTexts=new[] { new List<string>(),new List<string>() };
+			WindowRig.Run(() => {
+				ScratchDb.Connect(_dbName);
+				List<Popup> listPopups=Crud.PopupCrud.SelectMany("SELECT * FROM popup WHERE PopupNum IN(901,903) ORDER BY PopupNum");
+				foreach(bool isApi in new[] { false,true }) {
+					AreaKit? areaKit=isApi ? MakeKit() : null;
+					ApiRouting.FuncIsReadRoutedOverride=x => isApi;
+					foreach(Popup popup in listPopups) {
+						areaKit?.TakeRequests();
+						using(isApi ? DatabaseGuard.On() : null) {
+							FrmPopupEdit frmPopupEdit=new FrmPopupEdit { PopupCur=popup };
+							WindowRig.Call(frmPopupEdit,"FrmPopupEdit_Load");
+							arrayTexts[isApi ? 1 : 0].Add(WindowRig.Get<WpfControls.UI.TextBox>(frmPopupEdit,"textPatient").Text+" | "+WindowRig.Get<WpfControls.UI.TextBox>(frmPopupEdit,"textEditDate").Text+" | "
+								+WindowRig.Get<WpfControls.UI.ComboBox>(frmPopupEdit,"comboPopupLevel").Items.Count);
+						}
+						Assert.IsTrue(areaKit==null || areaKit.TakeRequests().Count==2);
+					}
+				}
+			});
+			CollectionAssert.AreEqual(arrayTexts[0],arrayTexts[1]);
+			StringAssert.StartsWith(arrayTexts[0][0],"Sampleton, 'Annie' Ann | 3/3/2026");
+			StringAssert.StartsWith(arrayTexts[0][1],"Sampleton, Ben Q");
 		}
 
 		///<summary>The window Popups, with and without the deleted ones: the same rows in the same order, by one call.</summary>

@@ -259,8 +259,8 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			return Enum.TryParse(patStatus,out PatientStatus patientStatus) ? patientStatus : throw ApiRowValues.MakeInvalidAnswer(_operationId,"PatStatus");
 		}
 
-		///<summary>What the small picture is made of.</summary>
-		private static DbDocument? MakePicture(ApiDocument? apiDocument) {
+		///<summary>What the small picture is made of. Also for the patient dashboard.</summary>
+		internal static DbDocument? MakePicture(ApiDocument? apiDocument) {
 			if(apiDocument==null) {
 				return null;
 			}

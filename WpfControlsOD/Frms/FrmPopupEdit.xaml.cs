@@ -11,6 +11,7 @@ using System.Windows.Media.Imaging;
 using OpenPmsDentalBusiness;
 using CodeBase;
 using WpfControls.UI;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 
 namespace OpenPmsDental {
 	/// <summary></summary>
@@ -33,7 +34,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FrmPopupEdit_Load(object sender,EventArgs e) {
-			_patient=Patients.GetPat(PopupCur.PatNum);
+			_patient=FamilyPopupList.GetPatient(PopupCur.PatNum)??new Patient { PatNum=PopupCur.PatNum };
 			textPatient.Text=_patient.GetNameLF();
 			if(PopupCur.IsNew) {//If popup is new User is the logged-in user and create date is now.
 				butAudit.Visible=false;

@@ -155,12 +155,13 @@ namespace OpenPmsDental {
 			}
 			//EhrTriggerCur.CvxList
 			arrayString=EhrTriggerCur.CvxList.Split(new string[] { " " },StringSplitOptions.RemoveEmptyEntries);
+			Dictionary<string,string> dictCvx=CodedRows.GetNames("CVX",arrayString);
 			for(int i=0;i<arrayString.Length;i++) {
 				row=new GridRow();
 				row.Cells.Add("Medication");
 				row.Cells.Add(arrayString[i]);
 				row.Cells.Add("Cvx");
-				row.Cells.Add(Cvxs.GetByCode(arrayString[i])?.Description??"");
+				row.Cells.Add(dictCvx.GetValueOrDefault(arrayString[i],""));
 				gridMain.ListGridRows.Add(row);
 			}
 			//EhrTriggerCur.AllergyDefNumList

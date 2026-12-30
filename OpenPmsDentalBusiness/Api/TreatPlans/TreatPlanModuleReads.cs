@@ -154,13 +154,11 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 			}
 			FillPreAuths(treatPlanModule.PreAuths??new List<TreatPlanModulePreAuthsItem>());
 			if(treatPlanModule.ToothChart!=null) {
-				ToothChart=MakeToothChart(treatPlanModule.ToothChart,jsonObject[nameof(TreatPlanModule.ToothChart)]!);
+				ToothChart=MakeToothChart(Question.PatNum,treatPlanModule.ToothChart,jsonObject[nameof(TreatPlanModule.ToothChart)]!);
 			}
 			if(treatPlanModule.Summary!=null) {
 				DiscountPlanUsed=(double?)treatPlanModule.Summary.DiscountPlanUsed;
-				ListCoverages=treatPlanModule.Summary.Coverages.Select(x => new CoverageLeft { PatPlanNum=x.PatPlanNum,FamilyAnnualMax=(double?)x.FamilyAnnualMax,FamilyDeductible=(double?)x.FamilyDeductible,
-					AnnualMax=(double?)x.AnnualMax,Deductible=(double?)x.Deductible,DeductibleRemaining=(double?)x.DeductibleRemaining,Remaining=(double?)x.Remaining,Pending=(double)x.PendingInsEst,
-					Used=(double)x.InsUsed }).ToList();
+				ListCoverages=MakeCoverages(treatPlanModule.Summary.Coverages);
 			}
 		}
 
@@ -233,8 +231,16 @@ namespace OpenPmsDentalBusiness.Api.TreatPlansArea {
 			treatPlan.DateTPracticeSigned=PracticeClock.FromApi(signatures.DateTPracticeSigned);
 		}
 
-		private ToothChartFacts MakeToothChart(ToothChartDrawn toothChartDrawn,JsonNode jsonNode) {
-			List<DbProcedure> listProcedures=toothChartDrawn.Procedures.Select(x => new DbProcedure { ProcNum=x.ProcNum,PatNum=Question.PatNum,ProcDate=ToDate(x.ProcDate),CodeNum=x.CodeNum,
+		///<summary>Also for the patient dashboard, whose answer has the same.</summary>
+		internal static List<CoverageLeft> MakeCoverages(List<PatPlanBenefitsLeft> listPatPlanBenefitsLefts) {
+			return listPatPlanBenefitsLefts.Select(x => new CoverageLeft { PatPlanNum=x.PatPlanNum,FamilyAnnualMax=(double?)x.FamilyAnnualMax,FamilyDeductible=(double?)x.FamilyDeductible,
+				AnnualMax=(double?)x.AnnualMax,Deductible=(double?)x.Deductible,DeductibleRemaining=(double?)x.DeductibleRemaining,Remaining=(double?)x.Remaining,Pending=(double)x.PendingInsEst,
+				Used=(double)x.InsUsed }).ToList();
+		}
+
+		///<summary>Also for the patient dashboard, whose answer has the same.</summary>
+		internal static ToothChartFacts MakeToothChart(long patNum,ToothChartDrawn toothChartDrawn,JsonNode jsonNode) {
+			List<DbProcedure> listProcedures=toothChartDrawn.Procedures.Select(x => new DbProcedure { ProcNum=x.ProcNum,PatNum=patNum,ProcDate=ToDate(x.ProcDate),CodeNum=x.CodeNum,
 				ProcStatus=ToEnum<ProcStat>(x.ProcStatus),ToothNum=x.ToothNum,ToothRange=x.ToothRange,Surf=x.Surf,ProvNum=x.ProvNum??0,HideGraphics=x.HideGraphics,MedicalCode="" }).ToList();
 			return new ToothChartFacts(listProcedures,toothChartDrawn.Procedures.Where(x => x.IsLingualClassV).Select(x => x.ProcNum).ToHashSet(),
 				jsonNode[nameof(ToothChartDrawn.ToothInitials)]!.AsArray().Select(x => ReadRow<ToothInitial>(x)).ToList(),

@@ -6575,7 +6575,7 @@ namespace OpenPmsDental {
 			//that opens later makes its own (DashToothChart.RefreshData). The WPF chart makes it in the background, so the refill does not wait for
 			//its software render, and the dashboard shows it when it arrives (TC-3b: UserControlDashboard, ToothChartDashboardWait). The other engines
 			//give no request and make it here, as before.
-			if(dateLimit==DateTime.Today && FormOpenDental.IsDashboardVisible) {
+			if(dateLimit==DateTime.Today && FormOpenDental.IsDashboardVisible && !OpenPmsDentalBusiness.Api.PatientsArea.DashboardReads.IsOn()) {
 				try {
 					patientDashboardDataEventArgs.ImageToothChartRequest=_toothChartRelay.RequestBitmapInBackground();
 					if(patientDashboardDataEventArgs.ImageToothChartRequest==null) {

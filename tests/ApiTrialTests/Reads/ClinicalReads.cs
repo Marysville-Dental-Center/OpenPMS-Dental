@@ -28,6 +28,15 @@ namespace ApiTrialTests.Reads {
 			yield return MakeOfPatient<Intervention>("interventions","intervention",new[] { "Interventions.Refresh" },("all",x => Interventions.Refresh(x)),("tobacco",x => Interventions.Refresh(x,InterventionCodeSet.TobaccoCessation)));
 			yield return MakeOfPatient<Encounter>("encounters","encounter",new[] { "Encounters.Refresh" },("all",x => Encounters.Refresh(x)));
 			yield return MakeOfPatient<FamilyHealth>("family health","familyhealth",new[] { "FamilyHealths.GetFamilyHealthForPat" },("all",x => FamilyHealths.GetFamilyHealthForPat(x)));
+			yield return new ReadTrial(NAME+"the patient dashboard") { Operations=new[] { ApiOperations.GetPatientDashboard },Rights=new[] { EnumPermType.DashboardWidget },
+				Cases=x => x.GetNums("SELECT SheetDefNum FROM sheetdef WHERE SheetType="+(int)SheetTypeEnum.PatientDashboardWidget+" ORDER BY SheetDefNum DESC LIMIT 3").SelectMany(sheetDefNum =>
+					x.GetNums("SELECT PatNum FROM patient WHERE PatNum IN(8000012,8000021,8000031) OR PatNum IN(SELECT * FROM (SELECT PatNum FROM patplan ORDER BY PatPlanNum DESC LIMIT 3) insured) ORDER BY PatNum")
+						.Select(patNum => new ReadCase("SheetDefNum "+sheetDefNum+", PatNum "+patNum,() => ShowDashboard(DashboardFacts.Read(Patients.GetPat(patNum),SheetDefs.GetSheetDef(sheetDefNum)),sheetDefNum),() => {
+							DashboardQuestion dashboardQuestion=new DashboardQuestion(patNum,sheetDefNum,0);
+							return ShowDashboard(DashboardReads.Read(dashboardQuestion,ClinicalCalls.GetSession().Send<JsonObject>(dashboardQuestion.MakeCall()).Value!),sheetDefNum);
+						}))) };
+			yield return new ReadTrial("Clinical, names of vaccine codes") { Covers=new[] { "Cvxs.GetNames" },Operations=new[] { ApiOperations.ListCvxs },Rights=new EnumPermType[0],Cases=x => new[] { 1,3 }.Select(count =>
+				new ReadCase(count+" codes",() => string.Join(",",Cvxs.GetNames(new List<string> { "20","115","999999" }.Take(count).ToList()).OrderBy(y => y.Key,StringComparer.Ordinal).Select(y => y.Key+"="+y.Value)))) };
 			yield return new ReadTrial(NAME+"pop-ups of a family") { Covers=new[] { "FamilyPopupList.Get" },Operations=new[] { ApiOperations.ListFamilyPopups },
 				Cases=x => GetPatNumsOfPopups(x).SelectMany(patNum => new[] { false,true }.Select(withArchived => new ReadCase("PatNum "+patNum+(withArchived ? ", deleted ones too" : ""),
 					() => ShowPopups(FamilyPopupList.Get(Patients.GetPat(patNum),withArchived))) { Rules=new ReadRules { Keys={ [ReadResult.NAME]="PopupNum" },TablesWithoutOrder=new[] { ReadResult.NAME } } })) };//the window sorts them
@@ -271,6 +280,39 @@ namespace ApiTrialTests.Reads {
 				.Concat(readData.GetNums("SELECT other.PatNum FROM popup INNER JOIN patient ON patient.PatNum=popup.PatNum AND patient.SuperFamily>0 INNER JOIN patient other ON other.SuperFamily=patient.SuperFamily "
 					+"AND other.Guarantor!=patient.Guarantor ORDER BY other.PatNum LIMIT 2"))
 				.Concat(readData.GetNums("SELECT PatNum FROM patient WHERE PatStatus=0 ORDER BY PatNum LIMIT 1")).Distinct().ToList();
+		}
+
+		///<summary>What each box shows. A treatment-planned procedure counts only with an active plan.</summary>
+		private static DataTable ShowDashboard(DashboardFacts dashboardFacts,long sheetDefNum) {
+			DataTable table=new DataTable { Columns={ "Box","Row","Shown" } };
+			foreach(SheetField sheetField in dashboardFacts.MakeSheet(SheetDefs.GetSheetDef(sheetDefNum)).SheetFields) {
+				if(sheetField.FieldType==SheetFieldType.StaticText) {
+					table.Rows.Add("Text",sheetField.SheetFieldDefNum,sheetField.FieldValue);
+				}
+				if(sheetField.FieldType==SheetFieldType.PatImage) {
+					table.Rows.Add("Picture",sheetField.SheetFieldDefNum,(dashboardFacts.DictTexts==null ? DashboardFacts.GetPicture(sheetField.FieldValue) : dashboardFacts.DictPictures[sheetField.SheetFieldDefNum])?.DocNum??0);
+				}
+			}
+			for(int i=0;i<dashboardFacts.ListApptOthers.Count;i++) {
+				ApptOther apptOther=dashboardFacts.ListApptOthers[i];
+				table.Rows.Add("Appointment",i,string.Join("|",apptOther.AptNum,apptOther.AptStatus,ReadResult.ToText(apptOther.AptDateTime),apptOther.Pattern,apptOther.ProvNum,apptOther.ClinicNum,apptOther.NextAptNum,
+					apptOther.ProcDescript,apptOther.Note,dashboardFacts.ListPlannedAppts.Exists(x => x.AptNum==apptOther.AptNum)));
+			}
+			for(int i=0;i<dashboardFacts.ListCoverages.Count;i++) {
+				CoverageLeft coverageLeft=dashboardFacts.ListCoverages[i];
+				table.Rows.Add("Coverage",i,string.Join("|",new object?[] { coverageLeft.PatPlanNum,coverageLeft.AnnualMax,coverageLeft.Deductible,coverageLeft.DeductibleRemaining,coverageLeft.Used,coverageLeft.Pending,
+					coverageLeft.Remaining }.Select(x => ReadResult.ToText(x))));
+			}
+			if(dashboardFacts.ToothChart!=null) {
+				table.Rows.Add("Tooth chart",0,(dashboardFacts.TreatPlanActive!=null)+"|"+string.Join(",",dashboardFacts.ListApptsToday.SelectMany(x => new[] { x.ProvNum,x.ProvHyg }).Where(x => x>0).Distinct()));
+				foreach(Procedure procedure in dashboardFacts.ToothChart.GetProcedures().OrderBy(x => x.ProcNum)) {
+					table.Rows.Add("Procedure",procedure.ProcNum,string.Join("|",ReadResult.ToText(procedure.ProcDate),procedure.CodeNum,procedure.ProcStatus,procedure.ToothNum,procedure.ToothRange,procedure.Surf,procedure.ProvNum,
+						procedure.HideGraphics,dashboardFacts.ToothChart.HashSetLingualClassV.Contains(procedure.ProcNum)));
+				}
+				table.Rows.Add("Tooth initials",0,string.Join(",",dashboardFacts.ToothChart.ListToothInitials.Select(x => x.ToothInitialNum).OrderBy(x => x)));
+				table.Rows.Add("Hardware",0,string.Join(",",dashboardFacts.ToothChart.ListOrthoHardwares.Select(x => x.OrthoHardwareNum).OrderBy(x => x)));
+			}
+			return table;
 		}
 
 		private static DataTable ShowPopups(FamilyPopupList familyPopupList) {

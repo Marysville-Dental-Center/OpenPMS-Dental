@@ -203,6 +203,24 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(apiChangedBy.IsConcerned(apiEventUnknown,apiScreenScopeSent));
 		}
 
+		///<summary>WhenParts: where the server decides which parts there are, the answer says it, and the next one says it anew.</summary>
+		[TestMethod]
+		public void AnEntryWithParts_CountsOnlyWhileTheAnswerHasOneOfThem() {
+			ApiChangedBy apiChangedBy=new ApiChangedBy(new[] { new ApiChangedByEvents(ApiChangedByMember.PatNum,"claim.*") { WhenParts=new[] { "Texts","Coverages" } } });
+			ApiScreenScope apiScreenScope=new ApiScreenScope(new long[] { 7 }).WithRequest(new[] { "SheetDefNum" },x => false);
+			bool Is(ApiScreenScope apiScreenScopeOne,long patNum=7) => apiChangedBy.IsConcerned(new ApiEvent { Type="claim.updated",PatNum=patNum },apiScreenScopeOne);
+			Assert.IsFalse(Is(apiScreenScope.WithParts(new[] { "ToothChart" })));
+			Assert.IsFalse(Is(apiScreenScope.WithParts(new string[0])));
+			ApiScreenScope apiScreenScopeParts=apiScreenScope.WithParts(new[] { "ToothChart","Coverages" });
+			Assert.IsTrue(Is(apiScreenScopeParts));
+			Assert.IsFalse(Is(apiScreenScopeParts,patNum:8),"It is still compared.");
+			Assert.IsTrue(Is(apiScreenScopeParts.WithAnswer(new long[] { 8 },null,null),patNum:8),"The patients change nothing of it.");
+			Assert.IsFalse(Is(apiScreenScopeParts.WithParts(new[] { "ToothChart" })),"Another layout.");
+			Assert.IsTrue(Is(apiScreenScope),"No answer yet: not known, so it counts.");
+			ApiChangedBy apiChangedByEither=new ApiChangedBy(new[] { new ApiChangedByEvents(ApiChangedByMember.PatNum,"claim.*") { When=new[] { "SheetDefNum" },WhenParts=new[] { "Coverages" } } });
+			Assert.IsTrue(apiChangedByEither.IsConcerned(new ApiEvent { Type="claim.updated",PatNum=7 },apiScreenScope.WithParts(new[] { "ToothChart" })),"The parameter was sent.");
+		}
+
 		///<summary>By: Key, and By: UserNum where the answer names no users.</summary>
 		[TestMethod]
 		public void AnEventIsComparedWithTheRecordAskedForAndWithTheCaller() {
@@ -265,13 +283,20 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(apiChangedBy.IsConcerned(new ApiEvent { Type="appointment.updated",Key=1,PatNum=8,Days=arrayDays },apiScreenScope),"It concerns the screen like any other.");
 		}
 
-		///<summary>What names a part of the answer (When, of the answer's Parts) concerns the screen in any case, until the scope knows the parts: asked once too often, and never old.</summary>
+		///<summary>The patient dashboard, whose layout decides which parts there are: a payment is nothing to a tooth chart alone.</summary>
 		[TestMethod]
-		public void AnEventOfAPartOfTheAnswer_ConcernsTheScreen() {
+		public void AnEventOfAPartOfTheAnswer_ConcernsTheScreenThatHasThePart() {
 			ApiChangedBy apiChangedBy=ApiOperations.GetPatientDashboard.ChangedBy!;
 			Assert.IsTrue(apiChangedBy.ListEvents.Any(x => x.WhenParts!=null && x.WhenParts.Contains("Pictures")));
 			Assert.IsFalse(apiChangedBy.ListEvents.Any(x => x.By==ApiChangedByMember.Unknown));
 			Assert.IsTrue(apiChangedBy.ListEvents.Where(x => x.WhenParts!=null).All(x => x.When==null),"A part is no parameter.");
+			ApiScreenScope apiScreenScope=new ApiScreenScope(new long[] { 7 }).WithRequest(new[] { "SheetDefNum","ClinicNum" });
+			bool Is(string type,params string[] parts) => apiChangedBy.IsConcerned(new ApiEvent { Type=type,PatNum=7 },apiScreenScope.WithParts(parts));
+			Assert.IsFalse(Is("claimproc.updated","ToothChart"));
+			Assert.IsTrue(Is("claimproc.updated","ToothChart","Coverages"));
+			Assert.IsTrue(Is("toothinitial.created","ToothChart"));
+			Assert.IsTrue(Is("patient.updated"),"The patient's own always.");
+			Assert.IsTrue(apiChangedBy.IsConcerned(new ApiEvent { Type="claimproc.updated",PatNum=7 },apiScreenScope),"Before the first answer.");
 		}
 
 		///<summary>What this program does not know of the specification costs calls, never an old screen.</summary>

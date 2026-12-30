@@ -47,7 +47,7 @@ namespace M2HISTTests {
 		}
 
 		private static SheetDef MakeSheetDef(params SheetFieldDef[] arraySheetFieldDefs) {
-			SheetDef sheetDef=new SheetDef { SheetType=SheetTypeEnum.PatientDashboardWidget,Description="Sample dashboard",Width=600,Height=700,FontName="Arial",FontSize=8 };
+			SheetDef sheetDef=new SheetDef { SheetFieldDefs=new List<SheetFieldDef>(),Parameters=new List<SheetParameter>(),SheetType=SheetTypeEnum.PatientDashboardWidget,Description="Sample dashboard",Width=600,Height=700,FontName="Arial",FontSize=8 };
 			sheetDef.SheetFieldDefs.AddRange(arraySheetFieldDefs);
 			return sheetDef;
 		}
@@ -78,9 +78,13 @@ namespace M2HISTTests {
 
 		///<summary>The statements that go to the database on this thread.</summary>
 		private static List<string> GetStatements(Action action) {
-			List<string> listStatements=new List<string>();
+			List<DbQueryObj> listDbQueryObjs=new List<DbQueryObj>();//each is told when it begins and when it ends
 			QueryMonitor queryMonitor=new QueryMonitor { IsMonitoring=true };
-			queryMonitor.Fired+=e => listStatements.Add(((DbQueryObj)e.Tag).Command.CommandText);
+			queryMonitor.Fired+=e => {
+				if(e.Tag is DbQueryObj dbQueryObj && !listDbQueryObjs.Contains(dbQueryObj)) {
+					listDbQueryObjs.Add(dbQueryObj);
+				}
+			};
 			QueryMonitor.Monitor=queryMonitor;
 			try {
 				action();
@@ -88,7 +92,7 @@ namespace M2HISTTests {
 			finally {
 				QueryMonitor.Monitor=null;
 			}
-			return listStatements;
+			return listDbQueryObjs.ConvertAll(x => x.Command);
 		}
 
 		private static T GetField<T>(object obj,string name) {
@@ -110,8 +114,12 @@ namespace M2HISTTests {
 			List<string> listStatementsAll=GetStatements(() => dashboardFacts=DashboardFacts.Read(patient,MakeSheetDef(MakeText("[insAnnualMax] [insUsed] [treatmentPlanProcs]"),MakeGrid(),
 				SheetFieldDef.NewSpecial(DashboardFacts.TOOTH_CHART,0,300,410,307),SheetFieldDef.NewSpecial(DashboardFacts.INDIVIDUAL_INSURANCE,0,0,193,160),
 				SheetFieldDef.NewSpecial(DashboardFacts.FAMILY_INSURANCE,200,0,193,80))));
-			foreach(string table in new[] { "benefit","patplan","toothinitial","orthohardware" }) {
+			foreach(string table in new[] { "toothinitial","orthohardware" }) {
 				Assert.AreEqual(1,CountOf(listStatementsAll,table),table);
+			}
+			List<string> listStatementsBox=GetStatements(() => DashboardFacts.Read(patient,MakeSheetDef(SheetFieldDef.NewSpecial(DashboardFacts.INDIVIDUAL_INSURANCE,0,0,193,160))));
+			foreach(string table in new[] { "benefit","patplan","inssub","claimproc" }) {
+				Assert.AreEqual(CountOf(listStatementsBox,table),CountOf(listStatementsAll,table),table+": one box alone asks as often as two and the texts.");
 			}
 			Assert.AreEqual(1000,dashboardFacts!.ListCoverages.Single().AnnualMax);
 			Assert.AreEqual(0,GetStatements(() => {//no box asks for more
@@ -166,7 +174,7 @@ namespace M2HISTTests {
 				CollectionAssert.DoesNotContain(listAptNums,appointmentPlanned.AptNum);
 				CollectionAssert.Contains(listAptNums,appointmentPlannedOpen.AptNum);
 				//Deleted by somebody else: only what the row itself stands for counts
-				Crud.AppointmentCrud.Delete(appointmentPlanned.AptNum);
+				DataCore.NonQ("DELETE FROM appointment WHERE AptNum="+appointmentPlanned.AptNum);
 				for(int i=0;i<listAptNums.Count;i++) {
 					gridOD.SetAll(false);
 					gridOD.SetSelected(i,true);
@@ -186,7 +194,7 @@ namespace M2HISTTests {
 				SheetDef sheetDef=MakeSheetDef(MakeText("[nameF]"),MakeGrid());
 				sheetDef.IsNew=true;
 				SheetDefs.InsertOrUpdate(sheetDef);
-				SheetDefs.RefreshCache();
+				Cache.Refresh(InvalidType.Sheets);
 				long patNumBefore=FormOpenDental.PatNumCur;
 				using Form form=new Form { Width=700,Height=800 };
 				using UserControlDashboardWidget userControlDashboardWidget=new UserControlDashboardWidget(sheetDef,new LayoutManagerForms());
@@ -200,23 +208,23 @@ namespace M2HISTTests {
 					Assert.AreEqual(0,GetStatements(userControlDashboardWidget.RefreshView).Count,"The drawing reads nothing.");
 					DashLabel dashLabel=userControlDashboardWidget.Controls.OfType<DashLabel>().Single();
 					DashApptGrid dashApptGrid=userControlDashboardWidget.Controls.OfType<DashApptGrid>().Single();
-					Assert.AreEqual("Cora",dashLabel.Text);
+					Assert.AreEqual(patient.FName,dashLabel.Text);
 					Assert.AreEqual(1,GetField<GridOD>(dashApptGrid,"gridMain").ListGridRows.Count);
-					Label labelFault=GetField<Label>(userControlDashboardWidget,"_labelFault");
+					Label labelNotice=GetField<Label>(userControlDashboardWidget,"_labelNotice");
 					bool IsShown(Control control) => (bool)typeof(Control).GetMethod("GetState",FLAGS)!.Invoke(control,new[] { Enum.ToObject(typeof(Control).Assembly.GetType("System.Windows.Forms.Control+States")!,2) })!;//its own, without the window's
-					Assert.IsFalse(IsShown(labelFault));
-					userControlDashboardWidget.ShowFault("Not refreshed");
-					Assert.IsTrue(IsShown(labelFault) && IsShown(dashLabel),"The same patient's stays, with the line.");
+					Assert.IsFalse(IsShown(labelNotice));
+					userControlDashboardWidget.ShowNotice("Not refreshed");
+					Assert.IsTrue(IsShown(labelNotice) && IsShown(dashLabel),"The same patient's stays, with the line.");
 					FormOpenDental.PatNumCur=patientOther.PatNum;
-					userControlDashboardWidget.ShowFault("Not refreshed");
-					Assert.IsTrue(IsShown(labelFault));
+					userControlDashboardWidget.ShowNotice("Not refreshed");
+					Assert.IsTrue(IsShown(labelNotice));
 					Assert.IsFalse(IsShown(dashLabel) || IsShown(dashApptGrid),"Another patient's goes.");
 					Assert.IsTrue(userControlDashboardWidget.TryRefreshData());
 					userControlDashboardWidget.RefreshView();
-					userControlDashboardWidget.ShowFault("");
-					Assert.IsFalse(IsShown(labelFault));
+					userControlDashboardWidget.ShowNotice("");
+					Assert.IsFalse(IsShown(labelNotice));
 					Assert.IsTrue(IsShown(dashLabel) && IsShown(dashApptGrid));
-					Assert.AreEqual("Dan",dashLabel.Text);
+					Assert.AreEqual(patientOther.FName,dashLabel.Text);
 					Assert.AreEqual(0,GetField<GridOD>(dashApptGrid,"gridMain").ListGridRows.Count);
 				}
 				finally {

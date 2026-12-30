@@ -128,6 +128,43 @@ namespace OpenPmsDentalBusiness{
 			return listCvxCodes;
 		}
 
+		///<summary>The names of the vaccine codes that the practice's list has, by code.</summary>
+		public static Dictionary<string,string> GetNames(List<string> listCodes) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<Dictionary<string,string>>(MethodBase.GetCurrentMethod(),listCodes);
+			}
+			if(listCodes.Count==0) {
+				return new Dictionary<string,string>();
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-CLINICAL
+				return GetNamesApi(listCodes);
+			}
+			string command="SELECT * FROM cvx WHERE CvxCode IN("+string.Join(",",listCodes.Select(x => "'"+POut.String(x)+"'"))+") ORDER BY CvxNum";
+			return Crud.CvxCrud.SelectMany(command).GroupBy(x => x.CvxCode).ToDictionary(x => x.Key,x => x.First().Description);
+		}
+
+		///<summary>One code is asked for by itself; of several the whole list is read, which has a few hundred.</summary>
+		private static Dictionary<string,string> GetNamesApi(List<string> listCodes) {
+			Meth.NoCheckMiddleTierRole();
+			const int countPage=1000;
+			List<Api.ApiCvx> listCvxs=new List<Api.ApiCvx>();
+			for(int offset=0;;offset+=countPage) {
+				List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>> { KeyValuePair.Create("Limit",countPage.ToString()) };
+				if(offset>0) {
+					listQuery.Add(KeyValuePair.Create("Offset",offset.ToString()));
+				}
+				if(listCodes.Count==1) {
+					listQuery.Add(KeyValuePair.Create("CvxCode",listCodes[0]));
+				}
+				Api.CvxList cvxList=Api.SetupLists.SetupListCalls.Send<Api.CvxList>(new Api.ApiCall(Api.ApiOperations.ListCvxs) { Query=listQuery }).Value;
+				listCvxs.AddRange(cvxList.Items);
+				if(string.IsNullOrEmpty(cvxList.Next) || cvxList.Items.Count==0) {
+					break;
+				}
+			}
+			return listCvxs.Where(x => listCodes.Contains(x.CvxCode??"")).GroupBy(x => x.CvxCode??"").ToDictionary(x => x.Key,x => x.OrderBy(y => y.CvxNum).First().Description??"");
+		}
+
 		///<summary>Gets one Cvx object directly from the database by CodeValue.  If code does not exist, returns null.</summary>
 		public static Cvx GetByCode(string cvxCode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

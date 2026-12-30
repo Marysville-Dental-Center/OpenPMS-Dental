@@ -248,7 +248,7 @@ namespace OpenPmsDentalBusiness.Api {
 		private static ApiScreenAnswer<TData> MakeAnswer<TData>(ApiOperation apiOperation,JsonObject jsonObject,ApiAsOf apiAsOf,string eTag,Func<JsonObject,TData> funcRead) where TData:class {
 			//Without an event that is compared by patient the answer has no Covers, and none are needed. Nor has one that is about the patient in its path alone: the question's patient stays.
 			bool isByPatient=apiOperation.ChangedBy!.ListEvents.Any(x => x.By==ApiChangedByMember.PatNum) && !ApiCovers.IsOfPatientInPath(apiOperation);
-			return new ApiScreenAnswer<TData>(apiAsOf,funcRead(jsonObject),isByPatient ? ApiCovers.Read(apiOperation,jsonObject) : null,eTag:eTag);
+			return new ApiScreenAnswer<TData>(apiAsOf,funcRead(jsonObject),isByPatient ? ApiCovers.Read(apiOperation,jsonObject) : null,eTag:eTag,parts:ApiCovers.ReadParts(apiOperation,jsonObject));
 		}
 	}
 }

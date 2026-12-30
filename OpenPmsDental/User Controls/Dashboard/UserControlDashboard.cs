@@ -7,6 +7,7 @@ using System.Threading;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 
 namespace OpenPmsDental {
 	public partial class UserControlDashboard:UserControl {
@@ -104,13 +105,17 @@ namespace OpenPmsDental {
 			if(e.EventType!=ODEventType.ModuleSelected){
 				return;
 			}
-			if(e==null || e.Tag==null) {
+			if(e==null || e.Tag==null || DashboardReads.IsOn()) {//through the API the dashboard has an answer of its own, which follows every change
 				return;
 			}
 			SetData(e);
 		}
 
 		private void UserControlDashboardWidget_RefreshClicked(UserControlDashboardWidget sender,EventArgs e) {
+			if(DashboardReads.IsOn()) {
+				Reads_Ask(isAnew:true);
+				return;
+			}
 			Cursor=Cursors.WaitCursor;
 			RefreshDashboard();//this spawns a new thread, so reluctant to wrap it in a progress bar.
 			Cursor=Cursors.Default;
@@ -122,6 +127,10 @@ namespace OpenPmsDental {
 		}
 
 		private void StartRefreshThread() {
+			if(DashboardReads.IsOn()) {
+				Reads_Ask(isAnew:false);
+				return;
+			}
 			//The refresh makes the dashboard's own tooth chart (DashToothChart.RefreshData), newer than a Chart module picture still being made.
 			_toothChartDashboardWait.Clear();
 			StartRefreshThread((widget) => widget.TryRefreshData(),REFRESH_THREAD_NAME);
@@ -143,14 +152,14 @@ namespace OpenPmsDental {
 							continue;
 						}
 						widget.RefreshView();//Invokes back to UI thread for UI update.
-						widget.ShowFault("");
+						widget.ShowNotice("");
 					}
 					catch(Exception ex) {//Don't crash program on Dashboard data fetching failure, and tell it: an empty box looks like nothing to show.
 						if(o.HasQuit || widget.IsDisposed || !widget.IsHandleCreated) {
 							continue;
 						}
 						Logger.LogToPath("The patient dashboard could not be refreshed: "+ex.GetType().Name,LogPath.Threads,LogPhase.Unspecified);//the message could quote a value
-						widget.ShowFault(Lan.g(this,"The dashboard could not be refreshed. Right-click and choose Refresh to try again."));
+						widget.ShowNotice(Lan.g(this,"The dashboard could not be refreshed. Right-click and choose Refresh to try again."));
 					}
 				}
 			});
@@ -232,6 +241,10 @@ namespace OpenPmsDental {
 		}
 
 		private void MenuItemRefresh_Click(object sender,EventArgs e) {
+			if(DashboardReads.IsOn()) {
+				Reads_Ask(isAnew:true);
+				return;
+			}
 			Cursor=Cursors.WaitCursor;
 			RefreshDashboard();//this spawns a new thread, so reluctant to wrap it in a progress bar.
 			Cursor=Cursors.Default;
@@ -241,6 +254,7 @@ namespace OpenPmsDental {
 			if(widget==null) {
 				return;
 			}
+			Reads_Close(widget);
 			Controls.Remove(widget);
 			if(ListOpenWidgets.Count==0) {
 				_toothChartDashboardWait.Clear();//a closed dashboard shows no picture that was still being made

@@ -53,7 +53,7 @@ namespace M2HISTTests {
 		}
 
 		private static SheetDef MakeSheetDef() {
-			SheetDef sheetDef=new SheetDef { SheetType=SheetTypeEnum.PatientDashboardWidget };
+			SheetDef sheetDef=new SheetDef { SheetFieldDefs=new List<SheetFieldDef>(),SheetType=SheetTypeEnum.PatientDashboardWidget };
 			sheetDef.SheetFieldDefs.Add(SheetFieldDef.NewSpecial(DashboardFacts.INDIVIDUAL_INSURANCE,0,0,193,160));
 			return sheetDef;
 		}

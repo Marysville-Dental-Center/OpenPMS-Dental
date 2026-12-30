@@ -5,6 +5,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>For one question of the user's: nothing in it is read again.</summary>
@@ -22,20 +24,40 @@ namespace OpenPmsDentalBusiness {
 		public VisitChart(long patNum,DateTime date,IEnumerable<Procedure> listProcedures,List<ProcGroupItem> listProcGroupItems,Dictionary<long,DateTime> dictAptDates) {
 			PatNum=patNum;
 			Date=date.Date;
-			_dictProcedures=listProcedures.GroupBy(x => x.ProcNum).ToDictionary(x => x.Key,x => x.First());
+			_dictProcedures=listProcedures.Where(x => x.ProcStatus!=ProcStat.D).GroupBy(x => x.ProcNum).ToDictionary(x => x.Key,x => x.First());
 			_listProcGroupItems=listProcGroupItems;
 			_dictAptDates=dictAptDates;
 			ListProcedures=_dictProcedures.Values.Where(x => x.PatNum==patNum && x.ProcDate.Date==Date && x.ProcStatus!=ProcStat.D).OrderBy(x => x.ProcNum).ToList();
 		}
 
-		///<summary>From the database: five questions, however much was charted.</summary>
+		///<summary>Five questions, however much was charted, from the database as through the API.</summary>
 		public static VisitChart Read(long patNum,DateTime date) {
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Procedures)) {//READS-CLINICAL
+				return ReadApi(patNum,date);
+			}
 			List<ProcGroupItem> listProcGroupItems=ProcGroupItems.Refresh(patNum);
 			HashSet<long> hashSetProcNums=Procedures.GetProcsForPatByDate(patNum,date).Where(x => x.ProcDate.Date==date.Date).Select(x => x.ProcNum).ToHashSet();
 			HashSet<long> hashSetGroupNums=listProcGroupItems.Where(x => hashSetProcNums.Contains(x.ProcNum) || hashSetProcNums.Contains(x.GroupNum)).Select(x => x.GroupNum).ToHashSet();
 			List<Procedure> listProcedures=Procedures.GetManyProc(hashSetProcNums.Concat(hashSetGroupNums)
 				.Concat(listProcGroupItems.Where(x => hashSetGroupNums.Contains(x.GroupNum)).Select(x => x.ProcNum)).Distinct().ToList(),includeNote:true);
 			return new VisitChart(patNum,date,listProcedures,listProcGroupItems,Appointments.GetMultApts(listProcedures.Select(x => x.AptNum).Where(x => x!=0).Distinct().ToList())
+				.ToDictionary(x => x.AptNum,x => x.AptDateTime));
+		}
+
+		private static VisitChart ReadApi(long patNum,DateTime date) {
+			ApiCall apiCall=new ApiCall(ApiOperations.ListProcedureGroupNotes) { Query=new[] { KeyValuePair.Create("PatNum",patNum.ToString(System.Globalization.CultureInfo.InvariantCulture)) } };
+			List<ProcedureGroupNote> listGroupNotes=Api.Procs.ProcedureCalls.Send<ProcedureGroupNoteList>(apiCall).Value!.Items;
+			List<ProcGroupItem> listProcGroupItems=listGroupNotes.SelectMany(x => x.ProcNums.Select(y => new ProcGroupItem { GroupNum=x.ProcNum,ProcNum=y })).ToList();
+			List<Procedure> listProcedures=ApiRows.List(new ProcedureFilter { PatNum=patNum,ProcDate=date.Date });
+			HashSet<long> hashSetProcNums=listProcedures.Select(x => x.ProcNum).ToHashSet();
+			HashSet<long> hashSetGroupNums=listGroupNotes.Where(x => hashSetProcNums.Contains(x.ProcNum) || x.ProcNums.Exists(hashSetProcNums.Contains)).Select(x => x.ProcNum).ToHashSet();
+			List<long> listProcNumsMore=hashSetGroupNums.Concat(listProcGroupItems.Where(x => hashSetGroupNums.Contains(x.GroupNum)).Select(x => x.ProcNum)).Distinct().Where(x => !hashSetProcNums.Contains(x)).ToList();
+			if(listProcNumsMore.Count>0) {
+				listProcedures.AddRange(ApiRows.GetMany<Procedure>(listProcNumsMore));
+			}
+			Procedures.FillNewestNotesApi(listProcedures);
+			List<long> listAptNums=listProcedures.Select(x => x.AptNum).Where(x => x!=0).Distinct().ToList();
+			return new VisitChart(patNum,date,listProcedures,listProcGroupItems,(listAptNums.Count==0 ? new List<Appointment>() : ApiRows.List(new AppointmentFilter { AptNums=listAptNums }))
 				.ToDictionary(x => x.AptNum,x => x.AptDateTime));
 		}
 

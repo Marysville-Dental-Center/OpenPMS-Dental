@@ -7,6 +7,8 @@ using System.Windows.Forms;
 using System.Linq;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental{
 ///<summary></summary>
@@ -141,7 +143,16 @@ namespace OpenPmsDental{
 				return;
 			}
 			//Alert
-			if(!RxAlertL.DisplayAlerts(_patient.PatNum,rxDef.RxDefNum)){
+			if(ApiRouting.IsReadInThisBuild(ApiArea.Clinical)) {//READS-CLINICAL
+				List<RxAlertOfPatient> listRxAlertOfPatients=null;
+				if(!ApiListWindow.TryRead(this,() => listRxAlertOfPatients=RxAlertOfPatient.Get(_patient.PatNum,rxDef.RxDefNum))) {
+					return;//the user was told why, and prescribes nothing without the alerts
+				}
+				if(!RxAlertL.DisplayAlerts(listRxAlertOfPatients)) {
+					return;
+				}
+			}
+			else if(!RxAlertL.DisplayAlerts(_patient.PatNum,rxDef.RxDefNum)){
 				return;
 			}
 			//User OK with alert

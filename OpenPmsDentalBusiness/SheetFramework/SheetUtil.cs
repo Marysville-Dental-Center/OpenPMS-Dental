@@ -255,8 +255,9 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		///<summary>Creates a Sheet object from a sheetDef, complete with fields and parameters.  Sets date to today. If patNum=0, do not save to DB, such as for labels. Passes through to Sheets.CreateSheetFromSheetDef().</summary>
-		public static Sheet CreateSheet(SheetDef sheetDef,long patNum=0,bool hidePaymentOptions=false) {
-			return Sheets.CreateSheetFromSheetDef(sheetDef,patNum,hidePaymentOptions);
+		///<param name="languagePat">The patient's, for a caller that has it. Null: it is read.</param>
+		public static Sheet CreateSheet(SheetDef sheetDef,long patNum=0,bool hidePaymentOptions=false,string languagePat=null) {
+			return Sheets.CreateSheetFromSheetDef(sheetDef,patNum,hidePaymentOptions,languagePat);
 		}
 
 		///<summary>Returns the current list of all columns available for the grid in the data table.</summary>

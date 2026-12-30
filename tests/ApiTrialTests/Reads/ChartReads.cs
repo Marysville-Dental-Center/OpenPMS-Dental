@@ -49,6 +49,14 @@ namespace ApiTrialTests.Reads {
 				Operations=new[] { ApiRowTables.Get<DbClaimProc>().List!,ApiRowTables.Get<PaySplit>().List! },Rights=new[] { EnumPermType.ChartModule },Cases=x => new[] {
 					new ReadCase("claims",() => FamilyReads.MakeRows("ClaimProcs",ClaimProcs.RefreshForProcs(GetProcNumsThere(x)).OrderBy(y => y.ClaimProcNum))),
 					new ReadCase("payments",() => FamilyReads.MakeRows("PaySplits",PaySplits.GetPaySplitsFromProcs(GetProcNumsThere(x)).OrderBy(y => y.SplitNum))) } };
+			yield return new ReadTrial("What was charted on a visit's day") { Covers=new[] { "VisitChart.Read" },Operations=new[] { ApiOperations.ListProcedureGroupNotes,ApiRowTables.Get<DbProcedure>().List!,
+				ApiRowTables.Get<ProcNote>().List! },Rights=new[] { EnumPermType.ChartModule },//and listAppointments by AptNums, which the generated client does not have with ChartModule yet
+				Cases=x => GetGroupNums(x).Concat(GetProcNumsThere(x).Take(3)).Distinct().Select(procNum => new ReadCase("the day of ProcNum "+procNum,() => {
+					long patNum=x.GetNums("SELECT PatNum FROM procedurelog WHERE ProcNum="+procNum).Single();
+					VisitChart? visitChart=VisitChart.ReadOf(patNum,procNum);
+					return visitChart==null ? "" : string.Join("\n",visitChart.ListProcedures.Select(y => y.ProcNum+" "+y.ProcStatus+" "+y.AptNum+" "+y.UserNum+" "+y.Note+" | "+string.Join(",",visitChart.GetGroupNums(y.ProcNum).OrderBy(z => z))
+						+" | "+string.Join(",",visitChart.GetAttached(y.ProcNum).Select(z => z.ProcNum).OrderBy(z => z))));
+				})) };
 			yield return new ReadTrial("The procedures of a note, for an auto note") { Covers=new[] { "AutoNoteProcedures.GetProceduresForNote" },Operations=new[] { ApiOperations.GetProcedureGroupNote },Rights=new[] { EnumPermType.ChartModule },
 				Cases=x => GetGroupNums(x).Concat(GetProcNumsThere(x).Take(3)).Distinct().Select(procNum => new ReadCase("ProcNum "+procNum,
 					() => string.Join(",",AutoNoteProcedures.GetProceduresForNote(procNum).Select(y => y.ProcNum+" "+y.ProcStatus).OrderBy(y => y,StringComparer.Ordinal)))) };

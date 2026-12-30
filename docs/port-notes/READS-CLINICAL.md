@@ -138,17 +138,18 @@ whole patient is read when the reference window (Infobutton) opens, which shows 
 
 **The rules.** What is entered together, as a reconciled list, is one question.
 
-**What differs when it is switched on:** the popups of a patient who is gone are not listed. The name of a vaccine code (CVX) in an old rule comes from the database until the client has that list; no window enters such a rule any more. Nothing else
+**What differs when it is switched on:** the popups of a patient who is gone are not listed. Nothing else
 is known.
 
-Popups and Radiology Orders ask the database less already: the names come by one question, not one for each row.
+Popups and Radiology Orders ask the database less already: the names come by one question, not one for each row. The window of one pop-up asks for its patient and for the day of its last change.
 
 ## 8. The note of a visit
 
 Which group note a dictated text goes into was worked out by asking for each procedure of the day by itself: the procedure, its newest note, what its group note is attached to, and its appointment. `VisitChart` reads the day once: the
 patient's links to group notes, the day's procedures, these with their group notes and notes, and their appointments. The dictation, a recorded visit and the making of a new group note ask it.
 
-**Through the API** it needs `listProcedureGroupNotes`, which is published and not in the client yet; the lists of procedures, notes and appointments are there.
+**Through the API** these are five questions too: the patient's group notes with what they cover (`listProcedureGroupNotes`), the day's procedures, the others that belong to them, the notes and the appointments.
+A deleted procedure counts for nothing, whatever group note it is still attached to.
 
 *BUG, fixed:* `Procedures.GetManyProc` left out the user and the signature of a note without a text.
 
@@ -165,8 +166,13 @@ Edit several procedures asks nothing before its save: the save checks the appoin
 The panel beside the modules shows a layout of the practice's: texts, pictures, the appointments, the tooth chart, what is left of the insurance. Each box read for itself, partly the same things, and a box that was made later read on
 the window's thread. `DashboardFacts` reads it once for all of them on the refresh thread, and only what the layout has a field for; the boxes ask nothing (`IDashWidgetField.RefreshData`). Choosing a layout reads once too.
 
-**Through the API** it needs one operation for the whole dashboard, which is asked for. Until then a dashboard is read from the database. The user's right to the layout is the only one that the program asks; a birth date and a Social Security
-number are shown as on every screen.
+**Through the API** the whole dashboard is one answer (`getPatientDashboard`, `DashboardReads`). It is asked for when a patient or a layout is chosen, and again when an event concerns it, whatever module stands beside it: what a module
+reads is not handed over any more. The server takes the parts from the layout and names them in the answer (`Parts`), and events are judged by them (`ApiScreenScope.WithParts`): a payment does not ask for a tooth chart again. That
+holds for every operation whose answer names its parts. A part that is named and missing is refused, never shown as "nothing". An archived patient whom the user may not see is an empty dashboard; without the right to the layout it closes.
+The user's right to the layout is the only one that is asked, also for the files of its pictures; a birth date and a Social Security number are shown as on every screen.
+
+A DICOM picture is shown without noise reduction and sharpening, which the answer
+does not have.
 
 *BUGS, fixed:*
 
@@ -176,3 +182,4 @@ number are shown as on every screen.
 - After a module was opened, a text with the family's next appointments had the patient's alone.
 - An appointment that was changed was new in the grid only, not in the texts and the tooth chart.
 - A saved patient refreshed the dashboard twice.
+- When the alerts of a prescription could not be read, choosing it ended in an error; now the program says why, and makes no prescription without them.

@@ -46,16 +46,21 @@ namespace OpenPmsDentalBusiness.Api {
 		public IReadOnlyCollection<long>? TaskListNums { get; }
 		///<summary>The users whose marks the answer shows (UserNums); null where the operation or the answer names none: any user.</summary>
 		public IReadOnlyCollection<long>? UserNums { get; }
+		///<summary>The parts that the answer says it has; null where it names none.</summary>
+		public IReadOnlyCollection<string>? Parts { get; }
 		///<summary>The answer's version, "" when it has none.</summary>
 		public string ETag { get; }
 
-		public ApiScreenAnswer(ApiAsOf asOf,TBody? body,IReadOnlyCollection<long>? patNums=null,IReadOnlyCollection<long>? taskListNums=null,IReadOnlyCollection<long>? userNums=null,string eTag="") {
+		public ApiScreenAnswer(ApiAsOf asOf,TBody? body,IReadOnlyCollection<long>? patNums=null,IReadOnlyCollection<long>? taskListNums=null,IReadOnlyCollection<long>? userNums=null,string eTag="",
+			IReadOnlyCollection<string>? parts=null)
+		{
 			AsOf=asOf;
 			Body=body;
 			PatNums=patNums;
 			TaskListNums=taskListNums;
 			UserNums=userNums;
 			ETag=eTag;
+			Parts=parts;
 		}
 	}
 
@@ -432,7 +437,7 @@ namespace OpenPmsDentalBusiness.Api {
 			_actionDraw(apiScreenAnswer.Body!);
 			lock(_lock) {
 				_eTagShown=apiScreenAnswer.ETag;
-				_apiScreenScope=_apiScreenDescription.Scope.WithAnswer(apiScreenAnswer.PatNums,apiScreenAnswer.TaskListNums,apiScreenAnswer.UserNums);
+				_apiScreenScope=_apiScreenDescription.Scope.WithAnswer(apiScreenAnswer.PatNums,apiScreenAnswer.TaskListNums,apiScreenAnswer.UserNums).WithParts(apiScreenAnswer.Parts);
 			}
 		}
 

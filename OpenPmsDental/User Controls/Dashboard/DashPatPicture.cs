@@ -10,6 +10,7 @@ using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDental.UI;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDental {
 	public partial class DashPatPicture:ODPictureBox,IDashWidgetField {
@@ -68,20 +69,12 @@ namespace OpenPmsDental {
 				Clear();
 				return;
 			}
+			if(dashboardFacts.DictTexts!=null) {
+				ShowThroughApi(dashboardFacts,sheetField);
+				return;
+			}
 			try{
-				if(sheetField.FieldValue.StartsWith("MountNum:")) {
-					long mountNum=PIn.Long(sheetField.FieldValue.Substring(9));
-					Mount mount=Mounts.GetByNum(mountNum);
-					List<MountItem> listMountItems=MountItems.GetItemsForMount(mountNum);
-					List<Document> listDocuments=Documents.GetDocumentsForMountItems(listMountItems)
-						.Where(x => x!=null)
-						.OrderByDescending(x => x.DateCreated)
-						.ToList();
-					_docPatPicture=listDocuments.FirstOrDefault();
-				}
-				else {
-					_docPatPicture=Documents.GetByNum(PIn.Long(sheetField.FieldValue),true);
-				}
+				_docPatPicture=DashboardFacts.GetPicture(sheetField.FieldValue);
 				if(_docPatPicture is null) {
 					Clear();
 					return;
@@ -93,6 +86,30 @@ namespace OpenPmsDental {
 			}
 			catch(Exception e){
 				e.DoNothing();//Something went wrong retrieving the image.  Default to "Patient Picture Unavailable".
+				Clear();
+			}
+		}
+
+		///<summary>With the right to the layout. The adjustments of a DICOM image (noise reduction, sharpening) are not in the answer: it is shown without them.</summary>
+		private void ShowThroughApi(DashboardFacts dashboardFacts,SheetField sheetField) {
+			_docPatPicture=dashboardFacts.DictPictures.GetValueOrDefault(sheetField.SheetFieldDefNum);
+			if(_docPatPicture==null) {
+				Clear();
+				return;
+			}
+			try {
+				using IDisposable access=ImageAccess.Use(dashboardFacts.PictureAccess);
+				using Bitmap bitmapRaw=ImageHelper.LoadBitmap(_docPatPicture,"",null);
+				if(bitmapRaw==null) {
+					Clear();
+					return;
+				}
+				ImageHelper.ConvertCropIfNeeded(_docPatPicture,bitmapRaw,doSave:false);
+				using Bitmap bitmap=ImageHelper.ApplyDocumentSettingsToImage(_docPatPicture,bitmapRaw,ImageSettingFlags.CROP|ImageSettingFlags.FLIP|ImageSettingFlags.ROTATE);
+				SwapPatPicture(() => ImageHelper.GetBitmapSquare(bitmap,Math.Min(sheetField.Width,sheetField.Height)));
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {//"Patient Picture Unavailable"
+				Logger.LogToPath("The dashboard's picture of document "+_docPatPicture.DocNum+" could not be read: "+ex.GetType().Name,LogPath.Threads,LogPhase.Unspecified);
 				Clear();
 			}
 		}

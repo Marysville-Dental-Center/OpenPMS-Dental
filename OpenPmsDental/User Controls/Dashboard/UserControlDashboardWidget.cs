@@ -21,8 +21,8 @@ namespace OpenPmsDental {
 		private List<SheetField> _listSheetFields=new List<SheetField>();
 		///<summary>Whose data the boxes show; 0 for nobody.</summary>
 		private long _patNumShown;
-		///<summary>Says that a refresh failed.</summary>
-		private readonly System.Windows.Forms.Label _labelFault=new System.Windows.Forms.Label { Dock=DockStyle.Top,AutoSize=false,Visible=false,TextAlign=ContentAlignment.MiddleLeft };
+		///<summary>Says that a refresh failed, or that the answer is on its way.</summary>
+		private readonly System.Windows.Forms.Label _labelNotice=new System.Windows.Forms.Label { Dock=DockStyle.Top,AutoSize=false,Visible=false,TextAlign=ContentAlignment.MiddleLeft };
 		///<summary>Event is fired when the 'Close' context menu item is clicked.</summary>
 		public event WidgetClosedHandler WidgetClosed=null;
 		///<summary>Event is fired when the 'Refresh' context menu item is clicked.</summary>
@@ -53,10 +53,10 @@ namespace OpenPmsDental {
 			Size=new Size(LayoutManager.Scale(_sheetDef.Width),LayoutManager.Scale(_sheetDef.Height));
 			Name=POut.Long(_sheetDef.SheetDefNum);
 			ContextMenuStrip=contextMenu;
-			_labelFault.Height=LayoutManager.Scale(34);
-			_labelFault.BackColor=UiTheme.GetColor(EnumUiColor.WarningSubtle);
-			_labelFault.ForeColor=UiTheme.GetColor(EnumUiColor.Text);
-			Controls.Add(_labelFault);
+			_labelNotice.Height=LayoutManager.Scale(34);
+			_labelNotice.BackColor=UiTheme.GetColor(EnumUiColor.WarningSubtle);
+			_labelNotice.ForeColor=UiTheme.GetColor(EnumUiColor.Text);
+			Controls.Add(_labelNotice);
 		}
 
 		///<summary>False when the layout is gone. What it shows comes with the dashboard's first refresh.</summary>
@@ -81,9 +81,21 @@ namespace OpenPmsDental {
 			if(sheetDef==null) {
 				return false;
 			}
-			DashboardFacts dashboardFacts=DashboardFacts.Read(GetPatient(),sheetDef);
+			return Show(sheetDef,DashboardFacts.Read(GetPatient(),sheetDef));
+		}
+
+		///<summary>On the dashboard's refresh thread, with what the OpenPMS API answered. False when another patient has been chosen since.</summary>
+		public bool TryShowFacts(DashboardFacts dashboardFacts) {
+			if((dashboardFacts.Patient?.PatNum??FormOpenDental.PatNumCur)!=FormOpenDental.PatNumCur) {
+				return false;
+			}
+			SheetDef sheetDef=RefreshDef();
+			return sheetDef!=null && Show(sheetDef,dashboardFacts);
+		}
+
+		private bool Show(SheetDef sheetDef,DashboardFacts dashboardFacts) {
 			_pat=dashboardFacts.Patient;
-			SetStaticFields(_pat,dashboardFacts.Family,dashboardFacts.StaticTextData);
+			_sheet=dashboardFacts.MakeSheet(sheetDef);
 			this.InvokeIfRequired(CreateControls);
 			SetOrRefreshData((ctr,sheetField) => ctr.RefreshData(dashboardFacts,sheetField));
 			return true;
@@ -146,17 +158,17 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Nothing of a refresh that failed is shown as if it were read: the line says so, and what is of another patient goes. message: translated, "" for none.</summary>
-		public void ShowFault(string message) {
+		public void ShowNotice(string message) {
 			this.InvokeIfRequired(() => {
 				if(IsDisposed || IsWidgetClosed()) {
 					return;
 				}
-				_labelFault.Text=message;
-				_labelFault.Visible=message!="";
+				_labelNotice.Text=message;
+				_labelNotice.Visible=message!="";
 				if(message=="") {
 					return;
 				}
-				_labelFault.BringToFront();
+				_labelNotice.BringToFront();
 				if(_patNumShown==FormOpenDental.PatNumCur) {
 					return;
 				}
@@ -313,7 +325,7 @@ namespace OpenPmsDental {
 			}
 			for(int i=Controls.Count-1;i>=0;i--) {
 				Control ctr=Controls[i];
-				if(ctr!=_labelFault && !_sheet.SheetFields.Select(x => GetSheetFieldID(x)).Contains(ctr.Name)) {
+				if(ctr!=_labelNotice && !_sheet.SheetFields.Select(x => GetSheetFieldID(x)).Contains(ctr.Name)) {
 					CloseControl(ctr);//Old sheetfield/def that was removed from the SheetDef in between refreshes.
 					continue;
 				}

@@ -8,10 +8,15 @@ using OpenPmsDentalBusiness.Api.Clinical;
 namespace OpenPmsDental {
 	public class RxAlertL {
 		///<summary>Returns false if user does not wish to continue after seeing alert.</summary>
-		public static bool DisplayAlerts(long patNum,long rxDefNum){
+		public static bool DisplayAlerts(long patNum,long rxDefNum) {
+			return DisplayAlerts(RxAlertOfPatient.Get(patNum,rxDefNum));
+		}
+
+		///<summary>For a caller that has read them (RxAlertOfPatient.Get).</summary>
+		public static bool DisplayAlerts(List<RxAlertOfPatient> listRxAlertsAll) {
 			bool showHighSigOnly=PrefC.GetBool(PrefName.EhrRxAlertHighSeverity);
 			//Of the medications' alerts only those of high significance, when the practice wants no others
-			List<RxAlertOfPatient> listRxAlertOfPatients=RxAlertOfPatient.Get(patNum,rxDefNum).FindAll(x => !showHighSigOnly || x.Kind!=RxAlertKind.Medication || x.IsHighSignificance);
+			List<RxAlertOfPatient> listRxAlertOfPatients=listRxAlertsAll.FindAll(x => !showHighSigOnly || x.Kind!=RxAlertKind.Medication || x.IsHighSignificance);
 			List<string> GetNames(RxAlertKind rxAlertKind) => listRxAlertOfPatients.FindAll(x => x.Kind==rxAlertKind && x.Message=="")
 				.ConvertAll(x => x.Kind==RxAlertKind.Allergy && x.Name=="" ? Lan.g("Sheets","(an allergy without a name in the list)") : x.Name);//never left out
 			List<string> listDiseaseMatches=GetNames(RxAlertKind.Problem);

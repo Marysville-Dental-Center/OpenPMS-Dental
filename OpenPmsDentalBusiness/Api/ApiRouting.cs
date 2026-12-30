@@ -224,7 +224,7 @@ namespace OpenPmsDentalBusiness.Api {
 					break;
 				case ApiArea.Patients://READS-S1, S3 and EDITPAT; READS-RECALLS, part 7; from listRecordUses on READS-SETUP
 					arrayOperationIds=new[] { "searchPatients","showPatientField","getFamilyModule","getPatientEdit","getNextChartNumber","getPatientReferrals","listReceivableAccounts","listPatientsForStatus","listPatientsForMailing",
-						"listPopups","listPatientsForExport","listRecordUses","listPatFields","getPatientsToMerge","getReferralWhole","listCommlogs","listReferralClinicLinks","listPatients","listFamilyPopups","listTransworldHistory","getTransworldMessage" };
+						"getPatientDashboard","listPopups","listPatientsForExport","listRecordUses","listPatFields","getPatientsToMerge","getReferralWhole","listCommlogs","listReferralClinicLinks","listPatients","listFamilyPopups","listTransworldHistory","getTransworldMessage" };
 					break;
 				case ApiArea.Reports://RD-8
 					arrayOperationIds=new[] { "runReport","getReportRun","listReportRunRows","cancelReportRun" };
@@ -253,10 +253,10 @@ namespace OpenPmsDentalBusiness.Api {
 						"listRxNorms","listIcd10s","listCpts","listHcpcses","listMedicationPats","listClassRequirements","getEvaluation","listEvaluations","getEvaluationWhole","getGradingScaleWhole",
 						"listAllergies","listRxPats","listInterventions","listEncounters","listFamilyHealths","listRadiologyOrders","getMedicalHistory","listRxAlertMatches","matchEhrTriggers",
 						"getRxPatEdit","getNewRxPatEdit",
-						"listVitalsigns","getVitalsign","getEhrNotPerformed","getDisease","getRxPat","listEhrMeasureEvents" };
+						"listVitalsigns","getVitalsign","getEhrNotPerformed","getDisease","getRxPat","listEhrMeasureEvents","listCvxs" };
 					break;
 				case ApiArea.Procedures://READS-CHART
-					arrayOperationIds=new[] { "getProcedureEditData","getProcedureGroupNote","listProcNotes","listClaimProcs","listPaySplits","listProcedures" };
+					arrayOperationIds=new[] { "getProcedureEditData","getProcedureGroupNote","listProcNotes","listClaimProcs","listPaySplits","listProcedures","listProcedureGroupNotes","listAppointments" };
 					break;
 				case ApiArea.SetupLists://READS-SETUP; listEquipments RD-7
 					arrayOperationIds=new[] { "listEquipments","listContacts","listCounties","listPharmClinics","listProcButtonQuicks","listQuestionDefs","listScheduledProcesses","getServerInfo",

@@ -16,6 +16,13 @@ INSERT INTO document (DocNum,Description,DateCreated,DocCategory,PatNum,FileName
   (8000003,'Sample X-ray',@month,@imagecat,8000021,'sample3.png',1,0,'',0,'',0,0,0,0,20,200,8000001,'','','','None',1,0,'',0,0,0,''),
   (8000004,'Without a category',@month,0,8000021,'sample4.png',2,0,'',0,'',0,0,0,0,0,0,0,'','','','None',0,0,'',0,0,0,'');
 INSERT INTO documentadjust (DocumentAdjustNum,DocNum,Gamma,Sharpen,Smooth,IsAutoContrast,IsInverted,TrimStartMs,TrimEndMs) VALUES (8000001,8000001,1.2,10,0,1,0,0,0);
+INSERT INTO sheetdef (SheetDefNum,Description,SheetType,FontSize,FontName,Width,Height) VALUES (8000001,'Sample dashboard',25,8,'Arial',600,900);
+INSERT INTO sheetfielddef (SheetFieldDefNum,SheetDefNum,FieldType,FieldName,FieldValue,FontSize,FontName,XPos,YPos,Width,Height,RadioButtonValue,RadioButtonGroup,UiLabelMobile,UiLabelMobileRadioButton,Language) VALUES
+  (8000001,8000001,2,'','[nameFL], [Birthdate], [SSN], [age], [HmPhone], [guarantorNameFL], [balTotal], [premedicateYN], [clinicPatDescription], [clinicCurDescription], [referredFrom]',8,'Arial',0,0,500,20,'','','','',''),
+  (8000002,8000001,2,'','[insAnnualMax], [insUsed], [insPending], [dateLastAppt], [nextSchedApptDateT], [nextSchedApptsFam], [activeAllergies], [activeProblems], [currentMedications], [famPopups]',8,'Arial',0,20,500,20,'','','','',''),
+  (8000003,8000001,2,'','[treatmentPlanProcs], [dateRecallDue], [dateOfLastSavedTP], [medicalSummary], [plannedAppointmentInfo], [unknownWord]',8,'Arial',0,40,500,20,'','','','',''),
+  (8000004,8000001,10,@imagecat,'',8,'Arial',0,60,100,100,'','','','',''),(8000005,8000001,12,'ApptsGrid','',8,'Arial',0,160,500,200,'','','','',''),
+  (8000006,8000001,11,'toothChart','',8,'Arial',0,360,410,307,'','','','',''),(8000007,8000001,11,'individualInsurance','',8,'Arial',0,670,193,160,'','','','','');
 INSERT INTO imagedraw (ImageDrawNum,DocNum,MountNum,ColorDraw,ColorBack,DrawingSegment,DrawText,FontSize,DrawType,ImageAnnotVendor,Details,PearlLayer,BetterDiagLayer) VALUES
   (8000001,8000001,0,-65536,0,'','10,10;Sample text',12,0,0,'',0,0),(8000002,0,8000001,-65536,0,'10,10;50,50','',0,1,0,'',0,0);
 INSERT INTO patient (PatNum,LName,FName,Guarantor,PriProv,ClinicNum,SSN,Birthdate,ChartNumber,EmployerNum,ResponsParty) VALUES

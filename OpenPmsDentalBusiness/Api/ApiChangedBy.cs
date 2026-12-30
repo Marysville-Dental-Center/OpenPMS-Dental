@@ -33,9 +33,9 @@ namespace OpenPmsDentalBusiness.Api {
 	public sealed class ApiChangedByEvents {
 		public IReadOnlyList<string> Types { get; }
 		public ApiChangedByMember By { get; }
-		///<summary>Names of parameters or of yes-or-no preferences: the entry counts only while one of them was sent, or is on. Null: always.</summary>
+		///<summary>Names of parameters or of yes-or-no preferences: the entry counts only while one of them was sent, or is on. Null, and WhenParts too: always.</summary>
 		public IReadOnlyCollection<string>? When { get; set; }
-		///<summary>Names of the answer's own Parts, where the server chooses them: the entry counts while the answer that is shown has one of them, too. Null: there is none.</summary>
+		///<summary>Parts of the answer, where the server decides which it has: the entry counts only while the answer names one of them (Parts), or one of When holds. Null: none.</summary>
 		public IReadOnlyCollection<string>? WhenParts { get; set; }
 		///<summary>A parameter for several keys: instead of the whole it is enough to ask for the events' keys with it (ApiChangedBy.IsKeyEnough). Null: there is none.</summary>
 		public string? With { get; set; }
@@ -58,6 +58,7 @@ namespace OpenPmsDentalBusiness.Api {
 		private readonly DateTime? _dateFirst;
 		private readonly DateTime? _dateLast;
 		private HashSet<string>? _hashSetParameters;
+		private HashSet<string>? _hashSetParts;
 		private Func<string,bool>? _funcIsPreferenceOn;
 		private long? _key;
 		private long? _userNumCaller;
@@ -115,9 +116,20 @@ namespace OpenPmsDentalBusiness.Api {
 			return apiScreenScope;
 		}
 
+		///<summary>The same with the parts that an answer says it has (Parts), where the server decides which (WhenParts). Null: not known, so each counts as there.</summary>
+		public ApiScreenScope WithParts(IEnumerable<string>? parts) {
+			ApiScreenScope apiScreenScope=(ApiScreenScope)MemberwiseClone();
+			apiScreenScope._hashSetParts=parts?.ToHashSet(StringComparer.Ordinal);
+			return apiScreenScope;
+		}
+
 		///<summary>Whether one of the names in When holds. preferences: the operation's, by name; any other name is a parameter.</summary>
 		internal bool IsAnyOn(IReadOnlyCollection<string> names,IReadOnlyCollection<string> preferences) {
 			return names.Any(x => preferences.Contains(x) ? IsPreferenceOn(x) : _hashSetParameters==null || _hashSetParameters.Contains(x));
+		}
+
+		internal bool HasAnyPart(IReadOnlyCollection<string> parts) {
+			return _hashSetParts==null || parts.Any(_hashSetParts.Contains);
 		}
 
 		private bool IsPreferenceOn(string name) {
@@ -205,10 +217,10 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		private bool IsCounted(ApiChangedByEvents apiChangedByEvents,ApiScreenScope apiScreenScope) {
-			if(apiChangedByEvents.WhenParts!=null) {
-				return true;//the scope does not know the parts of the answer yet: once more is right, and staying old is not
+			if((apiChangedByEvents.When==null && apiChangedByEvents.WhenParts==null) || apiChangedByEvents.By==ApiChangedByMember.Unknown) {
+				return true;
 			}
-			return apiChangedByEvents.When==null || apiChangedByEvents.By==ApiChangedByMember.Unknown || apiScreenScope.IsAnyOn(apiChangedByEvents.When,Preferences);
+			return (apiChangedByEvents.When!=null && apiScreenScope.IsAnyOn(apiChangedByEvents.When,Preferences)) || (apiChangedByEvents.WhenParts!=null && apiScreenScope.HasAnyPart(apiChangedByEvents.WhenParts));
 		}
 
 		///<summary>For an event that concerns the screen: whether it is enough to ask for its Key with the parameter, instead of the whole again. What is asked for so and is not in the answer is not on the screen
