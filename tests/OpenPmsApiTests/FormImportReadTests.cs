@@ -10,6 +10,7 @@ using System.Reflection;
 using System.Text.Json.Nodes;
 using System.Windows.Forms;
 using BPROCTests;
+using DataConnectionBase;
 using GroupNoteTests;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
@@ -317,6 +318,31 @@ namespace OpenPmsApi.Tests {
 				DataCore.NonQ("DELETE FROM inssub WHERE InsSubNum="+insSubNumHidden);
 				DataCore.NonQ("DELETE FROM insplan WHERE PlanNum="+planNumHidden);
 			}
+		}
+
+		///<summary>What an eForm imports by itself, with the save that first stores it: with everything switched on, no question to the database and no line of the program's own in the Audit Trail.</summary>
+		[TestMethod]
+		public void WhatAnEFormImportsByItself_AsksTheDatabaseNothing_AndTheApiWritesTheLines() {
+			ScratchDb.Connect(_dbName);
+			Cache.Refresh(InvalidType.AllLocal);
+			using PatientsKit patientsKit=new PatientsKit();
+			patientsKit.AddDocument(ApiRowTables.Get<Patient>(),ApiOperations.UpdatePatient,Crud.PatientCrud.SelectOne(_patient.PatNum));
+			List<JsonObject> listBodies=patientsKit.Serve(ApiOperations.ImportPatientForm,new JsonObject { ["PatNum"]=_patient.PatNum,["Changed"]=new JsonArray("WirelessPhone"),["IsEmailLeftOut"]=false,["IsReferralAttached"]=false,
+				["MembersChanged"]=new JsonArray() });
+			EFormField eFormField=Field("WirelessPhone","(555)555-0177");
+			eFormField.AutoImport=true;
+			ApiRouting.FuncIsRoutedOverride=x => true;
+			ApiRouting.FuncIsReadRoutedOverride=x => true;
+			try {
+				using DatabaseGuard.Scope scope=DatabaseGuard.On();
+				List<string> listChanges=EFormImport.ImportAutoFields(new EForm { EFormNum=FORM_NUM,PatNum=_patient.PatNum,Description="Registration",ListEFormFields=new List<EFormField> { eFormField } },out List<string> listNotImported);
+				Assert.AreEqual("",string.Join("\n",scope.Refusals.Where(x => !x.Contains(nameof(FakeDatabaseRows),StringComparison.Ordinal))),"But for the stand-in, which makes its rows of the scratch database.");
+				Assert.AreEqual((1,0),(listChanges.Count,listNotImported.Count),string.Join(" | ",listChanges.Concat(listNotImported)));
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
+			Assert.AreEqual(("EFormAuto","(555)555-0177"),((string?)listBodies.Single()["Source"],(string?)listBodies.Single()["Patient"]!["WirelessPhone"]));
 		}
 
 		private static InsSub InsSubsOf(long insSubNum) => Crud.InsSubCrud.SelectOne(insSubNum);

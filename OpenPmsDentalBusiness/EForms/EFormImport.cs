@@ -505,7 +505,8 @@ namespace OpenPmsDentalBusiness {
 			if(listNotImported.Count>0) {
 				logText+="\r\n"+string.Join("\r\n",listNotImported);
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.EFormImport,patNum,logText);
+			//READS-SETUP: else the OpenPMS API writes a line with each thing that it saves, and what was not imported was shown to the user (GetNotImportedMessage): importPatientForm takes neither for EFormAuto.
+			Api.SecurityArea.AuditTrailLines.EnterOwn(() => SecurityLogs.MakeLogEntry(EnumPermType.EFormImport,patNum,logText));
 		}
 
 		///<summary>MA-ROUTE-CHART: the allergy and problem fields through the OpenPMS API. A refusal is reported with what was not imported.</summary>

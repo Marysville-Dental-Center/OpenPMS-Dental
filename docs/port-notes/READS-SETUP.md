@@ -131,6 +131,8 @@ computer, goes to `logAuditLines` once the Audit Trail is read through the API, 
 - **What a save has to be told** goes with the save, and its line is the API's: that required fields of an insurance payment were left empty, that an eForm asked for a pending insurance, that the provider ticked the procedures of a
   predetermination, that a missing tooth was dictated. The program writes the line itself only when it saves directly, or when the server's version doesn't take the member (`AuditTrailMembers.AreTaken`).
 - **No line of what nobody did:** with nothing changed nothing is sent, and there is no line, also in the setup window of a program link (Microsoft 365 always wrote one) ([MA-ROUTE-TP](MA-ROUTE-TP.md) 21, [MA-ROUTE-LEDGER](MA-ROUTE-LEDGER.md) 67, [MA-ROUTE-CHART](MA-ROUTE-CHART.md) 59).
+- **An eForm that imports by itself** has no line that sums it up then: the API writes one with each thing that it saves, and what was not imported is shown to the user and stands in no line, since `importPatientForm` takes no
+  text for `EFormAuto` (`FormImportReadTests.WhatAnEFormImportsByItself_...`).
 - What staff see: these lines have the source "Told by a workstation" (`LogSources.ToldByClient`, 100), in the Audit Trail's list of sources too. No file name and no folder is in a line, a change of the camera's settings says what was
   changed and not to what, and a program link that failed has a reason out of a short list, not the error's own words.
 
