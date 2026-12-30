@@ -73,7 +73,7 @@ namespace ImagingTests {
 				"Email attachments, sheet image fields and the pickers (GetBitmapOfDocumentFromDb).");
 			StringAssert.Contains(Read("OpenPmsDentalBusiness","Imaging","ClaimAttachImage.cs"),"|| HasAdjustFilters(document);",
 				"A filtered image is attached as its filtered copy.");
-			StringAssert.Contains(Read("OpenPmsDentalBusiness","Bridges","Pearl","Pearl.cs"),"document,bitmap,imageSettingFlags,doApplyAdjust:false);",
+			StringAssert.Contains(Read("OpenPmsDentalBusiness","Bridges","Pearl","Pearl.cs"),"document,bitmap,imageSettingFlags,imageAdjustSettings:null);",
 				"The AI service gets the image itself.");
 		}
 	}
