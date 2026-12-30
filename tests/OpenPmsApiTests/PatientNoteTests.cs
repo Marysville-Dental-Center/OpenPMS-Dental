@@ -192,6 +192,26 @@ namespace OpenPmsApi.Tests {
 		}
 
 		///<summary>What is shown to be copied is closed by the log-off, perhaps before anybody read it: it comes again.</summary>
+		///<summary>The API is away and the program closes: a note that waits for an answer would be gone without a word.</summary>
+		[TestMethod]
+		public void WithoutAnAnswer_WhenTheProgramCloses_TheNoteIsShownOnce() {
+			WithBox(control => {
+				PatientNoteL.TellUnderWay();
+				Assert.AreEqual(0,_listShown.Count,"nothing is under way");
+				PatientNoteL.Save(control,EnumNoteSave.Unasked,"Saved",() => { },() => true,"Another note");
+				Finish();
+				BackgroundSaves.Shared.Run(() => _manualResetEventSlim.Wait(TimeSpan.FromSeconds(30)));
+				PatientNoteL.Save(control,EnumNoteSave.Unasked,"Half",() => throw Refused(),() => false,NOTE_OF);
+				PatientNoteL.Save(control,EnumNoteSave.BoxReplaced,NOTE,() => throw Refused(),() => false,NOTE_OF);
+				PatientNoteL.TellUnderWay();
+				Assert.AreEqual(1,_listShown.Count);
+				StringAssert.EndsWith(_listShown[0],"open again.\r\n\r\n"+NOTE_OF+":\r\n\r\n"+NOTE,"what was typed last, and nothing that was saved");
+				_manualResetEventSlim.Set();
+				Finish();
+				Assert.AreEqual(1,_listShown.Count,"once");
+			});
+		}
+
 		[TestMethod]
 		public void ATextThatALogOffCloses_IsShownAgain() {
 			PatientNoteL.ActionShowOverride=null;

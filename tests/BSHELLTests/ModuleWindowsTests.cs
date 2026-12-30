@@ -197,6 +197,8 @@ namespace BSHELLTests {
 			int indexAccount=closing.IndexOf("controlAccount.ProgramCloses",StringComparison.Ordinal);
 			Assert.IsTrue(indexChart>0 && indexAccount>indexChart && indexAccount<closing.IndexOf("ApiConnection.EndSession();",StringComparison.Ordinal),
 				"the Chart waits for the notes under way, then both save what is typed, before the session ends");
+			Assert.IsTrue(closing.IndexOf("controlTreat.UpdateTPNoteIfNeeded",StringComparison.Ordinal)>0 && closing.IndexOf("PatientNoteL.TellUnderWay",StringComparison.Ordinal)>indexAccount,
+				"the note under the plan too, and last what has no answer");
 			StringAssert.Contains(TestPaths.GetMethodBody(TestPaths.ReadRepoFile("OpenPmsDental","Main Modules","ControlChart.cs"),"public void ModuleUnselected(bool isLoggingOff=false)"),
 				"if(!isLoggingOff && !PatientNoteL.IsLogOffForced) {","a Chart in its own window asks nothing when the program logs off");
 			string logOffNow=TestPaths.GetMethodBody(source,"public void LogOffNow(bool isForced)");

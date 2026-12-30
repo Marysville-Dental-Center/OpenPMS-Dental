@@ -7600,6 +7600,7 @@ namespace OpenPmsDental{
 			if(Security.CurUser==null) {
 				return;//Cancelled: nobody is logged in and the program is closing.
 			}
+			PatientNoteL.IsLogOffForced=false;//somebody is here again
 			SignalsTick(isAllInvalidTypes:false); //Update SignalLastRefreshed and only refresh high priority caches
 			//If a different user logs on and they have clinics enabled, and they don't want data to persist, then clear the patient drop down history
 			//since the current user may not have permission to access patients from the same clinic(s) as the old user
@@ -7821,7 +7822,9 @@ namespace OpenPmsDental{
 			if((e.CloseReason==CloseReason.UserClosing || e.CloseReason==CloseReason.ApplicationExitCall) && timerSignals.Tag?.ToString()!="shutdown") {//somebody is there to answer
 				ODException.SwallowAnyException(controlChart.ProgramCloses);
 				ODException.SwallowAnyException(controlAccount.ProgramCloses);
+				ODException.SwallowAnyException(controlTreat.UpdateTPNoteIfNeeded);
 				ODException.SwallowAnyException(controlImages.UserLeaves);
+				ODException.SwallowAnyException(PatientNoteL.TellUnderWay);//last: what still has no answer
 			}
 			try {
 				Programs.ScrubExportedPatientData();//Required for EHR module d.7.

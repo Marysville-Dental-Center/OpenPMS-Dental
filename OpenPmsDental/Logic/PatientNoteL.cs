@@ -43,6 +43,13 @@ namespace OpenPmsDental {
 		public static readonly TimeSpan TimeSpanLogOffMax=TimeSpan.FromSeconds(5);
 		///<summary>What could not be shown to its user, on the main window's thread. In memory only: it can be a patient's note.</summary>
 		private static readonly List<(long userNum,string text)> _listWaiting=new List<(long userNum,string text)>();
+		///<summary>The notes whose save in the background has no answer yet, or whose window has not heard of it. Locked: a save ends on its own thread.</summary>
+		private static readonly List<NoteUnderWay> _listUnderWay=new List<NoteUnderWay>();
+
+		private sealed class NoteUnderWay {
+			public string Text="";
+			public string NoteOf="";
+		}
 
 		///<summary>The program logs off by itself (its time ran out, or Windows was locked): nobody may be there to read a message, and it would stand in the way.</summary>
 		public static bool IsLogOffForced { get; set; }
@@ -89,9 +96,19 @@ namespace OpenPmsDental {
 			long userNum=Security.CurUser?.UserNum??0;
 			long generationSignIn=ApiConnection.GetGenerationSignIn();
 			ApiException? apiException=null;
+			NoteUnderWay noteUnderWay=new NoteUnderWay { Text=text,NoteOf=noteOf };
+			lock(_listUnderWay) {
+				_listUnderWay.Add(noteUnderWay);
+			}
+			bool EndUnderWay() {
+				lock(_listUnderWay) {
+					return _listUnderWay.Remove(noteUnderWay);
+				}
+			}
 			void SaveInSignIn() {
 				try {
 					ApiConnection.RunInSignIn(generationSignIn,actionSave);
+					EndUnderWay();
 				}
 				catch(ApiException ex) {
 					apiException=ex;
@@ -99,6 +116,9 @@ namespace OpenPmsDental {
 				}
 			}
 			void NotSaved() {
+				if(!EndUnderWay()) {
+					return;//told already, as the program closes
+				}
 				if(noteSave!=EnumNoteSave.BoxReplaced && generationSignIn==ApiConnection.GetGenerationSignIn() && funcPutBack()) {
 					return;
 				}
@@ -139,6 +159,19 @@ namespace OpenPmsDental {
 			_listWaiting.RemoveAll(x => x.userNum==userNum);
 			if(listTexts.Count>0) {
 				Show(userNum,Lan.g("PatientNoteL","From before you were logged off:")+"\r\n\r\n",listTexts);
+			}
+		}
+
+		///<summary>The program closes, after it has waited: what still has no answer is shown, since nobody would hear of it any more. Of one note only what was typed last.</summary>
+		public static void TellUnderWay() {
+			List<NoteUnderWay> listNotes;
+			lock(_listUnderWay) {
+				listNotes=_listUnderWay.GroupBy(x => x.NoteOf).Select(x => x.Last()).ToList();
+				_listUnderWay.Clear();
+			}
+			if(listNotes.Count>0) {
+				Tell(Lan.g("PatientNoteL","It is not known whether this was saved. Look at it when Open PMS is open again.")
+					+string.Concat(listNotes.Select(x => "\r\n\r\n"+(x.NoteOf=="" ? "" : x.NoteOf+":\r\n\r\n")+x.Text)));
 			}
 		}
 

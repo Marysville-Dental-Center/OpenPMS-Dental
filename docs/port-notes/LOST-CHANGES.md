@@ -35,6 +35,7 @@ Nobody waits for the last two, so their save can fail after the box has changed.
 
 - Not saved, the note goes back into its box as typed and unsaved, with the text it began from, also when the module was drawn anew meanwhile. When the box shows another patient or something else was typed in it, a window shows the text, to be copied.
 - A save belongs to the sign-in it was made in (`ApiConnection.RunInSignIn`): after the log-off it is refused before anything is sent, and never runs as the next user. A log-off waits up to five seconds for what is under way.
+- The program waits as long when it is closed. A note that has no answer by then is shown, since nobody knows whether it was saved (`PatientNoteL.TellUnderWay`).
 - What cannot be shown because the user is logged off, or because the program logs off by itself, waits in memory for the same user's next sign-in on this computer. It never shows at the log-on window or to anybody else, and is gone when the
   program is closed. A log-off that the program does by itself asks nothing and shows no message for these notes.
 

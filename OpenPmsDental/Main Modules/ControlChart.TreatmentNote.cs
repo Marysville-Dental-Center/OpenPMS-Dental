@@ -81,13 +81,7 @@ namespace OpenPmsDental {
 			BackgroundSaves.Shared.WaitForClosing(PatientNoteL.TimeSpanLogOffMax);
 			Invoke((Action)(() => { }));//runs what was sent to this module, and nothing else: with every message of the program, a second click on the X would close it in the middle of this
 			NoteRow_BeforePatientOrModuleChange(0);
-			if(BackgroundSaves.Shared.IsBusy() && TreatmentNote_IsKept()) {//no answer yet, and nobody waits for it any more
-				string text=textTreatmentNotes.Text;
-				_treatmentNoteShown=null;
-				IsTreatmentNoteChanged=false;
-				PatientNoteL.Tell(Lan.g(this,"It is not known whether this note was saved. Look at it when Open PMS is open again.")+"\r\n\r\n"+TreatmentNote_GetNoteOf()+":\r\n\r\n"+text);
-			}
-			UpdateTreatmentNote(EnumNoteSave.BoxReplaced);
+			UpdateTreatmentNote(EnumNoteSave.BoxReplaced);//what has no answer yet is told last (PatientNoteL.TellUnderWay)
 			NoteRow_UserLeaves();
 		}
 	}
