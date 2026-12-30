@@ -42,6 +42,9 @@ namespace BPROCTests {
 						}
 						if(!hashSetFormsLeft.Contains(form)) {
 							form.Close();
+							if(!form.IsDisposed && form.Visible) {//a box with Yes and No has nothing that its close box would mean, as Windows' own: the answer is No
+								GetControls(form).OfType<Button>().FirstOrDefault(x => x.Text=="&No")?.PerformClick();
+							}
 						}
 					}
 				};
@@ -63,6 +66,8 @@ namespace BPROCTests {
 			exceptionDispatchInfo?.Throw();
 			return listMessages;
 		}
+
+		private static IEnumerable<Control> GetControls(Control control) => control.Controls.Cast<Control>().SelectMany(x => GetControls(x).Prepend(x));
 
 		///<summary>A lock of another suite's test on the whole server stops every other one: what each connection waits for, by its state alone.</summary>
 		private static string GetWhatTheDatabaseDoes() {
