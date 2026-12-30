@@ -39,13 +39,17 @@ namespace ApiTrialTests.Actions {
 			}) { ChangesNothing="it only reads" },
 			#region Read and unread
 			new TrialAction("A new message is shown with a click",ArrangeUnread,x => InInbox(x,form => Click(x,form,"first"),"first")),
-			//Without a patient only who sees the mailbox reaches it: the user's own here, and that of a clinic that the user may use. For the runs of refusals.
+			//Without a patient only who sees the mailbox reaches it: the user's own here, and that of a clinic that the user may use and one who is limited to another may not. For the runs of refusals.
 			new TrialAction("A new message without a patient, in one's own mailbox, is marked read and gets a patient",x => {
 				ArrangePatient(x);
 				AddMessage(x,"first",EmailSentOrReceived.Received,patient:"");
 			},x => MarkAndGive(x,"patient")),
 			new TrialAction("A new message without a patient, in the mailbox of a clinic, is marked read and gets a patient",x => {
 				ArrangeMailboxes(x);
+				List<Clinic> listClinics=Clinics.GetForUserod(Security.CurUser).OrderBy(y => y.ClinicNum).Take(2).ToList();
+				DataCore.NonQ("UPDATE clinic SET EmailAddressNum=0 WHERE ClinicNum="+POut.Long(listClinics[0].ClinicNum));
+				DataCore.NonQ("UPDATE clinic SET EmailAddressNum="+POut.Long(x.Keys["own clinic's"])+" WHERE ClinicNum="+POut.Long(listClinics.Last().ClinicNum));
+				Clinics.RefreshCache();
 				AddMessage(x,"first",EmailSentOrReceived.Received,patient:"",actionChange:y => y.ToAddress=y.RecipientAddress=DataCore.GetScalar("SELECT EmailUsername FROM emailaddress WHERE EmailAddressNum="
 					+POut.Long(x.Keys["own clinic's"])));
 			},x => MarkAndGive(x,"patient")),
