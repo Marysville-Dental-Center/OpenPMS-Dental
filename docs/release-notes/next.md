@@ -662,6 +662,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Settings changed in other windows (appointment printing, the A to Z folder, the archive, language, perio colors, EHR, confirmations, pay periods, insurance plan import) reach the other computers at once. Before, they went on with
   the old value until they were started again: with the A to Z folder, they stored images in the old one.
 - Time Card Setup: an ADP company code that is refused is no longer saved.
+- Time Card Setup closes again, or says what to correct, when a rule belongs to an employee who no longer exists. Together with a contradicting rule for All Employees, the window could not be closed, and nothing said why.
 - When "Passwords must be strong" is turned off, the other computers read the users again at once. Before, they kept each user's old mark of a strong password until something else about users changed.
 - Saving Preferences, Main Window - Miscellaneous no longer makes every computer read the list of computers again.
 - Signing in with a domain account: the identifier of the domain is stored when a user with Security Admin signs in; until then each computer finds it by itself.

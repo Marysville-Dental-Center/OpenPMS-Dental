@@ -262,7 +262,10 @@ namespace OpenPmsDentalBusiness{
 				if(listTimeCardRulesEmp.Any(x => x.AfterTimeOfDay>TimeSpan.Zero || x.BeforeTimeOfDay>TimeSpan.Zero) //There exists an AM or PM rule
 					&& listTimeCardRulesEmp.Any(x => x.OverHoursPerDay>TimeSpan.Zero)) //There also exists an Over hours rule.
 				{
-					string empName=Employees.GetNameFL(Employees.GetEmp(empNum));
+					string empName=Employees.GetNameFL(empNum);
+					if(empName=="") {
+						empName=Lans.g("TimeCardRules","an employee who no longer exists");//else the window that asks this could not be closed
+					}
 					stringBuilder.AppendLine("Time card errors found for "+empName+":");
 					stringBuilder.AppendLine("  Both a time of day rule and an over hours per day rule found. Only one or the other is allowed.\r\n");
 				}

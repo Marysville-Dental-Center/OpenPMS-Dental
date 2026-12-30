@@ -480,6 +480,25 @@ namespace FB2Tests {
 			Assert.AreEqual("This employee is marked as exempt from receiving overtime hours.",listMessages[1]);
 		}
 
+		///<summary>The check stopped at the missing name, and without a word Time Card Setup could not be closed any more.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void TimeCardSetup_WithAContradictingRuleOfAnEmployeeWhoIsGone_SaysSoAndCloses() {
+			List<string> listMessages=Run(new[] { EnumPermType.Setup },() => {
+				TimeCardRules.Insert(new TimeCardRule { EmployeeNum=987654321,OverHoursPerDay=TimeSpan.FromHours(8) });
+				TimeCardRules.Insert(new TimeCardRule { AfterTimeOfDay=TimeSpan.FromHours(17) });
+				FormTimeCardSetup formTimeCardSetup=new FormTimeCardSetup();
+				Show(formTimeCardSetup);
+				formTimeCardSetup.Close();
+				Assert.IsTrue(formTimeCardSetup.Visible,"The rules have to be corrected first.");
+				Fb2Db.Execute("DELETE FROM timecardrule WHERE EmployeeNum=987654321");
+				formTimeCardSetup.Close();
+				Assert.IsFalse(formTimeCardSetup.Visible);
+			});
+			Assert.AreEqual(1,listMessages.Count,string.Join("|",listMessages));
+			StringAssert.Contains(listMessages[0],"Time card errors found for an employee who no longer exists:");
+		}
+
 		[TestMethod]
 		[Timeout(180000)]
 		public void Bug14_DeleteOnANewSupplier_JustCloses() {
