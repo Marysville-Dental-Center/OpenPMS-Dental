@@ -91,7 +91,11 @@ namespace ApiTrialTests.Reads {
 					jsonObject["Amount"]=(decimal)jsonObjectProcedure["PatientPortion"]!+GetSum(mySqlConnection,"SELECT SUM(SplitAmt) FROM paysplit WHERE ProcNum="+payPlanLink.FKey+" AND (PayPlanNum!=0 OR PayPlanChargeNum!=0)");
 				}
 				else {
-					DataRow dataRow=GetTable(mySqlConnection,"SELECT PatNum,AdjDate,ProvNum,ClinicNum,AdjType,AdjAmt FROM adjustment WHERE AdjNum="+payPlanLink.FKey).Rows[0];
+					DataRow? dataRow=payPlanLink.LinkType!=PayPlanLinkType.Adjustment ? null
+						: GetTable(mySqlConnection,"SELECT PatNum,AdjDate,ProvNum,ClinicNum,AdjType,AdjAmt FROM adjustment WHERE AdjNum="+payPlanLink.FKey).Select().FirstOrDefault();
+					if(dataRow==null) {
+						continue;//the adjustment is gone, or an old link of no kind: no production either, as the program has it (PayPlanProductionEntry.GetProductionForLinks)
+					}
 					jsonObject["PatNum"]=ToNum(dataRow["PatNum"]);
 					jsonObject["DateProduction"]=ToDateOrNull(dataRow["AdjDate"]);
 					jsonObject["ProvNum"]=ToKey(ToNum(dataRow["ProvNum"]));
