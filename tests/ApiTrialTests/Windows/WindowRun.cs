@@ -213,7 +213,7 @@ namespace ApiTrialTests.Windows {
 		///other row of the patient.</summary>
 		private void GiveRows(long patNum) {
 			using MySqlConnection mySqlConnection=_trialDatabaseAddress.Open();
-			foreach(string table in new[] { "perioexam","medlab","orthochartrow","vaccinepat","ehrcareplan","patfield","labcase","repeatcharge","mount","allergy","disease","commlog","rxpat" }) {
+			foreach(string table in new[] { "perioexam","medlab","orthochartrow","vaccinepat","ehrcareplan","patfield","labcase","repeatcharge","mount","allergy","disease","commlog","rxpat","installmentplan","orthohardware" }) {
 				using MySqlCommand mySqlCommandCount=new MySqlCommand("SELECT COUNT(*) FROM `"+table+"` WHERE PatNum=@patNum",mySqlConnection);
 				mySqlCommandCount.Parameters.AddWithValue("@patNum",patNum);
 				if(Convert.ToInt64(mySqlCommandCount.ExecuteScalar(),CultureInfo.InvariantCulture)>0) {
@@ -223,6 +223,11 @@ namespace ApiTrialTests.Windows {
 				mySqlCommand.Parameters.AddWithValue("@patNum",patNum);
 				mySqlCommand.ExecuteNonQuery();
 			}
+			//A clone is a link between two patients.
+			using MySqlCommand mySqlCommandClone=new MySqlCommand("UPDATE patientlink SET PatNumFrom=@patNum WHERE LinkType=@clone AND PatNumTo<>@patNum LIMIT 1",mySqlConnection);
+			mySqlCommandClone.Parameters.AddWithValue("@patNum",patNum);
+			mySqlCommandClone.Parameters.AddWithValue("@clone",(int)PatientLinkType.Clone);
+			mySqlCommandClone.ExecuteNonQuery();
 		}
 
 		///<summary>Of the patient, else of anybody. Their latest one in the schedule.</summary>
