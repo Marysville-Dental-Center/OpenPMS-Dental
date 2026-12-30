@@ -594,9 +594,9 @@ OpenPmsDental/Forms/FormDatabaseMaintenance.designer.cs	OpenPmsDental.FormDataba
 OpenPmsDental/Forms/FormDatabaseMaintenance.designer.cs	OpenPmsDental.FormDatabaseMaintenance	tabOld	Size	806,614	814,632	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormDatabaseMaintenance.designer.cs	OpenPmsDental.FormDatabaseMaintenance	tabTools	Size	806,614	814,632	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormDatabaseMaintenance.designer.cs	OpenPmsDental.FormDatabaseMaintenance	textChecks	Location	6,6	8,8	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormDatabaseMaintenance.designer.cs	OpenPmsDental.FormDatabaseMaintenance	textChecks	Size	779,59	798,59	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormDatabaseMaintenance.designer.cs	OpenPmsDental.FormDatabaseMaintenance	gridMain	Location	6,71	8,75	by hand (layout script): on the grid
-OpenPmsDental/Forms/FormDatabaseMaintenance.designer.cs	OpenPmsDental.FormDatabaseMaintenance	gridMain	Size	794,441	798,477	by hand (layout script): on the grid
+OpenPmsDental/Forms/FormDatabaseMaintenance.designer.cs	OpenPmsDental.FormDatabaseMaintenance	textChecks	Size	779,59	798,68	by hand (2026-12-29): the text above the checks has four lines, and the last was cut
+OpenPmsDental/Forms/FormDatabaseMaintenance.designer.cs	OpenPmsDental.FormDatabaseMaintenance	gridMain	Location	6,71	8,84	by hand (2026-12-29): the text above the checks has four lines, and the last was cut
+OpenPmsDental/Forms/FormDatabaseMaintenance.designer.cs	OpenPmsDental.FormDatabaseMaintenance	gridMain	Size	794,441	798,468	by hand (2026-12-29): the text above the checks has four lines, and the last was cut
 OpenPmsDental/Forms/FormDatabaseMaintenance.designer.cs	OpenPmsDental.FormDatabaseMaintenance	butNoneChecks	Location	725,518	731,560	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormDatabaseMaintenance.designer.cs	OpenPmsDental.FormDatabaseMaintenance	textNoneChecks	Location	354,518	360,560	by hand (layout script): on the grid
 OpenPmsDental/Forms/FormDatabaseMaintenance.designer.cs	OpenPmsDental.FormDatabaseMaintenance	checkShow	Location	6,518	8,566	by hand (layout script): on the grid

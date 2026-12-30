@@ -12,11 +12,14 @@ using System.Linq;
 using System.Reflection;
 using System.Threading;
 using System.Windows.Forms;
+using CodeBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
+using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using UiRefreshTests.Scan;
+using UiRefreshTests.TextFit;
 
 namespace UiRefreshTests {
 	[TestClass]
@@ -52,7 +55,13 @@ namespace UiRefreshTests {
 				OpenPmsDental.UI.TabControl tabControl=(OpenPmsDental.UI.TabControl)Get(form,"tabControl1");
 				foreach(string name in new[] { "tabPageBackup","tabPageArchive" }) {
 					Control page=Get(form,name);
-					tabControl.SelectedTab=(OpenPmsDental.UI.TabPage)page;
+					GridStyleGallery.SelectTab(tabControl,(OpenPmsDental.UI.TabPage)page,scale);
+					if(isRead) {
+						foreach(Label label in page.Controls.OfType<Label>().Where(x => ClearinghouseApiSetupTests.IsVisibleSet(x))) {
+							Size sizeText=TextRenderer.MeasureText(label.Text,label.Font,new Size(label.Width,int.MaxValue),TextFormatFlags.WordBreak);
+							Assert.IsTrue(label.Font.Size>=8.25f*scale && sizeText.Height<=label.Height,label.Name+" "+label.Font.Size+" "+sizeText+" in "+label.Bounds);
+						}
+					}
 					if(isRead) {
 						List<Control> listShown=page.Controls.Cast<Control>().Where(x => ClearinghouseApiSetupTests.IsVisibleSet(x) && !(x is Label)).ToList();
 						foreach(Control control in listShown) {
@@ -76,6 +85,41 @@ namespace UiRefreshTests {
 					Assert.AreEqual("butRefreshStatus,gridStatus",GetShown(Get(form,"tabPageBackup")),"No folder, no restore, and nothing to start where the server can't.");
 					Assert.AreEqual("butArchive,butSaveArchiveData,checkEmailMessage,checkSecurityLog,checkTaskHist,dateTimeArchive",GetShown(Get(form,"tabPageArchive")));
 				}
+			});
+		}
+
+		///<summary>The question before a step that can't be taken back, where the server can't start a backup: it names the last good one. With OPMS_BACKUP_GALLERY drawn at 100% and 150%.</summary>
+		[TestMethod]
+		public void TheQuestion_NamesTheLastGoodBackup() {
+			StaRunner.Run(() => {
+				CultureInfo cultureInfo=Thread.CurrentThread.CurrentCulture;
+				Thread.CurrentThread.CurrentCulture=new CultureInfo("en-US");
+				SystemBackupStatus systemBackupStatus=new SystemBackupStatus { State="Good",IsRecentEnough=true,RecentEnoughHours=24,LastGoodAt=At(29),ServerDateTime=At(29).AddHours(7) };
+				string text=BackupBefore.GetQuestionLastGood(systemBackupStatus);
+				StringAssert.StartsWith(text,"The last good backup is of today, ");
+				StringAssert.EndsWith(text,"Go on?");
+				string? folder=Environment.GetEnvironmentVariable("OPMS_BACKUP_GALLERY");
+				if(string.IsNullOrEmpty(folder)) {
+					Thread.CurrentThread.CurrentCulture=cultureInfo;
+					return;
+				}
+				folder=Path.Combine(folder,"after");
+				Directory.CreateDirectory(folder);
+				foreach(float scale in new[] { 1f,1.5f }) {
+					FitGallery.SetGalleryFont("program");
+					PlainLookCopy.SetFrameScaleForTest(typeof(UiMessageBox).Assembly,scale);
+					try {
+						using FormUiMessageBox formUiMessageBox=new FormUiMessageBox(new UiMessageBoxRequest(text,"",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2));
+						using Bitmap bitmap=ThemedMessageBoxGallery.Draw(formUiMessageBox);
+						bitmap.Save(Path.Combine(folder,"question-last-good-"+(int)Math.Round(scale*100)+".png"),ImageFormat.Png);
+					}
+					finally {
+						PlainLookCopy.SetFrameScaleForTest(typeof(UiMessageBox).Assembly,0);
+						UiTheme.SetFontForTest(null);
+						DefaultFontOverride.Set(TextFitFontOption.Today,1f);
+					}
+				}
+				Thread.CurrentThread.CurrentCulture=cultureInfo;
 			});
 		}
 

@@ -277,6 +277,10 @@ namespace OpenPmsDentalBusiness.Api {
 					break;
 				}
 			}
+			List<string> listFailed=listMaintenanceRuns.Where(x => !string.IsNullOrEmpty(x.ProblemCode)).Select(x => x.Check+" "+x.ProblemCode).Distinct().ToList();
+			if(listFailed.Count>0) {//the window says it in words
+				ApiLog.Write("Database Maintenance: runs that failed: "+string.Join(", ",listFailed.Take(20))+(listFailed.Count>20 ? ", and more" : ""));
+			}
 			return listMaintenanceRuns;
 		}
 
@@ -306,7 +310,34 @@ namespace OpenPmsDentalBusiness.Api {
 				case "NotFinished":
 					return Lans.g(LAN,"Not finished: it still runs, or it was stopped. Run it again: it finds what is left.");
 				default:
-					return Lans.g(LAN,"Failed.")+(string.IsNullOrEmpty(maintenanceRun.ProblemCode) ? "" : " ("+maintenanceRun.ProblemCode+")");
+					return GetFailedText(maintenanceRun.ProblemCode);
+			}
+		}
+
+		///<summary>Why a run failed, in words. The code itself is in the log (GetRuns).</summary>
+		private static string GetFailedText(string? problemCode) {
+			switch(problemCode) {
+				case "database_unavailable":
+				case "settings_unavailable":
+					return Lans.g(LAN,"Failed: the server could not reach the database.");
+				case "database_right_missing":
+					return Lans.g(LAN,"Failed: the server does not have the right to fix this in the database yet.");
+				case "record_busy":
+					return Lans.g(LAN,"Failed: something else was saving the same records. Run it again.");
+				case "service_stopping":
+					return Lans.g(LAN,"Failed: the server was being restarted. Run it again.");
+				case "claims_owned_by_program":
+					return Lans.g(LAN,"Failed: the server does not look after the claims yet.");
+				case "count_changed":
+					return Lans.g(LAN,"Failed: there were more or fewer than the user was shown. Run it again.");
+				case "no_image_category":
+					return Lans.g(LAN,"Failed: every image category is hidden.");
+				case "no_billing_type":
+					return Lans.g(LAN,"Failed: there is no billing type to give.");
+				case "no_default_provider":
+					return Lans.g(LAN,"Failed: the practice has no default provider.");
+				default:
+					return Lans.g(LAN,"Failed. The server's log says why.");
 			}
 		}
 		#endregion The runs

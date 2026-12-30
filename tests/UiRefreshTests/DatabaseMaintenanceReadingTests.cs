@@ -1,5 +1,5 @@
 // READS-SETUP (docs/port-notes/READS-SETUP.md, Database Maintenance): the window as it is read through the OpenPMS API: Save beside Print, and the Runs tab. Built, never shown; no database. With
-// OPMS_DBM_GALLERY it also draws both pages at 100% and 150% into that folder. Synthetic data only.
+// OPMS_DBM_GALLERY it also draws both pages, filled, at 100% and 150% into that folder. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -14,6 +14,7 @@ using System.Threading;
 using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental.UI;
+using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using UiRefreshTests.Scan;
 
@@ -38,7 +39,11 @@ namespace UiRefreshTests {
 					builtWindow.LayOutAt(scale);
 				}
 				Form form=root as Form ?? root.FindForm()!;
+				AssertEveryLineIsSeen(form);//also as the window is while the program reads the database itself
 				Call(form,"Reading_MakeControls");
+				FillChecks(form);
+				ODDateRangePicker dateRangeRuns=(ODDateRangePicker)Get(form,"_dateRangeRuns");
+				Assert.AreEqual((DateTime.Today.AddDays(-30),DateTime.Today),(dateRangeRuns.GetDateTimeFrom(),dateRangeRuns.GetDateTimeTo().Date),"The last weeks, before the tab is shown for the first time.");
 				OpenPmsDentalBusiness.Userods.FillCacheFromTable(OpenPmsDentalBusiness.Crud.UserodCrud.ListToTable(new List<OpenPmsDentalBusiness.Userod> {
 					new OpenPmsDentalBusiness.Userod { UserNum=7,UserName="Example" } },"Userod"));
 				Call(form,"ShowRuns",new List<MaintenanceRun> { MakeRun("DatesNoZeros","Check","Done",0),MakeRun("ProcedurelogNotCompletedAttachedToReceivedClaimprocOrPaySplitOrAdj","Fix","Done",12),
@@ -62,6 +67,9 @@ namespace UiRefreshTests {
 				Assert.IsTrue(Get(form,"_gridRuns").Height>200*scale);
 				Control butWeek=Get(Get(form,"_dateRangeRuns"),"butWeekNext");
 				Assert.IsTrue(butWeek.Width>=33*scale-1,"The dates grow with the window: "+butWeek.Bounds);
+				TextBox textChecks=(TextBox)Get(form,"textChecks");
+				Assert.IsFalse(textChecks.Text.Contains("RepairLog"),"The program writes no such file any more.");
+				AssertEveryLineIsSeen(form);
 				string? folder=Environment.GetEnvironmentVariable(VARIABLE_FOLDER);
 				if(string.IsNullOrEmpty(folder)) {
 					return;
@@ -72,7 +80,7 @@ namespace UiRefreshTests {
 				ApiRouting.FuncIsReadRoutedOverride=x => false;
 				OpenPmsDental.InsuranceL.ActionShowOverride=x => { };//the click asks the service, and there is none
 				try {
-					tabControl.SelectedTab=(OpenPmsDental.UI.TabPage)tabRuns;
+					GridStyleGallery.SelectTab(tabControl,(OpenPmsDental.UI.TabPage)tabRuns,scale);
 				}
 				finally {
 					OpenPmsDental.InsuranceL.ActionShowOverride=null;
@@ -80,6 +88,31 @@ namespace UiRefreshTests {
 				}
 				Save(root,folder,"runs",scale);
 			});
+		}
+
+		///<summary>The text above the checks has four lines, and that beside None two; the last ones were cut, the second at 150%.</summary>
+		private static void AssertEveryLineIsSeen(Form form) {
+			TextBox textNoneChecks=(TextBox)Get(form,"textNoneChecks");
+			Assert.IsTrue(2*TextRenderer.MeasureText("Ag",textNoneChecks.Font).Height<=textNoneChecks.Height && textNoneChecks.Bottom<=Get(form,"butCheck").Top,"Both lines beside None are seen: "+textNoneChecks.Bounds);
+			TextBox textChecks=(TextBox)Get(form,"textChecks");
+			Assert.AreEqual(4,textChecks.Lines.Length);
+			int height=4*TextRenderer.MeasureText("Ag",textChecks.Font).Height;
+			Assert.IsTrue(height<=textChecks.Height && textChecks.Bottom<=Get(form,"gridMain").Top,"Every line is seen: "+height+" in "+textChecks.Bounds+", grid "+Get(form,"gridMain").Bounds);
+		}
+
+		///<summary>The first page as after a check: every check that the window lists outside Canada, some with a result.</summary>
+		private static void FillChecks(Form form) {
+			List<MethodInfo> listMethodInfos=typeof(DatabaseMaintenances).GetMethods().Where(x => x.GetCustomAttribute<DbmMethodAttr>()?.IsCanada==false).OrderBy(x => x.Name,StringComparer.Ordinal).ToList();
+			Set(form,"_listMethodInfosAll",listMethodInfos);
+			Set(form,"_listDatabaseMaintenances",listMethodInfos.ConvertAll(x => new DatabaseMaintenance { MethodName=x.Name }));
+			Call(form,"FillGrid");
+			GridOD gridMain=(GridOD)Get(form,"gridMain");
+			Assert.AreEqual(listMethodInfos.Count,gridMain.ListGridRows.Count);
+			gridMain.BeginUpdate();
+			for(int i=0;i<6;i++) {
+				gridMain.ListGridRows[i].Cells[3].Text=i==2 ? "3 found. They need a person: double click to see them." : i==4 ? "Not checked: the server could not reach the database." : "0 found.";
+			}
+			gridMain.EndUpdate();
 		}
 
 		private static MaintenanceRun MakeRun(string check,string mode,string outcome,int? numberFound) {
@@ -94,6 +127,10 @@ namespace UiRefreshTests {
 
 		private static Control Get(object target,string name) {
 			return (Control)(target.GetType().GetField(name,FLAGS)?.GetValue(target) ?? throw new MissingFieldException(target.GetType().Name,name));
+		}
+
+		private static void Set(object target,string name,object value) {
+			(target.GetType().GetField(name,FLAGS) ?? throw new MissingFieldException(target.GetType().Name,name)).SetValue(target,value);
 		}
 
 		private static void Call(object target,string name,params object[] arrayArgs) {

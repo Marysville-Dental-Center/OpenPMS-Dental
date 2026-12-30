@@ -27,6 +27,10 @@ namespace OpenPmsDental {
 
 		///<summary>On load, for a window that is read through the API. Also called by the gallery.</summary>
 		private void Reading_MakeControls() {
+			textChecks.Text=Lan.g(this,"This tool will check the entire database for any improper settings, inconsistencies, or corruption.")+"\r\n"
+				+Lan.g(this,"The server notes what was run: see Runs. Save puts the results into a file.")+"\r\n"
+				+Lan.g(this,"Breakdown: After clicking Fix, double click the row to see breakdown of items that need manual attention.")+"\r\n"
+				+Lan.g(this,"Explain: Click the Explain button to see a long description.");
 			_butSaveResults=new UI.Button();
 			_butSaveResults.Name="butSaveResults";
 			_butSaveResults.Text=Lan.g(this,"Save...");
@@ -43,6 +47,8 @@ namespace OpenPmsDental {
 			_dateRangeRuns.Bounds=new System.Drawing.Rectangle(8,8,453,24);
 			_dateRangeRuns.DefaultDateTimeFrom=DateTime.Today.AddDays(-DAYS_OF_RUNS);
 			_dateRangeRuns.DefaultDateTimeTo=DateTime.Today;
+			_dateRangeRuns.SetDateTimeTo(_dateRangeRuns.DefaultDateTimeTo);//now too: the control does it only when it is first shown, and the click that shows it asks for the runs
+			_dateRangeRuns.SetDateTimeFrom(_dateRangeRuns.DefaultDateTimeFrom);
 			LayoutManager.AddUnscaled(_dateRangeRuns,_tabRuns);//with what it contains, which Add would leave at 100%
 			LayoutManager.LayoutControlBoundsAndFonts(_tabRuns);
 			UI.Button butRefreshRuns=new UI.Button();

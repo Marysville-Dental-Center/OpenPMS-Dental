@@ -1335,6 +1335,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Database Maintenance, `PayPlanLinkWithInvalidPayPlanNum`** (new): finds procedures and adjustments that are still on a payment plan that no longer exists. They couldn't be deleted or put on another plan.
   Fix takes them off it; no balance changes.
 - Database Maintenance: `ProcedurelogMultipleClaimProcForInsSub` also finds a procedure when one of its claim procedures names another patient, and `ClaimProcAttachedToPatientPaymentPlans` says "patient payment plans", which it looks at, not "insurance payment plans". `TransactionsWithFutureDates` says nothing when it finds nothing, as the other checks.
+- Database Maintenance: the whole text above the checks is seen; its last line, about the Explain button, was cut, and at 150% the second line beside None.
 - Database Maintenance: the check of clinic numbers below zero looks at clock events, time adjustments, adjustments, payments, payment splits and payment plan charges too.
 - Database Maintenance: a date of zeros in an e-mail message is now repaired by the OpenPMS API, which keeps the messages. When its version cannot do that yet, the log says so. What the API refuses or leaves as it is is no longer
   counted as fixed.

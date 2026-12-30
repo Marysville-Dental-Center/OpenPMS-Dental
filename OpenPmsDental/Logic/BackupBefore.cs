@@ -56,7 +56,7 @@ namespace OpenPmsDental {
 				if(_isLastOneAccepted && textFailed=="") {
 					return true;
 				}
-				_isLastOneAccepted=Ask(textFailed+ServerBackups.GetTextLastGood(systemBackupStatus)+"\r\n"+Lan.g(LAN,"What was entered since then is not in it, and could not be brought back if this step went wrong. Go on?"));
+				_isLastOneAccepted=Ask(textFailed+GetQuestionLastGood(systemBackupStatus));
 				return _isLastOneAccepted;
 			}
 			if(!Ask((textFailed=="" && !isStopped ? ServerBackups.GetHeadline(systemBackupStatus)+"\r\n" : textFailed)+ServerBackups.GetTextNotRecent(systemBackupStatus,isStopped)+"\r\n\r\n"
@@ -65,6 +65,11 @@ namespace OpenPmsDental {
 				return false;
 			}
 			return SecurityAreaL.TrySave(() => ServerBackups.LogStepWithout(step));
+		}
+
+		///<summary>The question that names the last good backup. Also drawn by the gallery.</summary>
+		public static string GetQuestionLastGood(SystemBackupStatus systemBackupStatus) {
+			return ServerBackups.GetTextLastGood(systemBackupStatus)+"\r\n"+Lan.g(LAN,"What was entered since then is not in it, and could not be brought back if this step went wrong. Go on?");
 		}
 
 		private bool IsNew(SystemBackupStatus systemBackupStatus) {

@@ -125,6 +125,20 @@ namespace UiRefreshTests {
 			}
 		}
 
+		///<summary>Selects a tab after ScaleFontsAsWindowsDoes: the page that is shown is laid out anew, with the fonts that LayoutManager gives (on a screen Windows scales those), so its fonts are scaled again.</summary>
+		internal static void SelectTab(OpenPmsDental.UI.TabControl tabControl,OpenPmsDental.UI.TabPage tabPage,float scale) {
+			List<Tuple<Control,Font>> listBefore=new List<Tuple<Control,Font>>();
+			CollectFontsAsWindowsScales(tabPage,listBefore);
+			List<float> listSizesBefore=listBefore.ConvertAll(x => x.Item2.Size);
+			tabControl.SelectedTab=tabPage;
+			for(int i=0;i<listBefore.Count;i++) {
+				Control control=listBefore[i].Item1;
+				if(scale!=1f && control.Font.Size<listSizesBefore[i]-0.01f) {
+					control.Font=new Font(control.Font.FontFamily,listSizesBefore[i],control.Font.Style);
+				}
+			}
+		}
+
 		///<summary>The controls under the control whose font Windows scales (see ScaleFontsAsWindowsDoes), with their fonts now.</summary>
 		private static void CollectFontsAsWindowsScales(Control control,List<Tuple<Control,Font>> listScaled) {
 			foreach(Control child in control.Controls) {

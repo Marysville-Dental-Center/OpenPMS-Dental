@@ -85,7 +85,7 @@ namespace OpenPmsDental {
 			this.textChecks.Multiline = true;
 			this.textChecks.Name = "textChecks";
 			this.textChecks.ReadOnly = true;
-			this.textChecks.Size = new System.Drawing.Size(798, 59);
+			this.textChecks.Size = new System.Drawing.Size(798, 68);
 			this.textChecks.TabIndex = 1;
 			this.textChecks.TabStop = false;
 			this.textChecks.Text = resources.GetString("textChecks.Text");
@@ -138,10 +138,10 @@ namespace OpenPmsDental {
             | System.Windows.Forms.AnchorStyles.Right)));
 			this.gridMain.ContextMenuStrip = this.contextMenuStrip1;
 			this.gridMain.HasMultilineHeaders = true;
-			this.gridMain.Location = new System.Drawing.Point(8, 75);
+			this.gridMain.Location = new System.Drawing.Point(8, 84);
 			this.gridMain.Name = "gridMain";
 			this.gridMain.SelectionMode = OpenPmsDental.UI.GridSelectionMode.MultiExtended;
-			this.gridMain.Size = new System.Drawing.Size(798, 477);
+			this.gridMain.Size = new System.Drawing.Size(798, 468);
 			this.gridMain.TabIndex = 0;
 			this.gridMain.Title = "Database Methods";
 			this.gridMain.TranslationName = "TableClaimPaySplits";
@@ -189,7 +189,7 @@ namespace OpenPmsDental {
 			this.textNoneChecks.Multiline = true;
 			this.textNoneChecks.Name = "textNoneChecks";
 			this.textNoneChecks.ReadOnly = true;
-			this.textNoneChecks.Size = new System.Drawing.Size(365, 32);
+			this.textNoneChecks.Size = new System.Drawing.Size(365, 36);
 			this.textNoneChecks.TabIndex = 99;
 			this.textNoneChecks.TabStop = false;
 			this.textNoneChecks.Text = "No selections will cause all database methods to run.\r\nOtherwise only selected me" +

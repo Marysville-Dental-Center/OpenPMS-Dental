@@ -176,8 +176,25 @@ namespace OpenPmsApi.Tests {
 			});
 			List<MaintenanceRun> listMaintenanceRuns=MaintenanceChecks.GetRuns(new DateTime(2026,3,1),new DateTime(2026,3,4));
 			CollectionAssert.AreEqual(new[] { "2026-03-01 2026-03-04 0","2026-03-01 2026-03-04 1000" },listOffsets);
-			CollectionAssert.AreEqual(new[] { "Fixed: 5","Not finished: it still runs, or it was stopped. Run it again: it finds what is left.","Failed. (database_unavailable)",
+			CollectionAssert.AreEqual(new[] { "Fixed: 5","Not finished: it still runs, or it was stopped. Run it again: it finds what is left.","Failed: the server could not reach the database.",
 				"Not finished: it still runs, or it was stopped. Run it again: it finds what is left." },listMaintenanceRuns.Select(x => MaintenanceChecks.GetResultText(x)).ToArray());
+		}
+
+		///<summary>Staff read words, never a code; one that this build does not know, or none, has words too.</summary>
+		[TestMethod]
+		public void ARunThatFailed_SaysWhy_InWords() {
+			HashSet<string> hashSetTexts=new HashSet<string>();
+			foreach(string code in new[] { "database_unavailable","database_right_missing","record_busy","service_stopping","claims_owned_by_program","count_changed","no_image_category","no_billing_type",
+				"no_default_provider" })
+			{
+				string text=MaintenanceChecks.GetResultText(new MaintenanceRun { Outcome="Failed",Mode="Fix",ProblemCode=code });
+				StringAssert.StartsWith(text,"Failed: ");
+				Assert.IsFalse(text.Contains('_'),text);
+				Assert.IsTrue(hashSetTexts.Add(text),text);
+			}
+			foreach(string? code in new[] { "something_new","",null }) {
+				Assert.AreEqual("Failed. The server's log says why.",MaintenanceChecks.GetResultText(new MaintenanceRun { Outcome="Failed",Mode="Fix",ProblemCode=code }));
+			}
 		}
 
 		private static JsonObject MakeRun(string outcome,string mode,int? numberFound,string? problemCode) {
