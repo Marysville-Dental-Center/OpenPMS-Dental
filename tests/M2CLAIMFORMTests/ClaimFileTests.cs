@@ -594,8 +594,8 @@ namespace M2CLAIMFORMTests {
 				Assert.AreEqual(("","Clinic Pay To zip is missing and is left out"),Validate(claimFileCase));
 				InCase(claimFileCase,() => StringAssert.Contains(MakeBatch(claimFileCase),"\r\nN4*PAYTON*OR~\r\n"));
 			});
-			InClinic(clinic => { clinic.UseBillAddrOnClaims=true;clinic.BillingAddress2="7 Billing Way";clinic.BillingCity="Billton";clinic.BillingState="OR";clinic.BillingZip="97014-0014"; },claimFileCase => {
-				Assert.AreEqual(("","Clinic billing address has no first line: the second is sent as the first"),Validate(claimFileCase));
+			InClinic(clinic => { clinic.UseBillAddrOnClaims=true;clinic.BillingAddress="**";clinic.BillingAddress2="7 Billing Way";clinic.BillingCity="Billton";clinic.BillingState="OR";clinic.BillingZip="97014-0014"; },claimFileCase => {
+				Assert.AreEqual(("Clinic Billing Address",""),Validate(claimFileCase));//the writer's own safeguard stays
 				InCase(claimFileCase,() => StringAssert.Contains(MakeBatch(claimFileCase),"\r\nN3*7 BILLING WAY~\r\n"));
 			});
 			InClinic(clinic => { clinic.UseBillAddrOnClaims=true;clinic.BillingCity="Billton";clinic.BillingState="OR";clinic.BillingZip="97014-0014"; },

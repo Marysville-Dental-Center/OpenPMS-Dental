@@ -2882,16 +2882,11 @@ namespace OpenPmsDentalBusiness
 					Comma(strb);
 					strb.Append("Clinic billing zip must contain nine digits.");
 				}
-				if(!X12Validate.HasText(clinic.BillingAddress)) {
-					if(X12Validate.HasText(clinic.BillingAddress2)) {
-						Warn("Clinic billing address has no first line: the second is sent as the first");
-					}
-					else {
-						Comma(strb);
-						strb.Append("Clinic Billing Address");
-					}
+				if(!X12Validate.HasText(clinic.BillingAddress)) {//whatever the second line has, as for the practice's addresses and a clinic's own
+					Comma(strb);
+					strb.Append("Clinic Billing Address");
 				}
-				if(HasPOBox(X12Validate.HasText(clinic.BillingAddress) ? clinic.BillingAddress : clinic.BillingAddress2)) {
+				if(HasPOBox(clinic.BillingAddress)) {
 					Comma(strb);
 					strb.Append("Clinic billing address cannot be a P.O. BOX when used for e-claims.");
 				}
