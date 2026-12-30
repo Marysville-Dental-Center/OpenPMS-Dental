@@ -47,6 +47,9 @@ Instead of comparing: each save of an action that names an ETag is sent four tim
 .PARAMETER WithoutClinics
 Only with -Areas Reads: as in a practice without clinics. The preference is set for the run and back at its end. The result is Reads-routed-noclinics.txt.
 
+.PARAMETER WithoutDatabase
+Only with -Areas Windows: as the release without a database. The program signs in with a made-up Windows account, has no connection to a database, and whatever still asks one is refused.
+
 .PARAMETER MinutesPerArea
 No action begins after this many minutes; 15 minutes later the area is stopped. Default: 60.
 
@@ -74,6 +77,7 @@ param(
 	[switch]$Refusals,
 	[switch]$Together,
 	[switch]$WithoutClinics,
+	[switch]$WithoutDatabase,
 	[int]$MinutesPerArea = 60,
 	[double]$MinFreeGB = 5,
 	[string]$WorkFolder = (Join-Path $env:TEMP 'opms-api-trial'),
@@ -83,6 +87,7 @@ param(
 $ErrorActionPreference = 'Stop'
 if ($ServiceCommand -and -not (Test-Path -LiteralPath $ServiceCommand -PathType Leaf)) { throw "-ServiceCommand: there is no file $ServiceCommand." }
 if ($WithoutClinics -and $Areas -ne 'Reads') { throw '-WithoutClinics is only for -Areas Reads.' }
+if ($WithoutDatabase -and $Areas -ne 'Windows') { throw '-WithoutDatabase is only for -Areas Windows.' }
 if (($Refusals -or $Together) -and ($Areas -split ',') -match '^(Reads|Windows)$') { throw 'Reads and Windows take neither -Refusals nor -Together.' }
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $root 'tools\Initialize-BuildEnvironment.ps1')
@@ -132,6 +137,7 @@ try {
 	$env:OPMS_API_TRIAL_RESULTS = $Results
 	$env:OPMS_API_TRIAL_ROOT = $root
 	$env:OPMS_API_TRIAL_UNSERVED = $Unserved
+	$env:OPMS_API_TRIAL_WITHOUT_DATABASE = if ($WithoutDatabase) { '1' } else { '' }
 	$env:VSTEST_TELEMETRY_OPTEDIN = ''
 	$env:TESTINGPLATFORM_TELEMETRY_OPTOUT = '1'
 	foreach ($area in ($Areas -split ',')) {

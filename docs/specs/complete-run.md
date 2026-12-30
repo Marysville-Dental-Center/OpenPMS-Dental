@@ -22,6 +22,8 @@ Build `tests/ApiTrialTests` and `tools/NoDatabaseWatch`, then `tools/ApiTrial/Ru
 - A file `windows-stop` in the results folder ends the run after the press that is going on.
 - `OPMS_API_TRIAL_STACK` with the path of .NET's tool `dotnet-stack`: a window that doesn't answer is written down with where its thread stands.
 - `-User trial.frontdesk`: as another user of the start, instead of the administrator. `OPMS_API_TRIAL_PATIENT` with a patient's number: with that patient.
+- `-WithoutDatabase`: as the release that has no connection to a database. The program starts without one, somebody signs in with a made-up Windows account (the directory is a stand-in, `NoDirectory`), and the watch refuses whatever
+  still asks a database. So the run proves, for the state it is made with, that no workstation needs a database.
 - `-Unserved <file>`: the operations that this service does not have yet, with a word about each. The table marks them, so that they aren't taken for faults.
 
 Without a service, `WindowRunTests` runs the same against a scratch database, for one window. `OPMS_API_TRIAL_WINDOWS` names others.
@@ -35,7 +37,7 @@ appointment and an empty time. Where every row opens another window (the list of
 - **Not pressed:** what prints, sends, calls, charges, uses a device, starts another program, takes something away, or ends the session. The words are in `notpressed.tsv`; the list of presses says each one with its reason, so nothing is passed over in silence.
 - **Message boxes** get No, else Cancel, else OK, and their words are kept. One that says that something has to be chosen first is answered as staff do: the first row of each grid and list is chosen, and the button pressed again. A file dialog is cancelled.
 - **Nothing leaves the process:** a window with a browser in it therefore can't fill it. What the program sends to the outside goes to a proxy that isn't there, and the windows stand on a desktop of their own,
-  where nobody sees them. The directory of Windows accounts is a stand-in that knows nobody. Windows itself refuses the process the clipboard, the computer's settings, and any other program.
+  where nobody sees them. The directory of Windows accounts is a stand-in that knows nobody, or the one made-up account. Windows itself refuses the process the clipboard, the computer's settings, and any other program.
 
 A window that doesn't answer within a minute, or a press that ends the program, costs one line: the process is ended, and the run goes on in a new one.
 

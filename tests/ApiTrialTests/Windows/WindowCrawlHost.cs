@@ -8,13 +8,17 @@ using System.IO;
 using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using WindowChecksTests.InProc;
 
 namespace ApiTrialTests.Windows {
 	public sealed class WindowCrawlOrder {
+		///<summary>Not told without a database.</summary>
 		public TrialDatabaseAddress Database { get; set; }=new TrialDatabaseAddress();
+		///<summary>As the release without a database: signed in with the made-up Windows account of NoDirectory, and no connection to a database at all.</summary>
+		public bool IsWithoutDatabase { get; set; }
 		///<summary>The kit's settings file; "" for the program with its database alone, to try the run itself.</summary>
 		public string PathSettings { get; set; }="";
 		public string UserName { get; set; }="";
@@ -57,11 +61,18 @@ namespace ApiTrialTests.Windows {
 
 		///<summary>"", or why the program did not start.</summary>
 		private static string Start() {
-			TrialGuard.CheckDatabase(_windowCrawlOrder.Database);
+			if(!_windowCrawlOrder.IsWithoutDatabase) {
+				TrialGuard.CheckDatabase(_windowCrawlOrder.Database);
+			}
 			OwnDesktop.LeaveComputerAlone();
 			OwnDesktop.Enter();
 			TrialCulture.Set();
-			DomainLogin.Directory=new NoDirectory();
+			DomainLogin.Directory=new NoDirectory(_windowCrawlOrder.IsWithoutDatabase ? _windowCrawlOrder.Password : "");
+			if(_windowCrawlOrder.IsWithoutDatabase) {
+				DomainLogin.FuncIsWindowsAccountsOnlyOverride=() => true;
+				StartWithoutDatabase.FuncIsOnOverride=() => true;
+				_programDriver.FuncAnswerStartWindow=SignIn;
+			}
 			_programDriver.PatchProcessIdentity(Path.Combine(AppContext.BaseDirectory,"OpenPmsDental.exe"));
 			if(_windowCrawlOrder.PathSettings!="") {
 				_requestRecorder=RoutedConnection.Connect(TrialSettings.ReadFile(_windowCrawlOrder.PathSettings),(ApiArea[])Enum.GetValues(typeof(ApiArea)));
@@ -76,11 +87,40 @@ namespace ApiTrialTests.Windows {
 				action();
 			});
 			TrialDatabaseAddress database=_windowCrawlOrder.Database;
-			string problem=_programDriver.Start(new[] { "ServerName="+database.Host+":"+database.Port.ToString(CultureInfo.InvariantCulture),"DatabaseName="+database.Name,"MySqlUser="+database.User,
-				"MySqlPassword="+database.Password,"UserName="+_windowCrawlOrder.UserName,"OdPassword="+_windowCrawlOrder.Password,
-				"PatNum="+_windowCrawlOrder.PatNum.ToString(CultureInfo.InvariantCulture) },SECONDS_START);
+			List<string> listArgs=new List<string> { "PatNum="+_windowCrawlOrder.PatNum.ToString(CultureInfo.InvariantCulture) };
+			if(!_windowCrawlOrder.IsWithoutDatabase) {
+				listArgs.AddRange(new[] { "ServerName="+database.Host+":"+database.Port.ToString(CultureInfo.InvariantCulture),"DatabaseName="+database.Name,"MySqlUser="+database.User,
+				"MySqlPassword="+database.Password,"UserName="+_windowCrawlOrder.UserName,"OdPassword="+_windowCrawlOrder.Password });
+			}
+			string problem=_programDriver.Start(listArgs.ToArray(),SECONDS_START);
 			return problem=="" ? "" : problem+string.Concat(_programDriver.GetExceptionsFrom(0).Select(x => " | "+x))
 				+string.Concat((_requestRecorder?.GetRequests()??new List<string>()).Where(x => !x.Contains(" 200 ")).Take(10).Select(x => " | "+x));
+		}
+
+		private static bool _isSignedIn;
+
+		///<summary>In the log-on window: the user is chosen where names are listed, else the account typed.</summary>
+		private static bool SignIn(IntPtr hwnd) {
+			if(!(Control.FromHandle(hwnd) is OpenPmsDental.FormLogOn formLogOn)) {
+				return false;
+			}
+			if(_isSignedIn) {
+				return true;
+			}
+			_isSignedIn=true;
+			formLogOn.BeginInvoke(() => {
+				OpenPmsDental.UI.ListBox listUser=(OpenPmsDental.UI.ListBox)Ui.GetField(formLogOn,"listUser");
+				int index=listUser.Visible ? listUser.Items.GetAll<string>().FindIndex(x => string.Equals(x?.Trim(),_windowCrawlOrder.UserName,StringComparison.OrdinalIgnoreCase)) : -1;
+				if(index>=0) {
+					listUser.SetSelected(index,true);
+				}
+				else {
+					((TextBox)Ui.GetField(formLogOn,"textUser")).Text=NoDirectory.ACCOUNT;
+				}
+				((TextBox)Ui.GetField(formLogOn,"textPassword")).Text=_windowCrawlOrder.Password;
+				Ui.Call(formLogOn,"butOK_Click",formLogOn,EventArgs.Empty);
+			});
+			return true;
 		}
 
 		private static string Run() {

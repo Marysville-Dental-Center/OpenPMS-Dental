@@ -35,6 +35,9 @@ namespace ApiTrialTests.Windows {
 		private readonly string _folderWatch;
 		private readonly DateTime _dateTimeLimit;
 		public string Words="";
+		///<summary>WindowCrawlOrder.IsWithoutDatabase. Whatever still asks the database is refused, and stands in the table.</summary>
+		public bool IsWithoutDatabase;
+		private const string VARIABLE_WATCH_STOP="OPMS_NO_DATABASE_STOP";
 		public string UserName=TrialUser.Administrator;
 		///<summary>"" when everything was tried; else why the run ended before.</summary>
 		public string Ended { get; private set; }="";
@@ -55,7 +58,7 @@ namespace ApiTrialTests.Windows {
 			File.Delete(Path.Combine(_folder,CrawlJournal.FILE_STOP));
 			TrialGuard.CheckDatabase(_trialDatabaseAddress);
 			PrepareDatabase();
-			WindowCrawlOrder windowCrawlOrder=new WindowCrawlOrder { Database=_trialDatabaseAddress,PathSettings=_pathSettings,UserName=UserName,Password=PASSWORD,PatNum=FindPatient(),
+			WindowCrawlOrder windowCrawlOrder=new WindowCrawlOrder { Database=IsWithoutDatabase ? new TrialDatabaseAddress { Port=0 } : _trialDatabaseAddress,PathSettings=_pathSettings,UserName=UserName,Password=PASSWORD,IsWithoutDatabase=IsWithoutDatabase,PatNum=FindPatient(),
 				PathNotPressed=RepoFile.Find("tests","ApiTrialTests","Windows","notpressed.tsv"),
 				PathEveryRow=RepoFile.Find("tests","ApiTrialTests","Windows","everyrow.tsv"),Folder=_folder,Words=Words,Limit=_dateTimeLimit };
 			GiveRows(windowCrawlOrder.PatNum);
@@ -102,6 +105,7 @@ namespace ApiTrialTests.Windows {
 				if(File.Exists(pathWatch)) {
 					Set(ProbeProcess.VARIABLE_STARTUP_HOOKS,pathWatch);
 					Set(VARIABLE_WATCH,_folderWatch);
+					Set(VARIABLE_WATCH_STOP,IsWithoutDatabase ? "1" : "");
 				}
 				TimeSpan timeSpan=_dateTimeLimit-DateTime.Now+TimeSpan.FromMinutes(10);
 				probeProcess=ProbeProcess.Start(Path.GetDirectoryName(typeof(WindowCrawlHost).Assembly.Location)!,null,typeof(WindowCrawlHost),timeSpan);
@@ -150,6 +154,16 @@ namespace ApiTrialTests.Windows {
 			mySqlCommand.Parameters.AddWithValue("@password",Authentication.GenerateLoginDetails(PASSWORD,HashTypes.SHA3_512).ToString());
 			mySqlCommand.Parameters.AddWithValue("@name",UserName);
 			mySqlCommand.ExecuteNonQuery();
+			if(!IsWithoutDatabase) {
+				return;
+			}
+			using MySqlCommand mySqlCommandAccount=new MySqlCommand("UPDATE userod SET DomainUser=@account WHERE UserName=@name;UPDATE preference SET ValueString='1' WHERE PrefName='DomainLoginEnabled';"
+				+"UPDATE preference SET ValueString=@path WHERE PrefName='DomainLoginPath';UPDATE preference SET ValueString=@guid WHERE PrefName='DomainObjectGuid'",mySqlConnection);
+			mySqlCommandAccount.Parameters.AddWithValue("@account",DomainLogin.BuildDomainUser(NoDirectory.GUID,NoDirectory.ACCOUNT));
+			mySqlCommandAccount.Parameters.AddWithValue("@name",UserName);
+			mySqlCommandAccount.Parameters.AddWithValue("@path","LDAP://"+NoDirectory.DISTINGUISHED_NAME);
+			mySqlCommandAccount.Parameters.AddWithValue("@guid",NoDirectory.GUID);
+			mySqlCommandAccount.ExecuteNonQuery();
 		}
 
 		///<summary>The made-up patient who has the most kinds of records, so that most grids have a row to open. Nobody with a pop-up in the family: it would stand before the main

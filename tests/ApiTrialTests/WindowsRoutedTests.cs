@@ -14,6 +14,8 @@ namespace ApiTrialTests {
 	[DoNotParallelize]
 	public class WindowsRoutedTests {
 		public const string AREA="Windows";
+		///<summary>"1": as the release without a database (WindowRun.IsWithoutDatabase).</summary>
+		public const string VARIABLE_WITHOUT_DATABASE="OPMS_API_TRIAL_WITHOUT_DATABASE";
 		public TestContext TestContext { get; set; }=null!;
 
 		[TestMethod]
@@ -27,6 +29,7 @@ namespace ApiTrialTests {
 			int minutes=int.TryParse(Environment.GetEnvironmentVariable(RoutedTests.VARIABLE_MINUTES),NumberStyles.None,CultureInfo.InvariantCulture,out int minutesAsked) ? minutesAsked : 60;
 			WindowRun windowRun=new WindowRun(kitPair.AddressB,pathSettings,TrialResult.GetFolder(),DateTime.Now.AddMinutes(minutes)) {
 				Words=Environment.GetEnvironmentVariable(RoutedTests.VARIABLE_ACTION)??"" };
+			windowRun.IsWithoutDatabase=Environment.GetEnvironmentVariable(VARIABLE_WITHOUT_DATABASE)=="1";
 			string userName=Environment.GetEnvironmentVariable(RoutedTests.VARIABLE_USER)??"";
 			if(userName!="") {
 				windowRun.UserName=userName;

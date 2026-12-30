@@ -88,6 +88,8 @@ namespace WindowChecksTests.InProc {
 		public Ui UiCur;
 		///<summary>Runs what it is given on a thread of its own, single-threaded for COM, instead of the driver's: the complete run of the API trial has the windows on a desktop of their own.</summary>
 		public Action<Action> ActionStartThread;
+		///<summary>Looks at each window that the start opens, on the driver's thread; true when it is one that it answers, a log-on window for example.</summary>
+		public Func<IntPtr,bool> FuncAnswerStartWindow;
 
 		///<summary>Makes sure this process looks like the program's own where .NET reads it from the process: Application.StartupPath and
 		///ExecutablePath (the folder and the exe given) and Assembly.GetEntryAssembly (OpenPmsDental.dll of that folder). In the session's process
@@ -223,7 +225,7 @@ namespace WindowChecksTests.InProc {
 				AnswerStartPrompts(cancelTexts);
 				//A window the start-up opened (a message, Choose Database) is a problem: name it.
 				IntPtr hwndMain=UiCur.Invoke(() => _formMain.Handle);
-				foreach(IntPtr hwnd in Native.GetThreadWindows(_threadIdUi).Where(x => x!=hwndMain)) {
+				foreach(IntPtr hwnd in Native.GetThreadWindows(_threadIdUi).Where(x => x!=hwndMain && FuncAnswerStartWindow?.Invoke(x)!=true)) {
 					string text=UiCur.DescribeWindow(hwnd);
 					if(text!="") {
 						return "The start-up opened a window: "+text;
@@ -237,6 +239,9 @@ namespace WindowChecksTests.InProc {
 		private void AnswerStartPrompts(string[] cancelTexts) {
 			if(_threadIdUi==0) {
 				return;
+			}
+			if(!_manualResetEventShown.WaitOne(0)) {
+				Native.GetThreadWindows(_threadIdUi).ForEach(x => FuncAnswerStartWindow?.Invoke(x));
 			}
 			foreach(IntPtr hwnd in Native.GetThreadWindows(_threadIdUi).Where(x => Native.IsDialogClass(x))) {
 				string text=Native.GetDialogMessage(hwnd);
