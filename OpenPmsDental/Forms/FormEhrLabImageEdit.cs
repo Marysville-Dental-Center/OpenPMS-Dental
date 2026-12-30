@@ -2,9 +2,11 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Drawing;
+using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using OpenPmsDental.UI;
 using CodeBase;
 using System.IO;
@@ -34,6 +36,10 @@ namespace OpenPmsDental {
 			_patFolder=ImageStore.GetPatientFolder(Patients.GetPat(_patNum),ImageStore.GetPreferredAtoZpath());//This is where the pat folder gets created if it does not yet exist.			
 			if(!ApiListWindow.TryRead(this,() => {
 				_listPatientDocuments=new List<Document>(Documents.GetAllWithPat(_patNum));
+				if(!ImageFiles.IsOn) {//of an X-ray with its 16-bit original the one that staff work with
+					HashSet<long> hashSetDocNumsOriginal=DocumentPairs.GetForDocs(_listPatientDocuments.Select(x => x.DocNum).ToList()).Select(x => x.DocNumOriginal).ToHashSet();
+					_listPatientDocuments.RemoveAll(x => hashSetDocNumsOriginal.Contains(x.DocNum));
+				}
 				checkWaitingForImages.Checked=EhrLabImages.IsWaitingForImages(_ehrLabNum);
 				_listAttached=EhrLabImages.Refresh(_ehrLabNum);
 			})) {
@@ -58,7 +64,7 @@ namespace OpenPmsDental {
 					continue;
 				}
 				//Test if this is a valid image.
-				Bitmap bmp=ImageStore.OpenImage(_listPatientDocuments[i],_patFolder);
+				Bitmap bmp=ImageStore.OpenPicture(_listPatientDocuments[i],_patFolder);
 				if(bmp==null) {
 					continue;
 				}
@@ -93,11 +99,7 @@ namespace OpenPmsDental {
 		private void PaintPreviewPicture() {
 			try {
 				Document doc=GetSelectedDocument();
-				string imagePath=StoredFiles.GetPath(_patFolder,doc);
-				if(!FileAtoZ.Exists(imagePath)) {
-					throw new Exception("File not found");
-				}
-				Image tmpImg=FileAtoZ.GetImage(imagePath);
+				Image tmpImg=ImageStore.OpenPicture(doc,_patFolder)??throw new Exception("File not found");
 				float imgScale=1;//will be between 0 and 1
 				if(tmpImg.PhysicalDimension.Height>picturePreview.Height || tmpImg.PhysicalDimension.Width>picturePreview.Width) {//image is too large
 					//Image is larger than PictureBox, resize to fit.

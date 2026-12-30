@@ -128,6 +128,23 @@ namespace DicomReaderTests {
 			Assert.AreEqual(255,document.WindowingMax);
 		}
 
+		///<summary>The image list of an EHR laboratory order tests and shows each file so. A DICOM X-ray was not in it, as OpenImage opens none.</summary>
+		[TestMethod]
+		public void OpenPicture_ADicomIsShownThroughItsWindow() {
+			Document document=SaveHalves("halves.dcm");
+			document.WindowingMin=50;
+			document.WindowingMax=200;
+			document.DegreesRotated=90;
+			Assert.IsNull(ImageStore.OpenImage(document,_patFolder));
+			using(Bitmap bitmap=ImageStore.OpenPicture(document,_patFolder)) {
+				Assert.AreEqual(40,bitmap.Width,"As the file is.");
+				AssertNear(0,Gray(bitmap,10,10),"left half, below the window");
+				AssertNear(247,Gray(bitmap,30,10),"right half");
+			}
+			Assert.IsNull(ImageStore.OpenPicture(new Document { FileName="missing.dcm" },_patFolder));
+			Assert.IsNull(ImageStore.OpenPicture(new Document { FileName="letter.pdf" },_patFolder));
+		}
+
 		[TestMethod]
 		public void GetImageCropped_LegacyWindow_IsReadOnTheTwelveBitScale_AndNotWrittenBack() {
 			Document document=SaveHalves("legacy.dcm");

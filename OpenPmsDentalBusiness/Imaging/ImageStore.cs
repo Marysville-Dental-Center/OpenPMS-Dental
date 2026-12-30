@@ -390,6 +390,16 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
+		///<summary>OpenImage, and for a DICOM document its picture through the window it is stored with, for a window that shows a file as it is, neither cropped nor turned. Null: not an image that can
+		///be read. The caller disposes the bitmap.</summary>
+		public static Bitmap OpenPicture(Document document,string patFolder) {
+			if(!ImageHelper.IsDicomPath(document.FileName)) {
+				return OpenImage(document,patFolder);
+			}
+			BitmapDicom bitmapDicom=OpenBitmapDicom(document,patFolder);
+			return bitmapDicom==null ? null : DicomHelper.ApplyWindowing(bitmapDicom,document.WindowingMin,document.WindowingMax);
+		}
+
 		public static Collection<Bitmap> OpenImages(IList<Document> documents,string patFolder,string localPath="") {
 			//string patFolder=GetPatientFolder(pat);
 			Collection<Bitmap> bitmaps = new Collection<Bitmap>();

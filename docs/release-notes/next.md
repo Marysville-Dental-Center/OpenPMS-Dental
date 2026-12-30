@@ -1839,6 +1839,7 @@ too long at Save (an auto note, for example), the window names the box and stays
 - AI findings that arrive after the X-ray was moved are drawn where it is now, and those of an unmounted X-ray no longer show on the picture of the mount sent with a claim or shown on a sheet.
 - **DICOM X-rays outside a layout work everywhere:** a letter, referral or form prints them and has them in its PDF and e-mail (the field was empty); Print of a category includes them; a double-click in the
   Chart opens them in Imaging; Copy gives other programs a picture.
+- **EHR, images of a laboratory order:** a DICOM X-ray is in the list and shows in the preview. It was left out.
 - **Export of a DICOM X-ray** offers a JPEG first, or PNG, TIFF, BMP, as on the screen, or DICOM, the stored file. Before, it was the DICOM file even when it was named `.jpeg`. For every image, a file name
   ending in capitals (`.PNG`) now gives that kind of file.
 - The name stored for a file (an image, an attachment, a letter template) is checked before the file is used. When it is not the name of a file, the program says that the file cannot be opened.
