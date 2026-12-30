@@ -120,6 +120,26 @@ namespace OpenPmsApi.Tests {
 		#endregion Both ways
 
 		#region Edit Payment
+		///<summary>Who is of the super family and who only of a plan is in the answer.</summary>
+		[TestMethod]
+		public void TheMembersOfTheSuperFamily_AreInTheAnswer() {
+			using Rig rig=new Rig(isApi:true);
+			AccountPerson Make(Patient patient,Action<AccountPerson> action) {
+				AccountPerson accountPerson=ToPerson(patient);
+				action(accountPerson);
+				return accountPerson;
+			}
+			foreach(bool isSuperFamily in new[] { true,false }) {
+				PaymentEditWindow paymentEditWindow=new PaymentEditWindow { PatNum=_patientDora.PatNum,Covers=new Covers { PatNums=new List<long> { _patientDora.PatNum } },
+					Patients=new List<AccountPerson> { Make(_patientEli,x => { x.IsInFamily=false;x.IsInSuperFamily=true; }),Make(_patientDora,x => x.IsInSuperFamily=true),
+						new AccountPerson { PatNum=900001,PatStatus="Patient" },new AccountPerson { PatNum=900002,PatStatus="Deleted",IsInSuperFamily=true } },
+					AccountCharges=new AccountCharges { PatNum=_patientDora.PatNum,Scope=isSuperFamily ? "SuperFamily" : "Family",Covers=new Covers { PatNums=new List<long> { _patientDora.PatNum } } } };
+				PaymentEditData paymentEditData=new PaymentEditData(new PaymentEditQuestion(0,_patientDora.PatNum,isSuperFamily,false),ScreenPractice.ToNode(paymentEditWindow));
+				CollectionAssert.AreEqual(isSuperFamily ? new[] { _patientDora.PatNum,_patientEli.PatNum } : new long[0],paymentEditData.ListPatientsSuperFamily.Select(x => x.PatNum).ToArray());
+			}
+			Assert.AreEqual("",rig.TakeAsked());
+		}
+
 		///<summary>Its own splits, one attached and one on nothing, are put on the charges by the window.</summary>
 		[TestMethod]
 		public void APayment_IsTheSameWindow_InOneCall() {

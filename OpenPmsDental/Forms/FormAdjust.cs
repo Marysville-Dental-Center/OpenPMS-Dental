@@ -283,7 +283,7 @@ namespace OpenPmsDental {
 			if(formProcSelect.DialogResult!=DialogResult.OK){
 				return;
 			}
-			if(OrthoProcLinks.IsProcLinked(formProcSelect.ListProceduresSelected[0].ProcNum)) {
+			if(formProcSelect.IsOrthoLinked(formProcSelect.ListProceduresSelected[0].ProcNum)) {
 				MsgBox.Show(this,"Adjustments cannot be attached to a procedure that is linked to an ortho case.");
 				return;
 			}

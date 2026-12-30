@@ -170,7 +170,7 @@ namespace ImagingTests {
 			AssertBefore(helper,"if(!EobAttaches.IsAuthorizedToDeleteWithPreAuth(listEobAttaches)) {","MessageBoxButtons.OKCancel)!=DialogResult.OK)");
 			AssertBefore(helper,"MessageBoxButtons.OKCancel)!=DialogResult.OK)","ImageStore.DeleteEobAttachesForPreAuth(claim.ClaimNum);");
 			AssertBefore(helper,"ImageStore.DeleteEobAttachesForPreAuth(claim.ClaimNum);","catch(Exception ex) {");
-			Assert.AreEqual(3,Count(helper,"return false;"),"No ImageDelete, cancelled, or the EOBs could not be deleted.");
+			Assert.AreEqual(4,Count(helper,"return false;"),"Not read, no ImageDelete, cancelled, or the EOBs could not be deleted.");
 			StringAssert.Contains(helper,"\"EOBs attached to this preauthorization\")+\": \"+listEobAttaches.Count+","The confirmation names the count.");
 			StringAssert.Contains(helper,"GroupPermissions.GetDesc(EnumPermType.ImageDelete)");
 			//The same English text, under the same translation category as the window, so both read the same in every language.

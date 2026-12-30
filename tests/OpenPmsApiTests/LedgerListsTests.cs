@@ -369,12 +369,12 @@ namespace OpenPmsApi.Tests {
 			using Rig rig=new Rig(isApi:true);
 			PortalPayment Make(long number,string processor,string type,Action<PortalPayment> action) {
 				PortalPayment portalPayment=new PortalPayment { Number=number,Processor=processor,Type=type,PatNum=_patientDora.PatNum,PatientName=GetNames(_patientDora.PatNum),DateTime=ToApi(DateTime.Today.AddHours(8)),Amount=20,
-					CardNumberMasked="XXXXXXXXXXXX2222",CardExpiration=new DateOnly(2030,12,1),TransactionID="X"+number,PayNum=_listPayments[0].PayNum,PaymentExists=true,CanVoid=true };
+					CardNumberMasked="XXXXXXXXXXXX2222",CardExpiration=new DateOnly(2030,12,1),TransactionID="X"+number,PayNum=_listPayments[0].PayNum,PaymentExists=true,CanVoid=true,PayDate=new DateOnly(2026,1,2),PayAmt=3 };
 				action(portalPayment);
 				return portalPayment;
 			}
 			rig.Practice.DictLists[PORTAL]=x => Finish(ListsPractice.MakePage(x,new[] { Make(1,"XWeb","Payment",_ => { }),Make(1,"PayConnect","Payment",y => y.CardNumberMasked=null),
-				Make(2,"XWeb","Payment",y => { y.IsDeclined=true;y.CanVoid=false; }),Make(3,"PayConnect","Return",y => { y.CanVoid=false;y.PaymentExists=false; }) }.Select(y => ScreenPractice.ToNode(y)).ToList()));
+				Make(2,"XWeb","Payment",y => { y.IsDeclined=true;y.CanVoid=false; }),Make(3,"PayConnect","Return",y => { y.CanVoid=false;y.PaymentExists=false;y.PayDate=null;y.PayAmt=null; }) }.Select(y => ScreenPractice.ToNode(y)).ToList()));
 			DataTable table=LedgerLists.ReadPortalPayments(new CardListFilter { DateTo=DateTime.Today,PatNum=_patientDora.PatNum });
 			Assert.AreEqual("/cardtransactions/Portal?DateFrom=1880-01-01&DateTo="+ToDate(DateTime.Today)+"&PatNum="+_patientDora.PatNum,rig.TakeAsked());
 			List<CardRow> listRows=table.Rows.Cast<DataRow>().Select(x => new CardRow(x)).ToList();
@@ -384,6 +384,8 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(new[] { true,true,false,false },table.Rows.Cast<DataRow>().Select(PortalPaymentL.CanVoid).ToArray());
 			Assert.AreEqual(4,listRows.Select(x => x.Key).Distinct().Count());
 			Assert.AreEqual("Deleted",CardListText.GetPayment(listRows[3],cardListNames));
+			cardListNames=CardListNames.Read(listRows,new CardListRead());
+			Assert.AreEqual(new DateTime(2026,1,2).ToShortDateString()+", 3.00|Deleted",CardListText.GetPayment(listRows[0],cardListNames)+"|"+CardListText.GetPayment(listRows[3],cardListNames),"The answer's, not the database's.");
 			Assert.AreEqual(DateTime.Today.AddHours(8),listRows[0].DateTimeStarted);
 			Assert.AreEqual("12/30",table.Rows[0]["ExpDate"]);
 		}

@@ -41,7 +41,7 @@ namespace OpenPmsDental {
 			}
 			_apiDialog=new ApiDialog<PaymentEditQuestion,PaymentEditData>(this,butSave.Parent!,LayoutManager,"Payment",(paymentEditQuestion,jsonObject) => new PaymentEditData(paymentEditQuestion,jsonObject),
 				Reads_Fill,Reads_Take,Lan.g(this,"The payment cannot be shown now."),Lan.g(this,"The payment has been deleted."));
-			_apiDialog.Ask(new PaymentEditQuestion(_payment.PayNum,_patient.PatNum,null,IsIncomeTransfer || _payment.PayType==0,_patient.SuperFamily));
+			_apiDialog.Ask(new PaymentEditQuestion(_payment.PayNum,_patient.PatNum,null,IsIncomeTransfer || _payment.PayType==0));
 			return true;
 		}
 
@@ -117,7 +117,7 @@ namespace OpenPmsDental {
 			if(_apiDialog==null) {
 				return;
 			}
-			PaymentEditQuestion paymentEditQuestion=new PaymentEditQuestion(_payment.PayNum,_patient.PatNum,_isGroupChosen ? checkShowSuperfamily.Checked : (bool?)null,checkPayTypeNone.Checked,_patient.SuperFamily);
+			PaymentEditQuestion paymentEditQuestion=new PaymentEditQuestion(_payment.PayNum,_patient.PatNum,_isGroupChosen ? checkShowSuperfamily.Checked : (bool?)null,checkPayTypeNone.Checked);
 			if(paymentEditQuestion.Equals(_paymentEditQuestion)) {
 				return;
 			}

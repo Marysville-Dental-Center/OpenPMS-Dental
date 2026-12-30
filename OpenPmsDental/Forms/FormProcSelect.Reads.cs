@@ -35,6 +35,11 @@ namespace OpenPmsDental {
 			return _accountChargeRows?.GetEntriesToSelect(isAll,IsPlannedShown,ListPaySplits)??new List<AccountEntry>();
 		}
 
+		///<summary>Of a procedure that was selected here: whether it belongs to an ortho case.</summary>
+		public bool IsOrthoLinked(long procNum) {
+			return _accountChargeRows==null ? OrthoProcLinks.IsProcLinked(procNum) : _accountChargeRows.IsOrthoLinked(procNum);
+		}
+
 		///<summary>An adjustment's below 0.</summary>
 		private long Reads_GetKey(int index) {
 			AccountEntry accountEntry=(AccountEntry)gridMain.ListGridRows[index].Tag;

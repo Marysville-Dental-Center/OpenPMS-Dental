@@ -56,6 +56,11 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>Whether one of them belongs to an ortho case.</summary>
+		private bool IsAnyOrthoLinked(List<long> listProcNums) {
+			return _apiDialog==null ? OrthoProcLinks.GetManyForProcs(listProcNums).Count>0 : listProcNums.Exists(_apiDialog.Data!.Charges.IsOrthoLinked);
+		}
+
 		private bool IsGuarantorInCollections() {
 			return _apiDialog==null ? Patients.IsGuarCollections(_patientGuar.PatNum) : _apiDialog.Data!.Family?.IsGuarantorInCollections==true;
 		}

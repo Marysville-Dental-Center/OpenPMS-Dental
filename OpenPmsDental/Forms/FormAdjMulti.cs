@@ -437,8 +437,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please enter a valid amount.");
 				return false;
 			}
-			List<OrthoProcLink> listOrthoProcLinks=OrthoProcLinks.GetManyForProcs(listProceduresSelected.Select(x => x.ProcNum).ToList());
-			if(listOrthoProcLinks.Count>0) {
+			if(IsAnyOrthoLinked(listProceduresSelected.Select(x => x.ProcNum).ToList())) {
 				MsgBox.Show(this,"One or more of the selected procedures cannot be adjusted because it is attached to an ortho case." +
 					" Please deselect these items and try again.");
 				return false;

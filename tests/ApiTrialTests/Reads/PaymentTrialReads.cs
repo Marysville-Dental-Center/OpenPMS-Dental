@@ -122,12 +122,31 @@ namespace ApiTrialTests.Reads {
 					"SELECT PatNum FROM procedurelog WHERE ProcStatus="+(int)ProcStat.TP+" AND PatNum"+OF_PATIENT+"GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT 1" }.SelectMany(readData.GetNums).Distinct().ToList();
 		}
 
+		///<summary>With what the breakdown under the grid says of each.</summary>
+		private static DataTable ShowProcedures(IEnumerable<DbAccountEntry> listAccountEntries) {
+			DataTable table=MakeTable("Procedures","ProcNum","ProvNum","ClinicNum","Date","AmountOriginal","AmountLeft","AdjustedUp","AdjustedDown","OnPlans","Paid","InsEst","InsPaid","WriteOff","WriteOffEst");
+			decimal Round(double amount) => Math.Round((decimal)amount,2);
+			foreach(DbAccountEntry accountEntry in listAccountEntries.OrderBy(x => x.Date).ThenBy(x => x.PriKey)) {
+				ProcExtended procExtended=(ProcExtended)accountEntry.Tag;
+				table.Rows.Add(accountEntry.PriKey,accountEntry.ProvNum,Math.Max(0,accountEntry.ClinicNum),accountEntry.Date.Date,Math.Round(accountEntry.AmountOriginal,2),Math.Round(accountEntry.AmountEnd,2),
+					Round(procExtended.PositiveAdjTotal),Round(procExtended.NegativeAdjTotals),Round(procExtended.PayPlanCreditTotal),Round(procExtended.PaySplitTotal),Round(procExtended.InsEstTotal),Round(procExtended.InsPayTotal),
+					Round(procExtended.WriteOffTotal),Round(procExtended.WriteOffEstTotal));
+			}
+			return table;
+		}
+
+		///<summary>Splits of one day are entries of an account as a transfer sees it. No split is made by their order, and the program's own sorting leaves them in any; so here they are by number.</summary>
+		private static List<DbAccountEntry> OrderSplits(List<DbAccountEntry> listAccountEntries) {
+			return !listAccountEntries.Exists(x => x.GetType()==typeof(DbPaySplit)) ? listAccountEntries : listAccountEntries.OrderBy(x => x.Date).ThenBy(x => x.GetType()==typeof(DbPaySplit))
+				.ThenBy(x => x.GetType()==typeof(DbPaySplit) ? x.PriKey : 0).ToList();
+		}
+
 		///<summary>What is left on each charge. A charge of somebody outside the group on which nothing is left is in no window.</summary>
 		private static DataTable ShowEntries(string name,IEnumerable<DbAccountEntry> listAccountEntries,IReadOnlyCollection<long>? listPatNums=null) {
 			DataTable table=MakeTable(name,"Charge","PatNum","ProvNum","ClinicNum","Date","AmountOriginal","AmountLeft");
 			foreach(DbAccountEntry accountEntry in listAccountEntries.Where(x => listPatNums==null || x.AmountEnd!=0 || listPatNums.Contains(x.PatNum))) {
 				string part=accountEntry is FauxAccountEntry fauxAccountEntry ? fauxAccountEntry.Interest!=0 ? " interest" : " principal" : "";
-				table.Rows.Add(accountEntry.TagTypeName+" "+accountEntry.PriKey+part,accountEntry.PatNum,accountEntry.ProvNum,Math.Max(0,accountEntry.ClinicNum),accountEntry.Date.Date,Math.Round(accountEntry.AmountOriginal,2),
+				table.Rows.Add(accountEntry.TagTypeName+" "+(accountEntry.Tag is PayAsTotal payAsTotal ? "of claim "+payAsTotal.ClaimNum+" "+payAsTotal.PatNum+" "+payAsTotal.ProvNum+" "+payAsTotal.ClinicNum : accountEntry.PriKey.ToString())+part,accountEntry.PatNum,accountEntry.ProvNum,Math.Max(0,accountEntry.ClinicNum),accountEntry.Date.Date,Math.Round(accountEntry.AmountOriginal,2),
 					Math.Round(accountEntry.AmountEnd,2));
 			}
 			return table;
@@ -214,7 +233,7 @@ namespace ApiTrialTests.Reads {
 				isTransfer=paymentShown.PayType==0;
 			}
 			Patient patient=Patients.GetPat(patNum);
-			PaymentEditData paymentEditData=PaymentEditData.Read(new PaymentEditQuestion(payNum,patNum,isSuperFamily,isTransfer,patient.SuperFamily));
+			PaymentEditData paymentEditData=PaymentEditData.Read(new PaymentEditQuestion(payNum,patNum,isSuperFamily,isTransfer));
 			DbPayment payment=paymentEditData.Stored?.PaymentCur??MakeNew(readData,patient,isTransfer,amount);
 			List<DbPaySplit> listPaySplits=paymentEditData.Stored?.ListPaySplits??new List<DbPaySplit>();
 			PaymentEdit.LoadData loadData=paymentEditData.ToLoadData(patient,Patients.GetFamily(patNum),payment,listPaySplits.Select(x => x.Copy()).ToList());
@@ -252,7 +271,7 @@ namespace ApiTrialTests.Reads {
 					paySplit.UnearnedType,Math.Round((decimal)paySplit.SplitAmt,2));
 			}
 			return MakeSet(FamilyReads.MakeRows("Payment",new[] { payment }),FamilyReads.MakeRows("Splits",listPaySplits.Select(x => (DbPaySplit?)x)),tableFacts,tablePayPlans,tableCards,
-				ShowEntries("Attached",funcSplit(true).ListAccountEntries,listPatNums),ShowEntries("Left",autoSplit.ListAccountEntries,listPatNums),tableSuggested);
+				ShowEntries("Attached",OrderSplits(funcSplit(true).ListAccountEntries),listPatNums),ShowEntries("Left",OrderSplits(autoSplit.ListAccountEntries),listPatNums),tableSuggested);
 		}
 		#endregion Edit Payment
 
@@ -333,7 +352,7 @@ namespace ApiTrialTests.Reads {
 			return new ReadCase("PatNum "+patNum+" as of "+dateAsOf.ToString("yyyy-MM-dd"),() => ShowEntries("Charges",PaymentEdit.ConstructAndLinkChargeCredits(Patients.GetFamily(patNum).GetPatNums(),patNum,new List<DbPaySplit>(),
 				new DbPayment(),new List<DbAccountEntry>(),isIncomeTxfr:true,dateAsOf:dateAsOf).ListAccountEntries.Where(x => x.AmountEnd!=0)),() => {
 				ApiListQuestion apiListQuestion=AccountChargeRows.AskTransfer(patNum,dateAsOf);
-				return ShowEntries("Charges",AccountChargeRows.Read(apiListQuestion,Send(apiListQuestion)).ListRows.Select(x => x.Entry).Where(x => x.AmountEnd!=0));
+				return ShowEntries("Charges",AccountChargeRows.Read(apiListQuestion,Send(apiListQuestion)).GetEntriesOfTransfer().Where(x => x.AmountEnd!=0));
 			}) { Rules=MakeRules(("","Charge")) };
 		}
 
@@ -341,22 +360,25 @@ namespace ApiTrialTests.Reads {
 			List<long> GetPatNums() => Patients.GetFamily(patNum).GetPatNums();
 			DataTable Show(List<DbPayment> listPayments) => FamilyReads.MakeRows("Transfers",listPayments.OrderBy(x => x.PayNum).Select(x => (DbPayment?)x),nameof(DbPayment.PayNum),nameof(DbPayment.PayDate),
 				nameof(DbPayment.PatNum),nameof(DbPayment.PayAmt));
-			return new ReadCase("PatNum "+patNum,() => Show(Payments.GetTransfers(GetPatNums())),() => Show(LedgerLists.GetTransfers(GetPatNums()))) { Rules=MakeRules(("","PayNum")) };
+			return new ReadCase("PatNum "+patNum,() => Show(Payments.GetTransfers(GetPatNums())),() => {
+				ApiListQuestion apiListQuestion=LedgerLists.AskTransfers(GetPatNums());
+				return Show(LedgerLists.ReadTransfers(apiListQuestion,Send(apiListQuestion)));
+			}) { Rules=MakeRules(("","PayNum")) };
 		}
 
 		///<summary>Only what is attached. With all credits the two ways differ by design: the window takes the account's one rule for money that is on nothing (READS-PAYMENTS, part 6, Y2).</summary>
 		private static ReadCase MakeProceduresCase(long patNum,bool isPlanned) {
-			return new ReadCase("PatNum "+patNum+(isPlanned ? ", with planned ones" : ""),() => ShowEntries("Procedures",SelectProcedures(GetEntriesDirect(patNum,isPlanned))),() => {
+			return new ReadCase("PatNum "+patNum+(isPlanned ? ", with planned ones" : ""),() => ShowProcedures(SelectProcedures(GetEntriesDirect(patNum,isPlanned))),() => {
 				ApiListQuestion apiListQuestion=AccountChargeRows.AskPatient(patNum,isPlanned,isInsuranceOverpaid:false);
-				return ShowEntries("Procedures",SelectProcedures(AccountChargeRows.Read(apiListQuestion,Send(apiListQuestion)).GetEntriesToSelect(isAll:false,isPlanned,new List<DbPaySplit>())));
-			}) { Rules=MakeRules(("","Charge")) };
+				return ShowProcedures(SelectProcedures(AccountChargeRows.Read(apiListQuestion,Send(apiListQuestion)).GetEntriesToSelect(isAll:false,isPlanned,new List<DbPaySplit>())));
+			}) { Rules=MakeRules(("","ProcNum")) };
 		}
 
 		private static IEnumerable<DbAccountEntry> SelectProcedures(List<DbAccountEntry> listAccountEntries) {
 			return listAccountEntries.Where(x => x.GetType()==typeof(ProcExtended) && x.AmountEnd!=0);
 		}
 
-		///<summary>As FormProcSelect loads them.</summary>
+		///<summary>As FormProcSelect loads them, and with the plans of the patient that somebody else pays: the window counts them only when it reads through the API (READS-PAYMENTS, YB2).</summary>
 		private static List<DbAccountEntry> GetEntriesDirect(long patNum,bool isPlanned) {
 			List<long> listPatNums=new List<long> { patNum };
 			List<DbProcedure> listProcedures=Procedures.GetCompleteForPats(listPatNums);
@@ -365,7 +387,8 @@ namespace ApiTrialTests.Reads {
 			}
 			List<long> listProcNums=listProcedures.Select(x => x.ProcNum).ToList();
 			List<DbAdjustment> listAdjustments=Adjustments.GetAdjustForPats(listPatNums);
-			List<DbPayPlanCharge> listPayPlanCharges=PayPlanCharges.GetDueForPayPlans(PayPlans.GetForPats(null,patNum),patNum).ToList();
+			List<DbPayPlan> listPayPlans=PayPlans.GetForPats(listPatNums,patNum);
+			List<DbPayPlanCharge> listPayPlanCharges=listPayPlans.Select(x => x.Guarantor).Distinct().SelectMany(x => PayPlanCharges.GetDueForPayPlans(listPayPlans,x)).ToList();
 			List<DbClaimProc> listClaimProcs=ClaimProcs.GetForProcs(listProcNums);
 			List<DbPayPlanLink> listPayPlanLinks=PayPlanLinks.GetForFKeysAndLinkType(listProcNums,PayPlanLinkType.Procedure);
 			return AccountModules.GetListUnpaidAccountCharges(listProcedures,listAdjustments,PaySplits.GetForPats(listPatNums),listClaimProcs,listPayPlanCharges,ClaimProcs.GetByTotForPats(listPatNums),CreditCalcType.AllocatedOnly,

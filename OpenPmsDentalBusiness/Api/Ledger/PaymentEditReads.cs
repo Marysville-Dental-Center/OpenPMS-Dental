@@ -23,11 +23,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public bool? IsSuperFamily { get; }
 		///<summary>The account as an income transfer sees it.</summary>
 		public bool IsTransfer { get; }
-		///<summary>Of the patient, 0 for none. Not a part of what is asked.</summary>
-		public long SuperFamily { get; }
 
-		public PaymentEditQuestion(long payNum,long patNum,bool? isSuperFamily,bool isTransfer,long superFamily=0) {
-			SuperFamily=superFamily;
+		public PaymentEditQuestion(long payNum,long patNum,bool? isSuperFamily,bool isTransfer) {
 			PayNum=payNum;
 			PatNum=patNum;
 			IsSuperFamily=isSuperFamily;
@@ -83,7 +80,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public List<Patient> ListPatients { get; }
 		///<summary>Everybody who was merged into another patient.</summary>
 		public HashSet<long> HashSetMerged { get; }
-		///<summary>The members of the super family, the head first, when its charges were asked for; else empty.</summary>
+		///<summary>The members of the super family, by number, when its charges were asked for; else empty.</summary>
 		public List<Patient> ListPatientsSuperFamily { get; }
 		///<summary>Without tokens.</summary>
 		public SavedCards SavedCards { get; }
@@ -114,12 +111,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				: AccountChargeRows.Read(apiListQuestion);
 			ListPatients=Answer.Patients.Concat(ChargeRows.Answer.Patients).GroupBy(x => x.PatNum).Select(x => LedgerCalls.ToPatient(x.First())).ToList();
 			HashSetMerged=Answer.Patients.Where(x => x.IsMerged).Select(x => x.PatNum).ToHashSet();
-			ListPatientsSuperFamily=new List<Patient>();
-			if(isSuperFamily) {//the answer does not say who is of the super family and who only of a plan
-				long superFamily=paymentEditQuestion.SuperFamily;
-				ListPatientsSuperFamily=superFamily<=0 ? new List<Patient>() : ApiRows.List(new PatientFilter { SuperFamily=superFamily }).FindAll(x => x.PatStatus!=PatientStatus.Deleted)
-					.OrderByDescending(x => x.PatNum==superFamily).ThenBy(x => x.Guarantor).ThenByDescending(x => x.PatNum==x.Guarantor).ThenBy(x => x.IsBirthdateTold ? x.Birthdate : DateTime.MinValue).ToList();
-			}
+			HashSet<long> hashSetSuperFamily=Answer.Patients.Concat(ChargeRows.Answer.Patients).Where(x => x.IsInSuperFamily && x.PatStatus!=nameof(PatientStatus.Deleted)).Select(x => x.PatNum).ToHashSet();
+			ListPatientsSuperFamily=isSuperFamily ? ListPatients.FindAll(x => hashSetSuperFamily.Contains(x.PatNum)).OrderBy(x => x.PatNum).ToList() : new List<Patient>();
 			SavedCards=new SavedCards(new SavedCardList { Items=Answer.CreditCards });
 			List<PayPlan> listPayPlans=Answer.PayPlans.Where(x => !x.IsClosed && (x.Type=="Patient" || x.Type=="Dynamic")).Select(x => new PayPlan { PayPlanNum=x.PayPlanNum??0,PatNum=x.PatNum,Guarantor=x.Guarantor??0,
 				PlanCategory=x.PlanCategory??0,PayPlanDate=x.Date?.ToDateTime(TimeOnly.MinValue)??DateTime.MinValue,IsDynamic=x.Type=="Dynamic" }).ToList();

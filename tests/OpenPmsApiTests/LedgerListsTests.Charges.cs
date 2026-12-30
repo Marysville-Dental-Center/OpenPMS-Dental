@@ -53,7 +53,7 @@ namespace OpenPmsApi.Tests {
 				PaySplitStored=AddSplit(AddPayment(40,payType:1),40,ProcedureNew.ProcNum,_provNum);
 			}
 
-			private void Add(long key,Action<long> actionDelete) {
+			public void Add(long key,Action<long> actionDelete) {
 				_listActionsDelete.Add(() => actionDelete(key));
 			}
 
@@ -146,9 +146,11 @@ namespace OpenPmsApi.Tests {
 				Splits=accountEntry.SplitCollection.Where(x => x.SplitNum>0).Select(x => new AccountChargeSplit { SplitNum=x.SplitNum,PayNum=x.PayNum,DatePay=ToDay(x.DatePay),ProvNum=x.ProvNum,Amount=(decimal)x.SplitAmt }).ToList() };
 			if(accountEntry.Tag is Procedure procedure) {
 				List<ClaimProc> listClaimProcs=ClaimProcs.GetForProcs(new List<long> { procedure.ProcNum });
+				List<ClaimProc> listClaimProcsEstimated=listClaimProcs.FindAll(x => ClaimProcs.GetEstimatedStatuses().Contains(x.Status));
 				accountCharge.Procedure=new AccountChargeProcedure { ProcStatus=procedure.ProcStatus.ToString(),CodeNum=procedure.CodeNum,ToothNum=procedure.ToothNum,Surf=procedure.Surf,Descript="Sample filling",
 					Fee=(decimal)procedure.ProcFeeTotal,InsPaid=(decimal)listClaimProcs.Sum(x => x.InsPayAmt),WriteOff=(decimal)listClaimProcs.Sum(x => x.WriteOff),Adjusted=accountEntry.AdjustedAmt,
-					PatientPaid=(decimal)accountEntry.AmountPaid };
+					PatientPaid=(decimal)accountEntry.AmountPaid,InsEst=(decimal)listClaimProcsEstimated.Sum(x => x.InsEstTotal),WriteOffEst=(decimal)listClaimProcsEstimated.Sum(x => x.WriteOffEst),
+					IsOrthoLinked=OrthoProcLinks.IsProcLinked(procedure.ProcNum) };
 			}
 			if(accountEntry.Tag is Adjustment adjustment) {
 				accountCharge.AdjType=adjustment.AdjType;
@@ -250,6 +252,42 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(listTexts[6],"|100.00|45.00 : ");
 		}
 
+		///<summary>Of a planned one the estimates of insurance and write-off are not the patient's; one that insurance paid too much on is shown as that much too much, as the breakdown has it.</summary>
+		[TestMethod]
+		public void SelectProcedure_APlannedOneWithEstimates_AndOnePaidTooMuch_AreTheSame() {
+			using Owed owed=new Owed();
+			long Insert(double fee,ProcStat procStat,ClaimProc claimProc) {
+				long procNum=Crud.ProcedureCrud.Insert(new Procedure { PatNum=owed.PatientCur.PatNum,ProcStatus=procStat,CodeNum=owed.ProcedureOld.CodeNum,ProcDate=DateTime.Today.AddDays(-1),ProvNum=_provNum,ProcFee=fee,UnitQty=1 });
+				owed.Add(procNum,x => DataCore.NonQ("DELETE FROM procedurelog WHERE ProcNum="+POut.Long(x)));
+				claimProc.PatNum=owed.PatientCur.PatNum;
+				claimProc.ProcNum=procNum;
+				claimProc.ProvNum=_provNum;
+				claimProc.InsEstTotalOverride=claimProc.WriteOffEstOverride=-1;
+				owed.Add(Crud.ClaimProcCrud.Insert(claimProc),x => Crud.ClaimProcCrud.Delete(x));
+				return procNum;
+			}
+			Insert(301,ProcStat.TP,new ClaimProc { Status=ClaimProcStatus.Estimate,InsEstTotal=70.2,WriteOffEst=13 });
+			Insert(5,ProcStat.C,new ClaimProc { Status=ClaimProcStatus.Received,ClaimNum=900003,InsPayAmt=99,WriteOffEst=-1 });
+			List<string> listTexts=CompareSelectProcedure(owed,() => new List<PaySplit>(),"/accountmodules/"+owed.PatientCur.PatNum+"/Charges?Scope=Patient&Planned=true");
+			Assert.IsTrue(listTexts.Exists(x => x.Contains("|301.00|217.80 : ")),string.Join("\n",listTexts));
+			Assert.IsTrue(listTexts.Exists(x => x.Contains("|5.00|-94.00 : ")),string.Join("\n",listTexts));
+		}
+
+		///<summary>A dynamic plan has all that is left of it, and that is less by the estimates: nothing is left, and nothing was paid too much.</summary>
+		[TestMethod]
+		public void SelectProcedure_APlannedOneOnADynamicPlan_HasNothingLeft() {
+			using Rig rig=new Rig(isApi:true);
+			AccountCharges accountCharges=new AccountCharges { PatNum=_patientDora.PatNum,Scope="Patient",Covers=new Covers { PatNums=new List<long> { _patientDora.PatNum } },
+				Charges=new List<AccountCharge> { new AccountCharge { Type="Procedure",ProcNum=_procedure.ProcNum,PatNum=_patientDora.PatNum,ProvNum=_provNum,Date=DateOnly.FromDateTime(DateTime.Today),AmountOriginal=100,AmountAvailable=100,
+					LeftAttached=0,Left=0,OnPlans=new List<AccountChargeOnPlansItem> { new AccountChargeOnPlansItem { PayPlanNum=4,Principal=100,IsDynamic=true } },
+					Procedure=new AccountChargeProcedure { ProcStatus="TP",CodeNum=_procedure.CodeNum,Fee=100,InsEst=40,WriteOffEst=15 } } } };
+			foreach(bool isAll in new[] { false,true }) {
+				AccountEntry accountEntry=AccountChargeRows.Read(AccountChargeRows.AskPatient(_patientDora.PatNum,true,false),ScreenPractice.ToNode(accountCharges)).GetEntriesToSelect(isAll,true,new List<PaySplit>()).Single();
+				Assert.AreEqual(0m,accountEntry.AmountEnd);
+				Assert.AreEqual(45d,((ProcExtended)accountEntry.Tag).PayPlanCreditTotal);
+			}
+		}
+
 		///<summary>Edit Payment, with one stored split made smaller and one added: neither is stored.</summary>
 		[TestMethod]
 		public void SelectProcedure_CountsTheSplitsOfTheScreen() {
@@ -314,9 +352,52 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("Selected: "+owed.ProcedureNew.ProcNum,arrayTexts[1][0]);
 			Assert.IsTrue(arrayTexts[1].Exists(x => x.EndsWith("|("+10.ToString("c")+")|"+10.ToString("c")) || x.EndsWith("|"+(-10).ToString("c")+"|"+10.ToString("c"))),string.Join("\n",arrayTexts[1]));
 		}
+
+		///<summary>Refused in the same words; the answer has it, so nothing is asked.</summary>
+		[TestMethod]
+		public void AddMultipleAdjustments_AProcedureOfAnOrthoCase_IsRefusedBothWays() {
+			using Owed owed=new Owed();
+			long orthoProcLinkNum=Crud.OrthoProcLinkCrud.Insert(new OrthoProcLink { OrthoCaseNum=1,ProcNum=owed.ProcedureNew.ProcNum,ProcLinkType=OrthoProcType.Visit });
+			owed.Add(orthoProcLinkNum,x => Crud.OrthoProcLinkCrud.Delete(x));
+			string[] arrayMessages=new string[2];
+			for(int i=0;i<2;i++) {
+				using Rig rig=new Rig(isApi:i==1);
+				if(i==1) {
+					ServeCharges(rig,owed.PatientCur);
+				}
+				arrayMessages[i]=string.Join("\n",InWindow(() => new FormAdjMulti(owed.PatientCur,new List<long> { owed.ProcedureNew.ProcNum }),"FormMultiAdj_Load",form => {
+					GridOD grid=WindowRig.Get<GridOD>(form,"gridMain");
+					WaitUntil(() => grid.ListGridRows.Count>0,"the charges");
+					rig.Kit?.Server.ClearRequests();
+					WindowRig.Get<OpenPmsDental.UI.ListBox>(form,"listTypeNeg").SelectedIndex=0;
+					WindowRig.Get<Control>(form,"textAmt").Text="5";
+					int count=grid.ListGridRows.Count;
+					WindowRig.Call(form,"butAdd_Click");
+					Assert.AreEqual(count,grid.ListGridRows.Count);
+					if(i==1) {
+						Assert.AreEqual("",rig.TakeAsked());
+					}
+				}));
+			}
+			StringAssert.Contains(arrayMessages[0],"attached to an ortho case");
+			Assert.AreEqual(arrayMessages[0],arrayMessages[1]);
+		}
 		#endregion Add Multiple Adjustments
 
 		#region Income Transfer Manager
+		///<summary>Somebody without the right to make a payment sees what insurance paid by total, which nobody has transferred: one row for each claim, patient, provider and clinic.</summary>
+		[TestMethod]
+		public void IncomeTransferManager_WhatInsurancePaidByTotal_IsAmongTheCharges() {
+			using Rig rig=new Rig(isApi:true);
+			AccountChargesClaimPaysAsTotalItem Make(long claimProcNum,long claimNum,decimal amount) => new AccountChargesClaimPaysAsTotalItem { ClaimProcNum=claimProcNum,ClaimNum=claimNum,PatNum=_patientDora.PatNum,
+				ProvNum=_provNum,Date=DateOnly.FromDateTime(DateTime.Today),Amount=amount };
+			AccountCharges accountCharges=new AccountCharges { PatNum=_patientDora.PatNum,Scope="Family",IsTransfer=true,CanTransfer=false,CanTransferFifo=false,Covers=new Covers { PatNums=new List<long> { _patientDora.PatNum } },
+				ClaimPaysAsTotal=new List<AccountChargesClaimPaysAsTotalItem> { Make(3,8,5),Make(1,7,30),Make(2,7,-10),Make(4,9,4),Make(5,9,-4) } };
+			List<AccountEntry> listAccountEntries=AccountChargeRows.Read(AccountChargeRows.AskTransfer(_patientDora.PatNum,DateTime.Today),ScreenPractice.ToNode(accountCharges)).GetEntriesOfTransfer();
+			CollectionAssert.AreEqual(new[] { "PayAsTotal 7 -20","PayAsTotal 8 -5" },listAccountEntries.Select(x => x.TagTypeName+" "+((PayAsTotal)x.Tag).ClaimNum+" "+x.AmountEnd.ToString("0")).ToArray());
+			Assert.AreEqual(_patientDora.PatNum+" "+_provNum+" "+DateTime.Today,listAccountEntries[0].PatNum+" "+listAccountEntries[0].ProvNum+" "+listAccountEntries[0].Date);
+		}
+
 		[TestMethod]
 		public void IncomeTransferManager_IsTheSame_InOneCallForEachGrid() {
 			using Owed owed=new Owed();
@@ -337,7 +418,7 @@ namespace OpenPmsApi.Tests {
 					if(i==1) {
 						WaitUntil(() => gridImbalances.ListGridRows.Count>0 && gridTransfers.ListGridRows.Count>0,"the charges and the transfers");
 						List<string> listAsked=rig.TakeAsked().Split('\n').Where(x => !x.StartsWith("POST ")).Order().ToList();
-						CollectionAssert.AreEqual(new[] { "/accountmodules/"+owed.PatientCur.PatNum+"/Charges?Transfer=true&AsOf="+ToDate(DateTime.Today),"/payments?PayType=0&PatNums="+owed.PatientCur.PatNum+"&Limit=1000" },listAsked,
+						CollectionAssert.AreEqual(new[] { "/accountmodules/"+owed.PatientCur.PatNum+"/Charges?Transfer=true&AsOf="+ToDate(DateTime.Today),"/payments?PatNums="+owed.PatientCur.PatNum+"&PayType=0" },listAsked,
 							string.Join("\n",listAsked));
 						Assert.IsTrue(WindowRig.Get<Control>(form,"butTransfer").Enabled);
 						Assert.IsFalse(WindowRig.Get<Control>(form,"butFIFO").Enabled,"The API says that it would move nothing.");

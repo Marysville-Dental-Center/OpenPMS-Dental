@@ -43,7 +43,7 @@ Switched off, with [AdjustmentReadTests](../../tests/OpenPmsApiTests/AdjustmentR
 - **Select Adjustment** (Edit Procedure) is `listAdjustments` with `Unattached`, put in the order of date and number.
 - **Edit Multiple Repeating Charges** looks for the charges with `PreviewOnly`, off the window's thread, and takes the patients' names for its file from there. A wrong number of a super family is refused by the API.
 - **Shared:** `ApiDialog` is the class for a dialog of the ledger (cover, reason, later answers, saves in its scope).
-- **Still read from the database:** after Attach, whether the procedure is of an ortho case.
+- **After Attach,** whether the procedure is of an ortho case comes with the answer of Select Procedure.
 - **Different from the database:** an adjustment opened from an older list is shown as it is stored now. One on a dynamic payment plan that is made negative is refused by the API when it is saved, after the window's own questions; from the database
   the window refuses it first.
 - **A bug corrected in both ways:** the figures of a procedure that is gone were those of all payments that belong to no procedure. They are empty now.
@@ -62,7 +62,7 @@ Switched off, with [LedgerListsTests](../../tests/OpenPmsApiTests/LedgerListsTes
   Patients that the user may not see are counted, not named, and the first 500 have a name; from the database all are named.
 - **Still read from the database:** in Card Transactions, the day and amount of a portal payment's own payment and of a payment of an unfinished save, and the patient of an answer that only this computer has; the token of a portal payment when it is given back; the payment that is opened from a list (P6).
 - **Patient Portal Transactions** is not changed: with the ledger saved through the API it is not in the menu, and Card Transactions has its rows.
-- **Missing in the specification:** the payment's day and amount in `listPortalPayments`, and the payments of the saves in `listLedgerSaves`.
+- **Missing in the specification:** the payments of the saves in `listLedgerSaves`.
 
 ### P3, built
 
@@ -82,11 +82,11 @@ Switched off, with [LedgerListsTests.Cards](../../tests/OpenPmsApiTests/LedgerLi
 Switched off, with [LedgerListsTests.Charges](../../tests/OpenPmsApiTests/LedgerListsTests.Charges.cs). `AccountChargeRows` makes one answer of `getAccountCharges` into the entries (`AccountEntry`) that the program's windows work with. What is left on a charge is the API's figure.
 
 - **The splits of the screen** are the window's to add, since nothing has stored them. The payment is asked for with `ExceptPayNum`; then the program's own code puts each split on what it is attached to, and what is left of them, with the credits that still have something, on the open charges (`PaymentEdit.LinkSplitsOfScreen`). Edit Payment (P6) uses the same.
-- **Select Procedure** has the one rule of the account now, not one of its own (Y2). A split that was taken away on the screen no longer counts (YB3). The three ways to count credits are looked at in the same answer and ask nothing.
+- **Select Procedure** has the one rule of the account now for money that is on nothing (Y2). What is left on one procedure is as before: the estimates of insurance and write-off are taken off a planned one, which the account counts whole, and one that was paid too much is listed below 0. So the breakdown under the list adds up. A split that was taken away on the screen no longer counts (YB3), and an old plan that somebody else pays does (YB2). The three ways to count credits are looked at in the same answer and ask nothing.
 - **Add Multiple Adjustments** is covered until the answer is there. Where the practice sends accounts to the collection agency, `getNewAdjustmentEdit` says whether the family is with it. What is changed elsewhere meanwhile comes into the grid; what was added here, and what is chosen, stays.
-- **Income Transfer Manager** sends its save of the claim payments by total as before, then asks for the charges and for the transfers, each for its grid. The specification does not say which events change `listPayments`, so the transfers are read again after a save and with each new answer of the charges, which every transfer changes. Whether a button has anything to do is what the API says; with a reason why no transfer can be made the button stays on and says it.
-- **Still read from the database:** whether a chosen procedure is of an ortho case.
-- **Missing in the specification:** with `Transfer`, the claim payments by total that were not transferred yet, which only a user without the right to make a payment can have; whether a procedure is of an ortho case.
+- **Income Transfer Manager** sends its save of the claim payments by total as before, then asks for the charges and for the transfers, each for its grid. The transfers follow the events of the family's payments, and are asked for again after a save. Whether a button has anything to do is what the API says; with a reason why no transfer can be made the button stays on and says it.
+- **Whether a chosen procedure is of an ortho case** is in the answer.
+- **Claim payments by total that nobody has transferred** (`ClaimPaysAsTotal`) are among the charges, as today: only a user without the right to make a payment sees them. The save before the window opens is sent also when there are none, since it does more than the transfer.
 
 ### P5, built
 
@@ -106,8 +106,7 @@ Switched off, with [LedgerListsTests.Plans](../../tests/OpenPmsApiTests/LedgerLi
 - **Taken from the answers when they are there:** the status of a dynamic plan's procedures (`Production.ProcStatus`) and of an older plan's credits (`CreditedProcedures`), the periods without a charge (`PeriodsSkipped`), and whether a plan is
   dynamic (`IsDynamic`, on a plan's charge and in `OnPlans`). An API of before leaves them out. Then the procedures and the plans are a second question (`listProcedures`, `listPayPlans`), and the periods are worked out from the charges and the
   projection, which a closed plan doesn't have.
-- **Missing in the specification:** whether the family has the insurance of an insurance plan (`InsurancePlan.IsOfFamily`). The program writes "(other fam)" before the carrier only when neither the subscriber nor anybody it covers is of the family.
-  Without that member it is written for every subscriber of another family, so also for a patient who is covered through one.
+- **Whether the family has the insurance of an insurance plan** is `InsurancePlan.IsOfFamily`. The program writes "(other fam)" before the carrier only when neither the subscriber nor anybody it covers is of the family.
 
 ### P6, built
 
@@ -124,7 +123,8 @@ Switched off, with [LedgerListsTests.Payment](../../tests/OpenPmsApiTests/Ledger
 - **Saved cards** come without tokens. Before a card is run, the cards' own rows are read for them.
 - **Different from the database:** a stored split whose amount was changed on the screen counts with the new amount at once; the adjustments that are on nothing are set against the charges before the splits of the screen; a procedure that is neither planned nor completed shows its fee only.
 - **Still read from the database:** the cards' rows with their tokens and the online payment's row when it is voided or returned; whether a payment must be allocated, and what was given back of it; the check before a card is charged.
-- **Missing in the specification:** who of `Patients` is in the super family (`AccountPerson` says only who is in the family).
+- **Who of `Patients` is in the super family** is in the answer (`IsInSuperFamily`).
+- **The order of charges of one day** decides which one the automatic split pays first, and it is the same as before (compared with the service for new payments). Splits of one day, which only a transfer lists, can come in another order: the program's own sorting leaves them in any, and no split is made by it.
 
 ### P7: voids and refunds that the server sends
 

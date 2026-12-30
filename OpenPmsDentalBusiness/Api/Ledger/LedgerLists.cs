@@ -106,8 +106,14 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 
 		#region Income transfers
 		///<summary>Those of the family: payments without a type.</summary>
-		public static List<Payment> GetTransfers(IReadOnlyCollection<long> listPatNums) {
-			return ApiRows.List(new PaymentFilter { PatNums=listPatNums.Distinct().ToList(),PayType=0 });
+		public static ApiListQuestion AskTransfers(IReadOnlyCollection<long> listPatNums) {
+			return new ApiListQuestion(ApiOperations.ListPayments,new (string,string?)[] { ("PatNums",string.Join(",",listPatNums.Distinct().Select(ProcedureCalls.ToText))),("PayType","0") },patNums:listPatNums);
+		}
+
+		public static List<Payment> ReadTransfers(ApiListQuestion apiListQuestion,JsonObject jsonObject) {
+			ApiOperation apiOperation=ApiOperations.ListPayments;
+			return ReadPages<JsonObject,Payment>(apiListQuestion,jsonObject,apiOperation,x => LedgerCalls.ToRows<Payment>(x["Items"],apiOperation),
+				x => x["Next"]==null ? 0 : int.MaxValue,x => x.PayNum);//this list only says whether there are more
 		}
 		#endregion Income transfers
 
@@ -152,20 +158,21 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		#endregion CareCredit Transactions
 
 		#region Card Transactions
-		///<summary>The patient portal's payments as XWebResponses.GetApprovedTransactions has them, for All of Card Transactions. No token: Alias is empty. Waits for the answer.</summary>
+		///<summary>The patient portal's payments as XWebResponses.GetApprovedTransactions has them, for All of Card Transactions, and the day and the amount of the payment that each is on. No token: Alias is empty. Waits for the answer.</summary>
 		public static DataTable ReadPortalPayments(CardListFilter cardListFilter) {
 			ApiOperation apiOperation=ApiOperations.ListPortalPayments;
 			ApiListQuestion apiListQuestion=new ApiListQuestion(apiOperation,new (string,string?)[] { ("DateFrom",ToDateFrom(cardListFilter.DateFrom)),("DateTo",ToDateFrom(cardListFilter.DateTo)),
 				("PatNum",cardListFilter.PatNum>0 ? ProcedureCalls.ToText(cardListFilter.PatNum) : ""),("ClinicNums",ToClinics(cardListFilter.ListClinicNums??new List<long>())) });
 			DataTable table=MakeTable(("Patient",typeof(string)),("DateTUpdate",typeof(DateTime)),("TransactionID",typeof(string)),("MaskedAcctNum",typeof(string)),("ExpDate",typeof(string)),("Amount",typeof(double)),
 				("PaymentNum",typeof(long)),("TransactionStatus",typeof(string)),("doesPaymentExist",typeof(int)),("Clinic",typeof(string)),("PatNum",typeof(long)),("ResponseNum",typeof(long)),("Alias",typeof(string)),
-				("isXWeb",typeof(int)));
+				("isXWeb",typeof(int)),("PayDate",typeof(DateTime)),("PayAmt",typeof(double)));
 			foreach(PortalPayment portalPayment in ReadPages<PortalPaymentList,PortalPayment>(apiListQuestion,ReadFirst(apiListQuestion,apiOperation),apiOperation,x => x.Items,x => x.Count,x => x.Number*2+(x.Processor=="XWeb" ? 1 : 0))) {
 				bool isXWeb=portalPayment.Processor=="XWeb";
 				table.Rows.Add(portalPayment.PatientName.LName+", "+portalPayment.PatientName.FName,PracticeClock.FromApi(portalPayment.DateTime),portalPayment.TransactionID,portalPayment.CardNumberMasked??"",
 					portalPayment.CardExpiration?.ToString("MM/yy",CultureInfo.InvariantCulture)??"",(double)portalPayment.Amount,portalPayment.PayNum??0,
 					isXWeb ? ((int)GetXWebStatus(portalPayment)).ToString(CultureInfo.InvariantCulture) : portalPayment.Type=="Void" ? "VOID" : portalPayment.Type=="Return" ? "RETURN" : portalPayment.CanVoid ? "SALE" : "",
-					portalPayment.PaymentExists ? 1 : 0,portalPayment.ClinicNum>0 ? Clinics.GetAbbr(portalPayment.ClinicNum.Value) : "Unassigned",portalPayment.PatNum,portalPayment.Number,"",isXWeb ? 1 : 0);
+					portalPayment.PaymentExists ? 1 : 0,portalPayment.ClinicNum>0 ? Clinics.GetAbbr(portalPayment.ClinicNum.Value) : "Unassigned",portalPayment.PatNum,portalPayment.Number,"",isXWeb ? 1 : 0,
+					FromDate(portalPayment.PayDate),(double)(portalPayment.PayAmt??0));
 			}
 			return table;
 		}

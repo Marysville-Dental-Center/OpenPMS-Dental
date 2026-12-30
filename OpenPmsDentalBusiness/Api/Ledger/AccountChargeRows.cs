@@ -57,6 +57,11 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			ListPatients=accountCharges.Patients.Select(LedgerCalls.ToPatient).ToList();
 		}
 
+		///<summary>Whether a procedure of the answer belongs to an ortho case.</summary>
+		public bool IsOrthoLinked(long procNum) {
+			return Answer.Charges.Exists(x => x.ProcNum==procNum && x.Procedure?.IsOrthoLinked==true);
+		}
+
 		#region The question
 		///<summary>The account as an income transfer sees it: Income Transfer Manager.</summary>
 		public static ApiListQuestion AskTransfer(long patNum,DateTime dateAsOf) {
@@ -133,6 +138,13 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				ClinicNum=x.ClinicNum??0,SummedInsPayAmt=(double)x.LeftAttached,DateEntry=ToDate(x.Date) }).ToList();
 		}
 
+		///<summary>For Income Transfer Manager: the charges, and what insurance paid by total and nobody has transferred, as ClaimProcs.GetOutstandingClaimPayByTotal adds it up.</summary>
+		public List<AccountEntry> GetEntriesOfTransfer() {
+			return ListRows.Select(x => x.Entry).Concat(Answer.ClaimPaysAsTotal.OrderBy(x => x.ClaimProcNum).GroupBy(x => (x.ClaimNum,x.PatNum,ProvNum:x.ProvNum??0,ClinicNum:x.ClinicNum??0))
+				.Select(x => new PayAsTotal { ClaimNum=x.Key.ClaimNum,PatNum=x.Key.PatNum,ProvNum=x.Key.ProvNum,ClinicNum=x.Key.ClinicNum,DateEntry=ToDate(x.First().Date),SummedInsPayAmt=(double)x.Sum(y => y.Amount) })
+				.Where(x => x.SummedInsPayAmt!=0).Select(x => new AccountEntry(x))).ToList();
+		}
+
 		///<summary>For the window of a payment: entries of its own, after what is attached to them. What only a stored split of that payment is on is left out: a planned procedure where planned ones can't be
 		///paid ahead, and a charge of somebody outside the group that is no plan's.</summary>
 		internal List<AccountEntry> GetEntriesOfPayment(IReadOnlyCollection<long> listPatNums) {
@@ -190,7 +202,13 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public List<AccountEntry> GetEntriesToSelect(bool isAll,bool isPlanned,IReadOnlyCollection<PaySplit> listPaySplitsScreen) {
 			List<AccountEntry> listAccountEntries=new List<AccountEntry>();
 			//What the stored splits of the payment on the screen are on is always there: also a planned procedure, and somebody else's.
-			foreach(AccountChargeRow accountChargeRow in GetRows(isAll,listPaySplitsScreen).Where(x => x.Charge.PatNum==Answer.PatNum)) {
+			List<AccountChargeRow> listAccountChargeRows=GetRows(isAll,listPaySplitsScreen);
+			List<AccountChargeRow> listAccountChargeRowsAttached=isAll ? GetRows(isAll:false,listPaySplitsScreen) : listAccountChargeRows;
+			for(int i=0;i<listAccountChargeRows.Count;i++) {
+				AccountChargeRow accountChargeRow=listAccountChargeRows[i];
+				if(accountChargeRow.Charge.PatNum!=Answer.PatNum) {
+					continue;
+				}
 				if(accountChargeRow.Charge.Type=="Adjustment" && accountChargeRow.Entry.ProcNum==0 && accountChargeRow.Entry.AmountOriginal>0) {
 					listAccountEntries.Add(accountChargeRow.Entry);
 				}
@@ -204,9 +222,28 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 					PaySplits=listPaySplitsOnIt.Append(new PaySplit { SplitAmt=(double)accountChargeProcedure.PatientPaid }).ToList(),
 					ClaimProcs=MakeClaimProcs(accountChargeRow.Charge),
 					PayPlanCredits=accountChargeRow.Charge.OnPlans.Select(x => new PayPlanCharge { Principal=(double)x.Principal }).ToList() };
-				listAccountEntries.Add(new AccountEntry(procExtended) { AmountOriginal=accountChargeRow.Entry.AmountOriginal,AmountAvailable=accountChargeRow.Entry.AmountAvailable,AmountEnd=accountChargeRow.Entry.AmountEnd });
+				decimal amountEnd=GetLeftToSelect(accountChargeRow,procExtended,listAccountChargeRowsAttached[i].Entry.AmountEnd);
+				listAccountEntries.Add(new AccountEntry(procExtended) { AmountOriginal=accountChargeRow.Entry.AmountOriginal,AmountAvailable=accountChargeRow.Entry.AmountAvailable,AmountEnd=amountEnd });
 			}
 			return listAccountEntries;
+		}
+
+		///<summary>The account counts what a planned procedure costs, and nothing below 0 on one that was paid too much. Select Procedure takes the estimates of insurance and write-off off a planned one, and shows
+		///what was paid too much: both are what the window's breakdown adds up to.</summary>
+		///<param name="leftAttached">Of the account, after what is attached.</param>
+		private decimal GetLeftToSelect(AccountChargeRow accountChargeRow,ProcExtended procExtended,decimal leftAttached) {
+			bool isPaidTooMuch=leftAttached==0 && accountChargeRow.Charge.OnPlans.Count==0 && procExtended.AmountEnd<0;
+			if(procExtended.Proc.ProcStatus!=ProcStat.TP && !isPaidTooMuch) {
+				return accountChargeRow.Entry.AmountEnd;
+			}
+			foreach(AccountChargeOnPlansItem accountChargeOnPlansItem in accountChargeRow.Charge.OnPlans.Where(x => IsDynamic(x.PayPlanNum)==true)) {
+				//A dynamic plan takes what is left, and no more: that is less than the account says, by the estimates.
+				PayPlanCharge payPlanCharge=procExtended.PayPlanCredits[accountChargeRow.Charge.OnPlans.IndexOf(accountChargeOnPlansItem)];
+				payPlanCharge.Principal=Math.Min(payPlanCharge.Principal,procExtended.AmountEnd+payPlanCharge.Principal);
+			}
+			decimal left=(decimal)procExtended.AmountEnd;
+			decimal credits=leftAttached-accountChargeRow.Entry.AmountEnd;//of the account, that are on nothing
+			return Math.Max(Math.Min(left,0),left-credits);
 		}
 
 		///<summary>Of AskForPlan, as PayPlanEdit.GetAccountEntriesUnattachedToDynamicPaymentPlan: less what the window has added to its plan already. AmountEnd of a planned procedure is with its tax.</summary>

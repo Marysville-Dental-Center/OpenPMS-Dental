@@ -103,7 +103,7 @@ namespace OpenPmsDental {
 				_constructResults=PaymentEdit.ConstructAndLinkChargeCredits(_family.GetPatNums(),_patient.PatNum,
 					new List<PaySplit>(),new Payment(),new List<AccountEntry>(),isIncomeTxfr:true,dateAsOf:datePickerAsOf.Value);
 			}
-			List<AccountEntry> listAccountEntriesAll=_accountChargeRows?.ListRows.ConvertAll(x => x.Entry)??_constructResults.ListAccountEntries;
+			List<AccountEntry> listAccountEntriesAll=_accountChargeRows?.GetEntriesOfTransfer()??_constructResults.ListAccountEntries;
 			//Get information for all patients including those not currently present within the family.
 			List<Patient>listPatients=_accountChargeRows?.ListPatients??Patients.GetLimForPats(listAccountEntriesAll.Select(x => x.PatNum).Distinct().ToList());
 			//Group up account entries by Pat/Prov/Clinic

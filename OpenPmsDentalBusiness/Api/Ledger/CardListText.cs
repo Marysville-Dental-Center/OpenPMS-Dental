@@ -42,6 +42,9 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			foreach(CardTransactionListAdjustmentsItem adjustment in cardListRead?.ListAdjustments??new List<CardTransactionListAdjustmentsItem>()) {
 				cardListNames.DictAdjustments[adjustment.AdjNum]=GetAdjustment(adjustment.AdjDate?.ToDateTime(TimeOnly.MinValue)??DateTime.MinValue,adjustment.AdjType??0,(double)adjustment.AdjAmt);
 			}
+			foreach(CardRow cardRow in listRows.Where(x => x.Kind==CardRowKind.Portal && x.PayNum>0 && x.Portal!.Table.Columns.Contains("PayDate"))) {
+				cardListNames.DictPayments[cardRow.PayNum]=((DateTime)cardRow.Portal!["PayDate"],(double)cardRow.Portal["PayAmt"]);
+			}
 			//The transactions' own are all in the API's answer: a payment that isn't there was deleted.
 			List<CardRow> listRowsLeft=cardListRead==null ? listRows.ToList() : listRows.Where(x => x.Kind!=CardRowKind.Transaction && x.Kind!=CardRowKind.Recurring).ToList();
 			List<long> listPatNums=listRowsLeft.SelectMany(x => (x.Transaction?.UnallocatedSplits??new List<UnallocatedSplit>()).Select(y => y.PatNum)
