@@ -592,8 +592,8 @@ namespace OpenPmsDentalBusiness.Api {
 				else {
 					timeSpanWait=GetBackoff(indexBackoff);
 				}
-				if(_isSessionRefused && timeSpanWait<ApiSignInSession.ReopenRetryInterval) {
-					timeSpanWait=ApiSignInSession.ReopenRetryInterval;
+				if(_isSessionRefused && timeSpanWait<ApiSignInSession.RefusedRetryInterval) {
+					timeSpanWait=ApiSignInSession.RefusedRetryInterval;
 				}
 				indexBackoff++;
 				if(!await DelayAsync(timeSpanWait,cancellationToken).ConfigureAwait(false)) {

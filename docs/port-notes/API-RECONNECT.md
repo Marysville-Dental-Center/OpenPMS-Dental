@@ -25,7 +25,7 @@ ends read as early, never the reverse. The follow-up, the API saying how a sessi
   generation) moved into it unchanged in behaviour. A timed-out session is replaced by a new one for the same sign-in only when
   `MayReopen` (a pure function) holds: the user's input after the end and, with an idle time-out, within it of now; one open at a time (the
   others wait for it, at most `OpenWaitLimit`); the capabilities read again; a refused reopen (`4xx`) is final for the sign-in; a reopen
-  with no answer is tried again at a later call, not sooner than `ReopenRetryInterval` (30 seconds); a log off while it opens drops it.
+  with no answer is tried again at a later call, not sooner than `ReopenRetryInterval` (5 seconds, so that a computer that has just woken goes on as soon as its network is there); a log off while it opens drops it.
   Logged with session numbers, status and code only.
 - **The event stream** (`Api/ApiEventStream`, `ApiConnection.GetEvents`): the sign-in's stream opens through the sign-in's current session;
   a time-out leaves it Not connected ("... reconnects when you use the program.") and it connects again by itself after the reopen; an

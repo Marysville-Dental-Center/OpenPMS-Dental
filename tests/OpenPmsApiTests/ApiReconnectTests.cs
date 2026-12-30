@@ -290,6 +290,32 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(rig.GetLog(),"status=403 code=user_not_available");
 		}
 
+		///<summary>In the morning the computer wakes under the user's hand and has no network for some seconds: the session is there as soon as the network is, and nobody waits half a minute for it.</summary>
+		[TestMethod]
+		public void ReopenWithoutAnAnswer_IsTriedAgainSoon_AndNotAtEachCall() {
+			using Rig rig=new Rig();
+			bool isAway=false;
+			int countTries=0;
+			ApiSignInSession apiSignInSession=new ApiSignInSession(() => {
+				countTries++;
+				return isAway ? throw new ApiUnavailableException("createAuthSession","The OpenPMS API cannot be reached.")
+					: ApiSession.Open(rig.Transport,rig.Clock,UserNum,ApiAuthMethod.Password,"EXAMPLE-WS1");
+			},rig.Clock,() => rig.LastActivity,rig.Log);
+			ApiSession apiSession=apiSignInSession.GetSession(null);
+			rig.Clock.Advance(TimeSpan.FromHours(14));
+			Assert.ThrowsExactly<ApiException>(() => apiSession.Send<SystemCapabilities>(new ApiCall(ApiOperations.GetCapabilities)));
+			isAway=true;
+			rig.Act();
+			Assert.ThrowsExactly<ApiUnavailableException>(() => apiSignInSession.GetSession(null));
+			rig.Clock.Advance(TimeSpan.FromSeconds(4));
+			Assert.AreEqual(ApiSession.MessageTimedOut,Assert.ThrowsExactly<ApiException>(() => apiSignInSession.GetSession(null)).Message);
+			Assert.AreEqual(2,countTries,"No loop.");
+			isAway=false;
+			rig.Clock.Advance(TimeSpan.FromSeconds(1));
+			Assert.IsTrue(apiSignInSession.GetSession(null).IsOpen);
+			Assert.AreEqual(3,countTries);
+		}
+
 		[TestMethod]
 		public void TwoThreadsAtOnce_OneNewSession() {
 			using Rig rig=new Rig();

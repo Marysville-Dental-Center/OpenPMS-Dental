@@ -1027,7 +1027,7 @@ use it) finds the sign-in's session ended and:
 - **A user who is locked** (`423 locked_out` with `Retry-After`: somebody entered wrong passwords for them, perhaps on another computer) is not signed out. Every window says until about when, and that they
   are still signed in; what they typed stays. Nothing is asked of the API before that time is over (between 30 seconds and 5 minutes, whatever `Retry-After` says); the next call after it opens the session. The
   exception is an `ApiUserLockedException`, which is an `ApiUnavailableException`, so a save treats it as one that got no answer and was surely not done. The same holds for the sign-in's first session.
-- **A reopen that gets no answer** (the API down) is tried again at a later call, never sooner than 30 seconds after the last attempt (a
+- **A reopen that gets no answer** (the API down) is tried again at a later call, never sooner than 5 seconds after the last attempt (a
   technical bound, so a constant), and never more than once per call: no loop.
 - **One reopen at a time:** the first thread that finds the session reopenable opens the new one outside the lock (network I/O; log off takes
   the lock on the UI thread), as 3.7.1's first open does; the others wait for it (at most the open's own time limit) and get its session.

@@ -14,8 +14,11 @@ namespace OpenPmsDentalBusiness.Api {
 	///ApiConfigurationException without an address or a user, ApiException when the API refuses or is down). Thread-safe: one lock; the open (network
 	///I/O) runs outside it, one at a time, while log off may take the lock on the UI thread.</summary>
 	public sealed class ApiSignInSession {
-		///<summary>A reopen that got no answer is not tried again sooner than this (a technical bound: no loop against an API that is down).</summary>
-		public static readonly TimeSpan ReopenRetryInterval=TimeSpan.FromSeconds(30);
+		///<summary>A reopen that got no answer is not tried again sooner than this (a technical bound: no loop against an API that is down). Short: a computer that has just woken has no network for a
+		///few seconds, and until the next try everything that its user clicks is told that the connection timed out.</summary>
+		public static readonly TimeSpan ReopenRetryInterval=TimeSpan.FromSeconds(5);
+		///<summary>The same after an answer that refused the session (a locked user, the first session of a sign-in).</summary>
+		public static readonly TimeSpan RefusedRetryInterval=TimeSpan.FromSeconds(30);
 		///<summary>How long a call waits for another thread's open (the open and the capabilities' read, each within a call's time limit and its retry)
 		///before it gives up.</summary>
 		public static readonly TimeSpan OpenWaitLimit=TimeSpan.FromTicks(ApiTransport.DefaultTimeout.Ticks*3);
@@ -205,7 +208,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>The refusal of a locked user, in the program's words. generation: the sign-in it was opened for, which waits from now on.</summary>
 		private ApiUserLockedException NoteLocked(ApiException apiException,long generation) {
 			TimeSpan timeSpan=TimeSpan.FromSeconds(apiException.RetryAfterSeconds??0);
-			timeSpan=timeSpan<ReopenRetryInterval ? ReopenRetryInterval : timeSpan>LockedWaitMax ? LockedWaitMax : timeSpan;
+			timeSpan=timeSpan<RefusedRetryInterval ? RefusedRetryInterval : timeSpan>LockedWaitMax ? LockedWaitMax : timeSpan;
 			DateTimeOffset dateTimeUntil=_timeProvider.GetUtcNow()+timeSpan;
 			lock(_lock) {
 				if(generation==_generationSignIn) {
