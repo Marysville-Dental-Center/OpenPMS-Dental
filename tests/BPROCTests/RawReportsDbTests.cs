@@ -237,6 +237,17 @@ namespace BPROCTests {
 				Assert.AreEqual(comparison=="<" ? "" : "Known",FindPatients(x => AddAge(x,comparison,3)),"age "+comparison);
 			}
 		}
+
+		///<summary>A date before 1880 is no date, in the condition on the age too.</summary>
+		[TestMethod]
+		public void Patients_BornBefore1880_MeetNoConditionOnTheAgeOrTheBirthDate() {
+			AddPatient("Before",new DateTime(1879,12,31));
+			AddPatient("First",new DateTime(1880,1,1));
+			foreach(string comparison in new[] { ">",">=","<>" }) {
+				Assert.AreEqual("First",FindPatients(x => AddAge(x,comparison,100)),"age "+comparison);
+			}
+			Assert.AreEqual("First",FindPatients(x => AddDate(x,"Birthdate","<",new DateTime(2000,1,1))));
+		}
 		#endregion Birth date
 	}
 }

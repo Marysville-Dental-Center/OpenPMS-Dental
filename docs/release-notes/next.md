@@ -1415,6 +1415,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Patients - Raw and Referrals - Raw, several values with "<>":** the report leaves out all of them. It left out none. One of several values can be deleted from the list of conditions, also when it is not the last.
 - **Patients - Raw:** several conditions on the first or last visit all count, not only the last one added, and a deleted one no longer does. A recall's status together with a condition on a visit gives a row for each recall, as without that condition; the same for referrals.
 - **Patients - Raw:** a patient without a birth date meets no condition on the birth date or birthday. "Month of January" listed all of them. A procedure without a date is not a first or last visit.
+  A birth date before 1880 counts as none, in the condition on the age too.
 - **The Recall List's report** shows an interval of one year as 12 months, not 256, and works in other languages than English.
 
 ### Supplies

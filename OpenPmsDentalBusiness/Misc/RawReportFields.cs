@@ -13,8 +13,8 @@ namespace OpenPmsDentalBusiness {
 			["Birthday"]=EnumPermType.PatientDOBView,
 			["SSN"]=EnumPermType.PatientSSNView,
 		};
-		///<summary>The condition on an age, up to its comparison. The only place where the SQL of a report may name the birth date for a user who may not see it.</summary>
-		public const string SQL_AGE="IF(patient.Birthdate > DATE('0001-01-01'),TIMESTAMPDIFF(YEAR, patient.Birthdate,CURDATE()) ";
+		///<summary>The condition on an age, up to its comparison. A birth date before 1880 is no date, as in RawReportConditions, so there is no age. The only place where the SQL of a report may name the birth date for a user who may not see it.</summary>
+		public const string SQL_AGE="IF(patient.Birthdate >= '1880-01-01',TIMESTAMPDIFF(YEAR, patient.Birthdate,CURDATE()) ";
 		///<summary>What stands in quotes is a value, no field. A quote inside is written \' or ''.</summary>
 		private static readonly Regex _regexQuoted=new Regex(@"'(?:[^'\\]|\\.|'')*'",RegexOptions.Singleline);
 		private static readonly Regex _regexField=new Regex(@"\b(?:Birthdate|SSN)\b",RegexOptions.IgnoreCase);
