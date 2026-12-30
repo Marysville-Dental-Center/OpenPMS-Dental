@@ -97,9 +97,9 @@ namespace OpenPmsDentalBusiness {
 						SELECT procedurelog.PatNum,procedurelog.ProcDate,procnote.Note
 						FROM procedurelog
 						INNER JOIN procnote ON procnote.ProcNum=procedurelog.ProcNum
-						INNER JOIN procedurecode ON procedurecode.CodeNum=procedurelog.CodeNum
-							AND procedurecode.ProcCode NOT IN ('D9986','D9987')
-						WHERE procedurelog.ProcDate BETWEEN "+POut.Date(dateStart)+" AND "+POut.Date(dateEnd)+@"
+						LEFT JOIN procedurecode ON procedurecode.CodeNum=procedurelog.CodeNum
+						WHERE COALESCE(procedurecode.ProcCode,'') NOT IN ('D9986','D9987')
+						AND procedurelog.ProcDate BETWEEN "+POut.Date(dateStart)+" AND "+POut.Date(dateEnd)+@"
 						AND (procedurelog.ProcStatus="+POut.Int((int)ProcStat.C)+" OR (procedurelog.ProcStatus="+POut.Int((int)ProcStat.EC)
 						+@" AND procedurecode.ProcCode='~GRP~'))"
 						+@" AND procnote.EntryDateTime=(SELECT MAX(lastnote.EntryDateTime) 
@@ -137,6 +137,7 @@ namespace OpenPmsDentalBusiness {
 			if(includeAllNoNotes) {
 				selectHasNoNote=",(CASE WHEN MAX("+hasNoOwnNote+")=1 THEN 'X' ELSE '' END) AS HasNoNote ";
 			}
+			//LEFT JOIN procedurecode: a procedure whose code is gone still misses its note. It is listed with a blank code.
 			//COUNT(DISTINCT ...): the note joins can return a procedure more than once (the same-day join once per noted procedure of that day), which
 			//made 24.3 show a single procedure as "Multiple procedures" with no code.
 			string command=@"SELECT MAX(procedurelog.ProcDate) ProcDate,MAX("+DbHelper.NameLF("patient")+@") PatName,procedurelog.PatNum,
@@ -149,7 +150,7 @@ namespace OpenPmsDentalBusiness {
 				+(includeUnsignedNotes?",(CASE WHEN MAX(unsignedNotes.ProcNum) IS NOT NULL THEN 'X' ELSE '' END) AS HasUnsignedNote ":"")+@" 
 				FROM procedurelog
 				INNER JOIN patient ON procedurelog.PatNum = patient.PatNum 
-				INNER JOIN procedurecode ON procedurelog.CodeNum = procedurecode.CodeNum 
+				LEFT JOIN procedurecode ON procedurelog.CodeNum = procedurecode.CodeNum 
 				"+(includeNoNotes || includeUnsignedNotes?"LEFT":"INNER")+@" JOIN procnote n1 ON procedurelog.ProcNum = n1.ProcNum 
 					AND (n1.Note LIKE '%""""%' OR n1.Note REGEXP '"+@"\\[Prompt:""[a-zA-Z_0-9 ]+""\\]') "//looks for either "" (pre 17.3) or [Prompt:"{word}"] (post 17.3)
 				+@" AND n1.EntryDateTime= (SELECT MAX(n2.EntryDateTime) 
@@ -162,7 +163,7 @@ namespace OpenPmsDentalBusiness {
 				+" OR (procedurelog.ProcStatus="+POut.Int((int)ProcStat.EC)+" "
 				+@" AND procedurecode.ProcCode='~GRP~')) ";
 				if(!showExcludedCodes) {
-					command+=$"AND procedurecode.ProcCode NOT IN ('{string.Join("','",arrayExcludedCodes.Select(x => POut.String(x)))}') ";
+					command+=$"AND (procedurecode.CodeNum IS NULL OR procedurecode.ProcCode NOT IN ('{string.Join("','",arrayExcludedCodes.Select(x => POut.String(x)))}')) ";
 				}
 				command+=whereNotesClause;
 			if(listProvNums.Count>0) {

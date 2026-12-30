@@ -220,6 +220,33 @@ namespace BPROCTests {
 			}
 		}
 
+		///<summary>It has no amount, but its note is still missing. Without its patient nobody can write it.</summary>
+		[TestMethod]
+		public void IncompleteProcedureNotes_AProcedureWhoseCodeIsGone_IsListedWithItsDate() {
+			SetClinics(false);
+			Patient patient=PatientT.CreatePatient(lName:Unique("Note"),fName:"Ann");
+			string procCode="N"+Guid.NewGuid().ToString("N").Substring(0,8);
+			ProcedureT.CreateProcedure(patient,procCode,ProcStat.C,"",100,TODAY);
+			foreach(RpProcNote.ProcNoteGroupBy groupBy in new[] { RpProcNote.ProcNoteGroupBy.Procedure,RpProcNote.ProcNoteGroupBy.Patient }) {
+				foreach(bool isAllNoNotes in new[] { false,true }) {
+					foreach(bool isExcludedToo in new[] { false,true }) {
+						string Get() => string.Join(";",RpProcNote.GetData(NONE,NONE,TODAY,TODAY,true,true,ToothNumberingNomenclature.Universal,groupBy,isExcludedToo,isAllNoNotes).Rows.Cast<DataRow>()
+							.Where(x => PIn.Long(x["PatNum"].ToString())==patient.PatNum).Select(x => PIn.Date(x["ProcDate"].ToString()).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)+"|"+x["ProcCode"]+"|"+x["Descript"]+"|"+x["HasNoNote"]));
+						string day=TODAY.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
+						long codeNum=PIn.Long(DataCore.GetScalar("SELECT CodeNum FROM procedurelog WHERE PatNum="+POut.Long(patient.PatNum)));
+						StringAssert.StartsWith(Get(),day+"|"+procCode+"|");
+						DataCore.NonQ("UPDATE procedurelog SET CodeNum=999999999 WHERE PatNum="+POut.Long(patient.PatNum));
+						Assert.AreEqual(day+"|||X",Get(),groupBy+", all without a note: "+isAllNoNotes+", excluded codes too: "+isExcludedToo);
+						DataCore.NonQ("UPDATE procedurelog SET CodeNum="+POut.Long(codeNum)+" WHERE PatNum="+POut.Long(patient.PatNum));
+					}
+				}
+			}
+			DataCore.NonQ("UPDATE procedurelog SET CodeNum=999999999 WHERE PatNum="+POut.Long(patient.PatNum));
+			int count=RpProcNote.GetData(NONE,NONE,TODAY,TODAY,true,true,ToothNumberingNomenclature.Universal,RpProcNote.ProcNoteGroupBy.Procedure).Rows.Count;
+			DataCore.NonQ("DELETE FROM patient WHERE PatNum="+POut.Long(patient.PatNum));
+			Assert.AreEqual(count-1,RpProcNote.GetData(NONE,NONE,TODAY,TODAY,true,true,ToothNumberingNomenclature.Universal,RpProcNote.ProcNoteGroupBy.Procedure).Rows.Count);
+		}
+
 		[TestMethod]
 		public void Adjustments_ATypeThatIsGone_Stays() {
 			SetClinics(false);

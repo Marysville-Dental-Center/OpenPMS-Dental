@@ -189,8 +189,8 @@ namespace BPROCTests {
 					foreach(DataRow row in RpProcNote.GetData(listProvNums,listClinicNums,dateFrom,dateTo,isNoNotes,isUnsigned,ToothNumberingNomenclature.Universal,procNoteGroupBy,
 						GetOption(reportRunRequest,"IncludeExcludedCodes",false),isWithoutNote).Rows)
 					{
-						bool isOne=row["ProcCode"].ToString()!="";
-						List<object?> listValues=new List<object?> { Date(row,"ProcDate"),PIn.Long(row["PatNum"].ToString()),row["PatName"].ToString(),OrNull(row["ProcCode"].ToString()!),
+						bool isOne=row["Descript"].ToString()!="Multiple procedures";
+						List<object?> listValues=new List<object?> { Date(row,"ProcDate"),PIn.Long(row["PatNum"].ToString()),row["PatName"].ToString(),isOne ? row["ProcCode"].ToString() : null,
 							isOne ? row["Descript"].ToString() : null,OrNull(row["ToothNum"].ToString()!),OrNull(row["Surf"].ToString()!),
 							!row.Table.Columns.Contains("Incomplete") || row["Incomplete"].ToString()=="X" };
 						if(isNoNotes || isWithoutNote) {

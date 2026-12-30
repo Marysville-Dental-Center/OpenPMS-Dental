@@ -124,13 +124,13 @@ namespace BSERVERTests {
 			Assert.AreEqual("",table.Select().Single(x => x["PatNum"].ToString()=="2")["Incomplete"].ToString());
 		}
 
-		///<summary>Nobody could write the note of a patient who is gone. The rows of one day are by name and number.</summary>
+		///<summary>Nobody could write the note of a patient who is gone; that of a procedure whose code is gone is still missing. The rows of one day are by name and number.</summary>
 		[TestMethod]
-		public void PatientOrCodeGone_IsNotListed_AndADayIsInOrder() {
+		public void PatientGone_IsNotListed_CodeGone_IsListed_AndADayIsInOrder() {
 			ServerTestDb.Seed(_dbName,"INSERT INTO procedurelog (ProcNum,PatNum,CodeNum,ProcDate,ProcStatus,ToothNum,Surf) VALUES (33,1,1,'2026-07-01',2,'',''),(30,1,2,'2026-07-01',2,'',''),(32,1,9999,'2026-07-01',2,'',''),(31,9999,1,'2026-07-01',2,'','')");
 			foreach(bool isAll in new[] { false,true }) {
 				DataTable table=Run(true,true,isAll,monthsLater:3);
-				CollectionAssert.AreEqual(new[] { "Adams, Ann,X0002,X","Adams, Ann,X0001,X" },table.Select().Select(x => x["PatName"]+","+x["ProcCode"]+","+x["HasNoNote"]).ToArray());
+				CollectionAssert.AreEqual(new[] { "Adams, Ann,X0002,X","Adams, Ann,,X","Adams, Ann,X0001,X" },table.Select().Select(x => x["PatName"]+","+x["ProcCode"]+","+x["HasNoNote"]).ToArray());
 			}
 		}
 
