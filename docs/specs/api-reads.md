@@ -73,6 +73,8 @@ The budgets are goals set from these figures, lower than the first ones wherever
 | Images, change of patient | 12 | 32 / 66 | 1, then the small pictures | 30 / 60 for the list |
 | One X-ray (up to 2.4 MB) | 3 * | the window: 45 / 53-60. Until it is seen: not measured since step 3 | 1, then the picture, a file like every picture | the window as today; seen no later than today |
 | A mount of 18 X-rays (4.5 MB) | 6 | the window: 28-39 / 30-59. Until all are seen: not measured since step 3 | 1, then the pictures, four at a time | frame and texts 30 / 50; all pictures no later than today |
+| Patient Forms opens | not measured | not measured | 1 | measured first, both ways; until then as Edit Appointment |
+| A sheet opens | not measured | not measured | 1, and one for each picture on it | measured first, both ways; until then as Edit Appointment |
 | Edit Claim opens | not measured | not measured | 1 | measured first, both ways; until then as Edit Appointment |
 | Tasks, a tab or a list | not measured | not measured | 1 | 140 / 160 |
 | Edit Task opens | not measured | not measured | 1 | 140 / 160 |

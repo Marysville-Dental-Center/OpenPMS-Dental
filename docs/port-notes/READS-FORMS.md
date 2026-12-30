@@ -174,3 +174,15 @@ Tests: `tests/OpenPmsApiTests/SheetPictureReadTests.cs`, each picture both ways,
 - **Exam Sheets** (`FormExamSheets.Reads.cs`): the list is one question for all types (`listSheets`), and the types are picked out of it here. The page beside it is that of the sheet that is chosen (`getSheetWhole`), read in
   the background and drawn once. Opening a sheet reads it anew. So the fields of all sheets, which the program read for the one page, aren't needed (M7).
 - **A questionnaire** (`FormFormPatEdit.TryRead`, from the Account and the Chart): its row and its answers (`getFormPat`, `listQuestions`). One that was deleted meanwhile is said to be. The list of questions that nothing used isn't read any more.
+
+## 12. The measure
+
+What [api-reads.md, 15.4](../specs/api-reads.md#154-the-measure) asks for. Counted against the stand-in in every run (`ReadBudgetTests.EveryScreen_StaysWithinItsCalls`), with a patient who has 40 sheets of 120 fields each:
+
+| Screen | Budget, cable / Wi-Fi | Calls |
+|---|---|---|
+| Patient Forms | as Edit Appointment until it is measured, 140 / 160 ms | 1 |
+| A sheet | the same | 1, and one for each picture on it |
+
+The times of both ways come with `ReadBudgetTests.MeasureScreens`, on a computer with nothing else to do; they aren't taken yet. The import, Exam Sheets and a questionnaire are opened seldom and have no budget of their own:
+the import is one call (two to five for an eForm with a medical history, until the answer has the last change of each entry), Exam Sheets is three (the patient's name, the list, the page), a questionnaire two.
