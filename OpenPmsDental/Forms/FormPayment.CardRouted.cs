@@ -38,6 +38,8 @@ namespace OpenPmsDental {
 		///<summary>A card to save with the transaction's result: a new one, or one whose token, number or expiration was renewed.</summary>
 		private CreditCard? _creditCardToSave;
 		private bool _isInsurersCard;
+		///<summary>CloseLeftToServer.</summary>
+		private bool _isLeftToServer;
 		private bool _isVoidingOnClose;
 
 		///<summary>An insurer's card has no payment here: the insurance payment's window saves it.</summary>
@@ -48,9 +50,10 @@ namespace OpenPmsDental {
 		#region Start
 		///<summary>Just before the card company is asked. False: don't ask it; the user was told why. Always true with the area off. amount: positive, 0 where it is entered at the terminal or in the
 		///company's form. creditCard: the saved card that is charged. numberOriginal: the number that staff typed of what a void undoes. funcGetProcessorReference: as in CardStart. numberForServer: not null when the window can
-		///leave it to the server to ask the card company (RunCardByServer): the number of what a void or refund undoes, "" for none.</summary>
+		///leave it to the server to ask the card company (RunCardByServer): the number of what a void or refund undoes, "" for none. canWait: the window can wait for the server's at a terminal or on a page;
+		///isCardToSave: then the server saves the card.</summary>
 		private bool StartCard(string kind,CreditCardSource creditCardSource,decimal amount,string terminalID="",CreditCard? creditCard=null,string? numberOriginal=null,Func<string>? funcGetProcessorReference=null,
-			string? numberForServer=null)
+			string? numberForServer=null,bool canWait=false,bool isCardToSave=false)
 		{
 			if(!LedgerCalls.IsOn()) {
 				return true;
@@ -64,7 +67,7 @@ namespace OpenPmsDental {
 			bool isAmountLater=amount==0 && !IsInsurersCard() && (creditCardSource==CreditCardSource.XServer || creditCardSource==CreditCardSource.EdgeExpressRCM || funcGetProcessorReference!=null);
 			CardStart cardStart=new CardStart(kind,creditCardSource,_payment.ClinicNum,isAmountLater ? (decimal?)null : amount) { TerminalID=terminalID,
 				CreditCardNum=funcGetProcessorReference!=null ? 0 : creditCard?.CreditCardNum??0,FuncGetProcessorReference=funcGetProcessorReference,
-				CanRun=numberForServer!=null,NumberForServer=(numberForServer??"").Trim() };
+				CanRun=numberForServer!=null,NumberForServer=(numberForServer??"").Trim(),CanWait=canWait,SaveCardChosen=isCardToSave && !IsInsurersCard() };
 			if(IsInsurersCard()) {
 				cardStart.ClaimPaymentCarrier=CarrierNameOfCard;
 				cardStart.PayDate=DatePayOfCard;
@@ -99,7 +102,27 @@ namespace OpenPmsDental {
 		///<summary>Just after StartCard: what came of the transaction when the server asks the card company; null when the program has to. An approval is ended as any other (EndCard), and what staff have
 		///to know of another end has been shown.</summary>
 		private CardServerEnd? RunCardByServer(IWin32Window owner) {
-			return _cardRun!=null && _cardRun.IsByServer ? CardRunL.RunByServer(owner,_cardRun) : null;
+			if(_cardRun==null || !_cardRun.IsByServer) {
+				return null;
+			}
+			CardServerEnd cardServerEnd=CardRunL.RunByServer(owner,_cardRun);
+			if(cardServerEnd.IsLeft) {
+				CloseLeftToServer();
+			}
+			return cardServerEnd;
+		}
+
+		///<summary>The server goes on with a card transaction of this window and enters its approval with what was here when it was started. A payment saved here too would be there twice: the window closes
+		///without saving, once its card window is closed.</summary>
+		private void CloseLeftToServer() {
+			_cardRun=null;
+			if(_isLeftToServer) {
+				return;
+			}
+			_isLeftToServer=true;
+			if(IsHandleCreated && Visible) {//an insurer's card is run by a window that is never shown
+				BeginInvoke((Action)Close);
+			}
 		}
 
 		///<summary>Just after StartCard, for the void of a closing window. True: the server asked the card company, and the void is on the account, or staff were told why it is not. receipt: "" for none.
@@ -109,6 +132,9 @@ namespace OpenPmsDental {
 			CardServerEnd? cardServerEnd=RunCardByServer(this);
 			if(cardServerEnd==null) {
 				return false;
+			}
+			if(cardServerEnd.IsLeft) {//told
+				return true;
 			}
 			if(cardServerEnd.Result!=CardServerResult.Approved) {
 				EndCard(cardServerEnd.Result==CardServerResult.Unknown ? CardOutcome.Unknown : CardOutcome.Declined);

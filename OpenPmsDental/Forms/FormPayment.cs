@@ -2809,8 +2809,13 @@ namespace OpenPmsDental {
 			if(edgeExpressTransType==EdgeExpressTransType.CreditSale && !string.IsNullOrEmpty(aliasToken)) {
 				clinicNumSession=EdgeExpress.CNP.GetClinicNumOfAlias(_patient.PatNum,aliasToken,clinicNumSession);
 			}
-			if(!StartCard(GetEdgeExpressKind(edgeExpressTransType),CreditCardSource.EdgeExpressCNP,(decimal)amt,creditCard:creditCard,numberOriginal:transactionId)) {
+			if(!StartCard(GetEdgeExpressKind(edgeExpressTransType),CreditCardSource.EdgeExpressCNP,(decimal)amt,creditCard:creditCard,numberOriginal:transactionId,
+				numberForServer:CardWait.IsOffered() ? transactionId??"" : null,canWait:true,isCardToSave:doCreateToken))
+			{
 				return null;
+			}
+			if(TryRunEdgeExpressByServer(edgeExpressTransType,amt,prepaidAmount,transactionId,clinicNumSession,out string payNoteOfServer)) {
+				return payNoteOfServer;
 			}
 			AddNumberOriginal(transactionId);
 			_isPayPageWaiting=edgeExpressTransType==EdgeExpressTransType.CreditSale || edgeExpressTransType==EdgeExpressTransType.CreditAuth;
@@ -3557,7 +3562,14 @@ namespace OpenPmsDental {
 		///<summary>Only used to void a transaction that has just been completed when the user hits Cancel. Uses the same Print Receipt settings as the 
 		///original transaction.</summary>
 		private void VoidEdgeExpressTransaction(string transactionId) {
-			if(!StartCard(CardKinds.Void,CreditCardSource.EdgeExpressRCM,(decimal)_payment.PayAmt)) {
+			bool isOfWeb=_payment.PaymentSource==CreditCardSource.EdgeExpressCNP && CardWait.IsOffered();
+			if(!StartCard(CardKinds.Void,isOfWeb ? CreditCardSource.EdgeExpressCNP : CreditCardSource.EdgeExpressRCM,(decimal)_payment.PayAmt,numberForServer:isOfWeb ? transactionId : null,canWait:isOfWeb)) {
+				return;
+			}
+			if(TryVoidByServer(CreditCardSource.EdgeExpressCNP,out string receiptOfServer)) {
+				if(_doPrintReceipt && receiptOfServer!="") {
+					PrintReceipt(receiptOfServer,PrintedKind.GlobalPaymentsV1Receipt);
+				}
 				return;
 			}
 			AddNumberOriginal(transactionId);
@@ -3633,7 +3645,13 @@ namespace OpenPmsDental {
 			PayConnectResponse payConnectResponse=null;
 			string receiptStr="";
 			PayConnect2VoidResult payConnect2VoidResult=null;
-			if(!StartCard(CardKinds.Void,CreditCardSource.PayConnect,(decimal)_payment.PayAmt)) {
+			if(!StartCard(CardKinds.Void,CreditCardSource.PayConnect,(decimal)_payment.PayAmt,numberForServer:refNum)) {
+				return;
+			}
+			if(TryVoidByServer(CreditCardSource.PayConnect,out string receiptOfServer)) {
+				if(receiptOfServer!="") {
+					PayConnectL.PrintReceipt(receiptOfServer,_patient);
+				}
 				return;
 			}
 			AddNumberOriginal(refNum);
@@ -4008,11 +4026,20 @@ namespace OpenPmsDental {
 				formPayConnect2.FuncIsTransactionAllowed=isVoid => IsTransactionAllowed(isVoid,CreditCardSource.PayConnect);
 				formPayConnect2.FuncAskSameAmount=AskSameAmount;
 				if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER
-					formPayConnect2.FuncStartCard=(kind,amountRun,terminalID) => StartCard(kind,CreditCardSource.PayConnect,amountRun,terminalID,creditCard,formPayConnect2.NumberOriginal,formPayConnect2.FuncGetOrderId);
+					formPayConnect2.FuncStartCard=(kind,amountRun,terminalID) => StartCard(kind,CreditCardSource.PayConnect,amountRun,terminalID,terminalID!="" && CardWait.IsOffered() ? null : creditCard,formPayConnect2.NumberOriginal,
+						formPayConnect2.FuncGetOrderId,!formPayConnect2.CanServerRun || formPayConnect2.FuncGetOrderId!=null ? null
+							: kind==CardKinds.Void || kind==CardKinds.Refund ? formPayConnect2.NumberOriginal : "",
+						canWait:(terminalID!="" || formPayConnect2.FuncGetOrderId!=null) && formPayConnect2.CanServerRun,isCardToSave:formPayConnect2.IsCardToSave);
+					formPayConnect2.FuncRunByServer=() => RunCardByServer(formPayConnect2);
+					formPayConnect2.FuncGetCardWait=() => _cardRun!=null && _cardRun.IsByServer ? new CardWait(_cardRun,TimeProvider.System) : null;
+					formPayConnect2.ActionLeftToServer=CloseLeftToServer;
 					formPayConnect2.FuncGetReference=GetReferenceOfRun;
 					formPayConnect2.ActionEndCard=EndCard;
 				}
 				DialogResult dialogResultPayConnect=formPayConnect2.ShowDialog();
+				if(_isLeftToServer) {//this window closes
+					return null;
+				}
 				_creditCardToSave=formPayConnect2.CreditCardToSave;
 				AddNumberOriginal(formPayConnect2.NumberOriginal);
 				if(dialogResultPayConnect!=DialogResult.OK && !formPayConnect2.WasPaymentAttempted) {
@@ -4023,7 +4050,7 @@ namespace OpenPmsDental {
 					if(prepaidAmt==0 && !PrefC.GetBool(PrefName.PaymentsPromptForPayType)) {
 						listPayType.SelectedIndex=Defs.GetOrder(DefCat.PaymentTypes,PIn.Long(ProgramProperties.GetPropVal(program.ProgramNum,"PaymentType",_payment.ClinicNum)));
 					}
-					return TakeCardChargeDoubt(formPayConnect2.ChargeDoubtOut);
+					return TakeCardChargeDoubt(formPayConnect2.ChargeDoubtOut,isShown:formPayConnect2.IsDoubtShown);
 				}
 				payConnectResponse=formPayConnect2.GetPayConnectResponse();
 				//User canceled or just didn't run a transaction - nothing to process.
@@ -4051,7 +4078,7 @@ namespace OpenPmsDental {
 						(double)(payConnectResponse.Amount!=0 ? payConnectResponse.Amount : amount),payConnectResponse.RefNumber,receipt:formPayConnect2.ReceiptStr??"",
 						numberOriginal:formPayConnect2.TransType==PayConnectService.transType.SALE ? "" : formPayConnect2.NumberOriginal);
 				}
-				PayConnect2Response statusResponse=PayConnect2.GetTransactionStatus(_payment.ClinicNum,payConnectResponse.RefNumber);
+				PayConnect2Response statusResponse=payConnectResponse.IsByServer ? null : PayConnect2.GetTransactionStatus(_payment.ClinicNum,payConnectResponse.RefNumber);
 				PayConnect2Charge payConnect2Charge=PayConnect2Charge.Get(payConnectResponse,statusResponse);
 				if(payConnect2Charge==null) {//Not approved, and its status cannot be read either. An approval stays one.
 					textNote.Text=Lan.g(this,"Response from PayConnect:\r\nStatus: Error ")+(payConnectResponse.StatusCode??"")
@@ -4120,6 +4147,9 @@ namespace OpenPmsDental {
 							//Nothing was really charged. Mark the note so a test payment can't pass for a real one.
 							resultNote=PaymentWindowRules.PayConnectSandboxMarker+Environment.NewLine+resultNote;
 						}
+					}
+					if(payConnectResponse.IsByServer) {
+						resultNote=payConnectResponse.NoteOfServer;
 					}
 					SetApprovalAnswer(resultNote,null);
 				}
@@ -5072,6 +5102,10 @@ namespace OpenPmsDental {
 		}
 
 		private void FormPayment_FormClosing(object sender,FormClosingEventArgs e) {
+			if(_isLeftToServer) {//nothing is saved here, and nothing voided or deleted
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
 			if(DialogResult==DialogResult.OK) {
 				return;
 			}

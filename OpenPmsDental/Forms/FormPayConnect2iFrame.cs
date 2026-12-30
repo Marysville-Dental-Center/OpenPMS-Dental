@@ -61,8 +61,17 @@ namespace OpenPmsDental {
 			
 		}
 
+		///<summary>The address of a page that the OpenPMS API had made, "" when this window has it made.</summary>
+		public string UrlOfServer { get; set; }="";
+
 		///<summary>Throws exceptions.</summary>
 		private string GetiFrameUrl() {
+			if(UrlOfServer!="") {
+				if(!PayConnect2.IsAllowedHostedFormUrl(UrlOfServer)) {
+					throw new ODException("PayConnect returned a payment form address that is not a DentalXChange address, so it was not opened.");
+				}
+				return UrlOfServer;
+			}
 			EmbedSessionRequest embedSessionRequest=new EmbedSessionRequest();
 			embedSessionRequest.Swiper=true;
 			if(_isAddingCard) { 
@@ -165,6 +174,10 @@ namespace OpenPmsDental {
 				_response.ErrorResponse.ErrorType=ErrorType.Response;
 				_response.ErrorResponse.Error=message;
 				_response.ErrorResponse.Message=message;
+				return;
+			}
+			if(hostedFormMessage.Status=="SESSION_EXPIRED" && UrlOfServer!="") {//each page is a transaction of its own
+				MsgBox.Show(this,"The payment form expired. Close this window and add the card once more.");
 				return;
 			}
 			if(hostedFormMessage.Status=="SESSION_EXPIRED") {

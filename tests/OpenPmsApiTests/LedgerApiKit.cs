@@ -304,6 +304,8 @@ namespace OpenPmsApi.Tests {
 		///<summary>What the server's call ends as: a State. Sent: it doesn't end.</summary>
 		public string EndOfRun { get; set; }="Approved";
 		public string ResultCode { get; set; }="";
+		///<summary>The page in the answer of the run, null for none.</summary>
+		public JsonObject? PageOfRun { get; set; }
 		public string ResultText { get; set; }="";
 		public const string NumberOfServer="SRV-1001";
 		public const string NoteOfServer="Synthetic note of the server";
@@ -380,6 +382,9 @@ namespace OpenPmsApi.Tests {
 				}
 				jsonObject["State"]="Sent";
 				JsonNode jsonNodeAnswer=jsonObject.DeepClone();
+				if(PageOfRun!=null) {
+					jsonNodeAnswer["Page"]=PageOfRun.DeepClone();
+				}
 				if(EndOfRun=="Approved") {//the next look has the end
 					Approve(call.Values[0],new JsonObject { ["TransactionID"]=NumberOfServer,["Amount"]=jsonObject["Amount"]!.DeepClone(),["PayNote"]=NoteOfServer,["Receipt"]=ReceiptOfServer },"Approved");
 					jsonObject["NoteText"]=NoteOfServer;

@@ -44,14 +44,26 @@ namespace OpenPmsDental {
 		///<summary>Has the server send it and waits, with a progress window that staff may close: the transaction goes on. An approval is recorded then, and cardRun has it as after Record. Shows what
 		///staff have to know of any other end.</summary>
 		public static CardServerEnd RunByServer(IWin32Window? owner,CardRun cardRun) {
+			if(cardRun.Start.CanWait) {
+				return Finish(owner,cardRun,CardWaitL.Run(owner,cardRun));
+			}
 			List<string> listNotes=cardRun.Start.ListAdjustments.ConvertAll(x => x.AdjNote??"");
 			CardServerEnd run(Func<bool> isStopped) => CardServerCalls.Run(cardRun,listNotes,isStopped,x => WaitFor(x,isStopped),TimeProvider.System);
-			CardServerEnd cardServerEnd=FuncWaitOverride!=null ? FuncWaitOverride(run) : RunWithProgress(cardRun,run);
+			return Finish(owner,cardRun,FuncWaitOverride!=null ? FuncWaitOverride(run) : RunWithProgress(cardRun,run));
+		}
+
+		///<summary>An approval is recorded in cardRun; what staff have to know is shown.</summary>
+		internal static CardServerEnd Finish(IWin32Window? owner,CardRun cardRun,CardServerEnd cardServerEnd) {
 			CardTransaction? cardTransaction=cardServerEnd.CardTransactionCur;
 			if(cardServerEnd.Result==CardServerResult.Approved && cardTransaction!=null) {
 				CardTransactionCalls.TakeRunByServer(cardRun,cardTransaction);
 			}
-			if(cardServerEnd.Text!="") {
+			if(cardTransaction?.State==CardOutcome.Declined && cardTransaction.ResultCode==CardStates.CodeDuplicate) {//never "try again": the earlier one is offered
+				if(Show(owner,cardServerEnd.Text+"\r\n\r\n"+Lan.g(LAN,"Open Card Transactions to look for it?"),MessageBoxButtons.YesNo)==DialogResult.Yes) {
+					OpenCardTransactions(owner,0);
+				}
+			}
+			else if(cardServerEnd.Text!="") {
 				Show(owner,cardServerEnd.Text);
 			}
 			return cardServerEnd;

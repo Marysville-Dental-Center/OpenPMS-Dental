@@ -25,6 +25,9 @@ namespace CodeBase {
 		public TransactionType TransType;
 		public EmvData EMV;
 		public string CardHolder;
+		///<summary>The OpenPMS API asked PayConnect: its status isn't asked for here, and the note is the server's.</summary>
+		public bool IsByServer;
+		public string NoteOfServer;
 
 		public class EmvData {
 			public string AppId;

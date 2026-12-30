@@ -159,6 +159,15 @@ It is built for what the client has. Until an API lists the features, the progra
   its recurring charges; that is a choice, not part of this.
 - **Tests** (`LedgerCardServerTests`, `CardServerTests`): the table of `RunBy`; each state and code in each window; a window that is closed while it runs, and one that stops after four minutes; no call to a processor and no token asked for in any test of the server's way.
 
+### P8: terminals and card pages
+
+Built, switched off. The design has everything: [api-card-windows.md](../specs/api-card-windows.md). It goes on from P7: the start says `CanWait` where the API lists `CardWaitsByServer`, and a transaction with `RunBy` `Server` is watched (`CardWait`) and left before its window closes.
+
+- **Also PayConnect with a saved card, its voids and refunds** are the server's now. One that somebody signs for on this computer's pad goes there only where the API lists `SignedByServer`; the signature follows the approval (`signCardTransaction`).
+- **A card window that was left** closes Edit Payment without a save, because the server enters an approval with what was on the screen when it was started.
+- **A state that the program doesn't know** is in doubt. P7 read it as not done; `CardStates` is the one place for all windows now.
+- **Tests:** `CardWaitTests`, `CardPageTests`, `CardWaitWindowTests`.
+
 ## Published since
 
 The parts below say what was needed when both were compared. This is what the specification says since (main at `915ce6c`, 2026-12-27), compared with them; where the two differ, this section holds.

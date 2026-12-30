@@ -311,7 +311,7 @@ namespace OpenPmsDental {
 			if(result.IsApproved) {
 				ResultOut=result;
 				ReceiptOut=GlobalPaymentsV2.BuildReceipt(result,CreditCardUtils.AddClinicToReceipt(_clinicNum),_patient?.GetNameFLnoPref()??"",DateTime.Now);
-				DoSaveCard=checkSaveCard.Visible && checkSaveCard.Checked;
+				DoSaveCard=IsCardToSave;
 				DialogResult=DialogResult.OK;
 				Close();
 				return;
@@ -331,7 +331,15 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>Ticked, and possible for what is run.</summary>
+		public bool IsCardToSave => checkSaveCard.Visible && checkSaveCard.Checked;
+
 		private void FinishRunByServer(CardServerEnd cardServerEnd,GpV2TransType transType,decimal amount,string reference) {
+			if(cardServerEnd.IsLeft) {//told; the payment window closes too
+				DialogResult=DialogResult.Cancel;
+				Close();
+				return;
+			}
 			CardTransaction cardTransaction=cardServerEnd.CardTransactionCur;
 			if(cardServerEnd.Result==CardServerResult.Approved) {
 				ResultOut=new GlobalPaymentsV2Result { TransType=transType,Outcome=GpV2Outcome.Approved,Amount=cardTransaction.AmountApproved??amount,TransactionId=cardTransaction.TransactionID??"",

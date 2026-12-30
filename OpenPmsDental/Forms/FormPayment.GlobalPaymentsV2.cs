@@ -98,7 +98,7 @@ namespace OpenPmsDental {
 				transactionIdVoid,(decimal)_paymentOld.PayAmt) { PayNumFrom=_payment.PayNum };
 			if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER
 				formGlobalPaymentsV2.FuncStartCard=(kind,amountRun,terminalID,creditCardRun) => StartCard(kind,CreditCardSource.MeetInTheCloudTerminal,amountRun,terminalID,creditCardRun,
-					numberForServer:kind==CardKinds.Void ? transactionIdVoid : terminalID=="" ? "" : null) ? _cardRun.Reference : null;
+					numberForServer:kind==CardKinds.Void ? transactionIdVoid : terminalID=="" ? "" : null,canWait:terminalID!="",isCardToSave:formGlobalPaymentsV2.IsCardToSave) ? _cardRun.Reference : null;
 				formGlobalPaymentsV2.FuncRunByServer=() => RunCardByServer(formGlobalPaymentsV2);
 				formGlobalPaymentsV2.ActionEndCard=EndCard;
 			}

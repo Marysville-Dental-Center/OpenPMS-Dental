@@ -300,6 +300,9 @@ namespace OpenPmsDental {
 							rcmResponse.ACCOUNT,CreditCardSource.EdgeExpressRCM);
 						EndSaveCard(ref cardRun,CardOutcome.Approved,creditCard);
 					}
+					else if(TrySaveCardByServer(ref cardRun)) {
+						//saved there, or staff were told why not
+					}
 					//Card Not Present API
 					else {
 						//The session and the query after it use the current clinic's credentials and return settings.
@@ -455,7 +458,24 @@ namespace OpenPmsDental {
 						return;
 					}
 					using FormPayConnect2iFrame formPayConnect2IFrame=new FormPayConnect2iFrame(Clinics.ClinicNum,isAddingCard:true);
+					using CardWait cardWait=cardRun!=null && cardRun.IsByServer ? new CardWait(cardRun,TimeProvider.System) : null;
+					if(cardWait!=null) {
+						if(!CardPageL.TryStart(cardWait,"",out CardServerEnd cardServerEnd)) {
+							CardRunL.Finish(this,cardRun,cardServerEnd);
+							return;
+						}
+						formPayConnect2IFrame.UrlOfServer=cardWait.Page?.Url??"";
+						if(formPayConnect2IFrame.UrlOfServer=="") {
+							CardWaitL.Leave(cardWait,CardLeave.NotShown,isVoid:false);
+							MsgBox.Show(this,"PayConnect's form could not be opened. The card was not saved.");
+							return;
+						}
+						_=cardWait.Watch(null,() => { });//the server hears that a window waits
+					}
 					formPayConnect2IFrame.ShowDialog();
+					if(cardWait!=null && string.IsNullOrEmpty(formPayConnect2IFrame.GetResponse()?.iFrameResponse?.Response?.CardToken)) {//only the page tells the token
+						CardWaitL.Leave(cardWait,CardLeave.Closed,isVoid:false);
+					}
 					PayConnect2.PayConnect2Response response=formPayConnect2IFrame.GetResponse();
 					if(response==null) {
 						EndSaveCard(ref cardRun,CardOutcome.NotSent);
@@ -548,8 +568,23 @@ namespace OpenPmsDental {
 			if(!LedgerCalls.IsOn()) {
 				return true;
 			}
-			cardRun=CardRunL.Start(this,new CardStart(CardKinds.SaveCard,creditCardSource,Clinics.ClinicNum,null) { PatNum=_patient.PatNum });
+			cardRun=CardRunL.Start(this,new CardStart(CardKinds.SaveCard,creditCardSource,Clinics.ClinicNum,null) { PatNum=_patient.PatNum,
+				CanWait=creditCardSource==CreditCardSource.EdgeExpressCNP || creditCardSource==CreditCardSource.PayConnect });
 			return cardRun!=null;
+		}
+
+		///<summary>Global Payments V1's page for a card that the server saves. False: this window has to show it and to save the card.</summary>
+		private bool TrySaveCardByServer(ref CardRun cardRun) {
+			if(cardRun==null || !cardRun.IsByServer) {
+				return false;
+			}
+			CardRun cardRunByServer=cardRun;
+			cardRun=null;
+			Cursor=Cursors.Default;
+			if(CardPageL.Run(this,cardRunByServer,Clinics.ClinicNum).Result==CardServerResult.Approved) {
+				CardRunL.Record(this,cardRunByServer,new CardOutcome(CardOutcome.Approved));
+			}
+			return true;
 		}
 
 		///<summary>What came of it, once; the API saves the card and writes the log.</summary>

@@ -18,6 +18,8 @@ namespace OpenPmsDental {
 		private const string LAN="CardRunL";
 		///<summary>Tests only: the user's answer to a message, in place of the message.</summary>
 		public static Func<string,MessageBoxButtons,DialogResult>? FuncShowOverride;
+		///<summary>Tests only: in place of the window Card Transactions.</summary>
+		public static Action<long>? ActionOpenOverride;
 		///<summary>Tests only: a patient's name without a database.</summary>
 		public static Func<long,string>? FuncGetNameOverride;
 
@@ -38,20 +40,29 @@ namespace OpenPmsDental {
 				if(ex is ApiConfirmDeclinedException) {
 					return null;
 				}
-				string text=LedgerCalls.GetUserText(ex)+"\r\n\r\n"+Lan.g(LAN,"The card was not run.");
+				string text=LedgerCalls.GetUserText(ex)+CardWaitL.GetAgainText(ex,TimeProvider.System)+"\r\n\r\n"+Lan.g(LAN,"The card was not run.");
 				if(ex.Code!=CardTransactionCalls.CodeOpen || ex.CardTransactionNum==0) {
 					Show(owner,text);
 					return null;
 				}
 				if(Show(owner,text+" "+Lan.g(LAN,"Open Card Transactions to settle the other one?"),MessageBoxButtons.YesNo)==DialogResult.Yes) {
-					using FormCardTransactions formCardTransactions=new FormCardTransactions { CardTransactionNumShown=ex.CardTransactionNum };
-					formCardTransactions.ShowDialog(owner);
+					OpenCardTransactions(owner,ex.CardTransactionNum);
 				}
 				return null;
 			}
 			finally {
 				Cursor.Current=Cursors.Default;
 			}
+		}
+
+		///<summary>cardTransactionNum: the one to show, 0 for none.</summary>
+		private static void OpenCardTransactions(IWin32Window? owner,long cardTransactionNum) {
+			if(ActionOpenOverride!=null) {
+				ActionOpenOverride(cardTransactionNum);
+				return;
+			}
+			using FormCardTransactions formCardTransactions=new FormCardTransactions { CardTransactionNumShown=cardTransactionNum };
+			formCardTransactions.ShowDialog(owner);
 		}
 
 		///<summary>Sends the results of this computer that the API does not have yet. Staff are told once when a card was to be saved with one, whose token is never kept, and when the API refused one for
@@ -145,6 +156,9 @@ namespace OpenPmsDental {
 
 		///<summary>The API's question about the same amount in the program's own words; any other as the ledger's windows ask it.</summary>
 		public static string? Ask(ApiQuestion apiQuestion) {
+			if(apiQuestion.Code==CardWait.CodePageMayBePaid) {
+				return Show(null,CardWaitL.GetPageMayBePaidText(),MessageBoxButtons.YesNo)==DialogResult.Yes ? LedgerCalls.Yes : null;
+			}
 			if(apiQuestion.Code!=CardTransactionCalls.CodeSameAmountToday) {
 				return LedgerL.Ask(apiQuestion);
 			}
@@ -154,7 +168,7 @@ namespace OpenPmsDental {
 		///<summary>Records the card company's answer. False when the API does not have it yet: for an approval the user was asked to try again and stopped; the window keeps cardRun and tries again
 		///(RecordAgain), and this computer keeps the answer in any case.</summary>
 		public static bool Record(IWin32Window? owner,CardRun cardRun,CardOutcome cardOutcome) {
-			if(cardRun.IsByServer) {//recorded there; what became of it was shown (RunByServer)
+			if(!cardRun.IsRecordedHere(cardOutcome)) {//recorded there; what became of it was shown (RunByServer)
 				return cardRun.Recorded==null || TellRecorded(owner,cardRun);
 			}
 			ApiException? exception;
@@ -232,7 +246,7 @@ namespace OpenPmsDental {
 			if(unallocated!="") {
 				Show(owner,unallocated);
 			}
-			if(cardRun.Outcome!.CardToSave!=null && cardTransaction.IsCardSaved!=true) {
+			if((cardRun.Outcome!.CardToSave!=null || (cardRun.IsByServer && cardRun.Start.CreditCardNum==0 && (cardRun.Start.SaveCardChosen || cardRun.Start.Kind==CardKinds.SaveCard))) && cardTransaction.IsCardSaved!=true) {
 				Show(owner,Lan.g(LAN,"The card could not be saved with the patient. Add it again in Credit Card Manage."));
 			}
 			if(cardTransaction.AccountingTransactionSkipped==true) {

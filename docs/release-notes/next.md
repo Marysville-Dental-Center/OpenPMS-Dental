@@ -1162,6 +1162,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
   that the run could not be done: Not found.
 - **A second card charge or a refund no longer replaces the first payment.** When a payment already has an approved card transaction, the new one is saved as a payment of its own, dated today, and the program says so. Before, with
   the card buttons left on for completed payments, $50.00 charged and then refunded became one payment of -$50.00, and the charge was gone from the account.
+- The amount in PayConnect's window reads as money: 137.50, not 137.5.
 - **A card company's error is no longer taken for a no.** When PayConnect, PaySimple, X-Web or Global Payments answers with an error of its own, with an answer that has no payment in it, or says that the
   transaction is still running, nobody knows whether the card was charged. The program says so, keeps the amount on the payment and asks you to check with the card company first; it looks the
   transaction up at PayConnect and PaySimple by itself. Before, it said "declined" or "not voided", and a second try could charge the card twice. A real decline still reads as one.

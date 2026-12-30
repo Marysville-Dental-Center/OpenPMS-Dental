@@ -92,6 +92,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FormPayConnect2_Load(object sender,EventArgs e) {
+			PlacePageButton(isOpen:false);
 			_program=Programs.GetCur(ProgramName.PayConnect);
 			if(_program==null) {
 				MsgBox.Show(this,"PayConnect does not exist in the database.");
@@ -119,7 +120,7 @@ namespace OpenPmsDental {
 			if(indexTerminal>=0) {
 				comboTerminal.SelectedIndex=indexTerminal;
 			}
-			textAmount.Text=_amount.ToString();
+			textAmount.Text=_amount.ToString("f");
 			_isSandbox=PayConnect2.GetUseSandbox();
 			if(_isSandbox) {
 				Text+=" - "+Lan.g(this,"SANDBOX (test mode, nothing is charged)");
@@ -158,7 +159,7 @@ namespace OpenPmsDental {
 				comboTerminal.Enabled=false;
 				if(radioSale.Checked && _creditCard==null) {
 					SetUpIframe(GetAmountFieldAsCents());
-					label1.Visible=true;
+					label1.Visible=!_isPageByButton;
 					butRefresh.Enabled=true;
 				}
 				else {
@@ -494,6 +495,11 @@ namespace OpenPmsDental {
 
 		///<summary>The payment form charges the card by itself; Save here reads the result. The window doesn't close before that, or the charge would be on no payment.</summary>
 		protected override void OnFormClosing(FormClosingEventArgs e) {
+			if(!LeavePageOnClosing()) {
+				e.Cancel=true;
+				DialogResult=DialogResult.None;
+				return;
+			}
 			if(e.CloseReason==CloseReason.UserClosing && DialogResult!=DialogResult.OK && _didHostedFormSucceed && !_isAddingCard && ChargeDoubtOut==null) {
 				e.Cancel=true;
 				DialogResult=DialogResult.None;
@@ -517,8 +523,8 @@ namespace OpenPmsDental {
 			return reference=="" ? PayConnect2.NewCorrelationId() : reference;
 		}
 
-		private bool StartCard(string kind,int amountInCents,string terminalId) {
-			return LeaveHostedForm() && (FuncStartCard==null || FuncStartCard(kind,amountInCents/100m,terminalId));
+		private bool StartCard(string kind,int amountInCents,string terminalId,bool isPage=false) {
+			return LeaveHostedForm() && (FuncStartCard==null || FuncStartCard(kind,amountInCents/100m,terminalId)) && (isPage || !IsRunByServer(kind,amountInCents));
 		}
 
 		///<summary>Bug 74: the payment form is left without its success message. It charges the card by itself, so PayConnect is asked by the order ID what became of it. False when the card was charged: the
@@ -585,20 +591,27 @@ namespace OpenPmsDental {
 			return _patient.PatNum;
 		}
 
+		///<summary>Whether somebody has signed on the pad.</summary>
+		private bool IsSigned() {
+			return sigBoxWrapper.GetSigChanged() && !string.IsNullOrEmpty(sigBoxWrapper.GetSignature(""));
+		}
+
+		private byte[] GetSignatureJpeg() {
+			using Bitmap bitmapSigImage=sigBoxWrapper.GetSigImage();
+			using MemoryStream memoryStream=new MemoryStream();
+			bitmapSigImage.Save(memoryStream,ImageFormat.Jpeg);
+			return memoryStream.ToArray();
+		}
+
 		/// <summary>Does validation before sending. Will not make an API call if a signature has not been entered.</summary>
 		private PayConnect2Response SendSignature() {
 			AddSignatureReferenceIDRequest addSignatureRequest=new AddSignatureReferenceIDRequest();
 			try {
-				if(!sigBoxWrapper.GetSigChanged() || string.IsNullOrEmpty(sigBoxWrapper.GetSignature(""))) {
+				if(!IsSigned()) {
 					return null;
 				}
 				addSignatureRequest.ReferenceId=_response.RefNumber;
-				using(Bitmap bitmapSigImage=sigBoxWrapper.GetSigImage())
-				using(MemoryStream memoryStream=new MemoryStream()) {
-					bitmapSigImage.Save(memoryStream,ImageFormat.Jpeg);
-					byte[] byteArrayImageBytes=memoryStream.ToArray();
-					addSignatureRequest.Signature=Convert.ToBase64String(byteArrayImageBytes);
-				}
+				addSignatureRequest.Signature=Convert.ToBase64String(GetSignatureJpeg());
 			}
 			catch(Helper32Exception ex) {
 				//S3a-14g: this runs after the card was charged. A Topaz signature the 32-bit helper lost is not sent, and the receipt keeps its
@@ -683,6 +696,9 @@ namespace OpenPmsDental {
 
 		///<summary>Originally from FormPayConnect2IFrame_Load().</summary>
 		public async void SetUpIframe(int amountInCents,bool update=false) {
+			if(!CanOpenPage()) {//by its button only
+				return;
+			}
 			if(FuncIsTransactionAllowed!=null && !FuncIsTransactionAllowed(false)) {
 				return;//the payment form charges the card by itself, so it is not even shown
 			}
@@ -706,7 +722,7 @@ namespace OpenPmsDental {
 					return _embedOrderId;
 				};
 				try {
-					if(!StartCard(CardKinds.Sale,amountInCents,"")) {
+					if(!StartCard(CardKinds.Sale,amountInCents,"",isPage:true)) {
 						CloseInDoubt();
 						return;
 					}
@@ -719,7 +735,12 @@ namespace OpenPmsDental {
 					FuncGetOrderId=null;
 				}
 			}
-			else if(!_isAddingCard && !LeaveHostedForm()) {
+			CardWait cardWait=_isAddingCard ? null : FuncGetCardWait?.Invoke();
+			if(cardWait!=null) {
+				await ShowPageOfServer(cardWait,amountInCents);
+				return;
+			}
+			if(FuncStartCard==null && !_isAddingCard && !LeaveHostedForm()) {
 				CloseInDoubt();
 				return;//the form shown before has charged the card, or may have
 			}
@@ -756,6 +777,7 @@ namespace OpenPmsDental {
 			}
 			webViewMain.CoreWebView2.Navigate(url);
 			iframeOpen=true;
+			LockForPage(isOpen:true);
 		}
 
 		///<summary>Originally from FormPayConnect2IFrame_Load().</summary>
@@ -791,7 +813,7 @@ namespace OpenPmsDental {
 
 		///<summary>Keeps the card-entry window on DentalXChange: any top-level navigation elsewhere is cancelled.</summary>
 		private void WebViewMain_NavigationStarting(object sender,CoreWebView2NavigationStartingEventArgs args) {
-			if(!PayConnect2.IsAllowedHostedFormUrl(args.Uri)) {
+			if(args.Uri!="about:blank" && !PayConnect2.IsAllowedHostedFormUrl(args.Uri)) {//blank: a page that was closed
 				args.Cancel=true;
 			}
 		}
@@ -863,6 +885,7 @@ namespace OpenPmsDental {
 		///<summary>Size of this form is the original size. If any size changes occur this should be changed as well.</summary>
 		private void SetFormSizeToNormal() {
 			Size=new Size(LayoutManager.Scale(430),LayoutManager.Scale(516));
+			PlacePageButton(isOpen:false);
 		}
 
 		private void radioTerminal_CheckedChanged(object sender,EventArgs e) {
@@ -892,7 +915,7 @@ namespace OpenPmsDental {
 				if(_creditCard==null && radioSale.Checked==true) {
 					SetUpIframe(GetAmountFieldAsCents());
 					butRefresh.Enabled=true;
-					label1.Visible=true;
+					label1.Visible=!_isPageByButton;
 					butRefresh.Enabled=true;
 				}
 			}
@@ -901,7 +924,7 @@ namespace OpenPmsDental {
 		///<summary>Not able to save a card during a void or refund</summary>
 		private void transactionTypeCheckedChanged(object sender,EventArgs e) {
 			if(radioSale.Checked && radioWebService.Checked && _creditCard==null) {
-				label1.Visible=true;
+				label1.Visible=!_isPageByButton;
 				butRefresh.Enabled=true;
 				SetUpIframe(GetAmountFieldAsCents());
 				return;
@@ -923,6 +946,10 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please enter a valid amount or clear the amount field.");
 				return;
 			}
+			if(_isPageByButton && !_didHostedFormSucceed && radioSale.Checked && radioWebService.Checked && _creditCard==null) {
+				MsgBox.Show(this,"Click Open payment form to take the card.");
+				return;
+			}
 			if(!_didHostedFormSucceed && FuncIsTransactionAllowed!=null && !FuncIsTransactionAllowed(radioVoid.Checked)) {
 				return;
 			}
@@ -930,6 +957,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(!ProcessTransaction()) {
+				if(_isFinishedByServer) {//it closes, or stays open for another try: FinishByServer has said so
+					_isFinishedByServer=false;
+					return;
+				}
 				if(ChargeDoubtOut!=null) {
 					DialogResult=DialogResult.OK;//the payment window goes on with it
 				}
@@ -951,6 +982,10 @@ namespace OpenPmsDental {
 
 
 		private void butRefresh_Click(object sender,EventArgs e) {
+			if(_isPageByButton) {
+				OpenOrClosePage();
+				return;
+			}
 			if(radioSale.Checked && radioWebService.Checked && _creditCard==null) {
 				SetUpIframe(GetAmountFieldAsCents(),update:true);
 			}

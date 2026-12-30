@@ -48,6 +48,10 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public string OriginalTransactionID { get; set; }="";
 		///<summary>The window can leave it to the server to ask the card company (CardServerCalls). Said to the API only where it does that.</summary>
 		public bool CanRun { get; set; }
+		///<summary>With CanRun: the window waits for one at a terminal or on the card company's page (CardWait). Said to the API only where it runs these.</summary>
+		public bool CanWait { get; set; }
+		///<summary>With CanRun, for a sale or an authorization: "Save card" is ticked. The server saves the card, or what the answer says of a saved one, with the approval.</summary>
+		public bool SaveCardChosen { get; set; }
 		///<summary>With CanRun: the card company's number of what a void or refund undoes, which the server compares with its own; "" for none.</summary>
 		public string NumberForServer { get; set; }="";
 		///<summary>With CanRun: what staff typed for the note of a void or refund that has no Payment here.</summary>
@@ -119,6 +123,10 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public CardTransaction? Started { get; internal set; }
 		///<summary>The server asks the card company, and the program must not.</summary>
 		public bool IsByServer => Started?.RunBy==CardServerCalls.RunByServer;
+		///<summary>Whether the program reports the result. For one of the server's only a card that was stored on PayConnect's page, whose token the page tells nobody else.</summary>
+		public bool IsRecordedHere(CardOutcome cardOutcome) {
+			return !IsByServer || (Start.Kind==CardKinds.SaveCard && Start.Source==CreditCardSource.PayConnect && cardOutcome.Result==CardOutcome.Approved);
+		}
 		///<summary>What came of it, once that is recorded, or is kept to be.</summary>
 		public CardOutcome? Outcome { get; internal set; }
 		///<summary>As the API has it since the answer was recorded; null while it was not.</summary>
@@ -150,7 +158,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///<summary>Asks whether the card may be run, and says that it is now being sent. Throws ApiException, ApiConfirmDeclinedException for a No: the card company was not asked then, and must not be.
 		///</summary>
 		public static CardRun Start(CardStart cardStart,Func<ApiQuestion,string?>? funcAsk) {
-			bool canRun=cardStart.CanRun && CardServerCalls.IsOffered();
+			bool canWait=cardStart.CanWait && CardWait.IsOffered();
+			bool canRun=canWait || (cardStart.CanRun && CardServerCalls.IsOffered());
 			JsonObject body=new JsonObject { ["Kind"]=cardStart.Kind,["Source"]=cardStart.Source.ToString(),["ClinicNum"]=LedgerCalls.ToClinic(cardStart.ClinicNum),
 				["PatNum"]=PaymentSaves.ToKey(cardStart.PatNum),["ComputerName"]=ODEnvironment.MachineName };
 			if(cardStart.Amount!=null) {
@@ -181,6 +190,12 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				}
 				if(cardStart.PayNote!="") {
 					body["PayNote"]=cardStart.PayNote;
+				}
+				if(canWait) {
+					body["CanWait"]=true;
+				}
+				if(cardStart.SaveCardChosen && (cardStart.Kind==CardKinds.Sale || cardStart.Kind==CardKinds.Authorize)) {
+					body["SaveCardChosen"]=true;
 				}
 			}
 			if(cardStart.ListAdjustments.Count>0) {
@@ -241,7 +256,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///start. False when the API does not have it yet; exception is then why. cardRun.Outcome is set in every case. The note and the receipt lose their card data before the first try: every later
 		///one sends the same values.</summary>
 		public static bool TryRecord(CardRun cardRun,CardOutcome cardOutcome,out ApiException? exception) {
-			if(cardRun.IsByServer) {//which has its answer from the card company
+			if(!cardRun.IsRecordedHere(cardOutcome)) {//the server has its answer from the card company
 				exception=null;
 				return true;
 			}

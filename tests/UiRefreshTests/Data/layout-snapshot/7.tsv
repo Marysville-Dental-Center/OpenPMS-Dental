@@ -178,6 +178,13 @@ OpenPmsDental/Forms/FormCardTransactionSettle.Designer.cs	butCopy	8,428	80,24
 OpenPmsDental/Forms/FormCardTransactionSettle.Designer.cs	butOpen	96,428	80,24	
 OpenPmsDental/Forms/FormCardTransactionSettle.Designer.cs	butSave	496,428	80,24	
 OpenPmsDental/Forms/FormCardTransactionSettle.Designer.cs	.			584,460
+OpenPmsDental/Forms/FormCardWait.Designer.cs	labelStatus	8,8	424,24	
+OpenPmsDental/Forms/FormCardWait.Designer.cs	labelWhat	8,36	424,20	
+OpenPmsDental/Forms/FormCardWait.Designer.cs	groupIfApproved	8,64	424,72	
+OpenPmsDental/Forms/FormCardWait.Designer.cs	radioKeep	8,20	400,20	
+OpenPmsDental/Forms/FormCardWait.Designer.cs	radioVoid	8,44	400,20	
+OpenPmsDental/Forms/FormCardWait.Designer.cs	butStop	332,148	100,24	
+OpenPmsDental/Forms/FormCardWait.Designer.cs	.			440,180
 OpenPmsDental/Forms/FormCardTransactions.Designer.cs	labelFrom	8,8	34,23	
 OpenPmsDental/Forms/FormCardTransactions.Designer.cs	textDateFrom	48,8	88,23	
 OpenPmsDental/Forms/FormCardTransactions.Designer.cs	labelTo	144,8	20,23	

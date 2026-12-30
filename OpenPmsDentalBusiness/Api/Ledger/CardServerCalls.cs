@@ -25,6 +25,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public string Text { get; }
 		///<summary>As the API has it, null when it gave no answer.</summary>
 		public CardTransaction? CardTransactionCur { get; }
+		///<summary>The window stopped waiting while it was not at its end: the server goes on, and enters or voids an approval by itself. The window saves no payment for it.</summary>
+		public bool IsLeft { get; internal set; }
 
 		public CardServerEnd(CardServerResult cardServerResult,string text,CardTransaction? cardTransaction) {
 			Result=cardServerResult;
@@ -36,18 +38,18 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 	public static class CardServerCalls {
 		public const string ResourcePath="/cardtransactions";
 		public const string Feature="CardCallsByServer";
+		private const string FeatureSigned="SignedByServer";
 		public const string RunByServer="Server";
 		public const string RunByWorkstation="Workstation";
 		public const string CodeOriginalUnclear="original_unclear";
-		private const string STATE_PREPARED="Prepared";
-		private const string STATE_SENT="Sent";
-		private const string STATE_IN_DOUBT="InDoubt";
 		///<summary>After it was sent. The server ends it within three minutes; writing the payment has no latest time.</summary>
 		private static readonly TimeSpan _timeSpanWait=TimeSpan.FromMinutes(4);
 		private static readonly TimeSpan _timeSpanBetween=TimeSpan.FromSeconds(1.5);
 		private static readonly string[] _arrayOperationIds=new[] { ApiOperations.RunCardTransaction.OperationId,ApiOperations.GetCardTransaction.OperationId };
 		///<summary>Tests only: decides IsOffered instead of the capabilities.</summary>
 		public static Func<bool>? FuncIsOfferedOverride { get; set; }
+		///<summary>Tests only: decides CanSign.</summary>
+		public static Func<bool>? FuncCanSignOverride { get; set; }
 
 		///<summary>Whether the server may send card transactions itself. Which ones it does send is in RunBy of each start.</summary>
 		public static bool IsOffered() {
@@ -94,33 +96,73 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			}
 		}
 
+		#region Signature
+		///<summary>Whether the server passes on a signature from this computer's pad. Where it doesn't, a charge that somebody signs for stays the program's.</summary>
+		public static bool CanSign() {
+			if(FuncCanSignOverride!=null) {
+				return FuncCanSignOverride();
+			}
+			SystemCapabilities? systemCapabilities=IsOffered() ? ApiConnection.GetCapabilities() : null;
+			return systemCapabilities!=null && ApiRouting.IsFeatureServed(systemCapabilities,ResourcePath,FeatureSigned)
+				&& ApiRouting.IsServed(systemCapabilities,new[] { ApiOperations.SignCardTransaction.OperationId });
+		}
+
+		///<summary>After the approval and before the window is left: the picture of the signature, a JPEG. The transaction as it is then, with its receipt; null when it was not passed on: the approval
+		///stands, and the receipt keeps its line. text: why not. The picture is kept nowhere.</summary>
+		public static CardTransaction? Sign(long cardTransactionNum,byte[] arrayJpeg,out string text) {
+			text="";
+			try {
+				return LedgerCalls.Save<CardTransaction>(new object(),ApiOperations.SignCardTransaction,new JsonObject { ["Signature"]=Convert.ToBase64String(arrayJpeg) },null,
+					LedgerCalls.Path("CardTransactionNum",cardTransactionNum),what:CardTransactionCalls.What).Value!;
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("READS-PAYMENTS: the signature of card transaction "+cardTransactionNum+" was not passed on: "+ex.ToLogLine());
+				text=G("The card was charged, but the signature could not be sent to the card company. The receipt keeps its line: have it signed on paper.")+" "+LedgerCalls.GetUserText(ex);
+				return null;
+			}
+		}
+		#endregion Signature
+
 		public static bool IsAtEnd(CardTransaction cardTransaction) {
-			return cardTransaction.State!=STATE_PREPARED && cardTransaction.State!=STATE_SENT
-				&& !(cardTransaction.State==CardOutcome.Approved && cardTransaction.AccountState==CardTransactionCalls.AccountStateUnfinished);
+			CardStateKind cardStateKind=CardStates.Get(cardTransaction);
+			return cardStateKind!=CardStateKind.Waiting && cardStateKind!=CardStateKind.NotRun;
 		}
 
 		///<summary>cardTransaction: as it was last seen, null for never.</summary>
 		public static CardServerEnd MakeEnd(CardRun cardRun,CardTransaction? cardTransaction) {
 			string kind=cardRun.Start.Kind;
 			string number="\r\n\r\n"+G("Card transaction")+" "+cardRun.Reference;
-			if(cardTransaction==null || cardTransaction.State==STATE_SENT || cardTransaction.State==STATE_PREPARED) {
+			if(cardTransaction==null || cardTransaction.State==CardStates.Sent || cardTransaction.State==CardStates.Prepared) {
 				return new CardServerEnd(CardServerResult.Unknown,G("The server is still waiting for the card company, or could not be reached. Do not run the card again. Look in Tools, Card Transactions: it says what became of it.")+number,
 					cardTransaction);
 			}
 			if(cardTransaction.State==CardOutcome.Approved) {
-				return new CardServerEnd(CardServerResult.Approved,IsAtEnd(cardTransaction) ? ""
+				return new CardServerEnd(CardServerResult.Approved,IsAtEnd(cardTransaction) ? GetPartialText(cardRun,cardTransaction)
 					: CardListText.GetApproved(kind)+" "+G("The payment is still being written. Do not run the card again. Look in Tools, Card Transactions: it says when it is done.")+number,cardTransaction);
 			}
 			string code=cardTransaction.ResultCode??"";
 			string company=CardListText.GetCompanyName(cardTransaction.Source);
 			string words=string.IsNullOrWhiteSpace(cardTransaction.ResultText) ? "" : "\r\n\r\n"+company+": "+cardTransaction.ResultText!.Trim();
-			if(cardTransaction.State==STATE_IN_DOUBT) {
+			if(CardStates.Get(cardTransaction)==CardStateKind.InDoubt) {//also a state that this version doesn't know
 				return new CardServerEnd(CardServerResult.Unknown,CardListText.GetNotKnown(kind)+" "+G("Check with the card company before you run the card again. An alert says so.")+words+number,cardTransaction);
 			}
 			return new CardServerEnd(CardServerResult.NotDone,GetNotDoneText(cardTransaction.State,code,company)+words,cardTransaction);
 		}
 
+		///<summary>Less was approved than was asked for, and that is on the account; "" else.</summary>
+		private static string GetPartialText(CardRun cardRun,CardTransaction cardTransaction) {
+			decimal amountAsked=cardTransaction.Amount??cardRun.Start.Amount??0;
+			if(cardTransaction.IsPartial!=true || cardTransaction.AmountApproved==null || amountAsked<=cardTransaction.AmountApproved) {
+				return "";
+			}
+			return G("The card company approved only a part:")+" "+cardTransaction.AmountApproved.Value.ToString("c")+" "+G("of")+" "+amountAsked.ToString("c")+". "+G("That part is on the account. Still open:")+" "
+				+(amountAsked-cardTransaction.AmountApproved.Value).ToString("c")+".";
+		}
+
 		private static string GetNotDoneText(string state,string code,string company) {
+			if(state==CardStates.NotCharged) {
+				return G("Somebody has settled meanwhile that the card was not charged.");
+			}
 			switch(code) {
 				case "Declined":
 					return company+" "+G("refused it. Nothing was done.");
@@ -132,8 +174,14 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 					return company+" "+G("does not know this number in the practice's account. Nothing was done.");
 				case "VoidTooLate":
 					return G("It is too late to void it. Give the money back with a refund.");
-				case "Duplicate":
-					return company+" "+G("refused it: there was one of the same amount on this card a short time ago. Look there before you run it again.");
+				case CardStates.CodeDuplicate:
+					return company+" "+G("refused it: there was one of the same amount on this card a short time ago. That one may have gone through. Look there first, and don't run it again.");
+				case "Cancelled":
+					return G("It was cancelled at the terminal or on the page, or its time was over. Nothing was done.");
+				case "TerminalRefused":
+					return company+" "+G("did not take it for this terminal. Nothing was done. Check that the terminal is on, and its ID in Setup, Program Links.");
+				case "NotFound":
+					return G("The page was closed, and nothing was paid on it.");
 				case "":
 					return state==CardOutcome.NotSent ? G("It waited too long and was not sent. You can start it again.") : company+" "+G("refused it. Nothing was done.");
 				default:
@@ -142,7 +190,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		}
 
 		///<summary>The server didn't take it: nothing was sent.</summary>
-		private static string GetRefusedText(CardRun cardRun,ApiException apiException) {
+		internal static string GetRefusedText(CardRun cardRun,ApiException apiException) {
 			string text;
 			if(apiException.Code!=CodeOriginalUnclear) {
 				text=LedgerCalls.GetUserText(apiException);
