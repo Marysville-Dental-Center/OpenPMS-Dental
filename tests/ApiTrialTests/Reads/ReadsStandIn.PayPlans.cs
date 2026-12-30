@@ -110,7 +110,8 @@ namespace ApiTrialTests.Reads {
 			List<long> listProcNumsOnPlans=GetNums(mySqlConnection,"SELECT ProcNum FROM payplancharge WHERE ProcNum!=0 AND ChargeType="+(int)PayPlanChargeType.Credit+" UNION SELECT FKey FROM payplanlink WHERE LinkType="+(int)PayPlanLinkType.Procedure).ToList();
 			List<JsonObject> listUnattached=listCharges.Where(x => (long)x["PatNum"]! ==patNum && !listProcNumsOnPlans.Contains((long)x["ProcNum"]!) && (decimal)x["LeftAttached"]! !=0).ToList();
 			listUnattached.ForEach(x => x["Left"]=null);
-			foreach(DataRow dataRow in GetTable(mySqlConnection,"SELECT AdjNum,AdjDate,ProcNum,ProvNum,ClinicNum,AdjType,AdjAmt,AdjAmt-COALESCE((SELECT SUM(SplitAmt) FROM paysplit WHERE paysplit.AdjNum=adjustment.AdjNum),0) AS LeftOver FROM adjustment WHERE PatNum="
+			foreach(DataRow dataRow in GetTable(mySqlConnection,"SELECT AdjNum,AdjDate,ProcNum,ProvNum,ClinicNum,AdjType,AdjAmt,AdjAmt-COALESCE((SELECT SUM(SplitAmt) FROM paysplit WHERE (paysplit.AdjNum=adjustment.AdjNum OR (paysplit.AdjNum=0 AND paysplit.ProcNum!=0 "
+				+"AND paysplit.ProcNum=adjustment.ProcNum)) AND paysplit.PatNum=adjustment.PatNum AND paysplit.ProvNum=adjustment.ProvNum AND paysplit.ClinicNum=adjustment.ClinicNum),0) AS LeftOver FROM adjustment WHERE PatNum="
 				+patNum+" AND ((ProcNum=0 AND AdjAmt>0) OR (ProcNum!=0 AND ProcNum NOT IN (SELECT ProcNum FROM procedurelog WHERE ProcStatus IN ("+(int)ProcStat.C+","+(int)ProcStat.TP+"))))"
 				+" AND AdjNum NOT IN (SELECT FKey FROM payplanlink WHERE LinkType="+(int)PayPlanLinkType.Adjustment+") HAVING LeftOver!=0 ORDER BY AdjNum").Select())
 			{
@@ -123,7 +124,7 @@ namespace ApiTrialTests.Reads {
 		}
 
 		///<summary>The procedures of the family, planned ones too, for data without insurance payments by total: less what is attached to each (its insurance, adjustments, payments and plans), and then less the family's
-		///payments that are on nothing, which pay the oldest of the same patient, provider and clinic first. Of one patient after the other, by day.</summary>
+		///payments and adjustments below 0 that are on nothing, which pay the oldest of the same patient, provider and clinic first. Of one patient after the other, by day.</summary>
 		private static JsonObject MakeAccountCharges(MySqlConnection mySqlConnection,long patNum,bool isUnattached) {
 			long guarantor=GetNums(mySqlConnection,"SELECT Guarantor FROM patient WHERE PatNum="+patNum).Single();
 			string ofFamily="PatNum IN (SELECT PatNum FROM patient WHERE Guarantor="+guarantor+")";
@@ -132,7 +133,10 @@ namespace ApiTrialTests.Reads {
 				JsonObject jsonObjectProcedure=MakeAdjustedProcedure(mySqlConnection,ToNum(dataRow["ProcNum"]),0)!;
 				DataRow[] arrayPlans=GetTable(mySqlConnection,"SELECT PayPlanNum,SUM(Principal) AS Principal FROM payplancharge WHERE ChargeType="+(int)PayPlanChargeType.Credit+" AND ProcNum="+ToNum(dataRow["ProcNum"])
 					+" GROUP BY PayPlanNum ORDER BY PayPlanNum").Select();
-				decimal left=(decimal)jsonObjectProcedure["PatientPortion"]!+GetSum(mySqlConnection,"SELECT SUM(InsPayAmt) FROM claimproc WHERE PayPlanNum!=0 AND ProcNum="+ToNum(dataRow["ProcNum"]))-arrayPlans.Sum(x => Convert.ToDecimal(x["Principal"],CultureInfo.InvariantCulture));
+				decimal left=(decimal)jsonObjectProcedure["PatientPortion"]!;
+				if(arrayPlans.Length>0 && left>0) {//a plan takes no more than what is left
+					left=Math.Max(0,left-arrayPlans.Sum(x => Convert.ToDecimal(x["Principal"],CultureInfo.InvariantCulture)));
+				}
 				if(GetNums(mySqlConnection,"SELECT PayPlanLinkNum FROM payplanlink WHERE AmountOverride=0 AND LinkType="+(int)PayPlanLinkType.Procedure+" AND FKey="+ToNum(dataRow["ProcNum"])).Any()) {
 					left=0;//all of it is on a dynamic plan
 				}
@@ -144,9 +148,11 @@ namespace ApiTrialTests.Reads {
 						["Surf"]=jsonObjectProcedure["Surf"]!.DeepClone(),["Descript"]="",["Fee"]=jsonObjectProcedure["Fee"]!.DeepClone(),["Tax"]=0,["WriteOff"]=0,["WriteOffEst"]=0,["InsPaid"]=0,["InsEst"]=0,
 						["Adjusted"]=0,["PatientPaid"]=0 } });
 			}
-			foreach(PaySplit paySplit in GetRows<PaySplit>(mySqlConnection,"SELECT * FROM paysplit WHERE ProcNum=0 AND AdjNum=0 AND PayPlanNum=0 AND "+ofFamily+" ORDER BY PatNum,SplitNum")) {
-				decimal amount=(decimal)paySplit.SplitAmt;
-				foreach(JsonObject jsonObject in listCharges.Where(x => (long)x["PatNum"]! ==paySplit.PatNum && ((long?)x["ProvNum"]??0)==paySplit.ProvNum && ((long?)x["ClinicNum"]??0)==paySplit.ClinicNum
+			foreach(DataRow dataRow in GetTable(mySqlConnection,"SELECT PatNum,ProvNum,ClinicNum,SplitAmt AS Amount FROM paysplit WHERE ProcNum=0 AND AdjNum=0 AND PayPlanNum=0 AND "+ofFamily
+				+" UNION ALL SELECT PatNum,ProvNum,ClinicNum,-AdjAmt FROM adjustment WHERE ProcNum=0 AND AdjAmt<0 AND "+ofFamily).Select())
+			{
+				decimal amount=Convert.ToDecimal(dataRow["Amount"],CultureInfo.InvariantCulture);
+				foreach(JsonObject jsonObject in listCharges.Where(x => (long)x["PatNum"]! ==ToNum(dataRow["PatNum"]) && ((long?)x["ProvNum"]??0)==ToNum(dataRow["ProvNum"]) && ((long?)x["ClinicNum"]??0)==Math.Max(0,ToNum(dataRow["ClinicNum"]))
 					&& (string?)x["Procedure"]!["ProcStatus"]=="C"))
 				{
 					decimal paid=Math.Max(0,Math.Min(amount,(decimal)jsonObject["Left"]!));
