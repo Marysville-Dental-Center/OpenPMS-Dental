@@ -90,6 +90,8 @@ Rules for every session in this repository. They override defaults. Owner decisi
 - **A parallel track tests only what it touches; one full run for the batch** (owner, 2026-12-12): each track's gate is its build and
   the suites its change affects (`-Mode Targeted`), never `-Mode Full`; the lead runs one `-Mode Full` over `main` after all the
   batch's tracks have landed, and fixes what it finds before the release.
+- **Large batches, tested once** (owner, 2026-12-29): tracks write and hand over; the lead joins as much as fits, compiles it, runs the
+  main suites once over the whole as soon as it compiles, at any hour, and gives each red test to its author. A nightly run holds only what that leaves out.
 - **Measure before tuning the build:** a binary log (`-bl`) and `-clp:PerformanceSummary`; never change a build default on a guess.
 - **Keep shared signatures stable while iterating:** CodeBase and OpenPmsDentalBusiness expose internals to other projects, so a changed
   signature there rebuilds most of the solution; edits inside method bodies do not.

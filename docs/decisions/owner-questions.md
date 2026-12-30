@@ -4069,3 +4069,11 @@ Asked in the OpenPMS API's session whether Open PMS may drop the old electronic 
   whole save. A new operation comes only when none of these can do it, and its design says why.
 - **What nobody needs is taken out before the release that moves the areas:** "yes", to the question whether the operations that no client uses may go now, and the simple writes beside a whole save (which would go around its checks) before the
   release if they do not delay it. This holds only for what no released version has served; what is released stays within its version. An operation that only seems unused is checked against the program first.
+
+## Large batches, tested once (2026-12-29)
+
+- **Changes are collected into a large batch, tested once as a whole, and what is red is corrected then:** "Regarding work distribution, why not making a large batch of changes and then test all at once and then fix" and "Make your batch of
+  work bigger". The tracks write, and at most run their own classes; the lead joins them, compiles, runs the main suites once over the whole and gives each red test to its author.
+- **The full test starts as soon as a batch is joined and compiles,** at any hour; it waits for no fixed time: "if build finish early, do you wait till 6am to start the full test run?" - no.
+- **A nightly test does not repeat what the batches test:** "What benefit does it provide? Aren't we doing continuous testing?" It runs only the suites that a batch's test leaves out.
+- **Every computer that helps has its next work before it runs out:** "Periodically ask other sessions and give them work".
