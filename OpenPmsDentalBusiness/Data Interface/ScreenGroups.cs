@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 using System.Reflection;
 using OpenPmsDentalBusiness.Api.ImagesArea;
 
@@ -35,6 +36,25 @@ namespace OpenPmsDentalBusiness{
 			string command=
 				"SELECT * FROM screengroup WHERE ScreenGroupNum="+POut.Long(screenGroupNum);
 			return Crud.ScreenGroupCrud.SelectOne(command);
+		}
+
+		///<summary>What Edit Screening Group shows: the patients expected and the screenings, with the patients' names and whose sheet each screening has.</summary>
+		public static ScreenGroupWindowData GetForWindow(long screenGroupNum) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Images)) {//READS-SCHOOL
+				return ScreenReads.GetWindow(screenGroupNum);
+			}
+			ScreenGroupWindowData screenGroupWindowData=new ScreenGroupWindowData { ListScreenPats=ScreenPats.GetForScreenGroup(screenGroupNum),ListScreens=Screens.GetScreensForGroup(screenGroupNum) };
+			List<long> listPatNums=screenGroupWindowData.ListScreenPats.Select(x => x.PatNum).Distinct().ToList();
+			Patients.GetLimForPats(listPatNums).ForEach(x => screenGroupWindowData.DictNames[x.PatNum]=x.GetNameLF());
+			List<Sheet> listSheets=Sheets.GetSheets(screenGroupWindowData.ListScreens.Select(x => x.SheetNum).Distinct().ToList());
+			foreach(Screen screen in screenGroupWindowData.ListScreens) {
+				Sheet sheet=listSheets.Find(x => x.SheetNum==screen.SheetNum);
+				if(sheet!=null) {
+					screenGroupWindowData.DictSheetPatNums[screen.ScreenNum]=sheet.PatNum;
+				}
+			}
+			return screenGroupWindowData;
 		}
 
 		///<summary></summary>

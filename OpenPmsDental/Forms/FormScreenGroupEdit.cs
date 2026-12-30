@@ -20,6 +20,8 @@ namespace OpenPmsDental{
 		private ScreenGroup _screenGroupOld;
 		private List<OpenPmsDentalBusiness.Screen> _listScreens;
 		private List<ScreenPat> _listScreenPats;
+		///<summary>By PatNum, of the patients expected at the screening.</summary>
+		private Dictionary<long,string> _dictPatientNames=new Dictionary<long,string>();
 		///<summary>Stale deep copy of _listScreenPats to use with sync.</summary>
 		private List<ScreenPat> _listScreenPatsOld;
 		private List<Provider> _listProviders;
@@ -56,9 +58,19 @@ namespace OpenPmsDental{
 				Close();
 				return;
 			}
-			_listScreenPats=ScreenPats.GetForScreenGroup(_screenGroup.ScreenGroupNum);
+			ScreenGroupWindowData screenGroupWindowData=null;
+			if(!SetupListsL.TrySave(() => screenGroupWindowData=ScreenGroups.GetForWindow(_screenGroup.ScreenGroupNum))) {
+				_listScreenPats=null;
+				DialogResult=DialogResult.Cancel;
+				Close();
+				return;
+			}
+			if(screenGroupWindowData.Group!=null && !_screenGroup.IsNew) {
+				_screenGroup=screenGroupWindowData.Group;
+			}
+			_listScreenPats=screenGroupWindowData.ListScreenPats;
 			_listScreenPatsOld=_listScreenPats.Select(x => x.Clone()).ToList();
-			FillGrid();
+			ShowScreens(screenGroupWindowData);
 			FillScreenPats();
 			textScreenDate.Text=_screenGroup.SGDate.ToShortDateString();
 			textDescription.Text=_screenGroup.Description;
@@ -124,8 +136,28 @@ namespace OpenPmsDental{
 			comboSheetDefs.Visible=false;
 		}
 
+		///<summary>After a screening was added, changed or deleted. The patients expected stay as the window has them. When the API doesn't answer, the grid stays as it is.</summary>
 		private void FillGrid() {
-			_listScreens=Screens.GetScreensForGroup(_screenGroup.ScreenGroupNum);
+			ScreenGroupWindowData screenGroupWindowData=null;
+			if(SetupListsL.TrySave(() => screenGroupWindowData=ScreenGroups.GetForWindow(_screenGroup.ScreenGroupNum))) {
+				ShowScreens(screenGroupWindowData);
+			}
+		}
+
+		///<summary>A patient who was only just added is not in the answer that the window opened with.</summary>
+		private string GetPatientName(long patNum) {
+			if(!_dictPatientNames.TryGetValue(patNum,out string name)) {
+				name=Patients.GetLim(patNum).GetNameLF();
+				_dictPatientNames[patNum]=name;
+			}
+			return name;
+		}
+
+		private void ShowScreens(ScreenGroupWindowData screenGroupWindowData) {
+			_listScreens=screenGroupWindowData.ListScreens;
+			foreach(KeyValuePair<long,string> keyValuePair in screenGroupWindowData.DictNames) {
+				_dictPatientNames[keyValuePair.Key]=keyValuePair.Value;
+			}
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			GridColumn col;
@@ -162,17 +194,16 @@ namespace OpenPmsDental{
 			gridMain.ListGridRows.Clear();
 			GridRow row;
 			List<OpenPmsDentalBusiness.Screen> listScreensToDelete=new List<OpenPmsDentalBusiness.Screen>();
-			List<Sheet> listSheets=Sheets.GetSheets(_listScreens.Select(x=>x.SheetNum).ToList());
 			for(int i=0;i<_listScreens.Count();i++) {
 				row=new GridRow();
 				ScreenPat screenPat=_listScreenPats.FirstOrDefault(x => x.ScreenPatNum==_listScreens[i].ScreenPatNum);
-				Sheet sheet=listSheets.FirstOrDefault(x=>x.SheetNum==_listScreens[i].SheetNum);
-				if(screenPat!=null && sheet!=null && sheet.PatNum!=screenPat.PatNum) {
+				bool hasSheet=screenGroupWindowData.DictSheetPatNums.TryGetValue(_listScreens[i].ScreenNum,out long patNumSheet);
+				if(screenPat!=null && hasSheet && patNumSheet!=screenPat.PatNum) {
 					listScreensToDelete.Add(_listScreens[i]);
 					continue;
 				}
 				row.Cells.Add(_listScreens[i].ScreenGroupOrder.ToString());
-				row.Cells.Add((screenPat==null)?"Anonymous":Patients.GetLim(screenPat.PatNum).GetNameLF());
+				row.Cells.Add((screenPat==null)?"Anonymous":GetPatientName(screenPat.PatNum));
 				row.Cells.Add(_listScreens[i].GradeLevel.ToString());
 				row.Cells.Add(_listScreens[i].Age.ToString());
 				row.Cells.Add(_listScreens[i].RaceOld.ToString());
@@ -193,16 +224,16 @@ namespace OpenPmsDental{
 				List<long> listScreenPatNumsToShow=listScreensToDelete.Select(y=>y.ScreenPatNum).ToList();
 				//Get the PatNum from the list of ScreenPat objects.
 				List<long> listPatNumsToShow=_listScreenPats.FindAll(x=>listScreenPatNumsToShow.Contains(x.ScreenPatNum)).Select(x=>x.PatNum).ToList();
-				List<Patient> listPatients=Patients.GetLimForPats(listPatNumsToShow);
+				List<string> listNames=listPatNumsToShow.Distinct().Select(x => GetPatientName(x)).ToList();
 				string removedSheetPatientNames="";
-				for(int i=0;i<listPatients.Count();i++) {
+				for(int i=0;i<listNames.Count;i++) {
 					if(i > 0) {
 						removedSheetPatientNames+=", ";
 					}
-					if(i==listPatients.Count-1) {
+					if(i==listNames.Count-1) {
 						removedSheetPatientNames+=" and ";
 					}
-					removedSheetPatientNames+=listPatients[i].GetNameLF();
+					removedSheetPatientNames+=listNames[i];
 				}
 				MsgBox.Show($"Screening sheet mismatch(es) encountered, removing the sheet(s) for {removedSheetPatientNames} from the screening group." );
 				List<long> listScreenNumsToRemove=listScreensToDelete.Select(x=>x.ScreenNum).ToList();
@@ -230,8 +261,7 @@ namespace OpenPmsDental{
 			GridRow row;
 			for(int i=0;i<_listScreenPats.Count();i++) {
 				row=new GridRow();
-				Patient pat=Patients.GetLim(_listScreenPats[i].PatNum);
-				row.Cells.Add(pat.GetNameLF());
+				row.Cells.Add(GetPatientName(_listScreenPats[i].PatNum));
 				row.Cells.Add(_listScreenPats[i].PatScreenPerm.ToString());
 				OpenPmsDentalBusiness.Screen screen=_listScreens.FirstOrDefault(x => x.ScreenPatNum==_listScreenPats[i].ScreenPatNum);
 				row.Cells.Add((screen==null)?"":"X");
@@ -627,6 +657,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			patient=formPatientEdit.Patient;
+			_dictPatientNames[patient.PatNum]=patient.GetNameLF();
 			ScreenPat screenPat=_listScreenPats.FirstOrDefault(x => x.PatNum==patient.PatNum);
 			for(int i=0;i<_listScreens.Count();i++) {
 				if(_listScreens[i].ScreenPatNum!=screenPat.ScreenPatNum) {//Found a screen belonging to the edited patient.

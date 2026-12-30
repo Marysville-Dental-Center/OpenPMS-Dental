@@ -194,6 +194,15 @@ namespace ApiTrialTests.Reads {
 				.Select(z => Ask("SchoolClassNum "+y+", SchoolCourseNum "+z,() => ReqStudents.GetForCourseClass(z,y)))));
 			yield return MakeRows<ScreenGroup>("ScreenGroups",new[] { "ScreenGroups.Refresh","ScreenGroups.GetScreenGroup" },"SGDate,ScreenGroupNum",x => new[] { Ask("nine years",() => ScreenGroups.Refresh(x.Now.Date.AddYears(-9),x.Now.Date)) }
 				.Concat(Each(x,"screengroup","ScreenGroupNum",y => ScreenGroups.GetScreenGroup(y))));
+			yield return Make("ScreenGroups.GetForWindow",ApiOperations.GetScreenGroupEdit,new[] { "ScreenGroups.GetForWindow" },x => Each(x,"screengroup","ScreenGroupNum",y => {
+				if(y==NONE) {
+					return null;
+				}
+				OpenPmsDentalBusiness.Api.ImagesArea.ScreenGroupWindowData screenGroupWindowData=ScreenGroups.GetForWindow(y);
+				return screenGroupWindowData.ListScreenPats.Select(z => "patient "+z.ScreenPatNum+" "+z.PatNum+" "+z.PatScreenPerm+" "+(screenGroupWindowData.DictNames.TryGetValue(z.PatNum,out string? name) ? name : "gone"))
+					.Concat(screenGroupWindowData.ListScreens.Select(z => "screening "+z.ScreenNum+" "+z.ScreenGroupOrder+" "+z.ScreenPatNum+" "+(screenGroupWindowData.DictSheetPatNums.TryGetValue(z.ScreenNum,out long patNum) ? patNum.ToString() : "no sheet")))
+					.OrderBy(z => z,StringComparer.Ordinal).ToList();
+			}));
 			yield return MakeRows<Screen>("Screens",new[] { "Screens.GetScreensForGroup","Screens.GetOne" },"ScreenGroupOrder",x => Each(x,"screen","ScreenGroupNum",y => Screens.GetScreensForGroup(y))
 				.Concat(Each(x,"screen","ScreenNum",y => Screens.GetOne(y),"one")));
 			yield return MakeRows<ScreenPat>("ScreenPats",new[] { "ScreenPats.GetForScreenGroup" },"ScreenPatNum",x => Each(x,"screenpat","ScreenGroupNum",y => ScreenPats.GetForScreenGroup(y)));

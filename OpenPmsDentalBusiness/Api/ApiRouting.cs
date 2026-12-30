@@ -273,7 +273,7 @@ namespace OpenPmsDentalBusiness.Api {
 					break;
 				case ApiArea.Images://READS-IMAGES; the screenings READS-SCHOOL
 					arrayOperationIds=new[] { "getImagesModule","getDocumentView","getMountView","getImagesToChoose","getDocumentFile","getDocumentThumbnail","getMountThumbnail",
-						"saveDocumentThumbnail","saveMountThumbnail","listDocumentPairs","getScreenGroup","listScreenGroups","getScreen","listScreens","listScreenPats" };
+						"saveDocumentThumbnail","saveMountThumbnail","listDocumentPairs","getScreenGroup","listScreenGroups","getScreen","listScreens","listScreenPats","getScreenGroupEdit" };
 					break;
 				default:
 					return Array.Empty<string>();

@@ -69,7 +69,8 @@ Built 2026-12-29 against the specification at `601763d8`, which has SC1, SC2 and
 - **A part of a student's name is compared here,** after the answer has come: the operation takes no name.
 - **Edit Evaluation** asks for all scales once (SC3), also without the API. Before, it asked once for each criterion. The grades are asked for once for each scale it uses.
 - **Edit Grading Scale** asks whether an evaluation uses the scale (SC2).
-- **Screenings** (`Api/Images/ScreenReads.cs`): the groups of some days, one group, its screenings and its patients. The window of a group still asks for the patients' names and the sheets by itself; it moves with one answer of its own.
+- **Screenings** (`Api/Images/ScreenReads.cs`): the groups of some days, one group, its screenings and its patients. **Edit Screening Group** has all it shows from one answer, `getScreenGroupEdit` (specification `22abdc9b`): the group, its patients with their names, and its screenings with whose sheet each has. After each screening it asks once more. From the
+  database it asks for the names at once in place of one question for each row. A patient of a clinic that is not open to the user stands there as "(patient of another clinic)".
 
 Without a caller, so not moved: `ReqNeededs.Refresh`, `EvaluationCriterions.GetOne`.
 

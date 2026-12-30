@@ -60,6 +60,9 @@ namespace OpenPmsApi.Tests {
 				"INSERT INTO screenpat (ScreenPatNum,PatNum,ScreenGroupNum,SheetNum,PatScreenPerm) VALUES (902,901,901,0,1),(901,902,901,0,0),(903,901,902,0,1)",
 				"INSERT INTO screen (ScreenNum,Gender,GradeLevel,Age,Urgency,HasCaries,Birthdate,ScreenGroupNum,ScreenGroupOrder,Comments,ScreenPatNum) VALUES (901,1,3,8,1,1,'2022-02-03',901,2,'second',901),(902,0,2,7,0,2,'0001-01-01',901,1,'first',0),"
 					+"(903,0,2,7,0,0,'0001-01-01',902,1,'',0)",
+				"INSERT INTO sheet (SheetNum,SheetType,PatNum,DateTimeSheet) VALUES (901,18,902,'2031-03-03'),(902,18,0,'2031-03-03')",
+				"UPDATE screen SET SheetNum=901 WHERE ScreenNum=901","UPDATE screen SET SheetNum=999 WHERE ScreenNum=902","UPDATE screen SET SheetNum=902 WHERE ScreenNum=903",
+				"INSERT INTO screenpat (ScreenPatNum,PatNum,ScreenGroupNum,SheetNum,PatScreenPerm) VALUES (904,999,901,0,2)",
 				"INSERT INTO hieclinic (ClinicNum,SupportedCarrierFlags,PathExportCCD,TimeOfDayExportCCD,IsEnabled) VALUES (0,1,'',0,1),(801,1,'C:/sample',36000000000,1),(802,1,'C:/other',0,0)",
 				"INSERT INTO reminderrule (ReminderCriterion,CriterionFK,CriterionValue,Message) VALUES (2,901,'','Sample message'),(3,0,'<30','Young')",
 				"INSERT INTO reqneeded (ReqNeededNum,Descript,SchoolCourseNum,SchoolClassNum) VALUES (901,'Two samples',901,901),(902,'one sample',901,901)",
@@ -290,6 +293,11 @@ namespace OpenPmsApi.Tests {
 			("scales in use",() => string.Join(",",new[] { 901,902,903 }.Select(x => GradingScales.IsInUseByEvaluation(new GradingScale { GradingScaleNum=x })))),
 			("screenings",() => Show(ScreenGroups.Refresh(new DateTime(2031,3,2),new DateTime(2031,3,3)))+"/"+Show(new[] { ScreenGroups.GetScreenGroup(901),ScreenGroups.GetScreenGroup(999) })+"/"+Show(Screens.GetScreensForGroup(901))+"/"
 				+Show(new[] { Screens.GetOne(903),Screens.GetOne(999) })+"/"+Show(ScreenPats.GetForScreenGroup(901))),
+			("a screening group's window",() => string.Join("/",new[] { 901L,902L }.Select(x => {
+				OpenPmsDentalBusiness.Api.ImagesArea.ScreenGroupWindowData screenGroupWindowData=ScreenGroups.GetForWindow(x);
+				return Show(screenGroupWindowData.ListScreenPats)+"\n"+Show(screenGroupWindowData.ListScreens)+"\n"+string.Join(";",screenGroupWindowData.DictNames.OrderBy(y => y.Key).Select(y => y.Key+" "+y.Value))+"\n"
+					+string.Join(";",screenGroupWindowData.DictSheetPatNums.OrderBy(y => y.Key).Select(y => y.Key+" "+y.Value));
+			}))),
 			("students of a course",() => string.Join("/",new[] { 901L,902L }.Select(x => Show(ReqStudents.RefreshManyStudents(901,x),"donereq","totalreq","LName","FName","studentNum")))),
 			("repeating charges to change",() => string.Join("/",new[] { (0L,"2031-01-01"),(901L,"0001-01-01"),(901L,"2031-01-05") }.Select(x => Show(RepeatCharges.GetRepeatChargesMulti(x.Item1,"S0001",12.35,
 				DateTime.Parse(x.Item2,CultureInfo.InvariantCulture)).OrderBy(y => y.RepeatChargeNum))))),
@@ -550,6 +558,22 @@ namespace OpenPmsApi.Tests {
 			}
 			ServeDays("DateEval","DateStart","DateEnd",x => OpenPmsDentalBusiness.Crud.EvaluationCrud.SelectMany(x));
 			ServeDays("SGDate","DateFrom","DateTo",x => OpenPmsDentalBusiness.Crud.ScreenGroupCrud.SelectMany(x));
+			foreach(ScreenGroup screenGroup in OpenPmsDentalBusiness.Crud.ScreenGroupCrud.SelectMany("SELECT * FROM screengroup")) {
+				string where=" WHERE ScreenGroupNum="+screenGroup.ScreenGroupNum;
+				areaKit.Api.Documents["/screengroups/"+screenGroup.ScreenGroupNum+"/Edit"]=new JsonObject { ["Group"]=ClinicalKit.ToJson(screenGroup),["GroupETag"]="\"g\"",["Covers"]=new JsonObject { ["PatNums"]=new JsonArray() },
+					["Patients"]=new JsonArray(OpenPmsDentalBusiness.Crud.ScreenPatCrud.SelectMany("SELECT * FROM screenpat"+where+" ORDER BY ScreenPatNum").Select(x => {
+						JsonObject jsonObject=ClinicalKit.ToJson(x);
+						jsonObject["Name"]=ToItems("SELECT PatNum,LName,FName,MiddleI,Preferred FROM patient WHERE PatNum="+x.PatNum).FirstOrDefault()?.DeepClone();
+						jsonObject["Withheld"]=false;
+						return (JsonNode?)jsonObject;
+					}).ToArray()),
+					["Screens"]=new JsonArray(OpenPmsDentalBusiness.Crud.ScreenCrud.SelectMany("SELECT * FROM screen"+where+" ORDER BY ScreenGroupOrder,ScreenNum").Select(x => {
+						JsonObject jsonObject=ClinicalKit.ToJson(x);
+						string patNumSheet=DataCore.GetScalar("SELECT MAX(PatNum) FROM sheet WHERE SheetNum="+x.SheetNum);
+						jsonObject["SheetPatNum"]=patNumSheet=="" ? null : JsonValue.Create(PIn.Long(patNumSheet));
+						return (JsonNode?)jsonObject;
+					}).ToArray()) };
+			}
 			foreach(Evaluation evaluation in OpenPmsDentalBusiness.Crud.EvaluationCrud.SelectMany("SELECT * FROM evaluation")) {
 				JsonObject jsonObject=ClinicalKit.ToJson(evaluation);
 				jsonObject["Criterions"]=new JsonArray(OpenPmsDentalBusiness.Crud.EvaluationCriterionCrud.SelectMany("SELECT * FROM evaluationcriterion WHERE EvaluationNum="+evaluation.EvaluationNum).Select(x => (JsonNode?)ClinicalKit.ToJson(x)).ToArray());
