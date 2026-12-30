@@ -389,7 +389,7 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void RacesOfAPatient_AreTheSame_BothWays_AndAMissingNameIsRefused() {
 			DataCore.NonQ("INSERT INTO cdcrec (CdcrecCode,HeirarchicalCode,Description) VALUES ('T-1','R9.01','Sample race'),('T-2','E9','Sample ethnicity')");
-			DataCore.NonQ("INSERT INTO patientrace (PatientRaceNum,PatNum,CdcrecCode) VALUES (901,901,'T-1'),(902,901,'T-2'),(903,901,'"+PatientRace.DECLINE_SPECIFY_ETHNICITY_CODE+"'),(904,902,'T-1')");
+			DataCore.NonQ("INSERT INTO patientrace (PatientRaceNum,PatNum,CdcrecCode) VALUES (901,901,'T-1'),(902,901,'T-2'),(903,901,'"+PatientRace.DECLINE_SPECIFY_ETHNICITY_CODE+"'),(904,902,'T-1'),(905,901,'"+PatientRace.DECLINE_SPECIFY_RACE_CODE+"'),(906,901,'"+PatientRace.MULTI_RACE_CODE+"')");
 			string Get() => string.Join(" | ",PatientRaces.GetForPatient(901).OrderBy(x => x.PatientRaceNum).Select(x => x.PatientRaceNum+" "+x.PatNum+" "+x.CdcrecCode+" "+x.Description+" "+x.IsEthnicity+" "+x.HeirarchicalCode));
 			try {
 				string expected=Get();
@@ -402,10 +402,12 @@ namespace OpenPmsApi.Tests {
 						if(isNamed) {
 							jsonObject["Description"]=name;
 							jsonObject["HeirarchicalCode"]=heirarchicalCode;
+							jsonObject["IsEthnicity"]=heirarchicalCode.StartsWith('E') || code==PatientRace.DECLINE_SPECIFY_ETHNICITY_CODE;
 						}
 						return jsonObject;
 					}
-					return new JsonObject { ["Items"]=new JsonArray(MakeRace(901,"T-1","Sample race","R9.01"),MakeRace(902,"T-2","Sample ethnicity","E9"),MakeRace(903,PatientRace.DECLINE_SPECIFY_ETHNICITY_CODE,"","")),["Next"]=null,
+					return new JsonObject { ["Items"]=new JsonArray(MakeRace(901,"T-1","Sample race","R9.01"),MakeRace(902,"T-2","Sample ethnicity","E9"),MakeRace(903,PatientRace.DECLINE_SPECIFY_ETHNICITY_CODE,"",""),
+						MakeRace(905,PatientRace.DECLINE_SPECIFY_RACE_CODE,"",""),MakeRace(906,PatientRace.MULTI_RACE_CODE,"","")),["Next"]=null,
 						["ServerDateTime"]="2026-03-04T10:00:00-08:00" };
 				});
 				ApiRouting.FuncIsReadRoutedOverride=x => true;

@@ -236,5 +236,5 @@ nothing but lists and answers that are routed already.
 - **The patient of a received document** is found by `searchPatients`, with the program's own rule afterwards: the whole last and first name and the birthday; capitals, accents and the kind of apostrophe do not count, and an archived patient is not taken. The names stand in the body of
   the question, never in an address.
 
-**Not to be switched on before `listPatientRaces` names each race** (`Description`, `HeirarchicalCode`) and is open to somebody with the Chart alone (`PatientRaceReads`, `FALLBACK until`): until then the answer is refused as incomplete, so that no document says that a patient has no race on record.
+**Not to be switched on before `listPatientRaces` names each race** (`Description`, `HeirarchicalCode`, `IsEthnicity`) and is open to somebody with the Chart alone (`PatientRaceReads`, `FALLBACK until`): until then the answer is refused as incomplete, so that no document says that a patient has no race on record. For the program's own three codes (race declined, ethnicity declined, multiracial) both texts are empty: their words are the program's.
 Rights and the lines of the audit trail are as before; Social Security number and birthday come unmasked only by the way that writes who saw them (`PatientRows.WithHiddenValues`).
