@@ -79,6 +79,18 @@ namespace OpenPmsDentalBusiness {
 			return Crud.InsPendingCrud.Insert(insPending);
 		}
 
+		///<summary>READS-SETUP: Insert for what an eForm asks for. True: the OpenPMS API got the form's number and has entered the line that names it. False: that line is the caller's.</summary>
+		public static bool InsertOfEForm(InsPending insPending,long eFormNum) {
+			Meth.NoCheckMiddleTierRole();
+			if(!InsuranceCalls.IsRouted() || !Api.SecurityArea.AuditTrailMembers.AreTaken()) {
+				Insert(insPending);
+				return false;
+			}
+			Normalize(insPending);
+			InsuranceCalls.Rows<InsPending>().Insert(insPending,new System.Text.Json.Nodes.JsonObject { [nameof(EForm.EFormNum)]=eFormNum });
+			return true;
+		}
+
 		///<summary>The same for a window that keeps the row as it was loaded: through the OpenPMS API, a change made elsewhere meanwhile is then refused instead of
 		///overwritten.</summary>
 		public static void Update(InsPending insPending,InsPending insPendingOld) {

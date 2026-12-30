@@ -69,9 +69,17 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 
 		#region Rows
 		public long Insert(T row) {
+			return Insert(row,null);
+		}
+
+		///<summary>extra: members of the request that are no columns of the row.</summary>
+		public long Insert(T row,JsonObject? extra) {
 			ApiOperation apiOperation=Require(_apiRowTable.Create,"create");
 			CheckNotServed(row,(TableBase)Activator.CreateInstance(_apiRowTable.TypeRow)!);
 			JsonObject jsonObjectBody=ToCreate(row,ApiRowUse.Create);
+			foreach(KeyValuePair<string,JsonNode?> keyValuePair in extra??new JsonObject()) {
+				jsonObjectBody[keyValuePair.Key]=keyValuePair.Value?.DeepClone();
+			}
 			ApiSession apiSession=_funcGetSession();
 			//The key of an earlier try that got no answer goes with the row, also when the row was changed since: had that try reached the API, a new key
 			//would add the row twice, while the old one is refused (idempotency_mismatch).

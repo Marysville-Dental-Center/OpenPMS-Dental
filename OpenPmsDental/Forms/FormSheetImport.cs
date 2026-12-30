@@ -3594,11 +3594,7 @@ namespace OpenPmsDental {
 				if(InsPendings.GetForPat(insPending.PatNum).Exists(x => InsPendings.IsSameForPatient(x,insPending))) {
 					continue;
 				}
-				if(!InsuranceL.TrySave(() => InsPendings.Insert(insPending))) {
-					continue;
-				}
-				SecurityLogs.MakeLogEntry(EnumPermType.EFormImport,_patient.PatNum,"Pending insurance created from eForm #"+EFormCur.EFormNum
-					+" ("+EFormCur.Description+"): "+InsPendings.GetDescription(insPending,_family));
+				InsuranceL.TrySave(() => EFormImport.InsertPending(insPending,EFormCur,_patient.PatNum,_family));//refused, it was shown, and the next one goes on
 			}
 		}
 

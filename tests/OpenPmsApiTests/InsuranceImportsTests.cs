@@ -46,6 +46,30 @@ namespace OpenPmsApi.Tests {
 			Assert.IsNull(_kit.Get<InsPending>(insPending.InsPendingNum));
 		}
 
+		///<summary>READS-SETUP: what an eForm asks for goes with the form's number, and the API writes the one line of it. The program's own would go to the database.</summary>
+		[TestMethod]
+		public void PendingInsurance_OfAnEForm_NamesTheForm_AndHasOneLine() {
+			List<JsonObject> listBodies=_kit.Serve(ApiRowTables.Get<InsPending>().Create!,"{\"InsPendingNum\":41}");
+			InsPending insPending=InsuranceKit.Filled(new InsPending { PatNum=10,PatNumSubscriber=10,Ordinal=1,CarrierName="Example Dental",SubscriberID="A 1" });
+			using(DataConnectionBase.DatabaseGuard.Scope scope=DataConnectionBase.DatabaseGuard.On()) {
+				EFormImport.InsertPending(insPending,new EForm { EFormNum=55,Description="Sample form" },10,null!);
+				CollectionAssert.AreEqual(new string[0],scope.Refusals);
+			}
+			Assert.AreEqual(41L,insPending.InsPendingNum);
+			Assert.AreEqual((55L,"Example Dental"),((long)listBodies.Single()["EFormNum"]!,(string)listBodies.Single()["CarrierName"]!));
+			//a server before it: the row alone, and the line is the program's
+			OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailMembers.FuncAreTakenOverride=() => false;
+			try {
+				insPending=InsuranceKit.Filled(new InsPending { PatNum=10,PatNumSubscriber=10,Ordinal=2,CarrierName="Example Dental",SubscriberID="A1" });
+				Assert.IsFalse(InsPendings.InsertOfEForm(insPending,55));
+			}
+			finally {
+				OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailMembers.FuncAreTakenOverride=null;
+			}
+			Assert.IsFalse(listBodies[1].ContainsKey("EFormNum"));
+			Assert.IsFalse(ApiAreaTests.ReadSource("OpenPmsDental","Forms","FormSheetImport.cs").Contains("Pending insurance created from eForm"),"The line is written in one place.");
+		}
+
 		[TestMethod]
 		public void PendingInsurance_IsConvertedWithItsFamily_OrRefused() {
 			List<JsonObject> listBodies=_kit.Serve(ApiOperations.ConvertInsPending,"{\"CarrierNum\":3,\"PlanNum\":5,\"InsSubNum\":7,\"IsCarrierCreated\":false,\"IsPlanCreated\":true,"

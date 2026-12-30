@@ -1010,7 +1010,7 @@ namespace OpenPmsDentalBusiness {
 				InsPickImportResult result=GetInsPickImport(eForm,listEFormFieldsInsPick[i],family,listPatPlans,listInsPendingsPat);
 				if(result.InsPending!=null) {
 					try {
-						InsPendings.Insert(result.InsPending);
+						InsertPending(result.InsPending,eForm,eForm.PatNum,family);
 					}
 					catch(Api.ApiException ex) {//MA-ROUTE-INS: the field stays, for the manual import
 						Api.ApiLog.Write("MA-ROUTE-INS: the pending insurance of eForm "+InsuranceCalls.ToText(eForm.EFormNum)+" was not saved: "+ex.ToLogLine());
@@ -1020,12 +1020,19 @@ namespace OpenPmsDentalBusiness {
 						continue;
 					}
 					result.IsCreated=true;
-					SecurityLogs.MakeLogEntry(EnumPermType.EFormImport,eForm.PatNum,"Pending insurance created from eForm #"+eForm.EFormNum
-						+" ("+eForm.Description+"): "+InsPendings.GetDescription(result.InsPending,family));
 				}
 				listResults.Add(result);
 			}
 			return listResults;
+		}
+
+		///<summary>One pending insurance that the form asks for, with its line in the Audit Trail: the OpenPMS API writes it with the save, from the form's number. Throws ApiException when it refuses.</summary>
+		public static void InsertPending(InsPending insPending,EForm eForm,long patNum,Family family) {
+			if(InsPendings.InsertOfEForm(insPending,eForm.EFormNum)) {
+				return;
+			}
+			SecurityLogs.MakeLogEntry(EnumPermType.EFormImport,patNum,"Pending insurance created from eForm #"+eForm.EFormNum
+				+" ("+eForm.Description+"): "+InsPendings.GetDescription(insPending,family));
 		}
 		#endregion Ins Pick (Open Dental 25.2)
 	}
