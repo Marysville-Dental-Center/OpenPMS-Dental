@@ -133,9 +133,8 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 		///<summary>Of the claim's payments, those with a scanned EOB.</summary>
 		public IReadOnlyList<long> ListClaimPaymentNumsWithEob { get; private set; }=Array.Empty<long>();
 		public bool HasPreAuthEob { get; }
-		///<summary>The identifier that the practice's prefix gives this claim, also when the claim has one of its own; "" when the prefix names a value that this user may not see. Null: an older service, which
-		///does not tell it and fills no empty one in at a save. FALLBACK until getClaimEdit.PreparedClaimIdentifier.</summary>
-		public string? ClaimIdentifierPrepared { get; }
+		///<summary>The identifier that the practice's prefix gives this claim, also when the claim has one of its own; "" when the prefix names a value that this user may not see.</summary>
+		public string ClaimIdentifierPrepared { get; }
 		///<summary>With ClaimEditParts.PaymentEntry, else null.</summary>
 		public IReadOnlyList<DbPayPlan>? ListPayPlans { get; }
 		///<summary>With ClaimEditParts.PaymentEntry, else null.</summary>
@@ -171,12 +170,12 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 			Delivery=jsonObject["Delivery"]==null ? null : ReadFacts<ClearinghouseDelivery>(jsonObject["Delivery"]!,"Delivery");
 			ListEraEtransNums=ReadFacts<List<long>>(Need(jsonObject,"EraEtransNums"),"EraEtransNums");
 			HasPreAuthEob=ReadFacts<bool>(Need(jsonObject,"HasPreAuthEob"),"HasPreAuthEob");
-			if(jsonObject.TryGetPropertyValue("PreparedClaimIdentifier",out JsonNode? jsonNodePrepared)) {
-				ClaimIdentifierPrepared=jsonNodePrepared==null ? "" : ReadFacts<string>(jsonNodePrepared,"PreparedClaimIdentifier");
-				if(jsonNodePrepared==null && !ReadFacts<bool>(Need(jsonObject,"IsPreparedClaimIdentifierWithheld"),"IsPreparedClaimIdentifierWithheld")) {
-					throw MakeInvalid("PreparedClaimIdentifier");
-				}
+			JsonNode? jsonNodePrepared=NeedValueOrNull(jsonObject,nameof(Api.ClaimEditData.PreparedClaimIdentifier));
+			if(jsonNodePrepared==null && !ReadFacts<bool>(Need(jsonObject,nameof(Api.ClaimEditData.IsPreparedClaimIdentifierWithheld)),nameof(Api.ClaimEditData.IsPreparedClaimIdentifierWithheld))) {
+				throw MakeInvalid(nameof(Api.ClaimEditData.PreparedClaimIdentifier));
 			}
+			ClaimIdentifierPrepared=jsonNodePrepared==null ? "" : ReadFacts<string>(jsonNodePrepared,nameof(Api.ClaimEditData.PreparedClaimIdentifier));
+
 			if(claimEditQuestion.Has(ClaimEditParts.PaymentEntry)) {
 				JsonObject jsonObjectEntry=(Need(jsonObject,"PaymentEntry") as JsonObject)??throw MakeInvalid("PaymentEntry");
 				ListPayPlans=ReadRows<DbPayPlan>(jsonObjectEntry,"PayPlans");

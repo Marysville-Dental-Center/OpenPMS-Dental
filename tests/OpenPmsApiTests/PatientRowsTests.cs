@@ -122,8 +122,8 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual("xxxxx2222",patient.SsnShown);
 				Assert.AreEqual("Cal",patient.FName);
 				Assert.AreEqual(Patients.GetBirthdateMask(),Patients.GetBirthdateShown(patient));
-				//Paper has the whole date. This service does not know ForPrint yet, so the database is asked, and here there is none.
-				StringAssert.Contains(Assert.Throws<Exception>(() => Patients.GetBirthdateForPrint(patient)).Message,"Unknown database");
+				//Paper has the whole date. An answer without it is refused, never printed with a mask.
+				Assert.AreEqual("invalid_answer",Assert.Throws<ApiException>(() => Patients.GetBirthdateForPrint(patient)).Code);
 			}
 		}
 
@@ -146,7 +146,7 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(Assert.Throws<Exception>(() => PatientRows.WithHiddenValues(patient,HiddenValuesFor.Claim)).Message,"Unknown database","a claim is no print");
 		}
 
-		///<summary>What is made for others asks for its purpose. A service that does not know it yet leaves it to the database, and here there is none.</summary>
+		///<summary>What is made for others asks for its purpose. A refusal is one: nothing is asked of the database.</summary>
 		[TestMethod]
 		public void AHealthRecord_AsksForItsPurpose() {
 			Hide();
@@ -160,15 +160,16 @@ namespace OpenPmsApi.Tests {
 			foreach(HiddenValuesFor hiddenValuesFor in new[] { HiddenValuesFor.SummaryOfCare,HiddenValuesFor.Immunizations,HiddenValuesFor.Visits }) {
 				Patient patientWhole=PatientRows.WithHiddenValues(patient,hiddenValuesFor)!;
 				Assert.AreEqual("2015 000002222",patientWhole.Birthdate.Year+" "+patientWhole.SSN);
-				StringAssert.Contains(_server.GetRequests().Last().Body,"\""+PatientRows.MEMBER_HEALTH_RECORD+"\":\""+hiddenValuesFor+"\"");
+				StringAssert.Contains(_server.GetRequests().Last().Body,"\"HealthRecord\":\""+hiddenValuesFor+"\"");
 			}
 			jsonObject.Remove("SSN");
+			Assert.AreEqual("",PatientRows.WithHiddenValues(patient,HiddenValuesFor.SummaryOfCare)!.SSN,"the patient has none that the document could hold");
 			Patient patientLab=PatientRows.WithHiddenValues(patient,HiddenValuesFor.LabOrder)!;
 			Assert.AreEqual(2015,patientLab.Birthdate.Year);
 			Assert.ThrowsExactly<ColumnNotKnownException>(() => patientLab.SSN,"a laboratory order has none");
 			Assert.IsFalse(patient.IsBirthdateTold,"the row itself is as it was");
 			status=422;
-			StringAssert.Contains(Assert.Throws<Exception>(() => PatientRows.WithHiddenValues(patient,HiddenValuesFor.Visits)).Message,"Unknown database");
+			Assert.AreEqual(422,Assert.Throws<ApiException>(() => PatientRows.WithHiddenValues(patient,HiddenValuesFor.Visits)).Status);
 		}
 
 		///<summary>A text that somebody may write must not tell them what they may not see: the field stays as it is written, never a mask or 1/1/0001, and staff are told before the text is used.</summary>

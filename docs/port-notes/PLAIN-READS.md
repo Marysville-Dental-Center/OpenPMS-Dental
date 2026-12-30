@@ -38,10 +38,10 @@ The program does more with the two values than show them, for every user: what i
 
 | `HiddenValuesFor` | Where | Ends with |
 |---|---|---|
-| `Paper` | the headings of Medical, the chart's notes, treatment plans, images and perio charts, the banner over an image capture, the fields of a sheet that the program fills itself, Canada's printed forms | done: `getPatient` with `ForPrint`; a service without the parameter is noticed by its answer, and then the database is asked |
+| `Paper` | the headings of Medical, the chart's notes, treatment plans, images and perio charts, the banner over an image capture, the fields of a sheet that the program fills itself, Canada's printed forms | done: `getPatient` with `ForPrint`; an answer that has them masked all the same is refused |
 | `Claim` | the paper form, a batch and its check, where the program writes them itself; Canada's claims, questions about coverage; the attachments and checks of ClaimConnect and EDS | the server's files and forms |
 | `Message` | the practice's own HL7 messages (a practice that uses them stays on the version before), the Infobutton's request | the server's messages; `AgeYears` and `AgeMonths` for the Infobutton |
-| `SummaryOfCare`, `Immunizations`, `Visits`, `LabOrder` | the health records and messages that the program makes: both values, for `LabOrder` the birth date | `getPatientForProgramLink` with `HealthRecord` in place of the link; until the service knows it, the database |
+| `SummaryOfCare`, `Immunizations`, `Visits`, `LabOrder` | the health records and messages that the program makes: both values, for `LabOrder` the birth date | done: `getPatientForProgramLink` with `HealthRecord` in place of the link |
 | `Prescription` | the patient's data for electronic prescriptions that this computer sends | `getPatientForProgramLink` with the link of the prescriptions |
 | `AgeOnADay` | vital signs on the day of the exam, the growth chart, the minors of an eForm on the form's day, child recalls, the age limit of a planned procedure | an age, or the decision, with the row that has the day |
 | `Screening` | a school screening, which keeps the birth date | the server's save taking it from the patient |

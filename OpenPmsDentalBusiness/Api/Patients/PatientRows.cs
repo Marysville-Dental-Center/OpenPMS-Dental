@@ -45,8 +45,6 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 
 	///<summary>Each method throws ApiException when the API refuses or does not answer.</summary>
 	public static class PatientRows {
-		///<summary>In getPatientForProgramLink's request, in place of a program link.</summary>
-		public const string MEMBER_HEALTH_RECORD="HealthRecord";
 		///<summary>Inside KeepWhole: what for, on its own thread and in what it starts.</summary>
 		private static readonly AsyncLocal<HiddenValuesFor?> _asyncLocalKeptWhole=new AsyncLocal<HiddenValuesFor?>();
 
@@ -112,32 +110,26 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		}
 
 		///<summary>The two values for what the program makes for others, by getPatientForProgramLink, which writes its line in the Audit Trail first and says which of the two the purpose gets. Null: nothing
-		///of the API answers this purpose yet, or this service does not know it.</summary>
+		///of the API answers this purpose.</summary>
 		private static DbPatient? GetForPurpose(DbPatient patient,HiddenValuesFor hiddenValuesFor) {
 			bool isSsnNeeded=hiddenValuesFor==HiddenValuesFor.SummaryOfCare || hiddenValuesFor==HiddenValuesFor.Immunizations || hiddenValuesFor==HiddenValuesFor.Visits;
-			JsonObject jsonObjectBody;
+			GetPatientForProgramLinkRequest getPatientForProgramLinkRequest;
 			if(isSsnNeeded || hiddenValuesFor==HiddenValuesFor.LabOrder) {
-				jsonObjectBody=new JsonObject { [MEMBER_HEALTH_RECORD]=hiddenValuesFor.ToString() };
+				getPatientForProgramLinkRequest=new GetPatientForProgramLinkRequest { HealthRecord=hiddenValuesFor.ToString() };
 			}
 			else if(hiddenValuesFor==HiddenValuesFor.Prescription) {
-				jsonObjectBody=new JsonObject { ["ProgramNum"]=OpenPmsDentalBusiness.Programs.GetProgramNum(ProgramName.eRx) };
+				getPatientForProgramLinkRequest=new GetPatientForProgramLinkRequest { ProgramNum=OpenPmsDentalBusiness.Programs.GetProgramNum(ProgramName.eRx) };
 			}
 			else {
 				return null;
 			}
-			PatientForProgramLink patientForProgramLink;
-			try {
-				//For a clone the service answers its original, whose two values are the clone's too.
-				patientForProgramLink=SetupListCalls.GetSession().Send<PatientForProgramLink>(new ApiCall(ApiOperations.GetPatientForProgramLink) {
-					PathValues=SetupListCalls.Path(nameof(DbPatient.PatNum),patient.PatNum),Body=jsonObjectBody,IsAnswerSecret=true }).Value!;
+			//For a clone a link's answer has its original, whose two values are the clone's too.
+			PatientForProgramLink patientForProgramLink=SetupListCalls.GetSession().Send<PatientForProgramLink>(new ApiCall(ApiOperations.GetPatientForProgramLink) {
+				PathValues=SetupListCalls.Path(nameof(DbPatient.PatNum),patient.PatNum),Body=getPatientForProgramLinkRequest,IsAnswerSecret=true }).Value!;
+			if(hiddenValuesFor==HiddenValuesFor.Prescription && !patient.IsBirthdateTold && patientForProgramLink.Birthdate==null) {
+				return null;//the link does not send it
 			}
-			catch(ApiException ex) when(ex.Status==400 || ex.Status==422) {//FALLBACK until getPatientForProgramLink.HealthRecord
-				return null;
-			}
-			if((!patient.IsBirthdateTold && patientForProgramLink.Birthdate==null) || (isSsnNeeded && patient.IsSsnMasked && patientForProgramLink.SSN==null)) {
-				return null;//FALLBACK until getPatientForProgramLink.HealthRecord: the service does not know yet what this sends
-			}
-			return new DbPatient { PatNum=patient.PatNum,Birthdate=patientForProgramLink.Birthdate?.ToDateTime(TimeOnly.MinValue)??DateTime.MinValue,SSN=patientForProgramLink.SSN };
+			return new DbPatient { PatNum=patient.PatNum,Birthdate=patientForProgramLink.Birthdate?.ToDateTime(TimeOnly.MinValue)??DateTime.MinValue,SSN=patientForProgramLink.SSN??(isSsnNeeded ? "" : null) };//left out where the document has none
 		}
 
 		private static DbPatient? GetFromDatabase(long patNum) {
@@ -160,8 +152,8 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			if(patient.PatNum!=patNum) {
 				throw ApiRowValues.MakeInvalidAnswer(operationId,nameof(DbPatient.PatNum));
 			}
-			if(!patient.IsBirthdateTold || patient.IsSsnMasked) {//FALLBACK until getPatient.ForPrint: a service that does not know the parameter answers as without it
-				return GetFromDatabase(patNum);
+			if(!patient.IsBirthdateTold || patient.IsSsnMasked) {//a print has them whole
+				throw ApiRowValues.MakeInvalidAnswer(operationId,patient.IsSsnMasked ? nameof(DbPatient.SSN) : nameof(DbPatient.Birthdate));
 			}
 			return patient;
 		}

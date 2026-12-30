@@ -1710,8 +1710,8 @@ namespace OpenPmsDentalBusiness{
 			return Crud.ClaimCrud.SelectOne(command);
 		}
 
-		///<summary>Returns the defalt/calculated claim ID based on the ClaimIdPrefix preference. "" when the prefix names a value that this user may not see (PLAIN-READS; FALLBACK until getClaimEdit tells the
-		///prepared identifier): the claim keeps the one it has.</summary>
+		///<summary>Returns the defalt/calculated claim ID based on the ClaimIdPrefix preference. "" when the prefix names a value that this user may not see: the claim keeps the one it has.
+		///Edit Claim that is read through the API has the prepared identifier from there.</summary>
 		public static string ConvertClaimId(Claim claim,Patient patient=null) {
 			if(Patients.GetHiddenFieldNamed(PrefC.GetString(PrefName.ClaimIdPrefix))!="") {
 				return "";
