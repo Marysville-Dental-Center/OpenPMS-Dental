@@ -360,7 +360,7 @@ namespace BPROCTests {
 			}
 		}
 
-		///<summary>An appointment in one clinic with a planned procedure of another.</summary>
+		///<summary>An appointment in one clinic with a planned procedure of another: Production and Income, monthly, and Monthly Production Goal.</summary>
 		[TestMethod]
 		public void ProductionAndIncome_ScheduledProductionIsInTheClinicOfTheProcedure_LikeItsDiscount() {
 			DateTime date=new DateTime(2003,11,12);//no other test has rows on it
@@ -369,15 +369,19 @@ namespace BPROCTests {
 			Clinic clinicAppointment=ClinicT.CreateClinic(Unique("Appointment "));
 			Appointment appointment=AppointmentT.CreateAppointment(patient.PatNum,date.AddHours(9),0,0,clinicNum:clinicAppointment.ClinicNum);
 			ProcedureT.CreateProcedure(patient,"Z7411",ProcStat.TP,"",100,date,aptNum:appointment.AptNum,discount:10,clinicNum:clinicProcedure.ClinicNum);
-			string Get(List<Clinic> listClinics,bool hasAllClinics,string clinic) {
-				DataRow[] arrayRows=RpProdInc.GetMonthlyData(date,date,new List<Provider>(),listClinics,false,true,hasAllClinics,false,false).Tables["Clinic"].Select()
-					.Where(x => x["Clinic"].ToString()==clinic).ToArray();
-				return string.Join(" ",new[] { "Sched","Adjustments" }.Select(x => arrayRows.Sum(y => PIn.Double(y[x].ToString())).ToString("0.##")));
-			}
 			List<Clinic> listClinicsBoth=new List<Clinic> { clinicProcedure,clinicAppointment };
-			Assert.AreEqual("100 -10",Get(listClinicsBoth,true,clinicProcedure.Description));
-			Assert.AreEqual("0 0",Get(listClinicsBoth,true,clinicAppointment.Description));
-			Assert.AreEqual("100 -10",Get(new List<Clinic> { clinicProcedure },false,clinicProcedure.Description));
+			foreach(bool isGoal in new[] { false,true }) {
+				string Get(List<Clinic> listClinics,bool hasAllClinics,string clinic) {
+					DataSet dataSet=isGoal ? RpProdGoal.GetData(date,date,new List<Provider>(),listClinics,false,hasAllClinics,PPOWriteoffDateCalc.ProcDate)
+						: RpProdInc.GetMonthlyData(date,date,new List<Provider>(),listClinics,false,true,hasAllClinics,false,false);
+					DataRow[] arrayRows=dataSet.Tables["Clinic"].Select().Where(x => x["Clinic"].ToString()==clinic).ToArray();
+					return string.Join(" ",(isGoal ? new[] { "Scheduled","Adjusts" } : new[] { "Sched","Adjustments" }).Select(x => arrayRows.Sum(y => PIn.Double(y[x].ToString())).ToString("0.##")));
+				}
+				string report=isGoal ? "Monthly Production Goal" : "Production and Income";
+				Assert.AreEqual("100 -10",Get(listClinicsBoth,true,clinicProcedure.Description),report);
+				Assert.AreEqual("0 0",Get(listClinicsBoth,true,clinicAppointment.Description),report);
+				Assert.AreEqual("100 -10",Get(new List<Clinic> { clinicProcedure },false,clinicProcedure.Description),report);
+			}
 		}
 
 		///<summary>One procedure with two completed capitation lines, and a claim with a line for it and an amount by total, received on the same day.</summary>

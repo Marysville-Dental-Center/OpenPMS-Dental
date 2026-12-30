@@ -428,8 +428,10 @@ namespace OpenPmsDentalBusiness {
 			if(!hasAllClinics && listClinicNums.Count>0) {
 				whereClin=Clinics.GetAndInClinics("procedurelog.ClinicNum",listClinicNums);
 			}
+			//The clinic is the procedure's, as in RpProdInc: as for its discount above and for the production when it is completed, and as the clinics are chosen by.
 			command= "SELECT "+DbHelper.DtimeToDate("t.AptDateTime")+" SchedDate,SUM(t.Fee-t.WriteoffEstimate) Amount,ClinicNum "
-				+"FROM (SELECT appointment.AptDateTime,IFNULL(procedurelog.ProcFee*(procedurelog.UnitQty+procedurelog.BaseUnits),0) Fee,appointment.ClinicNum,";
+				+"FROM (SELECT appointment.AptDateTime,IFNULL(procedurelog.ProcFee*(procedurelog.UnitQty+procedurelog.BaseUnits),0) Fee,"
+				+"IFNULL(procedurelog.ClinicNum,appointment.ClinicNum) ClinicNum,";
 			if(ReportsComplex.RunFuncOnReportServer(() => Prefs.GetBoolNoCache(PrefName.ReportPandIschedProdSubtractsWO))) {
 				//Subtract both PPO and capitation writeoffs
 				command+="SUM(IFNULL(CASE WHEN WriteOffEstOverride != -1 THEN WriteOffEstOverride ELSE WriteOffEst END,0)) WriteoffEstimate ";
