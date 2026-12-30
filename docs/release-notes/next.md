@@ -407,6 +407,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - An amount or a date that can't be read is empty and named, never 0.00. Such a payment is not posted by itself.
 - Nothing is lost behind a part of the file that Open PMS does not expect.
 - A payment typed by hand no longer makes an ERA with another amount count as entered. A second payment for a claim is a supplemental payment.
+- An older ERA whose payment was typed by hand can show as entered where it showed as open: a blank allowed amount had counted as -$1.00 in the comparison.
 - Lines for a claim that was split off are not posted to the first claim, and a claim that the payer split counts once all its parts are entered.
 - A claim is marked as matching only when its fee is equal to the ERA's.
 - The columns are in view at every zoom.
@@ -417,7 +418,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - Insurance Carriers can be searched by name and electronic ID again.
 - Combining plans keeps the overrides. One that somebody else just combined or deleted is named.
 - **Global Update Fees** uses each plan's own exclusions, and a procedure completed while it runs keeps its fee. **Fee Tools, Copy** no longer leaves a schedule without fees when it is cancelled.
-- **Allowed fees saved with an insurance payment:** only what was allowed for a procedure is saved. A total payment put $0.00 there, and a payment taken back put amounts below zero.
+- **Allowed fees saved with an insurance payment:** only what was allowed for a procedure is saved. A total payment put $0.00 there, and a payment taken back put amounts below zero. A procedure without a line in the ERA begins blank, not with $0.00; a $0.00 that the ERA tells stays.
 - Procedure Codes: one duplicate fee no longer costs you the others you typed.
 - **History of electronic benefits, Import** takes only the family's benefits from another dependent's answer.
 - **834 import:** nothing is changed when the group number, filing code or employer differs, and the result lists it. A file without a group number no longer empties the plan's, and deleted patients are not taken for a member.

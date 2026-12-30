@@ -312,6 +312,39 @@ namespace BERATests {
 			StringAssert.Contains(eraRowsNotRead.GetTexts(),"can't be read");
 		}
 
+		///<summary>The second procedure has no line in the ERA, whose second line fits no procedure: the procedure's allowed amount is none, and the total row has the line's own. Saved like this, the ERA
+		///counts as entered, also when nothing but the amounts shows it.</summary>
+		[TestMethod]
+		public void Window_ProcedureWithoutALine_HasNoAllowedAmount_AndTheEraIsEntered() {
+			TwoEras twoEras=EraSameTimeDbTests.Create(false,true,40,30);
+			DataCore.NonQ("DELETE FROM etrans835attach WHERE EtransNum="+POut.Long(twoEras.ArrayEtransNums[0]));//the only ERA of the claim, as in CreateTyped
+			SetFile(twoEras,"'"+POut.String(GetFile(twoEras).Replace("REF*6R*p"+twoEras.ListProcs[1].ProcNum,"REF*6R*p999999999"))+"'");
+			DataCore.NonQ("UPDATE claimproc SET CodeSent='Z0999' WHERE ProcNum="+POut.Long(twoEras.ListProcs[1].ProcNum));
+			X835 x835=twoEras.Load(1,out _);
+			Claim claim=Claims.GetClaim(twoEras.Claim.ClaimNum);
+			List<ClaimProc> listClaimProcs=ClaimProcs.RefreshForClaim(claim.ClaimNum);
+			Etranss.TryImportEraClaimData(x835,x835.ListClaimsPaid[0],claim,twoEras.Patient,false,listClaimProcs,0);
+			ClaimProc claimProcWithout=listClaimProcs.Single(x => x.ProcNum==twoEras.ListProcs[1].ProcNum);
+			Assert.AreEqual("-1, 0, 0, 0",claimProcWithout.AllowedOverride+", "+claimProcWithout.InsPayAmt+", "+claimProcWithout.WriteOff+", "+claimProcWithout.DedApplied);
+			Assert.AreEqual(x835.ListClaimsPaid[0].ListProcs[1].AllowedAmt,(decimal)listClaimProcs.Single(x => x.ProcNum==0).AllowedOverride);
+			Assert.AreEqual(x835.ListClaimsPaid[0].ListProcs[0].AllowedAmt,(decimal)listClaimProcs.Single(x => x.ProcNum==twoEras.ListProcs[0].ProcNum).AllowedOverride);
+			Etranss.ReceiveEraPayment(claim,x835.ListClaimsPaid[0],listClaimProcs,true,false);
+			Assert.IsTrue(IsEntered(twoEras,1,out _));
+			DataCore.NonQ("UPDATE claimproc SET Etrans835AttachNum=0 WHERE ClaimNum="+POut.Long(claim.ClaimNum));
+			Assert.IsTrue(IsEntered(twoEras,1,out _),GetRows(twoEras));
+		}
+
+		///<summary>What the ERA tells as 0.00, for a procedure that it denies, is the allowed amount.</summary>
+		[TestMethod]
+		public void Window_ProcedureThatIsDenied_HasTheAllowedAmountOf0() {
+			TwoEras twoEras=EraSameTimeDbTests.Create(false,true,40,0);
+			X835 x835=twoEras.Load(1,out _);
+			Assert.AreEqual(0,x835.ListClaimsPaid[0].ListProcs[1].AllowedAmt);
+			List<ClaimProc> listClaimProcs=ClaimProcs.RefreshForClaim(twoEras.Claim.ClaimNum);
+			Etranss.TryImportEraClaimData(x835,x835.ListClaimsPaid[0],Claims.GetClaim(twoEras.Claim.ClaimNum),twoEras.Patient,false,listClaimProcs,0);
+			Assert.AreEqual(0,listClaimProcs.Single(x => x.ProcNum==twoEras.ListProcs[1].ProcNum).AllowedOverride,0.001);
+		}
+
 		///<summary>The payer split the claim into two parts of 48.00 and 20.00, and the line's amount can't be read in either. The window has one total row, which begins with the sum of what is left of the
 		///parts; a part whose line is for a claim that was split off leaves nothing.</summary>
 		[TestMethod]

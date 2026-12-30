@@ -1040,6 +1040,8 @@ Found by the trial on old rows ([port note](../port-notes/BUGS-INSURANCE-5.md)):
 75. **Allowed fees saved with an insurance payment** (`FeeL.SaveAllowedFeesFromClaimPayment`): every row with an allowed amount other than -1 was saved to the plan's allowed fee schedule, also the 0.00 of a transfer (a total payment spread over the
     procedures) and the negative amounts of an ERA that takes a payment back. **Fixed**: a row of a procedure, no transfer, with an amount of 0.00 or more (`ClaimPayEntry.IsAllowedFeeToSave`), and the question is asked only when there is such a row.
     **To be fixed in the API**: the same in `receiveClaimPayment` and `receiveEraClaim`. The 0.00 of a denied procedure is saved as before.
+    A procedure of the claim for which the ERA has no line began in the ERA payment window with 0.00, which was saved too. **Fixed**: it begins blank (-1, `Etranss.TryImportEraClaimData`), and an amount of -1 is not added to the claim's
+    allowed amounts when they are compared with the ERA's (`Hx835_Claim.IsProcessed`). **To be fixed in the API**: the same in `previewEraClaim` and in what counts as entered.
 
 ## 10. Questions for the owner
 

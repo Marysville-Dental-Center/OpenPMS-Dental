@@ -3800,7 +3800,7 @@ namespace OpenPmsDentalBusiness {
 				if(writeoffOnClaim!=writeoffOnERA && !HasNotRead(x => x.AdjCode=="CO")) {
 					return false;
 				}
-				double allowedOnClaim=Math.Round(listClaimProcsForEraProcs.Sum(x => x.AllowedOverride),2);//ERAs are USA only, therefore round to 2 decimal places (cents)
+				double allowedOnClaim=Math.Round(listClaimProcsForEraProcs.Sum(x => x.AllowedOverride==-1 ? 0 : x.AllowedOverride),2);//-1 is none. ERAs are USA only, therefore round to 2 decimal places (cents)
 				double allowedOnERA=(double)Math.Round(listProcs.Sum(x => x.AllowedAmt)+paidNotRead,2);//ERAs are USA only, therefore round to 2 decimal places (cents)
 				if(allowedOnClaim!=allowedOnERA && !isPaidUnknown && !HasNotRead(x => x.AdjCode=="PR" || (x.AdjCode=="OA" && x.ReasonCode=="101"))) {
 					return false;

@@ -1418,6 +1418,9 @@ namespace OpenPmsDentalBusiness{
 					//throw the calculations off and make a By Total claimproc that we shouldn't.
 					claimProc.AllowedOverride=-1;//-1 represents a blank AllowedOverride.
 				}
+				if(listProcsForClaimProcs[i].IsNullOrEmpty()) {
+					claimProc.AllowedOverride=-1;//The ERA has no line for the procedure: nobody told an allowed amount, and 0.00 would go on the allowed fee schedule. A 0.00 that it tells stays.
+				}
 				List<string> listNamesNotRead=EraRowsNotRead.GetNames(claimProc,listProcsForClaimProcs[i]??new List<Hx835_Proc>(),canWriteOff);
 				if(listNamesNotRead.Contains(nameof(ClaimProc.AllowedOverride))) {
 					claimProc.AllowedOverride=-1;//Worked out from the other amounts, and saving would put a wrong one on the allowed fee schedule.
