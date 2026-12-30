@@ -450,6 +450,8 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - **Allowed fees saved with an insurance payment:** only what was allowed for a procedure is saved. A total payment put $0.00 there, and a payment taken back put amounts below zero. A procedure without a line in the ERA begins blank, not with $0.00; a $0.00 that the ERA tells stays.
 - Procedure Codes: one duplicate fee no longer costs you the others you typed.
 - Procedure Codes: clearing a fee while a provider is chosen no longer deletes the clinic's fee for all providers. When Edit Fee Schedules hides the schedule that is shown, the fees of the next one are there; its column was empty.
+- Procedure Codes: with "Fees as of" another day, a fee you clear ends on that day. It was gone for the days before too.
+- Procedure Codes: when the fees of the schedule, clinic or provider you choose can't be read, their columns are empty and take no typing until they are there. The fees before stood there, and one typed went to the new choice.
 - Edit Fee Schedule Group: No to "Are you sure you want to delete this Fee Schedule Group?" keeps the window open.
 - **History of electronic benefits, Import** takes only the family's benefits from another dependent's answer.
 - **834 import:** nothing is changed when the group number, filing code or employer differs, and the result lists it. A file without a group number no longer empties the plan's, and deleted patients are not taken for a member.
@@ -568,7 +570,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - A setup list or the Chart that is only opened no longer saves the order of its rows. A setting changed in one window reaches the other computers at once.
 - **Automations:** Insurance Not Effective is met only when the primary coverage has not begun or is over. "Equals" no longer tells capitals apart. A patient without a birth date is no longer 0 years old.
 - Recall Types, Podium Setup, Preferences and Time Card Setup open or close again where something they name is gone.
-- **Nobody can lock everybody out by the domain's path.** Global Security Settings refuses an empty path and one where no domain answers, and asks before another domain. Open PMS also asks before the only administrator with a Windows account loses it.
+- **Nobody can lock everybody out by the domain's path.** Global Security Settings refuses an empty path and one where no domain answers, and asks before another domain. Open PMS also asks before the only administrator with a Windows account loses it, and before the user group of the last ones loses Security Admin.
 - A clearinghouse whose other settings could not be saved names them.
 - Hidden clinics of a user, a provider or an alert subscription stay when the window is saved. A new clinic's own settings are the new clinic's.
 - Program Links: Hide for Clinics works on a link that is only being added, and an empty Location ID stays empty.

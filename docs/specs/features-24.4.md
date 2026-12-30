@@ -545,7 +545,7 @@ New enum values. Code enums in this fork must use these exact numbers:
 - **Lookup rule.** For (fee schedule, code, clinic, provider) and an as-of date D, the fee is the row with the greatest `DateEffective` ≤ D. `0001-01-01` counts as "always". The existing clinic/provider override order is unchanged: provider + clinic, then clinic, then the schedule's base fee. The date filter applies at each level.
 - **As-of date:** today for every screen without a date filter, and for charting or treatment-planning a procedure. **Decision:** when a procedure is set complete and fees are refreshed (existing preference behavior), use the procedure date.
 - Several rows may now exist for one (schedule, code, clinic, provider), differing only by `DateEffective`. Two rows with the same key **and** date aren't allowed.
-- Deleting a fee from the grid deletes only the row shown (the current one).
+- Deleting a fee from the grid deletes only the row shown (the current one). With **Fees as of** another day, a fee that began earlier is not deleted: it ends on that day, with a row of -1 ("no fee") from then on, so it stays for the days before (2026-12-30).
 - **Clear** (Fee Tools): the public Fee Tools page says only that it erases the schedule's current fees. **Decision:** remove all rows for the selected schedule/clinic/provider, including past and future-dated ones, after a confirmation that says future-dated fees are removed too.
 - Export writes the fees in effect today. **Decision:** add an "include future fees" option that adds a DateEffective column. Import accepts both formats.
 - **Fee schedule groups:** syncing fees across a group must copy `DateEffective`.

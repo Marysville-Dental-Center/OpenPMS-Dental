@@ -12,6 +12,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
 using UnitTestsCore;
 
 namespace ODOPTSTests {
@@ -74,6 +75,77 @@ namespace ODOPTSTests {
 				DataCore.NonQ("UPDATE feesched SET IsHidden=1 WHERE FeeSchedNum="+POut.Long(feeSchedShown.FeeSchedNum));
 				FeeScheds.RefreshCache();
 			});
+		}
+
+		///<summary>Another schedule is chosen while the OpenPMS API gives no answer: the fees before stood under the new name, and one typed there went to the wrong schedule.</summary>
+		[TestMethod]
+		public void ProcedureCodes_WhenTheFeesOfAnotherScheduleCantBeRead_ShowsNone_AndTakesNoTyping() {
+			FeeSched feeSchedBefore=NewFeeSched(isGlobal:true,1);
+			FeeSched feeSchedChosen=NewFeeSched(isGlobal:true,0);
+			FeeT.CreateFee(feeSchedBefore.FeeSchedNum,_procedureCode.CodeNum,50);
+			FeeT.CreateFee(feeSchedChosen.FeeSchedNum,_procedureCode.CodeNum,70);
+			bool isAway=false;
+			ApiRouting.FuncIsReadRoutedOverride=apiArea => apiArea==ApiArea.InsuranceSetup && isAway
+				? throw new ApiException("listFees",0,"","","The OpenPMS API is not answering.") : false;
+			try {
+				List<string> listMessages=AccessRig.Run(() => {
+					using FormProcCodes formProcCodes=new FormProcCodes();
+					formProcCodes.CreateControl();
+					AccessRig.Call(formProcCodes,"FormProcCodes_Load");
+					Fill(formProcCodes,feeSchedBefore);
+					GridOD grid=AccessRig.Get<GridOD>(formProcCodes,"gridMain");
+					Assert.AreEqual("50.00",grid.ListGridRows[GetRow(grid)].Cells[4].Text);
+					Assert.IsTrue(grid.Columns[4].IsEditable);
+					isAway=true;
+					AccessRig.Get<OpenPmsDental.UI.ComboBox>(formProcCodes,"comboFeeSched1").SetSelectedKey<FeeSched>(feeSchedChosen.FeeSchedNum,x => x.FeeSchedNum);
+					AccessRig.Call(formProcCodes,"comboFeeSched_SelectionChangeCommitted");
+					int row=GetRow(grid);
+					Assert.AreEqual("",grid.ListGridRows[row].Cells[4].Text,"Not the fee of the schedule before.");
+					Assert.IsFalse(grid.Columns[4].IsEditable);
+					StringAssert.Contains(grid.Title,"the fees could not be read");
+					grid.ListGridRows[row].Cells[4].Text="55";
+					AccessRig.Call(formProcCodes,"gridMain_CellLeave",null,new ODGridClickEventArgs(4,row,MouseButtons.Left));
+					Assert.IsFalse(AccessRig.Get<bool>(formProcCodes,"_needsSynch"),"Nothing to save.");
+					isAway=false;
+					AccessRig.Call(formProcCodes,"gridMain_CellDoubleClick",null,new ODGridClickEventArgs(4,row,MouseButtons.Left));
+					Assert.AreEqual("70.00",grid.ListGridRows[GetRow(grid)].Cells[4].Text);
+					Assert.IsTrue(grid.Columns[4].IsEditable);
+				});
+				Assert.AreEqual(1,listMessages.Count,string.Join("|",listMessages));
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
+			Assert.AreEqual("50 70",DataCore.GetScalar("SELECT GROUP_CONCAT(ROUND(Amount) ORDER BY Amount SEPARATOR ' ') FROM fee WHERE CodeNum="+POut.Long(_procedureCode.CodeNum)));
+		}
+
+		///<summary>With "Fees as of" another day, a cleared fee that began earlier was gone for the days before too.</summary>
+		[TestMethod]
+		public void ProcedureCodes_AFeeClearedAsOfALaterDay_EndsOnThatDay() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyNoClinics,"1"));
+			DateTime dateBegun=DateTime.Today.AddDays(-60);
+			DateTime dateAsOf=DateTime.Today.AddDays(30);
+			foreach(bool isGlobal in new[] { true,false }) {
+				FeeSched feeSched=NewFeeSched(isGlobal,0);
+				Fees.Insert(new Fee { FeeSched=feeSched.FeeSchedNum,CodeNum=_procedureCode.CodeNum,Amount=90,DateEffective=dateBegun });
+				AccessRig.Run(() => {
+					using FormProcCodes formProcCodes=new FormProcCodes();
+					formProcCodes.CreateControl();
+					AccessRig.Call(formProcCodes,"FormProcCodes_Load");
+					Fill(formProcCodes,feeSched);
+					AccessRig.Get<Control>(formProcCodes,"textFeesAsOf").Text=dateAsOf.ToShortDateString();
+					AccessRig.Call(formProcCodes,"ApplyFeesAsOf");
+					GridOD grid=AccessRig.Get<GridOD>(formProcCodes,"gridMain");
+					int row=GetRow(grid);
+					Assert.AreEqual("90.00",grid.ListGridRows[row].Cells[4].Text);
+					grid.ListGridRows[row].Cells[4].Text="";
+					AccessRig.Call(formProcCodes,"gridMain_CellLeave",null,new ODGridClickEventArgs(4,row,MouseButtons.Left));
+					Assert.AreEqual("",grid.ListGridRows[GetRow(grid)].Cells[4].Text);
+					AccessRig.Call(formProcCodes,"SynchAndFillListFees",true);
+				});
+				Assert.AreEqual("90 -1 -1",string.Join(" ",new[] { dateAsOf.AddDays(-1),dateAsOf,dateAsOf.AddDays(1) }
+					.Select(x => Fees.GetAmount(_procedureCode.CodeNum,feeSched.FeeSchedNum,0,0,dateAsOf:x).ToStringNetFx("0"))),"Global: "+isGlobal);
+			}
 		}
 
 		///<summary>A provider without a fee of their own sees the clinic's. Clearing it there deleted the clinic's fee, for every provider.</summary>

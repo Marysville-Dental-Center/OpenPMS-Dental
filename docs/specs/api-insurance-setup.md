@@ -249,8 +249,8 @@ current clinic, or clinic 0 of a **global** schedule, else `User is clinic restr
 | the fee tools | S17 | S17 |
 | `DeleteMany` | `ProcedureCodes.TcodesClear` (ProcedureCodes.cs:835; M-B), maintenance | none; `dbmlog` |
 
-Blank in the grid deletes the row; for a clinic or provider whose fee came from the schedule's default it inserts a row of -1 ("no fee here"), as the default is never deleted
-from a clinic's view. With "Fees as of" on another day than today, the typed fee goes to the row that starts that day. One clinic of a group:
+Blank in the grid deletes the row; for a clinic or provider whose fee came from another level (the schedule's default, the clinic's for all providers) it inserts a row of -1 ("no fee here"), as the default is never deleted
+from a clinic's view. With "Fees as of" on another day than today, the typed fee goes to the row that starts that day, and clearing a fee that began earlier adds a row of -1 that starts that day. One clinic of a group:
 `Fee Schedule: S for Clinic: A is part of Fee Schedule Group: G. The fees must be edited at the group level.`
 
 **`feesched`** (BIZ/FeeScheds.cs), permission `FeeSchedEdit`, signal FeeScheds when the list closes:

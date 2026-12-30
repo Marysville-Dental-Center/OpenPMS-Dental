@@ -43,6 +43,9 @@ namespace OpenPmsDental {
 		private List<Fee> _listFees;
 		///<summary>The orginal list of fees used for synch.</summary>
 		private List<Fee> _listFeesDb;
+		///<summary>False while the OpenPMS API gave no answer for the schedules, clinics and providers in the boxes: _listFees are those of an earlier choice. The columns of the fees are then empty and take
+		///no typing.</summary>
+		private bool _areFeesRead=true;
 		private ProcCodeListSort _procCodeListSorts;
 		/// <summary> List should contain two logs per fee because we are inserting two security logs every time we update a fee.</summary>
 		private List<SecurityLog> _listSecurityLogs;
@@ -472,7 +475,19 @@ namespace OpenPmsDental {
 					}
 				}
 			}
-			List<Fee> listFees=Fees.GetListForSchedsAndClinics(feeSched1,listClinicNums1,provider1Num,feeSched2,listClinicNums2,provider2Num,feeSched3,listClinicNums3,provider3Num);
+			List<Fee> listFees;
+			try {
+				listFees=Fees.GetListForSchedsAndClinics(feeSched1,listClinicNums1,provider1Num,feeSched2,listClinicNums2,provider2Num,feeSched3,listClinicNums3,provider3Num);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//the fees before stayed under the new choice, and one typed went to it. Typed fees that are not saved yet are kept in _listFees.
+				_areFeesRead=false;
+				_listFees=_listFees??new List<Fee>();
+				_listFeesDb=_listFeesDb??new List<Fee>();
+				Cursor=Cursors.Default;
+				InsuranceL.ShowRefusal(ex);
+				return;
+			}
+			_areFeesRead=true;
 			if(isUnsaved) {
 				listFees.RemoveAll(x => _listFeesDb.Exists(y => y.FeeNum==x.FeeNum));//as it was typed, or as it was read
 				_listFees.AddRange(listFees);
@@ -623,13 +638,16 @@ namespace OpenPmsDental {
 					clinic3Num=comboClinic3.ClinicNumSelected;
 				}
 			}
-			_feeIndex=new FeeIndex(_listFees,_dateFeesAsOf);
+			_feeIndex=new FeeIndex(_areFeesRead ? _listFees : new List<Fee>(),_dateFeesAsOf);
 			gridMain.BeginUpdate();
 			if(_dateFeesAsOf==DateTime.Today) {
 				gridMain.Title=Lan.g("TableProcedures","Procedures");
 			}
 			else {
 				gridMain.Title=Lan.g("TableProcedures","Procedures")+" - "+Lan.g(this,"fees as of")+" "+_dateFeesAsOf.ToShortDateString();
+			}
+			if(!_areFeesRead) {
+				gridMain.Title=Lan.g("TableProcedures","Procedures")+" - "+Lan.g(this,"the fees could not be read, double-click a fee column to try again");
 			}
 			gridMain.Columns.Clear();
 			//The order of these columns are important for gridMain_CellDoubleClick(), gridMain_CellLeave(), and GridMain_CellEnter()
@@ -641,11 +659,11 @@ namespace OpenPmsDental {
 			gridMain.Columns.Add(col);
 			col=new GridColumn(Lan.g("TableProcedures","Code"),50);
 			gridMain.Columns.Add(col);
-			col=new GridColumn("Fee 1",51,HorizontalAlignment.Right,true);
+			col=new GridColumn("Fee 1",51,HorizontalAlignment.Right,_areFeesRead);
 			gridMain.Columns.Add(col);
-			col=new GridColumn("Fee 2",51,HorizontalAlignment.Right,true);
+			col=new GridColumn("Fee 2",51,HorizontalAlignment.Right,_areFeesRead);
 			gridMain.Columns.Add(col);
-			col=new GridColumn("Fee 3",51,HorizontalAlignment.Right,true);
+			col=new GridColumn("Fee 3",51,HorizontalAlignment.Right,_areFeesRead);
 			gridMain.Columns.Add(col);
 			gridMain.ListGridRows.Clear();
 			GridRow row;
@@ -742,6 +760,11 @@ namespace OpenPmsDental {
 		}
 
 		private void gridMain_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			if(!_areFeesRead && !IsSelectionMode && e.Col>3) {
+				SynchAndFillListFees(_needsSynch);
+				FillGrid();
+				return;
+			}
 			if(_needsSynch){
 				SynchAndFillListFees(true);
 				if(AreFeesUnsaved()) {
@@ -799,6 +822,9 @@ namespace OpenPmsDental {
 		///<summary>Takes care of individual cell edits.  Calls FillGrid to refresh other columns using the same data.</summary>
 		private void GridCellUpdateAndSecurityCheck(ODGridClickEventArgs e) {
 			//This is where the real fee editing logic is.
+			if(!_areFeesRead) {
+				return;
+			}
 			if(!Security.IsAuthorized(EnumPermType.FeeSchedEdit,true)) { //Don't do anything if they don't have permission.
 				return;
 			}
@@ -925,11 +951,11 @@ namespace OpenPmsDental {
 				gridMain.ListGridRows[e.Row].Cells[e.Col].Text=feeAmtNew.ToStringNetFx("n"); //Fix the number formatting and display it.
 			}
 			if(feeSched.IsGlobal) { //Global fee schedules have only one fee so blindly insert/update the fee. There will be no more localized copy.
-				if(fee==null || (feeAmtNewStr!="" && isDatedEdit && fee.DateEffective.Date!=_dateFeesAsOf)) { //Fee doesn't exist (on this date), insert
+				if(fee==null || (isDatedEdit && fee.DateEffective.Date!=_dateFeesAsOf)) { //Fee doesn't exist (on this date), insert. Cleared, it ends on this date and stays for the days before: a blank (-1).
 					fee=new Fee();
 					fee.FeeSched=feeSched.FeeSchedNum;
 					fee.CodeNum=codeNum;
-					fee.Amount=feeAmtNew;
+					fee.Amount=feeAmtNewStr=="" ? -1.0 : feeAmtNew;
 					fee.ClinicNum=0;
 					fee.ProvNum=0;
 					fee.DateEffective=dateEffectiveNew;
@@ -947,7 +973,8 @@ namespace OpenPmsDental {
 			else { //FeeSched isn't global.
 				if(feeAmtNewStr=="") { //They want to delete the fee
 					//NOTE: If they are deleting the fee of others we insert a blank (-1) for the current settings.
-					if(fee.ClinicNum!=clinicNum || fee.ProvNum!=provNum) {
+					//The same with a "Fees as of" date for a fee that began earlier: it ends on that date, and stays for the days before.
+					if(fee.ClinicNum!=clinicNum || fee.ProvNum!=provNum || (isDatedEdit && fee.DateEffective.Date!=_dateFeesAsOf)) {
 						//The best match found was the default fee, or the clinic's fee for all providers or the provider's for all clinics, which should never be deleted when editing a fee schedule for a
 						//clinic or provider.
 						//In this specific scenario, we have to add a fee to the database for the selected clinic and/or provider with an amount of -1.
