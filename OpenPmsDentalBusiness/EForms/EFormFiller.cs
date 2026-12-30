@@ -525,11 +525,11 @@ namespace OpenPmsDentalBusiness {
 				if(eForm.ListEFormFields[f].FieldType!=EnumEFormFieldType.Label) {
 					continue;
 				}
-				bool isRichText=(eForm.ListEFormFields[f].ValueLabel??"").TrimStart().StartsWith("<FlowDocument");
+				bool isRichText=EFormFields.IsRichText(eForm.ListEFormFields[f].ValueLabel);
 				for(int i=0;i<listStaticTextReplacements.Count;i++){
 					string newValue=listStaticTextReplacements[i].NewValue;
 					if(isRichText){//it is XML, where an address with "&" in it would make the label unreadable
-						newValue=newValue?.Replace("&","&amp;").Replace("<","&lt;").Replace(">","&gt;");
+						newValue=EFormFields.ToXmlText(newValue);
 					}
 					eForm.ListEFormFields[f].ValueLabel=ReplaceTags.ReplaceExactTag(eForm.ListEFormFields[f].ValueLabel,
 						"["+listStaticTextReplacements[i].StaticTextField.ToString()+"]",

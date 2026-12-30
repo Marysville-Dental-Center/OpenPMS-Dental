@@ -282,12 +282,13 @@ namespace OpenPmsDentalBusiness{
 				return flowDocument;
 			}
 			//Forms made by earlier versions have the patient's words in the label as they are, for example an address with "&" in it. The rest of it is rich text.
-			string xmlEscaped=Regex.Replace(xmlString,@"&(?!(amp|lt|gt|quot|apos|#[0-9]+|#x[0-9a-fA-F]+);)","&amp;");
+			string xmlHeld=RemoveNonXmlChars(xmlString);
+			string xmlEscaped=Regex.Replace(xmlHeld,@"&(?!(amp|lt|gt|quot|apos|#[0-9]+|#x[0-9a-fA-F]+);)","&amp;");
 			if(xmlEscaped!=xmlString && TryLoadFlowDocument(xmlEscaped,out flowDocument,out _)){
 				return flowDocument;
 			}
 			Paragraph paragraph=new Paragraph();
-			string[] stringArrayLines=EFormFieldChildren.GetPlainTextFromFlowDocument(xmlString).Replace("\r\n","\n").Split('\n');
+			string[] stringArrayLines=EFormFieldChildren.GetPlainTextFromFlowDocument(xmlHeld).Replace("\r\n","\n").Split('\n');
 			for(int i=0;i<stringArrayLines.Length;i++){
 				if(i>0){
 					paragraph.Inlines.Add(new LineBreak());
@@ -295,6 +296,31 @@ namespace OpenPmsDentalBusiness{
 				paragraph.Inlines.Add(new Run(stringArrayLines[i]));
 			}
 			return new FlowDocument(paragraph);
+		}
+
+		///<summary>True for a label that is meant as rich text, also when it can't be read. The OpenPMS API asks exactly the same.</summary>
+		public static bool IsRichText(string valueLabel){
+			return valueLabel!=null && valueLabel.TrimStart().StartsWith("<FlowDocument",StringComparison.Ordinal);
+		}
+
+		///<summary>A text on its way into the XML of a rich text label. What XML can't hold, for example a vertical tab in a pasted note, is left out.</summary>
+		public static string ToXmlText(string text){
+			return RemoveNonXmlChars(text??"").Replace("&","&amp;").Replace("<","&lt;").Replace(">","&gt;");
+		}
+
+		///<summary>By XML 1.0. Half of a surrogate pair is none either.</summary>
+		private static string RemoveNonXmlChars(string text){
+			StringBuilder stringBuilder=new StringBuilder(text.Length);
+			for(int i=0;i<text.Length;i++){
+				if(XmlConvert.IsXmlChar(text[i])){
+					stringBuilder.Append(text[i]);
+				}
+				else if(i+1<text.Length && XmlConvert.IsXmlSurrogatePair(text[i+1],text[i])){//the low one comes first
+					stringBuilder.Append(text[i]).Append(text[i+1]);
+					i++;
+				}
+			}
+			return stringBuilder.ToString();
 		}
 
 		private static bool TryLoadFlowDocument(string xmlString,out FlowDocument flowDocument,out string reasonUnreadable){

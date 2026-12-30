@@ -26,6 +26,8 @@ namespace EFormPrintTests {
 			("<FlowDocument><Paragraph><Run>Not closed &amp; so</Paragraph>","Not closed & so"),
 			("<Section xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\"><Paragraph>Another root</Paragraph></Section>","Another root"),
 			("<5 years old?","<5 years old?"),
+			("Typed\vin Word","Typedin Word"),//a character that XML can't hold
+			("<FlowDocument><Paragraph>Pasted\v \U0001F9B7 & so</Paragraph></FlowDocument>","Pasted \U0001F9B7 & so"),
 		};
 
 		[TestInitialize]
@@ -112,7 +114,7 @@ namespace EFormPrintTests {
 		///<summary>Where such labels come from: the patient's words went into the label's XML as they are.</summary>
 		[TestMethod]
 		public void ThePatientsWords_WithSignsOfXml_LeaveTheLabelReadable() {
-			Patient patient=new Patient { LName="Markup",FName="Synthetic",Address="1 Sample St & 1st <rear>",PatStatus=PatientStatus.Patient,Birthdate=new DateTime(1990,1,1) };
+			Patient patient=new Patient { LName="Markup",FName="Synthetic",Address="1 Sample St\v & 1st <rear>",PatStatus=PatientStatus.Patient,Birthdate=new DateTime(1990,1,1) };
 			long patNum=Patients.Insert(patient,false);
 			StaRunner.Run(() => {
 				EForm eForm=new EForm { PatNum=patNum,FormType=EnumEFormType.PatientForm,ListEFormFields=new List<EFormField> {
@@ -121,9 +123,21 @@ namespace EFormPrintTests {
 				string reasonUnreadable;
 				Assert.AreEqual("Lives at 1 Sample St & 1st <rear>.",GetShown(EFormFields.DeserializeFlowDocument(eForm.ListEFormFields[0].ValueLabel,out reasonUnreadable)));
 				Assert.AreEqual("",reasonUnreadable);
-				Assert.AreEqual("Lives at 1 Sample St & 1st <rear>.",eForm.ListEFormFields[1].ValueLabel,"Plain text has no signs of XML in it.");
+				Assert.AreEqual("Lives at 1 Sample St\v & 1st <rear>.",eForm.ListEFormFields[1].ValueLabel,"Plain text has no signs of XML in it.");
 				return true;
 			});
+		}
+
+		///<summary>What the OpenPMS API does with them too.</summary>
+		[TestMethod]
+		public void AValueInARichLabel_HasOnlyWhatXmlHolds() {
+			Assert.AreEqual("a &amp; b &lt;c&gt; \"d\" 'e' \U0001F9B7\t\r\nf",EFormFields.ToXmlText("a & b <c> \"d\" 'e' \U0001F9B7\t\r\nf"));
+			Assert.AreEqual("abcdefg",EFormFields.ToXmlText("a\vb\0c\u001Fd\uFFFEe\uD83Ef\uDDB7g"),"Half of a pair alone is no character.");
+			Assert.AreEqual("",EFormFields.ToXmlText(null));
+			Assert.IsTrue(EFormFields.IsRichText(" \r\n\t<FlowDocument xml:space=\"preserve\">"));
+			foreach(string label in new[] { null,"","Words <FlowDocument>","<flowdocument>","<Section>","<\u00ADFlowDocument>" }) {//the last is the same for a comparison by language
+				Assert.IsFalse(EFormFields.IsRichText(label),label);
+			}
 		}
 
 		[TestMethod]

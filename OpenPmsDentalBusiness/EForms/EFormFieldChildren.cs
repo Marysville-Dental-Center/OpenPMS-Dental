@@ -185,7 +185,7 @@ namespace OpenPmsDentalBusiness {
 			if(string.IsNullOrEmpty(xml)) {
 				return "";
 			}
-			if(!xml.TrimStart().StartsWith("<")) {
+			if(!xml.TrimStart().StartsWith("<",StringComparison.Ordinal)) {
 				return xml;
 			}
 			try {
