@@ -28,7 +28,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			Procedure procedure=Procedures.GetOneProc(_procedure.ProcNum,false);
-			List<OpenPmsDentalBusiness.ClaimProc> listClaimProcs=ClaimProcs.RefreshForProc(_procedure.ProcNum);
+			List<OpenPmsDentalBusiness.ClaimProc> listClaimProcs=ReadClaimProcs();
 			bool? isNoBillInsNow=Procedures.GetNoBillInsState(listClaimProcs);
 			bool isChanged=false;
 			foreach(OpenPmsDentalBusiness.ClaimProc claimProc in listClaimProcs) {

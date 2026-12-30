@@ -78,7 +78,7 @@ namespace OpenPmsDental {
 			_procedureOld=procedureStored;//what the Save compares with
 			_eTagShown="";
 			List<OpenPmsDentalBusiness.ClaimProc> listClaimProcsPreview=_listClaimProcs;
-			_listClaimProcs=ClaimProcs.RefreshForProc(_procedure.ProcNum);
+			_listClaimProcs=ReadClaimProcs();
 			foreach(OpenPmsDentalBusiness.ClaimProc claimProc in _listClaimProcs) {//Do Not Bill to Ins, as it was clicked, goes with the Save
 				claimProc.NoBillIns=listClaimProcsPreview.Find(x => x.InsSubNum==claimProc.InsSubNum && x.PlanNum==claimProc.PlanNum)?.NoBillIns??claimProc.NoBillIns;
 			}

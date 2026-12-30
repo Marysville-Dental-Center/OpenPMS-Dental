@@ -1053,7 +1053,7 @@ namespace OpenPmsDental {
 			if(refreshClaimProcsFirst && !Reads_IsRefreshed(areEstimatesChanged:true)) {
 				//ClaimProcList=ClaimProcs.Refresh(PatCur.PatNum);
 				//}
-				_listClaimProcs=ClaimProcs.RefreshForProc(_procedure.ProcNum);
+				_listClaimProcs=ReadClaimProcs();
 			}
 			gridIns.BeginUpdate();
 			gridIns.Columns.Clear();
@@ -1270,15 +1270,16 @@ namespace OpenPmsDental {
 			//window's procedure and the typed fee; the Claim Procedure window then opens on it as below, and its Cancel goes through deleteClaimProc.
 			bool isServed=IsClaimsAreaServedNow();
 			ClaimProc claimProcServed=null;
+			List<ClaimProc> listClaimProcsNow=null;
 			if(isServed) {
 				claimProcServed=ClaimsLeftoversRouted.AddEstimate(_procedure,PIn.Double(textProcFee.Text),insPlanChoice.PlanNum,insPlanChoice.InsSubNum,
-					ListClaimProcHists!=null,ClaimProcs.GetOneClaimProc,out string errorText);
+					ListClaimProcHists!=null,x => (listClaimProcsNow=ReadClaimProcs()).Find(y => y.ClaimProcNum==x),out string errorText);
 				if(claimProcServed==null) {
 					MessageBox.Show(this,errorText);
 					return;
 				}
 			}
-			_listClaimProcs=ReadClaimProcs();
+			_listClaimProcs=listClaimProcsNow??ReadClaimProcs();
 			ClaimProc claimProcForProcInsPlan=_listClaimProcs
 				.Where(x => x.PlanNum == insPlanChoice.PlanNum && x.Status != ClaimProcStatus.Preauth && !x.IsOverpay)
 				.FirstOrDefault();
@@ -1679,7 +1680,7 @@ namespace OpenPmsDental {
 			if(_listPaySplits.Count>0 || _listAdjustments.Count>0) {
 				//Need to refresh from the database because this Procedures.ComputeEstimates() may have lost the reference to a new list.
 				if(IsEstimateSavedWhileOpen()) {//CLAIMS-MOVE-12 (F15): served, the check reads the preview's rows (the database has the old code's)
-					_listClaimProcs=ClaimProcs.RefreshForProc(_procedure.ProcNum);
+					_listClaimProcs=ReadClaimProcs();
 				}
 				double procFeeOld=procedureOld.ProcFeeTotal;
 				double procFee=_procedure.ProcFeeTotal;
@@ -1708,7 +1709,7 @@ namespace OpenPmsDental {
 							null,false,false,_listSubstitutionLinks,false,
 							null,_lookupFees);
 						if(IsEstimateSavedWhileOpen()) {
-							_listClaimProcs=ClaimProcs.RefreshForProc(_procedure.ProcNum);
+							_listClaimProcs=ReadClaimProcs();
 						}
 					}
 				}
@@ -2602,7 +2603,7 @@ namespace OpenPmsDental {
 			);
 			//CLAIMS-MOVE-13 (S11, F18): served, the rows as stored, so the date, provider and clinic carried to them send only what changed.
 			bool isServedRows=IsClaimsAreaServedNow() && !ProceduresArea.IsOn();//CLICKS: else its one call does all of it
-			List<ClaimProc> listClaimProcsStored=isServedRows ? ClaimProcs.RefreshForProc(_procedure.ProcNum) : new List<ClaimProc>();
+			List<ClaimProc> listClaimProcsStored=isServedRows ? ReadClaimProcs() : new List<ClaimProc>();
 			ClaimProcs.TrySetProvFromProc(_procedure,_listClaimProcs);
 			#endregion Sync UI with object fields.
 			#region Verify security authorization for provider change and completed proc status change. Can also change a few procedure field values.

@@ -312,7 +312,12 @@ namespace OpenPmsApi.Tests {
 		public void ProcEdit_Wiring_NoBillIns_TheDateLoop_TheProviderAndClinic_EditAll() {
 			string source=ReadSource("OpenPmsDental","Forms","FormProcEdit.cs");
 			string bodySave=MethodBody(source,"private void SaveAndClose(");
-			AssertBefore(bodySave,"List<ClaimProc> listClaimProcsStored=isServedRows ? ClaimProcs.RefreshForProc(_procedure.ProcNum)",
+			//With the window's own right (ReadClaimProcs).
+			foreach(string file in new[] { "FormProcEdit.cs","FormProcEdit.Routed.cs","FormProcEdit.NoBillIns.cs" }) {
+				string sourceOfPart=ReadSource("OpenPmsDental","Forms",file);
+				Assert.IsFalse(sourceOfPart.Contains("ClaimProcs.RefreshForProc(_procedure.ProcNum)") || sourceOfPart.Contains("ClaimProcs.GetOneClaimProc"),file);
+			}
+			AssertBefore(bodySave,"List<ClaimProc> listClaimProcsStored=isServedRows ? ReadClaimProcs()",
 				"ClaimProcs.TrySetProvFromProc(_procedure,_listClaimProcs);");
 			AssertBefore(bodySave,"SendProcFieldsToRowsRouted(new List<ClaimProc> { _listClaimProcs[i] },new List<ClaimProc> { claimProcOld });",
 				"ClaimProcs.Update(_listClaimProcs[i],claimProcOld);");
