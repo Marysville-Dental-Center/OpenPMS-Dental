@@ -598,6 +598,36 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(1,listMessages.Count,string.Join(" | ",listMessages));
 		}
 
+		///<summary>The user's own save is no change of somebody else: what is typed after it begins from what it saved, also when the account is drawn anew in between.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ANoteTypedOnAfterItsOwnSave_IsSavedWithoutAQuestion() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				SaveThroughApi();
+				B.PatientNote patientNote=moduleRig.FactsOf(_accountDb.Olga).PatientNote;
+				System.Text.Json.Nodes.JsonObject stored=moduleRig.Kit!.AddDocument(OpenPmsDentalBusiness.Api.Rows.ApiRowTables.Get<B.PatientNote>(),ApiOperations.UpdatePatientNote,patientNote);
+				moduleRig.Kit.Lists.Serve(ApiOperations.SetPatientNoteFamilyFinancial,call => {
+					stored["FamFinancial"]=call.Body["FamFinancial"]!.DeepClone();
+					return stored.DeepClone();
+				},call => "/patientnotes/"+patientNote.PatNum);
+				moduleRig.Show(_accountDb.Olga);
+				GridOD gridOD=moduleRig.Grid("gridAccount");
+				int countRows=gridOD.ListGridRows.Count;
+				moduleRig.Note.Text="First";
+				moduleRig.Call("UpdateFinNote",EnumNoteSave.Unasked);//another program came to the front
+				moduleRig.WaitUntil(() => !BackgroundSaves.Shared.IsBusy(),"the first save");
+				Assert.AreEqual("First",(string?)stored["FamFinancial"]);
+				moduleRig.Note.Text="First and second";
+				moduleRig.SomebodyAdds(_accountDb.Olga,777,daysAgo:200);
+				moduleRig.WaitUntil(() => gridOD.ListGridRows.Count==countRows+1,"somebody else's adjustment");
+				Assert.AreEqual("First",((B.PatientNote)moduleRig.GetField("_patientNote")!).FamFinancial,"what it began from");
+				moduleRig.Call("UpdateFinNote",EnumNoteSave.BoxLeft);
+				Assert.AreEqual("First and second",(string?)stored["FamFinancial"]);
+			});
+			Assert.AreEqual(0,listMessages.Count,string.Join(" | ",listMessages));
+		}
+
 		///<summary>TYPED-TEXT: nobody waits for a note that is saved in the background. Refused, it comes back into its box when the account was drawn anew meanwhile, and is shown when the box is another family's.</summary>
 		[TestMethod]
 		[Timeout(180000)]

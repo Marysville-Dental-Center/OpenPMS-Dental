@@ -7507,11 +7507,17 @@ namespace OpenPmsDental{
 
 		public void LogOffNow(bool isForced) {
 			PatientNoteL.IsLogOffForced=isForced;//TYPED-TEXT: until somebody signs in (TellWaiting)
-			if(!CloseOpenForms(isForced)) {
-				PatientNoteL.IsLogOffForced=false;
-				return;//A form is still open.  Do not continue to log the user off.
+			try {
+				if(!CloseOpenForms(isForced)) {
+					return;//A form is still open.  Do not continue to log the user off.
+				}
+				FinishLogOff(isForced);
 			}
-			FinishLogOff(isForced);
+			finally {
+				if(Security.CurUser!=null) {//still signed in (a form stayed open, something went wrong) or signed in again
+					PatientNoteL.IsLogOffForced=false;
+				}
+			}
 		}
 
 		private void FinishLogOff(bool isForced) {

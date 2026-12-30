@@ -1324,10 +1324,15 @@ namespace OpenPmsDental {
 
 		///<summary>MA-ROUTE-CHART: what the window saves beside its lists, in one save through the OpenPMS API. False when it was refused: the window stays open.</summary>
 		private bool SaveRouted() {
+			//Copies: a later answer can come while a question of the save is open (Reads_Take), and it compares the boxes with the window's own rows.
+			Patient patientOld=_patOld.Copy();
+			Patient patient=patientOld.Copy();
+			SetPatientTyped(patient);
 			PatientNote patientNoteOld=_patientNote.Copy();
-			_patientNote.Medical=textMedical.Text;
-			_patientNote.Service=textService.Text;
-			_patientNote.MedicalComp=textMedicalComp.Text;
+			PatientNote patientNote=_patientNote.Copy();
+			patientNote.Medical=textMedical.Text;
+			patientNote.Service=textService.Text;
+			patientNote.MedicalComp=textMedicalComp.Text;
 			//No is selected, if no EhrNotPerformed item for current meds documented, launch not performed edit window to allow user to select valid reason.
 			if(radioMedsDocumentedNo.Checked && _EhrNotPerfNum==0) {
 				_EhrNotPerfNum=GetReasonMedsNotDocumented();
@@ -1341,14 +1346,24 @@ namespace OpenPmsDental {
 			}
 			bool isNotRecorded=false;
 			if(!ClinicalL.TrySave(() => ChangedElsewhereL.Save(this,
-				() => isNotRecorded=HealthSaves.SaveMedical(this,_patient,_patOld,_patientNote,patientNoteOld,isMedsDocumented)),_patientNote,patientNoteOld)) {
+				() => isNotRecorded=HealthSaves.SaveMedical(this,patient,patientOld,patientNote,patientNoteOld,isMedsDocumented)))) {
 				return false;
 			}
+			SetPatientTyped(_patient);//for the window that opened this one
+			_patientNote.Medical=patientNote.Medical;
+			_patientNote.Service=patientNote.Service;
+			_patientNote.MedicalComp=patientNote.MedicalComp;
 			if(isNotRecorded) {
 				MsgBox.Show(this,"Current medications documented was not recorded: its code comes from the EHR value sets of the 2027 release, "
 					+"which are not imported.  Import them with the Code System Importer tool in Setup | Chart | EHR.");
 			}
 			return true;
+		}
+
+		private void SetPatientTyped(Patient patient) {
+			patient.SmokingSnoMed=SmokingStatusBox.GetSmokingSnoMed(comboSmokeStatus.SelectedIndex,_patient.SmokingSnoMed);
+			patient.Premed=checkPremed.Checked;
+			patient.MedUrgNote=textMedUrgNote.Text;
 		}
 
 		///<summary>The window for why current medications were not documented. Returns the number of what was saved there, 0 for none.</summary>
@@ -1369,9 +1384,6 @@ namespace OpenPmsDental {
 			if(!CanLeaveDictation() || !CanSaveDictated() || _textLimits.IsTooLong()) {
 				return;
 			}
-			_patient.SmokingSnoMed=SmokingStatusBox.GetSmokingSnoMed(comboSmokeStatus.SelectedIndex,_patient.SmokingSnoMed);
-			_patient.Premed=checkPremed.Checked;
-			_patient.MedUrgNote=textMedUrgNote.Text;
 			if(ClinicalCalls.IsOn()) {
 				if(SaveRouted()) {
 					_dictationDraftBox?.Saved();
@@ -1379,6 +1391,7 @@ namespace OpenPmsDental {
 				}
 				return;
 			}
+			SetPatientTyped(_patient);
 			if(!SetupListsL.TrySave(() => Patients.Update(_patient,_patOld))) {
 				return;
 			}

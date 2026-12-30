@@ -435,6 +435,40 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>The change that the question is about brings a new answer of its own, while the question is open.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AnAnswerThatComesDuringTheQuestion_NeverTakesTheTypedNote() {
+			WindowRig.Run(() => {
+				using Rig rig=new Rig(isApi:true);
+				int countAsked=0;
+				bool isYes=false;
+				ChangedElsewhereL.FuncAskOverride=x => {
+					countAsked++;
+					rig.Practice!.History["PatientNote"]!["Service"]="Service "+countAsked;
+					rig.Happens();
+					Rig.WaitUntil(() => rig.Find("textService").Text=="Service "+countAsked,"the answer during the question");
+					return isYes;
+				};
+				using Disposable disposable=new Disposable(() => ChangedElsewhereL.FuncAskOverride=null);
+				rig.Find("textMedical").Text="Being typed";
+				rig.Find("textMedUrgNote").Text="Urgent, being typed";
+				rig.Practice!.History["PatientNote"]!["Medical"]="Changed elsewhere";
+				rig.Practice.History["Patient"]!["MedUrgNote"]="Urgent elsewhere";
+				WindowRig.Call(rig.Window,"butSave_Click");
+				Assert.AreEqual(1,countAsked);
+				Assert.AreEqual(DialogResult.None,rig.Window.DialogResult);
+				Assert.AreEqual("Being typed",rig.Find("textMedical").Text);
+				Assert.AreEqual("Urgent, being typed",rig.Find("textMedUrgNote").Text);
+				isYes=true;
+				rig.TakeCalls();
+				WindowRig.Call(rig.Window,"butSave_Click");
+				Assert.AreEqual(2,countAsked,"a No is no Yes for the next time");
+				ClinicalKit.AssertJson("{\"Medical\":\"Being typed\",\"MedUrgNote\":\"Urgent, being typed\"}",rig.GetBody());
+				Assert.AreEqual(DialogResult.OK,rig.Window.DialogResult);
+			});
+		}
+
 		[TestMethod]
 		[Timeout(180000)]
 		public void NoAnswer_NothingCanBeSaved_AndTheHistoryComesLater() {

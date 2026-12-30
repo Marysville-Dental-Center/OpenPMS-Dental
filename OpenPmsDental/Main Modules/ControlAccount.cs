@@ -2915,6 +2915,7 @@ namespace OpenPmsDental {
 					textFinNote.Text=famFinancial;//the box shows what is stored
 				}
 				_patientNote.FamFinancial=famFinancial;
+				_famFinNoteOnLoad=famFinancial;//what is typed after this begins from it, also when the account is drawn anew (FillNotesRead)
 				PatientNote patientNote=_patientNote.Copy();
 				IsFinNoteChanged=false;
 				PatientNoteL.Save(this,noteSave,textFinNote.Text,() => PatientNotes.Update(patientNote,patientNoteOld,guarantor),
@@ -2934,6 +2935,7 @@ namespace OpenPmsDental {
 				if(!IsFinNoteChanged || patientNoteShown.FamFinancial==text) {//else an earlier note of this box was refused too, and began from its text
 					patientNoteShown.FamFinancial=textBegun;
 				}
+				_famFinNoteOnLoad=patientNoteShown.FamFinancial;
 				IsFinNoteChanged=true;
 				return true;
 			}
@@ -2972,6 +2974,7 @@ namespace OpenPmsDental {
 					textUrgFinNote.Text=famFinUrgNote;//the box shows what is stored
 				}
 				_family.ListPats[0].FamFinUrgNote=famFinUrgNote;
+				_famUrgFinNoteOnLoad=famFinUrgNote;
 				Patient patientNew=_family.ListPats[0].Copy();
 				IsUrgFinNoteChanged=false;
 				PatientNoteL.Save(this,noteSave,textUrgFinNote.Text,() => Patients.Update(patientNew,patientOld),
@@ -2985,6 +2988,7 @@ namespace OpenPmsDental {
 				if(!IsUrgFinNoteChanged || familyShown.ListPats[0].FamFinUrgNote==text) {
 					familyShown.ListPats[0].FamFinUrgNote=textBegun;
 				}
+				_famUrgFinNoteOnLoad=familyShown.ListPats[0].FamFinUrgNote;
 				IsUrgFinNoteChanged=true;
 				return true;
 			}
