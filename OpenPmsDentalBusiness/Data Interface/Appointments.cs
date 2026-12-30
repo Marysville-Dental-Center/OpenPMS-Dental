@@ -4912,7 +4912,9 @@ namespace OpenPmsDentalBusiness{
 		///Set useApptDrawingSettings to true if the user double clicked on the appointment schedule in order to make a new appointment.
 		///It will utilize the global static properties to help set required fields for "Scheduled" appointments.
 		///Otherwise, simply sets the corresponding PatNum and then the status to "Unscheduled".</summary>
-		public static Appointment MakeNewAppointment(Patient patient,DateTime aptDateTime,long opNum,bool useApptDrawingSettings,bool? hasCompletedProcedures=null) {
+		public static Appointment MakeNewAppointment(Patient patient,DateTime aptDateTime,long opNum,bool useApptDrawingSettings,bool? hasCompletedProcedures=null,
+			List<Schedule> listSchedulesShown=null)
+		{
 			Appointment appointment=new Appointment();
 			appointment.IsMirrored=GetIsMirroredDefault();//25.3: new appointments take the ApptMirrorSecondary default.
 			if(patient!=null) {
@@ -4938,7 +4940,7 @@ namespace OpenPmsDentalBusiness{
 					appointment.DateTimeAskedToArrive=appointment.AptDateTime.AddMinutes(-patient.AskToArriveEarly);
 				}
 				appointment.Op=opNum;
-				appointment=AssignFieldsForOperatory(appointment);
+				appointment=AssignFieldsForOperatory(appointment,listSchedulesShown);
 				appointment.AptStatus=ApptStatus.Scheduled;
 			}
 			else {
@@ -5508,12 +5510,15 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		///<summary>Assigns the ProvNum, ProvHyg, IsHygiene, and ClinicNum to the appointment based on the appointment's operatory.
-		///Returns the updated appointment.</summary>
-		public static Appointment AssignFieldsForOperatory(Appointment appointmentNow) {
+		///Returns the updated appointment. listSchedulesShown: the hours of its day, when the schedule on the screen has them (CLICKS); null: they are read.</summary>
+		public static Appointment AssignFieldsForOperatory(Appointment appointmentNow,List<Schedule> listSchedulesShown=null) {
 			Appointment appointment=appointmentNow.Copy();
 			Operatory operatory=Operatories.GetOperatory(appointment.Op);
 			List<Schedule> listSchedulesPeriod;
-			if(Api.AppointmentsArea.AppointmentCalls.IsPlainReadOn()) {//PLAIN-READS: only the providers' hours count here
+			if(listSchedulesShown!=null) {
+				listSchedulesPeriod=listSchedulesShown;
+			}
+			else if(Api.AppointmentsArea.AppointmentCalls.IsPlainReadOn()) {//PLAIN-READS: only the providers' hours count here
 				listSchedulesPeriod=Api.AppointmentsArea.ScheduleReads.ReadDay(appointment.AptDateTime.Date,new Api.AppointmentsArea.ScheduleScope(Providers.GetDeepCopy().Select(x => x.ProvNum),new long[0],0)).ListSchedules;
 			}
 			else {

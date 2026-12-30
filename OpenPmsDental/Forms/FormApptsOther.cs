@@ -25,6 +25,8 @@ namespace OpenPmsDental {
 		public DateTime DateTNew;
 		///<summary>True if user double clicked on a blank area of appt module to get to this point. Also, pass in DateTimeClicked and OpNumClicked.</summary>
 		public bool IsInitialDoubleClick;
+		///<summary>CLICKS: the hours that the schedule shows, for whose a new appointment at the clicked place is. Null: they are read.</summary>
+		public Func<List<Schedule>> FuncGetSchedulesShown;
 		public bool IsShowCompletePlanned;
 		public bool IsForTask=false;
 		///<summary>After closing, this may contain aptNums of appointments that should be placed on the pinboard. Used when picking appointment for task lists or when the GoTo, Create new, or Recall buttons are pushed.</summary>
@@ -521,7 +523,7 @@ namespace OpenPmsDental {
 				isSchedulingUnscheduled=true;
 			}
 			Appointment appointmentNew=aptNum!=0 || _patientAppointments==null ? null
-				: AppointmentL.MakeNewAppointment(_patient,IsInitialDoubleClick,DateTNew,OpNumNew,_patientAppointments.HasCompletedProcedures);
+				: AppointmentL.MakeNewAppointment(_patient,IsInitialDoubleClick,DateTNew,OpNumNew,_patientAppointments.HasCompletedProcedures,FuncGetSchedulesShown?.Invoke());
 			using FormApptEdit formApptEdit=new FormApptEdit(aptNum,patNum:_patient.PatNum,useApptDrawingSettings:IsInitialDoubleClick,patient:_patient,dateTNew:DateTNew,opNumNew:OpNumNew,
 				appointmentNew:appointmentNew);
 			formApptEdit.IsNew=(aptNum==0);

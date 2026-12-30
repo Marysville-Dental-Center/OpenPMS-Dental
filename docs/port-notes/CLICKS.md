@@ -37,6 +37,7 @@ Every area read and saved through the API, each answer after 5 ms. "One after an
 | Select Patient: a pause in the typing | 1 | 1 | 1 | 0 | 0 | measured; letters typed without a pause ask nothing |
 | The next day in the schedule | 1 | 1 | 1 | 0 | 0 | measured |
 | An appointment dragged to another time | 1 (before 3) | 3 | 1 | 3 | 1 | measured before; now the move alone, when its patient is on the screen. The schedule comes with the move's answer, and the patient is read again only after a break, or a Yes to the question whether their status follows the operatory |
+| A double click on a free place in the schedule, for the patient shown: until Edit Appointment is there | 2 (before 3) | 3 | 2 | 2 | 1 | by code; the patient's appointments, then the window. The provider's hours are those on the screen |
 | Edit Appointment opened; saved | 1; 1 | 1 | 1 | 0; 1 | 0; 1 | measured |
 | Edit Procedure opened | 1 | 1 | 1 | 0 | 0 | measured |
 | Edit Claim opened from Account | 3 (before 5) | 5 | 3 | 3 | 1 | the window's two measured (the claim, then the hold on it), the rest by code |

@@ -390,6 +390,24 @@ namespace OpenPmsApi.Tests {
 			AssertSame(MakeNew,"/schedules/Day?SchedDate="+_dateTimeAppt.AddDays(1).ToString("yyyy-MM-dd")+"&ClinicNum=0&ProvNums="+string.Join(",",Providers.GetDeepCopy().Select(x => x.ProvNum))
 				+"\n/appointments/NewEdit?PatNum="+_patient.PatNum+"&AptStatus=Scheduled&AptDate="+_dateTimeAppt.AddDays(1).ToString("yyyy-MM-dd")+"&Parts=Comms,Balances,EstPatientPortion");
 		}
+
+		///<summary>CLICKS: a double click in the schedule. Whose the new visit is, is said by the hours that are on the screen; they are asked for only without them.</summary>
+		[TestMethod]
+		public void ANewAppointment_WithTheHoursShown_AsksNothing() {
+			using Rig rig=new Rig(isApi:true);
+			rig.Kit!.Api.Documents["/schedules/Day"]=new JsonObject { ["Items"]=new JsonArray() };
+			DateTime dateTime=_dateTimeAppt.AddDays(1);
+			const long PROV_SCHEDULED=987654;
+			Schedule MakeHours(DateTime date) => new Schedule { SchedType=ScheduleType.Provider,ProvNum=PROV_SCHEDULED,SchedDate=date,StartTime=TimeSpan.FromHours(8),StopTime=TimeSpan.FromHours(17),
+				Ops=new List<long> { _operatoryNum } };
+			rig.TakeAsked();
+			Appointment MakeWith(List<Schedule>? listSchedules) => Appointments.MakeNewAppointment(_patient,dateTime,_operatoryNum,true,false,listSchedules!);
+			Assert.AreEqual(PROV_SCHEDULED,MakeWith(new List<Schedule> { MakeHours(dateTime.Date) }).ProvNum);
+			Assert.AreNotEqual(PROV_SCHEDULED,MakeWith(new List<Schedule> { MakeHours(dateTime.Date.AddDays(1)) }).ProvNum,"of another day");
+			Assert.AreEqual("",rig.TakeAsked());
+			MakeWith(null);
+			StringAssert.StartsWith(rig.TakeAsked(),"/schedules/Day?");
+		}
 		#endregion The same in both ways to read
 
 		#region Before the answer, and without one

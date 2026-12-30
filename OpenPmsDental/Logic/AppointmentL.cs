@@ -358,7 +358,10 @@ namespace OpenPmsDental{
 		///It will utilize the global static properties to help set required fields for "Scheduled" appointments.
 		///Otherwise, simply sets the corresponding PatNum and then the status to "Unscheduled".</summary>
 		///<param name="hasCompletedProcedures">Null: looked up when it is needed.</param>
-		public static Appointment MakeNewAppointment(Patient patient,bool useApptDrawingSettings,DateTime? dateTNew=null,long? opNumNew=null,bool? hasCompletedProcedures=null) {
+		///<param name="listSchedulesShown">As for Appointments.AssignFieldsForOperatory.</param>
+		public static Appointment MakeNewAppointment(Patient patient,bool useApptDrawingSettings,DateTime? dateTNew=null,long? opNumNew=null,bool? hasCompletedProcedures=null,
+			List<Schedule> listSchedulesShown=null)
+		{
 			//Appointments.MakeNewAppointment may or may not use apptDateTime depending on useApptDrawingSettings,
 			//however it's safer to just pass in the appropriate datetime verses DateTime.MinVal.
 			DateTime apptDateTime=DateTime.MinValue;
@@ -370,7 +373,7 @@ namespace OpenPmsDental{
 				opNum=opNumNew.Value;
 			}
 			//Make the appointment in memory
-			Appointment appointment=Appointments.MakeNewAppointment(patient,apptDateTime,opNum,useApptDrawingSettings,hasCompletedProcedures);
+			Appointment appointment=Appointments.MakeNewAppointment(patient,apptDateTime,opNum,useApptDrawingSettings,hasCompletedProcedures,listSchedulesShown);
 			if(patient.AskToArriveEarly>0 && useApptDrawingSettings) {
 				MessageBox.Show(Lan.g("FormApptsOther","Ask patient to arrive")+" "+patient.AskToArriveEarly
 					+" "+Lan.g("FormApptsOther","minutes early at")+" "+appointment.DateTimeAskedToArrive.ToShortTimeString()+".");

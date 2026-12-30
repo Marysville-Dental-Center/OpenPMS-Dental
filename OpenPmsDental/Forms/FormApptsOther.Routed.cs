@@ -38,7 +38,7 @@ namespace OpenPmsDental {
 			appointment.AptDateTime=DateTimeClicked;
 			appointment.Op=OpNumClicked;
 			appointment.DateTimeAskedToArrive=Appointments.GetAskedToArrive(_patient,appointment.AptDateTime);
-			appointment=Appointments.AssignFieldsForOperatory(appointment);
+			appointment=Appointments.AssignFieldsForOperatory(appointment,FuncGetSchedulesShown?.Invoke());
 			AppointmentPlacedResult appointmentPlacedResult=null;
 			if(!AppointmentL.TrySave(this,() => {
 				AppointmentCalls.IsRouted();//throws when the API cannot be used

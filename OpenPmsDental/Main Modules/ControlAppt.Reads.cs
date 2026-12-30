@@ -298,6 +298,14 @@ namespace OpenPmsDental {
 			return GetRowShown(appointment.AptNum)?.PatientPortion??Appointments.GetEstPatientPortion(appointment);
 		}
 
+		///<summary>The hours on the screen are those that a dragged appointment gets its provider by, too, and they follow what others change. While the schedule is read or saved past the API, the window
+		///reads them.</summary>
+		private void GiveSchedulesShown(FormApptsOther formApptsOther) {
+			if(IsPeriodReadThroughApi && AppointmentCalls.IsOn()) {
+				formApptsOther.FuncGetSchedulesShown=() => contrApptPanel.ListSchedules;
+			}
+		}
+
 		///<summary>A blockout is looked for among those that are drawn, and its save looks for the others by itself. Null, and they are read, while the schedule is read or saved past the API.</summary>
 		private List<Schedule>? GetSchedulesInTheWay() {
 			return IsPeriodReadThroughApi && AppointmentCalls.IsOn() ? contrApptPanel.ListSchedules : null;

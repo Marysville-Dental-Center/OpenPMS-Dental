@@ -328,6 +328,7 @@ namespace OpenPmsDental {
 					formApptsOther.SetPatientAppointments(patientAppointments);
 					CheckStatus();
 					formApptsOther.IsInitialDoubleClick=true;
+					GiveSchedulesShown(formApptsOther);
 					formApptsOther.DateTimeClicked=contrApptPanel.DateTimeClicked;
 					formApptsOther.OpNumClicked=contrApptPanel.OpNumClicked;
 					formApptsOther.DateTNew=e.DateT;
@@ -3235,6 +3236,7 @@ namespace OpenPmsDental {
 			using FormApptsOther formApptsOther=new FormApptsOther(_patient.PatNum,pinBoard.ListPinBoardItems.Select(x => x.AptNum).ToList());
 			formApptsOther.SetPatientAppointments(patientAppointments);
 			formApptsOther.IsInitialDoubleClick=didInitialClick;
+			GiveSchedulesShown(formApptsOther);
 			formApptsOther.DateTimeClicked=contrApptPanel.DateTimeClicked;
 			formApptsOther.OpNumClicked=contrApptPanel.OpNumClicked;
 			formApptsOther.DateTNew=dateTime;
@@ -3254,6 +3256,7 @@ namespace OpenPmsDental {
 			using FormApptsOther formApptsOther=new FormApptsOther(_patient.PatNum,pinBoard.ListPinBoardItems.Select(x => x.AptNum).ToList());
 			formApptsOther.SetPatientAppointments(patientAppointments);
 			formApptsOther.IsInitialDoubleClick=didInitialClick;
+			GiveSchedulesShown(formApptsOther);
 			formApptsOther.DateTimeClicked=contrApptPanel.DateTimeClicked;
 			formApptsOther.OpNumClicked=contrApptPanel.OpNumClicked;
 			formApptsOther.ShowDialog();
