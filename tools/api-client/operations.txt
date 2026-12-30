@@ -221,6 +221,8 @@ getEmailAttach
 listEmailAttaches
 createEmailAttach
 deleteEmailAttach
+uploadEmailAttach
+getEmailAttachFile
 getEmailAutograph
 createEmailAutograph
 updateEmailAutograph
