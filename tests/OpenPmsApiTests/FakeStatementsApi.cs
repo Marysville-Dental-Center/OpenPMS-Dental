@@ -662,7 +662,7 @@ namespace OpenPmsApi.Tests {
 		///<summary>A list answer: the last page (Next null, which the serializer would leave out) at the server's time.</summary>
 		private static FakeAnswer List(object value) {
 			JsonObject jsonObject=JsonSerializer.SerializeToNode(value,value.GetType(),ApiJson.Options)!.AsObject();
-			jsonObject["Next"]=null;
+			jsonObject.TryAdd("Next",null);
 			jsonObject["ServerDateTime"]="2026-12-12T18:00:00Z";
 			return new FakeAnswer { Status=200,Body=jsonObject.ToJsonString() };
 		}
