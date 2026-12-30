@@ -18,7 +18,7 @@ namespace OpenPmsApi.Tests {
 		///<summary>Set to 1 to write the list anew.</summary>
 		private const string ENV_WRITE="OPMS_WRITE_API_AREAS";
 		private const string ABOUT="What Open PMS - Dental looks for in getCapabilities before it uses an area of the API. Saves: every operation of saves, the feature on its path (null: none) and the jobs' features on theirs. "
-			+"Reads: every operation of reads, without a feature. An area without saves or reads has none. Made by AreaListTests; write it anew with "+ENV_WRITE+"=1.";
+			+"Reads: every operation of reads, and readFeatures on their paths; the area's own feature is not asked. An area without saves or reads has none. Made by AreaListTests; write it anew with "+ENV_WRITE+"=1.";
 
 		[TestMethod]
 		public void List_IsWhatTheProgramAsksFor() {
@@ -46,6 +46,7 @@ namespace OpenPmsApi.Tests {
 			JsonNode ledger=jsonArray.Single(x => (string)x!["area"]!=="Ledger")!;
 			Assert.AreEqual("/payments LedgerArea",(string)ledger["path"]!+" "+(string)ledger["feature"]!);
 			CollectionAssert.AreEqual(new[] { "/workflow/jobs FinanceCharges","/workflow/jobs LateCharges" },ledger["jobs"]!.AsArray().Select(x => (string)x!["path"]!+" "+(string)x!["feature"]!).ToArray());
+			Assert.AreEqual(ApiRouting.GetReadFeatures(ApiArea.ReferenceData).Count,jsonArray.Single(x => (string)x!["area"]!=="ReferenceData")!["readFeatures"]!.AsArray().Count);
 			Assert.IsNull(jsonArray.Single(x => (string)x!["area"]!=="Maintenance")!["feature"]);
 		}
 
@@ -61,6 +62,7 @@ namespace OpenPmsApi.Tests {
 					["jobs"]=new JsonArray(ApiRouting.GetJobFeatures(apiArea).Select(x => (JsonNode)new JsonObject { ["path"]=x.path,["feature"]=x.feature }).ToArray()),
 					["saves"]=ToArray(ApiRouting.GetOperationIds(apiArea)),
 					["reads"]=ToArray(ApiRouting.GetReadOperationIds(apiArea)),
+					["readFeatures"]=new JsonArray(ApiRouting.GetReadFeatures(apiArea).Select(x => (JsonNode)new JsonObject { ["path"]=x.path,["feature"]=x.feature }).ToArray()),
 				});
 			}
 			JsonObject jsonObject=new JsonObject { ["about"]=ABOUT,["areas"]=jsonArray };

@@ -38,6 +38,9 @@ namespace OpenPmsDentalBusiness.Api {
 	}
 
 	public static class StartWithoutDatabase {
+		///<summary>The program's exit code when a release is not published because card payments would stop (after ReleaseCombinations.EXIT_CODE).</summary>
+		public const int EXIT_CODE_CARDS=180;
+
 		///<summary>Tests only.</summary>
 		public static Func<bool>? FuncIsOnOverride;
 
@@ -83,14 +86,17 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		///<summary>What a start with a database asks of the practice's settings before it goes on (FormOpenDental.PrefsStartup, PrefL), and what only the lists can say here, so it is asked once they are read: why
-		///this program must not go on, for whoever sits there; "" when it may. isPublishing: this computer is about to publish this release; else HL7 messages are no question, as with a database. It can wait for
-		///the API. exitCode: 0 with "".</summary>
+		///this program must not go on, for whoever sits there; "" when it may. isPublishing: this computer is about to publish this release; else HL7 messages and card companies are no question for it. It can
+		///wait for the API. exitCode: 0 with "".</summary>
 		public static string GetProblemOfPractice(bool isPublishing,string cultureName,out int exitCode) {
-			return GetProblemOfPractice(isPublishing,cultureName,ClaimsLegacySetting.TryGetOwner(),() => Hl7InterfaceGuard.GetReasonNotToUpdate(),out exitCode);
+			return GetProblemOfPractice(isPublishing,cultureName,ClaimsLegacySetting.TryGetOwner(),() => Hl7InterfaceGuard.GetReasonNotToUpdate(),
+				() => Ledger.CardCompanyCheck.GetReasonNotToPublish(ApiConnection.GetCapabilitiesOpening),out exitCode);
 		}
 
 		///<summary>With its inputs, for the tests.</summary>
-		public static string GetProblemOfPractice(bool isPublishing,string cultureName,ClaimsAreaOwner? claimsAreaOwner,Func<string> funcGetHl7Reason,out int exitCode) {
+		public static string GetProblemOfPractice(bool isPublishing,string cultureName,ClaimsAreaOwner? claimsAreaOwner,Func<string> funcGetHl7Reason,Func<string> funcGetCardReason,
+			out int exitCode)
+		{
 			exitCode=0;
 			string problem=ClaimsLegacySetting.GetCanadaRefusal(claimsAreaOwner,cultureName);
 			if(problem!="") {
@@ -104,8 +110,14 @@ namespace OpenPmsDentalBusiness.Api {
 			problem=isPublishing ? funcGetHl7Reason() : "";
 			if(problem!="") {
 				exitCode=Hl7InterfaceGuard.EXIT_CODE_UPDATE;
+				return problem;
 			}
-			return problem;
+			problem=isPublishing ? funcGetCardReason() : "";
+			if(problem!="") {
+				exitCode=EXIT_CODE_CARDS;
+				return "This version is not published yet, and nothing was changed. "+problem+" Keep working with the version you had until then.";
+			}
+			return "";
 		}
 	}
 }

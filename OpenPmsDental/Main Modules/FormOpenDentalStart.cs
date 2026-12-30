@@ -77,14 +77,22 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>Once the lists are here: what a start with a database asks of the practice's settings (Canada's claims, whose the claims are, HL7 messages before this release is published). False: the program ends.
-		///True with a database, where PrefsStartup has asked.</summary>
-		private static bool CheckPracticeWithoutDatabase() {
-			if(!StartWithoutDatabase.IsOn) {
+		///<summary>Once the OpenPMS API's lists are here: what a start with a database asks of the practice's settings (Canada's claims, whose the claims are, HL7 messages before this release is published; PrefsStartup
+		///has asked it where there is one), and the card companies, whose logins no computer has any more. False: the program ends.</summary>
+		private static bool CheckPracticeWithLists() {
+			if(!ApiLists.IsOn()) {
 				return true;
 			}
-			string problem=StartWithoutDatabase.GetProblemOfPractice(PrefL.IsPublishNoted,System.Globalization.CultureInfo.CurrentCulture.Name,out int exitCode);
+			bool isPublishing=StartWithoutDatabase.IsOn && PrefL.IsPublishNoted;
+			int exitCode=0;
+			string problem=StartWithoutDatabase.IsOn ? StartWithoutDatabase.GetProblemOfPractice(isPublishing,System.Globalization.CultureInfo.CurrentCulture.Name,out exitCode) : "";
 			if(problem=="") {
+				if(!isPublishing && Security.IsAuthorized(EnumPermType.Setup,true)) {//in use already: only card payments suffer, so it is said to whoever can change it, and the day goes on
+					string reasonCards=OpenPmsDentalBusiness.Api.Ledger.CardCompanyCheck.GetReasonNotToPublish(ApiConnection.GetCapabilitiesOpening);
+					if(reasonCards!="") {
+						MessageBox.Show(reasonCards,"Open PMS - Dental");
+					}
+				}
 				return true;
 			}
 			ApiLog.Write("RD-9: the program does not go on with this practice, exit code "+exitCode+".");

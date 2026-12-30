@@ -652,7 +652,7 @@ namespace OpenPmsDental{
 					return;//Cancelled: the program is closing.
 				}
 				StartApiStreamSoon();
-				if(!WaitForListsOfUser() || !CheckPracticeWithoutDatabase()) {
+				if(!WaitForListsOfUser() || !CheckPracticeWithLists()) {
 					return;
 				}
 				MakeFromLists(isListsRead:true);

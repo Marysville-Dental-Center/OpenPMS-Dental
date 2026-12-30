@@ -62,7 +62,8 @@ Two questions come before the pending steps, before the backup and any change, a
   one ([api-hl7.md](../specs/api-hl7.md#5-steps)). It is asked again before the release is published, since the steps may have run already. In a build without such an area nothing is read or asked.
 
 Two more questions belong to the areas that go through the OpenPMS API (exit 179): whether the release was made with areas that go together (`ReleaseCombinations`, asked before any connection), and whether the claims of this practice are the API's to write as soon as
-procedures or insurance plans are ([api-reads.md](../specs/api-reads.md#11-order-and-packages)).
+procedures or insurance plans are ([api-reads.md](../specs/api-reads.md#11-order-and-packages)). Without a database one more is asked before the release is published (exit 180): whether the OpenPMS API runs the card payments of every
+company that the practice uses.
 
 No case offers a "downgrade". Open Dental's `UpdateFiles` and `UpdateFilesSegment` rows are never read. The only code that names them is `DocumentMiscs.DeleteOpenDentalUpdateFiles`, which adoption calls.
 

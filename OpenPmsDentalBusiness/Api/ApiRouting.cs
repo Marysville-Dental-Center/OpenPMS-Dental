@@ -156,7 +156,7 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>READS-G6 (docs/specs/api-reads.md, section 11): the areas whose screens and lists this release reads through the API: the switch. Empty: every area lands switched off, and the one
 		///release that has everything puts them all in at once. Only tests switch one on (FuncIsReadRoutedOverride). An area goes in together with its operations (GetReadOperationIds),
-		///and only when no table its screens show is still written directly (ReadAreaTests). ReferenceData also only when ProgramLinkCredentialCalls.NotServed is empty.</summary>
+		///and only when no table its screens show is still written directly (ReadAreaTests). ReferenceData also only from a server that makes the card companies' calls (GetReadFeatures).</summary>
 		public static IReadOnlyList<ApiArea> AreasReadOfRelease { get; }=Array.Empty<ApiArea>();
 
 		///<summary>The areas whose screens and lists this build reads through the API.</summary>

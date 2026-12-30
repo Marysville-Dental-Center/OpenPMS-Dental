@@ -116,22 +116,25 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void WithoutADatabase_CanadaAndHl7_AreAskedToo() {
+		public void WithoutADatabase_CanadaHl7AndTheCardCompanies_AreAskedToo() {
 			int countAsked=0;
-			string Ask(bool isPublishing,string cultureName,ClaimsAreaOwner claimsAreaOwner,string hl7,out int exitCode) {
-				return StartWithoutDatabase.GetProblemOfPractice(isPublishing,cultureName,claimsAreaOwner,() => { countAsked++; return hl7; },out exitCode);
+			string Ask(bool isPublishing,string cultureName,ClaimsAreaOwner claimsAreaOwner,string hl7,out int exitCode,string cards="") {
+				return StartWithoutDatabase.GetProblemOfPractice(isPublishing,cultureName,claimsAreaOwner,() => { countAsked++; return hl7; },() => { countAsked++; return cards; },out exitCode);
 			}
 			Assert.AreEqual("",Ask(false,"en-US",ClaimsAreaOwner.ApiProgramSends,"HL7",out int exitCode));
 			Assert.AreEqual(0,exitCode);
 			Assert.AreEqual(0,countAsked,"A release that is published already is not questioned, as with a database.");
 			Assert.AreEqual("HL7",Ask(true,"en-US",ClaimsAreaOwner.Api,"HL7",out exitCode));
 			Assert.AreEqual(Hl7InterfaceGuard.EXIT_CODE_UPDATE,exitCode);
+			Assert.AreEqual("",Ask(false,"en-US",ClaimsAreaOwner.Api,"",out exitCode,"Cards."),"In use already: said beside, and the day goes on.");
+			Assert.AreEqual("This version is not published yet, and nothing was changed. Cards. Keep working with the version you had until then.",Ask(true,"en-US",ClaimsAreaOwner.Api,"",out exitCode,"Cards."));
+			Assert.AreEqual(StartWithoutDatabase.EXIT_CODE_CARDS,exitCode);
 			Assert.AreEqual("",Ask(true,"en-US",ClaimsAreaOwner.Api,"",out exitCode));
 			Assert.AreEqual(0,exitCode);
 			Assert.AreEqual(ClaimsLegacySetting.TextCanadaNotStarted,Ask(true,"fr-CA",ClaimsAreaOwner.ApiProgramSends,"HL7",out exitCode));
 			Assert.AreEqual("",Ask(false,"fr-CA",ClaimsAreaOwner.Api,"",out exitCode),"Canada's claims by the API.");
 			string text=ApiAreaTests.ReadSource("OpenPmsDental","Main Modules","FormOpenDental.cs");
-			int index=text.IndexOf("CheckPracticeWithoutDatabase()",StringComparison.Ordinal);
+			int index=text.IndexOf("CheckPracticeWithLists()",StringComparison.Ordinal);
 			Assert.IsTrue(index>text.IndexOf("StartApiStreamSoon();",StringComparison.Ordinal) && index<text.IndexOf("PrefL.PublishAfterSignIn();",StringComparison.Ordinal),"Once the lists are here, and before the release is published.");
 		}
 
