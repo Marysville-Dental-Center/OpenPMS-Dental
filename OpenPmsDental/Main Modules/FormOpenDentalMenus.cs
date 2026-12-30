@@ -133,7 +133,9 @@ namespace OpenPmsDental{
 		#region File
 		///<summary>File Main</summary>
 		private void LayoutMenuFile(MenuItemOD menuItemFile) {
-			menuItemFile.Add("User Password",menuItemPassword_Click);
+			if(!DomainLogin.IsWindowsAccountsOnly) {//else nobody has a password here (docs/specs/api-reads.md, 8.6)
+				menuItemFile.Add("User Password",menuItemPassword_Click);
+			}
 			menuItemFile.Add("User Email Address",menuItemUserEmailAddress_Click);
 			menuItemFile.Add("User Settings",menuItemUserSettings_Click);
 			//API-1: the signed-in user's PIN for the practice's shared devices (docs/specs/openpms-api-mode.md, 3.8).

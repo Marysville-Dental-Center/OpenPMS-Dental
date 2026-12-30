@@ -44,6 +44,7 @@ namespace OpenPmsDentalBusiness {
 			if(!string.IsNullOrEmpty(errorMsg)) {
 				return errorMsg;
 			}
+			//FALLBACK until importCanadianCarriers.ListText: the API keeps the list itself, and says that it is the one imported last. So does the entry below.
 			EtransMessageText msgTextPrev=EtransMessageTexts.GetMostRecentForType(EtransType.ItransNcpl);
 			if(msgTextPrev!=null && msgTextPrev.MessageText==json) {
 				if(isAutomatic) {
