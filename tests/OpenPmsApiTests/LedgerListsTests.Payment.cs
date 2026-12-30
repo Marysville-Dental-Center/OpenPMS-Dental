@@ -263,7 +263,7 @@ namespace OpenPmsApi.Tests {
 				}
 				arrayTexts[i]=CardApprovalL.GetPossible(cardTransaction);
 				if(i==1) {
-					Assert.AreEqual("/payments?PayNums="+payNum,rig.TakeAsked());
+					Assert.AreEqual("/payments?PayNums="+payNum+"&Limit=1000",rig.TakeAsked());
 					rig.Practice.DictLists[PAYMENTS]=_ => throw new InvalidOperationException("Not now");
 					Assert.AreEqual("A payment on the account may be this one already.",CardApprovalL.GetPossible(cardTransaction));
 				}

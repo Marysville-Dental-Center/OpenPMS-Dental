@@ -84,7 +84,7 @@ Switched off, with [LedgerListsTests.Charges](../../tests/OpenPmsApiTests/Ledger
 - **The splits of the screen** are the window's to add, since nothing has stored them. The payment is asked for with `ExceptPayNum`; then the program's own code puts each split on what it is attached to, and what is left of them, with the credits that still have something, on the open charges (`PaymentEdit.LinkSplitsOfScreen`). Edit Payment (P6) uses the same.
 - **Select Procedure** has the one rule of the account now, not one of its own (Y2). A split that was taken away on the screen no longer counts (YB3). The three ways to count credits are looked at in the same answer and ask nothing.
 - **Add Multiple Adjustments** is covered until the answer is there. Where the practice sends accounts to the collection agency, `getNewAdjustmentEdit` says whether the family is with it. What is changed elsewhere meanwhile comes into the grid; what was added here, and what is chosen, stays.
-- **Income Transfer Manager** sends its save of the claim payments by total as before, then asks for the charges and for the transfers, each for its grid. Whether a button has anything to do is what the API says; with a reason why no transfer can be made the button stays on and says it.
+- **Income Transfer Manager** sends its save of the claim payments by total as before, then asks for the charges and for the transfers, each for its grid. The specification does not say which events change `listPayments`, so the transfers are read again after a save and with each new answer of the charges, which every transfer changes. Whether a button has anything to do is what the API says; with a reason why no transfer can be made the button stays on and says it.
 - **Still read from the database:** whether a chosen procedure is of an ortho case.
 - **Missing in the specification:** with `Transfer`, the claim payments by total that were not transferred yet, which only a user without the right to make a payment can have; whether a procedure is of an ortho case.
 
@@ -200,7 +200,7 @@ The parts below say what was needed when both were compared. This is what the sp
 | Section 15, X-Charge's own report | `importXChargeTransactions`, then `listXChargeDifferences` for the comparison with the payments | five reports of one window, each asked for in `Parts` |
 | New: CareCredit Transactions, and an invoice for a super family | `listCareCreditResponses`; `listInvoiceChoices` | they were not in this note |
 | When an open list is out of date | the events `recurringcharge.*` and `creditcard.*`; an open list compares its rows alone | whoever opens or refreshes a list asks the server, and so does Send |
-| Y4 and Y13, screens of the saves | transfers name `getAccountCharges`, the saves of a plan `getPayPlanEdit`, cards `listCreditCards`, one adjustment `getAccountModule`, settling a charge in doubt the three lists | `runRecurringCharges` names none: the lists follow its events |
+| Y4 and Y13, screens of the saves | transfers name `getAccountCharges`, the saves of a plan `getPayPlanEdit`, cards `listCreditCards`, one adjustment `getAccountModule`, settling a charge in doubt the three lists | `runRecurringCharges` names none: the lists follow its events. `setCreditCardOrder` names none either: Up and Down in Credit Card Manage are two calls, the save and the list |
 
 **Still open:** only the shorter answer without settled charges (Y1). It keeps no window from being built.
 

@@ -221,10 +221,18 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>Of the thread of the window under test.</summary>
+		[ThreadStatic]
+		private static Form? _formOpen;
+
+		private static IEnumerable<string> ListNotices(Control control) {
+			return (control is ScreenNoticePanel ? new[] { control.Text } : new string[0]).Concat(control.Controls.Cast<Control>().SelectMany(ListNotices)).Where(x => x!="");
+		}
+
 		private static void WaitUntil(Func<bool> func,string what) {
 			DateTime dateTimeEnd=DateTime.Now.AddSeconds(30);
 			while(!func()) {
-				Assert.IsTrue(DateTime.Now<dateTimeEnd,"Did not happen: "+what);
+				Assert.IsTrue(DateTime.Now<dateTimeEnd,"Did not happen: "+what+(_formOpen==null ? "" : ". The window says: "+string.Join(" | ",ListNotices(_formOpen))));
 				Application.DoEvents();
 				Thread.Sleep(5);
 			}
@@ -239,11 +247,26 @@ namespace OpenPmsApi.Tests {
 		}
 
 		private static List<string> InWindow<T>(Func<T> funcMake,string methodLoad,Action<T> action) where T:Form {
+			List<string> listSeen=new List<string>();
 			return WindowRig.Run(() => {
 				using T form=funcMake();
 				Assert.AreNotEqual(IntPtr.Zero,form.Handle);
-				WindowRig.Call(form,methodLoad);
-				action(form);
+				_formOpen=form;
+				try {
+					WindowRig.Call(form,methodLoad);
+					action(form);
+				}
+				catch(Exception ex) when(listSeen.Count>0) {
+					throw new AssertFailedException(ex.Message+"\nThe messages before that: "+string.Join(" | ",listSeen),ex);
+				}
+			},x => {
+				string text=string.Join(" ",x.Controls.Cast<Control>().Select(y => y.Text));
+				listSeen.Add(text);
+				if(!text.Contains("Delete payment plan?")) {
+					return false;
+				}
+				x.GetType().GetMethod("Answer",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.NonPublic)!.Invoke(x,new object[] { DialogResult.OK });
+				return true;
 			});
 		}
 

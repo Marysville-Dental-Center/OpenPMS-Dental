@@ -129,7 +129,7 @@ namespace OpenPmsApi.Tests {
 			AddCharge(_payPlanNum,4,-20,0,"Adjustment");
 			AddCharge(_payPlanNum,0,380,0,"D0120: Sample",B.PayPlanChargeType.Credit,procNum);
 			_procNumLinked=AddProcedure(65,7,B.ProcStat.C,"18");
-			Crud.PayPlanLinkCrud.Insert(new B.PayPlanLink { LinkType=B.PayPlanLinkType.Procedure,FKey=_procNumLinked,
+			Crud.PayPlanLinkCrud.Insert(new B.PayPlanLink { LinkType=B.PayPlanLinkType.Procedure,FKey=_procNumLinked,AmountOverride=40,
 				PayPlanNum=Crud.PayPlanCrud.Insert(new B.PayPlan { PatNum=_patient.PatNum,Guarantor=_patient.Guarantor,PayPlanDate=_date,IsDynamic=true }) });
 			AddCharge(_payPlanNum,int.MaxValue,20,0,"Planned",B.PayPlanChargeType.Credit,_procNumPlanned);
 			AddPayment(_payPlanNum,60,50,"1001",0);
@@ -211,6 +211,9 @@ namespace OpenPmsApi.Tests {
 						["Splits"]=new JsonArray(),["OnPlans"]=ToArray(accountEntry.ListPayPlanPrincipalApplieds.Select(x => new JsonObject { ["PayPlanNum"]=x.PayPlanNum,["Principal"]=x.PrincipalApplied })
 							.Concat(listLinks.Where(x => isProcedure && x.FKey==accountEntry.ProcNum && !accountEntry.ListPayPlanPrincipalApplieds.Exists(y => y.PayPlanNum==x.PayPlanNum))
 								.Select(x => new JsonObject { ["PayPlanNum"]=x.PayPlanNum,["Principal"]=0 }))) };
+					if(accountEntry is B.FauxAccountEntry fauxAccountEntry) {
+						jsonObject["PlanPart"]=fauxAccountEntry.Interest>0 ? "Interest" : "Principal";
+					}
 					if(isProcedure) {
 						B.Procedure procedure=(B.Procedure)accountEntry.Tag;
 						jsonObject["Procedure"]=new JsonObject { ["ProcStatus"]=procedure.ProcStatus.ToString(),["CodeNum"]=procedure.CodeNum,["ToothNum"]=procedure.ToothNum,["Surf"]=procedure.Surf,
@@ -393,7 +396,9 @@ namespace OpenPmsApi.Tests {
 			public void SelectCredit(long procNum,bool isCharge=false) {
 				GridOD gridOD=Get<GridOD>("gridMain");
 				gridOD.SetAll(false);
-				gridOD.SetSelected(gridOD.ListGridRows.FindIndex(x => ((B.PayPlanEdit.PayPlanEntry)x.Tag).ProcNumOrd==procNum && ((B.PayPlanEdit.PayPlanEntry)x.Tag).IsChargeOrd==isCharge),true);
+				int index=gridOD.ListGridRows.FindIndex(x => ((B.PayPlanEdit.PayPlanEntry)x.Tag).ProcNumOrd==procNum && ((B.PayPlanEdit.PayPlanEntry)x.Tag).IsChargeOrd==isCharge);
+				Assert.IsGreaterThanOrEqualTo(0,index,"No row of procedure "+procNum+".\n"+GetText());
+				gridOD.SetSelected(index,true);
 				WindowRig.Call(WindowShown!,"SetTextBoxes");
 			}
 
@@ -428,7 +433,7 @@ namespace OpenPmsApi.Tests {
 				using Rig rig=new Rig(isApi);
 				action(rig);
 				rig.Draw().Dispose();//the first picture of a process can differ from its own second one
-				listShown.Add((rig.GetText(),rig.Draw()));
+				listShown.Add((rig.WindowShown!.Text+"\n"+rig.GetText(),rig.Draw()));
 			}
 			Assert.AreEqual(listShown[0].text,listShown[1].text,what);
 			Assert.AreEqual("",ClaimWindowRig.Compare(listShown[0].bitmap,listShown[1].bitmap),what);
@@ -590,6 +595,7 @@ namespace OpenPmsApi.Tests {
 					rig.ShowCredits(_payPlanNum);
 					int countCredits=WindowRig.Get<List<B.PayPlanCharge>>(rig.WindowShown!,"ListPayPlanChargesCredit").Count;
 					rig.SelectCredit(procNum);
+					rig.Get<Control>("textAmt").Text="5";//all of it can be on the other plan
 					WindowRig.Call(rig.WindowShown!,"butAddOrUpdate_Click");
 					Assert.HasCount(countCredits,WindowRig.Get<List<B.PayPlanCharge>>(rig.WindowShown!,"ListPayPlanChargesCredit"));
 				});

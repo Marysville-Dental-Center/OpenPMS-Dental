@@ -23,6 +23,8 @@ namespace ApiTrialTests.Reads {
 		public const string DYNAMIC="Dynamic Payment Plan";
 		public const string UNATTACHED="Dynamic Payment Plan, what can be put on it";
 		private const string TABLE=ReadResult.NAME+".";
+		///<summary>A plan whose patient is gone is on no account, so no window opens it.</summary>
+		private const string OF_PATIENT="AND payplan.PatNum IN (SELECT PatNum FROM patient) ";
 		private static readonly EnumPermType[] _arrayRightsModules={ EnumPermType.AccountModule,EnumPermType.ChartModule,EnumPermType.TPModule,EnumPermType.AppointmentsModule };
 
 		public static IEnumerable<ReadTrial> Get() {
@@ -41,7 +43,7 @@ namespace ApiTrialTests.Reads {
 
 		///<summary>Those with the most charges, with the most payments, with the most insurance payments, a closed one, and one of a guarantor of another family.</summary>
 		private static List<long> GetPlans(ReadData readData,string where="") {
-			where+="IsDynamic=0 ";
+			where+="IsDynamic=0 "+OF_PATIENT;
 			return new[] { "SELECT payplan.PayPlanNum FROM payplan INNER JOIN payplancharge USING (PayPlanNum) WHERE "+where+"GROUP BY payplan.PayPlanNum ORDER BY COUNT(*) DESC,payplan.PayPlanNum LIMIT 4",
 					"SELECT payplan.PayPlanNum FROM payplan INNER JOIN paysplit USING (PayPlanNum) WHERE "+where+"GROUP BY payplan.PayPlanNum ORDER BY COUNT(*) DESC,payplan.PayPlanNum LIMIT 3",
 					"SELECT payplan.PayPlanNum FROM payplan INNER JOIN claimproc USING (PayPlanNum) WHERE "+where.Replace("PlanNum=0","payplan.PlanNum=0")+"GROUP BY payplan.PayPlanNum ORDER BY COUNT(*) DESC,payplan.PayPlanNum LIMIT 3",
@@ -51,7 +53,7 @@ namespace ApiTrialTests.Reads {
 		}
 
 		private static List<long> GetPatients(ReadData readData) {
-			return readData.GetNums("SELECT PatNum FROM payplan ORDER BY PayPlanNum LIMIT 2").Distinct().ToList();
+			return readData.GetNums("SELECT PatNum FROM payplan WHERE PayPlanNum>0 "+OF_PATIENT+"ORDER BY PayPlanNum LIMIT 2").Distinct().ToList();
 		}
 
 		#region The plan
@@ -154,13 +156,13 @@ namespace ApiTrialTests.Reads {
 		#region Dynamic plans
 		///<summary>Those with the most charges, the most production, the most payments, interest, planned procedures that wait, and a closed one.</summary>
 		private static List<long> GetDynamicPlans(ReadData readData) {
-			return new[] { "SELECT payplan.PayPlanNum FROM payplan INNER JOIN payplancharge USING (PayPlanNum) WHERE IsDynamic=1 GROUP BY payplan.PayPlanNum ORDER BY COUNT(*) DESC,payplan.PayPlanNum LIMIT 3",
-					"SELECT payplan.PayPlanNum FROM payplan INNER JOIN payplanlink USING (PayPlanNum) WHERE IsDynamic=1 GROUP BY payplan.PayPlanNum ORDER BY COUNT(*) DESC,payplan.PayPlanNum LIMIT 3",
-					"SELECT payplan.PayPlanNum FROM payplan INNER JOIN paysplit USING (PayPlanNum) WHERE IsDynamic=1 GROUP BY payplan.PayPlanNum ORDER BY COUNT(*) DESC,payplan.PayPlanNum LIMIT 2",
-					"SELECT PayPlanNum FROM payplan WHERE IsDynamic=1 AND APR>0 ORDER BY PayPlanNum LIMIT 2",
+			return new[] { "SELECT payplan.PayPlanNum FROM payplan INNER JOIN payplancharge USING (PayPlanNum) WHERE IsDynamic=1 "+OF_PATIENT+"GROUP BY payplan.PayPlanNum ORDER BY COUNT(*) DESC,payplan.PayPlanNum LIMIT 3",
+					"SELECT payplan.PayPlanNum FROM payplan INNER JOIN payplanlink USING (PayPlanNum) WHERE IsDynamic=1 "+OF_PATIENT+"GROUP BY payplan.PayPlanNum ORDER BY COUNT(*) DESC,payplan.PayPlanNum LIMIT 3",
+					"SELECT payplan.PayPlanNum FROM payplan INNER JOIN paysplit USING (PayPlanNum) WHERE IsDynamic=1 "+OF_PATIENT+"GROUP BY payplan.PayPlanNum ORDER BY COUNT(*) DESC,payplan.PayPlanNum LIMIT 2",
+					"SELECT PayPlanNum FROM payplan WHERE IsDynamic=1 AND APR>0 "+OF_PATIENT+"ORDER BY PayPlanNum LIMIT 2",
 					"SELECT payplan.PayPlanNum FROM payplan INNER JOIN payplanlink USING (PayPlanNum) INNER JOIN procedurelog ON ProcNum=FKey WHERE IsDynamic=1 AND LinkType="+(int)PayPlanLinkType.Procedure
-						+" AND ProcStatus="+(int)ProcStat.TP+" ORDER BY payplan.PayPlanNum LIMIT 2",
-					"SELECT PayPlanNum FROM payplan WHERE IsDynamic=1 AND IsClosed=1 ORDER BY PayPlanNum LIMIT 1" }.SelectMany(readData.GetNums).Distinct().ToList();
+						+" AND ProcStatus="+(int)ProcStat.TP+" "+OF_PATIENT+"ORDER BY payplan.PayPlanNum LIMIT 2",
+					"SELECT PayPlanNum FROM payplan WHERE IsDynamic=1 AND IsClosed=1 "+OF_PATIENT+"ORDER BY PayPlanNum LIMIT 1" }.SelectMany(readData.GetNums).Distinct().ToList();
 		}
 
 		private static ReadCase MakeDynamicCase(long payPlanNum) {

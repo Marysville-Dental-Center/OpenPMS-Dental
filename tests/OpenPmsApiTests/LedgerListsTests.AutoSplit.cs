@@ -161,8 +161,12 @@ namespace OpenPmsApi.Tests {
 				foreach((double amount,bool isPatPrefer,bool isExplicitOnly) in new[] { (0.0,false,false),(20,false,false),(73.35,false,false),(73.35,true,false),(73.35,false,true),(5000,false,false) }) {
 					Payment payment=new Payment { PayNum=household.PayNum,PatNum=household.Ann.PatNum,PayAmt=amount,PayDate=DateTime.Today };
 					List<PaySplit> GetSplits() => household.ListPaySplitsScreen.Select(x => x.Copy()).ToList();
-					List<string> listDatabase=DescribeSplits(PaymentEdit.AutoSplitForPayment(household.Ann.PatNum,listPatNums,GetSplits(),payment,household.ListPayFirst,false,isPatPrefer,doIncludeExplicitCreditsOnly:isExplicitOnly));
-					List<string> listApi=DescribeSplits(PaymentEdit.AutoSplitForPayment(PaymentEdit.LinkToAccountCharges(accountChargeRows,household.Ann.PatNum,listPatNums,GetSplits(),payment,household.ListPayFirst,isIncomeTxfr:false,
+					List<string> Describe(PaymentEdit.AutoSplit autoSplit) {
+						autoSplit.ListAccountEntries.RemoveAll(x => x.AmountEnd==0 && !listPatNums.Contains(x.PatNum));//of somebody outside the group: nothing is left on it, so no window shows it
+						return DescribeSplits(autoSplit);
+					}
+					List<string> listDatabase=Describe(PaymentEdit.AutoSplitForPayment(household.Ann.PatNum,listPatNums,GetSplits(),payment,household.ListPayFirst,false,isPatPrefer,doIncludeExplicitCreditsOnly:isExplicitOnly));
+					List<string> listApi=Describe(PaymentEdit.AutoSplitForPayment(PaymentEdit.LinkToAccountCharges(accountChargeRows,household.Ann.PatNum,listPatNums,GetSplits(),payment,household.ListPayFirst,isIncomeTxfr:false,
 						isPreferCurPat:isPatPrefer,doIncludeExplicitCreditsOnly:isExplicitOnly),listAccountEntriesPayFirst:household.ListPayFirst));
 					countSplits+=listDatabase.Count(x => x.StartsWith("split",StringComparison.Ordinal));
 					List<string> listDifferent=listDatabase.Except(listApi).Select(x => "  database: "+x).Concat(listApi.Except(listDatabase).Select(x => "  API:      "+x)).ToList();

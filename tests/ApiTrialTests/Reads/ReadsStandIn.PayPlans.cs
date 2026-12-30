@@ -53,7 +53,7 @@ namespace ApiTrialTests.Reads {
 				["Charges"]=ToRows(GetRows<PayPlanCharge>(mySqlConnection,"SELECT * FROM payplancharge WHERE "+ofPlan+" ORDER BY ChargeDate,PayPlanChargeNum")),
 				["Links"]=ToRows(GetRows<PayPlanLink>(mySqlConnection,"SELECT * FROM payplanlink WHERE "+ofPlan+" ORDER BY PayPlanLinkNum")),["IsUnfinished"]=false,["Figures"]=payPlan?.IsDynamic==true ? new JsonObject { ["Type"]="Dynamic",["PayPlanNum"]=payPlanNum,["PatNum"]=patNum,["Date"]=null,["IsClosed"]=payPlan.IsClosed,["IsOvercharged"]=false } : null,["Splits"]=ToRows(listPaySplits),
 				["Payments"]=ToArray(GetTable(mySqlConnection,"SELECT DISTINCT payment.PayNum,PayType,CheckNum,PayAmt FROM payment INNER JOIN paysplit USING (PayNum) WHERE paysplit."+ofPlan.Replace("AND ","AND paysplit.")).Select()
-					.Select(x => new JsonObject { ["PayNum"]=ToNum(x["PayNum"]),["PayType"]=ToKey(ToNum(x["PayType"])),["CheckNum"]=(string)x["CheckNum"],["PayAmt"]=ToMoney(x["PayAmt"]) })),
+					.Select(x => new JsonObject { ["PayNum"]=ToNum(x["PayNum"]),["PayType"]=ToKey(ToNum(x["PayType"])),["CheckNum"]=x["CheckNum"] as string??"",["PayAmt"]=ToMoney(x["PayAmt"]) })),
 				["InsurancePayments"]=ToArray(GetTable(mySqlConnection,"SELECT claimproc.ClaimNum,DateCP,claimproc.ClaimPaymentNum,claimproc.ProvNum,SUM(InsPayAmt) AS Amount,MAX(CheckNum) AS CheckNum,MAX(PayType) AS PayType,"
 					+"MAX(CheckAmt) AS CheckAmt FROM claimproc LEFT JOIN claimpayment ON claimpayment.ClaimPaymentNum=claimproc.ClaimPaymentNum WHERE "+ofPlan+" AND Status IN ("+(int)ClaimProcStatus.Received+","
 					+(int)ClaimProcStatus.Supplemental+","+(int)ClaimProcStatus.CapClaim+") GROUP BY claimproc.ClaimNum,DateCP,claimproc.ClaimPaymentNum,claimproc.ProvNum ORDER BY DateCP").Select()
@@ -61,11 +61,11 @@ namespace ApiTrialTests.Reads {
 						["CheckNum"]=x["CheckNum"]==DBNull.Value ? null : (string)x["CheckNum"],["PayType"]=x["PayType"]==DBNull.Value ? null : ToKey(ToNum(x["PayType"])),
 						["CheckAmt"]=x["CheckAmt"]==DBNull.Value ? null : (JsonNode)ToMoney(x["CheckAmt"]),["ProvNum"]=ToKey(ToNum(x["ProvNum"])),["InsPayAmt"]=ToMoney(x["Amount"]) })),
 				["InsurancePlan"]=dataRowPlan==null ? null : new JsonObject { ["PlanNum"]=ToNum(dataRowPlan["PlanNum"]),["InsSubNum"]=ToNum(dataRowPlan["InsSubNum"]),["Subscriber"]=ToNum(dataRowPlan["Subscriber"]),
-					["CarrierNum"]=ToNum(dataRowPlan["CarrierNum"]),["CarrierName"]=(string)dataRowPlan["CarrierName"] },
+					["CarrierNum"]=ToNum(dataRowPlan["CarrierNum"]),["CarrierName"]=dataRowPlan["CarrierName"] as string??"" },
 				["Production"]=MakeProduction(mySqlConnection,payPlanNum),["Projected"]=new JsonArray(),["ChargesDue"]=false,["OrthoCaseNum"]=null,["Signature"]=null,["ProvNum"]=null,["ClinicNum"]=null,["IsGuarantorInCollections"]=false,
 				["Patients"]=ToArray(GetTable(mySqlConnection,"SELECT PatNum,LName,FName,MiddleI,Preferred,Guarantor,PriProv,ClinicNum,PatStatus FROM patient WHERE PatNum IN ("+others+") OR (Guarantor="+guarantor+" AND PatStatus!="
-					+(int)PatientStatus.Deleted+") ORDER BY PatNum").Select().Select(x => new JsonObject { ["PatNum"]=ToNum(x["PatNum"]),["LName"]=(string)x["LName"],["FName"]=(string)x["FName"],["MiddleI"]=(string)x["MiddleI"],
-						["Preferred"]=(string)x["Preferred"],["Guarantor"]=ToNum(x["Guarantor"]),["PriProv"]=ToKey(ToNum(x["PriProv"])),["ClinicNum"]=ToClinic(ToNum(x["ClinicNum"])),
+					+(int)PatientStatus.Deleted+") ORDER BY PatNum").Select().Select(x => new JsonObject { ["PatNum"]=ToNum(x["PatNum"]),["LName"]=x["LName"] as string??"",["FName"]=x["FName"] as string??"",["MiddleI"]=x["MiddleI"] as string??"",
+						["Preferred"]=x["Preferred"] as string??"",["Guarantor"]=ToNum(x["Guarantor"]),["PriProv"]=ToKey(ToNum(x["PriProv"])),["ClinicNum"]=ToClinic(ToNum(x["ClinicNum"])),
 						["PatStatus"]=((PatientStatus)ToNum(x["PatStatus"])).ToString(),["IsInFamily"]=ToNum(x["Guarantor"])==guarantor,["IsMerged"]=false })),
 				["Covers"]=MakePatNums(new[] { patNum }) };
 		}
@@ -77,7 +77,10 @@ namespace ApiTrialTests.Reads {
 				JsonObject jsonObject=new JsonObject { ["PayPlanLinkNum"]=payPlanLink.PayPlanLinkNum,["LinkType"]=payPlanLink.LinkType.ToString(),["FKey"]=payPlanLink.FKey,["DateCredit"]=ToDateOrNull(payPlanLink.SecDateTEntry.Date),
 					["AmountOverride"]=payPlanLink.AmountOverride==0 ? null : (JsonNode)(decimal)payPlanLink.AmountOverride,["CodeNum"]=null,["ToothNum"]="",["Descript"]="",["AdjType"]=null,["Charged"]=0,["Paid"]=0 };
 				if(payPlanLink.LinkType==PayPlanLinkType.Procedure) {
-					JsonObject jsonObjectProcedure=MakeAdjustedProcedure(mySqlConnection,payPlanLink.FKey,0)!;
+					JsonObject? jsonObjectProcedure=MakeAdjustedProcedure(mySqlConnection,payPlanLink.FKey,0);
+					if(jsonObjectProcedure==null) {
+						continue;//the procedure is gone: the plan has no production for its link
+					}
 					jsonObject["PatNum"]=GetNums(mySqlConnection,"SELECT PatNum FROM procedurelog WHERE ProcNum="+payPlanLink.FKey).Single();
 					jsonObject["DateProduction"]=jsonObjectProcedure["ProcDate"]?.DeepClone();
 					jsonObject["ProvNum"]=jsonObjectProcedure["ProvNum"]?.DeepClone();

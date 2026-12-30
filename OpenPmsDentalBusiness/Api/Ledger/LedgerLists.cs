@@ -106,14 +106,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 
 		#region Income transfers
 		///<summary>Those of the family: payments without a type.</summary>
-		public static ApiListQuestion AskTransfers(IReadOnlyCollection<long> listPatNums) {
-			return new ApiListQuestion(ApiOperations.ListPayments,new (string,string?)[] { ("PatNums",string.Join(",",listPatNums.Distinct().Select(ProcedureCalls.ToText))),("PayType","0") },patNums:listPatNums);
-		}
-
-		public static List<Payment> ReadTransfers(ApiListQuestion apiListQuestion,JsonObject jsonObject) {
-			ApiOperation apiOperation=ApiOperations.ListPayments;
-			return ReadPages<JsonObject,Payment>(apiListQuestion,jsonObject,apiOperation,x => LedgerCalls.ToRows<Payment>(x["Items"],apiOperation),
-				x => x["Next"]==null ? 0 : int.MaxValue,x => x.PayNum);//this list only says whether there are more
+		public static List<Payment> GetTransfers(IReadOnlyCollection<long> listPatNums) {
+			return ApiRows.List(new PaymentFilter { PatNums=listPatNums.Distinct().ToList(),PayType=0 });
 		}
 		#endregion Income transfers
 

@@ -125,7 +125,7 @@ namespace OpenPmsDental{
 			else {
 				creditCalcType= CreditCalcType.ExcludeAll;
 			}
-			_listAccountEntries=_apiListWindow!=null ? Reads_GetEntries(creditCalcType==CreditCalcType.IncludeAll)
+			_listAccountEntries=LedgerL.IsReadThroughApi ? Reads_GetEntries(creditCalcType==CreditCalcType.IncludeAll)
 				: AccountModules.GetListUnpaidAccountCharges(_listProcedures,_listAdjustments,
 				_listPaySplits,_listClaimProcs,_listPayPlanCharges,_listClaimProcsInsPayAsTotals,creditCalcType,_listPayPlanlinks,ListPaySplits);
 			List<Def> listDefsPosAdj=Defs.GetPositiveAdjTypes();

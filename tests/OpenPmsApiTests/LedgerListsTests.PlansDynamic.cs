@@ -31,7 +31,7 @@ namespace OpenPmsApi.Tests {
 			///<summary>Monthly 30 since 20 days ago, for ProcedureOld, ProcedurePlanned (150 of it) and the free adjustment: its first charge is made and has a payment of 12, and the charge of the next period but
 			///one was deleted.</summary>
 			public PayPlan AddDynamicPlan(DynamicPayPlanTPOptions dynamicPayPlanTPOptions=DynamicPayPlanTPOptions.TreatAsComplete) {
-				PayPlan payPlan=AddPlan(new PayPlan { IsDynamic=true,DatePayPlanStart=DateTime.Today.AddDays(-20),ChargeFrequency=PayPlanFrequency.Monthly,PayAmt=30,APR=12,DynamicPayPlanTPOption=dynamicPayPlanTPOptions,
+				PayPlan payPlan=AddPlan(new PayPlan { IsDynamic=true,DatePayPlanStart=DateTime.Today.AddDays(-20),ChargeFrequency=PayPlanFrequency.Monthly,PayAmt=30,DynamicPayPlanTPOption=dynamicPayPlanTPOptions,
 					Note="A dynamic plan" },new[] {
 						new PayPlanCharge { ChargeType=PayPlanChargeType.Debit,Principal=28,Interest=2,ChargeDate=DateTime.Today.AddDays(-20),LinkType=PayPlanLinkType.Procedure,FKey=ProcedureOld.ProcNum },
 						new PayPlanCharge { ChargeType=PayPlanChargeType.Debit,Principal=5,ChargeDate=PayPlanEdit.CalcNextPeriodDate(DateTime.Today.AddDays(-20),2,PayPlanFrequency.Monthly),LinkType=PayPlanLinkType.Procedure,
@@ -108,12 +108,14 @@ namespace OpenPmsApi.Tests {
 		///<summary>The window both ways, after what is done in it.</summary>
 		private static List<string> CompareDynamic(Owed owed,Func<PayPlan> funcGetPlan,Action<FormPayPlanDynamic>? action,params string[] arrayAsked) {
 			List<string>[] arrayLines=new List<string>[2];
+			List<string> listMessagesDatabase=new List<string>();
 			for(int i=0;i<2;i++) {
 				using Rig rig=new Rig(isApi:i==1);
 				PayPlan payPlan=funcGetPlan();
 				if(i==1) {
 					ServePlan(rig,owed.PatientCur,payPlan);
 					ServeProcedures(rig,owed);
+					ServeCharges(rig,owed.PatientCur);
 				}
 				List<string> listMessages=InWindow(() => new FormPayPlanDynamic(payPlan),"FormPayPlanDynamic_Load",form => {
 					OpenDynamic(rig,i==1,form);
@@ -131,8 +133,11 @@ namespace OpenPmsApi.Tests {
 						Assert.AreEqual(string.Join("\n",arrayAsked),rig.TakeAsked());
 					}
 				});
-				if(i==1) {
-					Assert.AreEqual("",string.Join("\n",listMessages));
+				if(i==0) {
+					listMessagesDatabase=listMessages;//also that the charges due cannot be issued without the API
+				}
+				else {
+					Assert.AreEqual("",string.Join("\n",listMessages.Except(listMessagesDatabase)));
 				}
 			}
 			AdjustmentEditTests.AssertSame(arrayLines);
@@ -140,11 +145,15 @@ namespace OpenPmsApi.Tests {
 		}
 
 		private static string[] GetAsked(Owed owed,PayPlan payPlan) {
-			return new[] { "/payplans/"+payPlan.PayPlanNum+"/Edit","/procedurelogs?ProcNums="+string.Join(",",new[] { owed.ProcedureOld.ProcNum,owed.ProcedurePlanned.ProcNum }) };
+			return new[] { "/payplans/"+payPlan.PayPlanNum+"/Edit","/procedurelogs?ProcNums="+string.Join(",",new[] { owed.ProcedureOld.ProcNum,owed.ProcedurePlanned.ProcNum })+"&Limit=1000" };
 		}
 
 		private static List<PayPlanCharge> GetCharges(FormPayPlanDynamic form) {
 			return GetModule(form).ListPayPlanChargesExpected;
+		}
+
+		private static string DescribeCharges(FormPayPlanDynamic form) {
+			return string.Join("\n",GetCharges(form).Select(x => x.ChargeDate.ToString("yyyy-MM-dd")+" "+x.Principal.ToString("n2")+" "+x.Interest.ToString("n2")));
 		}
 
 		[TestMethod]
@@ -166,13 +175,13 @@ namespace OpenPmsApi.Tests {
 			foreach(DynamicPayPlanTPOptions dynamicPayPlanTPOptions in new[] { DynamicPayPlanTPOptions.TreatAsComplete,DynamicPayPlanTPOptions.AwaitComplete }) {
 				PayPlan payPlan=owed.AddDynamicPlan(dynamicPayPlanTPOptions);
 				DateTime dateSkipped=PayPlanPeriodsSkipped.GetDates(payPlan.PayPlanNum).Single();
-				int countBefore=0;
+				string chargesBefore="";
 				CompareDynamic(owed,() => PayPlans.GetOne(payPlan.PayPlanNum),form => {
-					countBefore=GetCharges(form).Count;
+					chargesBefore=DescribeCharges(form);
 					WindowRig.Get<Control>(form,"textPeriodPayment").Text="17.00";
 					Invoke(form,"FillCharges",true,false);
 					Invoke(form,"FillProduction");
-					Assert.AreNotEqual(countBefore,GetCharges(form).Count);
+					Assert.AreNotEqual(chargesBefore,DescribeCharges(form));
 					Assert.IsFalse(GetCharges(form).Exists(x => x.ChargeDate==dateSkipped));
 				},GetAsked(owed,payPlan));
 				Crud.PayPlanLinkCrud.DeleteMany(PayPlanLinks.GetListForPayplan(payPlan.PayPlanNum).Select(x => x.PayPlanLinkNum).ToList());

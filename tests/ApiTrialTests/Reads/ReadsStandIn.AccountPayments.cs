@@ -80,7 +80,7 @@ namespace ApiTrialTests.Reads {
 			decimal adjusted=GetSum(mySqlConnection,"SELECT SUM(AdjAmt) FROM adjustment WHERE ProcNum="+procNum+" AND AdjNum!="+adjNum);
 			decimal paid=GetSum(mySqlConnection,"SELECT SUM(SplitAmt) FROM paysplit WHERE ProcNum="+procNum);
 			return new JsonObject { ["ProcNum"]=procNum,["ProcDate"]=ToDateOrNull(dataRow["ProcDate"]),["ProcStatus"]=((ProcStat)ToNum(dataRow["ProcStatus"])).ToString(),["ProvNum"]=ToKey(ToNum(dataRow["ProvNum"])),
-				["ClinicNum"]=ToClinic(ToNum(dataRow["ClinicNum"])),["CodeNum"]=ToNum(dataRow["CodeNum"]),["ToothNum"]=(string)dataRow["ToothNum"],["Surf"]=(string)dataRow["Surf"],["Fee"]=fee,
+				["ClinicNum"]=ToClinic(ToNum(dataRow["ClinicNum"])),["CodeNum"]=ToNum(dataRow["CodeNum"]),["ToothNum"]=dataRow["ToothNum"] as string??"",["Surf"]=dataRow["Surf"] as string??"",["Fee"]=fee,
 				["WriteOff"]=GetOfInsurance("WriteOff","NOT IN",arrayNotSent),["InsPaid"]=GetOfInsurance("InsPayAmt","NOT IN",arrayNotSent),["InsEst"]=GetOfInsurance("InsPayEst","IN",ClaimProcStatus.NotReceived),
 				["Adjusted"]=adjusted,["PatientPaid"]=paid,["PatientPortion"]=Math.Round(fee-ofInsurance+adjusted,2)-paid };
 		}

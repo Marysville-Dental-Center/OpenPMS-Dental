@@ -244,6 +244,7 @@ namespace OpenPmsApi.Tests {
 			return WindowRig.Run(() => {
 				using FormAdjust form=funcMake();
 				Assert.AreNotEqual(IntPtr.Zero,form.Handle);
+				WindowRig.Get<LayoutManagerForms>(form,"LayoutManager").SetPanelClient(form);//as before the Load of a window that is shown
 				WindowRig.Call(form,"FormAdjust_Load");
 				if(isFilledAwaited && ApiRouting.IsReadInThisBuild(ApiArea.Ledger)) {
 					WaitUntil(() => IsFilled(form),"the window");
@@ -281,7 +282,7 @@ namespace OpenPmsApi.Tests {
 					listLines.Add(control.Name+".SelectedIndex="+listBox.SelectedIndex+" of "+listBox.Items.Count);
 				}
 				if(control is OpenPmsDental.UI.ComboBox comboBox) {
-					listLines.Add(control.Name+".SelectedIndex="+comboBox.SelectedIndex);
+					listLines.Add(control.Name+".SelectedIndex="+(comboBox.SelectionModeMulti ? string.Join(",",comboBox.SelectedIndices) : comboBox.SelectedIndex.ToString()));
 				}
 				foreach(Control controlChild in control.Controls) {
 					Add(controlChild);
@@ -485,7 +486,7 @@ namespace OpenPmsApi.Tests {
 			rig.Kit!.Api.Serve(ApiOperations.UpdateRepeatChargeAmounts,call => {
 				Assert.IsTrue((bool)call.Body["PreviewOnly"]!);
 				Assert.AreEqual("Both",(string?)call.Body["Which"]);
-				return new JsonObject { ["Changed"]=jsonArray.DeepClone(),["LedgerSaveNum"]=null };
+				return new JsonObject { ["Changed"]=jsonArray.DeepClone(),["LedgerSaveNum"]=0 };
 			});
 			List<string> Run() {
 				return WindowRig.Run(() => {

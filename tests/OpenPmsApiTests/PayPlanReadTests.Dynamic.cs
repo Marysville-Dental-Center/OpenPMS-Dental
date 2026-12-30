@@ -204,7 +204,7 @@ namespace OpenPmsApi.Tests {
 				if(x.Practice!=null) {
 					x.WaitUntil(() => x.Get<GridOD>("gridProduction").ListGridRows.Count>0,"what can be put on it");
 				}
-			},"what can be put on it","Adjustment","Completed","Treatment Planned"));
+			},"what can be put on it","Adjustment","Completed"));
 		}
 
 		///<summary>The plan and its procedures; the charges that are due are only asked for when there are some, and then the plan is read again.</summary>
@@ -222,7 +222,7 @@ namespace OpenPmsApi.Tests {
 				List<string> listCalls=rig.TakeCalls();
 				Assert.AreEqual("GET /payplans/"+_payPlanNumDynamic+"/Edit",listCalls[0]);
 				Assert.HasCount(2,listCalls,string.Join(" | ",listCalls));
-				StringAssert.StartsWith(listCalls[1],"GET /procedures?");
+				StringAssert.StartsWith(listCalls[1],"GET /procedurelogs?ProcNums=");
 				rig.AddProduction(0);
 				CollectionAssert.AreEqual(new[] { "GET /accountmodules/"+_patient.PatNum+"/Charges?Transfer=true&Planned=true&Offsetting=false&Unattached=true" },rig.TakeCalls());
 				int count=rig.GetUnattached().Count;

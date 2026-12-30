@@ -53,6 +53,8 @@ namespace BPAYTests {
 		[TestMethod]
 		public void Server_ASaleOnASavedCard_IsTheApisPayment_AndCancelVoidsIt() {
 			SetUpPaySimple();
+			SetProp(ProgramName.PaySimple,PaySimple.PropertyDescs.PaySimplePayTypeACH,_payType.ToString());
+			Cache.Refresh(InvalidType.Programs);
 			foreach(CreditCardSource creditCardSource in new[] { CreditCardSource.PaySimple,CreditCardSource.PaySimpleACH }) {
 				foreach(bool isCanceled in new[] { false,true }) {
 					Patient patient=BPayDb.CreatePatient("Server");

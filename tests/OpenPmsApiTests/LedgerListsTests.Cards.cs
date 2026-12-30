@@ -153,10 +153,10 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(arrayRows[0],arrayRows[1],"Database:\n"+string.Join("\n",arrayRows[0])+"\nAPI:\n"+string.Join("\n",arrayRows[1]));
 			Assert.AreEqual(3,arrayRows[1].Count,"Without the portal's.");
 			Assert.AreEqual(1,arrayRows[1].Count(x => x.StartsWith("XXXXXXXXXXXX2222") && x.Contains('X',StringComparison.Ordinal) && x.Split('|').Skip(1).Contains("X")),"The token's column.");
-			Assert.IsFalse(arrayRows[1][2].Split('|').Skip(1).Contains("X"),arrayRows[1][2]);
+			Assert.IsFalse(arrayRows[1][2].Split('|').Skip(1).SkipLast(1).Contains("X"),"No token: "+arrayRows[1][2]);//the last column: Recurring Active
 		}
 
-		///<summary>One call with every card, the portal's after the others; the list comes in its answer, with the same card selected.</summary>
+		///<summary>One save with every card, the portal's after the others; then the list, since this save's answer cannot bring it, with the same card selected.</summary>
 		[TestMethod]
 		public void CreditCardManage_Down_IsOneCall_AndKeepsTheCard() {
 			using Cards cards=new Cards();
@@ -165,6 +165,7 @@ namespace OpenPmsApi.Tests {
 			rig.Kit!.Api.Serve(ApiOperations.SetCreditCardOrder,call => {
 				List<long> listNums=call.Body["CreditCardNums"]!.AsArray().Select(x => (long)x!).ToList();
 				listNums.ForEach(x => rig.Kit.Api.Documents["/creditcards/"+x]["ItemOrder"]=listNums.Count-1-listNums.IndexOf(x));
+				rig.Practice.Change();
 				return new JsonObject { ["Items"]=new JsonArray() };
 			});
 			InWindow(() => new FormCreditCardManage(_patientDora),"FormCreditCardManage_Load",form => {
@@ -177,7 +178,7 @@ namespace OpenPmsApi.Tests {
 				CollectionAssert.AreEqual(new[] { 1,0,2,3 }.Select(x => cards.ListCreditCards[x].CreditCardNum).ToArray(),
 					rig.Kit.GetBody()["CreditCardNums"]!.AsArray().Select(x => (long)x!).ToArray());
 				StringAssert.StartsWith(GetRows(grid)[1],"XXXXXXXXXXXX1111");
-				Assert.IsFalse(rig.TakeAsked().Contains('\n'),"One call.");
+				Assert.AreEqual("POST /creditcards/Order\n"+AskedForCards(),rig.TakeAsked());
 			});
 		}
 

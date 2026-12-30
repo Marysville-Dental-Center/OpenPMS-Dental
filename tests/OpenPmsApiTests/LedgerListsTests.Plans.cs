@@ -104,14 +104,21 @@ namespace OpenPmsApi.Tests {
 
 		///<summary>Stores the plan as it is in the scratch database, with its saves, and serves its window.</summary>
 		private static void ServePlan(Rig rig,Patient patient,PayPlan payPlan) {
-			List<PayPlanCharge> listPayPlanCharges=PayPlanCharges.GetForPayPlan(payPlan.PayPlanNum).OrderBy(x => x.ChargeDate).ThenBy(x => x.PayPlanChargeNum).ToList();
-			rig.Kit!.StorePayPlan(PayPlans.GetOne(payPlan.PayPlanNum),listPayPlanCharges,PayPlanLinks.GetListForPayplan(payPlan.PayPlanNum));
-			rig.Kit.ServePayPlans();
+			if(payPlan.PayPlanNum!=0) {
+				List<PayPlanCharge> listPayPlanCharges=PayPlanCharges.GetForPayPlan(payPlan.PayPlanNum).OrderBy(x => x.ChargeDate).ThenBy(x => x.PayPlanChargeNum).ToList();
+				rig.Kit!.StorePayPlan(PayPlans.GetOne(payPlan.PayPlanNum),listPayPlanCharges,PayPlanLinks.GetListForPayplan(payPlan.PayPlanNum));
+			}
+			rig.Kit!.ServePayPlans();
+			rig.Practice.PathInSaves=PathPlan(payPlan.PayPlanNum);
 			rig.Practice.DictLists[PathPlan(payPlan.PayPlanNum)]=dictQuery => MakePlanWindow(rig,patient,payPlan.PayPlanNum);
 			rig.Practice.DictLists["/api/v1/payplans/NewEdit"]=dictQuery => MakePlanWindow(rig,patient,0);
 		}
 
+		///<summary>Null: a save has deleted the plan.</summary>
 		private static JsonObject MakePlanWindow(Rig rig,Patient patient,long payPlanNum) {
+			if(payPlanNum!=0 && !rig.Kit!.Api.Documents.ContainsKey(WholePlan(payPlanNum))) {
+				return null!;
+			}
 			List<PaySplit> listPaySplits=PaySplits.GetForPayPlans(new List<long> { payPlanNum }).OrderBy(x => x.DatePay).ThenBy(x => x.SplitNum).ToList();
 			PayPlan? payPlan=PayPlans.GetOne(payPlanNum);
 			InsPlan? insPlan=payPlan==null || payPlan.PlanNum==0 ? null : InsPlans.GetPlan(payPlan.PlanNum,new List<InsPlan>());
@@ -319,7 +326,7 @@ namespace OpenPmsApi.Tests {
 					rig.Practice.DictLists["/api/v1/payplans/Figures"]=dictQuery => ScreenPractice.ToNode(new PayPlanFigureList { Covers=new Covers { PatNums=new List<long> { owed.PatientCur.PatNum } },
 						//by number, and not in the order that was asked for
 						Items=listPayPlans.AsEnumerable().Reverse().Select(x => new PayPlanFigures { PayPlanNum=x.PayPlanNum,PatNum=x.PatNum,PatientName=new PatientNames { PatNum=x.PatNum,LName="Sampleton",FName="Fay" },
-							PayPlanDate=ToDay(x.PayPlanDate),PlanCategory=null,IsClosed=x.IsClosed,TotalCost=x.IsClosed ? 0 : 22,Balance=x.IsClosed ? 0 : 16,Due=x.IsClosed ? 0 : 5.5m }).ToList() });
+							PayPlanDate=ToDay(x.PayPlanDate),PlanCategory=null,IsClosed=x.IsClosed,TotalCost=x.IsClosed ? 0 : 22,Balance=x.IsClosed ? 0 : 15.5m,Due=x.IsClosed ? 0 : 5.5m }).ToList() });
 				}
 				InWindow(() => new FormPayPlanSelect(listPayPlans),"FormPayPlanSelect_Load",form => {
 					GridOD grid=WindowRig.Get<GridOD>(form,"gridMain");

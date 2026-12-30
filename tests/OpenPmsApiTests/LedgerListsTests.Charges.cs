@@ -337,7 +337,7 @@ namespace OpenPmsApi.Tests {
 					if(i==1) {
 						WaitUntil(() => gridImbalances.ListGridRows.Count>0 && gridTransfers.ListGridRows.Count>0,"the charges and the transfers");
 						List<string> listAsked=rig.TakeAsked().Split('\n').Where(x => !x.StartsWith("POST ")).Order().ToList();
-						CollectionAssert.AreEqual(new[] { "/accountmodules/"+owed.PatientCur.PatNum+"/Charges?Transfer=true&AsOf="+ToDate(DateTime.Today),"/payments?PatNums="+owed.PatientCur.PatNum+"&PayType=0" },listAsked,
+						CollectionAssert.AreEqual(new[] { "/accountmodules/"+owed.PatientCur.PatNum+"/Charges?Transfer=true&AsOf="+ToDate(DateTime.Today),"/payments?PayType=0&PatNums="+owed.PatientCur.PatNum+"&Limit=1000" },listAsked,
 							string.Join("\n",listAsked));
 						Assert.IsTrue(WindowRig.Get<Control>(form,"butTransfer").Enabled);
 						Assert.IsFalse(WindowRig.Get<Control>(form,"butFIFO").Enabled,"The API says that it would move nothing.");

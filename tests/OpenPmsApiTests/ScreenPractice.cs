@@ -83,7 +83,10 @@ namespace OpenPmsApi.Tests {
 		}
 
 		private string? MakeScreen(string header,RecordedRequest recordedRequest,string bodySaved) {
-			JsonObject jsonObject=Make("",ReadQuery(header.Split('?')[1]),bodySaved=="" ? null : JsonNode.Parse(bodySaved) as JsonObject)!;
+			JsonObject? jsonObject=Make("",ReadQuery(header.Split('?')[1]),bodySaved=="" ? null : JsonNode.Parse(bodySaved) as JsonObject);
+			if(jsonObject==null) {//the save took it away
+				return new JsonObject { ["Operation"]=header.Split('?')[0],["Result"]="Failed",["Code"]="not_found" }.ToJsonString();
+			}
 			return new JsonObject { ["Operation"]=header.Split('?')[0],["Result"]="There",["AsOf"]="s1."+Num.ToString(CultureInfo.InvariantCulture),["ETag"]=FakeSetupListsApi.ETagOf(jsonObject),
 				["Body"]=jsonObject }.ToJsonString();
 		}

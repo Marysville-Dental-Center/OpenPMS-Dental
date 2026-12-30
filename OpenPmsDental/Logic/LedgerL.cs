@@ -116,6 +116,9 @@ namespace OpenPmsDental {
 
 		///<summary>For the windows of a payment plan. patientChosen: who was chosen in the window as the guarantor and is not in its answer; read when it is somebody else. Null when that failed, which is said.</summary>
 		public static Patient? FindPatient(IWin32Window? owner,PayPlanEditData payPlanEditData,long patNum,ref Patient? patientChosen) {
+			if(patNum==0) {
+				return new Patient();//as Patients.GetLim; the guarantor of an insurance plan can be nobody
+			}
 			Patient? patient=payPlanEditData.GetPatient(patNum)??(patientChosen?.PatNum==patNum ? patientChosen : null);
 			if(patient==null && TrySave(owner,() => patient=ApiRows.Get<Patient>(patNum))) {
 				patientChosen=patient;
