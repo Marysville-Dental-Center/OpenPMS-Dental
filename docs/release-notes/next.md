@@ -573,6 +573,10 @@ An old database can hold an empty date in another form than Open PMS writes toda
   - Unscheduled List and ASAP List: after Edit Appointment, the same appointment is selected. It was the row at the same place, which can be another patient's.
   - Lab Cases: a last day that is not a date is refused with a message; the list was empty without a word. A planned appointment of the day after the last day is no longer in it. After Edit Lab Case, the same lab case is selected.
 
+### EHR measure events
+
+- Measure Events, opened from the EHR windows, has the events of the last day chosen too. It left out all of that day but midnight, so a list up to today had nothing of today. The EHR window's summary counts an explanation or a patient list of December 31, likewise.
+
 ### A database server that tells upper and lower case apart
 
 - On a database server that tells upper and lower case apart (MariaDB on Linux, unless it is set otherwise) some windows stopped with an error, because their queries wrote the name of a table with a capital letter that the table does not have.

@@ -306,7 +306,7 @@ namespace OpenPmsDentalBusiness {
 			return Crud.EmailMessageCrud.SelectMany(command);
 		}
 
-		public static List<EmailMessage> GetWebMailForPat(long patNum) {//FALLBACK until an operation finds web mail by the patient it is about (PatNumSubj). For the EHR window alone.
+		public static List<EmailMessage> GetWebMailForPat(long patNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<EmailMessage>>(MethodBase.GetCurrentMethod(),patNum);
 			}

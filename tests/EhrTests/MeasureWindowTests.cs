@@ -51,6 +51,24 @@ namespace EhrTests {
 			}
 		}
 
+		///<summary>READS-EHR, part 8: through the OpenPMS API this one line says why it is empty, and asks for no web mail; a patient without a visit has N/A as before.</summary>
+		[TestMethod]
+		public void SecureMessaging_ThroughTheApi_SaysWhyItIsEmpty() {
+			string Show(params DateTime[] arrayVisitDays) {
+				EhrMu mu=new EhrMu();
+				EhrMeasures.FillMuSecureMessaging(mu,1,arrayVisitDays.ToList(),new DateTime(2014,1,1),new DateTime(2014,12,31));
+				return mu.Met+": "+mu.Details;
+			}
+			OpenPmsDentalBusiness.Api.ApiRouting.FuncIsReadRoutedOverride=x => true;
+			try {
+				Assert.AreEqual("False: Web mail can't be checked here yet.",Show(new DateTime(2014,3,4)));
+				Assert.AreEqual("NA: No visits within the last year.",Show());
+			}
+			finally {
+				OpenPmsDentalBusiness.Api.ApiRouting.FuncIsReadRoutedOverride=null;
+			}
+		}
+
 		///<summary>The window's Met of the measure for the patient over the period: GetMu (Stage 1), GetMu2 (Stage 2) or GetMu2Mod.</summary>
 		private static MuMet GetWindowMet(EhrMeasureStage stage,EhrMeasureType measureType,Patient patient,DateTime dateStart,DateTime dateEnd) {
 			string key=stage+"."+patient.PatNum+"."+dateStart.ToString("yyyyMMdd",CultureInfo.InvariantCulture)+"."

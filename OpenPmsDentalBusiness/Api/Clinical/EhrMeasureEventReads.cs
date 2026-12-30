@@ -9,11 +9,10 @@ using OpenPmsDentalBusiness.Api.Rows;
 namespace OpenPmsDentalBusiness.Api.Clinical {
 	///<summary>Each method throws ApiException when the API refuses or does not answer.</summary>
 	internal static class EhrMeasureEventReads {
-		///<summary>From one moment up to the other, both included, by kind, moment and patient. No kind: all of them.</summary>
-		public static List<EhrMeasureEvent> Get(DateTime dateTimeStart,DateTime dateTimeEnd,EhrMeasureEventType? ehrMeasureEventType) {
-			//The API takes days, both whole; the moments are compared here, as the database compares them.
-			return ApiRows.List<EhrMeasureEvent>(new KindFilter { EventType=ehrMeasureEventType,DateStart=ToDay(dateTimeStart),DateEnd=ToDay(dateTimeEnd) })
-				.Where(x => x.DateTEvent>=dateTimeStart && x.DateTEvent<=dateTimeEnd)
+		///<summary>From one day up to the other, both whole, by kind, moment and patient. No kind: all of them.</summary>
+		public static List<EhrMeasureEvent> Get(DateTime dateStart,DateTime dateEnd,EhrMeasureEventType? ehrMeasureEventType) {
+			return ApiRows.List<EhrMeasureEvent>(new KindFilter { EventType=ehrMeasureEventType,DateStart=ToDay(dateStart),DateEnd=ToDay(dateEnd) })
+				.Where(x => x.DateTEvent.Date>=dateStart.Date && x.DateTEvent.Date<=dateEnd.Date)//a day that ToDay leaves out: an empty box
 				.OrderBy(x => (int)x.EventType).ThenBy(x => x.DateTEvent).ThenBy(x => x.PatNum).ThenBy(x => x.EhrMeasureEventNum).ToList();
 		}
 

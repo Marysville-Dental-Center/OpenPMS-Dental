@@ -5366,6 +5366,30 @@ namespace OpenPmsDentalBusiness{
 			return GetMu2Mod(pat,DateTime.Today.AddYears(-1),DateTime.Today);
 		}
 
+		///<summary>Whether web mail was sent in the period's calendar years, as Measure Calc counts it (EHR-4d, MedicaidEPModStage2_2018_Obj9).</summary>
+		internal static void FillMuSecureMessaging(EhrMu mu,long patNum,List<DateTime> listVisitDays,DateTime dateStart,DateTime dateEnd) {
+			Meth.NoCheckMiddleTierRole();
+			if(listVisitDays.Count==0) {
+				mu.Met=MuMet.NA;
+				mu.Details="No visits within the last year.";
+			}
+			else if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8: the measures come as one report later
+				mu.Met=MuMet.False;//nothing in the column
+				mu.Details="Web mail can't be checked here yet.";
+			}
+			else if(EmailMessages.GetWebMailForPat(patNum)
+				.Any(x => EmailMessages.IsSecureWebMail(x.SentOrReceived) && EmailMessages.IsSent(x.SentOrReceived)
+					&& x.MsgDateTime.Year>=dateStart.Year && x.MsgDateTime.Year<=dateEnd.Year))
+			{
+				mu.Met=MuMet.True;
+				mu.Details="Web mail message has been sent.";
+			}
+			else {
+				mu.Met=MuMet.False;
+				mu.Details="No web mail messages sent to this patient.";
+			}
+		}
+
 		///<summary>The Modified Stage 2 summary of FormEHR for the patient over the period (the window's is the year before today, to today), with
 		///Measure Calc's rules (EHR-4c) where a measure has them (EHR-4d; see GetMu).</summary>
 		public static List<EhrMu> GetMu2Mod(Patient pat,DateTime dateStart,DateTime dateEnd) {
@@ -5755,22 +5779,7 @@ namespace OpenPmsDentalBusiness{
 					#endregion
 					#region SecureMessaging
 					case EhrMeasureType.SecureMessaging:
-						//EHR-4d: web mail sent in the period's calendar years, as Measure Calc (MedicaidEPModStage2_2018_Obj9); before, of any date.
-						if(listVisitDays.Count==0) {
-							mu.Met=MuMet.NA;
-							mu.Details="No visits within the last year.";
-						}
-						else if(EmailMessages.GetWebMailForPat(pat.PatNum)
-							.Any(x => EmailMessages.IsSecureWebMail(x.SentOrReceived) && EmailMessages.IsSent(x.SentOrReceived)
-								&& x.MsgDateTime.Year>=dateStart.Year && x.MsgDateTime.Year<=dateEnd.Year))
-						{
-							mu.Met=MuMet.True;
-							mu.Details="Web mail message has been sent.";
-						}
-						else {
-							mu.Met=MuMet.False;
-							mu.Details="No web mail messages sent to this patient.";
-						}
+						FillMuSecureMessaging(mu,pat.PatNum,listVisitDays,dateStart,dateEnd);
 						mu.Action="Send a web mail message to this patient.";
 						break;
 					#endregion

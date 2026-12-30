@@ -202,5 +202,6 @@ The vital signs, the measure events by their kind and one row of `EhrNotPerforme
 The order is that of the program's question, and the row's number where that leaves it open: the database gives rows of the same day in any order. Compared by `EhrReads` in `tests/ApiTrialTests` (READS-G10).
 
 **Still open before the access to the database ends:** the patient's documents in the window of an order's images
-(`Documents.GetAllWithPat`), which belong with the Images module; the measures of Measure Calc, whose calculation moves as a whole, later, and of which nothing is given up;
-and in the summary of the EHR window, which stays the program's calculation over the rows above, the web mail of Secure Messaging (Modified Stage 2, `EmailMessages.GetWebMailForPat`): no operation finds web mail by the patient it is about.
+(`Documents.GetAllWithPat`), which belong with the Images module; and the measures of Measure Calc, whose calculation moves as a whole, later, and of which nothing is given up.
+
+**A difference staff see:** the summary of the EHR window stays the program's calculation over the rows above. In its Modified Stage 2 one line, Secure Messaging, says through the API "Web mail can't be checked here yet." and has nothing in the column Met (N/A for a patient without a visit, as before): no operation finds web mail by the patient it is about. It comes with the report of the measures.

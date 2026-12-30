@@ -86,13 +86,14 @@ namespace ApiTrialTests.Reads {
 						.Select(num => new ReadCase("kind "+num,() => ShowEvents(new DateTime(1900,1,1),DateTime.Today.AddDays(-1),(EhrMeasureEventType)num)+"\nthe newest: "+EhrMeasureEvents.GetLatestInfoByType((EhrMeasureEventType)num)))) };
 			yield return MakeOfPatient<RxPat>("prescriptions that aren't controlled","rxpat",new[] { "RxPats.GetPermissableForDateRange" },("of 20 years",x => RxPats.GetPermissableForDateRange(x,DateTime.Today.AddYears(-20),DateTime.Today)),
 				("of one",x => RxPats.GetPermissableForDateRange(x,DateTime.Today.AddYears(-1),DateTime.Today)));
-			//Two of its three summaries: the third asks for web mail, which no operation finds yet (EmailMessages.GetWebMailForPat).
-			yield return new ReadTrial(NAME+"the EHR window's summary of a patient") { Covers=new[] { "EhrMeasures.GetInOrder","Procedures.GetProcsRadiologyCpoeForPat","ProcNotes.GetProcNotesForPat" },
+			//Without Secure Messaging of the third summary, which says through the API that it can't check web mail yet.
+			yield return new ReadTrial(NAME+"the EHR window's summary of a patient") { Covers=new[] { "EhrMeasures.GetInOrder","EhrMeasures.FillMuSecureMessaging","Procedures.GetProcsRadiologyCpoeForPat","ProcNotes.GetProcNotesForPat" },
 				Operations=new[] { ApiRowTables.Get<EhrMeasureEvent>().List!,ApiRowTables.Get<ProcNote>().List!,ApiRowTables.Get<RxPat>().List! },Rights=new[] { EnumPermType.ChartModule },
 				Cases=x => GetPatNumsMedical(x).Concat(x.GetNums("SELECT PatNum FROM procnote WHERE PatNum>0 GROUP BY PatNum ORDER BY MAX(ProcNoteNum) DESC LIMIT 3")).Distinct().Select(patNum => new ReadCase("PatNum "+patNum,() => {
 					Patient patient=Patients.GetPat(patNum);
 					(DateTime dateStart,DateTime dateEnd)=(DateTime.Today.AddYears(-1),DateTime.Today);
-					return ShowMeasures(EhrMeasures.GetMu(patient,dateStart,dateEnd))+"\n"+ShowMeasures(EhrMeasures.GetMu2(patient,dateStart,dateEnd));
+					return ShowMeasures(EhrMeasures.GetMu(patient,dateStart,dateEnd))+"\n"+ShowMeasures(EhrMeasures.GetMu2(patient,dateStart,dateEnd))+"\n"
+						+ShowMeasures(EhrMeasures.GetMu2Mod(patient,dateStart,dateEnd).FindAll(y => y.MeasureType!=EhrMeasureType.SecureMessaging));
 				})) };
 			yield return MakeOne<Vitalsign>("one exam of vital signs","vitalsign","VitalsignNum",new[] { "Vitalsigns.GetOne" },("",x => Vitalsigns.GetOne(x)));
 			yield return MakeOne<EhrNotPerformed>("one reason why something was not done","ehrnotperformed","EhrNotPerformedNum",new[] { "EhrNotPerformeds.GetOne" },("",x => EhrNotPerformeds.GetOne(x)));

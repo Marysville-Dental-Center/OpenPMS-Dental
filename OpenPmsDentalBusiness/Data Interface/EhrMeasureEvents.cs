@@ -34,8 +34,7 @@ namespace OpenPmsDentalBusiness{
 				return EhrMeasureEventReads.Get(dateStart,dateEnd,isAll ? (EhrMeasureEventType?)null : measureEventType);
 			}
 			string command="SELECT * FROM ehrmeasureevent "
-				+"WHERE DateTEvent >= "+POut.DateT(dateStart)+" "
-				+"AND DateTEvent <= "+POut.DateT(dateEnd)+" ";
+				+"WHERE "+DbHelper.BetweenDates("DateTEvent",dateStart,dateEnd)+" ";//both days whole
 			if(!isAll) {
 				command+="AND EventType = "+POut.Int((int)measureEventType)+" ";
 			}
