@@ -22,4 +22,7 @@ these a typed text could be lost, or a colleague's text written over without a w
 
 A log-off by hand can be overtaken by one of the program, while a question of the first stands on the screen. The first one then ends (`FormOpenDental.IsLoggedOffMeanwhile`); before, it logged off whoever had signed in since.
 
+The Perio Chart can always be left, also with the API away: the question is asked once, and Yes closes. Many windows read their lists again as they close (`DataValid.SetInvalid`), and with the API away the exception stopped the closing. While a
+window closes it goes to the log instead (`DataValid.WhileClosing`, in `FormODBase` and `FormFrame`).
+
 Tests: `ChartTypedTextTests` (a part of `ChartModuleTests`), `PerioWindowTests`, `TreatModuleTests`, `PatientNoteTests` and `DrawingsRouteTests`, in `tests/OpenPmsApiTests`.

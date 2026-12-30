@@ -228,6 +228,27 @@ namespace OpenPmsDental {
 
 		}
 
+		#region Closing
+		//Every handler of the closing runs in DataValid.WhileClosing: a list that cannot be read again never keeps the window open.
+#pragma warning disable WFDEV004//OnClosing and OnClosed raise the events that many windows still use
+		protected override void OnClosing(System.ComponentModel.CancelEventArgs e) {
+			DataValid.WhileClosing(() => base.OnClosing(e));
+		}
+
+		protected override void OnClosed(EventArgs e) {
+			DataValid.WhileClosing(() => base.OnClosed(e));
+		}
+#pragma warning restore WFDEV004
+
+		protected override void OnFormClosing(FormClosingEventArgs e) {
+			DataValid.WhileClosing(() => base.OnFormClosing(e));
+		}
+
+		protected override void OnFormClosed(FormClosedEventArgs e) {
+			DataValid.WhileClosing(() => base.OnFormClosed(e));
+		}
+		#endregion Closing
+
 		///<summary>Every WPF window shows the program icon in its title bar, the taskbar and Alt+Tab, like the FormODBase windows. A frame that was
 		///given an icon of its own before its handle was created keeps it.</summary>
 		protected override void OnHandleCreated(EventArgs e) {

@@ -405,6 +405,156 @@ namespace OpenPmsApi.Tests {
 				ContentType="application/problem+json",Body=System.Text.Encoding.UTF8.GetBytes("{\"type\":\"about:blank\",\"title\":\"The database cannot be reached\",\"status\":503}") };
 		}
 
+		///<summary>With the server away for everything, a note and readings typed, and settings of the window changed: the X (Alt+F4 is the same close) and a patient who is changed ask once, and Yes closes. Nobody is kept in
+		///the window.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		[DataRow(false)]
+		[DataRow(true)]
+		public void WithTheServerAway_YesClosesTheWindow_AndItAsksOnce(bool isByPatientChange) {
+			int countReadAgain=0;
+			void ReadAgain(object? sender,ValidEventArgs e) {//as the main window, which reads the lists again
+				countReadAgain++;
+				throw NotRead(503);
+			}
+			DataValid.EventInvalid+=ReadAgain;
+			List<string> listMessages;
+			try {
+				listMessages=CloseWithTheServerAway(isByPatientChange);
+			}
+			finally {
+				DataValid.EventInvalid-=ReadAgain;
+			}
+			Assert.IsTrue(countReadAgain>0,"The setting was changed.");
+			Assert.AreEqual(1,listMessages.Count(x => x.Contains("Close the window and lose them?",StringComparison.Ordinal)),string.Join(" | ",listMessages));
+			Assert.AreEqual(3,listMessages.Count,"The note's refusal, the readings' and the question: "+string.Join(" | ",listMessages));
+		}
+
+		private static List<string> CloseWithTheServerAway(bool isByPatientChange) {
+			return WindowRig.Run(() => {
+				using Rig rig=new Rig(isApi:true);
+				rig.Kit.Server.FuncRaw=x => new FakeRawAnswer { Status=503,ContentType="application/problem+json",
+					Body=System.Text.Encoding.UTF8.GetBytes("{\"type\":\"about:blank\",\"title\":\"The database cannot be reached\",\"status\":503}") };
+				rig.Note.Text="Typed while the server was away.";
+				rig.Grid.ButtonPressedNumber(4);
+				Assert.IsTrue(rig.Grid.HasUnsavedReadings);
+				RadioButton radioButton=WindowRig.Get<RadioButton>(rig.Window,"radioFacialsFirst");
+				radioButton.Checked=!radioButton.Checked;
+				if(isByPatientChange) {
+					rig.Window.CloseByProgram();
+				}
+				else {
+					rig.Window.Close();
+				}
+				Assert.IsFalse(rig.Window.Visible);
+			},form => {//the rig presses No
+				System.Windows.Forms.Button? button=form.Controls.OfType<System.Windows.Forms.Button>().FirstOrDefault(x => x.Text=="&Yes");
+				button?.BeginInvoke(new Action(() => button.PerformClick()));
+				return button!=null;
+			});
+		}
+
+		private static ApiException NotRead(int status) => new ApiException(ApiOperations.SavePerioExam.OperationId,status,"","","The lists were not read.");
+
+		///<summary>Outside a closing the caller still hears that the lists were not read, and so does a window that a closing one has opened; after it the closing goes on as one. A closing that was cancelled is over.</summary>
+		[TestMethod]
+		[DataRow(false)]
+		[DataRow(true)]
+		public void ListsThatCannotBeReadAgain_StopNoWindowFromClosing_AndAreSaidOtherwise(bool isModal) {
+			static void ReadAgain(object? sender,ValidEventArgs e) => throw NotRead(503);
+			DataValid.EventInvalid+=ReadAgain;
+			try {
+				WindowRig.Run(() => {
+					bool isCancelled=true;
+					int countOpened=0;
+					int countSaid=0;
+					using FormODBase formODBase=new FormODBase { ShowInTaskbar=false,Opacity=0 };
+					formODBase.FormClosing+=(sender,e) => {
+						DataValid.SetInvalid(B.InvalidType.Defs);
+						using(FormODBase formOpened=new FormODBase { ShowInTaskbar=false,Opacity=0 }) {
+							formOpened.Shown+=(sender2,e2) => {
+								countOpened++;
+								try {
+									DataValid.SetInvalid(B.InvalidType.Defs);
+								}
+								catch(ApiException) {
+									countSaid++;
+								}
+								formOpened.Close();
+							};
+							formOpened.FormClosing+=(sender2,e2) => DataValid.SetInvalid(B.InvalidType.Defs);
+							formOpened.ShowDialog();
+						}
+						DataValid.SetInvalid(B.InvalidType.Defs);
+						e.Cancel=isCancelled;
+					};
+					formODBase.FormClosed+=(sender,e) => DataValid.SetInvalid(B.InvalidType.Defs);
+					void CloseTwice() {
+						Assert.ThrowsExactly<ApiException>(() => DataValid.SetInvalid(B.InvalidType.Defs));
+						formODBase.Close();
+						Assert.IsTrue(formODBase.Visible,"Cancelled.");
+						Assert.ThrowsExactly<ApiException>(() => DataValid.SetInvalid(B.InvalidType.Defs));
+						isCancelled=false;
+						formODBase.Close();
+					}
+					if(isModal) {
+						Exception? exception=null;//one that leaves a handler would be Windows Forms' own window
+						formODBase.Shown+=(sender,e) => {
+							try {
+								CloseTwice();
+							}
+							catch(Exception ex) {
+								exception=ex;
+								isCancelled=false;
+								formODBase.Close();
+							}
+						};
+						formODBase.ShowDialog();
+						Assert.IsNull(exception,exception?.ToString());
+					}
+					else {
+						formODBase.Show();
+						CloseTwice();
+					}
+					Assert.IsFalse(formODBase.Visible);
+					Assert.AreEqual(2,countOpened);
+					Assert.AreEqual(2,countSaid,"The window that is opened on the way closes nothing.");
+					Assert.ThrowsExactly<ApiException>(() => DataValid.SetInvalid(B.InvalidType.Defs));
+				});
+			}
+			finally {
+				DataValid.EventInvalid-=ReadAgain;
+			}
+		}
+
+		///<summary>The server's absence alone is passed over: a refusal, an answer that cannot be used and a fault of the program are seen, also while a window closes.</summary>
+		[TestMethod]
+		public void OnlyTheAbsenceOfTheServer_IsPassedOver() {
+			Exception exception=NotRead(503);
+			void ReadAgain(object? sender,ValidEventArgs e) => throw exception;
+			DataValid.EventInvalid+=ReadAgain;
+			try {
+				foreach(int status in new[] { 0,401,500,503 }) {
+					exception=NotRead(status);
+					DataValid.WhileClosing(() => DataValid.SetInvalid(B.InvalidType.Defs));
+				}
+				foreach(Exception exceptionSeen in new Exception[] { NotRead(200),NotRead(403),new InvalidOperationException("A fault.") }) {
+					exception=exceptionSeen;
+					Exception? exceptionCaught=null;
+					try {
+						DataValid.WhileClosing(() => DataValid.SetInvalid(B.InvalidType.Defs));
+					}
+					catch(Exception ex) {
+						exceptionCaught=ex;
+					}
+					Assert.AreSame(exceptionSeen,exceptionCaught);
+				}
+			}
+			finally {
+				DataValid.EventInvalid-=ReadAgain;
+			}
+		}
+
 		///<summary>TYPED-TEXT: the program logs off by itself: no message stands on the screen, the window closes, and the user reads the text at the next sign-in.</summary>
 		[TestMethod]
 		[Timeout(180000)]

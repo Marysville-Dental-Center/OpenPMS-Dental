@@ -338,6 +338,27 @@ namespace OpenPmsDental {
 			_hasClosed=true;
 		}
 
+		#region Closing
+		//Every handler of the closing runs in DataValid.WhileClosing: a list that cannot be read again never keeps the window open.
+#pragma warning disable WFDEV004//OnClosing and OnClosed raise the events that many windows still use
+		protected override void OnClosing(System.ComponentModel.CancelEventArgs e) {
+			DataValid.WhileClosing(() => base.OnClosing(e));
+		}
+
+		protected override void OnClosed(EventArgs e) {
+			DataValid.WhileClosing(() => base.OnClosed(e));
+		}
+#pragma warning restore WFDEV004
+
+		protected override void OnFormClosing(FormClosingEventArgs e) {
+			DataValid.WhileClosing(() => base.OnFormClosing(e));
+		}
+
+		protected override void OnFormClosed(FormClosedEventArgs e) {
+			DataValid.WhileClosing(() => base.OnFormClosed(e));
+		}
+		#endregion Closing
+
 		///<summary>Every window shows the program icon (BrandAssets.AppIcon, branding/app.ico, embedded once in this exe), set here, after
 		///InitializeComponent, instead of a copy in each form's .resx. A form that set an icon of its own before its handle was created keeps it, and so
 		///does a form whose handle is created again later (FormOpenDental paints the light signals on its icon).</summary>

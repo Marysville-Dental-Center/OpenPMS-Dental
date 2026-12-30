@@ -50,6 +50,7 @@ Releases are not code-signed yet: how to check this release's files is in the [c
 - **An open e-mail that can't be saved** stops the log-off and stays open. Before, it closed after the message.
 - **The CRM's contact window** asks before it closes over a note that you typed and did not save. A task that somebody else changed says that Refresh replaces the description you typed.
 - **Print, Email and Save TP** in Treatment Plan take the note as you have just typed it.
+- **Windows whose settings were changed can be closed also when the server is away.** Some stayed open with an error.
 
 ### What you see
 
