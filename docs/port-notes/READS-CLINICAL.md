@@ -156,3 +156,6 @@ patient's links to group notes, the day's procedures, these with their group not
 
 One exam, one problem, one reason why something was not done, one prescription, the exams of a pregnancy, the assessments and the day of a pop-up's last change are read through the API in the data methods, one call each.
 Reconcile Allergies finds the practice's definition of each received allergy in the list that the window has; it asked for each row.
+
+**Procedures by their numbers**, with their newest notes, what claims and payments have of them, and the procedures that an auto note in a group note is filled for, are read through the API in the data methods: one call, two with the notes.
+Edit several procedures asks nothing before its save: the save checks the appointments' days and the claims, and asks what is to be asked. From the database it asks for all their appointments at once.

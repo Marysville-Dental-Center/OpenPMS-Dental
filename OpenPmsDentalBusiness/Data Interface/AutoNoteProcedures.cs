@@ -7,6 +7,8 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using CodeBase;
+using System.Text.Json.Nodes;
+using OpenPmsDentalBusiness.Api.Procs;
 
 namespace OpenPmsDentalBusiness {
 	public static class AutoNoteProcedures {
@@ -96,6 +98,10 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(procedure.CodeNum!=ProcedureCodes.GetCodeNum(ProcedureCodes.GroupProcCode)) {
 				return new List<Procedure> { procedure };
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Procedures)) {//READS-CLINICAL: the answer for the group note has what is attached to it
+				GroupNoteQuestion groupNoteQuestion=new GroupNoteQuestion(procNumNote,procedure.PatNum);
+				return new GroupNoteData(groupNoteQuestion,ProcedureCalls.GetSession().Send<JsonObject>(groupNoteQuestion.MakeCall()).Value!).ListProcedures;
 			}
 			List<long> listProcNums=ProcGroupItems.GetForGroup(procNumNote).Select(x => x.ProcNum).ToList();
 			if(listProcNums.Count==0) {

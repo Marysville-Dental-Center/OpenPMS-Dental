@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Linq;
 using System.Reflection;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -396,6 +397,9 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PaySplit>>(MethodBase.GetCurrentMethod(),listProcNums,onlyUnearned);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Procedures)) {//READS-CLINICAL
+				return ApiRows.List(new PaySplitFilter { ProcNums=listProcNums }).FindAll(x => !onlyUnearned || x.UnearnedType>0);
 			}
 			string command="SELECT * FROM paysplit WHERE ProcNum IN("+string.Join(",",listProcNums)+")";
 			if(onlyUnearned) {

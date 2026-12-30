@@ -8,6 +8,7 @@ using System.Reflection;
 using CodeBase;
 using OpenPmsDentalBusiness.Crud;
 using OpenPmsDentalBusiness.Eclaims;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
@@ -998,6 +999,9 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ClaimProc>>(MethodBase.GetCurrentMethod(),listProcNums);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Procedures)) {//READS-CLINICAL
+				return ApiRows.List(new ClaimProcFilter { ProcNums=listProcNums });
 			}
 			//TODO: Use new CRUD function to prevent issue with IN statement when using Oracle.  Derek will provide function.
 			string command=

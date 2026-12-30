@@ -16,6 +16,7 @@ using DataConnectionBase;
 using OpenPmsDentalBusiness.Api.Procs;
 using OpenPmsDentalBusiness.SheetFramework;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness {
 	public partial class Procedures {
@@ -417,6 +418,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Procedure>>(MethodBase.GetCurrentMethod(),listProcNums,includeNote);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Procedures)) {//READS-CLINICAL. Without the deleted ones
+				return GetManyProcApi(listProcNums,includeNote);
+			}
 			string command="";
 			if(!includeNote) {
 				command="SELECT * FROM procedurelog WHERE ProcNum IN ("+string.Join(",",listProcNums)+")";
@@ -447,6 +451,27 @@ namespace OpenPmsDentalBusiness {
 				listProcs[i].Signature2=PIn.String(table.Rows[i]["NoteSignature2"].ToString());
 			}
 			return listProcs;
+		}
+
+		private static List<Procedure> GetManyProcApi(List<long> listProcNums,bool includeNote) {
+			Meth.NoCheckMiddleTierRole();
+			List<Procedure> listProcedures=ApiRows.GetMany<Procedure>(listProcNums);
+			if(!includeNote || listProcedures.Count==0) {
+				return listProcedures;
+			}
+			ILookup<long,ProcNote> lookupProcNotes=ApiRows.List(new ProcNoteFilter { ProcNums=listProcedures.ConvertAll(x => x.ProcNum) }).ToLookup(x => x.ProcNum);
+			foreach(Procedure procedure in listProcedures) {
+				ProcNote procNote=lookupProcNotes[procedure.ProcNum].OrderByDescending(x => x.EntryDateTime).ThenByDescending(x => x.ProcNoteNum).FirstOrDefault();
+				if(procNote==null) {
+					continue;
+				}
+				procedure.UserNum=procNote.UserNum;
+				procedure.Note=procNote.Note;
+				procedure.SigIsTopaz=procNote.SigIsTopaz;
+				procedure.Signature=procNote.Signature;
+				ProcNotes.CopySecondSignatureTo(procNote,procedure);
+			}
+			return listProcedures;
 		}
 
 		///<summary>Gets Procedures for a single appointment directly from the database, in the order they were entered. Without the order MariaDB gave them by their codes or by their place in the file, and the Audit Trail

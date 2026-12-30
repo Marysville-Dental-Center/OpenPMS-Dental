@@ -12,6 +12,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDentalBusiness.Api.Procs;
+using OpenPmsDentalBusiness.Api.Rows;
 using DbAllergy=OpenPmsDentalBusiness.Allergy;
 using DbClaim=OpenPmsDentalBusiness.Claim;
 using DbClaimProc=OpenPmsDentalBusiness.ClaimProc;
@@ -41,6 +42,21 @@ namespace ApiTrialTests.Reads {
 			yield return new ReadTrial("Perio Chart") { Operations=new[] { ApiOperations.GetPerioChart },Rights=new[] { EnumPermType.ChartModule },
 				Cases=x => GetPatNumsPerio(x).Select(patNum => new ReadCase("PatNum "+patNum,() => ShowPerioDirect(patNum),() => ShowPerioRouted(patNum)) { Rules=new ReadRules {
 					Keys={ [TABLE+"Exams"]="PerioExamNum",[TABLE+"Measures"]="PerioExamNum,SequenceType,IntTooth",[TABLE+"Facts"]="Fact" } } }) };
+			yield return new ReadTrial("Procedures by their numbers") { Covers=new[] { "Procedures.GetManyProc" },Operations=new[] { ApiRowTables.Get<DbProcedure>().List!,ApiRowTables.Get<ProcNote>().List! },
+				Rights=new[] { EnumPermType.ChartModule },
+				Cases=x => new[] { false,true }.Select(withNotes => new ReadCase(withNotes ? "with their notes" : "without notes",() => FamilyReads.MakeRows("Procedures",Procedures.GetManyProc(GetProcNumsThere(x),withNotes).OrderBy(y => y.ProcNum)))) };
+			yield return new ReadTrial("What claims and payments have of procedures") { Covers=new[] { "ClaimProcs.RefreshForProcs","PaySplits.GetPaySplitsFromProcs" },
+				Operations=new[] { ApiRowTables.Get<DbClaimProc>().List!,ApiRowTables.Get<PaySplit>().List! },Rights=new[] { EnumPermType.ChartModule },Cases=x => new[] {
+					new ReadCase("claims",() => FamilyReads.MakeRows("ClaimProcs",ClaimProcs.RefreshForProcs(GetProcNumsThere(x)).OrderBy(y => y.ClaimProcNum))),
+					new ReadCase("payments",() => FamilyReads.MakeRows("PaySplits",PaySplits.GetPaySplitsFromProcs(GetProcNumsThere(x)).OrderBy(y => y.SplitNum))) } };
+			yield return new ReadTrial("The procedures of a note, for an auto note") { Covers=new[] { "AutoNoteProcedures.GetProceduresForNote" },Operations=new[] { ApiOperations.GetProcedureGroupNote },Rights=new[] { EnumPermType.ChartModule },
+				Cases=x => GetGroupNums(x).Concat(GetProcNumsThere(x).Take(3)).Distinct().Select(procNum => new ReadCase("ProcNum "+procNum,
+					() => string.Join(",",AutoNoteProcedures.GetProceduresForNote(procNum).Select(y => y.ProcNum+" "+y.ProcStatus).OrderBy(y => y,StringComparer.Ordinal)))) };
+		}
+
+		///<summary>The newest that are not deleted: the list of the API leaves deleted ones out.</summary>
+		private static List<long> GetProcNumsThere(ReadData readData) {
+			return readData.GetNums("SELECT ProcNum FROM procedurelog WHERE ProcStatus!="+(int)ProcStat.D+" AND PatNum>0 ORDER BY ProcNum DESC LIMIT 40");
 		}
 
 		///<summary>As the screens ask it. It waits.</summary>

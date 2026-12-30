@@ -215,6 +215,8 @@ namespace OpenPmsDental {
 				if(!IsUserAuthorizedForProcDate(dateProc)) {//Do not allow new ProcDate outside of date limitations.  Mimics behavior in FormProcEdit.
 					return false;
 				}
+				//Through the API nothing is read for this: the save checks the appointments and the claims, and asks what is to be asked (READS-CLINICAL)
+				List<Appointment> listAppointments=ProcedureReads.IsOn() ? new List<Appointment>() : Appointments.GetMultApts(ListProcedures.Select(x => x.AptNum).Where(x => x!=0).Distinct().ToList());
 				Appointment appointment;
 				for(int i=0;i<ListProcedures.Count;i++){//first validate for all dates.
 					#region Future dating completed procedures validation.
@@ -227,7 +229,7 @@ namespace OpenPmsDental {
 					if(ListProcedures[i].AptNum==0){
 						continue;
 					}
-					appointment=Appointments.GetOneApt(ListProcedures[i].AptNum);
+					appointment=listAppointments.Find(x => x.AptNum==ListProcedures[i].AptNum);
 					if(appointment==null) {//deleted by another user
 						continue;
 					}
@@ -245,7 +247,7 @@ namespace OpenPmsDental {
 			}
 			long provNumSelected=comboProv.GetSelected<Provider>()?.ProvNum??0;
 			//Only a change of the provider looks at the claims.
-			List<ClaimProc> listClaimProcsForPat=provNumSelected==0 || ListProcedures.All(x => x.ProvNum==provNumSelected) ? new List<ClaimProc>()
+			List<ClaimProc> listClaimProcsForPat=ProcedureReads.IsOn() || provNumSelected==0 || ListProcedures.All(x => x.ProvNum==provNumSelected) ? new List<ClaimProc>()
 				: ClaimProcs.RefreshForProcs(ListProcedures.Select(x => x.ProcNum).ToList());
 			for(int i=0;i<ListProcedures.Count;i++) {
 				if(ListProcedures[i].IsLocked) {

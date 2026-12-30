@@ -55,6 +55,10 @@ namespace OpenPmsApi.Tests {
 					+"),(902,901,1,'C2','CPT','Tobacco','2026-03-05',"+(int)InterventionCodeSet.TobaccoCessation+")",
 				"INSERT INTO encounter (EncounterNum,PatNum,ProvNum,CodeValue,CodeSystem,Note,DateEncounter) VALUES (901,901,1,'E2','CPT','Later','2026-04-05'),(902,901,1,'E1','CPT','Earlier','2026-03-04')",
 				"INSERT INTO cpt (CptCode,Description) VALUES ('C1','Name of C1'),('E1','Name of E1')",
+				"INSERT INTO procnote (ProcNoteNum,PatNum,ProcNum,EntryDateTime,UserNum,Note,SigIsTopaz,Signature,Signature2) VALUES (901,901,901,'2026-03-04 10:00:00',7,'Before',0,'',''),(902,901,901,'2026-03-04 11:00:00',8,'Newest',0,'SIGNED','SECOND'),"
+					+"(903,902,902,'2026-03-04 10:00:00',7,'Earlier number',0,'',''),(904,902,902,'2026-03-04 10:00:00',7,'Later number',0,'','')",
+				"INSERT INTO claimproc (ClaimProcNum,ProcNum,PatNum,ProvNum,Status,FeeBilled) VALUES (901,901,901,1,"+(int)ClaimProcStatus.Received+",50),(902,902,902,1,"+(int)ClaimProcStatus.Estimate+",60)",
+				"INSERT INTO paysplit (SplitNum,SplitAmt,PatNum,ProcNum,ProvNum,UnearnedType) VALUES (901,10,901,901,1,0),(902,20,901,901,1,5),(903,30,902,902,1,0)",
 				"INSERT INTO vitalsign (VitalsignNum,PatNum,Height,Weight,DateTaken,Documentation,EhrNotPerformedNum,PregDiseaseNum) VALUES (901,901,64.5,150,'2026-02-01','Later',0,0),(902,901,64,149,'2026-01-01','Earlier',901,901),"
 					+"(903,902,60,140,'2026-01-01','Other patient',0,0)",
 				"INSERT INTO ehrnotperformed (EhrNotPerformedNum,PatNum,ProvNum,CodeValue,CodeSystem,CodeValueReason,CodeSystemReason,Note,DateEntry) VALUES (901,901,1,'N1','CPT','R1','SNOMEDCT','Not now','2026-01-01')",
@@ -124,6 +128,10 @@ namespace OpenPmsApi.Tests {
 			Store(Crud.RxPatCrud.SelectMany("SELECT * FROM rxpat"));
 			Store(Crud.InterventionCrud.SelectMany("SELECT * FROM intervention"),x => x.CodeValue);
 			Store(Crud.EncounterCrud.SelectMany("SELECT * FROM encounter"),x => x.CodeValue);
+			Store(Crud.ProcedureCrud.SelectMany("SELECT * FROM procedurelog"));
+			Store(Crud.ProcNoteCrud.SelectMany("SELECT * FROM procnote"));
+			Store(Crud.ClaimProcCrud.SelectMany("SELECT * FROM claimproc"));
+			Store(Crud.PaySplitCrud.SelectMany("SELECT * FROM paysplit"));
 			Store(Crud.VitalsignCrud.SelectMany("SELECT * FROM vitalsign"));
 			Store(Crud.EhrNotPerformedCrud.SelectMany("SELECT * FROM ehrnotperformed"));
 			Store(Crud.EhrMeasureEventCrud.SelectMany("SELECT * FROM ehrmeasureevent"));
@@ -172,6 +180,10 @@ namespace OpenPmsApi.Tests {
 			("encounters",2,() => Show(Encounters.Refresh(901))),
 			("interventions with the names of their codes",2,() => string.Join("\n",CodedRows.GetInterventions(901).Select(x => x.Row.InterventionNum+" "+(x.Name??"no name")))),
 			("encounters with the names of their codes",2,() => string.Join("\n",CodedRows.GetEncounters(901).Select(x => x.Row.EncounterNum+" "+(x.Name??"no name")))),
+			("procedures by number",2,() => Show(Procedures.GetManyProc(new List<long> { 901,902 },includeNote:false).OrderBy(x => x.ProcNum))),
+			("what the claims have of procedures",2,() => Show(ClaimProcs.RefreshForProcs(new List<long> { 901,902 }))),
+			("payments to a procedure",2,() => Show(PaySplits.GetPaySplitsFromProcs(new List<long> { 901 }))),
+			("payments to a procedure, unearned",1,() => Show(PaySplits.GetPaySplitsFromProcs(new List<long> { 901 },onlyUnearned:true))),
 			("vital signs, by day",2,() => Show(Vitalsigns.Refresh(901))),
 			("one exam",1,() => Show(new List<Vitalsign> { Vitalsigns.GetOne(902) })),
 			("the exam of a reason why not",1,() => Show(new List<Vitalsign> { Vitalsigns.GetFromEhrNotPerformedNum(901) })),
@@ -214,6 +226,22 @@ namespace OpenPmsApi.Tests {
 			finally {
 				DataCore.NonQ("DELETE FROM allergydef WHERE UniiCode='TESTUNII09'");
 			}
+		}
+
+		///<summary>Each with its newest note, of two in one second the later number, and both signatures: by two calls, however many procedures.</summary>
+		[TestMethod]
+		public void ProceduresWithTheirNotes_AreTheSame_BothWays() {
+			string GetNotes() => string.Join("\n",Procedures.GetManyProc(new List<long> { 901,902,903 },includeNote:true).OrderBy(x => x.ProcNum)
+				.Select(x => x.ProcNum+" "+x.Note+" "+x.UserNum+" "+x.Signature+" "+x.Signature2));
+			string expected=GetNotes();
+			StringAssert.StartsWith(expected,"901 Newest 8 SIGNED SECOND\n902 Later number 7");
+			AreaKit areaKit=MakeKit();
+			ApiRouting.FuncIsReadRoutedOverride=x => true;
+			areaKit.TakeRequests();
+			using(DatabaseGuard.On()) {
+				Assert.AreEqual(expected,GetNotes());
+			}
+			Assert.AreEqual(2,areaKit.TakeRequests().Count);
 		}
 
 		private static string GetText(GridOD gridOD) {
