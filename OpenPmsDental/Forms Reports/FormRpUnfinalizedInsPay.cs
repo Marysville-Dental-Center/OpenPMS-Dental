@@ -178,6 +178,26 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>What a click reads. With the report by the API: under the progress window, and false, having said why, when there is no answer.</summary>
+		private bool TryRead(Action action) {
+			if(ReportRuns.IsByApi("UnfinalizedInsPay")) {
+				return ApiListWindow.TryRead(this,action);
+			}
+			action();
+			return true;
+		}
+
+		///<summary>For a payment that was made just now. Null when there is no answer: it is there all the same, and whoever asks says so.</summary>
+		private static ClaimPayment ReadMade(long claimPaymentNum) {
+			try {
+				return ClaimPayments.GetOne(claimPaymentNum);
+			}
+			catch(ApiException ex) {
+				OpenPmsDentalBusiness.Api.ApiLog.Write("API-READS: insurance payment "+claimPaymentNum.ToString(System.Globalization.CultureInfo.InvariantCulture)+" was made and not read: "+ex.ToLogLine());
+				return null;
+			}
+		}
+
 		/// <summary>Creates a check for the claim selected. Copied logic from FormClaimEdit.cs</summary>
 		private void createCheckToolStripMenuItem_Click(object sender,EventArgs e) {
 			if(!Security.IsAuthorized(EnumPermType.InsPayCreate)) {//date not checked here, but it will be checked when saving the check to prevent backdating
@@ -189,7 +209,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			RpUnfinalizedInsPay.UnfinalizedInsPay unfinalPay=(RpUnfinalizedInsPay.UnfinalizedInsPay)gridMain.ListGridRows[gridMain.SelectedIndices[0]].Tag;
-			unfinalPay.ReadRecords();
+			if(!TryRead(unfinalPay.ReadRecords)) {
+				return;
+			}
 			if(unfinalPay.ClaimCur==null) {
 				MsgBox.Show(this,"Unable to find claim for this partial payment.");
 				return;
@@ -206,7 +228,7 @@ namespace OpenPmsDental {
 			ClaimPayment claimPayment=null;
 			if(isServed) {
 				//CLAIMS-MOVE-11: Source UnfinalizedInsPay, so nothing to attach is refused in Create Check's own words.
-				claimPayment=ClaimsPaymentRouted.CreateFinalizePayment(unfinalPay.ClaimCur.ClaimNum,false,unfinalPay.ClinicCur.ClinicNum,ClaimPayments.GetOne,
+				claimPayment=ClaimsPaymentRouted.CreateFinalizePayment(unfinalPay.ClaimCur.ClaimNum,false,unfinalPay.ClinicCur.ClinicNum,ReadMade,
 					out string errorText,OpenPmsDentalBusiness.Api.ApiClaims.SourceUnfinalizedInsPay);
 				if(claimPayment==null) {
 					MessageBox.Show(this,errorText);
@@ -255,9 +277,13 @@ namespace OpenPmsDental {
 				return;
 			}
 			RpUnfinalizedInsPay.UnfinalizedInsPay unfinalPay=(RpUnfinalizedInsPay.UnfinalizedInsPay)gridMain.ListGridRows[gridMain.SelectedIndices[0]].Tag;
-			unfinalPay.ReadRecords();
 			//Refresh claim from database.  Will return null if not in db, or unfinalPay.ClaimCur already null.
-			unfinalPay.ClaimCur=Claims.GetClaim(unfinalPay.ClaimCur?.ClaimNum??0);
+			if(!TryRead(() => {
+				unfinalPay.ReadRecords();
+				unfinalPay.ClaimCur=Claims.GetClaim(unfinalPay.ClaimCur?.ClaimNum??0);
+			})) {
+				return;
+			}
 			if(unfinalPay.ClaimCur==null) {
 				MsgBox.Show(this,"Claim has been deleted by another user.");
 			}
@@ -296,7 +322,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			RpUnfinalizedInsPay.UnfinalizedInsPay unfinalPay=(RpUnfinalizedInsPay.UnfinalizedInsPay)gridMain.ListGridRows[gridMain.SelectedIndices[0]].Tag;
-			unfinalPay.ReadRecords();
+			if(!TryRead(unfinalPay.ReadRecords)) {
+				return;
+			}
 			if(unfinalPay.ClaimPaymentCur==null) {
 				MsgBox.Show(this,"This claim payment has been deleted.");
 				return;
@@ -310,9 +338,14 @@ namespace OpenPmsDental {
 		/// <summary>Deletes the selected insurance payment selected.</summary>
 		private void deleteEOBToolStripMenuItem_Click(object sender,EventArgs e) {
 			RpUnfinalizedInsPay.UnfinalizedInsPay unfinalPay=(RpUnfinalizedInsPay.UnfinalizedInsPay)gridMain.ListGridRows[gridMain.SelectedIndices[0]].Tag;
-			unfinalPay.ReadRecords();
+			ClaimPayment claimPayment=null;
 			//As it is now: somebody may have finished it, changed its date or deleted it since the list was filled.
-			ClaimPayment claimPayment=unfinalPay.ClaimPaymentCur==null ? null : ClaimPayments.GetOne(unfinalPay.ClaimPaymentCur.ClaimPaymentNum);
+			if(!TryRead(() => {
+				unfinalPay.ReadRecords();
+				claimPayment=unfinalPay.ClaimPaymentCur==null ? null : ClaimPayments.GetOne(unfinalPay.ClaimPaymentCur.ClaimPaymentNum);
+			})) {
+				return;
+			}
 			if(claimPayment==null) {
 				MsgBox.Show(this,"This claim payment has been deleted.");
 				return;

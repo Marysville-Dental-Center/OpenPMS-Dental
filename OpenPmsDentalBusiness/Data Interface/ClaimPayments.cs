@@ -148,6 +148,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<ClaimPayment>(MethodBase.GetCurrentMethod(),claimPaymentNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Claims)) {//API-READS: null for one that is gone, as below; throws ApiException when there is no answer
+				return Api.Rows.ApiRows.Get<ClaimPayment>(claimPaymentNum);
+			}
 			string command=
 				"SELECT * FROM claimpayment "
 				+"WHERE ClaimPaymentNum = "+POut.Long(claimPaymentNum);

@@ -194,18 +194,24 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return Clearinghouses.GetClearinghouse(clearinghouseNum)?.CommBridge;
 		}
 
-		///<summary>The sends and prints of the claims (the entry types of Etranss.GetHistoryOneClaim), from the practice database, a thousand claims a
-		///query.</summary>
+		///<summary>What sends or prints a claim: the entry types of Etranss.GetHistoryOneClaim.</summary>
+		public static readonly IReadOnlyList<EtransType> SentTypes=new[] { EtransType.Claim_CA,EtransType.ClaimCOB_CA,EtransType.Predeterm_CA,EtransType.ClaimReversal_CA,EtransType.ClaimSent,EtransType.Claim_Ramq,
+			EtransType.ClaimPrinted };
+
+		///<summary>The sends and prints of the claims (SentTypes), a thousand claims a query. Through the OpenPMS API when the claims are read there: throws ApiException when any part of them has no answer,
+		///since callers decide by it whether a claim may already be with the payer.</summary>
 		public static List<Etrans> GetHistoryForClaims(List<long> listClaimNums) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Etrans>>(MethodBase.GetCurrentMethod(),listClaimNums);
 			}
 			List<Etrans> listEtrans=new List<Etrans>();
 			List<long> listDistinct=listClaimNums.Where(x => x>0).Distinct().ToList();
+			if(ApiRouting.IsReadRouted(ApiArea.Claims)) {//API-READS
+				return listDistinct.Count==0 ? listEtrans : Api.Rows.ApiRows.List(new Api.Rows.EtransFilter { ClaimNums=listDistinct }).FindAll(x => SentTypes.Contains(x.Etype));
+			}
 			for(int i=0;i<listDistinct.Count;i+=1000) {
 				string command="SELECT * FROM etrans WHERE ClaimNum IN("+string.Join(",",listDistinct.Skip(i).Take(1000).Select(x => POut.Long(x)))+") "
-					+"AND Etype IN("+string.Join(",",new[] { EtransType.Claim_CA,EtransType.ClaimCOB_CA,EtransType.Predeterm_CA,EtransType.ClaimReversal_CA,
-						EtransType.ClaimSent,EtransType.Claim_Ramq,EtransType.ClaimPrinted }.Select(x => POut.Int((int)x)))+")";
+					+"AND Etype IN("+string.Join(",",SentTypes.Select(x => POut.Int((int)x)))+")";
 				listEtrans.AddRange(Crud.EtransCrud.SelectMany(command));
 			}
 			return listEtrans;
@@ -550,7 +556,14 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			if(listClaimNums.Count==0 || !OpenPmsApiClaimsToSend.IsShown()) {
 				return new Dictionary<long,OutstandingDeliveryCell>();
 			}
-			HashSet<long> hashSetClaimNumsApi=GetClaimNumsSentThroughApi(GetHistoryForClaims(listClaimNums),GetCommBridgeFromCache);
+			HashSet<long> hashSetClaimNumsApi;
+			try {
+				hashSetClaimNumsApi=GetClaimNumsSentThroughApi(GetHistoryForClaims(listClaimNums),GetCommBridgeFromCache);
+			}
+			catch(ApiException ex) {//the claims are listed all the same; how each was sent isn't known
+				ApiLog.Write("CH-DELIVERY: the outstanding claims' sends not read: "+ex.GetType().Name);
+				return listClaimNums.Distinct().ToDictionary(x => x,x => new OutstandingDeliveryCell { Text=CellUnknown,ToolTip=CleanText(ex.Message,MaxReasonLength) });
+			}
 			if(hashSetClaimNumsApi.Count==0) {
 				return new Dictionary<long,OutstandingDeliveryCell>();
 			}

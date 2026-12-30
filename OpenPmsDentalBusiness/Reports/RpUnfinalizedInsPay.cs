@@ -155,9 +155,12 @@ namespace OpenPmsDentalBusiness {
 				if(!_hasNumbersOnly) {
 					return;
 				}
-				PatientCur=Patients.GetPat(PatientCur.PatNum)??PatientCur;
-				ClaimCur=ClaimCur==null ? null : Claims.GetClaim(ClaimCur.ClaimNum);
-				ClaimPaymentCur=ClaimPaymentCur==null ? null : ClaimPayments.GetOne(ClaimPaymentCur.ClaimPaymentNum);
+				Patient patient=Patients.GetPat(PatientCur.PatNum)??PatientCur;
+				Claim claim=ClaimCur==null ? null : Claims.GetClaim(ClaimCur.ClaimNum);
+				ClaimPayment claimPayment=ClaimPaymentCur==null ? null : ClaimPayments.GetOne(ClaimPaymentCur.ClaimPaymentNum);
+				PatientCur=patient;//all three or, when one has no answer, none
+				ClaimCur=claim;
+				ClaimPaymentCur=claimPayment;
 				_hasNumbersOnly=false;
 			}
 

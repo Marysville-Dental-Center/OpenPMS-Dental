@@ -76,6 +76,10 @@ namespace OpenPmsApi.Tests {
 				"INSERT INTO questiondef (Description,ItemOrder,QuestType) VALUES ('Second?',1,0),('First?',0,1)",
 				"INSERT INTO procbuttonquick (Description,CodeValue,Surf,YPos,ItemOrder,IsLabel) VALUES ('Sample','D0001','MO',1,2,0),('Label','','',0,1,1)",
 				"DELETE FROM sigmessage",
+				"INSERT INTO claimpayment (ClaimPaymentNum,CheckDate,CheckAmt,CheckNum,BankBranch,Note,ClinicNum,DepositNum,CarrierName,DateIssued,IsPartial,PayType,SecUserNumEntry,SecDateEntry,PayGroup) VALUES "
+					+"(901,'2031-03-02',120.5,'77','12-34','Sample note',0,0,'Sample Mutual','0001-01-01',1,0,0,'2031-03-02',0)",
+				"INSERT INTO etrans (EtransNum,DateTimeTrans,ClearingHouseNum,Etype,ClaimNum,PatNum,Note) VALUES (901,'2031-03-02 09:00:00',0,"+(int)EtransType.ClaimSent+",901,901,''),"
+					+"(902,'2031-03-02 09:05:00',0,"+(int)EtransType.ClaimPrinted+",902,902,'n'),(903,'2031-03-02 09:06:00',0,"+(int)EtransType.TextReport+",901,901,''),(904,'2031-03-02 09:07:00',0,"+(int)EtransType.ClaimSent+",903,901,'')",
 				"INSERT INTO sigmessage (SigMessageNum,ButtonText,ButtonIndex,SynchIcon,FromUser,ToUser,MessageDateTime,AckDateTime,SigText,SigElementDefNumUser,SigElementDefNumExtra,SigElementDefNumMsg) VALUES "
 					+"(901,'Exam',2,0,'','','2031-03-02 09:00:00','0001-01-01','',0,0,0),(902,'',0,0,'Ann','Bob','2031-03-02 08:00:00','2031-03-03 10:00:00','Sample text',901,0,902),"
 					+"(903,'Exam',2,0,'','','2031-03-03 07:30:00','0001-01-01','',0,0,0),(904,'',0,0,'Ann','','2031-03-01 08:00:00','2031-03-01 09:00:00','Old text',0,0,0),"
@@ -356,6 +360,9 @@ namespace OpenPmsApi.Tests {
 				.Select(x => string.Join("\n",x.Select(y => string.Join("|",y.DashboardLayoutNum,y.UserNum,y.UserGroupNum,y.DashboardTabName,y.DashboardTabOrder,y.DashboardRows,y.DashboardColumns,y.DashboardGroupName)
 					+string.Concat(y.Cells.Select(z => "\n  "+string.Join("|",z.DashboardCellNum,z.DashboardLayoutNum,z.CellRow,z.CellColumn,z.CellType,z.CellSettings,z.LastQueryTime.ToString("s",CultureInfo.InvariantCulture),
 						z.LastQueryData,z.RefreshRateSeconds)))))))),
+			("insurance payments, and how claims were sent",() => Show(new[] { ClaimPayments.GetOne(901),ClaimPayments.GetOne(999),ClaimPayments.GetOne(0) })
+				+"/"+Show(OpenPmsDentalBusiness.Eclaims.OpenPmsApiClaimDelivery.GetHistoryForClaims(new List<long> { 902,901,901,0,999 }).OrderBy(x => x.EtransNum))
+				+OpenPmsDentalBusiness.Eclaims.OpenPmsApiClaimDelivery.GetHistoryForClaims(new List<long>()).Count),
 			("messages and lights",() => Show(SigMessages.RefreshCurrentButState())+"/"+Show(SigMessages.GetSigMessagesSinceDateTime(new DateTime(2031,3,3)))+"/"+Show(SigMessages.GetSigMessagesSinceDateTime(new DateTime(2031,3,1)))
 				+"/"+Show(SigMessages.GetSigMessages(new List<long> { 902,901,999 }).OrderBy(x => x.SigMessageNum))+SigMessages.GetSigMessages(new List<long>()).Count),
 			("a patient's name",() => string.Join("/",new long[] { 901,902,999,0 }.Select(x => NamesOfPatients.GetOne(x)).Select(x => x.GetNameLF()+"|"+x.GetNameFL()+"|"+x.GetNameLFnoPref()))),
@@ -432,6 +439,8 @@ namespace OpenPmsApi.Tests {
 			Store(OpenPmsDentalBusiness.Crud.ProviderClinicCrud.SelectMany("SELECT * FROM providerclinic"));
 			Store(OpenPmsDentalBusiness.Crud.DefLinkCrud.SelectMany("SELECT * FROM deflink"));
 			Store(OpenPmsDentalBusiness.Crud.HL7MsgCrud.SelectMany("SELECT * FROM hl7msg"));
+			Store(OpenPmsDentalBusiness.Crud.ClaimPaymentCrud.SelectMany("SELECT * FROM claimpayment"));
+			Store(OpenPmsDentalBusiness.Crud.EtransCrud.SelectMany("SELECT * FROM etrans"));
 			Store(OpenPmsDentalBusiness.Crud.CodeSystemCrud.SelectMany("SELECT * FROM codesystem"));
 			Store(OpenPmsDentalBusiness.Crud.SnomedCrud.SelectMany("SELECT * FROM snomed"));
 			Store(OpenPmsDentalBusiness.Crud.LoincCrud.SelectMany("SELECT * FROM loinc"));

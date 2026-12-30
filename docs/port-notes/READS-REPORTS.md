@@ -234,7 +234,7 @@ Beside the saves, which move with their areas:
 |---|---|---|
 | Outstanding Insurance Claims, Claims Not Sent, Insurance Pending Supplementals, Procedures Not Billed, Procedures, Incomplete Procedure Notes | the patient of a row, to go to the Account or Chart | the plain read of a patient (`getPatient`), the same for all windows that go to a patient |
 | Procedures Not Billed | New Claims reads each procedure, its plans and its claims, and then saves claim by claim | the claims: one action for the whole of what is selected |
-| Unfinalized Insurance Payments | Create Check and Delete EOB read the claim's payment | the claims |
+| Unfinalized Insurance Payments | Create Check reads the claim's payments once more, and stores the check itself while the claims are saved in the database | the claims |
 | Treatment Finder | the letters, filled from the patient's data | the forms |
 | Routing Slips | the slips themselves | the forms |
 | User Query and report files | their own SQL | nothing: they end ([api-reads.md, 9.1](../specs/api-reads.md)) |
@@ -250,6 +250,10 @@ The name of the patient chosen in Procedures Overpaid, Payment Plans Overcharged
 
 **Manage module, messages and lights** (`SigMessages`: the messages since a day, the lit buttons, and the messages that a signal names) are read, switched off, by the plain list `listSigMessages`. When it does not answer, what is shown
 stays. Tests: `SetupReadsTests`. Where an employee stands with the time clock is in [READS-ACCT](READS-ACCT.md).
+
+**One insurance payment** (`ClaimPayments.GetOne`) and **how claims were sent** (`OpenPmsApiClaimDelivery.GetHistoryForClaims`) are read, switched off with the claims, by the plain reads `getClaimPayment` and `listEtrans`. A payment that is
+gone is nothing, as from the database; anything else without an answer is an error, and never a shorter list, as staff are told by it whether a claim may already be with the payer. Unfinalized Insurance Payments says why it cannot read a row,
+and does nothing then; Outstanding Insurance Claims lists the claims all the same, with "Unknown" for how they were sent. Tests: `SetupReadsTests`.
 
 **Service Date View window** (`FormRpServiceDateView`, beside the Account module) is read, switched off with the account's area, by `getAccountModule` without its entries and with the part `ServiceDateView`: the family and the rows in one
 call, in the background, since the window follows the module's patient. The call is marked as a reread, as the module has opened the account: no second line in the Audit Trail. What changes is drawn by itself; other columns or details need
