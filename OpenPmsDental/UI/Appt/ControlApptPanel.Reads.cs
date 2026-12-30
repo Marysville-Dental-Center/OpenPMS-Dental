@@ -102,6 +102,10 @@ namespace OpenPmsDental.UI {
 		public void SetNotice(ScreenLoadNoticeKind screenLoadNoticeKind,string text) {
 			_screenLoadNoticeKind=screenLoadNoticeKind;
 			_textNotice=text;
+			//The scroll bars are windows of their own: they would stand over the text, before the first day even in the middle of it.
+			bool isTextInPlace=IsContentOld && screenLoadNoticeKind!=ScreenLoadNoticeKind.Waiting;
+			vScrollBar1.Visible=!isTextInPlace;
+			hScrollBar1.Visible=!isTextInPlace;
 			if(IsContentOld) {
 				_isBubbleVisible=false;
 				timerBubble.Enabled=false;
