@@ -179,7 +179,7 @@ namespace OpenPmsDentalBusiness.Api {
 				async (apiScreenQuestion,cancellationToken) => {
 					ApiCall apiCall=question.MakeCall();
 					apiCall.IsBackground=apiScreenQuestion.Why==ApiScreenWhy.ByItself;
-					apiCall.IsReread=_isOpened;
+					apiCall.IsReread|=_isOpened;
 					return await ApiScreenReads.ReadAsync(apiCall,apiScreenQuestion,x => _funcRead(question,x),cancellationToken,question is IApiListAsked { IsFirstPageOnly: false } ? question.MakeCall : (Func<ApiCall>?)null).ConfigureAwait(false);
 				},
 				x => Draw(apiScreenRefresh!,x),

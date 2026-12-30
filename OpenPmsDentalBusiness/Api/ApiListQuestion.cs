@@ -16,6 +16,8 @@ namespace OpenPmsDentalBusiness.Api {
 		private readonly DateTime? _dateFrom;
 		private readonly DateTime? _dateTo;
 		public bool IsFirstPageOnly { get; }
+		///<summary>For a window beside a screen that has opened the same record already: its first reading is no second opening in the audit trail (ApiCall.IsReread).</summary>
+		public bool IsReread { get; set; }
 
 		///<param name="parameters">By the names of the specification; one that is null or empty is left out.</param>
 		///<param name="dateFrom">With dateTo, for an operation whose events are compared by day: the days asked for.</param>
@@ -35,7 +37,7 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		public ApiCall MakeCall() {
-			ApiCall apiCall=new ApiCall(_apiOperation) { Query=_arrayParameters };
+			ApiCall apiCall=new ApiCall(_apiOperation) { Query=_arrayParameters,IsReread=IsReread };
 			if(_path!=null) {
 				apiCall.PathValues=new Dictionary<string,long> { [_path.Value.name]=_path.Value.key };
 			}
