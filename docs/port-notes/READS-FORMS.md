@@ -125,6 +125,16 @@ a patient is on a kiosk "entering info" before they are edited; no kiosk has had
 What the service could add: `x-changed-by` of `getFrontdeskKiosk` and `listFrontdeskKiosks` (`frontdesk.kiosk.updated`), so that both windows can stand on the common screen classes; until then they subscribe
 to the event themselves.
 
+## 8. What a new sheet is made for, as built
+
+`SheetRecords` (`OpenPmsDentalBusiness/Api/Images`) reads both through `getRecordsForSheet`, each time the one part that is needed.
+
+- **The procedures for its grids** (`FormSheetProcSelect`): the window opens at once and fills when the answer is there. Without one it says why and closes, as with Cancel.
+- **The appointment that its texts name** (`SheetUtilL.SetApptProcParamsForSheet`): with none or one there is nothing to choose. With several the window Other Appointments opens, which belongs to the
+  appointments and reads for itself. Without an answer no form is made; before, there was always one.
+- **The tooth chart of a referral letter** (`LetterToothCharts`, the toolbar's letter and the automation): `getLetterToothChart` with the layout's number has the work of the day, the marks of the teeth and the ortho
+  hardware; the program draws it. The table of the day's work comes with the filling.
+
 ## 10. A sheet on paper: the patient's images
 
 What is printed, saved as a PDF or sent by e-mail is drawn by the program from the sheet's fields. The pictures of its layout come from `getPracticeFile` ([READS-FILES.md](READS-FILES.md)); an image or a mount of the

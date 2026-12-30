@@ -1,5 +1,6 @@
 ﻿using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -60,18 +61,21 @@ namespace OpenPmsDental {
 			}	
 		}
 
-		///<summary>Helper method for setting AptNum and ListProcNums parameters. Checks for StaticTextFields: apptDateMonthSpelled, apptProcs, AppointmentProcsNoFee, AppointmentProcsWithFee, apptProvNameFormal. Sets the appt param if the user selected at least an Appt from FormApptsOther.</summary>
-		public static void SetApptProcParamsForSheet(Sheet sheet, SheetDef sheetDef, long patNum) {
+		///<summary>Helper method for setting AptNum and ListProcNums parameters. Checks for StaticTextFields: apptDateMonthSpelled, apptProcs, AppointmentProcsNoFee, AppointmentProcsWithFee, apptProvNameFormal. Sets the appt param if the user selected at least an Appt from FormApptsOther. False, having said why, when there is no answer: then no sheet is made.</summary>
+		public static bool SetApptProcParamsForSheet(Sheet sheet, SheetDef sheetDef, long patNum) {
 			if(!SheetDefs.ContainsStaticFields(sheetDef,EnumStaticTextField.apptDateMonthSpelled,EnumStaticTextField.apptProcs,EnumStaticTextField.apptProvNameFormal)) {
-				return;
+				return true;
 			}
-			Appointment[] appointmentArray=Appointments.GetForPat(patNum);
+			List<long> listAptNums=null;
+			if(!FormOpenL.TryReadStored(() => listAptNums=SheetRecords.GetAptNums(patNum))) {//READS-FORMS
+				return false;
+			}
 			long aptNum;
-			if(appointmentArray.Length==0) {
+			if(listAptNums.Count==0) {
 				aptNum=0;
 			}
-			else if(appointmentArray.Length==1) {
-				aptNum=appointmentArray[0].AptNum;
+			else if(listAptNums.Count==1) {
+				aptNum=listAptNums[0];
 			}
 			else {
 				using FormApptsOther formApptsOther=new FormApptsOther(patNum,null);
@@ -81,14 +85,14 @@ namespace OpenPmsDental {
 					aptNum=formApptsOther.ListAptNumsSelected[0];
 				}
 				else {
-					return;
+					return true;
 				}
 			}
 			//Fields that use AptNum
 			if(SheetDefs.ContainsStaticFields(sheetDef,EnumStaticTextField.apptDateMonthSpelled,EnumStaticTextField.apptProcs,EnumStaticTextField.apptProvNameFormal)) {
 				SheetParameter.SetParameter(sheet,"AptNum",aptNum);
 			}
-			return;
+			return true;
 		}
 	}
 }

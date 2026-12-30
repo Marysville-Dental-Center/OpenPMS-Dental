@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using OpenPmsDental.UI;
 using CodeBase;
 
@@ -19,12 +20,10 @@ namespace OpenPmsDental {
 		}
 
 		private void FormSheetProcSelect_Load(object sender,EventArgs e) {
-			FillGridProcs();
-			gridProcs.ScrollToEnd();
+			ReadProcs();
 		}
 
-		private void FillGridProcs() {
-			List<Procedure> listProcedures=Procedures.GetPatientData(PatNum);
+		private void FillGridProcs(List<ProcedureForSheet> listProcedureForSheets) {
 			gridProcs.BeginUpdate();
 			gridProcs.ListGridRows.Clear();
 			gridProcs.Columns.Clear();
@@ -36,37 +35,20 @@ namespace OpenPmsDental {
 			gridProcs.Columns.Add(new GridColumn(Lan.g("TableProc","Amount"),63,HorizontalAlignment.Right));
 			gridProcs.Columns.Add(new GridColumn(Lan.g("TableProc","Code"),0,HorizontalAlignment.Center));
 			GridRow row;
-			for(int i=0;i<listProcedures.Count;i++) {
+			for(int i=0;i<listProcedureForSheets.Count;i++) {
 				row=new GridRow();
-				ProcedureCode procedureCode=ProcedureCodes.GetProcCode(listProcedures[i].CodeNum);
-				row.Cells.Add(listProcedures[i].ProcDate.ToShortDateString());
-				row.Cells.Add(Tooth.Display(listProcedures[i].ToothNum));
-				string displaySurf;
-				if(ProcedureCodes.GetProcCode(listProcedures[i].CodeNum).TreatArea==TreatmentArea.Sextant) {
-					displaySurf=Tooth.GetSextant(listProcedures[i].Surf,(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers));
-				}
-				else {
-					displaySurf=ProcLingualClassVs.SurfToDisplay(listProcedures[i]);//LINGUAL-V: L5 and B5
+				row.Cells.Add(listProcedureForSheets[i].Procedure_.ProcDate.ToShortDateString());
+				row.Cells.Add(Tooth.Display(listProcedureForSheets[i].Procedure_.ToothNum));
+				string displaySurf=listProcedureForSheets[i].Surf;
+				if(ProcedureCodes.GetProcCode(listProcedureForSheets[i].Procedure_.CodeNum).TreatArea==TreatmentArea.Sextant) {
+					displaySurf=Tooth.GetSextant(listProcedureForSheets[i].Procedure_.Surf,(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers));
 				}
 				row.Cells.Add(displaySurf);
-				string description="";
-				if(procedureCode.LaymanTerm=="") {
-					description=procedureCode.Descript;
-				}
-				else {
-					description=procedureCode.LaymanTerm;
-				}
-				row.Cells.Add(description);
-				long procNum=PIn.Long(listProcedures[i].ProcNum.ToString());
-				if(ProcMultiVisits.IsProcInProcess(procNum)) {
-					row.Cells.Add(Lan.g("enumProcStat",ProcStatExt.InProcess));
-				}
-				else {
-					row.Cells.Add(listProcedures[i].ProcStatus.ToString());
-				}
-				row.Cells.Add(listProcedures[i].ProcFee.ToStringNetFx("C"));
-				row.Cells.Add(procedureCode.ProcCode);
-				row.Tag=listProcedures[i];
+				row.Cells.Add(listProcedureForSheets[i].Description);
+				row.Cells.Add(listProcedureForSheets[i].Status);
+				row.Cells.Add(listProcedureForSheets[i].Procedure_.ProcFee.ToStringNetFx("C"));
+				row.Cells.Add(listProcedureForSheets[i].ProcCode);
+				row.Tag=listProcedureForSheets[i].Procedure_;
 				gridProcs.ListGridRows.Add(row);
 			}
 			gridProcs.EndUpdate();

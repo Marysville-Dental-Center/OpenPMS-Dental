@@ -43,7 +43,8 @@ namespace OpenPmsDental {
 			return isThere;
 		}
 
-		private static bool TryReadStored(Action actionRead) {
+		///<summary>What is read before a form is opened. False, having said why, when there is no answer, or when it was cancelled.</summary>
+		public static bool TryReadStored(Action actionRead) {
 			bool isRead=TryRead(actionRead,out ApiException? apiException);
 			if(apiException!=null) {
 				SetupListsL.ShowRefusal(apiException);

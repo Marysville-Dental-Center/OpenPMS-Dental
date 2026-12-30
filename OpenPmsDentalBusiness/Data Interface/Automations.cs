@@ -170,7 +170,7 @@ namespace OpenPmsDentalBusiness{
 			Func<string,string,bool> funcYesNoMsgPrompt,
 			Action<Commlog> actionShowCommLog,
 			Action<Sheet> actionShowSheetFillEdit,
-			Func<List<Procedure>,Image> funcCreateToothChartImage,
+			Func<List<Procedure>,ToothChartFacts,Image> funcCreateToothChartImage,
 			long aptNum=0,
 			T triggerObj=default(T)) 
 		{
@@ -266,23 +266,16 @@ namespace OpenPmsDentalBusiness{
 						sheet=SheetUtil.CreateSheet(sheetDef,patNum);
 						SheetParameter.SetParameter(sheet,"PatNum",patNum);
 						SheetParameter.SetParameter(sheet,"ReferralNum",referralNum);
-						//Don't fill these params if the sheet doesn't use them.
-						if(sheetDef.SheetFieldDefs.Any(x =>
-							(x.FieldType==SheetFieldType.Grid && x.FieldName=="ReferralLetterProceduresCompleted")
-							|| (x.FieldType==SheetFieldType.Special && x.FieldName=="toothChart")))
-						{
-							List<Procedure> listProcs=Procedures.GetCompletedForDateRange(DateTime.Today,DateTime.Today
-								,listPatNums:new List<long>() { patNum }
-								,includeNote:true
-								,includeGroupNote:true
-							);
-							if(sheetDef.SheetFieldDefs.Any(x => x.FieldType==SheetFieldType.Grid && x.FieldName=="ReferralLetterProceduresCompleted")) {
-								SheetParameter.SetParameter(sheet,"CompletedProcs",listProcs);
-							}
-							if(sheetDef.SheetFieldDefs.Any(x => x.FieldType==SheetFieldType.Special && x.FieldName=="toothChart")) {
-								SheetParameter.SetParameter(sheet,"toothChartImg",funcCreateToothChartImage.Invoke(listProcs));
-							}
+						ToothChartFacts toothChartFacts=null;
+						try {//READS-FORMS: on the window's thread, as the filling
+							toothChartFacts=Api.ImagesArea.LetterToothCharts.Read(sheetDef,patNum,Api.ImagesArea.FormFills.TimeoutOnWindow);
 						}
+						catch(Api.ApiException ex) {
+							actionShowMsg?.Invoke(Lans.g("FormOpenL","The form cannot be filled now.")+"\r\n"+ex.Message);
+							didAutomationHappen=true;
+							continue;
+						}
+						Api.ImagesArea.LetterToothCharts.SetParameters(sheet,sheetDef,patNum,DateTime.Today,toothChartFacts,funcCreateToothChartImage);
 						if(!TryFill(sheet,actionShowMsg)) {
 							didAutomationHappen=true;
 							continue;

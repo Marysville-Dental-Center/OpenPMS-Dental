@@ -1499,8 +1499,7 @@ namespace OpenPmsDental {
 				}
 			}
 			//Displays FormApptsOther if the user needs to select an appointment or procedures to show on this sheet.
-			SheetUtilL.SetApptProcParamsForSheet(sheet,sheetDef,Pd.PatNum);
-			if(!FormOpenL.TryFill(sheet)) {
+			if(!SheetUtilL.SetApptProcParamsForSheet(sheet,sheetDef,Pd.PatNum) || !FormOpenL.TryFill(sheet)) {
 				return;
 			}
 			SheetUtil.CalculateHeights(sheet);

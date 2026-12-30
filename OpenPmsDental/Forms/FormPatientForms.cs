@@ -454,9 +454,9 @@ namespace OpenPmsDental {
 					}
 				}
 				//Will display FormApptsOther for the user to select an appointment or procedures to display on the sheet.
-				SheetUtilL.SetApptProcParamsForSheet(sheet,sheetDef,PatNum);
+				bool isChosen=SheetUtilL.SetApptProcParamsForSheet(sheet,sheetDef,PatNum);
 				SheetParameter.SetParameter(sheet,"PatNum",PatNum);
-				if(!FormOpenL.TryFill(sheet)) {
+				if(!isChosen || !FormOpenL.TryFill(sheet)) {
 					FillGrid(refreshFromDb:true);//those before it may be saved already
 					return;
 				}

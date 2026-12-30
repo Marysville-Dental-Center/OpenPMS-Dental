@@ -2578,8 +2578,7 @@ namespace OpenPmsDental{
 					SheetParameter.SetParameter(sheet,"ListProcNums",formSheetProcSelect.ListProcNumsSelected);
 				}
 			}
-			SheetUtilL.SetApptProcParamsForSheet(sheet,sheetDef,PatNumCur);
-			if(!FormOpenL.TryFill(sheet)) {
+			if(!SheetUtilL.SetApptProcParamsForSheet(sheet,sheetDef,PatNumCur) || !FormOpenL.TryFill(sheet)) {
 				return;
 			}
 			SheetUtil.CalculateHeights(sheet);
@@ -2655,22 +2654,12 @@ namespace OpenPmsDental{
 				Sheet sheet=SheetUtil.CreateSheet(sheetDef,PatNumCur);
 				SheetParameter.SetParameter(sheet,"PatNum",PatNumCur);
 				SheetParameter.SetParameter(sheet,"ReferralNum",referral.ReferralNum);
-				//Don't fill these params if the sheet doesn't use them.
-				if(sheetDef.SheetFieldDefs.Any(x =>
-					(x.FieldType==SheetFieldType.Grid && x.FieldName=="ReferralLetterProceduresCompleted")
-					|| (x.FieldType==SheetFieldType.Special && x.FieldName=="toothChart")))
-				{
-					List<Procedure> listProcedures=Procedures.GetCompletedForDateRange(sheet.DateTimeSheet,sheet.DateTimeSheet
-						,listPatNums:new List<long>() { PatNumCur }
-						,includeNote:true
-						,includeGroupNote:true);
-					if(sheetDef.SheetFieldDefs.Any(x => x.FieldType==SheetFieldType.Grid && x.FieldName=="ReferralLetterProceduresCompleted")) {
-						SheetParameter.SetParameter(sheet,"CompletedProcs",listProcedures);
-					}
-					if(sheetDef.SheetFieldDefs.Any(x => x.FieldType==SheetFieldType.Special && x.FieldName=="toothChart")) {
-						SheetParameter.SetParameter(sheet,"toothChartImg",SheetPrinting.GetToothChartHelper(PatNumCur,false,listProceduresFilteredOverride:listProcedures));
-					}
+				ToothChartFacts toothChartFacts=null;
+				if(!FormOpenL.TryReadStored(() => toothChartFacts=OpenPmsDentalBusiness.Api.ImagesArea.LetterToothCharts.Read(sheetDef,PatNumCur))) {//READS-FORMS
+					return;
 				}
+				OpenPmsDentalBusiness.Api.ImagesArea.LetterToothCharts.SetParameters(sheet,sheetDef,PatNumCur,sheet.DateTimeSheet,toothChartFacts,
+					(listProcedures,facts) => SheetPrinting.GetToothChartHelper(PatNumCur,false,listProceduresFilteredOverride:listProcedures,toothChartFacts:facts));
 				if(SheetDefs.ContainsGrids(sheetDef,"ProcsWithFee","ProcsNoFee")) {
 					using FormSheetProcSelect formSheetProcSelect=new FormSheetProcSelect();
 					formSheetProcSelect.PatNum=PatNumCur;
@@ -2679,8 +2668,7 @@ namespace OpenPmsDental{
 						SheetParameter.SetParameter(sheet,"ListProcNums",formSheetProcSelect.ListProcNumsSelected);
 					}
 				}
-				SheetUtilL.SetApptProcParamsForSheet(sheet,sheetDef,PatNumCur);
-				if(!FormOpenL.TryFill(sheet)) {
+				if(!SheetUtilL.SetApptProcParamsForSheet(sheet,sheetDef,PatNumCur) || !FormOpenL.TryFill(sheet)) {
 					return;
 				}
 				SheetUtil.CalculateHeights(sheet);

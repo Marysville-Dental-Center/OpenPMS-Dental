@@ -22,6 +22,7 @@ using OpenPmsDentalBusiness.Api.ImagesArea;
 using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.SheetFramework;
 using static OpenPmsApi.Tests.ListWindowRig;
+using Appointment=OpenPmsDentalBusiness.Appointment;
 using Crud=OpenPmsDentalBusiness.Crud;
 using Document=OpenPmsDentalBusiness.Document;
 using EForm=OpenPmsDentalBusiness.EForm;
@@ -55,6 +56,8 @@ namespace OpenPmsApi.Tests {
 					return;
 				}
 				Practice.DictLists[PathForms]=_ => MakeForms();
+				Practice.DictLists[PathForms.Replace("/Forms","/RecordsForSheet")]=x => MakeRecords(x["Parts"]);
+				Practice.DictLists[PathForms.Replace("/Forms","/LetterToothChart")]=x => MakeLetterToothChart(x["SheetDefNum"]);
 				Practice.DictLists[PATIENTS]=x => ListsPractice.MakePage(x,new List<JsonObject> { ApiRowValues.ToJson(ApiRowTables.Get<Patient>(),Patients.GetPat(_patient.PatNum)) });
 				Practice.DictLists["/api/v1/sheets/"+_sheetNum+"/Whole"]=_ => MakeSheet(_sheetNum);
 				Practice.DictLists["/api/v1/eforms/"+_eFormNum+"/Whole"]=_ => MakeEForm(_eFormNum);
@@ -191,6 +194,32 @@ namespace OpenPmsApi.Tests {
 				});
 			}
 			return new JsonObject { ["PatNum"]=_patient.PatNum,["Covers"]=new JsonObject { ["PatNums"]=new JsonArray(_patient.PatNum) },["Forms"]=ScreenPractice.ToArray(listRows) };
+		}
+
+		private static JsonObject MakeLetterToothChart(string sheetDefNum) {
+			Assert.AreEqual("77",sheetDefNum);
+			return new JsonObject { ["PatNum"]=_patient.PatNum,["Date"]=DateTime.Today.ToString("yyyy-MM-dd"),["Covers"]=new JsonObject { ["PatNums"]=new JsonArray(_patient.PatNum) },
+				["Procedures"]=ScreenPractice.ToArray(Procedures.GetCompletedForDateRange(DateTime.Today,DateTime.Today,listPatNums:new List<long> { _patient.PatNum },includeGroupNote:true).OrderBy(x => x.ProcNum).Select(x => new JsonObject {
+					["ProcNum"]=x.ProcNum,["CodeNum"]=x.CodeNum,["ProcStatus"]=x.ProcStatus.ToString(),["ToothNum"]=x.ToothNum,["ToothRange"]=x.ToothRange,["Surf"]=x.Surf,["IsLingualClassV"]=false,
+					["ProvNum"]=x.ProvNum==0 ? null : JsonValue.Create(x.ProvNum),["HideGraphics"]=x.HideGraphics })),
+				["ToothInitials"]=ScreenPractice.ToArray(ToothInitials.GetPatientData(_patient.PatNum).Select(x => new JsonObject { ["ToothInitialNum"]=x.ToothInitialNum,["ToothNum"]=x.ToothNum,["InitialType"]=x.InitialType.ToString(),
+					["Movement"]=(decimal)x.Movement,["DrawingSegment"]=x.DrawingSegment,["ColorDraw"]=x.ColorDraw.ToArgb(),["DrawText"]=x.DrawText })),
+				["OrthoHardwares"]=ScreenPractice.ToArray(OrthoHardwares.GetPatientData(_patient.PatNum).Select(x => new JsonObject { ["OrthoHardwareNum"]=x.OrthoHardwareNum,["OrthoHardwareSpecNum"]=x.OrthoHardwareSpecNum,
+					["OrthoHardwareType"]=x.OrthoHardwareType.ToString(),["ToothRange"]=x.ToothRange })) };
+		}
+
+		///<summary>By date, then by number, as the service gives them.</summary>
+		private static JsonObject MakeRecords(string part) {
+			JsonObject records=new JsonObject { ["PatNum"]=_patient.PatNum,["Covers"]=new JsonObject { ["PatNums"]=new JsonArray(_patient.PatNum) } };
+			if(part=="Procedures") {
+				records["Procedures"]=ScreenPractice.ToArray(Crud.ProcedureCrud.SelectMany("SELECT * FROM procedurelog WHERE PatNum="+_patient.PatNum+" AND ProcStatus!=6 ORDER BY ProcDate,ProcNum").Select(x => new JsonObject {
+					["ProcNum"]=x.ProcNum,["ProcDate"]=x.ProcDate.ToString("yyyy-MM-dd"),["ProcStatus"]=x.ProcStatus.ToString(),["IsInProcess"]=false,["CodeNum"]=x.CodeNum,["ProcCode"]="D9998",["Description"]="Sample work",
+					["ToothNum"]=x.ToothNum,["Surf"]=x.Surf,["IsLingualClassV"]=false,["ProcFee"]=x.ProcFee }));
+				return records;
+			}
+			records["Appointments"]=ScreenPractice.ToArray(Crud.AppointmentCrud.SelectMany("SELECT * FROM appointment WHERE PatNum="+_patient.PatNum).Select(x => new JsonObject { ["AptNum"]=x.AptNum,["AptStatus"]=x.AptStatus.ToString(),
+				["AptDateTime"]=PracticeClock.ToApiText(x.AptDateTime),["NextAptNum"]=null,["ProvNum"]=null,["ClinicNum"]=null,["Minutes"]=30,["ProcDescript"]="",["Note"]="" }));
+			return records;
 		}
 
 		private static JsonObject MakeSheet(long sheetNum) {
@@ -383,6 +412,107 @@ namespace OpenPmsApi.Tests {
 		private static string Describe(TableBase row) {
 			return row.GetType().Name+": "+string.Join(", ",row.GetType().GetFields(BindingFlags.Public|BindingFlags.Instance).Where(x => x.FieldType.IsValueType || x.FieldType==typeof(string)).OrderBy(x => x.Name,StringComparer.Ordinal)
 				.Select(x => x.Name+"="+x.GetValue(row)));
+		}
+
+		private static FormSheetProcSelect MakeProcSelect() {
+			System.Threading.SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());//what an await comes back to, as inside the program's own message loop; the thread ends with the test
+			return new FormSheetProcSelect { PatNum=_patient.PatNum };
+		}
+
+		///<summary>The procedures to choose from for a consent form.</summary>
+		[TestMethod]
+		public void TheProceduresToChooseFrom_AreTheSame_AndTheirNumbersCome() {
+			string[] arrayTexts=new string[2];
+			for(int i=0;i<2;i++) {
+				using Rig rig=new Rig(i==1);
+				CollectionAssert.AreEqual(Array.Empty<string>(),InWindow(() => MakeProcSelect(),"FormSheetProcSelect_Load",form => {
+					GridOD grid=WindowRig.Get<GridOD>(form,"gridProcs");
+					WaitUntil(() => grid.ListGridRows.Count==2,"the procedures");
+					arrayTexts[i]=string.Join("\n",GetRows(grid));
+					grid.SetAll(true);
+					WindowRig.CallWith(form,"butOK_Click",EventArgs.Empty);
+					arrayTexts[i]+="\n"+string.Join(",",form.ListProcNumsSelected);
+				}));
+				if(i==1) {
+					Assert.AreEqual("/patients/"+_patient.PatNum+"/RecordsForSheet?Parts=Procedures",rig.TakeAsked());
+				}
+			}
+			Assert.AreEqual(arrayTexts[0],arrayTexts[1]);
+			StringAssert.Contains(arrayTexts[1],"|3|MOD|Sample work|");
+		}
+
+		///<summary>A layout that names the appointment: with one there is nothing to choose, with none it stays empty, and without an answer no form is made.</summary>
+		[TestMethod]
+		public void TheAppointmentThatALetterNames_IsTheOnlyOne() {
+			SheetDef MakeLayout() => new SheetDef(SheetTypeEnum.PatientLetter) { SheetType=SheetTypeEnum.PatientLetter,Description="Letter",FontName="Segoe UI",FontSize=9,Width=850,Height=1100,Parameters=SheetParameter.GetForType(SheetTypeEnum.PatientLetter),
+				SheetFieldDefs=new List<SheetFieldDef> { new SheetFieldDef { FieldType=SheetFieldType.StaticText,FieldName="",FieldValue="On [apptDateMonthSpelled]",Language="" } } };
+			bool Set(out object? aptNum) {
+				SheetDef sheetDef=MakeLayout();//the sheet takes its parameters over from it
+				Sheet sheet=SheetUtil.CreateSheet(sheetDef,_patient.PatNum);
+				bool isChosen=(bool)typeof(FormSheetProcSelect).Assembly.GetType("OpenPmsDental.SheetUtilL")!.GetMethod("SetApptProcParamsForSheet")!.Invoke(null,new object[] { sheet,sheetDef,_patient.PatNum })!;
+				aptNum=SheetParameter.GetParamByName(sheet.Parameters,"AptNum")?.ParamValue;
+				return isChosen;
+			}
+			for(int i=0;i<2;i++) {
+				using Rig rig=new Rig(i==1);
+				long aptNumNew=0;
+				try {
+					WindowRig.Run(() => {
+						Assert.IsTrue(Set(out object? aptNum));
+						Assert.AreEqual(0L,aptNum);
+						aptNumNew=Crud.AppointmentCrud.Insert(new Appointment { PatNum=_patient.PatNum,AptDateTime=_dateTime,AptStatus=ApptStatus.Scheduled,Pattern="/XX/" });
+						Assert.IsTrue(Set(out aptNum));
+						Assert.AreEqual(aptNumNew,aptNum);
+						if(i==1) {
+							rig.Practice.IsDown=true;
+							Assert.IsFalse(Set(out aptNum));
+							Assert.IsNull(aptNum);
+						}
+					});
+				}
+				finally {
+					DataCore.NonQ("DELETE FROM appointment WHERE AptNum="+aptNumNew);
+				}
+			}
+		}
+
+		///<summary>What the chart of a referral letter is drawn from, and the work of the day, which through the API comes with the filling.</summary>
+		[TestMethod]
+		public void TheChartOfAReferralLetter_IsDrawnFromTheSame() {
+			SheetDef MakeLayout() => new SheetDef(SheetTypeEnum.ReferralLetter) { SheetDefNum=77,SheetType=SheetTypeEnum.ReferralLetter,Description="Referral",FontName="Segoe UI",FontSize=9,Width=850,Height=1100,
+				Parameters=SheetParameter.GetForType(SheetTypeEnum.ReferralLetter),SheetFieldDefs=new List<SheetFieldDef> { new SheetFieldDef { FieldType=SheetFieldType.Special,FieldName="toothChart",FieldValue="",Language="" },
+				new SheetFieldDef { FieldType=SheetFieldType.Grid,FieldName="ReferralLetterProceduresCompleted",FieldValue="",Language="" } } };
+			string[] arrayTexts=new string[2];
+			long procNum=0;
+			long toothInitialNum=0;
+			using System.Drawing.Bitmap bitmap=new System.Drawing.Bitmap(1,1);
+			try {
+				using(Rig rig=new Rig(isApi:false)) {
+					procNum=Crud.ProcedureCrud.Insert(new Procedure { PatNum=_patient.PatNum,CodeNum=Crud.ProcedureCodeCrud.SelectOne("SELECT * FROM procedurecode WHERE ProcCode='D9998'").CodeNum,ToothNum="8",Surf="MI",ToothRange="",
+						ProcStatus=ProcStat.C,ProcDate=DateTime.Today,ProvNum=1 });
+					toothInitialNum=Crud.ToothInitialCrud.Insert(new ToothInitial { PatNum=_patient.PatNum,ToothNum="17",InitialType=ToothInitialType.Missing,DrawingSegment="",DrawText="" });
+				}
+				for(int i=0;i<2;i++) {
+					using Rig rig=new Rig(i==1);
+					SheetDef sheetDef=MakeLayout();
+					Sheet sheet=SheetUtil.CreateSheet(sheetDef,_patient.PatNum);
+					LetterToothCharts.SetParameters(sheet,sheetDef,_patient.PatNum,DateTime.Today,LetterToothCharts.Read(sheetDef,_patient.PatNum),(listProcedures,facts) => {
+						Assert.AreEqual(i==1,facts!=null);
+						arrayTexts[i]=string.Join("\n",listProcedures.Select(x => x.ProcNum+"|"+x.CodeNum+"|"+x.ProcStatus+"|"+x.ToothNum+"|"+x.Surf+"|"+x.ProcDate+"|"+x.ProvNum))+"\n"
+							+string.Join("\n",(facts?.ListToothInitials??ToothInitials.GetPatientData(_patient.PatNum)).Select(x => x.ToothNum+"|"+x.InitialType+"|"+x.Movement+"|"+x.ColorDraw.ToArgb()+"|"+x.PatNum));
+						return bitmap;
+					});
+					Assert.AreSame(bitmap,SheetParameter.GetParamByName(sheet.Parameters,"toothChartImg").ParamValue);
+					Assert.AreEqual(i==0,SheetParameter.GetParamByName(sheet.Parameters,"CompletedProcs").ParamValue!=null,"the rows of the grid");
+				}
+				Assert.AreEqual(arrayTexts[0],arrayTexts[1]);
+				StringAssert.Contains(arrayTexts[1],"|C|8|MI|");
+				StringAssert.Contains(arrayTexts[1],"17|Missing|");
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM procedurelog WHERE ProcNum="+procNum);
+				DataCore.NonQ("DELETE FROM toothinitial WHERE ToothInitialNum="+toothInitialNum);
+			}
 		}
 
 		///<summary>The window stopped with an error when it opened, copied or imported such a form.</summary>

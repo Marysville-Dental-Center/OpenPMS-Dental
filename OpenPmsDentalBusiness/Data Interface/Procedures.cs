@@ -5966,7 +5966,7 @@ namespace OpenPmsDentalBusiness {
 				List<string> procCodeList=new List<string>() {
 					ProcedureCodes.GetStringProcCode(procedure.CodeNum)
 				};
-				Func<List<Procedure>,Image> funcCreateToothChartImage=(listProcs) => {
+				Func<List<Procedure>,ToothChartFacts,Image> funcCreateToothChartImage=(listProcs,toothChartFacts) => {
 					return ToothChartHelper.GetImage(procedure.PatNum,false,listProceduresFilteredOverride:listProcs);
 				};
 				Automations.Trigger<object>(EnumAutomationTrigger.ProcedureComplete,procCodeList,procedure.PatNum,

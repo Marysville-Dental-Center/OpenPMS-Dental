@@ -31,8 +31,8 @@ namespace OpenPmsDental {
 				formSheetFillEdit.SheetCur=sheet;
 				formSheetFillEdit.ShowDialog();
 			};
-			Func<List<Procedure>,Image> funcCreateToothChartImage=(listProcs) => {
-				return SheetPrinting.GetToothChartHelper(patNum,false,listProceduresFilteredOverride:listProcs);
+			Func<List<Procedure>,ToothChartFacts,Image> funcCreateToothChartImage=(listProcs,toothChartFacts) => {
+				return SheetPrinting.GetToothChartHelper(patNum,false,listProceduresFilteredOverride:listProcs,toothChartFacts:toothChartFacts);
 			};
 			try {
 				return Automations.Trigger(
