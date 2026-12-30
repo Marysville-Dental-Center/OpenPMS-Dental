@@ -2083,44 +2083,6 @@ namespace OpenPmsDental {
 		//This is not our code.   Added SPK/AAD 10/06 for eligibility check.-------------------------------------------------------------------------
 		private void EligibilityCheckDentalXchange() {
 			Cursor = Cursors.WaitCursor;
-			//S3a-6: the rpc/encoded call goes through SoapCaller (DciSoapClient) in place of the generated WebServiceService proxy.
-			OpenPmsDentalBusiness.DciSoapClient DCIService = new OpenPmsDentalBusiness.DciSoapClient();
-			OpenPmsDentalBusiness.com.dentalxchange.webservices.Credentials DCICredential 
-				= new OpenPmsDentalBusiness.com.dentalxchange.webservices.Credentials();
-			OpenPmsDentalBusiness.com.dentalxchange.webservices.Request DCIRequest = new OpenPmsDentalBusiness.com.dentalxchange.webservices.Request();
-			OpenPmsDentalBusiness.com.dentalxchange.webservices.Response DCIResponse = new OpenPmsDentalBusiness.com.dentalxchange.webservices.Response();
-			string loginID;
-			string passWord;
-			// Get Login / Password
-			Clearinghouse clearinghouseHq=Clearinghouses.GetDefaultDental();
-			Clearinghouse clearinghouseClin=Clearinghouses.OverrideFields(clearinghouseHq,Clinics.ClinicNum);
-			if(clearinghouseClin!=null) {
-				loginID=clearinghouseClin.LoginID;
-				passWord=clearinghouseClin.Password;
-			}
-			else {
-				loginID = "";
-				passWord = "";
-			}
-			if(loginID == "") {
-				MessageBox.Show("ClaimConnect login ID and password are required to check eligibility.");
-				Cursor = Cursors.Default;
-				return;
-			}
-			// Set Credentials. The partner identity is the office's own (DxcPartnerIdentity); nothing is compiled in.
-			OpenPmsDentalBusiness.VendorDirect.DentalXChange.DxcPartnerIdentity dxcPartnerIdentity=OpenPmsDentalBusiness.VendorDirect.DentalXChange.DxcPartnerIdentity.GetCur();
-			if(!dxcPartnerIdentity.IsConfigured) {
-				MessageBox.Show(OpenPmsDentalBusiness.VendorDirect.DentalXChange.DxcPartnerIdentity.GetNotConfiguredMessage());
-				Cursor = Cursors.Default;
-				return;
-			}
-			DCICredential.serviceID = dxcPartnerIdentity.ServiceID;
-			DCICredential.username = loginID;   // ABCuser
-			DCICredential.password = passWord;  // testing1
-			DCICredential.client = dxcPartnerIdentity.Client;
-			DCICredential.version = "1";
-			// Set Request Document
-			//textAddress.Text = PrepareEligibilityRequest();
 			DciEligibilityValues dciEligibilityValues;
 			try {
 				dciEligibilityValues=ReadEligibilityValues();
@@ -2135,17 +2097,51 @@ namespace OpenPmsDental {
 				TaskSideWindows.TellNoAnswer(this,ex);
 				return;
 			}
-			DCIRequest.content = PrepareEligibilityRequestDentalXchange(loginID,passWord,dciEligibilityValues);
+			Clearinghouse clearinghouseHq=Clearinghouses.GetDefaultDental();
+			Clearinghouse clearinghouseClin=Clearinghouses.OverrideFields(clearinghouseHq,Clinics.ClinicNum);
+			if(clearinghouseClin==null) {
+				MessageBox.Show(TEXT_ELIGIBILITY_LOGIN);
+				Cursor = Cursors.Default;
+				return;
+			}
 			try {
-				DCIResponse = DCIService.lookupEligibility(DCICredential,DCIRequest);
-				//DisplayEligibilityStatus();
-				ProcessEligibilityResponseDentalXchange(DCIResponse.content.ToString());
+				ProcessEligibilityResponseDentalXchange(OpenPmsDentalBusiness.Eclaims.LegacyRequests.RunSignedIn(OpenPmsDentalBusiness.Eclaims.LegacyRequests.KindBenefitsPage,clearinghouseClin,0,
+					x => LookupEligibilityDentalXchange(x.ClearinghouseClin,dciEligibilityValues)));
+			}
+			catch(ODException ex) {//in words for staff; ClaimConnect was not contacted
+				MessageBox.Show(ex.Message);
 			}
 			catch{//Exception ex) {
 				// SPK /AAD 8/16/08 Display more user friendly error message
 				MessageBox.Show("Error : Inadequate data for response. Payer site may be unavailable.");
 			}
 			Cursor = Cursors.Default;
+		}
+
+		private const string TEXT_ELIGIBILITY_LOGIN="ClaimConnect login ID and password are required to check eligibility.";
+
+		///<summary>ClaimConnect's answer. clearinghouseClin: with what this run signs in with. Throws ODException, before anything is sent, for what the practice has not set up.</summary>
+		private string LookupEligibilityDentalXchange(Clearinghouse clearinghouseClin,DciEligibilityValues dciEligibilityValues) {
+			if(clearinghouseClin.LoginID=="") {
+				throw new ODException(TEXT_ELIGIBILITY_LOGIN);
+			}
+			// Set Credentials. The partner identity is the office's own (DxcPartnerIdentity); nothing is compiled in.
+			OpenPmsDentalBusiness.VendorDirect.DentalXChange.DxcPartnerIdentity dxcPartnerIdentity=OpenPmsDentalBusiness.VendorDirect.DentalXChange.DxcPartnerIdentity.GetFor(clearinghouseClin);
+			if(!dxcPartnerIdentity.IsConfigured) {
+				throw new ODException(OpenPmsDentalBusiness.VendorDirect.DentalXChange.DxcPartnerIdentity.GetNotConfiguredMessage());
+			}
+			//S3a-6: the rpc/encoded call goes through SoapCaller (DciSoapClient) in place of the generated WebServiceService proxy.
+			OpenPmsDentalBusiness.DciSoapClient DCIService = new OpenPmsDentalBusiness.DciSoapClient();
+			OpenPmsDentalBusiness.com.dentalxchange.webservices.Credentials DCICredential 
+				= new OpenPmsDentalBusiness.com.dentalxchange.webservices.Credentials();
+			OpenPmsDentalBusiness.com.dentalxchange.webservices.Request DCIRequest = new OpenPmsDentalBusiness.com.dentalxchange.webservices.Request();
+			DCICredential.serviceID = dxcPartnerIdentity.ServiceID;
+			DCICredential.username = clearinghouseClin.LoginID;
+			DCICredential.password = clearinghouseClin.Password;
+			DCICredential.client = dxcPartnerIdentity.Client;
+			DCICredential.version = "1";
+			DCIRequest.content = PrepareEligibilityRequestDentalXchange(clearinghouseClin.LoginID,clearinghouseClin.Password,dciEligibilityValues);
+			return DCIService.lookupEligibility(DCICredential,DCIRequest).content.ToString();
 		}
 
 		///<summary>Of the patient and of the subscriber that the window shows, whose ID the request has.</summary>
