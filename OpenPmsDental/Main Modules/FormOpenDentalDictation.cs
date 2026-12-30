@@ -261,6 +261,13 @@ namespace OpenPmsDental {
 				return _formOpenDental.controlChart.Observations_Open();
 			}
 
+			public DictationChartState GetChartState(long patNum) {
+				if(PatNumCur!=patNum || !_formOpenDental.controlChart.Visible) {
+					return DictationChartState.Elsewhere;
+				}
+				return _formOpenDental.controlChart.IsHoldingCommands ? DictationChartState.OnTheWay : DictationChartState.Shown;
+			}
+
 			private static FormPerio? FindPerioChart(long patNum) {
 				return Application.OpenForms.OfType<FormPerio>().FirstOrDefault(x => x.PatNum==patNum && !x.IsDisposed && !x.Disposing);
 			}

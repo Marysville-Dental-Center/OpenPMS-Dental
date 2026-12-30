@@ -126,6 +126,9 @@ namespace OpenPmsDental {
 		///happens to be selected: whoever wears the microphone does not see that.</summary>
 		private void StartTreatmentWithButton(long patNum,long provNumPressed) {
 			IObservationPlace? observationPlace=_desk.OpenObservations(patNum);
+			if(WaitForChart(patNum,() => StartTreatmentWithButton(patNum,provNumPressed),Refuse,SpeechButtonActions.Treatment,provNumPressed)) {
+				return;
+			}
 			if(observationPlace==null || observationPlace.PatNum!=patNum) {
 				Refuse(TextObservationsNotOpened);
 				return;
@@ -209,7 +212,7 @@ namespace OpenPmsDental {
 			long patNum=current.Flow.Target.PatNum;
 			IObservationPlace? observationPlace=_desk.OpenObservations(patNum);
 			if(observationPlace==null || observationPlace.PatNum!=patNum) {
-				return TextObservationsNotOpened;
+				return _desk.GetChartState(patNum)==DictationChartState.OnTheWay ? TextChartLoading : TextObservationsNotOpened;
 			}
 			long provNum=GetProvNumOfLines(current);
 			string problem=observationPlace.GetStartProblem(provNum);

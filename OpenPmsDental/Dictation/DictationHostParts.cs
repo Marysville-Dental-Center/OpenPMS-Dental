@@ -111,6 +111,10 @@ namespace OpenPmsDental {
 		IPerioVoicePlace? OpenPerioChart(long patNum);
 		///<summary>SCRIBE-2b: the Chart of this patient, on its Dictation tab; null when it did not open, or another patient stayed because their lines wait.</summary>
 		IObservationPlace? OpenObservations(long patNum);
+		///<summary>READS-CHART: how far the Chart is that OpenPerioChart or OpenObservations went to.</summary>
+		DictationChartState GetChartState(long patNum) {
+			return DictationChartState.Shown;
+		}
 		///<summary>SCRIBE-3: the user picks one of the practice's auto notes to fill, in a blocking window over formOwner; null when they did not.</summary>
 		AutoNote? PickTemplate(Form? formOwner);
 		void ShowMyDictations(MyDictationsUi myDictationsUi);

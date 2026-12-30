@@ -240,7 +240,7 @@ namespace OpenPmsDental {
 			long patNum=current.Flow.Target.PatNum;
 			IObservationPlace? observationPlace=_desk.OpenObservations(patNum);
 			if(observationPlace==null || observationPlace.PatNum!=patNum) {
-				return TextObservationsNotOpened;
+				return _desk.GetChartState(patNum)==DictationChartState.OnTheWay ? TextChartLoading : TextObservationsNotOpened;
 			}
 			long provNum=current.Flow.Job?.ProvNum??current.Flow.ProvNum;
 			DateTime dateDictated=current.Flow.DateDictated;
@@ -293,6 +293,9 @@ namespace OpenPmsDental {
 		///<summary>The worn microphone's Observations: the Chart of the selected patient on its Dictation tab, and voice charting there.</summary>
 		private void StartObservationsWithButton(long patNum,long provNumPressed) {
 			IObservationPlace? observationPlace=_desk.OpenObservations(patNum);
+			if(WaitForChart(patNum,() => StartObservationsWithButton(patNum,provNumPressed),Refuse,SpeechButtonActions.Observations,provNumPressed)) {
+				return;
+			}
 			if(observationPlace==null || observationPlace.PatNum!=patNum) {
 				Refuse(TextObservationsNotOpened);
 				return;

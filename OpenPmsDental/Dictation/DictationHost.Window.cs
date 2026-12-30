@@ -493,7 +493,11 @@ namespace OpenPmsDental {
 			DictationTarget dictationTarget=myDictationRow.Target;
 			DictationOpenAs dictationOpenAs=_parts.Records.GetOpenAs(dictationTarget);
 			if(dictationOpenAs==DictationOpenAs.ExamList) {
-				if(_desk.OpenObservations(dictationTarget.PatNum)?.PatNum!=dictationTarget.PatNum) {
+				IObservationPlace? observationPlace=_desk.OpenObservations(dictationTarget.PatNum);
+				if(WaitForChart(dictationTarget.PatNum,() => OpenRow(myDictationRow),_desk.ShowMessage)) {
+					return;
+				}
+				if(observationPlace?.PatNum!=dictationTarget.PatNum) {
 					_desk.ShowMessage(TextObservationsNotOpened);
 					return;
 				}

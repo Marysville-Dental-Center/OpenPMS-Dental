@@ -204,6 +204,13 @@ namespace OpenPmsApi.Tests {
 			return ObservationsOpened;
 		}
 
+		///<summary>READS-CHART: how far the Chart is.</summary>
+		public DictationChartState ChartState { get; set; }=DictationChartState.Shown;
+
+		public DictationChartState GetChartState(long patNum) {
+			return ChartState;
+		}
+
 		///<summary>SCRIBE-3: the auto note the user picks, null for none.</summary>
 		public AutoNote? AutoNotePicked { get; set; }
 

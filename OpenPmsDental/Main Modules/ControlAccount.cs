@@ -476,6 +476,9 @@ namespace OpenPmsDental {
 		#region Methods - Event Handlers Forms
 		/// <summary>Event handler for closing FormSheetFillEdit when it is non-modal.</summary>
 		private void FormSheetFillEdit_FormClosing(object sender,FormClosingEventArgs e) {
+			if(_patient==null) {//nobody is selected any more, or the next patient is on the way
+				return;
+			}
 			if(((FormSheetFillEdit)sender).DialogResult==DialogResult.OK || ((FormSheetFillEdit)sender).DidChangeSheet) {
 				ModuleSelected(_patient.PatNum);
 			}

@@ -28,7 +28,7 @@ namespace OpenPmsDental {
 			if(speechDevice==null || action=="") {
 				return;
 			}
-			if(PressWhilePerioOpens(action,speechDevice.ProvNum)) {
+			if(PressWhileChartOpens(action,speechDevice.ProvNum) || PressWhilePerioOpens(action,speechDevice.ProvNum)) {
 				return;
 			}
 			long patNum=_desk.PatNumSelected;

@@ -1465,7 +1465,7 @@ namespace OpenPmsDental {
 		private void FormMultiVisitGroup_FormClosing(object sender,FormClosingEventArgs e) {
 			//Refresh if we've changed something
 			FormMultiVisitGroup formMultiVisitGroup=(FormMultiVisitGroup)sender;
-			if(formMultiVisitGroup.Changed) {
+			if(formMultiVisitGroup.Changed && !IsHoldingCommands) {
 				FillProgNotes(retainToothSelection:true,isRefreshData:true);
 				if(!IsReadThroughApi) {
 					Pd.ClearAndFill(EnumPdTable.ProcMultiVisit);
@@ -2487,7 +2487,9 @@ namespace OpenPmsDental {
 			TaskObjectType taskObjectType=formTaskEdit.TaskObjectTypeGoTo;
 			long keyNum=formTaskEdit.KeyNumGoTo;
 			if(taskObjectType==TaskObjectType.None) {
-				ModuleSelected(Pd.PatNum);
+				if(!IsHoldingCommands) {//else the next patient is on the way, and must not be left for nobody
+					ModuleSelected(Pd.PatNum);
+				}
 				return;
 			}
 			if(taskObjectType==TaskObjectType.Patient) {

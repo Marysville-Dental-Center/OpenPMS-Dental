@@ -258,6 +258,7 @@ namespace OpenPmsDental {
 
 		///<summary>Without a word: whoever ends it says why.</summary>
 		private void EndPerioOpening() {
+			EndChartOpening();
 			_perioOpening?.Timer?.Dispose();
 			_perioOpening=null;
 		}
@@ -293,6 +294,9 @@ namespace OpenPmsDental {
 		///<summary>The worn microphone's Perio: the Perio Chart of the selected patient, opened where it is not open yet, and voice charting in it.</summary>
 		private void StartPerioWithButton(long patNum,long provNumPressed) {
 			IPerioVoicePlace? perioVoicePlace=_desk.OpenPerioChart(patNum);
+			if(perioVoicePlace==null && WaitForChart(patNum,() => StartPerioWithButton(patNum,provNumPressed),Refuse,SpeechButtonActions.Perio,provNumPressed)) {
+				return;
+			}
 			if(perioVoicePlace!=null && perioVoicePlace.PatNum==patNum && perioVoicePlace.IsOpening) {
 				BeginPerioOpening(perioVoicePlace,provNumPressed);
 				return;//it goes on as soon as the exams are there (AddPerio)

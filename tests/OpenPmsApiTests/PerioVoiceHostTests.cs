@@ -430,6 +430,104 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(rig.Host.IsPerioOn(place));
 		}
 
+		///<summary>Pressed from another module, or right after the patient was chosen: the Chart is on the screen, and its patient is still being loaded.</summary>
+		private static FakePerioPlace PressWhileTheChartLoads(DictationHostRig rig) {
+			rig.WearDevices();
+			rig.Host.Start();
+			FakePerioPlace place=OpenPerio(rig);
+			rig.Desk.PerioOpened=null;
+			rig.Desk.ChartState=DictationChartState.OnTheWay;
+			rig.Press(DictationHostRig.ButtonPerio);
+			rig.Rig.Clock.Advance(TimeSpan.FromSeconds(5));
+			rig.Pump();
+			Assert.AreEqual(1,rig.Desk.ListOpened.Count,"The Chart is asked for once.");
+			Assert.AreEqual(0,rig.ListTones.Count,"Neither started nor refused yet.");
+			Assert.AreEqual(0,rig.Desk.ListWindows.Count);
+			return place;
+		}
+
+		[TestMethod]
+		public void ChartOnTheWay_PerioStartsOnceItIsShown_AndAfterItsPopup() {
+			using DictationHostRig rig=new DictationHostRig();
+			FakePerioPlace place=PressWhileTheChartLoads(rig);
+			rig.Press(DictationHostRig.ButtonUndo);
+			CollectionAssert.AreEqual(new[] { Tone.NotStarted },rig.ListTones,"There is nothing to undo yet.");
+			rig.ListTones.Clear();
+			rig.Desk.ChartState=DictationChartState.Shown;
+			rig.Desk.PerioOpened=place;
+			rig.Desk.TitleBlocking="\"Pop-up\"";
+			rig.Rig.Clock.Advance(TimeSpan.FromSeconds(1));
+			rig.Pump();
+			Assert.IsFalse(place.Session.IsOn);
+			rig.Desk.TitleBlocking="";
+			rig.Rig.Clock.Advance(TimeSpan.FromSeconds(1));
+			WaitFor(rig,() => place.Session.State==PerioVoiceState.Listening,"The press goes on by itself.");
+			Assert.AreEqual(2,rig.Desk.ListOpened.Count);
+			CollectionAssert.AreEqual(new[] { Tone.Started },rig.ListTones);
+		}
+
+		[TestMethod]
+		public void ChartOnTheWay_AnotherPatientOrTooLongOrTheSameButton_StartsNothing() {
+			using(DictationHostRig rig=new DictationHostRig()) {
+				FakePerioPlace place=PressWhileTheChartLoads(rig);
+				rig.Desk.PatNumSelected=99;
+				rig.Desk.ChartState=DictationChartState.Shown;//of the other one
+				rig.Desk.PerioOpened=place;
+				rig.Rig.Clock.Advance(TimeSpan.FromSeconds(30));
+				rig.Pump();
+				Assert.AreEqual(DictationHost.TextChartLeft,rig.Desk.Window.Flow.StatusText);
+				CollectionAssert.AreEqual(new[] { Tone.NotStarted },rig.ListTones);
+				Assert.AreEqual(1,rig.Desk.ListOpened.Count);
+				Assert.IsFalse(place.Session.IsOn);
+			}
+			using(DictationHostRig rig=new DictationHostRig()) {
+				PressWhileTheChartLoads(rig);
+				rig.Rig.Clock.Advance(TimeSpan.FromSeconds(20));
+				rig.Pump();
+				Assert.AreEqual(DictationHost.TextChartTooLong,rig.Desk.Window.Flow.StatusText);
+				CollectionAssert.AreEqual(new[] { Tone.NotStarted },rig.ListTones);
+			}
+			using(DictationHostRig rig=new DictationHostRig()) {
+				FakePerioPlace place=PressWhileTheChartLoads(rig);
+				rig.Press(DictationHostRig.ButtonPerio);
+				CollectionAssert.AreEqual(new[] { Tone.Ended },rig.ListTones);
+				rig.Desk.ChartState=DictationChartState.Shown;
+				rig.Desk.PerioOpened=place;
+				rig.Rig.Clock.Advance(TimeSpan.FromSeconds(30));
+				rig.Pump();
+				Assert.AreEqual(1,rig.Desk.ListOpened.Count);
+				Assert.IsFalse(place.Session.IsOn);
+			}
+			using(DictationHostRig rig=new DictationHostRig()) {
+				PressWhileTheChartLoads(rig);
+				rig.Host.Stop();
+				rig.Rig.Clock.Advance(TimeSpan.FromSeconds(30));
+				rig.Pump();
+				Assert.AreEqual(0,rig.ListTones.Count,"After a log off nothing is said.");
+				Assert.AreEqual(1,rig.Desk.ListOpened.Count);
+			}
+		}
+
+		[TestMethod]
+		public void ChartOnTheWay_TreatmentAndObservationsWaitToo() {
+			foreach(string button in new[] { DictationHostRig.ButtonTreatment,DictationHostRig.ButtonObservations }) {
+				using DictationHostRig rig=new DictationHostRig();
+				rig.WearDevices();
+				rig.Host.Start();
+				rig.Desk.ChartState=DictationChartState.OnTheWay;
+				rig.Press(button);
+				rig.Rig.Clock.Advance(TimeSpan.FromSeconds(1));
+				rig.Pump();
+				Assert.AreEqual(0,rig.ListTones.Count,button);
+				Assert.AreEqual(1,rig.Desk.ListOpened.Count,button);
+				rig.Desk.ChartState=DictationChartState.Shown;
+				rig.Rig.Clock.Advance(TimeSpan.FromSeconds(1));
+				rig.Pump();
+				Assert.AreEqual(2,rig.Desk.ListOpened.Count,button+": it goes on.");
+				Assert.AreEqual(DictationHost.TextObservationsNotOpened,rig.Desk.Window.Flow.StatusText,"What the Chart then says is said as before.");
+			}
+		}
+
 		[TestMethod]
 		public void Perio_OpensTheSelectedPatientsChart_AndEndsWithTheSameButton() {
 			using DictationHostRig rig=new DictationHostRig();
