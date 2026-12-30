@@ -331,7 +331,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - Confirmation List: an appointment is marked as e-mailed or texted only when its own message was sent, and stands in the list once.
 - Unscheduled List, Planned Appointment Tracker and ASAP List: the status by its name, the hygienist of a hygiene appointment, no disabled recalls, appointments that never had a date, and the same row selected after an edit.
 - Lab Cases: a last day that is not a date is refused; the day after the last one is no longer listed.
-- Update Provs on Future Appts goes on after one that it can't change, and names it.
+- Update Provs on Future Appts goes on after one that it can't change, and names it. For an operatory just added and opened again from the list, it says that the operatory is new, and no longer stops with an error.
 - Combining operatories moves completed patient notes too. A recall appointment refused for the specialty is no longer left in the unscheduled list.
 - An appointment from the Unscheduled List no longer keeps the "asked to arrive" time of its old day.
 - Set Appointment Type no longer adds procedures the appointment already has.

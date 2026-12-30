@@ -1174,6 +1174,18 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("",string.Join(",",areaKit.TakeRequests()));
 		}
 
+		///<summary>The list of operatories stores a new one when it closes, and opens it as any other before that.</summary>
+		[TestMethod]
+		public void UpdateProvs_OfAnOperatoryThatIsNotStoredYet_SaysThatItIsNew() {
+			MakeKit();
+			List<string> listMessages=BPROCTests.WindowRig.Run(() => {
+				using OpenPmsDental.FormOperatoryEdit formOperatoryEdit=new OpenPmsDental.FormOperatoryEdit(new Operatory { OpName="Trial" });
+				BPROCTests.WindowRig.CallWith(formOperatoryEdit,"ButUpdateProvs_Click",EventArgs.Empty);
+			});
+			Assert.HasCount(1,listMessages);
+			StringAssert.Contains(listMessages[0],"Not for new operatories.");
+		}
+
 		[TestMethod]
 		public void AnOperatorysFutureAppointments_AreCountedInEveryClinic() {
 			AreaKit areaKit=MakeKit();

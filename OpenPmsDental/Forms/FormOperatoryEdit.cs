@@ -91,7 +91,7 @@ namespace OpenPmsDental{
 		}
 
 		private void ButUpdateProvs_Click(object sender, EventArgs e){
-			if(IsNew){
+			if(IsNew || _operatory.OperatoryNum==0) {//opened again from the list that stores it only when it closes
 				MsgBox.Show(this,"Not for new operatories.");
 				return;
 			}
