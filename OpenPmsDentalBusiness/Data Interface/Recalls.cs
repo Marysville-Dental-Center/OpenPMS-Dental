@@ -1083,17 +1083,17 @@ namespace OpenPmsDentalBusiness {
 			return Db.GetTable(command);
 		}
 
-		///<summary>SP-RECALL: the OpenPMS API's setRecallStatus, which combines the e-mailed and texted statuses as the recall list always did (an
-		///e-mailed recall texted becomes e-mailed and texted; a text that failed after the e-mail keeps e-mailed). Throws ApiException.</summary>
-		public static void UpdateStatus(long recallNum,long newStatus) {
+		///<summary>SP-RECALL: the OpenPMS API's setRecallStatuses, all in one call, which combines the e-mailed and texted statuses of each as the recall list always did (an
+		///e-mailed recall texted becomes e-mailed and texted; a text that failed after the e-mail keeps e-mailed). Returns the recalls that were deleted meanwhile; the status of
+		///the others is set. Throws ApiException.</summary>
+		public static List<long> UpdateStatuses(List<long> listRecallNums,long newStatus) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				Meth.GetVoid(MethodBase.GetCurrentMethod(),recallNum,newStatus);
-				return;
+				return Meth.GetObject<List<long>>(MethodBase.GetCurrentMethod(),listRecallNums,newStatus);
 			}
-			if(!IsRuleRouted()) {
-				return;
+			if(listRecallNums.Count==0 || !IsRuleRouted()) {
+				return new List<long>();
 			}
-			Api.ApiRecalls.SetStatus(recallNum,newStatus);
+			return Api.ApiRecalls.SetStatuses(listRecallNums,newStatus);
 		}
 
 		public static int GetCountForType(long recallTypeNum) {

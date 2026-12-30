@@ -369,6 +369,7 @@ namespace OpenPmsDental {
 				}
 				PatRowTag patRowTag=new PatRowTag();
 				patRowTag.PatNum=patNum;
+				patRowTag.PatientName=_tableRecalls.Rows[i]["patientName"].ToString();
 				patRowTag.PriKeyNum=PIn.Long(_tableRecalls.Rows[i]["RecallNum"].ToString());
 				patRowTag.StatusDefNum=PIn.Long(_tableRecalls.Rows[i]["RecallStatus"].ToString());
 				patRowTag.NumReminders=PIn.Int(_tableRecalls.Rows[i]["numberOfReminders"].ToString());
@@ -1166,9 +1167,6 @@ namespace OpenPmsDental {
 				}
 			}
 			listPatRowTagsSent=listPatRowTagsSent??_grid.SelectedTags<PatRowTag>();
-			int countStatusNotSet=0;
-			string messageStatusNotSet="";
-			List<PatRowTag> listPatRowTagsReact=new List<PatRowTag>();
 			bool isCommlogRouted=TaskCalls.IsOn();//MA-ROUTE-TASKS: all commlogs in one call
 			if(isCommlogRouted && !SetupListsL.TrySave(() => Commlogs.InsertForRecallsOrReactivations(listPatRowTagsSent.Select(x => (x.PatNum,x.NumReminders)).ToList(),
 				commItemMode,status,commItemTypeAuto)))
@@ -1180,27 +1178,29 @@ namespace OpenPmsDental {
 				if(!isCommlogRouted) {
 					Commlogs.InsertForRecallOrReactivation(listPatRowTagsSent[i].PatNum,commItemMode,listPatRowTagsSent[i].NumReminders,status,commItemTypeAuto);
 				}
-				if(commItemTypeAuto==CommItemTypeAuto.RECALL) { //RECALL
-					try {
-						Recalls.UpdateStatus(listPatRowTagsSent[i].PriKeyNum,status);//SP-RECALL: the OpenPMS API's setRecallStatus
-					}
-					catch(OpenPmsDentalBusiness.Api.ApiException ex) {//the commlog is made; the recall's status waits for the next send
-						OpenPmsDentalBusiness.Api.ApiLog.Write("SP-RECALL: the status of recall "+listPatRowTagsSent[i].PriKeyNum.ToString(System.Globalization.CultureInfo.InvariantCulture)
-							+" was not set: "+ex.ToLogLine());
-						countStatusNotSet++;
-						messageStatusNotSet=ex.Message;
-					}
-					continue;
-				}
-				//REACTIVATION
-				listPatRowTagsReact.Add(listPatRowTagsSent[i]);
 			}
-			SetupListsL.TrySave(() => Reactivations.SetStatuses(listPatRowTagsReact.Select(x => (x.PatNum,x.PriKeyNum)).ToList(),status));
-			if(countStatusNotSet>0) {
+			if(commItemTypeAuto!=CommItemTypeAuto.RECALL) {//REACTIVATION
+				SetupListsL.TrySave(() => Reactivations.SetStatuses(listPatRowTagsSent.Select(x => (x.PatNum,x.PriKeyNum)).ToList(),status));
+				return;
+			}
+			string messageNotSet;
+			try {
+				messageNotSet=GetTextRecallsGone(listPatRowTagsSent,Recalls.UpdateStatuses(listPatRowTagsSent.Select(x => x.PriKeyNum).ToList(),status));//SP-RECALL: all in one call
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//the commlogs are made; the recalls' status waits for the next send
+				OpenPmsDentalBusiness.Api.ApiLog.Write("SP-RECALL: the status of the recalls was not set: "+ex.ToLogLine());
+				messageNotSet=Lan.g(this,"The commlogs were made, but the status of the recalls was not set:")+"\r\n"+ex.Message;
+			}
+			if(messageNotSet!="") {
 				Cursor=Cursors.Default;
-				MessageBox.Show(this,Lan.g(this,"The commlogs were made, but the status of this many recalls was not set:")+" "+countStatusNotSet
-					+"\r\n"+messageStatusNotSet);
+				MessageBox.Show(this,messageNotSet);
 			}
+		}
+
+		///<summary>Whose recall was deleted meanwhile, so that no status was set; "" when none was.</summary>
+		private string GetTextRecallsGone(List<PatRowTag> listPatRowTags,List<long> listRecallNumsGone) {
+			List<string> listNames=listPatRowTags.FindAll(x => listRecallNumsGone.Contains(x.PriKeyNum)).Select(x => x.PatientName).Distinct().ToList();
+			return listNames.Count==0 ? "" : Lan.g(this,"No status was set for these patients, because their recall was deleted meanwhile:")+"\r\n"+string.Join("\r\n",listNames);
 		}
 
 		///<summary>raised for each page to be printed.</summary>
@@ -1376,13 +1376,27 @@ namespace OpenPmsDental {
 				newStatus=comboSetStatusRecalls.GetSelected<Def>().DefNum;
 			}
 			using IDisposable saves=Reads_BeginSaves();
+			List<PatRowTag> listPatRowTags=gridRecalls.SelectedTags<PatRowTag>();
+			List<long> listRecallNumsGone;
 			try {
-				gridRecalls.SelectedTags<PatRowTag>().ForEach(x => Recalls.UpdateStatus(x.PriKeyNum,newStatus));//SP-RECALL: the OpenPMS API's setRecallStatus
+				listRecallNumsGone=Recalls.UpdateStatuses(listPatRowTags.Select(x => x.PriKeyNum).ToList(),newStatus);//SP-RECALL: all in one call
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
 				MessageBox.Show(this,ex.Message);
 				FillCurGrid();
 				return;
+			}
+			if(listRecallNumsGone.Count>0) {//the others have their status, and they alone get the commlog entry that names it
+				MessageBox.Show(this,GetTextRecallsGone(listPatRowTags,listRecallNumsGone));
+				for(int i=0;i<gridRecalls.ListGridRows.Count;i++) {
+					if(listRecallNumsGone.Contains(((PatRowTag)gridRecalls.ListGridRows[i].Tag).PriKeyNum)) {
+						gridRecalls.SetSelected(i,false);
+					}
+				}
+				if(gridRecalls.SelectedIndices.Length==0) {
+					FillCurGrid();
+					return;
+				}
 			}
 			CommCreate(CommItemTypeAuto.RECALL,doIncludeNote:true);
 		}
@@ -1915,6 +1929,8 @@ namespace OpenPmsDental {
 			public long ClinicNum;
 			public DateTime DateDue;
 			public string WirelessPhone;
+			///<summary>Recalls only: as the list shows it.</summary>
+			public string PatientName;
 			///<summary>Reactivations only: for Edit Reactivation (FormReactivationEdit.PatientShown).</summary>
 			public (string name,string lastContact) PatientShown;
 			///<summary>Reactivations only: as the list has it.</summary>

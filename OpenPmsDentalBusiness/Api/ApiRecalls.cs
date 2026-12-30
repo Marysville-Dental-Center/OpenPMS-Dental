@@ -33,7 +33,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>The operations the area's adapters use; the server must list them all (and the feature RecallsArea) for the area to be served.</summary>
 		public static string[] OperationIds { get; }=new[] {
 			"synchRecalls","synchRecallsScheduled","applyPatientStatusToRecalls","synchAllRecalls","getRecallSynchProgress",
-			"getRecall","createRecall","updateRecall","deleteRecall","setRecallStatus","switchRecallType",
+			"getRecall","createRecall","updateRecall","deleteRecall","setRecallStatuses","switchRecallType",
 			"getRecallType","createRecallType","updateRecallType","setRecallTypeTriggers","applyRecallTypeInterval","deleteRecallTypeRecalls",
 			"repairRecallsWithMissingType","repairRecallTriggersWithBadCode","getSettingValues","updateSettingValues",
 		};
@@ -248,12 +248,23 @@ namespace OpenPmsDentalBusiness.Api {
 			Send<ApiEmpty>(new ApiCall(ApiOperations.DeleteRecall) { PathValues=PathRecall(recallNum),IfMatch=apiResponseRead.ETag });
 		}
 
-		///<summary>setRecallStatus (the recall list after sending, and its Set Status): the API combines the e-mailed and texted statuses as the
-		///program did. 0 is no status.</summary>
-		public static void SetStatus(long recallNum,long recallStatus) {
-			Send<Recall>(new ApiCall(ApiOperations.SetRecallStatus) { PathValues=PathRecall(recallNum),
-				Body=new SetRecallStatusRequest { RecallStatus=recallStatus==0 ? (long?)null : recallStatus },
-				NullFields=recallStatus==0 ? new[] { "RecallStatus" } : null });
+		///<summary>The most recalls that setRecallStatuses takes in one call.</summary>
+		private const int RecallNumsMax=1000;
+
+		///<summary>setRecallStatuses (the recall list after sending, and its Set Status): the API combines the e-mailed and texted statuses of each as the
+		///program did. 0 is no status. Returns the recalls whose status was not set because they are gone; that of the others is. Throws ApiException.</summary>
+		public static List<long> SetStatuses(IEnumerable<long> enumerableRecallNums,long recallStatus) {
+			List<long> listRecallNumsGone=new List<long>();
+			foreach(long[] arrayRecallNums in enumerableRecallNums.Distinct().Chunk(RecallNumsMax)) {
+				RecallStatusResult recallStatusResult=Send<RecallStatusResult>(new ApiCall(ApiOperations.SetRecallStatuses) {
+					Body=new SetRecallStatusesRequest { RecallNums=arrayRecallNums.ToList(),RecallStatus=recallStatus==0 ? (long?)null : recallStatus },
+					NullFields=recallStatus==0 ? new[] { "RecallStatus" } : null }).Value!;
+				listRecallNumsGone.AddRange(recallStatusResult.NotSet.Select(x => x.RecallNum));
+			}
+			if(listRecallNumsGone.Count>0) {
+				ApiLog.Write("SP-RECALL: no status was set for the recalls that are gone: "+string.Join(", ",listRecallNumsGone.Select(x => x.ToString(CultureInfo.InvariantCulture))));
+			}
+			return listRecallNumsGone;
 		}
 
 		///<summary>switchRecallType (Recalls for Patient's Set Perio and Set Prophy): the recall to the other special type, then the patient's sync.

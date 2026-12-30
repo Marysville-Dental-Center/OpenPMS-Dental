@@ -132,7 +132,7 @@
         "getSettingValues",
         "repairRecallTriggersWithBadCode",
         "repairRecallsWithMissingType",
-        "setRecallStatus",
+        "setRecallStatuses",
         "setRecallTypeTriggers",
         "switchRecallType",
         "synchAllRecalls",

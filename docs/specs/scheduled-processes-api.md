@@ -84,7 +84,7 @@ the recall rule. Two ways (question 1):
   `recalltype` and `recalltrigger`. The program's 27 per-patient syncs, 11 DateScheduled updates, Recall Edit, Recalls for Patient,
   the Recall and Confirmation lists' statuses, ASAP, the Family module's recall edits, patient status and merge, and the Recall Types
   window (with its Sync button running the job) go through the API's operations, most of them specified already (`synchRecalls`,
-  `setRecallStatus`, `switchRecallType`, `/recalltypes`, `/recalltriggers`). A completed procedure stays a billing write in the
+  `setRecallStatuses`, `switchRecallType`, `/recalltypes`, `/recalltriggers`). A completed procedure stays a billing write in the
   program, so after it the program asks the API to sync that patient (`synchRecalls`). One release routes all of it, with no switch.
   The per-patient syncs are queued and sent in the background, one patient's pending requests merged into one, so a write never waits
   for the sync on the UI thread; log off waits at most 30 seconds for the queue ([performance-fixes.md](performance-fixes.md), 2.4).

@@ -1,6 +1,6 @@
 // The recalls that staff change by hand, the recall types and Recall Sync (docs/port-notes/SP-RECALL.md); what follows a procedure or an appointment is in RecallsActions.
 // The business methods still write a recall and a recall type directly. What they no longer do without the API is Open Dental's code of the last version of this program that had it (the commit
-// before 06bd03a74): Recalls.UpdateStatus, Recalls.UpdateDefaultIntervalForPatients, Recalls.DeleteAllOfType, FormRecallsPat.butPerio_Click and the two checks of DatabaseMaintenances.
+// before 06bd03a74): Recalls.UpdateStatus (now UpdateStatuses), Recalls.UpdateDefaultIntervalForPatients, Recalls.DeleteAllOfType, FormRecallsPat.butPerio_Click and the two checks of DatabaseMaintenances.
 // The lines of the audit trail have the API's words, as the port note says.
 /*=============================================================================================================
 Open Dental GPL license Copyright (C) 2003  Jordan Sparks, DMD.  http://www.open-dent.com,  www.docsparks.com
@@ -193,7 +193,7 @@ namespace ApiTrialTests.Actions {
 		}
 
 		private static void SetStatus(TrialContext trialContext,long newStatus) {
-			Recalls.UpdateStatus(trialContext.Keys["recall"],newStatus);
+			Recalls.UpdateStatuses(new List<long> { trialContext.Keys["recall"] },newStatus);
 			if(PatientCalls.IsDirect()) {
 				UpdateStatus(GetRecall(trialContext),newStatus);
 			}

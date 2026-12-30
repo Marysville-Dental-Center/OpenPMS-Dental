@@ -190,13 +190,16 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void SetStatus_SwitchType_ToTheirOperations() {
 			long recallNum=Fake.AddRecall(PAT_NUM,TYPE_PROPHY).RecallNum!.Value;
-			B.Recalls.UpdateStatus(recallNum,42);
+			long recallNumSecond=Fake.AddRecall(PAT_NUM+1,TYPE_PROPHY).RecallNum!.Value;
+			CollectionAssert.AreEqual(new[] { 999999L },B.Recalls.UpdateStatuses(new List<long> { recallNum,999999,recallNumSecond,recallNum },42),"Gone meanwhile, and the others are set.");
 			Assert.AreEqual(42L,Fake.DictRecalls[recallNum].RecallStatus);
-			B.Recalls.UpdateStatus(recallNum,0);
+			Assert.AreEqual(42L,Fake.DictRecalls[recallNumSecond].RecallStatus);
+			Assert.AreEqual(0,B.Recalls.UpdateStatuses(new List<long> { recallNum },0).Count);
 			Assert.IsNull(Fake.DictRecalls[recallNum].RecallStatus,"No status is null.");
+			Assert.AreEqual(0,B.Recalls.UpdateStatuses(new List<long>(),42).Count);
 			B.Recalls.SwitchType(recallNum,TYPE_PERIO);
 			Assert.AreEqual(TYPE_PERIO,Fake.DictRecalls[recallNum].RecallTypeNum);
-			CollectionAssert.AreEqual(new[] { "POST /recalls/"+recallNum+"/Status","POST /recalls/"+recallNum+"/Status","POST /recalls/"+recallNum+"/SwitchType" },
+			CollectionAssert.AreEqual(new[] { "POST /recalls/SetStatus","POST /recalls/SetStatus","POST /recalls/"+recallNum+"/SwitchType" },
 				Fake.ListRequests);
 		}
 		#endregion Recalls

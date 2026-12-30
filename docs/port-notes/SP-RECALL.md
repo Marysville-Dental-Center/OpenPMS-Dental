@@ -25,7 +25,7 @@ builds it. The client's pin is OS-EMAIL's `4a16456`, which holds `192424f`; the 
   - Edit Recall's add, save and delete (`createRecall`, `updateRecall` with the recall's ETag, `deleteRecall`); blank dates and no status are
     sent as null;
   - Recalls for Patient's Set Perio and Set Prophy (`switchRecallType`; a new Perio recall `createRecall`);
-  - the Recall List's statuses after sending and Set Status (`setRecallStatus`; the program keeps writing its commlogs); the ASAP list's
+  - the Recall List's statuses after sending and Set Status (`setRecallStatuses`, all in one call; the program keeps writing its commlogs); the ASAP list's
     Remove (`updateRecall`, `Priority`);
   - a patient's status from Edit Patient, the Patient Status Tool, automations, the prospective operatories and the Family module's delete
     (`applyPatientStatusToRecalls`, after the patient is saved, only when the change can change the recalls);

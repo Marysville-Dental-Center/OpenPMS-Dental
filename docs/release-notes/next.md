@@ -444,6 +444,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Recall List:** a recall without an appointment is listed. It was missing when Recall Setup says "Exclude from list if recall scheduled", though the Family module showed it as not scheduled.
 - **Recall List and Reactivation list: rows that are alike keep their places.** Recalls with the same due date and name, and patients last seen on the same day, could change places at each refresh. Grouped by family, two families whose guarantors have the same name are no longer mixed.
 - **Recall List:** the primary insurance is named first in the column Carrier Name. "Show conflicting types" no longer shows patients only because no procedures are set up for the other recall type.
+- **Recall List, Set Status for several patients:** a recall that another computer deleted meanwhile no longer keeps the others from getting their status. A message names the patient.
 - **Recall List and Reactivation list: the rows you chose stay chosen** after a status, a letter or an edit. Before, nobody was chosen any more. Refresh still clears the choice.
 - **Reactivation list:** the days between two contacts (Reactivation Setup) are whole days. A patient contacted in the morning came back to the list a day later than one contacted at midnight. The last contact is shown as Windows is set to show dates and times.
 - **A/R Manager, History** (messages to Transworld):

@@ -128,7 +128,7 @@ The service starts from the recalls due in the range, over the index that begins
 | Schedule patient, schedule family | family, subscriptions, plans, restrictions, recalls: 5 to 10 reads | `createRecallAppointment` works that out. For the family it takes the guarantor and answers what was made, and who was skipped and why |
 | The Report button | the list's keys go to `FormRpRecall` | goes with the reports (RD-8) |
 
-**Saves:** `setRecallStatus`, `updateRecall`, the commlog entries for many and `createRecallAppointment` name the list and get the changed rows back. Setting a status for many is one call for each today; it takes a list (L4).
+**Saves:** `setRecallStatuses`, `updateRecall`, the commlog entries for many and `createRecallAppointment` name the list and get the changed rows back. A status for many is one call (`setRecallStatuses`): a recall that was deleted meanwhile is named in the answer, the list says whose it was, and the others are set.
 
 **Undo** asks how many entries there are for a day, by a search through the whole commlog. `undoRecallCommlogs` wants that figure as `ExpectedCount`, but no operation gives it: a read `getRecallUndoCount`, permission `SecurityAdmin`, over the index of the entry's time (L5).
 

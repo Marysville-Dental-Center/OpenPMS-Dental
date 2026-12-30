@@ -119,6 +119,19 @@ namespace OpenPmsApi.Tests {
 					}
 					_recallSynchProgressLast=new RecallSynchProgress { State="Queued",JobNum=9,RunNum=NextNum() };
 					return Json(200,_recallSynchProgressLast,"");
+				case "SetStatus":
+					SetRecallStatusesRequest setRecallStatusesRequest=JsonSerializer.Deserialize<SetRecallStatusesRequest>(body,ApiJson.Options)!;
+					RecallStatusResult recallStatusResult=new RecallStatusResult();
+					foreach(long recallNum in setRecallStatusesRequest.RecallNums) {
+						if(!DictRecalls.TryGetValue(recallNum,out Recall? recallSet)) {
+							recallStatusResult.NotSet.Add(new RecallStatusResultNotSetItem { RecallNum=recallNum,Reason="not_found" });
+							continue;
+						}
+						recallSet.RecallStatus=setRecallStatusesRequest.RecallStatus;
+						DictRecallVersions[recallNum]++;
+						recallStatusResult.Set.Add(recallNum);
+					}
+					return Json(200,recallStatusResult,"");
 				case "Status":
 				case "SwitchType":
 					if(!DictRecalls.TryGetValue(num,out Recall? recallActed)) {

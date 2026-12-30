@@ -426,18 +426,26 @@ namespace OpenPmsApi.Tests {
 		#endregion The windows of one patient
 
 		#region An open list
-		///<summary>Each recall is saved by itself; the list is asked for once, when all are saved, with the same rows chosen.</summary>
+		///<summary>One save for all; the list is asked for once, with the same rows chosen. A recall that somebody deleted meanwhile is said with the patient's name, and the others are set.</summary>
 		[TestMethod]
-		public void AStatusForTwo_BringsTheListOnce() {
+		[DataRow(false)]
+		[DataRow(true)]
+		public void AStatusForTwo_IsOneSave_AndBringsTheListOnce(bool isOneGone) {
 			using Rig rig=new Rig(isApi:true);
 			rig.Practice.PathInSaves=ListsPractice.RECALLS;
 			rig.Practice.DictLists[ListsPractice.RECALLS]=MakeRecalls;
-			rig.Kit!.Api.Serve(ApiOperations.SetRecallStatus,call => {
-				foreach(Recall recall in new[] { _dictRecalls["Ben"],_dictRecalls["Cleo"] }) {
-					recall.RecallStatus=_defNumStatus;
+			rig.Kit!.Api.Serve(ApiOperations.SetRecallStatuses,call => {
+				CollectionAssert.AreEquivalent(new[] { _dictRecalls["Ben"].RecallNum,_dictRecalls["Cleo"].RecallNum },call.Body["RecallNums"]!.AsArray().Select(x => (long)x!).ToArray());
+				_dictRecalls["Ben"].RecallStatus=_defNumStatus;
+				JsonArray jsonArrayNotSet=new JsonArray();
+				if(isOneGone) {
+					jsonArrayNotSet.Add((JsonNode)new JsonObject { ["RecallNum"]=_dictRecalls["Cleo"].RecallNum,["Reason"]="not_found" });
+				}
+				else {
+					_dictRecalls["Cleo"].RecallStatus=_defNumStatus;
 				}
 				rig.Practice.Change();
-				return new JsonObject();
+				return new JsonObject { ["Set"]=new JsonArray(_dictRecalls["Ben"].RecallNum),["Unchanged"]=new JsonArray(),["NotSet"]=jsonArrayNotSet };
 			});
 			try {
 				List<string> listMessages=InWindow(() => new FormRecallList(),"FormRecallList_Load",form => {
@@ -449,12 +457,13 @@ namespace OpenPmsApi.Tests {
 					rig.TakeAsked();
 					WindowRig.Get<OpenPmsDental.UI.ComboBox>(form,"comboSetStatusRecalls").SetSelectedDefNum(_defNumStatus);
 					WindowRig.Call(form,"butSetStatusRecalls_Click");
-					WaitUntil(() => GetRows(grid).Count(x => x.Contains("|Alpha|"))==3,"the new status");
+					WaitUntil(() => GetRows(grid).Count(x => x.Contains("|Alpha|"))==(isOneGone ? 2 : 3),"the new status");
 					Pump(300);
 					string[] arrayAsked=rig.TakeAsked().Split('\n');
-					Assert.AreEqual(2,arrayAsked.Count(x => x.StartsWith("POST /recalls/")),string.Join("\n",arrayAsked));
+					Assert.AreEqual(1,arrayAsked.Count(x => x.StartsWith("POST /recalls/")),string.Join("\n",arrayAsked));
 					Assert.IsTrue(arrayAsked.Count(x => x.StartsWith("/recalls/List"))<=1,string.Join("\n",arrayAsked));
 				});
+				Assert.AreEqual(isOneGone,listMessages.Exists(x => x.Contains("deleted meanwhile") && x.Contains("Cleo") && !x.Contains("Ben")),string.Join("\n",listMessages));
 			}
 			finally {
 				_dictRecalls["Ben"].RecallStatus=0;
