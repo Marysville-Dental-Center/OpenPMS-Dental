@@ -489,7 +489,7 @@ namespace ApiTrialTests.Reads {
 				}
 				return tableShown;
 			}
-			return new ReadCase("SuperFamily "+superFamily,() => Show(Patients.GetSuperFamProcAdjustsPPCharges(superFamily)),() => Show(LedgerLists.ReadInvoiceChoices(superFamily))) { Rules=MakeRules(("","Choice")) };
+			return new ReadCase("SuperFamily "+superFamily,() => Show(Patients.GetSuperFamProcAdjustsPPCharges(superFamily)),() => Show(LedgerLists.ReadInvoiceChoices(superFamily))) { Rules=new ReadRules { Keys={ [ReadResult.NAME]="Choice" },OrderColumns={ [ReadResult.NAME]="Date" } } };
 		}
 		#endregion The lists of the practice
 	}

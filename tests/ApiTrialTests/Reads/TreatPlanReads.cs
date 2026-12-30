@@ -33,7 +33,7 @@ namespace ApiTrialTests.Reads {
 				Cases=x => GetPatNums(x).Select(y => new ReadCase("PatNum "+y,() => ShowDirect(y),() => ShowRouted(y)) { Rules=new ReadRules {
 					Keys={ [TABLE+"Plans"]="TreatPlanNum",[TABLE+"Coverages"]="PatPlanNum",[TABLE+"PreAuths"]="ClaimNum",[TABLE+"Facts"]="Fact" } } }) };//the rows of a plan are compared by their place
 			yield return new ReadTrial("ClaimProcs.RefreshForTP") { Covers=new[] { "ClaimProcs.RefreshForTP" },Operations=new[] { ApiOperations.ListClaimProcs },Rights=new[] { EnumPermType.ClaimView,EnumPermType.AccountModule,EnumPermType.TPModule },
-				Cases=x => GetPatNums(x).Select(y => new ReadCase("PatNum "+y,() => ClaimProcs.RefreshForTP(y)) { Rules=new ReadRules { TablesWithoutOrder=new[] { ReadResult.NAME } } }) };
+				Cases=x => GetPatNums(x).Select(y => new ReadCase("PatNum "+y,() => ClaimProcs.RefreshForTP(y)) { Rules=new ReadRules { TablesWithoutOrder=new[] { ReadResult.NAME },ColumnsLeftOut=new[] { "SecurityHash" } } }) };//the server makes the hash
 			yield return new ReadTrial(SAVED) { Operations=new[] { ApiOperations.GetTreatPlan },Rights=new[] { EnumPermType.TPModule,EnumPermType.ChartModule },
 				Cases=x => GetPlanNums(x,TreatPlanStatus.Saved).Select(y => new ReadCase("TreatPlanNum "+y,() => ShowSaved(y),() => {
 					TreatPlanEditData treatPlanEditData=TreatPlanEditData.Read(y);

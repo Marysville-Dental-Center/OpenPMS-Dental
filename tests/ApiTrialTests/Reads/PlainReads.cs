@@ -157,8 +157,8 @@ namespace ApiTrialTests.Reads {
 			yield return MakeByKeys("Procedures.GetManyProc","procedurelog","ProcNum",ApiRowTables.Get<Procedure>().List!,_arrayRightsProcedure,x => Procedures.GetManyProc(x,includeNote:false));
 			yield return MakeNotes("Procedures.GetManyProc, with their notes",x => Procedures.GetManyProc(x,includeNote:true),hasSecond:true);
 			yield return MakeByPatient("Procedures.Refresh","ProcNum",new[] { ApiRowTables.Get<Procedure>().List! },_arrayRightsProcedure,Procedures.Refresh);
-			yield return MakeByPatient("Procedures.GetCompletedForDateRange","ProcNum",new[] { ApiRowTables.Get<Procedure>().List! },_arrayRightsProcedure,
-				x => Procedures.GetCompletedForDateRange(DateTime.Today.AddYears(-1),DateTime.Today,listPatNums:new List<long> { x },includeGroupNote:true));
+			yield return WithoutOrder(MakeByPatient("Procedures.GetCompletedForDateRange","ProcNum",new[] { ApiRowTables.Get<Procedure>().List! },_arrayRightsProcedure,
+				x => Procedures.GetCompletedForDateRange(DateTime.Today.AddYears(-1),DateTime.Today,listPatNums:new List<long> { x },includeGroupNote:true)));
 			yield return new ReadTrial("ProcNotes.GetNewestForProc, GetProcNotesForProc") { Operations=new[] { ApiRowTables.Get<ProcNote>().List! },Rights=new[] { EnumPermType.ChartModule },Cases=x =>
 				x.GetNums("SELECT ProcNum FROM procnote WHERE ProcNum>0 GROUP BY ProcNum ORDER BY COUNT(*) DESC,ProcNum LIMIT 5").Append(NOBODY).SelectMany(y => new[] {
 					MakeRowsCase("the newest, ProcNum "+y,"ProcNoteNum",() => ProcNotes.GetNewestForProc(y) is ProcNote procNote ? new[] { procNote } : Array.Empty<ProcNote>()),
@@ -282,7 +282,7 @@ namespace ApiTrialTests.Reads {
 			yield return MakeByKeys("Payments.GetPayments","payment","PayNum",ApiRowTables.Get<Payment>().List!,arrayRights,Payments.GetPayments);
 			yield return MakeByKeys("PaySplits.GetForAdjustments","adjustment","AdjNum",ApiRowTables.Get<PaySplit>().List!,arrayRights,PaySplits.GetForAdjustments,"SplitNum");
 			yield return MakeByKeys("PaySplits.GetForProcs","procedurelog","ProcNum",ApiRowTables.Get<PaySplit>().List!,arrayRights,PaySplits.GetForProcs,"SplitNum");
-			yield return MakeByKeys("PaySplits.GetForPayPlans","payplan","PayPlanNum",ApiRowTables.Get<PaySplit>().List!,arrayRights,PaySplits.GetForPayPlans,"SplitNum");
+			yield return WithoutOrder(MakeByKeys("PaySplits.GetForPayPlans","payplan","PayPlanNum",ApiRowTables.Get<PaySplit>().List!,arrayRights,PaySplits.GetForPayPlans,"SplitNum"));
 			yield return MakeByKey("PayPlans.GetOne","payplan","PayPlanNum",ApiRowTables.Get<PayPlan>().Get!,arrayRights,PayPlans.GetOne,"LedgerRows.IsOn");
 			yield return MakeByKeys("PayPlans.GetMany","payplan","PayPlanNum",ApiRowTables.Get<PayPlan>().List!,arrayRights,x => PayPlans.GetMany(x.ToArray()));
 			yield return MakeByPatient("PayPlans.GetForPats","PayPlanNum",new[] { ApiRowTables.Get<PayPlan>().List! },arrayRights,x => PayPlans.GetForPats(new List<long> { x },x));
@@ -378,6 +378,16 @@ namespace ApiTrialTests.Reads {
 				List<long> listNums=x.GetNums("SELECT "+key+" FROM "+table+" ORDER BY "+key+" DESC LIMIT 1200").Append(NOBODY).ToList();
 				return new[] { MakeRowsCase("the last ones",keyOfRows=="" ? key : keyOfRows,() => funcRead(listNums.ToList())) };
 			} };
+		}
+
+		///<summary>The program asks the database for no order.</summary>
+		private static ReadTrial WithoutOrder(ReadTrial readTrial) {
+			Func<ReadData,IEnumerable<ReadCase>> funcCases=readTrial.Cases;
+			readTrial.Cases=x => funcCases(x).Select(y => {
+				y.Rules.TablesWithoutOrder=new[] { ReadResult.NAME };
+				return y;
+			});
+			return readTrial;
 		}
 
 		private static ReadTrial MakeByPatient<T>(string name,string key,ApiOperation[] arrayOperations,EnumPermType[] arrayRights,Func<long,IEnumerable<T>> funcRead,params string[] arrayCovers) where T:TableBase {

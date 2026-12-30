@@ -34,7 +34,7 @@ namespace ApiTrialTests.Reads {
 				Cases=x => x.GetNums("SELECT SheetDefNum FROM sheetdef WHERE SheetType="+(int)SheetTypeEnum.PatientDashboardWidget+" ORDER BY SheetDefNum DESC LIMIT 3").SelectMany(sheetDefNum =>
 					WithNotes(x.GetNums("SELECT PatNum FROM patient WHERE PatNum IN(8000012,8000021,8000031) OR PatNum IN(SELECT * FROM (SELECT PatNum FROM patplan ORDER BY PatPlanNum DESC LIMIT 3) insured) ORDER BY PatNum"))
 						.Select(patNum => new ReadCase("SheetDefNum "+sheetDefNum+", PatNum "+patNum,() => ShowDashboard(DashboardFacts.Read(Patients.GetPat(patNum),SheetDefs.GetSheetDef(sheetDefNum)),sheetDefNum),() => {
-							DashboardQuestion dashboardQuestion=new DashboardQuestion(patNum,sheetDefNum,0);
+							DashboardQuestion dashboardQuestion=new DashboardQuestion(patNum,sheetDefNum,Clinics.ClinicNum);//as the dashboard beside the module asks
 							return ShowDashboard(DashboardReads.Read(dashboardQuestion,ClinicalCalls.GetSession().Send<JsonObject>(dashboardQuestion.MakeCall()).Value!),sheetDefNum);
 						}))) };
 			yield return new ReadTrial(NAME+"vaccine codes one by one") { Covers=new[] { "Cvxs.GetByCode","Cvxs.GetOneFromDb","Cvxs.CodeExists","Cvxs.HasCodes","Cvxs.GetAll" },Operations=new[] { ApiOperations.ListCvxs },
@@ -58,8 +58,8 @@ namespace ApiTrialTests.Reads {
 			yield return new ReadTrial("Clinical, names of vaccine codes") { Covers=new[] { "Cvxs.GetNames" },Operations=new[] { ApiOperations.ListCvxs },Rights=new EnumPermType[0],Cases=x => new[] { 1,3 }.Select(count =>
 				new ReadCase(count+" codes",() => string.Join(",",Cvxs.GetNames(new List<string> { "20","115","999999" }.Take(count).ToList()).OrderBy(y => y.Key,StringComparer.Ordinal).Select(y => y.Key+"="+y.Value)))) };
 			yield return new ReadTrial(NAME+"pop-ups of a family") { Covers=new[] { "FamilyPopupList.Get" },Operations=new[] { ApiOperations.ListFamilyPopups },
-				Cases=x => GetPatNumsOfPopups(x).SelectMany(patNum => new[] { false,true }.Select(withArchived => new ReadCase("PatNum "+patNum+(withArchived ? ", deleted ones too" : ""),
-					() => ShowPopups(FamilyPopupList.Get(Patients.GetPat(patNum),withArchived))) { Rules=new ReadRules { Keys={ [ReadResult.NAME]="PopupNum" },TablesWithoutOrder=new[] { ReadResult.NAME } } })) };//the window sorts them
+				Cases=x => GetPatNumsOfPopups(x).Select(y => Patients.GetPat(y)).SelectMany(patient => new[] { false,true }.Select(withArchived => new ReadCase("PatNum "+patient.PatNum+(withArchived ? ", deleted ones too" : ""),
+					() => ShowPopups(FamilyPopupList.Get(patient,withArchived))) { Rules=new ReadRules { Keys={ [ReadResult.NAME]="PopupNum" },TablesWithoutOrder=new[] { ReadResult.NAME } } })) };//the window sorts them
 			yield return new ReadTrial(NAME+"radiology orders of the user") { Covers=new[] { "RadiologyOrderList.Get" },Operations=new[] { ApiOperations.ListRadiologyOrders },
 				Cases=_ => new[] { new ReadCase("the user's",() => ShowOrders(RadiologyOrderList.Get(Security.CurUser.ProvNum))) { Rules=new ReadRules { Keys={ [ReadResult.NAME]="ProcNum" },
 					OrderColumns={ [ReadResult.NAME]="AptDateTime" } } } } };
