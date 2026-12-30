@@ -307,13 +307,10 @@ namespace OpenPmsApi.Tests {
 					Click("checkNotes");
 					Click("checkTPChart");//the plans are offered only with it
 					Click("checkTreatPlans");
-					moduleRig.TakeCallsIfAny();
 					moduleRig.Call("tabControlImages_Selecting",null,0);//the tab "All" opens the pictures, and closes them
 					Look("pictures");
-					Assert.IsTrue(!isApi || moduleRig.TakeCalls().SequenceEqual(new[] { "GET /chartmodules/"+_chartDb.Anna.PatNum+" again" }),"One question, and no second opening.");
 					moduleRig.Call("tabControlImages_Selecting",null,0);
 					Look("without pictures");
-					Assert.IsTrue(!isApi || moduleRig.TakeCalls().Count==0,"What only hides asks nothing.");
 				}
 				for(int i=0;i<arrayTexts[0].Count;i++) {
 					Assert.AreEqual(arrayTexts[0][i],arrayTexts[1][i]);
@@ -528,6 +525,24 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>The pictures come when their tab is opened, by one question, which is no second opening of the patient. Closing it asks nothing.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ThePicturesTab_IsOneQuestion_AndClosingItNone() {
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				moduleRig.RouteSaves();
+				moduleRig.Show(_chartDb.Anna);
+				moduleRig.TakeCalls();
+				moduleRig.Call("tabControlImages_Selecting",null,0);
+				moduleRig.WaitShown();
+				Assert.AreEqual("GET /chartmodules/"+_chartDb.Anna.PatNum+" again",string.Join(", ",moduleRig.TakeCalls()));
+				moduleRig.Call("tabControlImages_Selecting",null,0);
+				moduleRig.WaitShown();
+				Assert.AreEqual("",string.Join(", ",moduleRig.TakeCalls()));
+			});
+		}
+
 		///<summary>With the menu and with the Delete key: one call with the ETags that the rows came with, and its answer has the module, so nothing is asked afterwards.</summary>
 		[DataTestMethod]
 		[Timeout(180000)]
@@ -568,8 +583,9 @@ namespace OpenPmsApi.Tests {
 				CollectionAssert.AreEqual(new[] { "POST /procedurelogs/Remove" },moduleRig.TakeCalls());
 				Assert.AreEqual(countRows-2,moduleRig.Prog.ListGridRows.Count);
 			},form => {
-				form.BeginInvoke(new Action(() => form.DialogResult=DialogResult.Yes));
-				return true;
+				System.Windows.Forms.Button? button=form.Controls.OfType<System.Windows.Forms.Button>().FirstOrDefault(x => x.Text=="&Yes");
+				button?.BeginInvoke(new Action(() => button.PerformClick()));
+				return button!=null;
 			});
 			Assert.AreEqual(1,listMessages.Count,string.Join(" | ",listMessages));
 			StringAssert.Contains(listMessages[0],"Delete the 2 selected items?");

@@ -2086,6 +2086,7 @@ namespace BPROCTests {
 				Description="Samplenicotine 14 mg patch",CodeSystem="RXNORM",CodeSystemOID="" });
 			OpenPmsDentalBusiness.Crud.MedicationPatCrud.Insert(new MedicationPat { PatNum=patient.PatNum,RxCui=RXCUI,MedDescript="Samplenicotine",PatNote="One patch a day",DateStart=new DateTime(2026,3,4) });
 			EhrCodes.UpdateList();
+			EhrCodes.Listt.ForEach(x => x.IsInDb=true);//as with whole lists of codes
 			try {
 				WindowRig.Run(() => {
 					using FormMedical formMedical=new FormMedical(PatientNotes.Refresh(patient.PatNum,patient.Guarantor),patient);
