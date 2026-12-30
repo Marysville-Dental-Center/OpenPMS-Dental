@@ -133,6 +133,8 @@ namespace PerfTests {
 				command.ExecuteNonQuery();
 			}
 			Exec(connection,"UPDATE preference SET ValueString=DATE_FORMAT(CURDATE(),'%Y-%m-%d') WHERE PrefName='BackupReminderLastDateRun'");
+			Exec(connection,"UPDATE preference SET ValueString='SAMPLE-PC' WHERE PrefName='WebServiceServerName'");//another computer: a Release build asks at its start to publish itself otherwise, and waits
+			Exec(connection,"UPDATE preference SET ValueString=SUBSTRING_INDEX(@@version,'.',2) WHERE PrefName='MySqlVersion'");//else a Release build asks to back up and optimize the tables
 			Exec(connection,"UPDATE userod SET Password=TO_BASE64(UNHEX(MD5(CONVERT('"+PASSWORD+"' USING utf16le)))),IsPasswordResetRequired=0,"
 				+"FailedAttempts=0,DateTFail='0001-01-01 00:00:00'");
 		}

@@ -19,6 +19,9 @@ namespace PerfTests {
 		///<summary>crossgen2.exe of the package microsoft.netcore.app.crossgen2.win-x64, of the version of the program's runtime. Without it the
 		///ReadyToRun variant is left out.</summary>
 		public const string VARIABLE_CROSSGEN="OPMS_PERF_CROSSGEN";
+		///<summary>Another folder with the program, a release's staging folder for example (docs/port-notes/PRECOMPILED.md): then it, the program as it is built and, with the variable above, the copy take turns, and
+		///the runtime's settings are left out.</summary>
+		public const string VARIABLE_OTHER="OPMS_PERF_OTHER";
 		private static readonly string[] _arraySteps=new[] { "patient:10","patient:40","day:1","day:0","clickappt:5","openappt","closewindow","module:Family","module:Account",
 			"module:TreatPlan","module:Chart","module:Imaging","patient:205","module:Appointments" };
 
@@ -37,6 +40,11 @@ namespace PerfTests {
 				new Variant { Name="TieredPGO=0",Folder=folder,ArrayEnvironment=new[] { "DOTNET_TieredPGO=0" } },
 				new Variant { Name="TieredCompilation=0",Folder=folder,ArrayEnvironment=new[] { "DOTNET_TieredCompilation=0" } },
 			};
+			string folderOther=Environment.GetEnvironmentVariable(VARIABLE_OTHER);
+			if(!string.IsNullOrEmpty(folderOther)) {
+				listVariants.RemoveRange(1,listVariants.Count-1);
+				listVariants.Add(new Variant { Name="other",Folder=Path.GetFullPath(folderOther) });
+			}
 			string folderCopy=Path.Combine(Path.GetTempPath(),"opms-perf","r2r_"+Environment.ProcessId);
 			try {
 				string pathCrossgen=Environment.GetEnvironmentVariable(VARIABLE_CROSSGEN);
@@ -44,7 +52,9 @@ namespace PerfTests {
 					string sizes=MakeReadyToRunCopy(pathCrossgen,folder,folderCopy);
 					File.WriteAllText(PerfEnv.GetOutFile("runtimes-copy.txt"),sizes);
 					listVariants.Add(new Variant { Name="ReadyToRun",Folder=folderCopy });
-					listVariants.Add(new Variant { Name="ReadyToRun, TieredPGO=0",Folder=folderCopy,ArrayEnvironment=new[] { "DOTNET_TieredPGO=0" } });
+					if(string.IsNullOrEmpty(folderOther)) {
+						listVariants.Add(new Variant { Name="ReadyToRun, TieredPGO=0",Folder=folderCopy,ArrayEnvironment=new[] { "DOTNET_TieredPGO=0" } });
+					}
 				}
 				using PerfDb perfDb=new PerfDb();
 				PerfReport perfReport=new PerfReport("runtimes",false);
