@@ -188,7 +188,7 @@ namespace BCLAIMTests {
 			string retrieve=GetMethod(@"OpenPmsDental\Forms\FormClaimReports.cs","private void butRetrieve_Click(","\n\t\t}\n");
 			AssertOrder(retrieve,"claimsSender=OpenPmsDentalBusiness.Api.ApiClaims.GetSender();","claimsSender==OpenPmsDentalBusiness.Api.ClaimsSender.Api","Connect to clearinghouse to retrieve reports?");
 			string print=GetMethod(@"OpenPmsDental\Forms\FormEtrans270Edit.cs","private void butPrint_Click(","\n\t\t}\n");
-			AssertOrder(print,"IsSendingTheApis()","isClaimConnect && isClaimsAreaTheApis && string.IsNullOrEmpty(_htmlResponse)","x270Controller.GetBenefitsPage(","else if(isClaimConnect && string.IsNullOrEmpty(_htmlResponse)) {","out etransHtml,");
+			AssertOrder(print,"IsSendingTheApis()","isClaimConnect && isClaimsAreaTheApis && string.IsNullOrEmpty(_htmlResponse)","x270Controller.GetBenefitsPage(","else if(isClaimConnect && !OpenPmsDentalBusiness.Eclaims.OpenPmsApiClearinghouse.IsClaimsAreaTheApis() && string.IsNullOrEmpty(_htmlResponse)) {","out etransHtml,");
 		}
 
 		///<summary>LS-4 (docs/specs/legacy-claims-sending.md, section 8.1): the places that ask who sends, and not whose the area is, and what they tell the send.</summary>
