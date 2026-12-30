@@ -69,9 +69,16 @@ namespace ApiTrialTests.Reads {
 				})) };
 			//The rows are other ones (PatientDataReads): only that a procedure has such a thing, and what whoever asks for them reads of it
 			yield return new ReadTrial("What a patient's procedures are tied to") { Covers=new[] { "PatientDataReads.IsOn" },Operations=new[] { ApiOperations.GetChartModule },Rights=new[] { EnumPermType.ChartModule },
+				Writes=new[] { EnumPermType.ChartModule },IsLineEachTime=true,//the patient is opened first, with the line of the Audit Trail; what follows is no second opening
 				Cases=x => GetPatNums(x).Select(patNum => {
 					HashSet<long> hashSetProcNums=new HashSet<long>(x.GetNums("SELECT ProcNum FROM procedurelog WHERE PatNum="+patNum+" AND ProcStatus!="+(int)ProcStat.D));
-					return new ReadCase("PatNum "+patNum,() => ShowTies(patNum,hashSetProcNums)) { Rules=new ReadRules { Keys={ [ReadResult.NAME]="Kind,ProcNum,Group" },TablesWithoutOrder=new[] { ReadResult.NAME } } };
+					return new ReadCase("PatNum "+patNum,() => {
+						SecurityLogs.MakeLogEntry(EnumPermType.ChartModule,patNum,"");
+						return ShowTies(patNum,hashSetProcNums);
+					},() => {
+						Send(new ChartModuleQuestion(patNum,ChartModuleParts.ProgressNotes).MakeCall());
+						return ShowTies(patNum,hashSetProcNums);
+					}) { Rules=new ReadRules { Keys={ [ReadResult.NAME]="Kind,ProcNum,Group" },TablesWithoutOrder=new[] { ReadResult.NAME } } };
 				}) };
 			yield return new ReadTrial("What claims have of procedures that may need a preauthorization") { Covers=new[] { "CarrierPreAuths.GetClaimProcsForNeeds" },Operations=new[] { ApiRowTables.Get<DbClaimProc>().List! },
 				Rights=new[] { EnumPermType.ClaimView,EnumPermType.AccountModule,EnumPermType.TPModule },

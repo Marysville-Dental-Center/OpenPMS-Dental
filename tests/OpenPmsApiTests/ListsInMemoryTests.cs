@@ -8,12 +8,14 @@ using System.Data;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Rows;
 using Task=System.Threading.Tasks.Task;
 
 namespace OpenPmsApi.Tests {
@@ -113,7 +115,11 @@ namespace OpenPmsApi.Tests {
 		///<summary>The list tells no number of a row. Two settings asked for together were put in the order of their numbers, and a stored one that was saved again took its number over: both ended with an error.</summary>
 		[TestMethod]
 		public void TwoSettingsTogether_AndOneThatIsSavedAgain_NeedNoNumberOfTheirRows() {
-			_standIn.Set(nameof(ForkSettings),new ForkSetting { ForkSettingNum=1,SettingKey="CrmRefreshSeconds",SettingValue="90" },new ForkSetting { ForkSettingNum=2,SettingKey="CrmPollActiveMinutes",SettingValue="15" });
+			//As the rows are read from the answer: the stand-in itself hands a row on with all that it has
+			ForkSetting Read(string key,string value) => (ForkSetting)ApiRowValues.FromRead(ApiReferenceLists.Get(nameof(ForkSettings)).Table,new JsonObject { ["SettingKey"]=key,["SettingValue"]=value },
+				ApiOperations.GetReferenceData.OperationId);
+			_standIn.Set(nameof(ForkSettings),Read("CrmRefreshSeconds","90"),Read("CrmPollActiveMinutes","15"));
+			Assert.Throws<ColumnNotKnownException>(() => Read("CrmRefreshSeconds","90").ForkSettingNum);
 			CollectionAssert.AreEquivalent(new[] { "CrmRefreshSeconds=90","CrmPollActiveMinutes=15" },
 				ForkSettings.GetValues(new[] { "CrmRefreshSeconds","CrmPollActiveMinutes","CrmOfNobody" }).Select(x => x.Key+"="+x.Value).ToArray());
 			typeof(ForkSettings).GetMethod("TakeSaved",BindingFlags.Static|BindingFlags.NonPublic)!.Invoke(null,new object[] { new List<ForkSetting> { new ForkSetting { SettingKey="CrmRefreshSeconds",SettingValue="45" } } });

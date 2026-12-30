@@ -82,7 +82,8 @@ namespace ApiTrialTests.Reads {
 				Cases=x => x.GetNums("SELECT MIN(PatNum) FROM patient WHERE SSN!='' AND PatStatus!="+(int)PatientStatus.Deleted+" GROUP BY SSN HAVING COUNT(*)=1 ORDER BY MIN(PatNum) LIMIT 5").Select(patNum => {
 					string ssn=Patients.GetPat(patNum).SSN;
 					return new ReadCase("the number of PatNum "+patNum,() => "PatNum "+(Patients.GetPatBySSN(ssn)?.PatNum??0));
-				}).Append(new ReadCase("a number that nobody has",() => "PatNum "+(Patients.GetPatBySSN("000000001")?.PatNum??0))) };
+				}).Concat(!_arrayRightsPatient.Any(y => Security.IsAuthorized(y,true)) ? Array.Empty<ReadCase>()//the search alone is for everybody
+					: new[] { new ReadCase("a number that nobody has",() => "PatNum "+(Patients.GetPatBySSN("000000001")?.PatNum??0)) }) };
 			yield return new ReadTrial("AccountChargeRuns.GetPatients") { Covers=new[] { "AccountChargeRuns.GetPatients" },Operations=new[] { ApiRowTables.Get<Patient>().List! },Rights=_arrayRightsPatient,Cases=x => {
 				List<long> listPatNums=x.GetNums("SELECT PatNum FROM patient WHERE PatStatus!="+(int)PatientStatus.Deleted+" ORDER BY PatNum DESC LIMIT 600");
 				return new[] { new ReadCase("600 patients",() => AccountChargeRuns.GetPatients(listPatNums).OrderBy(y => y.PatNum).Select(y => y.PatNum+" "+y.GetNameLF()).ToList()) };

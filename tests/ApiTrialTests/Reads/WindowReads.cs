@@ -83,7 +83,8 @@ namespace ApiTrialTests.Reads {
 		private static DataSet ShowClinic(DbClinic clinic,IEnumerable<long> specialtyDefNums) {
 			DataSet dataSet=new DataSet();
 			dataSet.Tables.Add(FamilyReads.MakeRows("Clinic",new[] { clinic }));
-			Add(dataSet,"Beside","MedLabAccountNum","Specialties").Rows.Add(clinic.MedLabAccountNum??"",string.Join(",",specialtyDefNums.OrderBy(x => x)));
+			//The window has the laboratory's number only while the interface to the medical laboratory is on, and the API answers with it only then
+			Add(dataSet,"Beside","MedLabAccountNum","Specialties").Rows.Add(HL7Defs.IsExistingHL7Enabled(0,true) ? clinic.MedLabAccountNum??"" : "",string.Join(",",specialtyDefNums.OrderBy(x => x)));
 			return dataSet;
 		}
 
