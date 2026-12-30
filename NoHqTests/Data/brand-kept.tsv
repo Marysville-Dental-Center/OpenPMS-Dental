@@ -97,6 +97,7 @@ OpenPmsDentalBusiness/Imaging/DicomImageReader.cs	OD	DICOM value representation 
 OpenPmsDentalBusiness/Imaging/DicomSubsetReader.cs	OD	DICOM value representation code OD (other double)
 OpenPmsDentalBusiness/Api/ReleaseCombinations.cs	Legacy Open Dental claims	The claims setting's name the owner chose (owner, 2026-12-16), in the message of a start that waits for it, not the program naming itself.
 OpenPmsDentalBusiness/Logic/ClaimsLegacySetting.cs	Legacy Open Dental claims	The claims setting's name the owner chose (CLAIMS-MOVE; owner, 2026-12-16: "call it legacy Open Dental"): Open Dental's own claims code kept in the program, not the program naming itself
+OpenPmsDentalBusiness/Logic/ClaimsLegacySetting.cs	Until then the practice stays with Open Dental.	Origin note: the office needs to know that this concerns Open Dental (adoption, schema parity, data written by Open Dental)
 OpenPmsDentalBusiness/Misc/ConvertDatabases1.cs	 OpenDental false	Open Dental's database conversion history: stored values, preference names and program property keys in the database
 OpenPmsDentalBusiness/Misc/ConvertDatabases1.cs	C:\OpenDentalData\	Open Dental's database conversion history: stored values, preference names and program property keys in the database
 OpenPmsDentalBusiness/Misc/ConvertDatabases1.cs	INSERT INTO preference VALUES('ImageStore', 'OpenDental.Imaging.FileStore')	Open Dental's database conversion history: stored values, preference names and program property keys in the database
