@@ -44,6 +44,9 @@ namespace ApiTrialTests {
 		///<summary>The rows since the last reset that only one side added and may add, or that only the other side deleted and may delete, "table<tab>key": at the end they are nobody's partners, not each other's either.</summary>
 		private readonly HashSet<string> _hashSetAloneA=new HashSet<string>(StringComparer.Ordinal);
 		private readonly HashSet<string> _hashSetAloneB=new HashSet<string>(StringComparer.Ordinal);
+		///<summary>The files since the last reset that only this side left when their row went, as an allowed line says.</summary>
+		private readonly HashSet<string> _hashSetFilesLeftA=new HashSet<string>(StringComparer.Ordinal);
+		private readonly HashSet<string> _hashSetFilesLeftB=new HashSet<string>(StringComparer.Ordinal);
 		///<summary>Those of them that came when a save was sent again. That is reported there; that changing back deletes them too is not a second difference.</summary>
 		private readonly HashSet<string> _hashSetSentAgainB=new HashSet<string>(StringComparer.Ordinal);
 		private readonly DateTime _dateTimeStart=DateTime.Now;
@@ -143,6 +146,8 @@ namespace ApiTrialTests {
 			_hashSetTablesAllowed.Clear();
 			_hashSetAloneA.Clear();
 			_hashSetAloneB.Clear();
+			_hashSetFilesLeftA.Clear();
+			_hashSetFilesLeftB.Clear();
 			_hashSetSentAgainB.Clear();
 			_isApart=false;
 			_actionResultLast=null;
@@ -792,6 +797,9 @@ namespace ApiTrialTests {
 				if(_keyPairs.FindAlone(difference) is (bool isA,string key)) {
 					(isA ? _hashSetAloneA : _hashSetAloneB).Add(difference.Table+"\t"+key);
 				}
+				if(difference.FileLeft!="") {
+					(difference.ValueA==FileComparer.LEFT ? _hashSetFilesLeftA : _hashSetFilesLeftB).Add(difference.FileLeft);
+				}
 			}
 		}
 
@@ -824,7 +832,7 @@ namespace ApiTrialTests {
 			databaseWatcher.AddChanges(sideResultNow,databaseWatcher.Shapes.Keys.Where(x => x!=Comparer.TABLE_SIGNALS));
 			(databaseWatcher==_databaseWatcherA ? _fileWatcherA! : _fileWatcherB!).AddChanges(sideResultNow);
 			SideResult sideResult=new SideResult { Start=_dateTimeStart,End=DateTime.Now,FolderFiles=sideResultNow.FolderFiles,FilesBefore=new Dictionary<string,string>(),
-				FilesAfter=sideResultNow.FilesAfter,FuncGetRows=databaseWatcher.GetRows };
+				FilesAfter=sideResultNow.FilesAfter,FuncGetRows=databaseWatcher.GetRows,FilesLeftAllowed=databaseWatcher==_databaseWatcherA ? _hashSetFilesLeftA : _hashSetFilesLeftB };
 			foreach(TableRows tableRows in sideResultNow.After.Values) {
 				sideResult.Add(new TableRows(tableRows.Shape,new Row[0]),new TableRows(tableRows.Shape,tableRows.Rows.Values.Where(x => !hashSetAlone.Contains(tableRows.Shape.Name+"\t"+x.Key))));
 			}

@@ -84,6 +84,11 @@ namespace ApiTrialTests {
 
 		///<summary>arrayTables: those that changed on either side, as DatabaseWatcher gives them.</summary>
 		private string Compare(params string[] arrayTables) {
+			return string.Join("\n",FindDifferences(arrayTables).Select(x => x.Kind+" "+x.Table+"."+x.Column+" ["+x.ValueA+"] ["+x.ValueB+"]"+(x.Hint=="" ? "" : " "+x.Hint)));
+		}
+
+		///<summary>filesLeftB: SideResult.FilesLeftAllowed of side B.</summary>
+		private List<Difference> FindDifferences(string[] arrayTables,params string[] filesLeftB) {
 			ColumnRules columnRules=new ColumnRules();
 			columnRules.Add("document","PatNum",new ColumnRule(ColumnKind.Reference,new[] { "patient" }));
 			columnRules.Add("document","FileName",new ColumnRule(ColumnKind.FileName));
@@ -92,8 +97,9 @@ namespace ApiTrialTests {
 			columnRules.Add("securitylog","LogText",new ColumnRule(ColumnKind.Text));
 			columnRules.Add("patient","ImageFolder",new ColumnRule(ColumnKind.Text,new[] { "patient" }));
 			_comparer=new Comparer(columnRules,new KeyPairs());
-			return string.Join("\n",_comparer.Compare(_sideA.ToResult(arrayTables),_sideB.ToResult(arrayTables),isActCompared:true)
-				.Select(x => x.Kind+" "+x.Table+"."+x.Column+" ["+x.ValueA+"] ["+x.ValueB+"]"+(x.Hint=="" ? "" : " "+x.Hint)));
+			SideResult sideResultB=_sideB.ToResult(arrayTables);
+			sideResultB.FilesLeftAllowed=filesLeftB;
+			return _comparer.Compare(_sideA.ToResult(arrayTables),sideResultB,isActCompared:true);
 		}
 
 		private static byte[] MakeElement(ushort group,ushort element,string vr,string value) {
@@ -180,6 +186,21 @@ namespace ApiTrialTests {
 			Assert.AreEqual("File document.FileName [deleted] [left] (the file that the row named before)",Compare("document"));
 			_sideB.Removes("E/Example7/Robin1.jpg");
 			Assert.AreEqual("",Compare("document"));
+		}
+
+		///<summary>An allowed line says that one side leaves the file when its row goes. Before the old rows all files are compared as if they were new: the same file is then nobody's.</summary>
+		[TestMethod]
+		public void AFileThatMayBeLeft_IsToldOnce_AnotherOneIsFound() {
+			_sideA.Had("document","1","7","Letter","Robin1.jpg").HadFile("E/Example7/Robin1.jpg").Deletes("document","1").Removes("E/Example7/Robin1.jpg");
+			_sideB.Had("document","1","7","Letter","Robin1.jpg").HadFile("E/Example7/Robin1.jpg").Deletes("document","1");
+			string fileLeft=FindDifferences(new[] { "document" }).Single().FileLeft;
+			Assert.AreEqual("E/Example7/Robin1.jpg",fileLeft);
+			_sideA.FilesBefore.Clear();
+			_sideB.FilesBefore.Clear();
+			Assert.AreEqual("added, "+BYTES+": E/Example7/Robin1.jpg",FindDifferences(Array.Empty<string>()).Single().ValueB);
+			Assert.AreEqual(0,FindDifferences(Array.Empty<string>(),fileLeft).Count);
+			_sideB.Writes("E/Example7/Robin2.jpg");
+			Assert.AreEqual("added, "+BYTES+": E/Example7/Robin2.jpg",FindDifferences(Array.Empty<string>(),fileLeft).Single().ValueB);
 		}
 
 		[TestMethod]

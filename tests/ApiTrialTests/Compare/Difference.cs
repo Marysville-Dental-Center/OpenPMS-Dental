@@ -44,6 +44,8 @@ namespace ApiTrialTests {
 		public string ValueB { get; }
 		///<summary>What it looks like, for the reader: a rounding, the key of another table.</summary>
 		public string Hint { get; }
+		///<summary>Of a file that one side left when its row went, and the other side deleted: its path in that side's image folder. "" for any other difference.</summary>
+		public string FileLeft { get; set; }="";
 
 		public Difference(DifferenceKind kind,string table,string column,string keyA,string keyB,string? valueA,string? valueB,string hint="") {
 			Kind=kind;
@@ -61,7 +63,7 @@ namespace ApiTrialTests {
 			|| ValueA.StartsWith("0001-01-01",StringComparison.Ordinal) && (ValueB=="NULL" || ValueB.StartsWith("0000-00-00",StringComparison.Ordinal)));
 
 		public Difference WithHint(string hint) {
-			return new Difference(Kind,Table,Column,KeyA,KeyB,ValueA,ValueB,(Hint+" "+hint).Trim());
+			return new Difference(Kind,Table,Column,KeyA,KeyB,ValueA,ValueB,(Hint+" "+hint).Trim()) { FileLeft=FileLeft };
 		}
 
 		public override string ToString() {

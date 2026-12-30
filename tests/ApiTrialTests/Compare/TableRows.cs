@@ -68,6 +68,8 @@ namespace ApiTrialTests {
 		public IReadOnlyDictionary<string,string>? FilesBefore { get; set; }
 		public IReadOnlyDictionary<string,string>? FilesAfter { get; set; }
 		public string FolderFiles { get; set; }="";
+		///<summary>Files that no row names any more, each of which an allowed difference told of when its row went: they are not told again.</summary>
+		public IReadOnlyCollection<string> FilesLeftAllowed { get; set; }=Array.Empty<string>();
 		///<summary>The rows of any table now, also of one that did not change: a file is found through the row that names it.</summary>
 		public Func<string,TableRows?>? FuncGetRows { get; set; }
 

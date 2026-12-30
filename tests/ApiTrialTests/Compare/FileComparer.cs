@@ -21,6 +21,7 @@ namespace ApiTrialTests {
 			{ "eobattach",("EOBs",COLUMN) },{ "ehramendment",("Amendments",COLUMN) },{ "claimattach",("EmailAttachments","ActualFileName") },{ "emailattach",("EmailAttachments","ActualFileName") } };
 		///<summary>The tables whose rows name a file, and the column with its name.</summary>
 		public static IEnumerable<(string Table,string Column)> Named => _dictTables.Select(x => (x.Key,x.Value.Column));
+		public const string LEFT="left";
 		private readonly KeyPairs _keyPairs;
 		private readonly Func<string,string,bool> _funcIsSameFolder;
 		private readonly Func<string,string,bool> _funcIsSamePdfText;
@@ -127,7 +128,8 @@ namespace ApiTrialTests {
 					hashSetGivenUpA.Add(sideA.Before[rowA]);
 					hashSetGivenUpB.Add(sideB.Before[rowB]);
 					if(sideA.IsLeft(rowA)!=sideB.IsLeft(rowB)) {
-						Add(arrayParts,keyB,sideA.IsLeft(rowA) ? "left" : "deleted",sideB.IsLeft(rowB) ? "left" : "deleted","(the file that the row named before)");
+						Add(arrayParts,keyB,sideA.IsLeft(rowA) ? LEFT : "deleted",sideB.IsLeft(rowB) ? LEFT : "deleted","(the file that the row named before)");
+						_listDifferences[_listDifferences.Count-1].FileLeft=sideA.IsLeft(rowA) ? sideA.Before[rowA] : sideB.Before[rowB];
 					}
 				}
 				if(sideA.Now.ContainsKey(rowA) && sideB.Now.ContainsKey(rowB)) {
@@ -222,7 +224,7 @@ namespace ApiTrialTests {
 		}
 
 		private static List<string> GetNobodys(Side side,HashSet<string> hashSetGivenUp) {
-			return side.Changed.Where(x => !side.RowsByPath.Contains(x) && !hashSetGivenUp.Contains(x)).OrderBy(x => x,StringComparer.Ordinal).ToList();
+			return side.Changed.Where(x => !side.RowsByPath.Contains(x) && !hashSetGivenUp.Contains(x) && !side.Result.FilesLeftAllowed.Contains(x)).OrderBy(x => x,StringComparer.Ordinal).ToList();
 		}
 
 		private static string DescribeChange(Side side,string path) {
