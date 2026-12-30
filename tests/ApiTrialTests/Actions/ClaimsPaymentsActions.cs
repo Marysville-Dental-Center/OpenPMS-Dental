@@ -149,6 +149,64 @@ namespace ApiTrialTests.Actions {
 				SayShares(x,"Not changed");
 			}) { Permission=EnumPermType.InsPayEdit },
 			#endregion A claim whose total payment was spread over its procedures: a corrected payment keeps the transfers, a received one removes them
+			#region What a received payment writes besides: the claim's snapshot, taken when insurance pays, and the allowed fees, into the plan's schedule. A corrected one writes neither
+			new TrialAction("Payments and allowed amounts are typed into the rows of Edit Claim, with a snapshot at the payment",x => ArrangeBesides(x,ArrangeSent),x => {
+				Edit(x,form => {
+					TypeInRow(x,form,"filling",("Allowed","150"),("Ins Pay","100"));
+					TypeInRow(x,form,"crown",("Allowed","900"),("Ins Pay","500"));
+					Press(form,"butSavePayment_Click");
+				});
+				SayBesides(x);
+			}) { Permission=EnumPermType.InsPayCreate,User=TrialUser.Administrator },
+			new TrialAction("Payments and allowed amounts are typed into the rows of Edit Claim, with a snapshot at the payment, by somebody who may not change fees",x => ArrangeBesides(x,ArrangeSent),x => {
+				Edit(x,form => {
+					TypeInRow(x,form,"filling",("Allowed","150"),("Ins Pay","100"));
+					TypeInRow(x,form,"crown",("Allowed","900"),("Ins Pay","500"));
+					Press(form,"butSavePayment_Click");
+				});
+				SayBesides(x);
+			}) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("A payment and its allowed amount are corrected in the row of Edit Claim, with a snapshot at the payment",x => ArrangeBesides(x,ArrangePaid),x => {
+				Edit(x,form => {
+					TypeInRow(x,form,"crown",("Allowed","900"),("Ins Pay","450"));
+					Press(form,"butSavePayment_Click");
+				});
+				SayBesides(x);
+			}) { Permission=EnumPermType.InsPayEdit,User=TrialUser.Administrator },
+			new TrialAction("One save of Edit Claim corrects a payment and receives a row that waits, both with an allowed amount and with a snapshot at the payment",x => ArrangeBesides(x,y => ArrangeSpread(y,60,null,240)),x => {
+				Edit(x,form => {
+					TypeInRow(x,form,"filling",("Allowed","150"),("Ins Pay","75"));
+					TypeInRow(x,form,"crown",("Allowed","900"),("Ins Pay","500"));
+					Press(form,"butSavePayment_Click");
+				});
+				SayBesides(x);
+				SayShares(x,"Corrected and received");
+			}) { Permission=EnumPermType.InsPayCreate,User=TrialUser.Administrator },
+			new TrialAction("By Procedure with allowed amounts, with a snapshot at the payment",x => ArrangeBesides(x,ArrangeSent),x => {
+				On(x,nameof(FormClaimPayTotal),form => {
+					TypeCell(form,0,"Allowed","150");
+					TypePaid(form,0,"100");
+					TypeCell(form,1,"Allowed","900");
+					TypePaid(form,1,"500");
+				});
+				Edit(x,form => {
+					SelectRows(form);
+					Press(form,"butPayProc_Click");
+				});
+				SayBesides(x);
+			}) { Permission=EnumPermType.InsPayCreate,User=TrialUser.Administrator },
+			new TrialAction("A supplemental payment with an allowed amount, with a snapshot at the payment",x => ArrangeBesides(x,ArrangePaid),x => {
+				On(x,nameof(FormClaimPayTotal),form => {
+					TypeCell(form,0,"Allowed","900");
+					TypePaid(form,0,"25");
+				});
+				Edit(x,form => {
+					SelectRows(form,x.Keys["crown"]);
+					Press(form,"butPaySupp_Click");
+				});
+				SayBesides(x);
+			}) { Permission=EnumPermType.InsPayCreate,User=TrialUser.Administrator },
+			#endregion What a received payment writes besides
 			new TrialAction("A payment as a total",ArrangeSent,x => {
 				On(x,nameof(FormClaimProc),form => {
 					Type(form,"textInsPayAmt","600");
@@ -342,6 +400,20 @@ namespace ApiTrialTests.Actions {
 			DataCore.NonQ("UPDATE insplan INNER JOIN claim ON claim.PlanNum=insplan.PlanNum SET insplan.GroupNum=NULL,insplan.PlanType='',insplan.IsBlueBookEnabled=1 WHERE claim.ClaimNum="+POut.Long(trialContext.Keys["claim"]));
 		}
 
+		///<summary>The plan has a schedule of allowed fees (800 for the crown, none for the filling) and doesn't take them from the blue book, and a claim's snapshot is taken when insurance pays, not when it is made.</summary>
+		private static void ArrangeBesides(TrialContext trialContext,Action<TrialContext> arrange) {
+			SetPrefs((PrefName.AllowedFeeSchedsAutomate,"0"),(PrefName.ClaimSnapshotEnabled,"1"),(PrefName.ClaimSnapshotTriggerType,"InsPayment"));
+			arrange(trialContext);
+			trialContext.Keys["allowed"]=InsuranceSetupRows.NewFeeSched(FeeScheduleType.OutNetwork,"Example Allowed",800,60);
+			DataCore.NonQ("UPDATE insplan INNER JOIN claim ON claim.PlanNum=insplan.PlanNum SET insplan.AllowedFeeSched="+POut.Long(trialContext.Keys["allowed"])+" WHERE claim.ClaimNum="+POut.Long(trialContext.Keys["claim"]));
+		}
+
+		private static void SayBesides(TrialContext trialContext) {
+			trialContext.Say("Snapshots",DataCore.GetScalar("SELECT COUNT(*) FROM claimsnapshot INNER JOIN claimproc ON claimproc.ClaimProcNum=claimsnapshot.ClaimProcNum WHERE claimproc.ClaimNum="+POut.Long(trialContext.Keys["claim"])));
+			trialContext.Say("Allowed fees",DataCore.GetScalar("SELECT GROUP_CONCAT(Amount ORDER BY Amount SEPARATOR ', ') FROM fee WHERE FeeSched="+POut.Long(trialContext.Keys["allowed"])));
+			SetPrefs((PrefName.ClaimSnapshotTriggerType,"ClaimCreate"));//as the practice has it, for the actions after it
+		}
+
 		private static void PaySupplemental(TrialContext trialContext) {
 			On(trialContext,nameof(FormClaimPayTotal),form => TypePaid(form,0,"25"));
 			Edit(trialContext,form => {
@@ -394,6 +466,9 @@ namespace ApiTrialTests.Actions {
 				}
 				Press(formClaimEdit,"gridProc_PayCellEnter",formClaimEdit,new ODGridClickEventArgs(col,row,MouseButtons.Left));
 				gridOD.ListGridRows[row].Cells[col].Text=text;
+				//As with each letter that a person types: else the next row that is begun writes this one's cells again from what the window has kept of it
+				typeof(GridOD).GetField("_selectedCell",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.SetValue(gridOD,new System.Drawing.Point(col,row));
+				Press(formClaimEdit,"gridProc_PayCellTextChanged");
 			}
 		}
 
