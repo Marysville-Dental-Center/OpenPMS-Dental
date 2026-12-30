@@ -767,6 +767,66 @@ namespace BPROCTests {
 			Assert.AreEqual(DateTime.Today,dateTo.Date);
 		}
 
+		///<summary>With automatic groups each group is made by the claims that it has itself, not by those of the last one: who has the primary claim gets the secondary one. An error names its patient, also when that
+		///is the last one of the list.</summary>
+		[TestMethod]
+		public void ProceduresNotBilled_NewClaims_EachGroupByItsOwnClaims_AndAnErrorNamesItsPatient() {
+			string end=Unique("zz");
+			InsPlan insPlanPri=InsPlanT.CreateInsPlan(CarrierT.CreateCarrier(Unique("First Mutual ")).CarrierNum);
+			InsPlan insPlanSec=InsPlanT.CreateInsPlan(CarrierT.CreateCarrier(Unique("Second Mutual ")).CarrierNum);
+			Patient[] arrayPatients=new[] { "Ann","Bob" }.Select(x => PatientT.CreatePatient(lName:end+x,fName:x)).ToArray();
+			long[] arraySubNums=arrayPatients.Select(x => InsSubT.CreateInsSub(x.PatNum,insPlanPri.PlanNum).InsSubNum).ToArray();
+			for(int i=0;i<2;i++) {
+				PatPlanT.CreatePatPlan(1,arrayPatients[i].PatNum,arraySubNums[i]);
+			}
+			long insSubNumSec=InsSubT.CreateInsSub(arrayPatients[0].PatNum,insPlanSec.PlanNum).InsSubNum;
+			PatPlanT.CreatePatPlan(2,arrayPatients[0].PatNum,insSubNumSec);
+			Procedure procedureAnn=ProcedureT.CreateProcedure(arrayPatients[0],"D2740",ProcStat.C,"3",900,DateTime.Today);
+			long claimNum=OpenPmsDentalBusiness.Crud.ClaimCrud.Insert(new Claim { PatNum=arrayPatients[0].PatNum,PlanNum=insPlanPri.PlanNum,InsSubNum=arraySubNums[0],ClaimType="P",ClaimStatus="S",DateService=DateTime.Today,
+				DateSent=DateTime.Today,ProvTreat=procedureAnn.ProvNum,ProvBill=procedureAnn.ProvNum });
+			ClaimProcT.CreateClaimProc(arrayPatients[0].PatNum,procedureAnn.ProcNum,insPlanPri.PlanNum,arraySubNums[0],DateTime.Today,cps:ClaimProcStatus.NotReceived,claimNum:claimNum);
+			ClaimProcT.CreateClaimProc(arrayPatients[0].PatNum,procedureAnn.ProcNum,insPlanSec.PlanNum,insSubNumSec,DateTime.Today,cps:ClaimProcStatus.Estimate);
+			void AddOfBob(PlaceOfService placeOfService) {
+				Procedure procedure=ProcedureT.CreateProcedure(arrayPatients[1],"D2740",ProcStat.C,"4",900,DateTime.Today);
+				DataCore.NonQ("UPDATE procedurelog SET PlaceService="+POut.Int((int)placeOfService)+" WHERE ProcNum="+POut.Long(procedure.ProcNum));
+				ClaimProcT.CreateClaimProc(arrayPatients[1].PatNum,procedure.ProcNum,insPlanPri.PlanNum,arraySubNums[1],DateTime.Today,cps:ClaimProcStatus.Estimate);
+			}
+			AddOfBob(PlaceOfService.Office);
+			string GetClaims(int idxPatient) => DataCore.GetScalar("SELECT GROUP_CONCAT(ClaimType ORDER BY ClaimNum) FROM claim WHERE PatNum="+POut.Long(arrayPatients[idxPatient].PatNum));
+			List<string> Press(bool isAutoGroup) => WindowRig.Run(() => {
+				using Form formOwner=new Form();
+				using FormRpProcNotBilledIns form=new FormRpProcNotBilledIns(formOwner);
+				WindowRig.Call(form,"FormProcNotAttach_Load");
+				WindowRig.Get<OpenPmsDental.UI.CheckBox>(form,"checkAutoGroupProcs").Checked=isAutoGroup;
+				GridOD gridMain=WindowRig.Get<GridOD>(form,"gridMain");
+				for(int i=0;i<gridMain.ListGridRows.Count;i++) {
+					gridMain.SetSelected(i,gridMain.ListGridRows[i].Cells[0].Text.Contains(end));
+				}
+				WindowRig.Call(form,"butNewClaims_Click");
+			},form => {
+				System.Windows.Forms.Button? button=form.Controls.Find("butOK",true).OfType<System.Windows.Forms.Button>().FirstOrDefault();
+				button?.BeginInvoke(new Action(() => button.PerformClick()));
+				return button!=null;
+			});
+			long clearinghouseWas=PrefC.GetLong(PrefName.ClearinghouseDefaultDent);
+			Prefs.UpdateLong(PrefName.ClearinghouseDefaultDent,1);
+			try {
+				string messages=string.Join(" | ",Press(isAutoGroup:true));
+				Assert.AreEqual("P,S",GetClaims(0),messages);
+				Assert.AreEqual("P",GetClaims(1),messages);
+				StringAssert.Contains(messages,"Number of claims created: 2");
+				//two places of service in one group: refused
+				AddOfBob(PlaceOfService.Office);
+				AddOfBob(PlaceOfService.PatientsHome);
+				messages=string.Join(" | ",Press(isAutoGroup:false));
+				StringAssert.Contains(messages,arrayPatients[1].PatNum+" "+end+"Bob, Bob - ");
+				StringAssert.Contains(messages,"Number of claims created: 0");
+			}
+			finally {
+				Prefs.UpdateLong(PrefName.ClearinghouseDefaultDent,clearinghouseWas);
+			}
+		}
+
 		#region Capitation, Unearned Allocation, Hidden Payment Splits, Referral Analysis, Discount Plans
 		[TestMethod]
 		public void Capitation_TheFeeIsOfAllUnits() {

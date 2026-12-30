@@ -160,6 +160,7 @@ namespace OpenPmsDental{
 					("ClinicNum",x => PrefC.HasClinicsEnabled ? x.GetNum("ClinicNum") : 0),
 					("PatNum",x => x.GetNum("PatNum")));
 				asOfText=reportAnswer.GetAsOfText();
+				_dictAnswerRows=reportAnswer.GetTable("Procedures").Rows.GroupBy(x => x.GetNum("ProcNum")).ToDictionary(x => x.Key,x => x.First());//for New Claims
 				return table;
 			}
 			catch(ApiException ex) {//an answer without a column
@@ -284,6 +285,14 @@ namespace OpenPmsDental{
 			}
 			//Ignore date lock for now, we just want to check the general permission for the button.
 			if(!Security.IsAuthorized(EnumPermType.NewClaimsProcNotBilled,DateTime.Today)) {
+				return;
+			}
+			bool? isRouted=IsNewClaimsRouted();
+			if(isRouted==null) {
+				return;
+			}
+			if(isRouted.Value) {
+				NewClaims_Routed();
 				return;
 			}
 			//Generate List and Table----------------------------------------------------------------------------------------------------------------------
@@ -449,26 +458,12 @@ namespace OpenPmsDental{
 				}
 				listGroupedProcs.Add(listProcs);
 			}
-			if(claimCreatedCount<=0 && listProcNumsPastLockDate.Count>0) {//No claims can be created because of the lock date.
-				MsgBox.Show(this,"No claims can be created because all procedure dates extend past the lock date for this report.\n" +
-					"To set a new lock date for this report, go to Setup | Users and Security | Security | User Groups | Reports | Procedures Not Billed to Insurance, New Claims button.");
-				return;
-			}
-			else if(listProcNumsPastLockDate.Count>0 && !MsgBox.Show(this,MsgBoxButtons.OKCancel,POut.Int(listProcNumsPastLockDate.Count)
-				+" Claims will not be created because these procedure dates extend past the lock date for this report.\n" 
-				+ "To set a new lock date for this report, go to Setup | Users and Security | Security | User Groups | Reports | Procedures Not Billed to Insurance, New Claims button.")) 
-			{
-				return;
-			}
-			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Clicking OK will create up to "+POut.Int(claimCreatedCount)
-				+" claims and cannot be undone, except by manually going to each account.  "
-				+"Some claims may not be created if there are validation issues.\r\n"
-				+"Click OK to continue, otherwise click Cancel."))
-			{
+			if(!ConfirmNewClaims(claimCreatedCount,listProcNumsPastLockDate.Count)) {
 				return;
 			}
 			//Create Claims--------------------------------------------------------------------------------------------------------------------------------
 			claimCreatedCount=0;
+			patNumOld=0;
 			string claimErrors="";
 			int countNotRead=0;//claims without attachments that the provider chose, because these could not be read (SILENT-READS)
 			List<string> listNamesNotRead=new List<string>();
@@ -482,13 +477,12 @@ namespace OpenPmsDental{
 				int[] arraySelectedIndices=(int[])gridMain.SelectedIndices.Clone();
 				CreateClaimDataWrapper createClaimDataWrapper=ClaimL.GetCreateClaimDataWrapper(patCur,Patients.GetFamily(patCur.PatNum)
 					,ClaimL.GetCreateClaimItems(table,arraySelectedIndices),false);
+				procNotBilled=checkAutoGroupProcs.Checked ? listProcs[0] : new ProcNotBilled();//the claims that this group has already, not those of the last one
 				createClaimDataWrapper=ClaimL.CreateClaimFromWrapper(false,createClaimDataWrapper,procNotBilled.HasPriClaim,procNotBilled.HasSecClaim,procNotBilled.HasTertiaryClaim);
 				string errorTitle=patCur.PatNum+" "+patCur.GetNameLFnoPref()+" - ";
-				if(patNumOld==patCur.PatNum && !string.IsNullOrEmpty(createClaimDataWrapper.ErrorMessage)) {
-					claimErrors+="\t\t"+createClaimDataWrapper.ErrorMessage+"\r\n";
-				}
-				else if(!string.IsNullOrEmpty(createClaimDataWrapper.ErrorMessage)) {
-					claimErrors+=errorTitle+createClaimDataWrapper.ErrorMessage+"\r\n";
+				if(!string.IsNullOrEmpty(createClaimDataWrapper.ErrorMessage)) {
+					claimErrors+=(patNumOld==patCur.PatNum ? "\t\t" : errorTitle)+createClaimDataWrapper.ErrorMessage+"\r\n";
+					patNumOld=patCur.PatNum;//the next error of this patient stands under this one
 				}
 				claimCreatedCount+=createClaimDataWrapper.CountClaimsCreated;
 				if(createClaimDataWrapper.CountClaimsAttachmentsNotRead>0) {
@@ -498,7 +492,6 @@ namespace OpenPmsDental{
 				foreach(string message in createClaimDataWrapper.ListAttachmentMessages) {
 					listAttachmentMessages.Add(patCur.GetNameLF()+": "+message);
 				}
-				patNumOld=patCur.PatNum;
 			}
 			FillGrid();
 			if(claimCreatedCount>0) {
@@ -516,6 +509,25 @@ namespace OpenPmsDental{
 			MessageBox.Show(Lan.g(this,"Number of claims created")+": "+claimCreatedCount);
 		}
 		
+		///<summary>The questions before claims are made. countLocked: the procedures of the list from before the lock date.</summary>
+		private bool ConfirmNewClaims(int countClaims,int countLocked) {
+			if(countClaims<=0 && countLocked>0) {//No claims can be created because of the lock date.
+				MsgBox.Show(this,"No claims can be created because all procedure dates extend past the lock date for this report.\n" +
+					"To set a new lock date for this report, go to Setup | Users and Security | Security | User Groups | Reports | Procedures Not Billed to Insurance, New Claims button.");
+				return false;
+			}
+			if(countLocked>0 && !MsgBox.Show(this,MsgBoxButtons.OKCancel,POut.Int(countLocked)
+				+" Claims will not be created because these procedure dates extend past the lock date for this report.\n" 
+				+ "To set a new lock date for this report, go to Setup | Users and Security | Security | User Groups | Reports | Procedures Not Billed to Insurance, New Claims button.")) 
+			{
+				return false;
+			}
+			return MsgBox.Show(this,MsgBoxButtons.OKCancel,"Clicking OK will create up to "+POut.Int(countClaims)
+				+" claims and cannot be undone, except by manually going to each account.  "
+				+"Some claims may not be created if there are validation issues.\r\n"
+				+"Click OK to continue, otherwise click Cancel.");
+		}
+
 		///<summary>Mimics ContrAccount.CreateClaim(...).  Removes items from listProcs until unique diagnosis code count is low enough.</summary>
 		private void GetUniqueDiagnosticCodes(List<ProcNotBilled> listProcs,List<Procedure> listPatProcs,List <PatPlan> listPatPlans,
 			List<InsSub> listInsSubs,List<InsPlan> listInsPlans)

@@ -233,7 +233,6 @@ Beside the saves, which move with their areas:
 | Window | Question | Moves with |
 |---|---|---|
 | Outstanding Insurance Claims, Claims Not Sent, Insurance Pending Supplementals, Procedures Not Billed, Procedures, Incomplete Procedure Notes | the patient of a row, to go to the Account or Chart | the plain read of a patient (`getPatient`), the same for all windows that go to a patient |
-| Procedures Not Billed | New Claims reads each procedure, its plans and its claims, and then saves claim by claim | the claims: one action for the whole of what is selected |
 | Unfinalized Insurance Payments | Create Check reads the claim's payments once more, and stores the check itself while the claims are saved in the database | the claims |
 | Treatment Finder | the letters, filled from the patient's data | the forms |
 | Routing Slips | the slips themselves | the forms |
@@ -254,6 +253,21 @@ stays. Tests: `SetupReadsTests`. Where an employee stands with the time clock is
 **One insurance payment** (`ClaimPayments.GetOne`) and **how claims were sent** (`OpenPmsApiClaimDelivery.GetHistoryForClaims`) are read, switched off with the claims, by the plain reads `getClaimPayment` and `listEtrans`. A payment that is
 gone is nothing, as from the database; anything else without an answer is an error, and never a shorter list, as staff are told by it whether a claim may already be with the payer. Unfinalized Insurance Payments says why it cannot read a row,
 and does nothing then; Outstanding Insurance Claims lists the claims all the same, with "Unknown" for how they were sent. Tests: `SetupReadsTests`.
+
+**New Claims in Procedures Not Billed** reads nothing when the report and the claims are the API's: the report's answer says of each procedure its clinic, place of service, diagnoses, coverages and the claims made, and `ProcsNotBilledGroups`
+puts together from it, by the rules of the window, what goes on one claim. Each group is one `createClaimsFromProcedures` (`Source` `ProcNotBilled`), and the list is read once afterwards. Differences:
+
+| # | Today | Through the API | Verdict |
+|---|---|---|---|
+| NC1 | Each procedure and its claims are read again at the click | What the list shows counts. What somebody else billed meanwhile is refused by the service, with the reason | accepted: nothing is billed twice either way |
+| NC2 | Every group was made by the claims that the last group had, so one with its primary claim did not get its secondary one | By its own | BUG, corrected in both ways (`ReportBugsDbTests`) |
+| NC3 | The first error of the list's last patient stood without a name | Each patient's first error has the name | BUG, corrected in both ways |
+
+Tests: `ProcsNotBilledGroupsTests`, `ProcsNotBilledWindowTests`.
+
+**Insurance Payment (EOB), Attach** asked four questions for each claim. With the payment read through the API it is one `attachClaimsToClaimPayment` for all that are selected, one read of the payment and one `setClaimPaymentRowOrder`, and a
+refusal is shown with its reason, where the window said that a claim had no valid received payments. A stored payment's note goes to the API as it was typed: the service takes card numbers out and knows which numbers are the payment's own.
+Tests: `ClaimsEditApiTests`. Edit Insurance Payment, Enter Estimates for PreAuth, Claims to Send and the choice of an ERA's claim ask nothing else of their own.
 
 **Service Date View window** (`FormRpServiceDateView`, beside the Account module) is read, switched off with the account's area, by `getAccountModule` without its entries and with the part `ServiceDateView`: the family and the rows in one
 call, in the background, since the window follows the module's patient. The call is marked as a reread, as the module has opened the account: no second line in the Audit Trail. What changes is drawn by itself; other columns or details need

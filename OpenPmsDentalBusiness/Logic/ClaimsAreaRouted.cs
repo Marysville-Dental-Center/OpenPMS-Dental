@@ -142,9 +142,10 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>CLAIMS-MOVE-4: the program's claim creation through createClaimsFromProcedures, its questions asked through funcAsk; the claims it
-		///made read back. A refusal is logged with its code and given back in staff's words, never thrown.</summary>
+		///made read back. A refusal is logged with its code and given back in staff's words, never thrown. isReadBack false: for who only counts them,
+		///the claims have nothing but their number and patient.</summary>
 		public static ClaimsRoutedCreate CreateClaims(CreateClaimsFromProceduresRequest createClaimsFromProceduresRequest,Func<ApiQuestion,string?> funcAsk,
-			string? idempotencyKey=null)
+			string? idempotencyKey=null,bool isReadBack=true)
 		{
 			ClaimsRoutedCreate claimsRoutedCreate=new ClaimsRoutedCreate();
 			ClaimCreateResult? claimCreateResult;
@@ -165,7 +166,8 @@ namespace OpenPmsDentalBusiness {
 				return claimsRoutedCreate;
 			}
 			foreach(Api.Claim claimApi in claimCreateResult.Claims) {
-				Claim? claim=claimApi.ClaimNum>0 ? ReadClaim(claimApi.ClaimNum.Value) : null;
+				Claim? claim=!(claimApi.ClaimNum>0) ? null
+					: isReadBack ? ReadClaim(claimApi.ClaimNum.Value) : new Claim { ClaimNum=claimApi.ClaimNum.Value,PatNum=createClaimsFromProceduresRequest.PatNum };
 				if(claim!=null) {
 					claimsRoutedCreate.ListClaims.Add(claim);
 				}

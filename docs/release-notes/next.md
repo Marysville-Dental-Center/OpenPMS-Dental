@@ -1148,6 +1148,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Recall List, E-Cards (Divvy):** in a practice without clinics, or without a key in the program link, the button says that these postcards cannot be sent yet; it ended in an error.
 - **Receivables Breakdown:** old payments, charges and adjustments that were stored without a date (0000-00-00) are in the balance of every day, as in the aging. They were left out.
 - **Hidden PaySplits:** two splits of one patient and day always stand in the same order.
+- **Procedures Not Billed to Insurance, New Claims:** with automatic groups, a patient who has the primary claim already gets the secondary one also when another patient of the list has none yet; that depended on the last patient.
+  An error always names its patient.
 - **Daily Payments:** the parts of one check or payment that is split over clinics or providers always stand in the same order: by clinic, then by provider.
 - **Birthdays, Insurance Plans, Insurance Aging, Active Patients, Appointments, Claims Not Sent and Unearned Allocation:** rows that are equal by what the report sorts by always stand in the same order; birthdays of one day and
   the insured of one last name by their names. In Insurance Aging, O'Brien stands before Oates, as in every other list.
