@@ -1,0 +1,15 @@
+{
+  "Rows": "Rows.json",
+  "Claims": [
+    "A"
+  ],
+  "BatchNum": 7,
+  "Changed": [
+    {
+      "Table": "claim",
+      "Key": 50001,
+      "Column": "ClinicNum",
+      "Value": "50001"
+    }
+  ]
+}

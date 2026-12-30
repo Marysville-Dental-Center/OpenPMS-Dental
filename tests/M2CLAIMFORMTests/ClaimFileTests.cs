@@ -39,7 +39,7 @@ namespace M2CLAIMFORMTests {
 	}
 
 	[TestClass]
-	public class ClaimFileTests {
+	public partial class ClaimFileTests {
 		private const string ENV_RECORD="OPMS_CLAIMFILES_RECORD";
 		private const int BATCH_NUM=7;
 		private static readonly string[] _arrayTerminators={ "\r\n" };
@@ -212,6 +212,8 @@ namespace M2CLAIMFORMTests {
 		private static void InCase(ClaimFileCase claimFileCase,Action action) {
 			(string Table,long Key,string Column,object Value)[] arrayChanged=claimFileCase.FuncChanged();
 			List<string> listCommandsBack=new List<string>();
+			List<(string What,string Value,string Command)> listChecks=new List<(string,string,string)>();
+			Dictionary<PrefName,string> dictSettingsBack=claimFileCase.Settings.Keys.ToDictionary(x => x,x => PrefC.GetString(x));
 			try {
 				foreach((PrefName prefName,string value) in claimFileCase.Settings) {
 					Prefs.UpdateString(prefName,value);
@@ -219,18 +221,23 @@ namespace M2CLAIMFORMTests {
 				foreach((string table,long key,string column,object value) in arrayChanged) {
 					string keyColumn=DataCore.GetTable("SELECT * FROM "+table+" LIMIT 0").Columns[0].ColumnName;
 					string where=" WHERE "+keyColumn+"="+POut.Long(key);
-					listCommandsBack.Add("UPDATE "+table+" SET "+column+"='"+POut.String(DataCore.GetScalar("SELECT "+column+" FROM "+table+where))+"'"+where);
+					//As the database writes it: a date in this computer's form would come back as no date.
+					string valueBefore=DataCore.GetScalar("SELECT CAST("+column+" AS CHAR) FROM "+table+where);
+					string whereBack=column==keyColumn ? " WHERE "+keyColumn+"="+POut.Long(Convert.ToInt64(value,CultureInfo.InvariantCulture)) : where;
+					listChecks.Add((table+"."+column+" of "+key,valueBefore,"SELECT CAST("+column+" AS CHAR) FROM "+table+where));
+					listCommandsBack.Add("UPDATE "+table+" SET "+column+"='"+POut.String(valueBefore)+"'"+whereBack);
 					DataCore.NonQ("UPDATE "+table+" SET "+column+"='"+POut.String(Convert.ToString(value,CultureInfo.InvariantCulture)!)+"'"+where);
 				}
 				Cache.Refresh(InvalidType.AllLocal);
 				action();
 			}
 			finally {
-				listCommandsBack.ForEach(x => DataCore.NonQ(x));
-				foreach(PrefName prefName in claimFileCase.Settings.Keys) {
-					Prefs.UpdateString(prefName,ClaimFileData.DictPrefs[prefName]);
+				listCommandsBack.AsEnumerable().Reverse().ToList().ForEach(x => DataCore.NonQ(x));
+				foreach((PrefName prefName,string value) in dictSettingsBack) {
+					Prefs.UpdateString(prefName,value);
 				}
 				Cache.Refresh(InvalidType.AllLocal);
+				listChecks.ForEach(x => Assert.AreEqual(x.Value,DataCore.GetScalar(x.Command),x.What+" is not what it was: the cases after this one would have other rows."));
 			}
 		}
 

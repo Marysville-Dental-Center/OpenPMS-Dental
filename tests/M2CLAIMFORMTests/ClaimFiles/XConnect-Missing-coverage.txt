@@ -1,0 +1,1 @@
+REFUSED: DentalXChange was not asked about this claim, because these are gone from the database: the insurance plan or the insurance company of the patient's other coverage.

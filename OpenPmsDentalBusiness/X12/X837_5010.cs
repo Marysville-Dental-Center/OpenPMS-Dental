@@ -1630,32 +1630,8 @@ namespace OpenPmsDentalBusiness
 						//SV107-1: Primary diagnosis. Only allowed pointers 1-12.
 						//SV107-2 through SV107-4: Other diagnoses.
 						//If the diagnosis we need is not in the first 12, then we will use the principal.
-						if(proc.DiagnosticCode=="") {//If the all 4 procedure diagnoses are blank, we will use the primary diagnosis for entire claim.
-							if(listDiagnoses[0]!="") {//Ensure that a primary diagnosis exists.
-								sw.Write("1");//use primary.
-							}
-						}
-						else {//There is at least one diagnostic code on the proc, and also at least one proc on the claim (at least the principal diagnosis).
-							int diagMatchCount=0;
-							for(int d=0;d<listDiagnoses.Count;d++) {//this list is filled with unique diagnosis codes so the following logic will create 4 correct entries.								
-								if(listDiagnoses[d]=="") {
-									continue;
-								}
-								//Validation is performed below to ensure that here are no more than 12 unique diagnoses per claim.
-								if(listDiagnoses[d]==proc.DiagnosticCode || listDiagnoses[d]==proc.DiagnosticCode2 ||
-									listDiagnoses[d]==proc.DiagnosticCode3 || listDiagnoses[d]==proc.DiagnosticCode4)
-								{
-									if(diagMatchCount>0) {
-										sw.Write(isa16);
-									}
-									sw.Write(d+1);//1 through 12
-									diagMatchCount++;
-								}
-							}
-							if(diagMatchCount==0 && listDiagnoses.Count>0 && listDiagnoses[0]!="") {//Its own are ICD-9, which are not sent.
-								sw.Write("1");//use primary.
-							}
-						}
+						//Validation is performed below to ensure that here are no more than 12 unique diagnoses per claim.
+						sw.Write(string.Join(isa16,Procedures.GetDiagnosisPointers(proc,listDiagnoses,EnumClaimMedType.Medical)));//1 through 12
 						if(proc.Urgency==ProcUrgency.Emergency) {
 							//SV108 Monetary Amount 1/18: Not used.
 							sw.Write(s+s);
@@ -1767,23 +1743,8 @@ namespace OpenPmsDentalBusiness
 							sw.Write(s);
 							//SV311 Composite Diagnosis Code Pointer.  Situational.  Use when diagnosis codes are needed to adjudicate the claim.
 							//SV311-1 through SV311-4 1/2 Diagnosis Code Pointer(s).
-							//If the diagnosis we need is not in the first 4, then we will use the principal.
-							int diagMatchCount=0;
-							for(int d=0;d<listDiagnoses.Count;d++) {//this list is filled with unique diagnosis codes so the following logic will create 4 correct entries.								
-								if(listDiagnoses[d]=="") {
-									continue;
-								}
-								//Validation is performed below to ensure that here are no more than 4 unique diagnoses per claim.
-								if(listDiagnoses[d]==proc.DiagnosticCode || listDiagnoses[d]==proc.DiagnosticCode2 ||
-									listDiagnoses[d]==proc.DiagnosticCode3 || listDiagnoses[d]==proc.DiagnosticCode4) 
-								{
-									if(diagMatchCount>0) {
-										sw.Write(isa16);
-									}
-									sw.Write(d+1);//1 through 12
-									diagMatchCount++;
-								}
-							}
+							//Validation is performed below to ensure that here are no more than 4 unique diagnoses per claim.
+							sw.Write(string.Join(isa16,Procedures.GetDiagnosisPointers(proc,listDiagnoses,EnumClaimMedType.Dental)));
 						}
 						EndSegment(sw);
 						//2400 TOO: Tooth Information. Number/Surface. Multiple iterations of the TOO segment are allowed only when the quantity reported in Loop ID-2400 SV306 is equal to one.

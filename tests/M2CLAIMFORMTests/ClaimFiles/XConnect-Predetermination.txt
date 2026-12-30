@@ -1,0 +1,1 @@
+REFUSED: XConnect validation only accepts Primary, Secondary and Tertiary claims.

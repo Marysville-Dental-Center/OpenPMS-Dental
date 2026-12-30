@@ -19,7 +19,7 @@ namespace M2CLAIMFORMTests {
 		///<summary>Each table's first key, above every row that the other tests of this assembly make.</summary>
 		private const long KEY_FIRST=50001;
 		private static readonly string[] _arrayTables={ "provider","providerclinic","providerident","employer","carrier","insplan","inssub","patient","patplan","procedurecode","site","procedurelog","claim","claimproc",
-			"insfilingcode" };
+			"insfilingcode","clinic","toothinitial","electid" };
 		///<summary>Written by the database or of no meaning for a claim file.</summary>
 		private static readonly string[] _arrayColumnsLeftOut={ "DateTStamp","SecDateTEdit","SecDateTEntry","SecDateEntry","SecUserNumEntry","SecurityHash","ProvColor","OutlineColor","GraphicColor","ApptTextBackColor","ProcCat" };
 		private static bool _isSeeded;
@@ -34,6 +34,7 @@ namespace M2CLAIMFORMTests {
 		public static long SiteNumA;
 		public static long SiteNumB;
 		public static long CarrierNumFirst;
+		public static long ClinicNumNorth;
 		public static long InsFilingCodeNumMedicaid;
 		public static long InsFilingCodeNumCommercial;
 		private static InsPlan _insPlanFirst=null!;
@@ -151,6 +152,64 @@ namespace M2CLAIMFORMTests {
 			}
 			Cache.Refresh(InvalidType.AllLocal);
 			SeedClaims();
+			SeedXConnect();
+		}
+
+		///<summary>After all the others, so that their numbers stay: a clinic, and a claim with everything that XConnect's check can be told.</summary>
+		private static void SeedXConnect() {
+			ClinicNumNorth=Crud.ClinicCrud.Insert(new Clinic { Description="Sample Dental North",Abbr="North",Address="10 North Street",Address2="Suite 3",City="Northton",State="OR",Zip="97011-0021",Phone="5035550131",Fax="5035550132",
+				BillingAddress="11 Billing Street",BillingAddress2="Floor 1",BillingCity="Billton",BillingState="OR",BillingZip="97014-0022",PayToAddress="12 Pay Street",PayToAddress2="",PayToCity="Payton",PayToState="OR",
+				PayToZip="97015-0023",SchedNote="",TimeZone="",EmailAliasOverride="",ItemOrder=90 });
+			Crud.ElectIDCrud.Insert(new ElectID { PayorID="ZZ105",CarrierName="Sample State Medicaid",IsMedicaid=true,ProviderTypes="",Comments="" });
+			InsPlan insPlan=AddPlan("Sample State Medicaid","ZZ105","","GRP300");
+			AddCode("Z0006","Sample quadrant",TreatmentArea.Quad);
+			AddCode("Z0007","Sample range",TreatmentArea.ToothRange);
+			//One who bills with their own number and has a license, one without a license whom two payers gave a number.
+			long provNumKim=AddProvider("KIM","Soloson","Kim","","1000000061","1223X0400X");
+			long provNumPat=AddProvider("PAT","Plainson","Pat","L","1000000079","1223E0200X");
+			DataCore.NonQ("UPDATE provider SET UsingTIN=0,StateLicense='DL0061',StateWhereLicensed='OR',MedicaidID='MCD0061' WHERE ProvNum="+POut.Long(provNumKim));
+			DataCore.NonQ("UPDATE provider SET MedicaidID='MCD0079' WHERE ProvNum="+POut.Long(provNumPat));
+			foreach((ProviderSupplementalID providerSupplementalID,string number) in new[] { (ProviderSupplementalID.BlueCross,"BC0079"),(ProviderSupplementalID.BlueShield,"BS0079") }) {
+				Crud.ProviderIdentCrud.Insert(new ProviderIdent { ProvNum=provNumPat,PayorID="ZZ105",SuppIDType=providerSupplementalID,IDNumber=number });
+			}
+			Patient patientRob=AddPatient("Exampleton","Rob","",new DateTime(1975,12,13),PatientGender.Male,"7 Example Street","");
+			Patient patientMax=AddPatient("Exampleton","Max","P",new DateTime(2006,1,2),PatientGender.Other,"8 Campus Road","Room 9",studentStatus:"P");
+			patientMax.SchoolName="Sample College";
+			patientMax.Position=PatientPosition.Married;
+			patientMax.EmployerNum=Crud.EmployerCrud.Insert(new Employer { EmpName="Sample Bakery" });
+			Crud.PatientCrud.Update(patientMax);
+			InsSub insSub=AddSubscriber(insPlan,patientRob,"SUB-0005",(patientMax,Relat.Child,1));
+			foreach((string toothNum,ToothInitialType toothInitialType) in new[] { ("1",ToothInitialType.Missing),("16",ToothInitialType.Missing),("8",ToothInitialType.Primary) }) {
+				Crud.ToothInitialCrud.Insert(new ToothInitial { PatNum=patientMax.PatNum,ToothNum=toothNum,InitialType=toothInitialType,DrawingSegment="",DrawText="" });
+			}
+			AddClaim("XFull",patientMax,insPlan,insSub,Relat.Child,new List<Procedure> {
+				MakeProc(patientMax,"Z0003",1234.56,"19",action:x => { x.Prosthesis="R";x.DateOriginalProsth=new DateTime(2015,1,20);x.DiagnosticCode="K02.9";x.DiagnosticCode2="K05.10";x.IsPrincDiag=true;x.ProvNum=provNumPat; }),
+				MakeProc(patientMax,"Z0001",57,action:x => { x.SiteNum=SiteNumA;x.ProvNum=ProvNumClinicA;x.CodeMod1="25";x.CodeMod2="59";x.CodeMod3="76";x.CodeMod4="77";x.DiagnosticCode="K08.109";x.DiagnosticCode2="K05.10"; }),
+				MakeProc(patientMax,"Z0002",90.1,"14","O"),
+				MakeProc(patientMax,"Z0002",110,"15","MO"),
+				MakeProc(patientMax,"Z0006",75.5,surf:"LL",action:x => x.UnitQty=2),
+				MakeProc(patientMax,"Z0005",420,surf:"L"),
+				MakeProc(patientMax,"Z0007",33.33,action:x => x.ToothRange="2,3,5"),
+				MakeProc(patientMax,"Z0800",12) },x => {
+					x.ProvBill=provNumKim;
+					x.ProvTreat=provNumPat;
+					x.ClinicNum=ClinicNumNorth;
+					x.CorrectionType=ClaimCorrectionType.Replacement;
+					x.OrigRefNum="REF-0001";
+					x.PriorAuthorizationNumber="PA-0001";
+					x.AttachmentID="DXC0012345";
+					x.AttachedFlags="EoB,Note,Perio,Misc";
+					x.ClaimNote="Synthetic note for the payer";
+					x.Narrative="Synthetic narrative";
+					x.IsProsthesis="R";
+					x.IsOrtho=true;
+					x.OrthoDate=new DateTime(2025,2,17);
+					x.OrthoTotalM=24;
+					x.OrthoRemainM=23;
+					x.AccidentRelated="A";
+					x.AccidentDate=new DateTime(2025,1,5);
+					x.AccidentST="OR";
+				});
 		}
 
 		private static void SeedClaims() {
@@ -257,7 +316,7 @@ namespace M2CLAIMFORMTests {
 		///<summary>What the writers read of the practice, so that nothing of the new database's own values is in a file.</summary>
 		public static readonly Dictionary<PrefName,string> DictPrefs=new Dictionary<PrefName,string> {
 			{ PrefName.PracticeTitle,"Sample Dental" },{ PrefName.PracticeAddress,"100 Example Way" },{ PrefName.PracticeAddress2,"Suite 2" },{ PrefName.PracticeCity,"Sampleton" },{ PrefName.PracticeST,"OR" },
-			{ PrefName.PracticeZip,"97000-1234" },{ PrefName.PracticePhone,"5035550100" },{ PrefName.PracticePayToAddress,"" },{ PrefName.UseBillingAddressOnClaims,"0" },{ PrefName.EclaimsSeparateTreatProv,"0" },
+			{ PrefName.PracticeZip,"97000-1234" },{ PrefName.PracticePhone,"5035550100" },{ PrefName.PracticeFax,"5035550101" },{ PrefName.ClaimIdPrefix,"[PatNum]/" },{ PrefName.PracticePayToAddress,"" },{ PrefName.UseBillingAddressOnClaims,"0" },{ PrefName.EclaimsSeparateTreatProv,"0" },
 			{ PrefName.EclaimsSubscIDUsesPatID,"0" },{ PrefName.ClaimMedProvTreatmentAsOrdering,"0" },{ PrefName.ClaimCobInsPaidBehavior,((int)EclaimCobInsPaidBehavior.Both).ToString(CultureInfo.InvariantCulture) },
 			{ PrefName.EasyNoClinics,"1" },{ PrefName.UseInternationalToothNumbers,"0" },
 			{ PrefName.PracticePayToAddress2,"" },{ PrefName.PracticePayToCity,"" },{ PrefName.PracticePayToST,"" },{ PrefName.PracticePayToZip,"" },{ PrefName.PracticeBillingAddress,"" },{ PrefName.PracticeBillingAddress2,"" },

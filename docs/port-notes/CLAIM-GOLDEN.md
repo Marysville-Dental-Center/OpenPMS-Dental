@@ -3,7 +3,7 @@
 `tests/M2CLAIMFORMTests/ClaimFiles` holds the files, byte for byte, that the program makes of a made-up practice's claims, each with what it was made of. They have two uses: a change of a claim writer shows in them, and
 another program that is to make the same files (the OpenPMS API) can compare with them without running this one.
 
-Code: `X12/X837_5010.cs`, `Eclaims/Renaissance.cs` with `Forms/FormClaimPrint.cs`, `Eclaims/Dutch.cs`. Tests: `ClaimFileTests`, on the practice of `ClaimFileData`.
+Code: `X12/X837_5010.cs`, `Eclaims/Renaissance.cs` with `Forms/FormClaimPrint.cs`, `Eclaims/Dutch.cs`, and `XConnect` in `Eclaims/ClaimConnect.cs`. Tests: `ClaimFileTests`, on the practice of `ClaimFileData`.
 
 ## The files
 
@@ -28,6 +28,7 @@ replaced: `@ISA09@`, `@ISA10@`, `@GS04@`, `@GS05@`, `@BHT04@`, `@BHT05@`. The fi
 | `Renaissance-*` | A; eleven procedures, which make two files; a preauthorization with orthodontics, a replaced prosthesis and an accident; a batch |
 | `Dutch-*` | under en-US and nl-NL: amounts are written as the computer writes them |
 | `Missing-*` | the words in which Send Claims says what is missing, and its warnings |
+| `XConnect-*` | what DentalXChange's online check (XConnect) is asked about a claim: the JSON of the request as it is sent, in one line, without the sign-in; or `REFUSED:` and the words in which the program does not ask. A: primary, alone, with an attachment number and note, a billing address, a clinic with its own pay-to address, a clinic with its own billing address and the practice's pay-to address. B: secondary with a payment of the first insurance, also as tertiary and with the setting for payments by procedure. `Full`: a clinic, an accident, orthodontics, missing teeth, diagnoses, a site, modifiers, quadrant, arch and tooth range, a provider with a license and one with numbers of the payer |
 
 No CDT or CPT code is in them: the dental codes are made up, and the two medical ones (`10001`, `ZZ901`) are chosen because Emdeon Medical gets an operating physician for a code from 10000 to 69990.
 
@@ -65,7 +66,30 @@ None of them is in the files; each has its test in `ClaimFileTests`.
 page 45 (2430 SVD04: revenue code, required), and [837 Professional](https://www.healthnetoregon.com/content/dam/centene/healthnet/pdfs/provider/or/837_professional_encounters_guide.pdf), page 46 (2420B NM101 `QB`; REF01 `0B`, `G2`,
 `1G`; its NM103 to NM106 "Not Used by HIPAA"). HealthLink's guide names `QB` for 2420B too.
 
+In XConnect's request, corrected with the test `XConnect_IsToldWhatIsStored`:
+
+| | Fault | Now |
+|---|---|---|
+| XC1 | The name of a practice or of a clinic's billing provider had a backslash before an apostrophe | as it is stored |
+| XC2 | Sums and rests were added as fractions: 49.199999999999996, or a co-payment of 0.000000000000002 where nothing is left | in cents |
+| XC3 | A claim whose patient, provider, subscriber, procedure or other coverage's plan is gone ended in an error without words; so did a new attachment whose subscriber is gone | everything that is gone is named in one sentence, in the order patient, billing provider, treating provider, subscriber, other coverage, procedures |
+| XC4 | A procedure's diagnoses were looked for among its modifiers, so `diagnosisPointers` was always empty | its own diagnoses, by their place in the claim's list and in that list's order, as in the claim's file; without any of its own that is sent, a medical claim's procedure has the claim's first one and a dental claim's none |
+| XC5 | `maritalStatus` was always `U` | `M` or `S`, else `U` |
+
 ## Seen, and left as it is
+
+**XConnect's request: open questions for DentalXChange.** Its description of the request is not public, so nobody here knows whether these are wanted so:
+
+- A primary claim: each procedure has a co-payment of the whole fee (`PR`, 3), with 0 paid on the day of the procedure.
+- Another coverage (`additionalSubscribers`): the patient's own address, birth date and marital status, and the claim's own place (`sequenceCode`) and relationship. Only the member number, the plan and the payer are the other's.
+- With the setting for payments by claim, a total payment of the first insurance is counted for each of the patient's other coverages, not only for the one that paid it.
+- A procedure's own note (`comment`) is never in it.
+- A site (`facilityIdentifier`) is in it only when the site's provider is also the provider of a line.
+- The license is the provider's general one, not the one for the clinic.
+- The practice's pay-to address is in it only for a claim of a clinic.
+
+**The claim files:**
+
 
 - An ordering provider who is the procedure's own provider, while the setting for a separate treating provider is off, isn't checked before sending. Without a last name they are left out of the file, with their address and telephone.
 - Claim identifiers are cut to 20 characters (17 for Denti-Cal). Two that differ only after that are the same for the payer. The program's own are shorter.

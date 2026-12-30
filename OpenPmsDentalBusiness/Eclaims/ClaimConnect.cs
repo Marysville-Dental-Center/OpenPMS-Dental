@@ -1307,6 +1307,37 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return true;
 		}
 
+		///<summary>Call after ValidateData. ODException that names every row the claim needs and that is not in the database any more.</summary>
+		private static void ThrowIfGone(Claim claim) {
+			List<string> listGone=new List<string>();
+			void Check(bool isGone,string what) {
+				if(isGone && !listGone.Contains(what)) {
+					listGone.Add(what);
+				}
+			}
+			Check(_patient==null,Lans.g("XConnect","the patient"));
+			Check(Providers.GetFirstOrDefault(x => x.ProvNum==claim.ProvBill)==null,Lans.g("XConnect","the billing provider"));
+			Check(Providers.GetFirstOrDefault(x => x.ProvNum==claim.ProvTreat)==null,Lans.g("XConnect","the treating provider"));
+			InsSub insSub=_listInsSubs.Find(x => x.InsSubNum==claim.InsSubNum);
+			Check(insSub==null || Patients.GetPat(insSub.Subscriber)==null,Lans.g("XConnect","the subscriber of the insurance"));
+			if(claim.ClaimType!="P") {//of the other coverages the plan and the insurance company are sent too
+				foreach(InsSub insSubOther in _listInsSubs.FindAll(x => x.InsSubNum!=claim.InsSubNum)) {
+					InsPlan insPlan=_listInsPlans.Find(x => x.PlanNum==insSubOther.PlanNum);
+					Check(insPlan==null || Carriers.GetFirstOrDefault(x => x.CarrierNum==insPlan.CarrierNum)==null,Lans.g("XConnect","the insurance plan or the insurance company of the patient's other coverage"));
+				}
+				Check(_listPatPlans.Exists(x => !_listInsSubs.Exists(y => y.InsSubNum==x.InsSubNum)),Lans.g("XConnect","the subscriber of the patient's other coverage"));
+			}
+			foreach(ClaimProc claimProc in _listClaimProcsForClaim) {
+				Procedure procedure=_listProceduresForPat.Find(x => x.ProcNum==claimProc.ProcNum);
+				if(procedure==null || ProcedureCodes.GetFirstOrDefault(x => x.CodeNum==procedure.CodeNum)==null) {
+					listGone.Add(Lans.g("XConnect","the procedure")+" "+claimProc.CodeSent);
+				}
+			}
+			if(listGone.Count>0) {
+				throw new ODException(Lans.g("XConnect","DentalXChange was not asked about this claim, because these are gone from the database:")+" "+string.Join(", ",listGone)+".");
+			}
+		}
+
 		////<summary>Throws exceptions. Generic API call to XConnect. Give a payload object structured the same as the JSON definition of the API call. Returns an object of the type specified, which must also be structured the same as the JSON definition of the response for the API call. The endpointURL given must be a relative URL. The endpointURL is automatically modified to point to the sandbox in Debug mode.</summary>
 		private static T CallAPI<T>(Clearinghouse clearinghouseClinic,string endpointURL,object payload,HttpMethod httpMethod,List<string> queryParameters=null) {
 			//if(ODBuild.IsDebug()) {//Testing
@@ -1338,6 +1369,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				throw new ODException(Lans.g("XConnect","This claim contains no insurance plan associated with it, "+
 					"either the plan was dropped or an error occurred in claim creation. Delete the claim and create a new one."));
 			}
+			ThrowIfGone(claim);
 			xConnectValidateClaim.claim=XConnectClaim.FromClaim(claim);
 			xConnectValidateClaim.validateForAttachment=true;
 			if(xConnectValidateClaim.claim.patient.sequenceCode=="") {
@@ -1616,7 +1648,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 			//Subscriber
 			Patient patientSubscriber=Patients.GetPat(insSub.Subscriber);
-			if(carrier==null) {
+			if(patientSubscriber==null) {
 				throw new ODException(Lans.g("ClaimConnect","Invalid patient subscriber associated to claim."));
 			}
 			//Create attachment object
@@ -1983,7 +2015,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 			if(providerBill.IsNotPerson) {
 				xconnectAddress.entityType=POut.Int((int)EnumXConnectAddressEntityType.Organization);
-				xconnectAddress.organizationName=POut.String(providerBill.LName);
+				xconnectAddress.organizationName=providerBill.LName;
 			}
 			else {
 				xconnectAddress.entityType=POut.Int((int)EnumXConnectAddressEntityType.Individual);
@@ -2020,7 +2052,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			xconnectAddress.entityType=POut.Int((int)EnumXConnectAddressEntityType.Individual);
 			if(providerBill.IsNotPerson) {
 				xconnectAddress.entityType=POut.Int((int)EnumXConnectAddressEntityType.Organization);
-				xconnectAddress.organizationName=POut.String(providerBill.LName);
+				xconnectAddress.organizationName=providerBill.LName;
 			}
 			xconnectAddress.type=POut.Int((int)EnumXConnectAddressType.PayToAddress);
 			return xconnectAddress;
@@ -2553,31 +2585,21 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					xconnectClaimItem.comment=proc.Note;
 				}
 				xconnectClaimItem.tooth=XConnectTooth.FromProc(proc).ToArray();
-				List<int> listDiagnosisPointers=new List<int>();
-				for(int j=0;j<XConnect._listDiagnoses.Count;j++) {
-					if(XConnect._listDiagnoses[j]==xconnectClaimItem.procedureModifier1 
-						|| XConnect._listDiagnoses[j]==xconnectClaimItem.procedureModifier2 
-						|| XConnect._listDiagnoses[j]==xconnectClaimItem.procedureModifier3 
-						|| XConnect._listDiagnoses[j]==xconnectClaimItem.procedureModifier4) 
-					{
-						listDiagnosisPointers.Add(j+1);
-					}
-				}
-				xconnectClaimItem.diagnosisPointers=listDiagnosisPointers.ToArray();
+				xconnectClaimItem.diagnosisPointers=Procedures.GetDiagnosisPointers(proc,XConnect._listDiagnoses,claim.MedType).ToArray();//as the claim's file
 				EclaimCobInsPaidBehavior cobBehavior=PrefC.GetEnum<EclaimCobInsPaidBehavior>(PrefName.ClaimCobInsPaidBehavior);
 				if(carrier.CobInsPaidBehaviorOverride!=EclaimCobInsPaidBehavior.Default) {
 					cobBehavior=carrier.CobInsPaidBehaviorOverride;
 				}
 				bool hasProcedureLevelCob=cobBehavior.In(EclaimCobInsPaidBehavior.ProcedureLevel,EclaimCobInsPaidBehavior.Both);
-				double procWriteoffAmt=0;
-				double procDeductibleAmt=0;
-				double procPaidOtherInsAmt=0;
+				decimal procWriteoffAmt=0;//decimal: what adding fractions of a double leaves would be sent
+				decimal procDeductibleAmt=0;
+				decimal procPaidOtherInsAmt=0;
 				DateTime maxDate=proc.ProcDate;
 				for(int k=0;k<XConnect._listClaimProcsForPat.Count;k++) {//All claim procs for patient
 					if(ClaimProcs.IsValidClaimAdj(XConnect._listClaimProcsForPat[k],XConnect._listClaimProcsForClaim[i].ProcNum,XConnect._listClaimProcsForClaim[i].InsSubNum)) {//Adjustment due to other insurance plans.
-						procWriteoffAmt+=XConnect._listClaimProcsForPat[k].WriteOff;
-						procDeductibleAmt+=XConnect._listClaimProcsForPat[k].DedApplied;
-						procPaidOtherInsAmt+=XConnect._listClaimProcsForPat[k].InsPayAmt;
+						procWriteoffAmt+=ToCents(XConnect._listClaimProcsForPat[k].WriteOff);
+						procDeductibleAmt+=ToCents(XConnect._listClaimProcsForPat[k].DedApplied);
+						procPaidOtherInsAmt+=ToCents(XConnect._listClaimProcsForPat[k].InsPayAmt);
 						if(XConnect._listClaimProcsForPat[k].DateCP>maxDate) {
 							maxDate=XConnect._listClaimProcsForPat[k].DateCP;
 						}
@@ -2589,7 +2611,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					xConnectClaimItemAdjustment.adjustmentGroupCode=EnumXConnectAdjustmentGroupCode.CO;//CAS01 1/2 Claim Adjustment Group Code: CO=Contractual Obligations.
 					XConnectClaimItemAdjustmentDetail xConnectClaimItemAdjustmentDetail=new XConnectClaimItemAdjustmentDetail();
 					xConnectClaimItemAdjustmentDetail.reasonCode="45";//CAS02 1/5 Claim Adjustment Reason Code: 45=Charge exceeds fee schedule/maximum allowable or contracted/legislated fee arrangement.
-					xConnectClaimItemAdjustmentDetail.adjustmentAmount=procWriteoffAmt;
+					xConnectClaimItemAdjustmentDetail.adjustmentAmount=(double)procWriteoffAmt;
 					xConnectClaimItemAdjustment.adjustmentDetails=new XConnectClaimItemAdjustmentDetail[] { xConnectClaimItemAdjustmentDetail };
 					listXConnectClaimItemAdjustments.Add(xConnectClaimItemAdjustment);
 				}
@@ -2598,22 +2620,22 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					xConnectClaimItemAdjustment.adjustmentGroupCode=EnumXConnectAdjustmentGroupCode.PR;//CAS01 1/2 Claim Adjustment Group Code: PR=Patient Responsibility.
 					XConnectClaimItemAdjustmentDetail xConnectClaimItemAdjustmentDetail=new XConnectClaimItemAdjustmentDetail();
 					xConnectClaimItemAdjustmentDetail.reasonCode="1";//CAS02 1/5 Claim Adjustment Reason Code: 1=Deductible.
-					xConnectClaimItemAdjustmentDetail.adjustmentAmount=procDeductibleAmt;
+					xConnectClaimItemAdjustmentDetail.adjustmentAmount=(double)procDeductibleAmt;
 					xConnectClaimItemAdjustment.adjustmentDetails=new XConnectClaimItemAdjustmentDetail[] { xConnectClaimItemAdjustmentDetail };
 					listXConnectClaimItemAdjustments.Add(xConnectClaimItemAdjustment);
 				}
-				double procPatientPortionAmt=Math.Max(0,XConnect._listClaimProcsForClaim[i].FeeBilled-procWriteoffAmt-procDeductibleAmt-procPaidOtherInsAmt);
+				decimal procPatientPortionAmt=Math.Max(0,ToCents(XConnect._listClaimProcsForClaim[i].FeeBilled)-procWriteoffAmt-procDeductibleAmt-procPaidOtherInsAmt);
 				if(procPatientPortionAmt>0) {
 					XConnectClaimItemAdjustment xConnectClaimItemAdjustment=new XConnectClaimItemAdjustment();
 					xConnectClaimItemAdjustment.adjustmentGroupCode=EnumXConnectAdjustmentGroupCode.PR;//CAS01 1/2 Claim Adjustment Group Code: PR=Patient Responsibility.
 					XConnectClaimItemAdjustmentDetail xConnectClaimItemAdjustmentDetail=new XConnectClaimItemAdjustmentDetail();
 					xConnectClaimItemAdjustmentDetail.reasonCode="3";//CAS02 or CAS05 1/5 Claim Adjustment Reason Code: 3=Co-payment Amount.
-					xConnectClaimItemAdjustmentDetail.adjustmentAmount=procPatientPortionAmt;
+					xConnectClaimItemAdjustmentDetail.adjustmentAmount=(double)procPatientPortionAmt;
 					xConnectClaimItemAdjustment.adjustmentDetails=new XConnectClaimItemAdjustmentDetail[] { xConnectClaimItemAdjustmentDetail };
 					listXConnectClaimItemAdjustments.Add(xConnectClaimItemAdjustment);
 				}
 				xconnectClaimItem.adjustments=listXConnectClaimItemAdjustments.ToArray();
-				xconnectClaimItem.amountPaidByPayer=procPaidOtherInsAmt;
+				xconnectClaimItem.amountPaidByPayer=(double)procPaidOtherInsAmt;
 				xconnectClaimItem.dateOfPayment=maxDate.ToString("yyyy-MM-dd");
 				listXConnectClaimItems.Add(xconnectClaimItem);
 			}//End procedure loop
@@ -2633,6 +2655,11 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			//	xconnectClaimItem.adjustments=xConnectClaimItemAdjustment;
 			//}
 			return listXConnectClaimItems;
+		}
+
+		///<summary>A stored amount in whole cents.</summary>
+		internal static decimal ToCents(double amount) {
+			return Math.Round((decimal)amount,2,MidpointRounding.AwayFromZero);
 		}
 
 		///<summary>Taken from X837_5010.cs</summary>
@@ -2845,7 +2872,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				return null;
 			}
 			XConnectPayerCob xconnectPayerCob=new XConnectPayerCob();
-			xconnectPayerCob.amountPaid=listPayments.Sum(x => x.InsPayAmt);
+			xconnectPayerCob.amountPaid=(double)listPayments.Sum(x => XConnectClaimItem.ToCents(x.InsPayAmt));
 			xconnectPayerCob.datePaid=listPayments.Max(x => x.DateCP).ToString("yyyy-MM-dd");
 			//xconnectPayerCob.totalNonCoveredAmount
 			//xconnectPayerCob.amountPaidToPatient
@@ -2930,7 +2957,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			xconnectPatient.relationship=XConnect.GetXConnectPatientRelation(relation);//TODO: When reporting the patient is this the plan of the carrier we are validating the claim for?
 			xconnectPatient.studentCode=string.IsNullOrEmpty(patient.StudentStatus)?"N":patient.StudentStatus;
 			string maritalStatus=patient.Position.ToString().Substring(0,1);
-			maritalStatus=(maritalStatus!="M"||maritalStatus!="S")?"U":maritalStatus;//mark as unknown if not single or married
+			maritalStatus=(maritalStatus!="M" && maritalStatus!="S") ? "U" : maritalStatus;//mark as unknown if not single or married
 			xconnectPatient.maritalStatus=maritalStatus;
 			xconnectPatient.schoolName=string.IsNullOrEmpty(patient.SchoolName)?null:patient.SchoolName;
 			//xconnectPatient.schoolCity=;//Optional. We don't store this information in OD.

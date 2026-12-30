@@ -1,0 +1,15 @@
+{
+  "Rows": "Rows.json",
+  "Claims": [
+    "XFull"
+  ],
+  "BatchNum": 7,
+  "Changed": [
+    {
+      "Table": "claim",
+      "Key": 50015,
+      "Column": "CorrectionType",
+      "Value": "2"
+    }
+  ]
+}

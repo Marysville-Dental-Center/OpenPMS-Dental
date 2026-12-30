@@ -1,0 +1,45 @@
+{
+  "Rows": "Rows.json",
+  "Claims": [
+    "B"
+  ],
+  "BatchNum": 7,
+  "Changed": [
+    {
+      "Table": "claimproc",
+      "Key": 50007,
+      "Column": "FeeBilled",
+      "Value": "21.6"
+    },
+    {
+      "Table": "claimproc",
+      "Key": 50003,
+      "Column": "WriteOff",
+      "Value": "10.1"
+    },
+    {
+      "Table": "claimproc",
+      "Key": 50003,
+      "Column": "DedApplied",
+      "Value": "0"
+    },
+    {
+      "Table": "claimproc",
+      "Key": 50003,
+      "Column": "InsPayAmt",
+      "Value": "11.5"
+    },
+    {
+      "Table": "claimproc",
+      "Key": 50004,
+      "Column": "InsPayAmt",
+      "Value": "33.3"
+    },
+    {
+      "Table": "claimproc",
+      "Key": 50006,
+      "Column": "InsPayAmt",
+      "Value": "4.4"
+    }
+  ]
+}

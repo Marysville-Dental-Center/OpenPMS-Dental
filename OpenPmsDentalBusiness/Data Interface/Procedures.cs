@@ -1234,6 +1234,22 @@ namespace OpenPmsDentalBusiness {
 			return listDiagnosticCodes;
 		}
 
+		///<summary>What a line of a claim says of its diagnoses (SV107, SV311): the places, from 1, of the procedure's own in the claim's list (GetUniqueDiagnosticCodes), in the order of that list.
+		///Without any of its own that is sent (ICD-9 is not), a medical line has the claim's first one, and a dental line none.</summary>
+		public static List<int> GetDiagnosisPointers(Procedure procedure,List<string> listDiagnosticCodes,EnumClaimMedType enumClaimMedType) {
+			Meth.NoCheckMiddleTierRole();
+			List<int> listPointers=procedure.IcdVersion==9 ? new List<int>() : GetPlacesOfDiagnoses(procedure,listDiagnosticCodes);
+			if(enumClaimMedType==EnumClaimMedType.Medical && (procedure.DiagnosticCode=="" || listPointers.Count==0)) {
+				return listDiagnosticCodes.Count>0 && listDiagnosticCodes[0]!="" ? new List<int> { 1 } : new List<int>();
+			}
+			return listPointers;
+		}
+
+		private static List<int> GetPlacesOfDiagnoses(Procedure procedure,List<string> listDiagnosticCodes) {
+			string[] arrayCodes=new[] { procedure.DiagnosticCode,procedure.DiagnosticCode2,procedure.DiagnosticCode3,procedure.DiagnosticCode4 };
+			return Enumerable.Range(0,listDiagnosticCodes.Count).Where(x => listDiagnosticCodes[x]!="" && arrayCodes.Contains(listDiagnosticCodes[x])).Select(x => x+1).ToList();
+		}
+
 		///<summary>The referred procedures, in the order of RefAttaches.RefreshForReferralProcTrack. listClinicNums (Clinics.GetClinicNumsOfAll): only of patients of these clinics.
 		///Empty means no limit.</summary>
 		public static DataTable GetReferred(DateTime dateFrom, DateTime dateTo, bool complete,List<long> listClinicNums=null) {

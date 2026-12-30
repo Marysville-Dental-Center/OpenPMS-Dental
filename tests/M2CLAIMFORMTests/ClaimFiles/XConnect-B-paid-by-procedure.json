@@ -1,0 +1,10 @@
+{
+  "Rows": "Rows.json",
+  "Claims": [
+    "B"
+  ],
+  "BatchNum": 7,
+  "Settings": {
+    "ClaimCobInsPaidBehavior": "2"
+  }
+}

@@ -1,0 +1,33 @@
+{
+  "Rows": "Rows.json",
+  "Claims": [
+    "A"
+  ],
+  "BatchNum": 7,
+  "Changed": [
+    {
+      "Table": "claim",
+      "Key": 50001,
+      "Column": "AttachmentID",
+      "Value": "NEA#1234567"
+    },
+    {
+      "Table": "claim",
+      "Key": 50001,
+      "Column": "AttachedFlags",
+      "Value": "Mail,Note"
+    },
+    {
+      "Table": "claim",
+      "Key": 50001,
+      "Column": "ClaimNote",
+      "Value": "Synthetic note.\r\nIts second line."
+    },
+    {
+      "Table": "claim",
+      "Key": 50001,
+      "Column": "Narrative",
+      "Value": "Synthetic narrative"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "Rows": "Rows.json",
+  "Claims": [
+    "B"
+  ],
+  "BatchNum": 7,
+  "Changed": [
+    {
+      "Table": "insplan",
+      "Key": 50001,
+      "Column": "CarrierNum",
+      "Value": "999999"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "Rows": "Rows.json",
+  "Claims": [
+    "B"
+  ],
+  "BatchNum": 7,
+  "Changed": [
+    {
+      "Table": "claimproc",
+      "Key": 50007,
+      "Column": "ProcNum",
+      "Value": "999998"
+    },
+    {
+      "Table": "claimproc",
+      "Key": 50009,
+      "Column": "ProcNum",
+      "Value": "999999"
+    },
+    {
+      "Table": "insplan",
+      "Key": 50001,
+      "Column": "CarrierNum",
+      "Value": "999999"
+    },
+    {
+      "Table": "claim",
+      "Key": 50003,
+      "Column": "ProvTreat",
+      "Value": "999999"
+    }
+  ]
+}

@@ -1,0 +1,33 @@
+{
+  "Rows": "Rows.json",
+  "Claims": [
+    "A"
+  ],
+  "BatchNum": 7,
+  "Settings": {
+    "PracticePayToAddress": "1 Pay Way",
+    "PracticePayToCity": "Payton",
+    "PracticePayToST": "OR",
+    "PracticePayToZip": "97015-0015"
+  },
+  "Changed": [
+    {
+      "Table": "claim",
+      "Key": 50001,
+      "Column": "ClinicNum",
+      "Value": "50001"
+    },
+    {
+      "Table": "clinic",
+      "Key": 50001,
+      "Column": "UseBillAddrOnClaims",
+      "Value": "1"
+    },
+    {
+      "Table": "clinic",
+      "Key": 50001,
+      "Column": "PayToAddress",
+      "Value": ""
+    }
+  ]
+}

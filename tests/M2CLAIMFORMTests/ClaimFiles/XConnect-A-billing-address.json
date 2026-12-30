@@ -1,0 +1,14 @@
+{
+  "Rows": "Rows.json",
+  "Claims": [
+    "A"
+  ],
+  "BatchNum": 7,
+  "Settings": {
+    "UseBillingAddressOnClaims": "1",
+    "PracticeBillingAddress": "7 Billing Way",
+    "PracticeBillingCity": "Billton",
+    "PracticeBillingST": "OR",
+    "PracticeBillingZip": "97014-0014"
+  }
+}

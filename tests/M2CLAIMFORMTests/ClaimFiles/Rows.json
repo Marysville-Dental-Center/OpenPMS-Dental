@@ -7,6 +7,8 @@
     "PracticeST": "OR",
     "PracticeZip": "97000-1234",
     "PracticePhone": "5035550100",
+    "PracticeFax": "5035550101",
+    "ClaimIdPrefix": "[PatNum]/",
     "UseBillingAddressOnClaims": "0",
     "EclaimsSeparateTreatProv": "0",
     "EclaimsSubscIDUsesPatID": "0",
@@ -29,7 +31,8 @@
     "Predetermination": 50011,
     "PreauthAll": 50012,
     "Eleven": 50013,
-    "Dutch": 50014
+    "Dutch": 50014,
+    "XFull": 50015
   },
   "provider": [
     {
@@ -98,6 +101,32 @@
       "NationalProvID": "1000000053",
       "TaxonomyCodeOverride": "1223G0001X",
       "IsNotPerson": 1
+    },
+    {
+      "ProvNum": 50007,
+      "Abbr": "KIM",
+      "ItemOrder": 90,
+      "LName": "Soloson",
+      "FName": "Kim",
+      "SSN": "990000061",
+      "StateLicense": "DL0061",
+      "MedicaidID": "MCD0061",
+      "NationalProvID": "1000000061",
+      "TaxonomyCodeOverride": "1223X0400X",
+      "StateWhereLicensed": "OR"
+    },
+    {
+      "ProvNum": 50008,
+      "Abbr": "PAT",
+      "ItemOrder": 90,
+      "LName": "Plainson",
+      "FName": "Pat",
+      "MI": "L",
+      "SSN": "990000079",
+      "UsingTIN": 1,
+      "MedicaidID": "MCD0079",
+      "NationalProvID": "1000000079",
+      "TaxonomyCodeOverride": "1223E0200X"
     }
   ],
   "providerclinic": [
@@ -136,6 +165,18 @@
       "ProvNum": 50006,
       "StateLicense": "LIC0053",
       "StateWhereLicensed": "OR"
+    },
+    {
+      "ProviderClinicNum": 50007,
+      "ProvNum": 50007,
+      "StateLicense": "LIC0061",
+      "StateWhereLicensed": "OR"
+    },
+    {
+      "ProviderClinicNum": 50008,
+      "ProvNum": 50008,
+      "StateLicense": "LIC0079",
+      "StateWhereLicensed": "OR"
     }
   ],
   "providerident": [
@@ -152,6 +193,19 @@
       "PayorID": "ZZ102",
       "SuppIDType": 2,
       "IDNumber": "SITE102"
+    },
+    {
+      "ProviderIdentNum": 50003,
+      "ProvNum": 50008,
+      "PayorID": "ZZ105",
+      "IDNumber": "BC0079"
+    },
+    {
+      "ProviderIdentNum": 50004,
+      "ProvNum": 50008,
+      "PayorID": "ZZ105",
+      "SuppIDType": 1,
+      "IDNumber": "BS0079"
     }
   ],
   "employer": [
@@ -170,6 +224,10 @@
     {
       "EmployerNum": 50004,
       "EmpName": "Example Foods"
+    },
+    {
+      "EmployerNum": 50005,
+      "EmpName": "Sample Bakery"
     }
   ],
   "carrier": [
@@ -216,6 +274,17 @@
       "Zip": "97003-0003",
       "Phone": "(503)555-0120",
       "ElectID": "ZZ104"
+    },
+    {
+      "CarrierNum": 50005,
+      "CarrierName": "Sample State Medicaid",
+      "Address": "200 Payer Road",
+      "Address2": "Floor 2",
+      "City": "Claimsburg",
+      "State": "OR",
+      "Zip": "97003-0003",
+      "Phone": "(503)555-0120",
+      "ElectID": "ZZ105"
     }
   ],
   "insplan": [
@@ -257,6 +326,15 @@
       "EmployerNum": 50004,
       "CarrierNum": 50004,
       "IsMedical": 1,
+      "FilingCode": 50001,
+      "HasPpoSubstWriteoffs": 1,
+      "IsBlueBookEnabled": 1
+    },
+    {
+      "PlanNum": 50005,
+      "GroupName": "Sample Group",
+      "GroupNum": "GRP300",
+      "CarrierNum": 50005,
       "FilingCode": 50001,
       "HasPpoSubstWriteoffs": 1,
       "IsBlueBookEnabled": 1
@@ -316,6 +394,15 @@
       "ReleaseInfo": 1,
       "AssignBen": 1,
       "SubscriberID": "SUB-0004"
+    },
+    {
+      "InsSubNum": 50007,
+      "PlanNum": 50005,
+      "Subscriber": 50006,
+      "DateEffective": "2024-01-01",
+      "ReleaseInfo": 1,
+      "AssignBen": 1,
+      "SubscriberID": "SUB-0005"
     }
   ],
   "patient": [
@@ -397,6 +484,41 @@
       "Guarantor": 50005,
       "PriProv": 50002,
       "BillingCycleDay": 1
+    },
+    {
+      "PatNum": 50006,
+      "LName": "Exampleton",
+      "FName": "Rob",
+      "Birthdate": "1975-12-13",
+      "Address": "7 Example Street",
+      "City": "Sampleton",
+      "State": "OR",
+      "Zip": "97001-0001",
+      "HmPhone": "(503)555-0110",
+      "Guarantor": 50006,
+      "PriProv": 50002,
+      "BillingCycleDay": 1
+    },
+    {
+      "PatNum": 50007,
+      "LName": "Exampleton",
+      "FName": "Max",
+      "MiddleI": "P",
+      "Gender": 3,
+      "Position": 1,
+      "Birthdate": "2006-01-02",
+      "Address": "8 Campus Road",
+      "Address2": "Room 9",
+      "City": "Sampleton",
+      "State": "OR",
+      "Zip": "97001-0001",
+      "HmPhone": "(503)555-0110",
+      "Guarantor": 50007,
+      "PriProv": 50002,
+      "StudentStatus": "P",
+      "SchoolName": "Sample College",
+      "EmployerNum": 50005,
+      "BillingCycleDay": 1
     }
   ],
   "patplan": [
@@ -451,6 +573,14 @@
       "PatNum": 50005,
       "Ordinal": 1,
       "InsSubNum": 50006,
+      "OrthoAutoFeeBilledOverride": -1
+    },
+    {
+      "PatPlanNum": 50008,
+      "PatNum": 50007,
+      "Ordinal": 1,
+      "Relationship": 2,
+      "InsSubNum": 50007,
       "OrthoAutoFeeBilledOverride": -1
     }
   ],
@@ -516,6 +646,22 @@
       "Descript": "Sample medical exam",
       "AbbrDesc": "ZZ901",
       "ProcTime": "/X/"
+    },
+    {
+      "CodeNum": 50009,
+      "ProcCode": "Z0006",
+      "Descript": "Sample quadrant",
+      "AbbrDesc": "Z0006",
+      "ProcTime": "/X/",
+      "TreatArea": 4
+    },
+    {
+      "CodeNum": 50010,
+      "ProcCode": "Z0007",
+      "Descript": "Sample range",
+      "AbbrDesc": "Z0007",
+      "ProcTime": "/X/",
+      "TreatArea": 7
     }
   ],
   "site": [
@@ -1010,6 +1156,130 @@
       "UnitQty": 1,
       "DateTP": "2025-03-10",
       "IcdVersion": 10
+    },
+    {
+      "ProcNum": 50032,
+      "PatNum": 50007,
+      "ProcDate": "2025-03-10",
+      "ProcFee": 1234.56,
+      "ToothNum": "19",
+      "ProcStatus": 2,
+      "ProvNum": 50008,
+      "Prosthesis": "R",
+      "DateOriginalProsth": "2015-01-20",
+      "DateEntryC": "2026-12-29",
+      "DiagnosticCode": "K02.9",
+      "IsPrincDiag": 1,
+      "CodeNum": 50003,
+      "UnitQty": 1,
+      "DateTP": "2025-03-10",
+      "DiagnosticCode2": "K05.10",
+      "IcdVersion": 10
+    },
+    {
+      "ProcNum": 50033,
+      "PatNum": 50007,
+      "ProcDate": "2025-03-10",
+      "ProcFee": 57,
+      "ProcStatus": 2,
+      "ProvNum": 50005,
+      "DateEntryC": "2026-12-29",
+      "DiagnosticCode": "K08.109",
+      "CodeNum": 50001,
+      "CodeMod1": "25",
+      "CodeMod2": "59",
+      "CodeMod3": "76",
+      "CodeMod4": "77",
+      "UnitQty": 1,
+      "DateTP": "2025-03-10",
+      "SiteNum": 50001,
+      "DiagnosticCode2": "K05.10",
+      "IcdVersion": 10
+    },
+    {
+      "ProcNum": 50034,
+      "PatNum": 50007,
+      "ProcDate": "2025-03-10",
+      "ProcFee": 90.1,
+      "Surf": "O",
+      "ToothNum": "14",
+      "ProcStatus": 2,
+      "ProvNum": 50002,
+      "DateEntryC": "2026-12-29",
+      "CodeNum": 50002,
+      "UnitQty": 1,
+      "DateTP": "2025-03-10",
+      "IcdVersion": 10
+    },
+    {
+      "ProcNum": 50035,
+      "PatNum": 50007,
+      "ProcDate": "2025-03-10",
+      "ProcFee": 110,
+      "Surf": "MO",
+      "ToothNum": "15",
+      "ProcStatus": 2,
+      "ProvNum": 50002,
+      "DateEntryC": "2026-12-29",
+      "CodeNum": 50002,
+      "UnitQty": 1,
+      "DateTP": "2025-03-10",
+      "IcdVersion": 10
+    },
+    {
+      "ProcNum": 50036,
+      "PatNum": 50007,
+      "ProcDate": "2025-03-10",
+      "ProcFee": 75.5,
+      "Surf": "LL",
+      "ProcStatus": 2,
+      "ProvNum": 50002,
+      "DateEntryC": "2026-12-29",
+      "CodeNum": 50009,
+      "UnitQty": 2,
+      "DateTP": "2025-03-10",
+      "IcdVersion": 10
+    },
+    {
+      "ProcNum": 50037,
+      "PatNum": 50007,
+      "ProcDate": "2025-03-10",
+      "ProcFee": 420,
+      "Surf": "L",
+      "ProcStatus": 2,
+      "ProvNum": 50002,
+      "DateEntryC": "2026-12-29",
+      "CodeNum": 50005,
+      "UnitQty": 1,
+      "DateTP": "2025-03-10",
+      "IcdVersion": 10
+    },
+    {
+      "ProcNum": 50038,
+      "PatNum": 50007,
+      "ProcDate": "2025-03-10",
+      "ProcFee": 33.33,
+      "ToothRange": "2,3,5",
+      "ProcStatus": 2,
+      "ProvNum": 50002,
+      "DateEntryC": "2026-12-29",
+      "CodeNum": 50010,
+      "UnitQty": 1,
+      "DateTP": "2025-03-10",
+      "IcdVersion": 10
+    },
+    {
+      "ProcNum": 50039,
+      "PatNum": 50007,
+      "ProcDate": "2025-03-10",
+      "ProcFee": 12,
+      "ProcStatus": 2,
+      "ProvNum": 50002,
+      "DateEntryC": "2026-12-29",
+      "CodeNum": 50006,
+      "UnitQty": 1,
+      "DateTP": "2025-03-10",
+      "IcdVersion": 10
     }
   ],
   "claim": [
@@ -1307,6 +1577,38 @@
       "InsSubNum": 50006,
       "ClaimIdentifier": "SAMPLE-Dutch",
       "DateSentOrig": "2025-03-12"
+    },
+    {
+      "ClaimNum": 50015,
+      "PatNum": 50007,
+      "DateService": "2025-03-10",
+      "DateSent": "2025-03-12",
+      "ClaimStatus": "W",
+      "PlanNum": 50005,
+      "ProvTreat": 50008,
+      "ClaimFee": 2032.49,
+      "IsProsthesis": "R",
+      "ClaimNote": "Synthetic note for the payer",
+      "ClaimType": "P",
+      "ProvBill": 50007,
+      "AccidentRelated": "A",
+      "AccidentDate": "2025-01-05",
+      "AccidentST": "OR",
+      "IsOrtho": 1,
+      "OrthoRemainM": 23,
+      "OrthoDate": "2025-02-17",
+      "PatRelat": 2,
+      "ClinicNum": 50001,
+      "AttachedFlags": "EoB,Note,Perio,Misc",
+      "AttachmentID": "DXC0012345",
+      "InsSubNum": 50007,
+      "PriorAuthorizationNumber": "PA-0001",
+      "CorrectionType": 1,
+      "ClaimIdentifier": "SAMPLE-XFull",
+      "OrigRefNum": "REF-0001",
+      "OrthoTotalM": 24,
+      "DateSentOrig": "2025-03-12",
+      "Narrative": "Synthetic narrative"
     }
   ],
   "claimproc": [
@@ -2445,6 +2747,214 @@
       "WriteOffEst": -1,
       "WriteOffEstOverride": -1,
       "InsSubNum": 50006
+    },
+    {
+      "ClaimProcNum": 50044,
+      "ProcNum": 50032,
+      "ClaimNum": 50015,
+      "PatNum": 50007,
+      "ProvNum": 50008,
+      "FeeBilled": 1234.56,
+      "PlanNum": 50005,
+      "DateCP": "2025-03-10",
+      "CodeSent": "Z0003",
+      "AllowedOverride": -1,
+      "Percentage": -1,
+      "PercentOverride": -1,
+      "CopayAmt": -1,
+      "PaidOtherIns": -1,
+      "CopayOverride": -1,
+      "ProcDate": "2025-03-10",
+      "LineNumber": 1,
+      "DedEst": -1,
+      "DedEstOverride": -1,
+      "InsEstTotalOverride": -1,
+      "PaidOtherInsOverride": -1,
+      "WriteOffEst": -1,
+      "WriteOffEstOverride": -1,
+      "InsSubNum": 50007
+    },
+    {
+      "ClaimProcNum": 50045,
+      "ProcNum": 50033,
+      "ClaimNum": 50015,
+      "PatNum": 50007,
+      "ProvNum": 50005,
+      "FeeBilled": 57,
+      "PlanNum": 50005,
+      "DateCP": "2025-03-10",
+      "CodeSent": "Z0001",
+      "AllowedOverride": -1,
+      "Percentage": -1,
+      "PercentOverride": -1,
+      "CopayAmt": -1,
+      "PaidOtherIns": -1,
+      "CopayOverride": -1,
+      "ProcDate": "2025-03-10",
+      "LineNumber": 2,
+      "DedEst": -1,
+      "DedEstOverride": -1,
+      "InsEstTotalOverride": -1,
+      "PaidOtherInsOverride": -1,
+      "WriteOffEst": -1,
+      "WriteOffEstOverride": -1,
+      "InsSubNum": 50007
+    },
+    {
+      "ClaimProcNum": 50046,
+      "ProcNum": 50034,
+      "ClaimNum": 50015,
+      "PatNum": 50007,
+      "ProvNum": 50002,
+      "FeeBilled": 90.1,
+      "PlanNum": 50005,
+      "DateCP": "2025-03-10",
+      "CodeSent": "Z0002",
+      "AllowedOverride": -1,
+      "Percentage": -1,
+      "PercentOverride": -1,
+      "CopayAmt": -1,
+      "PaidOtherIns": -1,
+      "CopayOverride": -1,
+      "ProcDate": "2025-03-10",
+      "LineNumber": 3,
+      "DedEst": -1,
+      "DedEstOverride": -1,
+      "InsEstTotalOverride": -1,
+      "PaidOtherInsOverride": -1,
+      "WriteOffEst": -1,
+      "WriteOffEstOverride": -1,
+      "InsSubNum": 50007
+    },
+    {
+      "ClaimProcNum": 50047,
+      "ProcNum": 50035,
+      "ClaimNum": 50015,
+      "PatNum": 50007,
+      "ProvNum": 50002,
+      "FeeBilled": 110,
+      "PlanNum": 50005,
+      "DateCP": "2025-03-10",
+      "CodeSent": "Z0002",
+      "AllowedOverride": -1,
+      "Percentage": -1,
+      "PercentOverride": -1,
+      "CopayAmt": -1,
+      "PaidOtherIns": -1,
+      "CopayOverride": -1,
+      "ProcDate": "2025-03-10",
+      "LineNumber": 4,
+      "DedEst": -1,
+      "DedEstOverride": -1,
+      "InsEstTotalOverride": -1,
+      "PaidOtherInsOverride": -1,
+      "WriteOffEst": -1,
+      "WriteOffEstOverride": -1,
+      "InsSubNum": 50007
+    },
+    {
+      "ClaimProcNum": 50048,
+      "ProcNum": 50036,
+      "ClaimNum": 50015,
+      "PatNum": 50007,
+      "ProvNum": 50002,
+      "FeeBilled": 75.5,
+      "PlanNum": 50005,
+      "DateCP": "2025-03-10",
+      "CodeSent": "Z0006",
+      "AllowedOverride": -1,
+      "Percentage": -1,
+      "PercentOverride": -1,
+      "CopayAmt": -1,
+      "PaidOtherIns": -1,
+      "CopayOverride": -1,
+      "ProcDate": "2025-03-10",
+      "LineNumber": 5,
+      "DedEst": -1,
+      "DedEstOverride": -1,
+      "InsEstTotalOverride": -1,
+      "PaidOtherInsOverride": -1,
+      "WriteOffEst": -1,
+      "WriteOffEstOverride": -1,
+      "InsSubNum": 50007
+    },
+    {
+      "ClaimProcNum": 50049,
+      "ProcNum": 50037,
+      "ClaimNum": 50015,
+      "PatNum": 50007,
+      "ProvNum": 50002,
+      "FeeBilled": 420,
+      "PlanNum": 50005,
+      "DateCP": "2025-03-10",
+      "CodeSent": "Z0005",
+      "AllowedOverride": -1,
+      "Percentage": -1,
+      "PercentOverride": -1,
+      "CopayAmt": -1,
+      "PaidOtherIns": -1,
+      "CopayOverride": -1,
+      "ProcDate": "2025-03-10",
+      "LineNumber": 6,
+      "DedEst": -1,
+      "DedEstOverride": -1,
+      "InsEstTotalOverride": -1,
+      "PaidOtherInsOverride": -1,
+      "WriteOffEst": -1,
+      "WriteOffEstOverride": -1,
+      "InsSubNum": 50007
+    },
+    {
+      "ClaimProcNum": 50050,
+      "ProcNum": 50038,
+      "ClaimNum": 50015,
+      "PatNum": 50007,
+      "ProvNum": 50002,
+      "FeeBilled": 33.33,
+      "PlanNum": 50005,
+      "DateCP": "2025-03-10",
+      "CodeSent": "Z0007",
+      "AllowedOverride": -1,
+      "Percentage": -1,
+      "PercentOverride": -1,
+      "CopayAmt": -1,
+      "PaidOtherIns": -1,
+      "CopayOverride": -1,
+      "ProcDate": "2025-03-10",
+      "LineNumber": 7,
+      "DedEst": -1,
+      "DedEstOverride": -1,
+      "InsEstTotalOverride": -1,
+      "PaidOtherInsOverride": -1,
+      "WriteOffEst": -1,
+      "WriteOffEstOverride": -1,
+      "InsSubNum": 50007
+    },
+    {
+      "ClaimProcNum": 50051,
+      "ProcNum": 50039,
+      "ClaimNum": 50015,
+      "PatNum": 50007,
+      "ProvNum": 50002,
+      "FeeBilled": 12,
+      "PlanNum": 50005,
+      "DateCP": "2025-03-10",
+      "CodeSent": "Z0800",
+      "AllowedOverride": -1,
+      "Percentage": -1,
+      "PercentOverride": -1,
+      "CopayAmt": -1,
+      "PaidOtherIns": -1,
+      "CopayOverride": -1,
+      "ProcDate": "2025-03-10",
+      "LineNumber": 8,
+      "DedEst": -1,
+      "DedEstOverride": -1,
+      "InsEstTotalOverride": -1,
+      "PaidOtherInsOverride": -1,
+      "WriteOffEst": -1,
+      "WriteOffEstOverride": -1,
+      "InsSubNum": 50007
     }
   ],
   "insfilingcode": [
@@ -2459,6 +2969,56 @@
       "Descript": "Sample Medicaid",
       "EclaimCode": "MC",
       "ItemOrder": 91
+    }
+  ],
+  "clinic": [
+    {
+      "ClinicNum": 50001,
+      "Description": "Sample Dental North",
+      "Address": "10 North Street",
+      "Address2": "Suite 3",
+      "City": "Northton",
+      "State": "OR",
+      "Zip": "97011-0021",
+      "Phone": "5035550131",
+      "Fax": "5035550132",
+      "BillingAddress": "11 Billing Street",
+      "BillingAddress2": "Floor 1",
+      "BillingCity": "Billton",
+      "BillingState": "OR",
+      "BillingZip": "97014-0022",
+      "PayToAddress": "12 Pay Street",
+      "PayToCity": "Payton",
+      "PayToState": "OR",
+      "PayToZip": "97015-0023",
+      "ItemOrder": 90,
+      "Abbr": "North"
+    }
+  ],
+  "toothinitial": [
+    {
+      "ToothInitialNum": 50001,
+      "PatNum": 50007,
+      "ToothNum": "1"
+    },
+    {
+      "ToothInitialNum": 50002,
+      "PatNum": 50007,
+      "ToothNum": "16"
+    },
+    {
+      "ToothInitialNum": 50003,
+      "PatNum": 50007,
+      "ToothNum": "8",
+      "InitialType": 2
+    }
+  ],
+  "electid": [
+    {
+      "ElectIDNum": 50001,
+      "PayorID": "ZZ105",
+      "CarrierName": "Sample State Medicaid",
+      "IsMedicaid": 1
     }
   ]
 }
