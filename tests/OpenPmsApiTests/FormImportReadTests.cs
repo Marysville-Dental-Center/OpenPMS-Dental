@@ -227,7 +227,7 @@ namespace OpenPmsApi.Tests {
 					}
 				}
 				Assert.AreEqual(arrayTexts[0],arrayTexts[1]);
-				foreach(string part in isEForm ? new[] { "Pat Referrer","Corner|Main Street","150.5|152","Sample latex","Samplecillin (5 mg)","Pending Dental","Robin Sample|Kim" }
+				foreach(string part in isEForm ? new[] { "Pat Referrer","Corner|Main Street","150.5 (3/4/2026)|152","Sample latex","Samplecillin (5 mg)","Pending Dental","Robin Sample|Kim" }
 					: new[] { "1 Sample St|3 New St|3 New St|X","Pat Referrer","Subscriber|Kim|Kim|","Sample Dental|Sample Dental|","Employer|Sample Works|Sample Works|","Sample group|Other group","ID1|ID2" })
 				{
 					StringAssert.Contains(arrayTexts[1],part);
