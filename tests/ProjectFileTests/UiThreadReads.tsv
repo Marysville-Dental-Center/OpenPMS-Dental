@@ -29,6 +29,8 @@
 # Added on purpose (PII-MASK, 2026-12-30): what a clinical document and the texts on a picture hide is asked of the user's rights, in memory (HealthRecordShown, PictureTextMask.ForUser), in FormEhrSummaryOfCare, ControlImageDisplay, FrmImageDrawEdit, FrmMountItemEdit and FrmMountLayoutEdit. ControlImageDisplay reads the patient once when a mount is printed whose text names what this user was not told (PatientRows.WithHiddenValues), and ClaimAttachDicomL when a text stands on the image that it shows; for nobody who may see everything.
 # Added on purpose since (batch 130): FormClaimEdit and FormEtrans835ClaimPay look, when the answer to a payment was lost, whether the payment is still in the claim before it is entered again; an ERA that makes new rows reads the claim's rows once before its first try. Without it a payment is lost or entered twice; the window waits for the save itself anyway.
 # Added on purpose since (batch 130): with Windows accounts only, the save of Global Security Settings and of Edit User, and a user group that loses Security Admin (UserControlSecurityTree), look whether an administrator who gets in is left (WindowsAccountList), before a question.
+# Added on purpose (batch 130, answered from memory): ControlChart puts the patient's name into what a log-off keeps of a note (Patient.GetNameLF); FormEhrSummaryOfCare, FormEmailMessageEdit and PaperlessTechnology ask the user's rights to birth dates and Social Security numbers (HealthRecordShown.GetXmlShown, Patients.GetHiddenFieldProblem, Security.IsAuthorized).
+# Added on purpose (batch 130, new names): FormCardTransactions asks for the names in its list through CardListNames.ReadIfPossible, the reads of CardListNames.Read, which leaves a name out when the server is away; FormEhrPatientExport asks for a patient's birth date before it checks the patient (PatientRows.WithHiddenValues), only for a user who may not see it, and no longer while it makes the document.
 AccountChargeRunL	2
 AiDental	1
 Allocator	2
@@ -62,7 +64,7 @@ ControlAccount	65
 ControlAppt	47
 ControlApptPanel	10
 ControlCameraSession	6
-ControlChart	81
+ControlChart	82
 ControlFamily	43
 ControlFamilyEcw	1
 ControlImageDisplay	39
@@ -145,7 +147,7 @@ FormCameraSettings	1
 FormCanadaOutstandingTransactions	1
 FormCanadaPaymentReconciliation	1
 FormCanadaSummaryReconciliation	1
-FormCardTransactions	4
+FormCardTransactions	5
 FormCareCredit	3
 FormCareCreditSetup	1
 FormCareCreditTransactions	5
@@ -255,7 +257,7 @@ FormEhrMedicalOrders	2
 FormEhrNotPerformed	8
 FormEhrNotPerformedEdit	3
 FormEhrPatListResults	2
-FormEhrPatientExport	3
+FormEhrPatientExport	4
 FormEhrPatientSmoking	10
 FormEhrProviderKeyEdit	1
 FormEhrProviderKeys	1
@@ -263,7 +265,7 @@ FormEhrReminders	4
 FormEhrSettings	7
 FormEhrSetup	1
 FormEhrSummaryCcdEdit	3
-FormEhrSummaryOfCare	9
+FormEhrSummaryOfCare	10
 FormEhrTimeSynch	2
 FormEhrVaccinePatEdit	2
 FormEhrVaccines	2
@@ -272,7 +274,7 @@ FormEmailAddressEdit	1
 FormEmailAddresses	1
 FormEmailEdit	4
 FormEmailInbox	7
-FormEmailMessageEdit	10
+FormEmailMessageEdit	11
 FormEmailTemplateEdit	2
 FormEmployeeSelect	1
 FormEmployers	2
@@ -772,7 +774,7 @@ OtherEntryConvertL	5
 PORTRAY	1
 PandaPerio	2
 PandaPerioAdvanced	4
-PaperlessTechnology	5
+PaperlessTechnology	6
 PatFieldL	1
 PatRestrictionL	1
 PatientL	4
