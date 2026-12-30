@@ -424,12 +424,12 @@ INSERT INTO patfield (PatNum,FieldName,FieldValue) VALUES (8000401,'Sample field
 		}
 
 		private static List<ReadTrial> GetReadsOfTheStandIn() {
-			//The answers for these are tried by OpenPmsApiTests (FamilyModuleTests, PatientSearchTests, AuditTrailTests, TaskViewReadsTests, TaskSideReadTests, MyAlertReadTests, MailboxReadTests, PatientEditRouteTests, PatientEditScreenTests, InsPlanEditDataTests, DciEligibilityValuesTests, ImagesModuleTests, TreatModuleTests, ClaimEditReadTests, ClaimFormFillTests, ClaimsToSendReadTests, InsuranceListsTests, ProceduresRoundThreeTests); here their reads run direct against direct
+			//The answers for these are tried by OpenPmsApiTests (FamilyModuleTests, PatientSearchTests, AuditTrailTests, TaskViewReadsTests, TaskSideReadTests, MyAlertReadTests, MailboxReadTests, PatientEditRouteTests, PatientEditScreenTests, InsPlanEditDataTests, DciEligibilityValuesTests, ImagesModuleTests, TreatModuleTests, ClaimEditReadTests, ClaimFormFillTests, ClaimsToSendReadTests, InsuranceListsTests, InsuranceVerificationListTests, ProceduresRoundThreeTests); here their reads run direct against direct
 			ApiOperation[] arrayOperationsElsewhere=new[] { ApiOperations.GetFamilyModule,ApiOperations.SearchPatients,ApiOperations.GetAuditTrail,ApiOperations.GetRecordAuditTrail,
 				ApiOperations.GetTaskView,ApiOperations.SearchTasks,ApiOperations.GetTaskListTree,ApiOperations.GetMyTasks,ApiOperations.GetMyAlertItems,ApiOperations.CountUnfinalizedInsPayments,
 				ApiOperations.GetPatientEdit,ApiOperations.GetNextChartNumber,ApiOperations.GetPatientReferrals,ApiOperations.GetReferralWhole,ApiOperations.ListRecordUses,
 				ApiOperations.GetInsPlanEdit,ApiOperations.ListInsPlanSubscribers,ApiOperations.GetInsPlanBenefitNotes,ApiOperations.GetInsSubUse,ApiOperations.GetTreatPlanModule,ApiOperations.GetPatientInsuranceSummary,ApiOperations.ListInsPlansShown,ApiOperations.ListCarriersShown,
-				ApiOperations.ListInsPlanChanges,ApiOperations.ListPatPlanChanges,ApiRowTables.Get<Patient>().Get!,ApiRowTables.Get<Patient>().List!,ApiRowTables.Get<Procedure>().List!,
+				ApiOperations.ListInsPlanChanges,ApiOperations.ListPatPlanChanges,ApiOperations.ListInsVerifyWorklist,ApiRowTables.Get<Patient>().Get!,ApiRowTables.Get<Patient>().List!,ApiRowTables.Get<Procedure>().List!,
 				ApiOperations.SearchEmailMessages,ApiOperations.GetImagesModule,ApiOperations.GetDocumentView,ApiOperations.GetMountView,ApiOperations.GetImagesToChoose,ApiOperations.GetClaimEdit,ApiOperations.FillClaimForms,ApiOperations.GetClaimsToSend,ApiOperations.GetClaimHistory,ApiOperations.GetAccountModule };//the last is only timed
 			//The reports' answers: BPROCTests, ReportsByApi*DbTests; that the windows ask the service and show its answer is tried here with Adjustments and Referred Procedure Tracking
 			string[] arrayReportsElsewhere=ReportReads.Get().Select(x => x.Name).Where(x => x!=ReportReads.ADJUSTMENTS && x!=ReportReads.REFERRED).ToArray();

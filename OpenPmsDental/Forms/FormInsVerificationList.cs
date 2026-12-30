@@ -102,6 +102,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butRefresh_Click(object sender,EventArgs e) {
+			ForgetLists();
 			FillControls();
 		}
 
@@ -130,6 +131,10 @@ namespace OpenPmsDental {
 				//Remove selections from the vericiation grids because the selections are intended to match the UI inside of the Insurance Plan an Subscriber group boxes.
 				gridMain.SetAll(false);
 				gridPastDue.SetAll(false);
+				return;
+			}
+			if(insVerifyGridObject is VerifyWorklistRow verifyWorklistRow) {
+				FillDisplayInfoFromRow(verifyWorklistRow);
 				return;
 			}
 			PatPlan patPlanVerify=PatPlans.GetByPatPlanNum(insVerifyGridObject.GetPatPlanNum());
@@ -278,12 +283,9 @@ namespace OpenPmsDental {
 				listClinicNums=Clinics.GetListByRegion(_listDefNumsVerifyRegionsFilter);
 			}
 			_listUserodsInRegion=Userods.GetUsersForVerifyList(listClinicNums,isAssigning:true,includeHiddenUsers:true);
-			_listUserodsInRegionWithAssignedIns=Userods.GetUsersForVerifyList(listClinicNums,isAssigning:false);
+			_listUserodsInRegionWithAssignedIns=InsuranceLists.IsOn() ? GetUsersToFilter() : Userods.GetUsersForVerifyList(listClinicNums,isAssigning:false);
 			for(int i=0;i<_listUserodsInRegionWithAssignedIns.Count;i++) {
-				if(_listUserodsInRegionWithAssignedIns[i].IsHidden) {
-					continue;
-				}
-				comboVerifyUser.Items.Add(_listUserodsInRegionWithAssignedIns[i].UserName);
+				comboVerifyUser.Items.Add(GetUserText(_listUserodsInRegionWithAssignedIns[i]));
 				if(_userNumVerify==_listUserodsInRegionWithAssignedIns[i].UserNum) {
 					comboVerifyUser.SelectedIndex=i+2;//Add 2 because of the "All Users" and "Unassigned" combo items.
 				}
@@ -329,8 +331,10 @@ namespace OpenPmsDental {
 			FillControls();
 		}
 
-		private List<InsVerifyGridRow> GetRowsForGrid(GridOD grid) {
-			List<InsVerifyGridRow> listInsVerifyGridRows=new List<InsVerifyGridRow>();
+		///<summary>What the boxes say for the grid's list. False while one of them is not valid.</summary>
+		private bool TryGetDays(GridOD grid,out VerifyDays verifyDaysStandard,out VerifyDays verifyDaysMedicaid) {
+			verifyDaysStandard=null;
+			verifyDaysMedicaid=null;
 			SetApptDaysMaxLowerBounds();
 			if(!textAppointmentScheduledDaysStandard.IsValid() 
 				|| !textAppointmentScheduledDaysMinStandard.IsValid()
@@ -341,17 +345,15 @@ namespace OpenPmsDental {
 				|| !textPatientEnrollmentDaysMedicaid.IsValid() 
 				|| !textInsBenefitEligibilityDaysMedicaid.IsValid()) 
 			{
-				return listInsVerifyGridRows;
+				return false;
 			}
 			int daysMinStandard=PIn.Int(textAppointmentScheduledDaysMinStandard.Text);
 			int daysMaxStandard=PIn.Int(textAppointmentScheduledDaysStandard.Text);
 			int daysMinMedicaid=PIn.Int(textAppointmentScheduledDaysMinMedicaid.Text);
 			int daysMaxMedicaid=PIn.Int(textAppointmentScheduledDaysMedicaid.Text);
 			if(!InsVerifies.IsApptDayRangeValid(daysMinStandard,daysMaxStandard) || !InsVerifies.IsApptDayRangeValid(daysMinMedicaid,daysMaxMedicaid)) {
-				return listInsVerifyGridRows;
+				return false;
 			}
-			bool excludePatVerifyWhenNoIns=PrefC.GetBool(PrefName.InsVerifyExcludePatVerify);
-			bool excludePatClones=(PrefC.GetBool(PrefName.ShowFeaturePatientClone)==true) && PrefC.GetBool(PrefName.InsVerifyExcludePatientClones);
 			//Appointments from Min through Max days from today, whole days (Open Dental 25.4; 24.3 always started today).
 			InsVerifies.GetApptDateRange(DateTime.Today,daysMinStandard,daysMaxStandard,out DateTime dateStartStandard,out DateTime dateEndStandard);
 			InsVerifies.GetApptDateRange(DateTime.Today,daysMinMedicaid,daysMaxMedicaid,out DateTime dateStartMedicaid,out DateTime dateEndMedicaid);
@@ -361,40 +363,53 @@ namespace OpenPmsDental {
 				dateStartMedicaid=DateTime.Today.AddDays(-PrefC.GetInt(PrefName.InsVerifyDaysFromPastDueApptMedicaid));
 				dateEndMedicaid=DateTime.Today.AddDays(-1);
 			}
-			DateTime dateLastPatEligibilityStandard=DateTime.Today.AddDays(-PIn.Int(textPatientEnrollmentDaysStandard.Text));
-			DateTime dateLastPlanBenefitsStandard=DateTime.Today.AddDays(-PIn.Int(textInsBenefitEligibilityDaysStandard.Text));
-			DateTime dateLastPatEligibilityMedicaid=DateTime.Today.AddDays(-PIn.Int(textPatientEnrollmentDaysMedicaid.Text));
-			DateTime dateLastPlanBenefitsMedicaid=DateTime.Today.AddDays(-PIn.Int(textInsBenefitEligibilityDaysMedicaid.Text));
-			InsVerifyListType insVerifyListType=new InsVerifyListType();
-			if(grid.In(gridMain,gridPastDue)) {
-				insVerifyListType=InsVerifyListType.Both;
-			}
+			verifyDaysStandard=new VerifyDays(dateStartStandard,dateEndStandard,PIn.Int(textPatientEnrollmentDaysStandard.Text),PIn.Int(textInsBenefitEligibilityDaysStandard.Text));
+			verifyDaysMedicaid=new VerifyDays(dateStartMedicaid,dateEndMedicaid,PIn.Int(textPatientEnrollmentDaysMedicaid.Text),PIn.Int(textInsBenefitEligibilityDaysMedicaid.Text));
+			return true;
+		}
+
+		private InsVerifyListType GetListType(GridOD grid) {
 			if(grid==gridAssignStandard) {
-				insVerifyListType=InsVerifyListType.Standard;
+				return InsVerifyListType.Standard;
 			}
-			if(grid==gridAssignMedicaid) {
-				insVerifyListType=InsVerifyListType.Medicaid;
+			return grid==gridAssignMedicaid ? InsVerifyListType.Medicaid : InsVerifyListType.Both;
+		}
+
+		private List<InsVerifyGridObject> GetRowsForGrid(GridOD grid) {
+			List<InsVerifyGridObject> listInsVerifyGridObjectsForGrid=new List<InsVerifyGridObject>();
+			if(!TryGetDays(grid,out VerifyDays verifyDaysStandard,out VerifyDays verifyDaysMedicaid)) {
+				return listInsVerifyGridObjectsForGrid;
 			}
+			bool excludePatVerifyWhenNoIns=PrefC.GetBool(PrefName.InsVerifyExcludePatVerify);
+			bool excludePatClones=(PrefC.GetBool(PrefName.ShowFeaturePatientClone)==true) && PrefC.GetBool(PrefName.InsVerifyExcludePatientClones);
+			InsVerifyListType insVerifyListType=GetListType(grid);
+			DateTime dateToday=DateTime.Today;
 			ProgressWin progressOD=new ProgressWin();
 			progressOD.ActionMain=() => {
-				List<InsVerifyGridObject> listInsVerifyGridObjects=InsVerifies.GetVerifyGridList(dateStartStandard,dateEndStandard,dateLastPatEligibilityStandard,dateLastPlanBenefitsStandard,
+				List<InsVerifyGridObject> listInsVerifyGridObjects=InsVerifies.GetVerifyGridList(verifyDaysStandard.DateFrom,verifyDaysStandard.DateTo,
+					dateToday.AddDays(-verifyDaysStandard.PatientEnrollmentDays),dateToday.AddDays(-verifyDaysStandard.BenefitEligibilityDays),
 					_listClinicNumsVerifyClinicsFilter,_listDefNumsVerifyRegionsFilter,_defNumVerifyStatusFilter,_userNumVerify,_listCarrierNumsFilter,
 					excludePatVerifyWhenNoIns,excludePatClones,
-					dateStartMedicaid,dateEndMedicaid,dateLastPatEligibilityMedicaid,dateLastPlanBenefitsMedicaid,insVerifyListType);
+					verifyDaysMedicaid.DateFrom,verifyDaysMedicaid.DateTo,
+					dateToday.AddDays(-verifyDaysMedicaid.PatientEnrollmentDays),dateToday.AddDays(-verifyDaysMedicaid.BenefitEligibilityDays),insVerifyListType);
 				for(int i=0;i<listInsVerifyGridObjects.Count;i++) {
 					if((grid==gridAssignStandard && listInsVerifyGridObjects[i].IsForMedicaidPlan) || (grid==gridAssignMedicaid && !listInsVerifyGridObjects[i].IsForMedicaidPlan)) {
 						continue;
 					}
-					listInsVerifyGridRows.Add(new InsVerifyGridRow(listInsVerifyGridObjects[i],_dictionaryDefsStatus,_listUserodsInRegion));
+					listInsVerifyGridObjectsForGrid.Add(listInsVerifyGridObjects[i]);
 				}
 			};
 			progressOD.ShowDialog();
-			return listInsVerifyGridRows;
+			return listInsVerifyGridObjectsForGrid;
 		}
 
 		private int CompareGridRows(InsVerifyGridRow insVerifyGridRowX,InsVerifyGridRow InsVerifyGridRowY) {
 			if(insVerifyGridRowX.Type==InsVerifyGridRowY.Type && insVerifyGridRowX.Clinic==InsVerifyGridRowY.Clinic && insVerifyGridRowX.DateNextAppt==InsVerifyGridRowY.DateNextAppt) {
-				return insVerifyGridRowX.CarrierName.CompareTo(InsVerifyGridRowY.CarrierName);
+				int compared=insVerifyGridRowX.CarrierName.CompareTo(InsVerifyGridRowY.CarrierName);
+				if(compared==0) {
+					compared=insVerifyGridRowX.PatientName.CompareTo(InsVerifyGridRowY.PatientName);
+				}
+				return compared!=0 ? compared : GetInsVerifyNum((InsVerifyGridObject)insVerifyGridRowX.Tag).CompareTo(GetInsVerifyNum((InsVerifyGridObject)InsVerifyGridRowY.Tag));
 			}
 			if(insVerifyGridRowX.Type==InsVerifyGridRowY.Type && insVerifyGridRowX.Clinic==InsVerifyGridRowY.Clinic) {
 				return insVerifyGridRowX.DateNextAppt.CompareTo(InsVerifyGridRowY.DateNextAppt);
@@ -443,11 +458,20 @@ namespace OpenPmsDental {
 			//One of the following text boxes that we are about to validate may still have focus and thus has not yet been validated.
 			//this.Validate() will verify the value of the control losing focus by causing the Validating and Validated events to occur, in that order.
 			this.Validate();
-			List<InsVerifyGridRow> listInsVerifyGridRows=null;
 			GridOD grid=GetVisibleGrid();
-			listInsVerifyGridRows=GetRowsForGrid(grid);
-			listInsVerifyGridRows.Sort(CompareGridRows);
+			if(InsuranceLists.IsOn()) {
+				AskList(grid);
+				return;
+			}
+			List<InsVerifyGridObject> listInsVerifyGridObjects=GetRowsForGrid(grid);
 			int indexSelectedRow=grid.GetSelectedIndex();
+			DrawGrid(grid,listInsVerifyGridObjects);
+			grid.SetSelected(indexSelectedRow,true);
+		}
+
+		private void DrawGrid(GridOD grid,List<InsVerifyGridObject> listInsVerifyGridObjects) {
+			List<InsVerifyGridRow> listInsVerifyGridRows=listInsVerifyGridObjects.Select(x => new InsVerifyGridRow(x,_dictionaryDefsStatus,_listUserodsInRegion)).ToList();
+			listInsVerifyGridRows.Sort(CompareGridRows);
 			bool isAssignGrid=grid.In(gridAssignStandard,gridAssignMedicaid);
 			grid.BeginUpdate();
 			grid.Columns.Clear();
@@ -479,7 +503,6 @@ namespace OpenPmsDental {
 				grid.ListGridRows.Add(VerifyRowToODGridRow(listInsVerifyGridRows[i],isAssignGrid));
 			}
 			grid.EndUpdate();
-			grid.SetSelected(indexSelectedRow,true);
 		}
 
 		private void gridMain_CellClick(object sender,UI.ODGridClickEventArgs e) {
@@ -557,7 +580,7 @@ namespace OpenPmsDental {
 				insBenefitEligibilityDays=textInsBenefitEligibilityDaysMedicaid.Text;
 			}
 			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
-				InsuranceL.TrySave(() => {
+				SaveAndRead(() => {
 					if(planToVerifyEnum!=PlanToVerify.InsuranceBenefits) {
 						VerifyCalls.Verify(insVerifyGridObject.InsVerifyPat,appointmentScheduledDays:PIn.Int(appointmentScheduledDays),
 							patientEnrollmentDays:PIn.Int(patientEnrollmentDays),benefitEligibilityDays:PIn.Int(insBenefitEligibilityDays));
@@ -566,7 +589,7 @@ namespace OpenPmsDental {
 						VerifyCalls.Verify(insVerifyGridObject.InsVerifyPlan,appointmentScheduledDays:PIn.Int(appointmentScheduledDays),
 							patientEnrollmentDays:PIn.Int(patientEnrollmentDays),benefitEligibilityDays:PIn.Int(insBenefitEligibilityDays));
 					}
-				});
+				},isSeveral:planToVerifyEnum==PlanToVerify.Both);
 				FillDisplayInfo(null);
 				FillControls();
 				return;
@@ -650,6 +673,10 @@ namespace OpenPmsDental {
 		}
 
 		private void OnOpenInsPlan() {
+			if(_insVerifyGridObjectRowSelected is VerifyWorklistRow verifyWorklistRow) {
+				OpenInsPlanOfRow(verifyWorklistRow);
+				return;
+			}
 			//This returns the PatPlanNum if patInsVerify is not null, else the planInsVerify if it's not null. Returns 0 if both are null.
 			long patPlanNum=_insVerifyGridObjectRowSelected.GetPatPlanNum();
 			if(patPlanNum==0) {				
@@ -692,6 +719,9 @@ namespace OpenPmsDental {
 		}
 
 		private void gridMainRight_click(object sender,System.EventArgs e) {
+			if(_insVerifyGridObjectRowSelected==null) {
+				return;//the list came anew while the menu was open, and the row is no longer in it
+			}
 			switch(_contextMenuRightClick.Items.IndexOf((ToolStripMenuItem)sender)) {
 				case 0:
 					GlobalFormOpenDental.GoToModule(EnumModuleType.Family, patNum:_insVerifyGridObjectRowSelected.GetPatNum());
@@ -749,7 +779,7 @@ namespace OpenPmsDental {
 		#region Assigning Logic
 		///<summary>The verifications of the lines: the coverage's, the plan's or both of each.</summary>
 		private static IEnumerable<InsVerify> GetRows(List<InsVerifyGridObject> listInsVerifyGridObjects) {
-			return listInsVerifyGridObjects.SelectMany(x => new[] { x.InsVerifyPat,x.InsVerifyPlan });
+			return listInsVerifyGridObjects.Where(x => x!=null).SelectMany(x => new[] { x.InsVerifyPat,x.InsVerifyPlan });
 		}
 
 		private void butAssignUser_Click(object sender,EventArgs e) {
@@ -768,7 +798,7 @@ namespace OpenPmsDental {
 			}
 			List<InsVerifyGridObject> listInsVerifyGridObjects=GetSelectedInsVerifyList();
 			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
-				InsuranceL.TrySave(() => VerifyCalls.Assign(GetRows(listInsVerifyGridObjects),userNum:_userNumAssign,note:GetInsVerifyNote()));
+				SaveAndRead(() => VerifyCalls.Assign(GetRows(listInsVerifyGridObjects),userNum:_userNumAssign,note:GetInsVerifyNote()));
 				FillControls();
 				return;
 			}
@@ -939,8 +969,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			//Selected a real User.
-			Userod userod=_listUserodsInRegionWithAssignedIns.FirstOrDefault(x => x.UserName==comboVerifyUser.GetSelected<string>());
-			_userNumVerify=userod.UserNum;
+			_userNumVerify=_listUserodsInRegionWithAssignedIns[comboVerifyUser.SelectedIndex-2].UserNum;
 			FillControls();
 		}
 
@@ -971,7 +1000,7 @@ namespace OpenPmsDental {
 		///<summary>Drops the carriers of the Carrier filter that were combined into another carrier or deleted since they were picked, then shows the
 		///filter in the read-only carrier box: "All", the names, or "N carriers".</summary>
 		private void FillCarrierFilter() {
-			_listCarrierNumsFilter=InsVerifies.GetCarrierNumsStillPresent(_listCarrierNumsFilter);
+			_listCarrierNumsFilter=InsuranceLists.IsOn() ? _listCarrierNumsFilter.FindAll(x => Carriers.GetCarrier(x).CarrierNum!=0) : InsVerifies.GetCarrierNumsStillPresent(_listCarrierNumsFilter);
 			//Carriers.GetCarrier refreshes the cache when a carrier is missing from it, for example one added at another workstation.
 			List<Carrier> listCarriers=_listCarrierNumsFilter.Select(x => Carriers.GetCarrier(x)).OrderBy(x => x.CarrierName).ToList();
 			textVerifyCarrier.Text=InsVerifies.GetCarrierFilterText(listCarriers,maxChars:13);
@@ -1005,6 +1034,8 @@ namespace OpenPmsDental {
 		private void SetStatus(long statusDefNum,bool isVerifyGrid) {
 			string statusNote="";
 			bool hasChanged=false;
+			//Before the note is typed, as the list may come anew meanwhile.
+			List<InsVerifyGridObject> listInsVerifyGridObjectsChosen=isVerifyGrid ? new List<InsVerifyGridObject> { _insVerifyGridObjectRowSelected } : GetSelectedInsVerifyList();
 			InputBoxParam inputBoxParam=new InputBoxParam();
 			inputBoxParam.InputBoxType_=InputBoxType.TextBoxMultiLine;
 			inputBoxParam.LabelText="Add a status note:";
@@ -1019,7 +1050,7 @@ namespace OpenPmsDental {
 				hasChanged=true;
 			}
 			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
-				InsuranceL.TrySave(() => VerifyCalls.Assign(GetRows(isVerifyGrid ? new List<InsVerifyGridObject> { _insVerifyGridObjectRowSelected } : GetSelectedInsVerifyList()),
+				SaveAndRead(() => VerifyCalls.Assign(GetRows(listInsVerifyGridObjectsChosen),
 					defNum:statusDefNum,note:hasChanged ? statusNote : null));
 				return;
 			}
@@ -1081,7 +1112,7 @@ namespace OpenPmsDental {
 		private void menuItemAssignUserDropDown_Click(object sender, EventArgs e) {
 			Userod userod=(Userod)((ToolStripMenuItem)sender).Tag;
 			if(InsuranceCalls.IsOn()) {//MA-ROUTE-INS
-				InsuranceL.TrySave(() => VerifyCalls.Assign(GetRows(tabControl1.SelectedTab==tabVerify ? new List<InsVerifyGridObject> { _insVerifyGridObjectRowSelected }
+				SaveAndRead(() => VerifyCalls.Assign(GetRows(tabControl1.SelectedTab==tabVerify ? new List<InsVerifyGridObject> { _insVerifyGridObjectRowSelected }
 					: GetSelectedInsVerifyList()),userNum:userod.UserNum));
 				FillControls();
 				return;
@@ -1221,7 +1252,7 @@ namespace OpenPmsDental {
 				Tag=insVerifyGridObject;
 			}
 
-			/// <summary>Sets the AssignedTo property to the current username, or the current username+(hidden) if the current user is hidden</summary>
+			///<summary>Sets AssignedTo to the name of the user that the row is assigned to, with "(hidden)" for a hidden one.</summary>
 			private void SetAssignedTo(List<Userod> listUserods,InsVerifyGridObject insVerifyGridObject,bool isPatRow=false,bool isInsPlanRow=false) {
 				Userod userod=new Userod();
 				if(isPatRow || (isPatRow && isInsPlanRow)) {//Pat only row or pat/ins plan row
@@ -1230,11 +1261,12 @@ namespace OpenPmsDental {
 				if(isInsPlanRow) {//plan only row
 					userod=listUserods.FirstOrDefault(x => x.UserNum==insVerifyGridObject.InsVerifyPlan.UserNum);
 				}
+				if(userod==null) {//without the right to work with the list, or of other clinics: it is assigned all the same
+					long userNum=(isInsPlanRow ? insVerifyGridObject.InsVerifyPlan : insVerifyGridObject.InsVerifyPat).UserNum;
+					userod=Userods.GetFirstOrDefault(x => x.UserNum==userNum);
+				}
 				if(userod!=null) {
-					AssignedTo=userod.UserName;
-					if(userod.IsHidden) {
-							AssignedTo+=" (hidden)";
-					}
+					AssignedTo=GetUserText(userod);
 				}
 			}
 		}

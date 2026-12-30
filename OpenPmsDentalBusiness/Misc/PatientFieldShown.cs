@@ -44,8 +44,9 @@ namespace OpenPmsDentalBusiness {
 			return new PatientFieldShown(patNum,isSsn:false,"",Patients.GetBirthdateMask(),isHidden:true,fieldViewPlace) { _isLeftOut=true };
 		}
 
+		///<summary>A number that the OpenPMS API masked for this user (xxxxx1234) is one that is not here: View asks for it, whichever area read it.</summary>
 		public static PatientFieldShown Ssn(long patNum,string? ssn,PatientImports.FieldViewPlace fieldViewPlace,long referralNum=0) {
-			return new PatientFieldShown(patNum,isSsn:true,ssn??"",Patients.SSNFormatHelper(ssn??"",true),Patients.IsSsnHidden(),fieldViewPlace,referralNum);
+			return new PatientFieldShown(patNum,isSsn:true,ssn??"",Patients.SSNFormatHelper(ssn??"",true),Patients.IsSsnHidden(),fieldViewPlace,referralNum) { _isLeftOut=PatientCalls.IsSsnMask(ssn) };
 		}
 
 		///<summary>Writes the line in the Audit Trail, then shows the value. Throws ApiException when the line cannot be written: the value stays masked.</summary>
@@ -54,7 +55,8 @@ namespace OpenPmsDentalBusiness {
 				return;
 			}
 			if(_isLeftOut) {
-				TextFull=Patients.DOBFormatHelper(Patients.ViewBirthdate(_patNum,DateTime.MinValue,_fieldViewPlace),false);
+				Api.PatientFieldShown patientFieldShown=PatientImports.ShowField(_patNum,IsSsn,_fieldViewPlace,_referralNum);//with its line in the Audit Trail
+				TextFull=IsSsn ? patientFieldShown.SSN??"" : Patients.DOBFormatHelper(patientFieldShown.Birthdate?.ToDateTime(TimeOnly.MinValue)??DateTime.MinValue,false);
 				_isLeftOut=false;
 			}
 			else if(IsSsn) {

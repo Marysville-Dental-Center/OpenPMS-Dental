@@ -28,7 +28,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 
 		#region What the answers have in common
 		///<summary>Throws ApiException (invalid_answer) for an answer that cannot be used, never an empty list.</summary>
-		private static T Read<T>(ApiOperation apiOperation,JsonObject jsonObject) where T:class {
+		internal static T Read<T>(ApiOperation apiOperation,JsonObject jsonObject) where T:class {
 			try {
 				return jsonObject.Deserialize<T>(ApiJson.Options)??throw new JsonException();
 			}

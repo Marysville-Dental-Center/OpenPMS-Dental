@@ -11,8 +11,10 @@ The windows that choose, show and change an insurance plan, for package RD-6 of 
 | 3 | Insurance Plans and combining them, the plans with a procedure code's overrides, Check Insurance Plan Fees, Carriers, Employers | built |
 | 4 | The change logs of a plan and of a coverage | built |
 | 5 | Plans for Family, Add Insurance, Select Insurance Plan's list, Move Subscribers, Insurance History, the review of a pending insurance | built |
-| 6 | The Insurance Verification List | waits for `listInsVerifyWorklist` in the generated client |
-| 7 | Insurance Remaining, and the history of benefit requests of a coverage | wait for the API |
+| 6 | The Insurance Verification List | built |
+| 7 | The history of benefit requests of a coverage | waits for the API |
+
+Insurance Remaining goes with the Treatment Plan's figures ([READS-TP](READS-TP.md)).
 
 ## 1. Select Insurance Plan
 
@@ -127,3 +129,28 @@ Sections 3 and 4 are **compared** by `tests/ApiTrialTests/Reads/InsPlanListReads
 | A pending insurance that another user converted or deleted | looked for before each step | said by the save | the same |
 
 These are **compared** by `tests/ApiTrialTests/Reads/CoverageReads.cs`; that each window shows the same both ways is in `tests/OpenPmsApiTests/InsuranceCoverageTests.cs`.
+
+## 6. The Insurance Verification List
+
+`VerifyWorklists` (`Api/InsuranceSetup/VerifyWorklists.cs`) asks `listInsVerifyWorklist` as the window's boxes say and makes its rows into those that the window takes from the database. `FormInsVerificationList.Reads.cs` is the window's part.
+
+- **One call for a list.** What stands beside the list for the line that is chosen comes with it. From the database that is five or more questions at each click.
+- **Each of the four lists** (the verification list, past due, and the two to assign) is an `ApiListWindow` of its own, and only the one that is seen is asked for. While it loads, or without an answer, there are no lines and nothing beside them, so no button works with a line that is not there.
+- **Assigning, a status and a verification** are one call each, and its answer brings the list with the same line chosen. After a refusal, which is shown, the list is read again.
+- **The line's plan** opens Edit Insurance Plan with its keys only (section 2). That window says when one of them is gone.
+- **A masked number or birth date** is shown as the API sends it. View asks for it, with its line in the Audit Trail.
+
+**Different when it is read through the API:**
+
+| What | From the database | Through the API | Why |
+|---|---|---|---|
+| The users to choose from | those to whom any line of any day is assigned, and who may work with the list | all who may work with the list in the clinics chosen, then whoever a line shown since the window opened is assigned to, hidden or without the permission too | nothing has to be asked for it, and every line that is assigned can be found by its user |
+| A line that is changed elsewhere | shown at the next Refresh | the list's title says that something changed; shown at the next Refresh | the lines stay where they are under somebody's hands |
+| What stands beside the list after a Refresh | the line chosen before | that line as it is now; nothing when it is no longer in the list | |
+
+**Corrected on the way,** both ways:
+
+- "Assigned to" was empty for a user who may no longer work with the list, or works in other clinics. It has the name.
+- Lines of the same kind, clinic, time and carrier stand in a fixed order: by the patient's name.
+
+It is **compared** by `tests/ApiTrialTests/Reads/VerifyListReads.cs`; that the window shows the same both ways is in `tests/OpenPmsApiTests/InsuranceVerificationListTests.cs`.

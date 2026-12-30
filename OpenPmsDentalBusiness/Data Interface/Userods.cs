@@ -435,7 +435,7 @@ namespace OpenPmsDentalBusiness {
 		///Set isAssigning to false to return only users who have an insurance already assigned.</summary>
 		public static List<Userod> GetUsersForVerifyList(List<long> listClinicNums,bool isAssigning,bool includeHiddenUsers=false) {
 			Meth.NoCheckMiddleTierRole();
-			List<long> listUserNumsInInsVerify=InsVerifies.GetAllInsVerifyUserNums();
+			List<long> listUserNumsInInsVerify=isAssigning ? new List<long>() : InsVerifies.GetAllInsVerifyUserNums();
 			List<long> listUserNumsInClinic=new List<long>();
 			if(listClinicNums.Count>0) {
 				List<UserClinic> listUserClinics=new List<UserClinic>();
