@@ -629,6 +629,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - Medical Labs: a clinic without a lab account number has no labs of its own, and account numbers can have letters. A lab without results can be deleted. One without a status is shown without one. A result that two laboratories worked on shows both.
 - Reconcile: "Other" entries show their text, and one taken off the list can be put back. A medication that is marked completed, or has no start date, says so.
 - Summary of care: allergy types have their own codes, vaccines that were refused are not "Completed", height and weight have their decimals, and it is made also when a list entry is gone.
+- **EHR Settings:** a default encounter code or default pregnancy code that is not one of the recommended ones is shown, and Save keeps it. Up to 0.5.3 the window showed "none" when it was opened again, and the next Save stored "none": look at both if the practice had chosen one.
 - EHR patient list: the first and last day belong to a range, medications of electronic prescriptions are found, and nothing without a date is in a range. Measure Events has the events of the last day.
 - Vaccines whose list entry is gone are shown and can be corrected. Importing medications skips none.
 - Screening groups list the patients in the order they were added, and save only what was changed.

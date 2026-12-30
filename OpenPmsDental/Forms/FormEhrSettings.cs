@@ -44,11 +44,11 @@ namespace OpenPmsDental {
 			string defaultPregCodeSystem=PrefC.GetString(PrefName.PregnancyDefaultCodeSystem);
 			NewPregCodeSystem=defaultPregCodeSystem;
 			OldPregListSelectedIdx=-1;
+			comboPregCodes.SelectedIndex=-1;
 			for(int i=0;i<ListRecPregCodes.Count;i++) {
 				if(i==0) {
 					comboPregCodes.Items.Add(ListRecPregCodes[i]);
-					comboPregCodes.SelectedIndex=i;
-					if(defaultPregCode==ListRecPregCodes[i]) {
+					if(defaultPregCode=="" || defaultPregCode==ListRecPregCodes[i]) {
 						comboPregCodes.SelectedIndex=i;
 						OldPregListSelectedIdx=i;
 					}
@@ -67,25 +67,23 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"There are no recommended pregnancy codes: they are the SNOMED CT codes of the imported Pregnancy value set that the snomed table holds.  Import the EHR value sets and the SNOMED CT table by running the Code System Importer tool found in Setup | Chart | EHR.");
 			}
 			if(comboPregCodes.SelectedIndex==-1) {//default preg code set to code not in recommended list and not 'none'
+				textPregCodeValue.Text=defaultPregCode;//also when its table doesn't have it (any more): Save stores what stands here
 				switch(defaultPregCodeSystem) {
 					case "ICD9CM":
 						ICD9 i9Preg=ICD9s.GetByCode(defaultPregCode);
 						if(i9Preg!=null) {
-							textPregCodeValue.Text=i9Preg.ICD9Code;
 							textPregCodeDescript.Text=i9Preg.Description;
 						}
 						break;
 					case "SNOMEDCT":
 						Snomed sPreg=Snomeds.GetByCode(defaultPregCode);
 						if(sPreg!=null) {
-							textPregCodeValue.Text=sPreg.SnomedCode;
 							textPregCodeDescript.Text=sPreg.Description;
 						}
 						break;
 					case "ICD10CM":
 						Icd10 i10Preg=Icd10s.GetByCode(defaultPregCode);
 						if(i10Preg!=null) {
-							textPregCodeValue.Text=i10Preg.Icd10Code;
 							textPregCodeDescript.Text=i10Preg.Description;
 						}
 						break;
@@ -124,11 +122,14 @@ namespace OpenPmsDental {
 			string defaultEncCodeSystem=PrefC.GetString(PrefName.CQMDefaultEncounterCodeSystem);
 			NewEncCodeSystem=defaultEncCodeSystem;
 			OldEncListSelectedIdx=-1;
+			comboEncCodes.SelectedIndex=-1;
+			textEncCodeValue.Clear();//filled again after the Encounter Tool
+			textEncCodeDescript.Clear();
+			labelEncWarning.Visible=true;
 			for(int i=0;i<ListRecEncCodes.Count;i++) {
 				if(i==0) {
 					comboEncCodes.Items.Add(ListRecEncCodes[i]);
-					comboEncCodes.SelectedIndex=i;
-					if(defaultEncCode==ListRecEncCodes[i]) {
+					if(defaultEncCode=="" || defaultEncCode==ListRecEncCodes[i]) {
 						comboEncCodes.SelectedIndex=i;
 						OldEncListSelectedIdx=i;
 					}
@@ -147,29 +148,26 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"There are no recommended encounter codes: they are the SNOMED CT codes of the imported qualifying-encounter value sets that the snomed table holds.  Import the EHR value sets and the SNOMED CT table by running the Code System Importer tool found in Setup | Chart | EHR.");
 			}
 			if(comboEncCodes.SelectedIndex==-1) {//default enc code set to code not in recommended list and not 'none'
+				textEncCodeValue.Text=defaultEncCode;//also when its table doesn't have it (any more): Save stores what stands here
 				switch(defaultEncCodeSystem) {
 					case "CDT":
-						textEncCodeValue.Text=ProcedureCodes.GetProcCode(defaultEncCode).ProcCode;//Will return a new ProcCode object, not null, if not found
-						textEncCodeDescript.Text=ProcedureCodes.GetProcCode(defaultEncCode).Descript;
+						textEncCodeDescript.Text=ProcedureCodes.GetProcCode(defaultEncCode).Descript;//Will return a new ProcCode object, not null, if not found
 						break;
 					case "CPT":
 						Cpt cEnc=Cpts.GetByCode(defaultEncCode);
 						if(cEnc!=null) {
-							textEncCodeValue.Text=cEnc.CptCode;
 							textEncCodeDescript.Text=cEnc.Description;
 						}
 						break;
 					case "SNOMEDCT":
 						Snomed sEnc=Snomeds.GetByCode(defaultEncCode);
 						if(sEnc!=null) {
-							textEncCodeValue.Text=sEnc.SnomedCode;
 							textEncCodeDescript.Text=sEnc.Description;
 						}
 						break;
 					case "HCPCS":
 						Hcpcs hEnc=Hcpcses.GetByCode(defaultEncCode);
 						if(hEnc!=null) {
-							textEncCodeValue.Text=hEnc.HcpcsCode;
 							textEncCodeDescript.Text=hEnc.DescriptionShort;
 						}
 						break;
