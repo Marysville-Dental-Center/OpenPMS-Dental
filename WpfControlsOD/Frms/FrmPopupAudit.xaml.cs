@@ -8,6 +8,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 using WpfControls.UI;
 
 namespace OpenPmsDental {
@@ -30,7 +31,12 @@ namespace OpenPmsDental {
 		}
 
 		private void FillGrid() {//The grid cannot be changed to be sortable. This audit relies on the oldest popup changes being located at the top
-			ListPopups=Popups.GetArchivesForPopup(PopupCur.PopupNum);
+			ListPopups=new List<Popup>();
+			long popupNum=PopupCur.PopupNum;
+			List<Popup> listPopups=null;
+			if(SetupListsL.TryRead(FamilyPopupList.IsOn,() => listPopups=Popups.GetArchivesForPopup(popupNum))) {
+				ListPopups=listPopups;
+			}
 			gridPopupAudit.BeginUpdate();
 			gridPopupAudit.Columns.Clear();
 			GridColumn col=new GridColumn(Lans.g("TablePopupsForFamily","Create Date"),140);

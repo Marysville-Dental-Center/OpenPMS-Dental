@@ -88,6 +88,12 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Gets all archived popups for a single popup.</summary>
 		public static List<Popup> GetArchivesForPopup(long popupNum) {
+			if(popupNum<=0) {
+				return new List<Popup>();//a new one has none
+			}
+			if(Api.PatientsArea.FamilyRows.IsOn()) {//PLAIN-READS
+				return ApiRows.List(new PopupFilter { PopupNumArchive=popupNum }).OrderBy(x => x.DateTimeEntry).ThenBy(x => x.PopupNum).ToList();
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Popup>>(MethodBase.GetCurrentMethod(),popupNum);
 			}

@@ -88,6 +88,48 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("",string.Join("\n",plainRowsKit.TakeRequests()));
 		}
 
+		///<summary>What a popup said before, the oldest first: one question; the window says why when there is no answer, and is empty. A new popup has none, and nobody is asked.</summary>
+		[TestMethod]
+		public void TheFormerTextsOfAPopup_AreOneQuestion() {
+			using PlainRowsKit plainRowsKit=new PlainRowsKit(ApiArea.Patients);
+			long Add(string text,long popupNumArchive,string dateTimeEntry) => plainRowsKit.Add<OpenPmsDentalBusiness.Popup>(new JsonObject { ["PatNum"]=5,["Description"]=text,["PopupLevel"]="Patient",
+				["IsArchived"]=popupNumArchive!=0,["PopupNumArchive"]=popupNumArchive==0 ? null : (JsonNode?)popupNumArchive,["DateTimeEntry"]=dateTimeEntry });
+			long popupNum=Add("Now",0,"2026-09-01T10:00:00-07:00");
+			Add("Second",popupNum,"2026-10-01T10:00:00-07:00");
+			Add("First",popupNum,"2026-09-15T10:00:00-07:00");
+			Add("Of another",popupNum+100,"2026-09-16T10:00:00-07:00");
+			OpenPmsDentalBusiness.Popup popup=new OpenPmsDentalBusiness.Popup { PopupNum=popupNum,PatNum=5,Description="Now" };
+			List<string> listRefusals=new List<string>();
+			string Open() {
+				string texts="";
+				List<string> listMessages=BPROCTests.WindowRig.Run(() => {
+					OpenPmsDental.FrmPopupAudit frmPopupAudit=new OpenPmsDental.FrmPopupAudit { PopupCur=popup };
+					BPROCTests.WindowRig.Call(frmPopupAudit,"FrmPopupAudit_Load");
+					texts=string.Join(",",BPROCTests.WindowRig.Get<WpfControls.UI.GridOD>(frmPopupAudit,"gridPopupAudit").ListGridRows.Select(x => ((OpenPmsDentalBusiness.Popup)x.Tag).Description));
+				});
+				Assert.AreEqual("",string.Join(" | ",listMessages));
+				return texts;
+			}
+			OpenPmsDental.SetupListsL.ActionShowOverride=listRefusals.Add;
+			PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(ApiPracticeTime.FromName("America/Los_Angeles").TimeZone,true);
+			try {
+				plainRowsKit.TakeRequests();
+				Assert.AreEqual("First,Second",Open());
+				CollectionAssert.AreEqual(new[] { "GET /popups?PopupNumArchive="+popupNum },plainRowsKit.TakeRequests());
+				Assert.AreEqual(0,Popups.GetArchivesForPopup(0).Count);
+				Assert.AreEqual(0,plainRowsKit.TakeRequests().Count);
+				Assert.AreEqual(0,listRefusals.Count);
+				plainRowsKit.Server.FuncRaw=_ => new FakeRawAnswer { Status=403,ContentType="application/problem+json",
+					Body=System.Text.Encoding.UTF8.GetBytes("{\"type\":\"about:blank\",\"title\":\"Not allowed.\",\"status\":403,\"code\":\"forbidden\"}") };
+				Assert.AreEqual("",Open());
+				Assert.AreEqual(1,listRefusals.Count);
+			}
+			finally {
+				OpenPmsDental.SetupListsL.ActionShowOverride=null;
+				PracticeClock.FuncGetPracticeTimeOverride=null;
+			}
+		}
+
 		///<summary>A merge archives the chart it is made from: of a family only those are asked for, one by one, since the API has the answer for one patient.</summary>
 		[TestMethod]
 		public void WhoWasMerged_IsAskedForTheArchivedOnesOfAFamily() {

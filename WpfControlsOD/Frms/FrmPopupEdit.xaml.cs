@@ -64,12 +64,9 @@ namespace OpenPmsDental {
 					if(PopupCur.DateTimeEntry.Year > 1880) {
 						textCreateDate.Text=PopupCur.DateTimeEntry.ToShortDateString()+" "+PopupCur.DateTimeEntry.ToShortTimeString();//Sets the original creation date.
 					}
-					DateTime dateT=Popups.GetLastEditDateTimeForPopup(PopupCur.PopupNum);
 					textEditDate.Text="";
-					if(dateT.Year > 1880) {
-						textEditDate.Text=dateT.ToShortDateString()+" "+dateT.ToShortTimeString();//Sets the Edit date to the entry date of the last popup change that was archived for this popup.
-					}
-					dateT=PopupCur.DateTimeDisabled;
+					ShowLastEdit();
+					DateTime dateT=PopupCur.DateTimeDisabled;
 					textDateTimeDisabled.Text="";
 					if(dateT.Year > 1880) {
 						textDateTimeDisabled.Text=dateT.ToString("MM/dd/yyyy HH:mm:ss"); 
@@ -108,6 +105,20 @@ namespace OpenPmsDental {
 			}
 			if(ODBuild.IsDebug() && Environment.MachineName.ToLower()=="jordanhome") {
 				textDescription.RightClickLinks=true;
+			}
+		}
+
+		///<summary>The entry date of the last change that was archived for this popup. Through the OpenPMS API it is filled in as soon as it is there; without an answer it stays blank.</summary>
+		private async void ShowLastEdit() {
+			try {
+				long popupNum=PopupCur.PopupNum;
+				DateTime dateT=FamilyPopupList.IsOn ? await System.Threading.Tasks.Task.Run(() => Popups.GetLastEditDateTimeForPopup(popupNum)) : Popups.GetLastEditDateTimeForPopup(popupNum);
+				if(dateT.Year > 1880) {
+					textEditDate.Text=dateT.ToShortDateString()+" "+dateT.ToShortTimeString();
+				}
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				OpenPmsDentalBusiness.Api.ApiLog.Write("Popup: when it was changed last was not read: "+ex.ToLogLine());
 			}
 		}
 

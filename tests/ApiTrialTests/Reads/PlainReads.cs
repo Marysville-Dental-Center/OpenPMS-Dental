@@ -183,6 +183,10 @@ namespace ApiTrialTests.Reads {
 				IsForUser=() => (ApiOperations.GetPatient.Permission??"").Split(',').Any(y => Security.IsAuthorized(Enum.Parse<EnumPermType>(y),DateTime.Today,true)),Cases=x =>
 				x.GetNums("SELECT DISTINCT popup.PatNum FROM popup INNER JOIN patient ON patient.PatNum=popup.PatNum ORDER BY popup.PatNum LIMIT 5").Select(y => MakeValueCase("PatNum "+y,() => string.Join(",",Popups.GetForFamily(Patients.GetPat(y))
 					.GroupBy(z => (z.PopupLevel,z.PatNum)).Select(z => z.Key.PopupLevel+" "+z.Key.PatNum+" "+string.Join(" ",z.Select(a => a.PopupNum).OrderBy(a => a)))))) };
+			yield return new ReadTrial("Popups.GetArchivesForPopup") { Operations=new[] { ApiRowTables.Get<Popup>().List! },
+				Rights=new[] { EnumPermType.FamilyModule,EnumPermType.AppointmentsModule,EnumPermType.ChartModule,EnumPermType.AccountModule },
+				Cases=x => x.GetNums("SELECT DISTINCT PopupNumArchive FROM popup WHERE PopupNumArchive>0 ORDER BY PopupNumArchive LIMIT 5").Append(0).Select(y => MakeValueCase("PopupNum "+y,() => string.Join("\n",
+					Popups.GetArchivesForPopup(y).Select(z => string.Join(" ",z.PopupNum,z.PatNum,z.PopupLevel,z.UserNum,z.IsArchived,ReadResult.ToText(z.DateTimeEntry),ReadResult.ToText(z.DateTimeDisabled),z.Description.Length))))) };
 			yield return new ReadTrial("DocumentPairs.GetForDocs") { Operations=new[] { ApiOperations.ListDocumentPairs },Rights=new[] { EnumPermType.ImagingModule },Cases=x => new[] {
 				MakeValueCase("of every document",() => string.Join(",",DocumentPairs.GetForDocs(x.GetNums("SELECT DocNum FROM document ORDER BY DocNum").ToList())
 					.Select(y => string.Join(" ",y.DocumentPairNum,y.DocNumOriginal,y.DocNumDisplay,y.CaptureId,y.Rendering,y.Adjustments,y.ImagingDeviceNum)))) } };

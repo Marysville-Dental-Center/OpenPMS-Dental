@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
+using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.SetupLists;
@@ -37,6 +38,30 @@ namespace OpenPmsDental {
 				}
 				return false;
 			}
+		}
+
+		///<summary>Runs a read that staff wait for: through the API (isByApi) under the progress window, else at once. False, having said why, when there is no answer, or when it was cancelled; the caller takes the
+		///result only when this is true, for after a Cancel the read may still be at work.</summary>
+		public static bool TryRead(bool isByApi,Action actionRead) {
+			if(!isByApi) {
+				actionRead();
+				return true;
+			}
+			ApiException? apiException=null;
+			ProgressWin progressWin=new ProgressWin();
+			progressWin.ActionMain=() => {
+				try {
+					actionRead();
+				}
+				catch(ApiException ex) {
+					apiException=ex;
+				}
+			};
+			progressWin.ShowDialog();
+			if(apiException!=null) {
+				ShowRefusal(apiException);
+			}
+			return apiException==null && !progressWin.IsCancelled;
 		}
 
 		///<summary>Runs the writes of a program link's setup window as one save of that link (ProgramLinkSave.Run). Refused, the refusal is shown, program is as
