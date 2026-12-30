@@ -262,7 +262,7 @@ namespace OpenPmsApi.Tests {
 			throw new ArgumentException(what);
 		}
 
-		private static string Receive(string mode,B.ClaimProc claimProc,object saved,B.ClaimProc? claimProcOld=null) {
+		private string Receive(string mode,B.ClaimProc claimProc,object saved,B.ClaimProc? claimProcOld=null) {
 			B.ClaimsPaymentRouted.ReceiveClaimPayment(81,B.ClaimsPaymentRouted.MakePaymentEntry(mode,new List<B.ClaimProc> { claimProc },
 				listClaimProcsOld:claimProcOld==null ? null : new List<B.ClaimProc> { claimProcOld }),x => null,out string errorText,saved:saved,funcNumsBefore:() => {
 					lock(_lock) {
