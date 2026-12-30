@@ -538,6 +538,47 @@ namespace OpenPmsApi.Tests {
 				Assert.IsFalse(_kit.GetBody().ToJsonString().Contains(listPasswords[i].password));
 			}
 		}
+
+		///<summary>With Windows accounts only: without a hash the API can't tell its own users from others', so it refuses the providers it made one for before the answer was lost. The rest is sent, and
+		///what was answered is not sent again.</summary>
+		[TestMethod]
+		public void ProviderUsers_WithWindowsAccountsOnly_HaveNoPassword_AndGoOnAfterALostAnswer() {
+			DomainLogin.FuncIsWindowsAccountsOnlyOverride=() => true;
+			List<string> listAsked=new List<string>();
+			bool isLost=false;
+			SecurityCalls.FuncAnswerOverride=apiCall => {
+				JsonArray jsonArray=((JsonObject)apiCall.Body!)["Items"]!.AsArray();
+				CollectionAssert.AreEqual(new[] { "ProvNum" },jsonArray.SelectMany(x => x!.AsObject().Select(y => y.Key)).Distinct().ToList(),"Nothing about a password.");
+				List<long> listProvNums=jsonArray.Select(x => (long)x!["ProvNum"]!).ToList();
+				listAsked.Add(listProvNums.First()+"-"+listProvNums.Last());
+				if(listAsked.Count==2) {
+					isLost=true;
+					throw new ApiException("createProviderUsers",0,"","","The OpenPMS API is not answering.");
+				}
+				if(isLost && listProvNums.Contains(201)) {
+					ApiException apiException=new ApiException("createProviderUsers",409,"provider_has_user","","Refused.");
+					typeof(ApiException).GetProperty(nameof(ApiException.References))!.SetValue(apiException,new[] { new RecordReference(RecordKind.Provider,201),new RecordReference(RecordKind.Provider,202) });
+					throw apiException;
+				}
+				return new ProviderUsersCreated();
+			};
+			try {
+				ProviderUsersCreate providerUsersCreate=new ProviderUsersCreate(Enumerable.Range(1,205).Select(x => (long)x).ToList(),new List<long> { 4 });
+				List<(string userName,string password)> listPasswords=new List<(string,string)>();
+				Assert.ThrowsExactly<ApiException>(() => providerUsersCreate.Run(listPasswords));
+				providerUsersCreate.Run(listPasswords);
+				Assert.AreEqual("1-200 201-205 201-205 203-205",string.Join(" ",listAsked));
+				Assert.AreEqual(0,listPasswords.Count);
+				isLost=true;
+				listAsked.Clear();
+				listAsked.AddRange(new[] { "","" });
+				Assert.ThrowsExactly<ApiException>(() => new ProviderUsersCreate(new List<long> { 201 },new List<long> { 4 }).Run(listPasswords),"Refused at once: that user is somebody else's.");
+			}
+			finally {
+				SecurityCalls.FuncAnswerOverride=null;
+				DomainLogin.FuncIsWindowsAccountsOnlyOverride=null;
+			}
+		}
 		#endregion The other saves of users
 	}
 }

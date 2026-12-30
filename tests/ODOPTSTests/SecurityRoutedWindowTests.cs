@@ -390,6 +390,45 @@ namespace ODOPTSTests {
 			Assert.IsTrue(Authentication.CheckPassword(new Userod { Password=listHashes[4] },password));
 		}
 
+		///<summary>With Windows accounts only a new user, a copied one and a student go to the API without a word about a password.</summary>
+		[TestMethod]
+		public void WindowsAccountsOnly_NothingIsSentAboutAPassword() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyHideDentalSchools,"0"),(PrefName.SecurityGroupForStudents,POut.Long(AccessRig.NewGroup())));
+			SchoolClasses.Insert(new SchoolClass { GradYear=2032,Descript=AccessRig.NewName("Class ") });
+			SchoolClasses.RefreshCache();
+			Userod userod=AccessRig.NewUser("Synthetic-1");
+			SwitchOn();
+			_funcAnswer=apiCall => apiCall.Operation.OperationId=="copyUserod" ? (object)new UserodSaved { UserNum=987655 }
+				: apiCall.Operation.OperationId=="saveProvider" ? new ProviderSaved { ProvNum=987656 } : null;
+			DomainLogin.FuncIsWindowsAccountsOnlyOverride=() => true;
+			try {
+				AccessRig.Run(() => {
+					using FormUserEdit formUserEdit=OpenUserEdit(new Userod(),isNew:true);
+					AccessRig.Get<Control>(formUserEdit,"textUserName").Text=AccessRig.NewName("new");
+					AccessRig.Call(formUserEdit,"butSave_Click");
+					Assert.AreEqual(DialogResult.OK,formUserEdit.DialogResult);
+					using FormSecurity formSecurity=new FormSecurity();
+					formSecurity.CreateControl();
+					AccessRig.Call(formSecurity,"UserControlSecurityTabs_CopyUserClick",null,new SecurityEventArgs(userod));
+					using FormProvStudentEdit formProvStudentEdit=new FormProvStudentEdit { ProviderStudent=new Provider { IsNew=true,FName="Sam",LName="Student" } };
+					AccessRig.Call(formProvStudentEdit,"FormProvStudentEdit_Load");
+					AccessRig.Get<Control>(formProvStudentEdit,"textAbbr").Text=AccessRig.NewName("S");
+					AccessRig.Get<Control>(formProvStudentEdit,"textUserName").Text=AccessRig.NewName("student");
+					AccessRig.Call(formProvStudentEdit,"butSave_Click");
+					Assert.AreEqual(DialogResult.OK,formProvStudentEdit.DialogResult);
+				},actionWindow:form => Assert.Fail(form.GetType().Name+" opened."));
+			}
+			finally {
+				DomainLogin.FuncIsWindowsAccountsOnlyOverride=null;
+			}
+			CollectionAssert.IsSubsetOf(new[] { "saveUserod","copyUserod","saveProvider" },_listCalls.Select(x => x.operationId).ToList());
+			foreach((string operationId,JsonObject? body) in _listCalls) {
+				string text=body?.ToJsonString()??"";
+				Assert.IsFalse(text.Contains("PasswordHash") || text.Contains("IsStrong"),operationId);
+				Assert.IsFalse(operationId!="saveUserod" && text.Contains("IsPasswordResetRequired"),operationId);
+			}
+		}
+
 		///<summary>Copy User again after a lost answer is the same request, without the question for a password.</summary>
 		[TestMethod]
 		public void CopyUser_AfterALostAnswer_AsksAfterTheSameCopy() {

@@ -735,7 +735,7 @@ namespace OpenPmsDental{
 				userodPassword=new Userod { UserNum=IsNew || _userodExisting==null ? 0 : _userodExisting.UserNum,PasswordIsStrong=Userods.IsPasswordStrong(textPassword.Text)=="" };
 				userodPassword.SetPassword(_typedPassword.GetContainer(textPassword.Text));
 			}
-			else if(isSchoolUser && IsNew) {
+			else if(isSchoolUser && IsNew && !DomainLogin.IsWindowsAccountsOnly) {
 				if(_startPassword==null) {
 					_startPassword=StartPasswords.Create();
 					_passwordContainerStart=StartPasswords.GetContainer(_startPassword);

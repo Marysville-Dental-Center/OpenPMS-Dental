@@ -686,7 +686,8 @@ Click OK to remove the DoseSpot ID(s) from all other users. Only the current use
 				}
 			}
 			string startPassword=null;
-			if(_isStartPassword || (IsNew && _passwordTyped==null)) {
+			bool isWithoutPassword=DomainLogin.IsWindowsAccountsOnly && SecurityCalls.IsOnForPasswords();//the API is told of none
+			if(!isWithoutPassword && (_isStartPassword || (IsNew && _passwordTyped==null))) {
 				if(_startPassword==null) {
 					_startPassword=StartPasswords.Create();
 					_passwordContainerStart=StartPasswords.GetContainer(_startPassword);

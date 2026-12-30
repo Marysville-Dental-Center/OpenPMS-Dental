@@ -75,7 +75,10 @@ With Windows accounts only (`DomainLogin.IsWindowsAccountsOnly`, off in this bui
 | Edit Provider (dental school), Student Edit | without the password and what is said about it |
 | Global Security Settings | without the three rules for passwords, which are the domain's then and stay stored as they are, and without the two switches of Domain Login, which are always on. The domain's path stays; this computer's own domain is offered once when the box is empty |
 
-**A new user still gets a random password that is told to nobody** and need not be changed, as the OpenPMS API takes no new user without one. Once it does, none is made (`StartPasswords`, marked "FALLBACK until").
+**The OpenPMS API is told nothing about a password** of a new user, a copied one, a provider's or a student's. Its specification still asks for one; the switch goes on only with the version that takes a new user without.
+Create Users then can't show the API that a repeated request is its own. When an answer was lost, the API refuses the providers whose users it had made already, and the program sends the others once more.
+
+Only where the program stores a new user itself they still have a random password, told to nobody and not to be changed: an older version would let a blank one in (`StartPasswords`).
 
 ## Not proven yet
 
@@ -87,7 +90,7 @@ No real domain was asked for this, by a test or otherwise. What has to be tried 
 - `tests/ODOPTSTests/AccessLogOnTests.cs`: `Startup_OnlyAnActiveAccount_IsSignedInWithoutAsking`.
 - `tests/SignatureTests/WindowsAccountListTests.cs`: what is said of each user, what is marked, what is proposed, the line at the top. `tests/ODOPTSTests/WindowsAccountsWindowTests.cs`: each click with its question, its save and its line; a change on
   another computer; the same through the OpenPMS API. `tests/UiRefreshTests/WindowsAccountsGallery.cs` draws the window.
-- `tests/ODOPTSTests/AccessAnswersTests.cs`: `WindowsAccountsOnly_NoWindowHasAPassword`, and in `AccessSettingsTests.cs` `WindowsAccountsOnly_TheRulesForPasswordsStayAsTheyAre`; the File menu in `StartWithoutDatabaseTests` (`tests/OpenPmsApiTests`).
+- `tests/ODOPTSTests/AccessAnswersTests.cs`: `WindowsAccountsOnly_NoWindowHasAPassword`, and in `AccessSettingsTests.cs` `WindowsAccountsOnly_TheRulesForPasswordsStayAsTheyAre`; what is sent in `SecurityRoutedWindowTests.cs` and in `SecurityUsersTests` (`tests/OpenPmsApiTests`); the File menu in `StartWithoutDatabaseTests` (`tests/OpenPmsApiTests`).
 - `tests/ODOPTSTests/AccessBadgeTests.cs`: each answer of the domain, silence, a user without a link, another domain, the window while it asks, and a number that two users would share.
 - An identifier without a name: `AnIdentifierWithoutAName_IsNoLink`, and lines in `AccessAnswersRulesTests` (an administrator's way in, a new database) and `AccessUserRulesTests` (a badge).
 

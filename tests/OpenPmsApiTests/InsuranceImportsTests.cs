@@ -161,23 +161,27 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void CanadianList_IsKeptByTheApi_OnceItTakesItsText() {
 			const string JSON="{\"Carriers\":[{\"Name\":{\"En\":\"Example Life\"},\"Bin\":\"000001\",\"Versions\":[\"04\"]}]}";
-			bool isUnchanged=false;
+			bool isSameList=false;
+			int countSkipped=0;
 			List<JsonObject> listBodies=new List<JsonObject>();
 			_kit.Server.FuncRaw=x => {
 				if(!x.PathAndQuery.EndsWith("/carriers/ImportCanadian",StringComparison.Ordinal)) {
 					return null;
 				}
 				listBodies.Add(JsonNode.Parse(x.Body)!.AsObject());
-				return new FakeRawAnswer { Body=System.Text.Encoding.UTF8.GetBytes("{\"Created\":0,\"Updated\":1,\"Skipped\":0,\"IsUnchanged\":"+(isUnchanged ? "true" : "false")+"}") };
+				return new FakeRawAnswer { Body=System.Text.Encoding.UTF8.GetBytes("{\"Created\":0,\"Updated\":1,\"Skipped\":"+countSkipped+",\"IsSameList\":"+(isSameList ? "true" : "false")+"}") };
 			};
 			PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(ApiPracticeTime.FromName("America/Toronto").TimeZone,true);
 			ImportCalls.FuncIsCanadianListKeptOverride=() => true;
 			try {
 				Assert.AreEqual("",ItransNCpl.ImportList(JSON,new DateTime(2026,9,1,8,0,0),7,isAutomatic:true,ItransImportFields.None));
-				Assert.AreEqual((JSON,"2026-09-01T08:00:00-04:00",7L,true),((string)listBodies[0]["ListText"]!,(string)listBodies[0]["DateTimeList"]!,(long)listBodies[0]["ClearingHouseNum"]!,(bool)listBodies[0]["IsAutomatic"]!));
+				Assert.AreEqual((JSON,"2026-09-01T08:00:00-04:00",true),((string)listBodies[0]["ListText"]!,(string)listBodies[0]["ListDateTime"]!,(bool)listBodies[0]["IsAutomatic"]!));
 				Assert.AreEqual(1,listBodies[0]["Carriers"]!.AsArray().Count);
-				isUnchanged=true;
+				isSameList=true;
 				StringAssert.Contains(ItransNCpl.ImportList(JSON,new DateTime(2026,9,1,9,0,0),7,isAutomatic:true,ItransImportFields.None),"has not changed");
+				isSameList=false;
+				countSkipped=2;
+				StringAssert.Contains(ItransNCpl.ImportList(JSON,new DateTime(2026,9,1,9,0,0),7,isAutomatic:false,ItransImportFields.None),"could not be saved: 2.");
 			}
 			finally {
 				ImportCalls.FuncIsCanadianListKeptOverride=null;

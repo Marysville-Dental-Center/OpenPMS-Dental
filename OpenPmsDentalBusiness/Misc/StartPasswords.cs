@@ -8,8 +8,8 @@ using System.Security.Cryptography;
 using System.Text;
 
 namespace OpenPmsDentalBusiness {
-	///<summary>Once people sign in with Windows accounts only (docs/specs/api-reads.md, 8.6) no new user has a password that anybody knows: the random one is stored, never shown, and nobody has to change it.
-	///FALLBACK until saveUserod.PasswordHash, and the same of copyUserod, createProviderUsers and saveProvider, may be left out for a new user: then nothing is made and nothing is sent.</summary>
+	///<summary>Once people sign in with Windows accounts only (docs/specs/api-reads.md, 8.6) nobody gets one, and the OpenPMS API is sent nothing about a password. Only where the program stores a new user itself they
+	///still have a random one, never shown and not to be changed: a blank password would let an older version sign them in without one.</summary>
 	public static class StartPasswords {
 		///<summary>Letters and digits that are not taken for one another, on paper or read aloud: no vowels (so no words either), no b, g, l, m, q, s, v, y or z, no
 		///0 or 1.</summary>

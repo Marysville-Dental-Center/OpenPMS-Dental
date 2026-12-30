@@ -126,12 +126,16 @@ namespace OpenPmsDental {
 					MsgBox.Show(this,"Could not generate a unique username.");
 					return;
 				}
-				if(!TryGetPasswordOfCopy(newUserName,out string startPasswordNew,out PasswordContainer passwordContainer,out bool isPasswordStrong)) {
-					return;
+				if(DomainLogin.IsWindowsAccountsOnly) {
+					_userCopyKept=new OpenPmsDentalBusiness.Api.SecurityArea.UserCopy(userod,null,false,newUserName,isPasswordResetRequired:false);
 				}
-				_startPasswordKept=startPasswordNew;
-				_userCopyKept=new OpenPmsDentalBusiness.Api.SecurityArea.UserCopy(userod,passwordContainer,isPasswordStrong,newUserName,
-					isPasswordResetRequired:_startPasswordKept!=null && !DomainLogin.IsWindowsAccountsOnly);
+				else {
+					if(!TryGetPasswordOfCopy(newUserName,out string startPasswordNew,out PasswordContainer passwordContainer,out bool isPasswordStrong)) {
+						return;
+					}
+					_startPasswordKept=startPasswordNew;
+					_userCopyKept=new OpenPmsDentalBusiness.Api.SecurityArea.UserCopy(userod,passwordContainer,isPasswordStrong,newUserName,isPasswordResetRequired:_startPasswordKept!=null);
+				}
 			}
 			Userod userodNew=null;
 			bool isKept=false;

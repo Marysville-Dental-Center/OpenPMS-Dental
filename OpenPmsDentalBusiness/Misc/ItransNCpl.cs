@@ -68,9 +68,15 @@ namespace OpenPmsDentalBusiness {
 			int countFailed;
 			try {
 				if(isListKeptByApi) {
-					return ImportCalls.ImportCanadianCarriers(iTransNCpl.GetEntries(),GetNames(fieldsToImport),isAutomatic,json,dateTimeTrans,hqClearinghouseNum) ? "" : textUnchanged;
+					(bool isSame,int countSkipped)=ImportCalls.ImportCanadianCarriers(iTransNCpl.GetEntries(),GetNames(fieldsToImport),isAutomatic,json,dateTimeTrans);
+					if(isSame || countSkipped==0) {
+						return isSame ? textUnchanged : "";
+					}
+					countFailed=countSkipped;
 				}
-				countFailed=UpdateCarriersFromJsonList(iTransNCpl,isAutomatic,fieldsToImport);
+				else {
+					countFailed=UpdateCarriersFromJsonList(iTransNCpl,isAutomatic,fieldsToImport);
+				}
 			}
 			catch(Api.ApiException ex) {//MA-ROUTE-INS
 				return InsuranceCalls.GetUserText(ex);
