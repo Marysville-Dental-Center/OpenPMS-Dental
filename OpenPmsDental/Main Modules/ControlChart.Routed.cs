@@ -27,7 +27,6 @@ namespace OpenPmsDental {
 
 		///<summary>AddProcedure: opens Edit Procedure on it, which stores it at its Save. Cancel stores nothing.</summary>
 		private void ChartEntry_AddWithWindow(Procedure procedure,List<Fee> listFees) {
-			listFees??=ReadFeesForEntry(new List<ProcedureCode> { ProcedureCodes.GetProcCode(procedure.CodeNum) });//FALLBACK until lookupFee: Edit Procedure shows the fee before anything is stored
 			ProcStat procStat=ChartModules.IsToothSelectionValidForTxArea(procedure) || !_procStatNew.In(ProcStat.TP,ProcStat.C) ? _procStatNew : ProcStat.D;
 			if(!ChartEntry_SetFields(procedure,listFees,procStat)) {
 				return;
@@ -68,10 +67,9 @@ namespace OpenPmsDental {
 
 		///<summary>For the procedures of one click. Null when the API works them out.</summary>
 		private List<Fee> GetFeesForEntry(List<ProcedureCode> listProcedureCodes) {
-			return IsEntryLeftToApi ? null : ReadFeesForEntry(listProcedureCodes);
-		}
-
-		private List<Fee> ReadFeesForEntry(List<ProcedureCode> listProcedureCodes) {
+			if(IsEntryLeftToApi) {
+				return null;
+			}
 			_listSubstitutionLinks??=SubstitutionLinks.GetAllForPlans(Pd.ListInsPlans);
 			return Fees.GetListFromObjects(listProcedureCodes,null,//no proc, so medical code won't have changed
 				null,//listProvNumsTreat: providers will instead be set from other places
@@ -98,7 +96,14 @@ namespace OpenPmsDental {
 				//By date and code; the API, which knows the fee, checks by the fee too.
 				return procStat!=ProcStat.C || Security.IsAuthorized(EnumPermType.ProcComplCreate,procedure.ProcDate,procedure.CodeNum,0);
 			}
-			return ChartModules.SetFieldsForEntry(procedure,listFees,Pd,procStat,GetPriorityNumForNew(),diagnosisNum,prognosisNum);
+			try {
+				return ChartModules.SetFieldsForEntry(procedure,listFees,Pd,procStat,GetPriorityNumForNew(),diagnosisNum,prognosisNum,
+					funcGetFee:IsEntryLeftToApi ? ProcedureFees.Lookup : (Func<Procedure,double>)null);
+			}
+			catch(ApiException ex) {//no fee, no window that would show 0
+				ProceduresQuestionL.ShowRefusal(this,ex);
+				return false;
+			}
 		}
 
 		///<summary>Stores what the click collected, in one request. procButton: a button whose procedures make multi-visit groups when it is set so, with whether it has
@@ -134,7 +139,7 @@ namespace OpenPmsDental {
 			foreach(Procedure procedure in proceduresEntered.Declined) {
 				if(IsEntryLeftToApi) {//the window shows its provider and its fee too
 					long priorityNum=procedure.Priority;//which can be that of its visit on the button
-					if(!ChartEntry_SetFields(procedure,ReadFeesForEntry(new List<ProcedureCode> { ProcedureCodes.GetProcCode(procedure.CodeNum) }),_procStatNew)) {
+					if(!ChartEntry_SetFields(procedure,listFees:null,_procStatNew)) {
 						continue;
 					}
 					procedure.Priority=priorityNum;
