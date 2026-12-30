@@ -445,11 +445,11 @@ namespace ApiTrialTests.Windows {
 			return GetRows(root).Select(x => x.row).ToList();
 		}
 
-		///<summary>The rows that were not there before, one with the text that was typed first: a new record can change others too, as the balance beside each.</summary>
+		///<summary>The rows that were not there before, one with the text that was typed first, then those of the grid with the fewest: a new record can change others too, as the balance beside each.</summary>
 		public static List<Clickable> FindNewRows(Control root,List<string> listRowsBefore,string text) {
 			List<string> listLeft=listRowsBefore.ToList();
 			List<(string row,Action press,Action select)> listNew=GetRows(root).Where(x => !listLeft.Remove(x.row)).ToList();
-			return listNew.OrderBy(x => text!="" && CleanText(x.row).Contains(text,StringComparison.Ordinal) ? 0 : 1).Select(x => new Clickable { Key="the new row of "+x.row.Split('|')[0],Kind=ClickKind.Row,Press=x.press,Select=x.select }).ToList();
+			return listNew.OrderBy(x => text!="" && CleanText(x.row).Contains(text,StringComparison.Ordinal) ? 0 : 1).ThenBy(x => listNew.Count(y => y.row.Split('|')[0]==x.row.Split('|')[0])).Select(x => new Clickable { Key="the new row of "+x.row.Split('|')[0],Kind=ClickKind.Row,Press=x.press,Select=x.select }).ToList();
 		}
 		#endregion The row of a new record
 

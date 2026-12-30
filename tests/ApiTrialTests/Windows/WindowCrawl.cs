@@ -642,6 +642,7 @@ namespace ApiTrialTests.Windows {
 			CloseBut(listKeep);
 		}
 
+		private const string NOT_AGAIN="did not open again";
 		///<summary>Of a list that a button opens.</summary>
 		private const int ROWS_TRIED=3;
 		private readonly HashSet<string> _hashSetBeside=new HashSet<string>(StringComparer.Ordinal);
@@ -652,11 +653,12 @@ namespace ApiTrialTests.Windows {
 			if(window==DirectOpen.WINDOW || !_hashSetBeside.Add(saved)) {
 				return;
 			}
-			HashSet<string> hashSetTried=_crawlJournal.Lines.Where(x => x.Kind==CrawlLineKind.SaveChecked && x.Window==saved).Select(x => x.Key).ToHashSet(StringComparer.Ordinal);
+			HashSet<string> hashSetTried=_crawlJournal.Lines.Where(x => x.Kind==CrawlLineKind.SaveChecked && x.Window==saved && x.Why!=NOT_AGAIN).Select(x => x.Key).ToHashSet(StringComparer.Ordinal);
 			while(true) {
 				IntPtr hwndRecord=OpenAgain();
 				if(hwndRecord==IntPtr.Zero) {
 					CloseBut(listKeep);
+					_hashSetBeside.Remove(saved);//this way makes a new one each time: the next way goes on
 					return;
 				}
 				Clickable? clickableBeside=FindIn(hwndRecord).FirstOrDefault(x => Clickables.IsBesideField(x) && NotPressed.GetWhy(_listNotPressed,saved,x)=="" && !hashSetTried.Contains("only "+x.Key));
@@ -694,6 +696,15 @@ namespace ApiTrialTests.Windows {
 				}
 				CrawlLine crawlLineSave=new CrawlLine { IsSave=true };
 				PressChosen(hwndRecord,saved,clickableSave,crawlLineSave);
+				if(!crawlLineSave.IsClosed && crawlLineSave.Messages.Count>0 && !crawlLineSave.Requests.Any(x => !IsQuestion(x))) {//it may only ask whether to go on: then Yes
+					Clickable? clickableYes=FindIn(hwndRecord).FirstOrDefault(x => x.Kind==ClickKind.Save);
+					if(clickableYes!=null) {
+						crawlLineSave=new CrawlLine { IsSave=true };
+						IsAnsweredYes=true;
+						PressChosen(hwndRecord,saved,clickableYes,crawlLineSave);
+						IsAnsweredYes=false;
+					}
+				}
 				crawlLine.Requests=crawlLineSave.Requests;
 				crawlLine.Messages=crawlLineSave.Messages;
 				crawlLine.Exceptions=crawlLineSave.Exceptions;
@@ -710,7 +721,7 @@ namespace ApiTrialTests.Windows {
 				bool isSent=crawlLineSave.Requests.Any(x => !IsQuestion(x));
 				//Shown again it can be what this computer remembers, so without a request it is a finding all the same: right only where the window before saves it.
 				crawlLine.Why=!isSent ? "NOTHING WAS SENT"+(hwndAgain==IntPtr.Zero ? "" : listLost.Count==0 ? ", though it is shown again" : "; shown again: "+Shorten(string.Join(", ",listLost.Select(x => x+" "+(dictAgain.TryGetValue(x,out string? again) ? again : "nothing")))))
-					: hwndAgain==IntPtr.Zero ? "did not open again" : listLost.Count==0 ? CrawlJournal.KEPT
+					: hwndAgain==IntPtr.Zero ? NOT_AGAIN : listLost.Count==0 ? CrawlJournal.KEPT
 					: (dictAfter.Count(x => dictAgain.TryGetValue(x.Key,out string? again) && again!=x.Value)>listLost.Count ? "other fields are different too, so perhaps another record: " : "NOT KEPT: ")
 						+Shorten(string.Join(", ",listLost.Select(x => x+" shows "+(dictAgain.TryGetValue(x,out string? again) ? again : "nothing"))));
 				_crawlJournal.Add(crawlLine);
