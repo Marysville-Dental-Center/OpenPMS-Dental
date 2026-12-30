@@ -1,4 +1,4 @@
-﻿// READS-BILLING (docs/port-notes/READS-BILLING.md): the window of a repeating charge and the Statement window, from a scratch database and through the stand-in of the OpenPMS
+﻿// READS-BILLING (docs/port-notes/READS-BILLING.md): the window of a repeating charge, the Statement window and a payment that a list opens, from a scratch database and through the stand-in of the OpenPMS
 // API over the same rows: the same texts and picture, and no question to the database. Synthetic data only.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
@@ -271,6 +271,21 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(listMessages[1],"The CSV file was not saved.");
 		}
 
+		///<summary>From a list that is older than its deletion.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void APaymentThatIsGone_IsSaid() {
+			foreach(bool isApi in new[] { false,true }) {
+				bool isOpened=true;
+				List<string> listMessages=WindowRig.Run(() => {
+					using Rig rig=new Rig(isApi);
+					using Form form=new Form();
+					isOpened=PortalPaymentL.OpenPayment(form,987654);
+				});
+				Assert.IsFalse(isOpened);
+				StringAssert.Contains(listMessages.Single(),"This payment no longer exists.");
+			}
+		}
 		private static FakeRawAnswer Json(JsonObject jsonObject) {
 			return new FakeRawAnswer { Body=System.Text.Encoding.UTF8.GetBytes(jsonObject.ToJsonString()) };
 		}

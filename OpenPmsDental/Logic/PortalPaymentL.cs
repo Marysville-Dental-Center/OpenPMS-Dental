@@ -38,16 +38,7 @@ namespace OpenPmsDental {
 
 		///<summary>False when the payment was deleted, which is shown.</summary>
 		public static bool OpenPayment(Form owner,long payNum) {
-			Payment payment=Payments.GetPayment(payNum);
-			if(payment==null) {//The payment has been deleted
-				MsgBox.Show(owner,"This payment no longer exists.");
-				return false;
-			}
-			Patient patient=Patients.GetPat(payment.PatNum);
-			Family family=Patients.GetFamily(patient.PatNum);
-			using FormPayment formPayment=new FormPayment(patient,family,payment,false);
-			formPayment.ShowDialog();
-			return true;
+			return LedgerL.OpenPayment(owner,payNum);
 		}
 
 		///<summary>False when it was not voided: the reason was shown, or the user stopped.</summary>
@@ -180,7 +171,14 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.PaymentCreate,DateTime.Today)) {
 				return false;
 			}
-			Payment payment=Payments.GetPayment(PIn.Long(dataRow["PaymentNum"].ToString()));
+			Payment payment=null;
+			long payNumOriginal=PIn.Long(dataRow["PaymentNum"].ToString());
+			if(!LedgerL.IsReadThroughApi) {
+				payment=Payments.GetPayment(payNumOriginal);
+			}
+			else if(!LedgerL.TrySave(owner,() => payment=OpenPmsDentalBusiness.Api.Rows.ApiRows.Get<Payment>(payNumOriginal))) {//its number, clinic and patient
+				return false;
+			}
 			if(IsXWeb(dataRow)) {
 				long patNum=PIn.Long(dataRow["PatNum"].ToString());
 				string alias=dataRow["Alias"].ToString();

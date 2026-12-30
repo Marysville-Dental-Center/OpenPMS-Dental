@@ -2,7 +2,8 @@
 
 Status: built, **switched off** (`ApiRouting.AreasReadInThisBuild` is empty). The database is still read, and the windows look and work as before.
 
-These windows are read through [the OpenPMS API](../specs/api-reads.md) once the areas Ledger and Statements are switched on. The Billing List is in [READS-RECALLS](READS-RECALLS.md).
+These windows are read through [the OpenPMS API](../specs/api-reads.md) once the areas Ledger and Statements are switched on. The payment windows are in [READS-PAYMENTS](READS-PAYMENTS.md), the Billing List in
+[READS-RECALLS](READS-RECALLS.md).
 
 ## The windows
 
@@ -16,11 +17,16 @@ These windows are read through [the OpenPMS API](../specs/api-reads.md) once the
 | Statement: Export CSV | `getStatementCsv`, with `ExcludeTransfers` as the document was drawn; then `uploadDocumentFile` and `createDocument` (`Origin` `StatementCsv`). The e-mail attaches the same bytes | 3 |
 | Accounts for collection (`FormArManager`): the question about outstanding claims before accounts are sent | `HasUnreceivedClaim` of `listReceivableAccounts`: every claim that is not received but pre-authorizations, so capitation claims too, as from the database. The filter boxes keep `HasInsPending`, which leaves them out | none |
 | Statement: "since the balance was zero" | `IsSinceBalZero` with the save: the API works out the first day | none more |
+| A payment opened from the portal's payments (`PortalPaymentL`) | the rows of the payment, the patient and the family; then Edit Payment's own | 3 |
 | Finance Charges (`FormFinanceCharges`), Billing Defaults (`FormBillingDefaults`) | nothing to do: the runs are the API's, and the settings are lists in memory | none |
 
 `FormPatienteBill` is left as it is: nothing in the program opens it. The lines that did are commented out in `FormBilling.cs`.
 
-**In the code:** `FormRepeatChargeEdit.Reads.cs`, `FormStatementOptions.Reads.cs`, `ControlAccount.Reads.cs` (`SetReads`), and `ApiStatements.Create` and `Update`.
+**In the code:** `FormRepeatChargeEdit.Reads.cs`, `FormStatementOptions.Reads.cs`, `ControlAccount.Reads.cs` (`SetReads`), `LedgerL.OpenPayment`, and `ApiStatements.Create` and `Update`.
+
+## Not read through the API
+
+- **The token of a portal payment** that the program itself voids or gives back at the card company. The API never answers a token.
 
 ## What is different
 

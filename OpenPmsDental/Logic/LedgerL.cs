@@ -4,6 +4,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
@@ -124,6 +125,35 @@ namespace OpenPmsDental {
 				patientChosen=patient;
 			}
 			return patient;
+		}
+
+		///<summary>READS-BILLING: opens the window of a payment that a list names. False when the payment was deleted, or cannot be read now, which is shown.</summary>
+		public static bool OpenPayment(IWin32Window owner,long payNum) {
+			Payment? payment=null;
+			Patient? patient=null;
+			Family family=new Family();
+			void readFromApi() {
+				payment=ApiRows.Get<Payment>(payNum);
+				patient=payment==null ? null : ApiRows.Get<Patient>(payment.PatNum);
+				if(patient!=null) {
+					family=new Family(ApiRows.List(new PatientFilter { Guarantor=patient.Guarantor }).OrderBy(x => x.PatNum!=x.Guarantor).ThenBy(x => x.Birthdate).ToList());
+				}
+			}
+			if(!IsReadThroughApi) {
+				payment=Payments.GetPayment(payNum);
+				patient=payment==null ? null : Patients.GetPat(payment.PatNum);
+				family=patient==null ? family : Patients.GetFamily(patient.PatNum);
+			}
+			else if(!TrySave(owner,readFromApi)) {
+				return false;
+			}
+			if(payment==null || patient==null) {//The payment has been deleted
+				MsgBox.Show(owner,"This payment no longer exists.");
+				return false;
+			}
+			using FormPayment formPayment=new FormPayment(patient,family,payment,false);
+			formPayment.ShowDialog();
+			return true;
 		}
 
 		///<summary>What Edit Payment Plan Charge left: the charge changed or deleted. False when it was refused, which is shown.</summary>

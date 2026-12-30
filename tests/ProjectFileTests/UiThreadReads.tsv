@@ -732,7 +732,7 @@ ImageSelector	4
 InsPlanEditCheck	1
 JazzClassicCapture	1
 LabelSingle	1
-LedgerL	4
+LedgerL	7
 LegacySendL	3
 MarkupL	2
 MaterialsUsedL	3
@@ -760,7 +760,7 @@ PayPlanL	6
 PinBoard	7
 PluginLoader	1
 PopupHelper2	1
-PortalPaymentL	8
+PortalPaymentL	7
 PostcardsMenu	1
 PreAuthL	1
 PredetL	2
