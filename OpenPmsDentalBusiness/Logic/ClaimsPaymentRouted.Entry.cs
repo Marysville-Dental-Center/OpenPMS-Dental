@@ -175,8 +175,8 @@ namespace OpenPmsDentalBusiness {
 			List<ClaimProc> listChanged=listItemsMissing.Select(item => item.ClaimProcNum>0 ? listClaimProcsNow.Find(x => x.ClaimProcNum==item.ClaimProcNum && IsReceived(x))
 				: listNumsBefore==null ? null : listLeft.Find(x => IsKind(item,x) && IsReceived(x))).Where(x => x!=null).Select(x => x!).Distinct().ToList();
 			if(listChanged.Count>0) {
-				throw Api.Ledger.MoneySaves.MakeChangedSince(apiOperation,string.Join("; ",listChanged.Select(x => Lans.g("TableClaimProc","Ins Pay")+" "+x.InsPayAmt.ToStringNetFx("n",CultureInfo.CurrentCulture)+", "
-					+x.DateCP.ToString("d",CultureInfo.CurrentCulture))));
+				throw Api.Ledger.MoneySaves.MakeChangedSince(apiOperation,string.Join("; ",listChanged.Select(x => (x.Status==ClaimProcStatus.Preauth ? GetEstimateText(x.InsPayEst)
+					: Lans.g("TableClaimProc","Ins Pay")+" "+x.InsPayAmt.ToStringNetFx("n",CultureInfo.CurrentCulture))+", "+x.DateCP.ToString("d",CultureInfo.CurrentCulture))));
 			}
 			if(countThere>0) {
 				throw Api.Ledger.MoneySaves.MakeDeletedSince(apiOperation,isPartThere:true);
@@ -189,12 +189,18 @@ namespace OpenPmsDentalBusiness {
 			return claimPaymentEntry.Procedures?.Any(x => !string.IsNullOrEmpty(x.NewRow))==true;
 		}
 
+		///<summary>A preauthorization's row has no payment: what staff type, and what the carrier answers, is its estimate (FormClaimPayPreAuth).</summary>
+		private static string GetEstimateText(double insPayEst) {
+			return Lans.g("FormClaimPayPreAuth","Estimate")+" "+insPayEst.ToStringNetFx("n",CultureInfo.CurrentCulture);
+		}
+
 		///<summary>What staff typed in, for a message when its window is closed already. funcDescribe: a stored row in staff's words (code and tooth), "" for none.</summary>
 		public static string GetEntryText(ClaimPaymentEntry claimPaymentEntry,Func<long,string>? funcDescribe=null) {
 			List<ClaimPaymentEntryProceduresItem> listRows=claimPaymentEntry.Procedures??new List<ClaimPaymentEntryProceduresItem>();
 			string GetRowText(ClaimPaymentEntryProceduresItem item) {
 				string description=funcDescribe?.Invoke(item.FromClaimProcNum??item.ClaimProcNum)??"";
-				string text=(description=="" ? "" : description+": ")+Lans.g("TableClaimProc","Ins Pay")+" "+(item.InsPayAmt??0).ToString("n",CultureInfo.CurrentCulture)+", "+Lans.g("TableClaimProc","Deduct")+" "
+				string text=description=="" ? "" : description+": ";
+				text+=item.Status==nameof(ClaimProcStatus.Preauth) ? GetEstimateText((double)(item.InsPayEst??0)) : Lans.g("TableClaimProc","Ins Pay")+" "+(item.InsPayAmt??0).ToString("n",CultureInfo.CurrentCulture)+", "+Lans.g("TableClaimProc","Deduct")+" "
 					+(item.DedApplied??0).ToString("n",CultureInfo.CurrentCulture)+", "+Lans.g("TableClaimProc","Write-off")+" "+(item.WriteOff??0).ToString("n",CultureInfo.CurrentCulture);
 				DateOnly? dateCP=item.DateCP??claimPaymentEntry.DateCP;
 				if(dateCP!=null) {

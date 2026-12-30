@@ -500,6 +500,24 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(typed,"EOB 1");
 		}
 
+		///<summary>A preauthorization's rows have estimates and no payment: with "Ins Pay 0.00" what was typed would be lost, for its window is closed.</summary>
+		[TestMethod]
+		public void OfAPreauthorization_TheEstimatesAreTold() {
+			B.ClaimProc claimProc=new B.ClaimProc { ClaimProcNum=701,ProcNum=501,Status=B.ClaimProcStatus.Preauth,InsPayEst=1234.5,Remarks="Approved" };
+			ClaimPaymentEntry claimPaymentEntry=B.ClaimsPaymentRouted.MakePaymentEntry(B.ClaimsPaymentRouted.ModeByProcedure,new[] { claimProc });
+			string typed=B.ClaimsPaymentRouted.GetEntryText(claimPaymentEntry,x => x==701 ? "D2740 #14" : "");
+			StringAssert.Contains(typed,"D2740 #14: Estimate "+1234.5.ToString("n"));
+			StringAssert.Contains(typed,"Approved");
+			Assert.IsFalse(typed.Contains("Ins Pay",StringComparison.Ordinal),typed);
+			B.ClaimProc claimProcNow=claimProc.Copy();
+			Assert.IsTrue(B.ClaimsPaymentRouted.IsEntryThere(ApiOperations.ReceiveClaimPayment,claimPaymentEntry,new List<B.ClaimProc> { claimProcNow },new long[] { 701 }));
+			claimProcNow.InsPayEst=1100;
+			ApiException apiException=Assert.ThrowsExactly<ApiException>(() => B.ClaimsPaymentRouted.IsEntryThere(ApiOperations.ReceiveClaimPayment,claimPaymentEntry,new List<B.ClaimProc> { claimProcNow },
+				new long[] { 701 }));
+			StringAssert.Contains(apiException.Message,"Estimate "+1100.ToString("n"));
+			Assert.IsFalse(apiException.Message.Contains("Ins Pay",StringComparison.Ordinal),apiException.Message);
+		}
+
 		///<summary>The first try was done and its answer lost; staff found it in the list and deleted it, here or on another computer, and enter the same again. The API answers the old key as the first time, so the
 		///window would close with nothing there: it says so, and the next press is a new save.</summary>
 		[TestMethod]

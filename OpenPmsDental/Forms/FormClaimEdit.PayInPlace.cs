@@ -282,7 +282,11 @@ namespace OpenPmsDental {
 
 		private ClaimProc PayInPlace_Stage(ClaimProc claimProc,bool isReceiving) {
 			ClaimProc claimProcStaged=claimProc.Copy();
-			_dictPayStagedOld[claimProc.ClaimProcNum]=claimProc.Copy();
+			ClaimProc claimProcOld=claimProc.Copy();
+			if(claimProcOld.SecDateTEdit.Year<1880) {//ClaimProcsSeen: the rows could not be read after a save of this window that was not done. They are still those that it read last.
+				claimProcOld.SecDateTEdit=_claimRowsKnown.GetTime(claimProc.ClaimProcNum)??claimProcOld.SecDateTEdit;
+			}
+			_dictPayStagedOld[claimProc.ClaimProcNum]=claimProcOld;
 			if(isReceiving) {
 				ClaimPayEntry.SetStartingValues(claimProcStaged,DateTime.Now);
 				_hashSetPayReceiving.Add(claimProc.ClaimProcNum);

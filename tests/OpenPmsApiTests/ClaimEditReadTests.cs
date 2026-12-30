@@ -928,6 +928,62 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>The API went away during a save of the window, which stayed open, and is back: a payment typed into the grid is saved at once, with the times of the rows as they were read. The rows on the screen had lost
+		///them, and staff read that another user had changed the claim, and typed it again. A row that was changed since is still refused.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void APaymentTypedAfterASaveWithoutTheApi_IsSaved_AndARealChangeIsStillRefused() {
+			foreach(bool isChanged in new[] { false,true }) {
+				List<string> listMessages=WindowRig.Run(() => {
+					using ClaimRig claimRig=new ClaimRig(isApi:true);
+					FakeClaimsApi fakeClaimsApi=claimRig.Kit!.Server.Claims=new FakeClaimsApi();
+					fakeClaimsApi.AnswerProblem("saveClaimEdit",503,"","Not now.");
+					fakeClaimsApi.AnswerJson("receiveClaimPayment",new OpenPmsDentalBusiness.Api.Claim { ClaimNum=_claimEditDb.ClaimNumSent });
+					ApiClaims.FuncGetSessionOverride=OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride;
+					Func<ApiArea,bool>? funcIsRoutedBefore=ApiRouting.FuncIsRoutedOverride;
+					try {
+						claimRig.Show(_claimEditDb.ClaimNumSent);
+						ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Claims;
+						object Invoke(string method,params object?[] arrayArgs) {
+							MethodInfo methodInfo=typeof(FormClaimEdit).GetMethod(method,BindingFlags.Instance|BindingFlags.NonPublic)!;
+							return methodInfo.Invoke(claimRig.Window,arrayArgs)??"";
+						}
+						ClaimEditFacts claimEditFacts=claimRig.FactsOf(_claimEditDb.ClaimNumSent);
+						Claim claim=claimEditFacts.Claim.Copy();
+						ClaimRowsKnown claimRowsKnown=WindowRig.Get<ClaimRowsKnown>(claimRig.Window,"_claimRowsKnown");
+						bool isSaved=(bool)Invoke("OwnRowsWrite",(Func<bool>)(() => {
+							ClaimReads.Read(_claimEditDb.ClaimNumSent);//as before every save
+							claimRig.Practice!.IsDown=true;
+							return ClaimsEditRouted.SaveClaim(claim,null,null,null,null,x => null,out _,out _,claimSeen:new ClaimSeen(claim),claimRowsKnown:claimRowsKnown);
+						}),null);
+						claimRig.Practice!.IsDown=false;
+						Assert.IsFalse(isSaved);
+						ClaimProc claimProc=WindowRig.Get<List<ClaimProc>>(claimRig.Window,"_listClaimProcsForClaim").First(x => x.Status==ClaimProcStatus.NotReceived);
+						Assert.IsTrue(claimProc.SecDateTEdit.Year<1880,"The rows on the screen have no times now.");
+						Invoke("PayInPlace_StageReceiving");
+						Invoke("PayInPlace_RefreshRowTexts",-1,-1);
+						ClaimProc claimProcStored=claimEditFacts.ClaimProcs.First(x => x.ClaimProcNum==claimProc.ClaimProcNum);
+						if(isChanged) {
+							claimProcStored.SecDateTEdit=claimProcStored.SecDateTEdit.AddMinutes(1);
+						}
+						bool isPaid=(bool)Invoke("PayInPlace_Save");
+						Assert.AreEqual(!isChanged,isPaid);
+						List<FakeClaimsApi.Call> listCalls=fakeClaimsApi.Calls.FindAll(x => x.OperationId=="receiveClaimPayment");
+						Assert.AreEqual(isChanged ? 0 : 1,listCalls.Count);
+						if(!isChanged) {
+							DateTimeOffset dateTimeOffset=listCalls[0].BodyJson!["Procedures"]!.AsArray().First(x => x!["ClaimProcNum"]!.GetValue<long>()==claimProc.ClaimProcNum)!["SecDateTEdit"]!.GetValue<DateTimeOffset>();
+							Assert.AreEqual(claimProcStored.SecDateTEdit,PracticeClock.FromApi(dateTimeOffset),"For the API to compare once more.");
+						}
+					}
+					finally {
+						ApiRouting.FuncIsRoutedOverride=funcIsRoutedBefore;
+						ApiClaims.FuncGetSessionOverride=null;
+					}
+				});
+				Assert.AreEqual(isChanged,listMessages.Any(x => x.Contains("Another user changed this claim's procedures",StringComparison.Ordinal)),string.Join(" | ",listMessages));
+			}
+		}
+
 		///<summary>CLICKS: Save closes the window. The claim before it is the one shown, with its version; nothing is asked until a save goes out.</summary>
 		[TestMethod]
 		[Timeout(180000)]
