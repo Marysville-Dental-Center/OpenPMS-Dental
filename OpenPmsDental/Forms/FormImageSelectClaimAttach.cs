@@ -50,6 +50,8 @@ namespace OpenPmsDental{
 		///<summary>CLAIM-FILES: set by Edit Claim for a claim through the OpenPMS API while the API does not print a PDF's or TIFF's pages: a PDF or
 		///TIFF is attached as its pages, one PNG each (ClaimAttachPages).</summary>
 		public bool IsPagesAsPictures=false;
+		///<summary>CLAIM-FILES: set by Edit Claim for a claim through the OpenPMS API when the API prints a PDF's or TIFF's pages itself: only a file that it refuses to print is attached as its pages.</summary>
+		public bool IsPagesPrinted=false;
 		private static readonly string _snipSketchURI="ms-screensketch";
 		///<summary> Keeps track of how long we've been trying to kill all running Snip Tool processes </summary>
 		private Stopwatch _stopwatchKillSnipToolProcesses=new Stopwatch();
@@ -582,24 +584,20 @@ namespace OpenPmsDental{
 				extensionAttach=".pdf";
 				displayedFileName=Path.ChangeExtension(document.FileName,".pdf");
 			}
-			if(IsPagesAsPictures && ClaimAttachPages.IsPaged(document.FileName)) {
-				//CLAIM-FILES: the API prints pictures only, so each page goes as a picture of its own
-				List<byte[]> listPages;
-				try {
-					listPages=ClaimAttachPages.GetPagePictures(document.FileName,arrayBytesAttach,"DocNum "+document.DocNum);
-				}
-				catch(InvalidOperationException ex) {
-					MessageBox.Show(this,Lan.g(this,"The file could not be attached.")+"\r\n"+ex.Message);
-					return;
-				}
-				for(int i=0;i<listPages.Count;i++) {
-					if(!WriteAttachment(listPages[i],".png",ClaimAttachPages.GetPageDisplayName(displayedFileName,i,listPages.Count))) {
-						return;
-					}
-				}
+			//CLAIM-FILES: where the API prints pictures only, and for a file that it refuses to print, each page goes as a picture of its own
+			List<(byte[] FileBytes,string Extension,string DisplayedFileName)> listToAttach;
+			try {
+				listToAttach=ClaimAttachPages.GetToAttach(arrayBytesAttach,extensionAttach,displayedFileName,IsPagesAsPictures,IsPagesPrinted,"DocNum "+document.DocNum);
+			}
+			catch(InvalidOperationException ex) {
+				MessageBox.Show(this,Lan.g(this,"The file could not be attached.")+"\r\n"+ex.Message);
 				return;
 			}
-			WriteAttachment(arrayBytesAttach,extensionAttach,displayedFileName);
+			foreach((byte[] arrayBytesOne,string extensionOne,string nameOne) in listToAttach) {
+				if(!WriteAttachment(arrayBytesOne,extensionOne,nameOne)) {
+					return;
+				}
+			}
 		}
 
 		///<summary>Writes the attachment's bytes under a new name in the claim attachments folder (or cloud storage), sets ClaimAttachNew and adds

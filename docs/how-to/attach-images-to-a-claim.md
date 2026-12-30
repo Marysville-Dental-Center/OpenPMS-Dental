@@ -25,7 +25,10 @@ as a JPEG), PDF, Word (DOC, DOCX) and text files (attached as a PDF).
 
 When the claim goes through the OpenPMS API, which prints the attachments when it mails or faxes the claim:
 
-- a PDF or TIFF is attached as its pages, one picture a page ("narrative page 1 of 2.png"), until the API prints PDF pages itself;
+- a PDF or TIFF is attached as its pages, one picture a page ("narrative page 1 of 2.png"), until the API prints PDF pages itself; afterwards
+  only a file that it cannot print is: an older kind of fax, a PDF that may not be printed, some forms;
+- a PDF that needs a password is refused: open it, print it to a PDF (Microsoft Print to PDF), and attach that one;
+- a PDF or TIFF with more than 200 pages is refused: divide it, and attach the parts;
 - a Word document is refused: in Word, **File** > **Save As** > **PDF**, then attach the PDF.
 
 ## Attach the primary insurance's EOB to a secondary claim

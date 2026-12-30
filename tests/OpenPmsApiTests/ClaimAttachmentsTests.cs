@@ -56,6 +56,32 @@ namespace OpenPmsApi.Tests {
 				}
 			}
 		}
+
+		///<summary>CLAIM-FILES: the API names a file that it cannot print by its number; staff see which file it is.</summary>
+		[TestMethod]
+		public void NameAttachments_TheFileAfterItsNumber_Once() {
+			List<ClaimAttach> listClaimAttaches=new List<ClaimAttach> { new ClaimAttach { ClaimAttachNum=12,DisplayedFileName="narrative.pdf" },new ClaimAttach { ClaimAttachNum=200,DisplayedFileName="chart $1.pdf" },
+				new ClaimAttach { ClaimAttachNum=13,DisplayedFileName="" } };
+			string reason=OpenPmsApiClaimAttachments.NameAttachments("Attachment 12 needs a password. Print it to a PDF.",listClaimAttaches);
+			Assert.AreEqual("Attachment 12 (narrative.pdf) needs a password. Print it to a PDF.",reason);
+			Assert.AreEqual(reason,OpenPmsApiClaimAttachments.NameAttachments(reason,listClaimAttaches),"a second time");
+			Assert.AreEqual("The attachment number 200 (chart $1.pdf) has more than 200 pages; attachments 121 and 13 have not.",
+				OpenPmsApiClaimAttachments.NameAttachments("The attachment number 200 has more than 200 pages; attachments 121 and 13 have not.",listClaimAttaches));
+			Assert.AreEqual("",OpenPmsApiClaimAttachments.NameAttachments(null,listClaimAttaches));
+			Assert.AreEqual("Attachment 12",OpenPmsApiClaimAttachments.NameAttachments("Attachment 12",null));
+		}
+
+		///<summary>CLAIM-FILES: what the API says of a file that it cannot print stands in the Delivery row in its own words.</summary>
+		[TestMethod]
+		public void ARefusedAttachment_IsSaidInTheDeliveryRow() {
+			const string REASON="Attachment 12 is a PDF that needs a password to open. Attach one without a password.";
+			ClaimDeliveryState claimDeliveryState=OpenPmsApiClaimDelivery.GetState(new OpenPmsDentalBusiness.Api.ClearinghouseDelivery { State=OpenPmsDentalBusiness.Api.Clearinghouse.ClearinghouseApiClient.StateFailed,
+				Parts=new List<OpenPmsDentalBusiness.Api.ClearinghouseDeliveryPart> { new OpenPmsDentalBusiness.Api.ClearinghouseDeliveryPart { State=OpenPmsDentalBusiness.Api.Clearinghouse.ClearinghouseApiClient.StateFailed,FailReason=REASON,
+					MayBeWithPayer=false } } });
+			StringAssert.Contains(OpenPmsApiClaimDelivery.GetText(claimDeliveryState,x => x),REASON);
+			StringAssert.Contains(OpenPmsApiClaimsToSend.GetReasonText(null,null,REASON,x => x),REASON);
+		}
+
 		[TestMethod]
 		public void IsApiConnection_OnlyTheOpenPmsApi() {
 			Assert.IsTrue(OpenPmsApiClaimAttachments.IsApiConnection(new Clearinghouse { CommBridge=EclaimsCommBridge.OpenPmsApi }));

@@ -15,6 +15,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using OpenPmsDentalBusiness.Api;
 
 namespace OpenPmsDentalBusiness.Eclaims {
@@ -115,6 +116,20 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 			return Lans.g("OpenPmsApiClaimAttachments","The OpenPMS API cannot print")+" "+DescribeKind(GetExtension(fileName))+" "
 				+Lans.g("OpenPmsApiClaimAttachments","with the claim, so it was not attached. Attach an image instead (JPEG, PNG, BMP or GIF).");
+		}
+
+		///<summary>CLAIM-FILES: why the API did not send the claim, with the file's shown name after the attachment's number, by which the API names it: "Attachment 12 (narrative.pdf) needs a password". For the
+		///screen only: a file's name may name the patient. A second time changes nothing.</summary>
+		public static string NameAttachments(string? reason,IEnumerable<ClaimAttach>? listClaimAttaches) {
+			string text=reason??"";
+			if(text=="" || listClaimAttaches==null) {
+				return text;
+			}
+			foreach(ClaimAttach claimAttach in listClaimAttaches.Where(x => x.ClaimAttachNum>0 && !string.IsNullOrWhiteSpace(x.DisplayedFileName))) {
+				text=Regex.Replace(text,@"\battachment(\s+(number|no\.))?\s+#?"+claimAttach.ClaimAttachNum.ToString(CultureInfo.InvariantCulture)+@"\b(?!\s*\()",
+					x => x.Value+" ("+claimAttach.DisplayedFileName+")",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
+			}
+			return text;
 		}
 
 		///<summary>"a PDF", "a TIFF image", or "this kind of file (.ext)".</summary>

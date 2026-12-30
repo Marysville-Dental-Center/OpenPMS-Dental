@@ -90,6 +90,7 @@ namespace OpenPmsDental {
 			if(IsDisposed) {
 				return;
 			}
+			claimDeliveryState.Reason=OpenPmsApiClaimAttachments.NameAttachments(claimDeliveryState.Reason,_claim?.Attachments);//CLAIM-FILES: which file the API cannot print
 			_claimDeliveryState=claimDeliveryState;
 			bool isShown=claimDeliveryState.Kind!=ClaimDeliveryKind.NotSentThroughApi;
 			labelDelivery.Visible=isShown;

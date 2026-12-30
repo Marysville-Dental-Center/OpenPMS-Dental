@@ -1865,6 +1865,10 @@ too long at Save (an auto note, for example), the window names the box and stays
 - Insurance Payment (EOB): several outstanding claims of one patient always stand in the same order.
 - **Lists, Insurance Plans, with more than 200 plans:** the list has the first 200 in the order chosen. It had any 200 of them, so a plan could be missing where it belongs ([READS-INS](../port-notes/READS-INS.md#3-the-lists)).
 - Combine Insurance Plans: a plan that is edited from this window shows its new values, and is compared and combined by them.
+- **A PDF form attached to a claim:** what was typed or ticked in it is on the pictures that go to the payer, whatever program filled it in. With some forms it was missing, and nothing said so
+  ([CLAIM-FILES](../port-notes/CLAIM-FILES.md)).
+- **A text file attached to a claim from the patient's images** goes through the OpenPMS API too. It was refused as a PDF.
+- **A PDF that can't be attached** (it needs a password, or has more than 200 pages) says what to do.
 - **A claim form's background** is shown and printed whatever the ending of its name is (`.JPG`, `.jpeg` and `.png` too). It was left out before, and nothing said so.
 - **A clinic's own picture on a sheet** is shown on the screen too, not only on paper.
 - With the images in cloud storage, the Forms menu of the Images module lists the blank forms again.

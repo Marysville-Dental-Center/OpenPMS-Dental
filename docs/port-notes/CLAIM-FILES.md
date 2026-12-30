@@ -24,6 +24,12 @@ rename it to "Attached files", and allow not just images but also PDF, TIFF, etc
 - **The OpenPMS API's connection** (`OpenPmsApiClaimAttachments`): `IsPrintable` takes .pdf, .tif and .tiff when the capabilities list
   Feature `AttachmentPages` on `/clearinghouse/mailings` (`IsAttachmentPagesServed`, `FuncIsAttachmentPagesServedOverride` for tests); Edit
   Claim sets `IsPagesAsPictures` while they do not. A Word document is refused with how to save it as a PDF.
+- **What the API refuses to print although it prints pages** (2026-12-30; [design, section 3](../specs/claim-attach-files.md#3-on-the-openpms-apis-connection)):
+  with the feature listed Edit Claim sets `IsPagesPrinted`, and `ClaimAttachPages.GetToAttach` makes pictures only of a fax of group 3
+  (`TiffCompressions`), a PDF that may not be printed (`PdfPagePictures.GetFacts`) and a form whose entries have no pictures of their own
+  (`PdfFormAppearances`). `OpenPmsApiClaimAttachments.NameAttachments` puts the file's name after the number in the API's refusal.
+- **Corrected on the way:** a form whose entries have no pictures of their own was attached with the entries missing, and nothing said so; and a
+  text file from the patient's images was made a PDF that Edit Claim then refused, while the API prints pictures only.
 
 Nothing in the database changes; no fork step.
 
@@ -31,6 +37,7 @@ Nothing in the database changes; no fork step.
 
 - `tests/OpenPmsApiTests/ClaimAttachmentsTests.cs`: 3 new (the feature on and off, without a session, Word refused); the tests before keep
   the feature off.
+- `tests/PdfLibraryTests/ClaimAttachRefusedTests.cs` (new, 10): the files that the API refuses, made in the test.
 - `tests/PdfLibraryTests/ClaimAttachFilesTests.cs` (new, 10): the kinds, the text PDF, the photo JPEG, the PDF's and TIFF's pages, the
   limits and broken files.
 
@@ -43,6 +50,7 @@ is cut or moved, only texts change. Approved by the owner on 2026-12-21 (`approv
 
 ## Not done here
 
-- The OpenPMS API's printing of a PDF's and TIFF's pages: specified in OpenPMS-Dental-API and designed for OpenPMS-Dental-API-Service,
-  whose session builds it ([design, section 4](../specs/claim-attach-files.md#4-the-openpms-apis-part)).
+- The OpenPMS API's printing of a PDF's and TIFF's pages: written in OpenPMS-Dental-API-Service, in a later version than the one in use
+  ([design, section 4](../specs/claim-attach-files.md#4-the-openpms-apis-part)).
+- Asking for the password of a PDF that needs one: it is refused with what to do, as before.
 - A WebP or HEIC already in the patient's images (imported in the Imaging module) is not converted when attached; it is refused as before.

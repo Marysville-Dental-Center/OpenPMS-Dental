@@ -3037,9 +3037,11 @@ namespace OpenPmsDental{
 			formImageSelectClaimAttach.CanAttachDoc=true;
 			formImageSelectClaimAttach.CanAttachPdf=true;
 			formImageSelectClaimAttach.IsTextAsPdf=true;
-			//CLAIM-FILES: while the OpenPMS API prints pictures only, a PDF's or TIFF's pages go as pictures
-			formImageSelectClaimAttach.IsPagesAsPictures=OpenPmsApiClaimAttachments.IsApiConnection(_clearinghouse)
-				&& !OpenPmsApiClaimAttachments.IsAttachmentPagesServed();
+			//CLAIM-FILES: while the OpenPMS API prints pictures only, a PDF's or TIFF's pages go as pictures; afterwards those of a file that it refuses to print
+			bool isApiConnection=OpenPmsApiClaimAttachments.IsApiConnection(_clearinghouse);
+			bool isPagesPrinted=isApiConnection && OpenPmsApiClaimAttachments.IsAttachmentPagesServed();
+			formImageSelectClaimAttach.IsPagesAsPictures=isApiConnection && !isPagesPrinted;
+			formImageSelectClaimAttach.IsPagesPrinted=isPagesPrinted;
 			formImageSelectClaimAttach.HasPrimaryEobAttached=OpenPmsApiClaimAttachments.HasEobAttached(_claim.ClaimType,_claim.Attachments);
 			formImageSelectClaimAttach.ShowDialog();
 			if(formImageSelectClaimAttach.DialogResult!=DialogResult.OK){

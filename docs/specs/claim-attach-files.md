@@ -1,7 +1,7 @@
 # Files attached to a claim: PDF, Word, text and every common picture (CLAIM-FILES)
 
-Status (2026-12-20): **built** in the program ([port note CLAIM-FILES](../port-notes/CLAIM-FILES.md)); the OpenPMS API's part (a PDF's
-and a TIFF's pages printed with the claim) is specified in the specification repository and designed for its implementation, not built yet.
+Status (2026-12-30): **built** in the program ([port note CLAIM-FILES](../port-notes/CLAIM-FILES.md)); the OpenPMS API's part (a PDF's
+and a TIFF's pages printed with the claim) is written there and comes with a later version of it; the program goes by the feature it lists.
 Owner decisions:
 [owner-questions.md](../decisions/owner-questions.md#claim-files-pdf-word-and-other-files-attached-to-a-claim-2026-12-20).
 
@@ -52,6 +52,22 @@ pages; a file over a limit, or one that cannot be read, is refused whole with th
   file's pages as pictures, one PNG each, named "<file> page 2 of 3": PDFium draws a PDF's pages (the long side 2000 pixels, about 180 dots
   an inch on a letter page), GDI+ reads a TIFF's. Once the API lists the feature, the file goes as it is, and the Send Claims warning no
   longer counts PDF and TIFF attachments as files the API cannot print.
+- **What the API refuses to print although it lists the feature** goes as pictures still, so that nothing stops going
+  (`ClaimAttachPages.NeedsPictures`):
+
+  | File | What Attach Files does |
+  |---|---|
+  | a TIFF in fax group 3 (Compression 2 or 3) | its pages as pictures |
+  | a PDF that may not be printed | its pages as pictures: who attaches it can read it |
+  | a form with something filled in that has no picture of its own (no appearance) | its pages as pictures, with what was filled in: PDFium makes the pictures of texts and choices, a ticked box gets a cross (`PdfFormAppearances`, in a copy that is only drawn) |
+  | such a form that does not let itself be changed | refused: print it to a PDF, and attach that one |
+  | a PDF that needs a password to open | refused, as before: open it, print it to a PDF, and attach that one. The program does not ask for the password |
+  | more than 200 pages | refused, as before: divide it, and attach the parts |
+
+- **A file that was attached otherwise** (before, for another connection, or as a medical claim's EOB) and that the API cannot print: it
+  refuses the claim before anything is sent, with the attachment's number and what to do. Its words stand in Claims to Send and in Edit Claim's
+  Delivery row, there with the file's name after the number.
+- **On a payer's website** the attached file itself is uploaded, as it is. **The cover letter of a paper claim** counts the pages that follow it.
 - **A Word document** is refused on this connection: "The OpenPMS API cannot print a Word document with the claim, so it was not attached.
   In Word, save it as a PDF (File, Save As, PDF), then attach the PDF." Printing a Word document needs Word; the API runs on a server.
 - **A primary EOB** keeps its own rules (PRIMARY-EOB).
@@ -65,7 +81,7 @@ Other connections (DentalXChange, EDS, NEA/Manual) get the file as it is, as Can
   dated 2026-12-20.
 - **Implementation** (OpenPMS-Dental-API-Service): a design of the printing of the pages (rendering a PDF's pages on the server, a TIFF's
   frames, the limits, the failure reasons), the printable kinds of the attachment check, and the feature listed in the capabilities when
-  built. That repository's session builds it.
+  built. Written there on 2026-12-30.
 
 ## 5. Tests
 
@@ -74,6 +90,8 @@ Other connections (DentalXChange, EDS, NEA/Manual) get the file as it is, as Can
 - `tests/PdfLibraryTests/ClaimAttachFilesTests.cs`: the kinds by name; a text file made a PDF (one letter page with the text drawn on it,
   an empty file one page, 200 lines four pages, too large refused, the wrapping); a photo made a JPEG of its size, a file that is no picture
   refused; a PDF's pages and a TIFF's frames as PNGs; broken files refused whole.
+- `tests/PdfLibraryTests/ClaimAttachRefusedTests.cs`: a made-up file of each kind that the API refuses (section 3), as pictures or refused
+  with what to do; what was filled in is on the picture; an ordinary file goes as it is.
 
 ## Gallery
 

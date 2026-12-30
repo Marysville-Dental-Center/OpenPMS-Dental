@@ -24,6 +24,8 @@ namespace OpenPmsDental {
 		public int CountPages;
 		///<summary>"" when the PDF was opened; otherwise why not, for the log (no file name).</summary>
 		public string Failure="";
+		///<summary>It was not opened because it needs a password.</summary>
+		public bool NeedsPassword;
 
 		public bool IsOpened => Failure=="";
 
@@ -33,6 +35,15 @@ namespace OpenPmsDental {
 			}
 			ListBitmaps.Clear();
 		}
+	}
+
+	///<summary>CLAIM-FILES: what PDFium says of a PDF without drawing it.</summary>
+	public sealed class PdfFacts {
+		///<summary>False: it could not be read, or needs a password.</summary>
+		public bool IsOpened;
+		public int CountPages;
+		///<summary>False when whoever protected it does not let it be printed.</summary>
+		public bool MayPrint;
 	}
 
 	///<summary>Pictures of a PDF's pages, drawn by PDFium (PRIMARY-EOB).</summary>
@@ -55,6 +66,9 @@ namespace OpenPmsDental {
 		private const int FPDFBitmap_BGRA=4;
 		private const int FPDF_ANNOT=0x01;
 		private const uint COLOR_WHITE=0xFFFFFFFF;
+		private const uint ERROR_PASSWORD=4;
+		///<summary>Bit 3 of a protected PDF's permissions (ISO 32000, table 22).</summary>
+		private const uint PERMISSION_PRINT=0x04;
 
 		///<summary>PDFium's functions (public/fpdfview.h of the PDFium the package is built from).</summary>
 		private static class NativeMethods {
@@ -66,6 +80,9 @@ namespace OpenPmsDental {
 			internal static extern uint FPDF_GetLastError();
 			[DllImport(DLL,CallingConvention=CallingConvention.Cdecl)]
 			internal static extern int FPDF_GetPageCount(IntPtr document);
+			///<summary>All bits when the PDF is not protected.</summary>
+			[DllImport(DLL,CallingConvention=CallingConvention.Cdecl)]
+			internal static extern uint FPDF_GetDocPermissions(IntPtr document);
 			[DllImport(DLL,CallingConvention=CallingConvention.Cdecl)]
 			internal static extern IntPtr FPDF_LoadPage(IntPtr document,int page_index);
 			[DllImport(DLL,CallingConvention=CallingConvention.Cdecl)]
@@ -107,6 +124,41 @@ namespace OpenPmsDental {
 			Bitmap? bitmap=result.ListBitmaps[0];
 			result.ListBitmaps.Clear();//handed to the caller
 			return bitmap;
+		}
+
+		///<summary>CLAIM-FILES: the page count and whether it may be printed. Never throws for a bad PDF.</summary>
+		public static PdfFacts GetFacts(byte[]? arrayBytes) {
+			PdfFacts pdfFacts=new PdfFacts();
+			if(arrayBytes==null || arrayBytes.Length==0 || arrayBytes.Length>MAX_FILE_BYTES) {
+				return pdfFacts;
+			}
+			try {
+				lock(_lockPdfium) {
+					NativeMethods.FPDF_InitLibrary();
+					IntPtr pointerData=Marshal.AllocHGlobal(arrayBytes.Length);
+					IntPtr document=IntPtr.Zero;
+					try {
+						Marshal.Copy(arrayBytes,0,pointerData,arrayBytes.Length);
+						document=NativeMethods.FPDF_LoadMemDocument(pointerData,arrayBytes.Length,IntPtr.Zero);
+						if(document!=IntPtr.Zero) {
+							pdfFacts.CountPages=NativeMethods.FPDF_GetPageCount(document);
+							pdfFacts.IsOpened=pdfFacts.CountPages>0;
+							pdfFacts.MayPrint=(NativeMethods.FPDF_GetDocPermissions(document)&PERMISSION_PRINT)!=0;
+						}
+					}
+					finally {
+						if(document!=IntPtr.Zero) {
+							NativeMethods.FPDF_CloseDocument(document);
+						}
+						Marshal.FreeHGlobal(pointerData);
+					}
+				}
+			}
+			catch(Exception ex) when(ex is DllNotFoundException || ex is EntryPointNotFoundException || ex is BadImageFormatException) {
+				Logger.WriteLine("CLAIM-FILES: PDFium could not be loaded: "+ex.GetType().Name,LOG_DIRECTORY);
+				return new PdfFacts();
+			}
+			return pdfFacts;
 		}
 
 		///<summary>The size of a page of widthPoints by heightPoints drawn with its long side sizeLongSide pixels (clamped to 1..MAX_SIDE_PIXELS),
@@ -162,7 +214,9 @@ namespace OpenPmsDental {
 				Marshal.Copy(arrayBytes,0,pointerData,arrayBytes.Length);
 				document=NativeMethods.FPDF_LoadMemDocument(pointerData,arrayBytes.Length,IntPtr.Zero);
 				if(document==IntPtr.Zero) {
-					result.Failure="PDFium could not open it ("+DescribeError(NativeMethods.FPDF_GetLastError())+")";
+					uint error=NativeMethods.FPDF_GetLastError();
+					result.NeedsPassword=error==ERROR_PASSWORD;
+					result.Failure="PDFium could not open it ("+DescribeError(error)+")";
 					return;
 				}
 				int countPages=NativeMethods.FPDF_GetPageCount(document);
