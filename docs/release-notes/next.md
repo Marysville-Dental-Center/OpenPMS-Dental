@@ -480,7 +480,6 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - Billing/Finance Charges does not start with a billing charge or a number of days that is mistyped. The charge counted as 0.
 - A payment plan's charge that somebody else has just deleted: Edit in the Account says so. The program ended.
 - Edit Payment Plan, Create Schedule: when the plan's date is in locked time, the old schedule stays. It was gone from the window after the message.
-- A dynamic payment plan: an amount override that is mistyped is said and changes nothing. It took the override away, and the plan's total and charges changed.
 - **Edit Payment asks before it saves** when more would be paid on a procedure, an adjustment or a payment plan charge than is left on it, for example since a payment for it was entered on another computer meanwhile.
 - **Money that is on no charge** pays the same open charges on every computer.
 - **A second card charge or a refund** is a payment of its own. It replaced the first one.
