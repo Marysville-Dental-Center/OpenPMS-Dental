@@ -265,39 +265,45 @@ namespace BPROCTests {
 		[DataRow(true)]
 		[DataRow(false)]
 		public void EditProcedure_New_AddExistingAdj_WithoutAnAnswerOrRefused_ThenCancel_DeletesNothingOfTheAccount(bool isDone) {
-			Patient patient=NewPatient("AdjLost");
-			Adjustment adjustmentBefore=AdjustmentT.MakeAdjustment(patient.PatNum,-20,adjDate:DateTime.Today.AddDays(-30),procDate:DateTime.Today.AddDays(-30),adjNote:"Before");
-			Adjustment adjustmentOther=AdjustmentT.MakeAdjustment(patient.PatNum,-7,adjDate:DateTime.Today.AddDays(-20),procDate:DateTime.Today.AddDays(-20));
-			double balance=GetBalance(patient);
-			Assert.AreEqual(-27,balance);
-			Procedure procedure=ProcedureT.CreateProcedure(patient,"Z7310",ProcStat.C,"",100,provNum:PrefC.GetLong(PrefName.PracticeDefaultProv));
-			Adjustment adjustmentOfPlan=AdjustmentT.MakeAdjustment(patient.PatNum,-3,procNum:procedure.ProcNum);
-			Adjustment adjustmentMade=null!;
-			List<string> listMessages=AttachThenCancel(patient,procedure,adjustmentBefore,(adjustment,adjustmentOld) => {
-				if(isDone) {
-					Adjustments.UpdateChanged(adjustment,adjustmentOld);
-				}
-				throw new OpenPmsDentalBusiness.Api.ApiUnavailableException("updateAdjustment","The OpenPMS API is not answering.");
-			},Adjustments.UpdateChanged,out string textDelete,formProcEdit => {
-				adjustmentMade=AdjustmentT.MakeAdjustment(patient.PatNum,-5,procNum:procedure.ProcNum);
-				WindowRig.CallThis(formProcEdit,"ExistingAdj_Made",adjustmentMade);
-				Adjustment adjustmentMoved=Adjustments.GetOne(adjustmentOther.AdjNum);//on another computer
-				adjustmentMoved.ProcNum=procedure.ProcNum;
-				Adjustments.Update(adjustmentMoved);
-			});
-			Assert.AreEqual(1,listMessages.Count,string.Join("\n",listMessages));
-			Adjustment adjustmentAfter=Adjustments.GetOne(adjustmentBefore.AdjNum);
-			Assert.IsNotNull(adjustmentAfter,"It was on the account before.");
-			Assert.AreEqual((0L,adjustmentBefore.ProcDate,-20.0,"Before"),(adjustmentAfter.ProcNum,adjustmentAfter.ProcDate,adjustmentAfter.AdjAmt,adjustmentAfter.AdjNote));
-			Assert.IsNotNull(Adjustments.GetOne(adjustmentOther.AdjNum),"Somebody else put it there.");
-			Assert.IsNull(Adjustments.GetOne(adjustmentMade.AdjNum));
-			Assert.IsNull(Adjustments.GetOne(adjustmentOfPlan.AdjNum));
-			Assert.AreNotEqual("",textDelete,"The procedure stays for the other one's sake, and it is said.");
-			adjustmentOther=Adjustments.GetOne(adjustmentOther.AdjNum);
-			adjustmentOther.ProcNum=0;
-			Adjustments.Update(adjustmentOther);
-			Procedures.Delete(procedure.ProcNum);
-			Assert.AreEqual(balance,GetBalance(patient));
+			OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=x => false;//the account and its aging are in this database, as the API would keep them
+			try {
+				Patient patient=NewPatient("AdjLost");
+				Adjustment adjustmentBefore=AdjustmentT.MakeAdjustment(patient.PatNum,-20,adjDate:DateTime.Today.AddDays(-30),procDate:DateTime.Today.AddDays(-30),adjNote:"Before");
+				Adjustment adjustmentOther=AdjustmentT.MakeAdjustment(patient.PatNum,-7,adjDate:DateTime.Today.AddDays(-20),procDate:DateTime.Today.AddDays(-20));
+				double balance=GetBalance(patient);
+				Assert.AreEqual(-27,balance);
+				Procedure procedure=ProcedureT.CreateProcedure(patient,"Z7310",ProcStat.C,"",100,provNum:PrefC.GetLong(PrefName.PracticeDefaultProv));
+				Adjustment adjustmentOfPlan=AdjustmentT.MakeAdjustment(patient.PatNum,-3,procNum:procedure.ProcNum);
+				Adjustment adjustmentMade=null!;
+				List<string> listMessages=AttachThenCancel(patient,procedure,adjustmentBefore,(adjustment,adjustmentOld) => {
+					if(isDone) {
+						Adjustments.UpdateChanged(adjustment,adjustmentOld);
+					}
+					throw new OpenPmsDentalBusiness.Api.ApiUnavailableException("updateAdjustment","The OpenPMS API is not answering.");
+				},Adjustments.UpdateChanged,out string textDelete,formProcEdit => {
+					adjustmentMade=AdjustmentT.MakeAdjustment(patient.PatNum,-5,procNum:procedure.ProcNum);
+					WindowRig.CallThis(formProcEdit,"ExistingAdj_Made",adjustmentMade);
+					Adjustment adjustmentMoved=Adjustments.GetOne(adjustmentOther.AdjNum);//on another computer
+					adjustmentMoved.ProcNum=procedure.ProcNum;
+					Adjustments.Update(adjustmentMoved);
+				});
+				Assert.AreEqual(1,listMessages.Count,string.Join("\n",listMessages));
+				Adjustment adjustmentAfter=Adjustments.GetOne(adjustmentBefore.AdjNum);
+				Assert.IsNotNull(adjustmentAfter,"It was on the account before.");
+				Assert.AreEqual((0L,adjustmentBefore.ProcDate,-20.0,"Before"),(adjustmentAfter.ProcNum,adjustmentAfter.ProcDate,adjustmentAfter.AdjAmt,adjustmentAfter.AdjNote));
+				Assert.IsNotNull(Adjustments.GetOne(adjustmentOther.AdjNum),"Somebody else put it there.");
+				Assert.IsNull(Adjustments.GetOne(adjustmentMade.AdjNum));
+				Assert.IsNull(Adjustments.GetOne(adjustmentOfPlan.AdjNum));
+				Assert.AreNotEqual("",textDelete,"The procedure stays for the other one's sake, and it is said.");
+				adjustmentOther=Adjustments.GetOne(adjustmentOther.AdjNum);
+				adjustmentOther.ProcNum=0;
+				Adjustments.Update(adjustmentOther);
+				Procedures.Delete(procedure.ProcNum);
+				Assert.AreEqual(balance,GetBalance(patient));
+			}
+			finally {
+				OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride=null;
+			}
 		}
 
 		///<summary>The same when the network is away as it is put back: nothing is deleted, and it is said.</summary>
