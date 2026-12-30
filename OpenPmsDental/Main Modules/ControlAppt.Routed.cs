@@ -45,10 +45,18 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>Copy Appointment Structure: a new unscheduled appointment without procedures. False, having said why, when it was not stored.</summary>
+		private bool Routed_StoreCopy(Appointment appointment) {
+			return AppointmentL.TrySave(this,() => {
+				AppointmentCalls.IsRouted();//throws when the API cannot be used
+				AppointmentEdits.Save(new AppointmentEditSave(appointment,null) { IsNew=true },AppointmentL.Ask);
+			});
+		}
+
 		///<summary>A double click on the schedule for a patient just added: the appointment has its time from now on (a draft), with the patient's status when the operatory is for
 		///prospective patients; Edit Appointment's Save enters it, its Cancel takes it back.</summary>
 		private void Routed_NewPatientAppt(Operatory operatory,DateTime dateTime,DateTime dateTimeAskedToArrive) {
-			Appointment appointment=Appointments.CreateNewAppointment(_patient,operatory,dateTime,dateTimeAskedToArrive,null,contrApptPanel.ListSchedules,isInserting:false);
+			Appointment appointment=Appointments.ComposeNewAppointment(_patient,operatory,dateTime,dateTimeAskedToArrive,null,contrApptPanel.ListSchedules);
 			if(!AppointmentL.TryStoreDraft(this,appointment)) {
 				RefreshPeriod();
 				return;

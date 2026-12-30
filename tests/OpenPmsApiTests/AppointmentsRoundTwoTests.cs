@@ -47,6 +47,19 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(body.ContainsKey("IsNew"));
 		}
 
+		///<summary>Copy Appointment Structure in the schedule's menu.</summary>
+		[TestMethod]
+		public void ACopyOfItsStructure_IsANewUnscheduledOne_WithoutAPlace() {
+			_kit.ServePlaced(ApiOperations.SaveAppointmentEdit);
+			B.Appointment appointmentCopy=B.Appointments.CopyStructure(AppointmentsApiKit.MakeAppointment(61));
+			AppointmentEdits.Save(new AppointmentEditSave(appointmentCopy,null) { IsNew=true },null);
+			JsonObject jsonObjectAppointment=_kit.GetBody()["Appointment"]!.AsObject();
+			Assert.AreEqual("UnschedList",(string?)jsonObjectAppointment["AptStatus"]);
+			Assert.IsFalse(jsonObjectAppointment.ContainsKey("AptDateTime") || jsonObjectAppointment.ContainsKey("Op"));
+			Assert.AreNotEqual(0,appointmentCopy.AptNum,"The pinboard takes it by its number.");
+			_kit.AssertRequests("POST /appointments/SaveEdit");
+		}
+
 		[TestMethod]
 		public void LabCases_AreAttachedByTheSaveThatStoresTheAppointment() {
 			_kit.ServePlaced(ApiOperations.SaveAppointmentEdit);

@@ -576,4 +576,7 @@ row for a day, the first in any of these types.
 | L5 and B5 in Edit Appointment | `IsLingualClassV` of the window's procedures |
 | the Task button of Edit Appointment | the tasks of the appointment, as Tasks for Appointment reads them; without an answer no second task is started |
 | Quick Add, and the procedures of an appointment type | the code, the tooth, and the provider and clinic that the window shows are sent; the fee and the rest are the API's to fill in ([one way for every window](READS-TP.md#the-buttons), which says when it may be switched on). No coverage and no fee is read |
-| Add | reads the coverage and the fees still: Edit Procedure shows the fee before anything is stored, which is `lookupFee`'s to say; not in the client yet |
+| Add | `lookupFee` says the fee that Edit Procedure shows before anything is stored; the coverage is read by that window, and what was used of the benefits only when the window of an estimate is opened |
+| the turnaround times of Edit Lab Case | the holidays of all days up to the due date in one question (the schedule's rows that are nobody's), not one for each day |
+| Copy Appointment Structure | a new unscheduled appointment through the save of Edit Appointment |
+| what stands beside the schedule before its first answer | the lab cases and the production goal are empty: the database was asked for them |

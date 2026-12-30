@@ -180,6 +180,7 @@ namespace OpenPmsApi.Tests {
 				"INSERT INTO procbuttonitemvisit (ProcButtonItemNum,Visit) VALUES (90102,1),(90104,2)",
 				"INSERT INTO schedule (ScheduleNum,SchedDate,SchedType,ProvNum,EmployeeNum) VALUES (990901,'2031-01-01',1,901,0),(990902,'2033-01-01',3,0,901),(990903,'2032-01-01',2,0,0),"//the tests' database has the low numbers
 					+"(990904,'2032-02-01',0,0,0),(990905,'2030-12-31',1,901,0),(990906,'2033-01-02',1,901,0)",
+				"INSERT INTO schedule (ScheduleNum,SchedDate,SchedType,Status,ClinicNum) VALUES (990907,'2031-03-04',0,2,0),(990908,'2031-03-05',0,2,802),(990909,'2031-03-06',0,0,0),(990910,'2031-03-06',1,2,0),(990911,'2031-04-01',0,2,0)",
 				"INSERT INTO journalentry (AccountNum,DateDisplayed,DebitAmt) VALUES (901,'2031-01-01',5),(901,'2031-01-02',6)",
 				"INSERT INTO benefit (CodeGroupNum) VALUES (901),(901),(902),(0)",
 				"INSERT INTO userod (UserNum,UserName,IsHidden,UserNumCEMT) VALUES (909,'Central Sample',1,5)",
@@ -422,6 +423,9 @@ namespace OpenPmsApi.Tests {
 			("procedure codes of the auto notes",() => string.Join(";",AutoNoteProcCodes.GetAll().Select(x => x.AutoNoteNum+" "+x.ProcCodes))+";"+AutoNoteProcCodes.GetForAutoNote(903)+AutoNoteProcCodes.GetForAutoNote(902)),
 			("codes of a procedure button",() => string.Join(";",ProcButtonItemVisits.GetCodeVisitsForButton(901).Select(x => x.CodeNum+" "+x.Visit))),
 			("schedules of two years",() => Show(Schedules.GetTwoYearPeriod(new DateTime(2031,1,1)).OrderBy(x => x.ScheduleNum))),
+			("holidays",() => string.Join("/",new[] { 0L,801L,802L }.Select(x => string.Join(",",Schedules.GetHolidays(new DateTime(2031,3,1),new DateTime(2031,3,31),x).OrderBy(y => y).Select(y => y.Day))))
+				+" "+LabTurnarounds.ComputeDueDate(new DateTime(2031,3,3),1).ToString("yyyy-MM-dd HH",CultureInfo.InvariantCulture)//the 4th is a holiday
+				+" "+LabTurnarounds.ComputeDueDate(new DateTime(2031,2,28),20).ToString("yyyy-MM-dd HH",CultureInfo.InvariantCulture)),
 			("an account that is in use",() => JournalEntries.IsInUse(901)+","+JournalEntries.IsInUse(902)),
 			("benefits of the code groups",() => string.Join(";",CodeGroupResets.GetBenefitCounts().OrderBy(x => x.Key).Select(x => x.Key+" "+x.Value))),
 			("fees of one schedule, clinic and provider",() => string.Join("/",new[] { (901L,0L,0L),(901L,801L,0L),(901L,0L,902L),(903L,0L,0L) }.Select(x => Show(Fees.GetListExactAllDates(x.Item1,x.Item2,x.Item3))))),

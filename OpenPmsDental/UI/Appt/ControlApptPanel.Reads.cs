@@ -19,6 +19,8 @@ namespace OpenPmsDental.UI {
 		///<summary>Of the picture that was drawn last: one of a day is not shown in the columns of a week.</summary>
 		private bool _isPictureWeekly;
 
+		private static bool IsReadThroughApi => OpenPmsDentalBusiness.Api.ApiRouting.IsReadInThisBuild(OpenPmsDentalBusiness.Api.ApiArea.Appointments);
+
 		///<summary>What is drawn is not of the days asked for: it takes no click and is not drawn anew.</summary>
 		[Browsable(false)]
 		public bool IsContentOld => _screenLoadNoticeKind!=ScreenLoadNoticeKind.None;
@@ -38,10 +40,13 @@ namespace OpenPmsDental.UI {
 		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
 		public Func<long,long>? FuncGetPictureDocNum { get; set; }
 
-		///<summary>The blockouts that are drawn of that day in that operatory (0: in any), for the checks before something is saved, which the API makes again. Null, and they are read, while the schedule is
+		///<summary>The blockouts that are drawn of that day in that operatory (0: in any), for the checks before something is saved, which the API makes again. They are read while the schedule is
 		///read from the database.</summary>
-		private List<Schedule>? GetBlockoutsShown(DateTime dateTime,long opNum) {
-			return FuncGetAppointment==null ? null : ListSchedules.FindAll(x => x.SchedType==ScheduleType.Blockout && x.SchedDate.Date==dateTime.Date && (opNum==0 || x.Ops.Contains(opNum)));
+		private List<Schedule> GetBlockoutsShown(DateTime dateTime,long opNum) {
+			if(!IsReadThroughApi) {
+				return Schedules.GetAllForDateAndType(dateTime,ScheduleType.Blockout,listOpNums:new List<long> { opNum });
+			}
+			return ListSchedules.FindAll(x => x.SchedType==ScheduleType.Blockout && x.SchedDate.Date==dateTime.Date && (opNum==0 || x.Ops.Contains(opNum)));
 		}
 
 		#region The picture in the bubble
@@ -50,7 +55,7 @@ namespace OpenPmsDental.UI {
 
 		///<summary>It comes in the background, and the bubble is drawn again with it. Null: none, or not here yet. The caller disposes it.</summary>
 		private Bitmap? GetBubblePicture(long aptNum,long patNum) {
-			long docNum=FuncGetPictureDocNum!(aptNum);
+			long docNum=FuncGetPictureDocNum?.Invoke(aptNum)??0;
 			if(docNum==_docNumBubble) {
 				return _bitmapBubblePicture==null ? null : new Bitmap(_bitmapBubblePicture);
 			}

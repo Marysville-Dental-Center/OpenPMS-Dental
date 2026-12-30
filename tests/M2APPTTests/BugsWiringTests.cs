@@ -79,7 +79,7 @@ namespace M2APPTTests {
 		///Database Maintenance keeps nothing of appointments to itself.</summary>
 		[TestMethod]
 		public void Parity_ANewAppointmentIsStoredBeforeItsWindowOpens() {
-			AssertInOrder(Method("Main Modules","ControlAppt.Routed.cs","Routed_NewPatientAppt"),"Appointments.CreateNewAppointment(","AppointmentL.TryStoreDraft(","AppointmentL.MakeEditOfNew(",".ShowDialog()");
+			AssertInOrder(Method("Main Modules","ControlAppt.Routed.cs","Routed_NewPatientAppt"),"Appointments.ComposeNewAppointment(","AppointmentL.TryStoreDraft(","AppointmentL.MakeEditOfNew(",".ShowDialog()");
 			AssertInOrder(RepoFiles.StripLineComments(RepoFiles.Read("OpenPmsDental","Forms","FormApptsOther.cs")),"Appointments.Insert(appointment);","AppointmentL.TryStoreDraft(this,appointment)","AppointmentL.MakeEditOfNew(");
 			AssertInOrder(Method("Logic","AppointmentL.cs","CreatePlannedAppt"),"Appointments.Insert(appointment);","TryStoreDraft(null,appointment)","MakeEditOfNew(","ShowDialog()");
 			foreach(string fileName in new[] { "FormDatabaseMaintenance.cs","FormDatabaseMaintenancePat.cs" }) {

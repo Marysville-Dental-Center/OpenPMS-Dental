@@ -294,8 +294,18 @@ namespace OpenPmsDental{
 			if(listTurnaround.SelectedIndex==-1){
 				return;
 			}
-			DateTime dateDue=LabTurnarounds.ComputeDueDate
-				(MiscData.GetNowDateTime().Date,_listLabTurnarounds[listTurnaround.SelectedIndex].DaysActual);
+			int daysActual=_listLabTurnarounds[listTurnaround.SelectedIndex].DaysActual;
+			DateTime dateDue=DateTime.MinValue;
+			void ComputeDueDate() {
+				dateDue=LabTurnarounds.ComputeDueDate(MiscData.GetNowDateTime().Date,daysActual);
+			}
+			if(!IsReadThroughApi) {
+				ComputeDueDate();
+			}
+			else if(!ApiListWindow.TryRead(this,ComputeDueDate)) {//the holidays
+				listTurnaround.SelectedIndex=-1;
+				return;
+			}
 			textDateDue.Text=dateDue.ToShortDateString()+" "+dateDue.ToShortTimeString();
 			listTurnaround.SelectedIndex=-1;
 		}

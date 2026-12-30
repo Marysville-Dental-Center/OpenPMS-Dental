@@ -545,6 +545,25 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(listSent.Count>1 && listSent.Skip(1).All(x => x.EndsWith(" "+(procedureCode.IsHygiene && _appointment.ProvHyg!=0 ? _appointment.ProvHyg : _appointment.ProvNum),StringComparison.Ordinal)),string.Join(" | ",listSent));
 		}
 
+		///<summary>Add: the fee comes from the API, and neither the coverage nor the fees are read before the procedure's window opens.</summary>
+		[TestMethod]
+		public void Add_TakesTheFeeFromTheApi_AndReadsNoCoverage() {
+			using Rig rig=new Rig(isApi:true);
+			long codeNum=_dictProcs["Free"].CodeNum;
+			rig.Kit!.Api.Serve(ApiOperations.LookupFee,call => new JsonObject { ["CodeNum"]=codeNum,["Amount"]=81.5m,["FeeSched"]=3 });
+			InWindow(() => new FormApptEdit(_appointment.AptNum),form => {
+				Pump();
+				object? composed=null;
+				List<string> listCommands=ClaimWindowRig.Listen(() => composed=typeof(FormApptEdit).GetMethod("Reads_ComposeProc",FLAGS)!.Invoke(form,new object[] { codeNum }));
+				(Procedure procedure,Family family)=((Procedure,Family))composed!;
+				Assert.AreEqual(81.5,procedure.ProcFee);
+				Assert.AreEqual(codeNum+" "+_patient.PatNum+" "+ProcStat.TP,procedure.CodeNum+" "+procedure.PatNum+" "+procedure.ProcStatus);
+				Assert.IsNotNull(family.GetPatient(_patient.PatNum));
+				CollectionAssert.AreEqual(new string[0],listCommands.Where(x => System.Text.RegularExpressions.Regex.IsMatch(x,@"(FROM|JOIN) (fee|insplan|inssub|patplan|benefit|claimproc|discountplan\w*|substitutionlink|procedurelog)\b",
+					System.Text.RegularExpressions.RegexOptions.IgnoreCase)).ToArray());
+			});
+		}
+
 		///<summary>The clinic that is chosen in the window is that of what Quick Add and the appointment type enter then, before Save. It was the clinic that the appointment had when the window opened. From the database, with the fees:
 		///BPAYTests.ClinicOfAppointmentProcsTests.</summary>
 		[TestMethod]

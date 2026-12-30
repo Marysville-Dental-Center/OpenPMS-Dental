@@ -16,8 +16,8 @@ namespace OpenPmsDental {
 	public partial class FormReactivationEdit : FormODBase {
 		private readonly TextLimits _textLimits=new TextLimits();//TEXT-LENGTHS
 		public Reactivation ReactivationCur;
-		///<summary>What the list that opens the window shows of the patient already: the name, first name first, and the last contact as Reactivations.GetLastContactText writes it. Null: both are read.</summary>
-		public (string name,string lastContact)? PatientShown;
+		///<summary>What the list that opens the window shows of the patient already: the name, first name first, and the last contact as Reactivations.GetLastContactText writes it. The window reads neither.</summary>
+		public (string name,string lastContact) PatientShown;
 
 		///<summary></summary>
 		public FormReactivationEdit(long patNum) {
@@ -41,8 +41,8 @@ namespace OpenPmsDental {
 		}
 
 		private void FormReactivationEdit_Load(object sender, System.EventArgs e) {
-			textPatName.Text=PatientShown?.name??Patients.GetNameFL(ReactivationCur.PatNum);
-			textDateLastContacted.Text=PatientShown?.lastContact??Reactivations.GetLastContactText(Reactivations.GetDateLastContacted(ReactivationCur.PatNum));
+			textPatName.Text=PatientShown.name;
+			textDateLastContacted.Text=PatientShown.lastContact;
 			comboStatus.Items.AddDefNone();
 			comboStatus.Items.AddDefs(Defs.GetDefsForCategory(DefCat.RecallUnschedStatus,isShort:true));
 			comboStatus.SetSelectedDefNum(ReactivationCur.ReactivationStatus);

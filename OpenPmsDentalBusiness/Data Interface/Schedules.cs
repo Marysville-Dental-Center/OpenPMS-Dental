@@ -811,20 +811,26 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Goes to the db to look for overlaps if listSchedulesPossiblyOverlapping is null. Implemented for blockouts, 
 		///but should work for other types, too. If listSchedulesPossiblyOverlapping is set, will not go to the database.</summary>
-		public static bool Overlaps(Schedule schedule,List<Schedule> listSchedulesPossiblyOverlapping=null){
+		public static bool Overlaps(Schedule schedule){
 			Meth.NoCheckMiddleTierRole();
-			List<Schedule> listSchedulesOverlap;
-			return Overlaps(schedule,out listSchedulesOverlap,listSchedulesPossiblyOverlapping);
+			return Overlaps(schedule,out List<Schedule> _);
 		}
 
-		///<summary>Goes to the db to look for overlaps if listSchedulesPossiblyOverlapping is null. Implemented for blockouts, 
-		///but should work for other types, too. If listSchedulesPossiblyOverlapping is set, will not go to the database and use the list to find
-		///overlapping schedules.</summary>
-		public static bool Overlaps(Schedule schedule,out List<Schedule> listSchedulesOverlap,List<Schedule> listSchedulesPossiblyOverlapping=null) {
+		///<summary>Looks among these only.</summary>
+		public static bool Overlaps(Schedule schedule,List<Schedule> listSchedulesPossiblyOverlapping){
 			Meth.NoCheckMiddleTierRole();
-			if(listSchedulesPossiblyOverlapping==null) {
-				listSchedulesPossiblyOverlapping=Schedules.GetDayList(schedule.SchedDate);
-			}
+			return Overlaps(schedule,out List<Schedule> _,listSchedulesPossiblyOverlapping);
+		}
+
+		///<summary>Goes to the db to look for overlaps. Implemented for blockouts, but should work for other types, too.</summary>
+		public static bool Overlaps(Schedule schedule,out List<Schedule> listSchedulesOverlap) {
+			Meth.NoCheckMiddleTierRole();
+			return Overlaps(schedule,out listSchedulesOverlap,Schedules.GetDayList(schedule.SchedDate));
+		}
+
+		///<summary>Will not go to the database and use the list to find overlapping schedules.</summary>
+		public static bool Overlaps(Schedule schedule,out List<Schedule> listSchedulesOverlap,List<Schedule> listSchedulesPossiblyOverlapping) {
+			Meth.NoCheckMiddleTierRole();
 			listSchedulesOverlap=Schedules.GetListForType(listSchedulesPossiblyOverlapping,schedule.SchedType,schedule.ProvNum)
 				.FindAll(x => x.ScheduleNum!=schedule.ScheduleNum //not the same schedule
 					&& (x.SchedType!=ScheduleType.Blockout || schedule.Ops.Any(y => x.Ops.Contains(y)))//blockout that shares at least one op
@@ -1312,18 +1318,24 @@ namespace OpenPmsDentalBusiness{
 			return Crud.ScheduleCrud.SelectMany(command);
 		}
 		
-		public static bool DateIsHoliday(DateTime date){
+		///<summary>The days from dateStart to dateEnd, both with them, that are a holiday of the whole practice or of that clinic.</summary>
+		public static List<DateTime> GetHolidays(DateTime dateStart,DateTime dateEnd,long clinicNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetBool(MethodBase.GetCurrentMethod(),date);
+				return Meth.GetObject<List<DateTime>>(MethodBase.GetCurrentMethod(),dateStart,dateEnd,clinicNum);
 			}
-			string command="SELECT COUNT(*) FROM schedule "
-				//only count holiday schedules for the entire practice or for the currently selected clinic
-				+"WHERE (ClinicNum=0 OR ClinicNum="+POut.Long(Clinics.ClinicNum)+") "
-				+"AND Status="+POut.Int((int)SchedStatus.Holiday)+" "
-				+"AND SchedType="+POut.Int((int)ScheduleType.Practice)+" "
-				+"AND SchedDate="+POut.Date(date);
-			string result=Db.GetCount(command);
-			return result!="0";
+			List<Schedule> listSchedules;
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Appointments)) {//a holiday is nobody's: without the hours of the providers and employees and the blockouts, which are most of the rows
+				listSchedules=Api.Rows.ApiRows.List(new Api.Rows.ScheduleFilter { DateStart=dateStart,DateEnd=dateEnd,ProvNum=0,EmployeeNum=0,BlockoutType=0 });
+			}
+			else {
+				string command="SELECT * FROM schedule "
+					+"WHERE Status="+POut.Int((int)SchedStatus.Holiday)+" "
+					+"AND SchedType="+POut.Int((int)ScheduleType.Practice)+" "
+					+"AND SchedDate BETWEEN "+POut.Date(dateStart)+" AND "+POut.Date(dateEnd);
+				listSchedules=Crud.ScheduleCrud.SelectMany(command);
+			}
+			return listSchedules.FindAll(x => x.Status==SchedStatus.Holiday && x.SchedType==ScheduleType.Practice && (x.ClinicNum==0 || x.ClinicNum==clinicNum))
+				.Select(x => x.SchedDate.Date).Distinct().ToList();
 		}
 
 		///<summary>Gets all schedules for the given date and schedule type. Can optionally skip including ops in the schedule objects. If a list of 

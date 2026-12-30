@@ -49,6 +49,8 @@ namespace ApiTrialTests.Reads {
 				.Concat(EachClinic(x,y => Dunnings.Refresh(new List<long> { y,-2 }))));
 			yield return MakeRows<Disease>("Diseases, patients of a problem",new[] { "DiseaseDefs.GetPatientCount" },"",x => Each(x,"disease","DiseaseDefNum",y => DiseaseDefs.GetPatientCount(y).ToString()));
 			yield return MakeRows<Schedule>("Schedules, two years",new[] { "Schedules.GetTwoYearPeriod" },"",x => new[] { Ask("since a year",() => Schedules.GetTwoYearPeriod(x.Now.Date.AddYears(-1))) });
+			yield return MakeRows<Schedule>("Schedules, holidays",new[] { "Schedules.GetHolidays" },"",x => new[] { 0L }.Concat(GetNums(x,"clinic","ClinicNum")).Select(y => Ask("two years, clinic "+y,() =>
+				string.Join(",",Schedules.GetHolidays(x.Now.Date.AddYears(-1),x.Now.Date.AddYears(1),y).OrderBy(z => z).Select(z => z.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture))))));
 			yield return MakeRows<CDSPermission>("CDSPermissions",new[] { "CDSPermissions.GetAll","CDSPermissions.GetForUser" },"",x => After(() => CDSPermissions.GetAll(),Ask("all",() => CDSPermissions.GetAll()))
 				.Concat(Each(x,"cdspermission","UserNum",y => CDSPermissions.GetForUser(y))));
 			yield return MakeRows<ComputerPref>("ComputerPrefs",new[] { "ComputerPrefs.GetRows" },"",x => EachText("SELECT ComputerName FROM computerpref GROUP BY ComputerName HAVING COUNT(*)=1 ORDER BY ComputerName",y => ComputerPrefs.GetForComputer(y)));//one without a row would get it

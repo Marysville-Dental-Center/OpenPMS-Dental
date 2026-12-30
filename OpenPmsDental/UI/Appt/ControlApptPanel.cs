@@ -4705,7 +4705,7 @@ namespace OpenPmsDental.UI{
 				{
 					try {
 						long patNum=PIn.Long(dataRow["PatNum"].ToString());
-						if(FuncGetPictureDocNum!=null) {
+						if(IsReadThroughApi) {
 							bitmapPatPict=GetBubblePicture(PIn.Long(dataRow["AptNum"].ToString()),patNum);
 						}
 						else {

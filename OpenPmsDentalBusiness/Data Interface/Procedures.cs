@@ -5067,10 +5067,15 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Constructs a procedure from a passed-in codenum. Does not prompt you to fill in info like toothNum, etc. 
 		///Does NOT insert the procedure into the DB, just returns it.</summary>
-		///<param name="funcGetFee">READS-TP: ProcedureFees.Lookup, where the OpenPMS API is asked for the fee: the lists of the coverage and of the fees may then be null.</param>
 		public static Procedure ConstructProcedureForAppt(long codeNum,Appointment appt,Patient pat,List<PatPlan> listPatPlans,
-			List<InsPlan> listInsPlans,List<InsSub> listInsSubs,List<Fee> listFees=null,Func<Procedure,double> funcGetFee=null)
+			List<InsPlan> listInsPlans,List<InsSub> listInsSubs,List<Fee> listFees=null)
 		{
+			Meth.NoCheckMiddleTierRole();
+			return ConstructProcedureForAppt(codeNum,appt,pat,x => Procedures.GetProcFee(pat,listPatPlans,listInsSubs,listInsPlans,x,listFees:listFees));
+		}
+
+		///<summary>With the fee from funcGetFee: ProcedureFees.Lookup asks the OpenPMS API for it (READS-TP), and nobody needs the coverage and the fees.</summary>
+		public static Procedure ConstructProcedureForAppt(long codeNum,Appointment appt,Patient pat,Func<Procedure,double> funcGetFee) {
 			Meth.NoCheckMiddleTierRole();
 			Procedure proc=new Procedure();
 			proc.CodeNum=codeNum;
@@ -5087,7 +5092,7 @@ namespace OpenPmsDentalBusiness {
 			#endregion ProvNum
 			proc.ClinicNum=appt.ClinicNum;
 			proc.MedicalCode=procCodeCur.MedicalCode;
-			proc.ProcFee=funcGetFee!=null ? funcGetFee(proc) : Procedures.GetProcFee(pat,listPatPlans,listInsSubs,listInsPlans,proc,listFees:listFees);
+			proc.ProcFee=funcGetFee(proc);
 			//FB-3g: no TP default note on the procedure; it goes into the visit's group note when the procedure is completed.
 			//dx
 			//nextaptnum

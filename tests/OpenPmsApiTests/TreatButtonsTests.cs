@@ -96,7 +96,7 @@ namespace OpenPmsApi.Tests {
 				}
 				Appointment appointment=new Appointment { PatNum=_treatDb.Tina.PatNum,ProvNum=_treatDb.Tina.PriProv,AptDateTime=DateTime.Today.AddDays(4) };
 				Procedure procedureForAppt=new Procedure();
-				Assert.AreEqual("",string.Join("\n",Watch(() => procedureForAppt=Procedures.ConstructProcedureForAppt(codeNum,appointment,patientData.Patient,null,null,null,funcGetFee:ProcedureFees.Lookup))));
+				Assert.AreEqual("",string.Join("\n",Watch(() => procedureForAppt=Procedures.ConstructProcedureForAppt(codeNum,appointment,patientData.Patient,ProcedureFees.Lookup))));
 				Assert.AreEqual(812.5,procedureForAppt.ProcFee);
 			});
 		}

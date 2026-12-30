@@ -565,8 +565,7 @@ namespace OpenPmsDental{
 			}
 			if(!PrefC.GetBool(PrefName.ApptPreventChangesToCompleted) //The preference is turned off.
 				|| (appointment.AptStatus!=ApptStatus.Complete)//The appointment status is not complete. Allow changes.
-				|| (listProceduresAttached==null && PatientAppointmentsL.IsReadThroughApi)//READS-APPT: the save looks at its procedures, and refuses
-				|| !Appointments.HasCompletedProcsAttached(appointment.AptNum,listProceduresAttached))//Apt does not have completed procedures attached
+				|| !HasCompletedProcs(appointment.AptNum,listProceduresAttached))//Apt does not have completed procedures attached
 			{
 				return false;
 			}
@@ -595,6 +594,17 @@ namespace OpenPmsDental{
 				MsgBox.Show(msg);
       }
 			return true;
+		}
+
+		///<summary>listProceduresAttached: those of the window, null when there is none.</summary>
+		private static bool HasCompletedProcs(long aptNum,List<Procedure> listProceduresAttached) {
+			if(listProceduresAttached!=null) {
+				return listProceduresAttached.Any(x => x.AptNum==aptNum && x.ProcStatus==ProcStat.C);
+			}
+			if(PatientAppointmentsL.IsReadThroughApi) {
+				return false;//READS-APPT: the save looks at its procedures, and refuses
+			}
+			return Appointments.HasCompletedProcsAttached(aptNum);
 		}
 	}
 

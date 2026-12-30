@@ -146,7 +146,7 @@ namespace OpenPmsDental {
 			PayerHistoryShown payerHistoryShown=new PayerHistoryShown();
 			PayerHistoryRead? payerHistoryRead=payerHistoryClient.ReadLine(payerHistoryAsk.AptNum,CultureInfo.CurrentCulture,x => Lans.g("FormApptEdit",x));
 			payerHistoryShown.Line=payerHistoryRead?.Line??"";
-			if(payerHistoryAsk.ListProcNums!=null) {
+			if(!IsReadThroughApi && payerHistoryAsk.ListProcNums!=null) {
 				payerHistoryShown.ListProcPortions=Appointments.GetPatientPortions(payerHistoryAsk.PatNum,payerHistoryAsk.ListProcNums);
 			}
 			return payerHistoryShown;

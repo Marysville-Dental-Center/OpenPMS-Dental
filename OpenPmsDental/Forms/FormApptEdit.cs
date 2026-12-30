@@ -173,7 +173,7 @@ namespace OpenPmsDental{
 			_timerLockDelay.Tick+=timerLockDelay_Tick;
 			_timerLockDelay.Interval=Math.Max((int)(CodeBase.ODTimeSpan.FromSeconds(PrefC.GetDouble(PrefName.FormClickDelay,doUseEnUSFormat: true)).TotalMilliseconds),1);
 			_timerLockDelay.Start();
-			_loadData=_appointmentEditData?.LoadData??ApptEdit.GetLoadData(_appointment,IsNew);
+			_loadData=IsReadThroughApi ? _appointmentEditData.LoadData : ApptEdit.GetLoadData(_appointment,IsNew);
 			_listProceduresForAppointment=_loadData.ListProceduresForAppointment;
 			_listAppointments=_loadData.ListAppointments;
 			if(_listAppointments.Find(x => x.AptNum==_appointment.AptNum)==null) {
@@ -1005,6 +1005,10 @@ namespace OpenPmsDental{
 				return;
 			}
 			using IDisposable savesOfScreen=Reads_Saves();
+			if(IsFeeOfAddFromApi) {
+				Reads_AddProc(formProcCodes.CodeNumSelected);
+				return;
+			}
 			Reads_NeedCoverage();
 			ProcedureCode procedureCode=ProcedureCodes.GetProcCode(formProcCodes.CodeNumSelected);
 			List<SubstitutionLink> listSubstitutionLinks=SubstitutionLinks.GetAllForPlans(_listInsPlans);
@@ -1015,7 +1019,7 @@ namespace OpenPmsDental{
 				new List<Appointment>(){appointmentShown},listSubstitutionLinks,discountPlanNum);
 			Procedure procedure=Procedures.ConstructProcedureForAppt(formProcCodes.CodeNumSelected,appointmentShown,_patient,_listPatPlans,_listInsPlans,_listInsSubs,listFees);
 			if(AppointmentCalls.IsOn()) {
-				Routed_AddProc(procedure);
+				Routed_AddProc(procedure,_family);
 				return;
 			}
 			procedure.ProcStatus=ProcStat.D;
@@ -2781,7 +2785,7 @@ namespace OpenPmsDental{
 				listProceduresGridSelected[i].AptNum=_appointment.AptNum;
 				listProceduresGridSelected[i].PlannedAptNum=_appointment.AptNum;
 			}
-			Appointments.SetProcDescript(_appointment,listProceduresGridSelected,_appointmentEditData?.ProcNumsLingualClassV);
+			Reads_SetProcDescript(listProceduresGridSelected);
 			if(_appointmentOld.AptNum > 0 && !isCheckedBySave) {
 				//There is an edge case to handle: Completed appt is set back to Scheduled and procedures are set back to TP.
 				//This temporarily sets AptNums on the procs to 0 which clears the appointment.ProcDescript.

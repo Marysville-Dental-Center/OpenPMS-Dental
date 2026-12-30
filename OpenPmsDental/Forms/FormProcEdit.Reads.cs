@@ -47,6 +47,13 @@ namespace OpenPmsDental {
 			return listProceduresTP.TakeWhile(x => x.ProcNum!=procNum).SelectMany(x => ClaimProcs.GetHistForProc(listClaimProcs,x,x.CodeNum)).ToList();
 		}
 
+		///<summary>GetHistsLoop by all planned procedures of the patient as they are stored now, without what payment plans have of other patients: their estimates are not the patient's.</summary>
+		public static List<ClaimProcHist> GetHistsLoopOfPatient(long procNum,long patNum) {
+			List<Procedure> listProcedures=Procedures.Refresh(patNum).FindAll(x => x.ProcStatus==ProcStat.TP);
+			listProcedures.Sort(ProcedureLogic.CompareProcedures);
+			return GetHistsLoop(procNum,listProcedures,ClaimProcs.RefreshForTP(patNum));
+		}
+
 		///<summary>False: not read this way. Else the rest of Load and Shown is done when the procedure is there.</summary>
 		private bool Reads_Open() {
 			if(!ProcedureReads.IsOn() || IsNew || _isQuickAdd || _procedure.ProcNum<=0) {

@@ -2382,13 +2382,13 @@ namespace OpenPmsDental {
 					break;
 				case MenuItemNames.CareCreditAcceptDeclineOffer:
 					appointment=GetAppointmentShown(contrApptPanel.SelectedAptNum);
-					if(ApptIsNull(appointment)) { return; }
+					if(ApptIsNull(appointment) || IsGoneFromSchedule(appointment)) { return; }
 					decimal total=GetPatientPortionShown(appointment);
 					CareCreditL.LaunchQuickScreenIndividualPage(Patients.GetPat(appointment.PatNum),appointment.ProvNum,appointment.ClinicNum,(double)total);
 					break;
 				case MenuItemNames.CareCreditApplicationNeeded:
 					appointment=GetAppointmentShown(contrApptPanel.SelectedAptNum);
-					if(ApptIsNull(appointment)) { return; }
+					if(ApptIsNull(appointment) || IsGoneFromSchedule(appointment)) { return; }
 					total=GetPatientPortionShown(appointment);
 					CareCreditL.LaunchCreditApplicationPage(Patients.GetPat(appointment.PatNum),appointment.ProvNum,appointment.ClinicNum,(double)total,(double)total);
 					break;
@@ -2687,7 +2687,7 @@ namespace OpenPmsDental {
 			}
 			schedule.ScheduleNum=0;//Because Schedules.Overlaps() ignores matching ScheduleNums and we used the Copy() function above. Also, we insert below, so a new key will be created anyway.
 			List<Schedule> listSchedulesOverlap;
-			if(Schedules.Overlaps(schedule,out listSchedulesOverlap,GetSchedulesInTheWay())) {
+			if(Schedules.Overlaps(schedule,out listSchedulesOverlap,GetSchedulesInTheWay(schedule.SchedDate))) {
 				if(!PrefC.GetBool(PrefName.ReplaceExistingBlockout) || !Schedules.IsAppointmentBlocking(schedule.BlockoutType)) {
 					MsgBox.Show(this,"Blockouts not allowed to overlap.");
 					return;
@@ -3515,7 +3515,11 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Fills the lab summary for the day.</summary>
-		private void FillLab(int countNotRec) {
+		private void FillLab(int? countNotRec) {
+			if(countNotRec==null) {//READS-S2: nobody knows yet
+				textLab.Text="";
+				return;
+			}
 			if(countNotRec==0) {
 				textLab.Font=new Font(UiTheme.FontBody.FontFamily,LayoutManager.Scale(UiTheme.FontBody.SizeInPoints),FontStyle.Regular);//The body token (UI-2a-5).
 				textLab.ForeColor=Color.Black;
@@ -3552,8 +3556,8 @@ namespace OpenPmsDental {
 				textProdGoal.Text="";
 				return;
 			}
-			if(_appointmentPeriodScreen?.Shown!=null) {//READS-S2: it came with the days
-				textProdGoal.Text=(_appointmentPeriodScreen.Shown.ProductionGoal??0).ToString("c0");
+			if(IsPeriodReadThroughApi) {//READS-S2: it comes with the days
+				textProdGoal.Text=_appointmentPeriodScreen?.Shown==null ? "" : (_appointmentPeriodScreen.Shown.ProductionGoal??0).ToString("c0");
 				return;
 			}
 			long apptViewNum=GetApptViewNumForUser();
@@ -4060,7 +4064,12 @@ namespace OpenPmsDental {
 				return;
 			}
 			Appointment appointmentNew=Appointments.CopyStructure(appointment);
-			Appointments.Insert(appointmentNew);
+			if(!AppointmentCalls.IsOn()) {
+				Appointments.Insert(appointmentNew);
+			}
+			else if(!Routed_StoreCopy(appointmentNew)) {
+				return;
+			}
 			if(IsPeriodReadThroughApi) {
 				SendToPinBoardAptNums(new List<long> { appointmentNew.AptNum });
 				return;
@@ -4228,6 +4237,9 @@ namespace OpenPmsDental {
 		///Calling RefreshPeriod() is not necessary before calling this method. It goes to the db only as much as is necessary.
 		///Returns true if no overlap found. Returns false if given apt start time conflicts with another apt in the Op.</summary>
 		private bool HasValidStartTime(Appointment apt) {
+			if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: its save looked
+				return true;
+			}
 			if(PrefC.GetBool(PrefName.ApptsAllowOverlap)){
 				return true;
 			}
@@ -4239,6 +4251,9 @@ namespace OpenPmsDental {
 		///<summary>Checks if the appointment's start time would overlap a blockout that it cannot be scheduled over.
 		///Returns true if no overlap is found. Returns false if given appointment's start time would conflict with a blockout in the operatory.</summary>
 		private bool CanScheduleAppointmentTypeOnBlockoutType(Appointment appointment) {
+			if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: its save looked
+				return true;
+			}
 			List<Schedule> listScheduleBlockoutsOverlapping=Appointments.GetBlockoutsOverlappingNoSchedule(appointment);
 			for(int i=0;i<listScheduleBlockoutsOverlapping.Count;i++) {
 				if(appointment.AptDateTime>=listScheduleBlockoutsOverlapping[i].DateTimeStart && appointment.AptDateTime<listScheduleBlockoutsOverlapping[i].DateTimeStop) {
@@ -5171,6 +5186,9 @@ namespace OpenPmsDental {
 
 		///<summary>Shortens appt.Pattern if overlap is found in neighboring op within appt.Op. Pattern will be adjusted to a minimum of 1 until no overlap occurs. Calling RefreshPeriod() is not necessary before calling this method. It goes to the db only as much as is necessary. Returns true if pattern was adjusted. Returns false if pattern was not adjusted.</summary>
 		public static bool TryAdjustAppointmentPattern(Appointment appointment,List<Operatory> listOpsVisible) {
+			if(AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: its save fits it into its place
+				return false;
+			}
 			bool isPatternChanged;
 			Appointments.TryAdjustAppointment(appointment,listOpsVisible,false,true,true,true,out isPatternChanged);
 			return isPatternChanged;

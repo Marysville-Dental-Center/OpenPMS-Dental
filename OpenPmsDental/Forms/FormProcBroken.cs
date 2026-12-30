@@ -134,7 +134,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FormProcBroken_FormClosing(object sender,FormClosingEventArgs e) {
-			if(DialogResult==DialogResult.Cancel && IsUnsaved) {
+			if(DialogResult==DialogResult.Cancel && (IsUnsaved || (IsNew && OpenPmsDentalBusiness.Api.AppointmentsArea.AppointmentCalls.IsOn()))) {//MA-ROUTE-APPT: the save of the break stores it
 				IsProcDeleted=true;
 			}
 			else if(DialogResult==DialogResult.Cancel && IsNew) {

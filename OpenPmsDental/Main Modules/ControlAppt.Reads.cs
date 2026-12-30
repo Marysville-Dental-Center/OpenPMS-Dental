@@ -197,11 +197,11 @@ namespace OpenPmsDental {
 			UpdateToolbarButtons();
 		}
 
-		///<summary>What stands beside the schedule: the lab cases not back yet, of the clinic's operatories.</summary>
-		private int CountLabCasesOut() {
+		///<summary>What stands beside the schedule: the lab cases not back yet, of the clinic's operatories. Null: the days have not come yet.</summary>
+		private int? CountLabCasesOut() {
 			List<long>? listOperatoryNums=PrefC.HasClinicsEnabled && !Clinics.IsHeadquarters() ? Operatories.GetOpsForClinic(Clinics.ClinicNum).Select(x => x.OperatoryNum).ToList() : null;
-			if(_appointmentPeriodScreen?.Shown is AppointmentPeriodData appointmentPeriodData) {
-				return appointmentPeriodData.CountLabCasesOut(listOperatoryNums);
+			if(IsPeriodReadThroughApi) {
+				return _appointmentPeriodScreen?.Shown?.CountLabCasesOut(listOperatoryNums);
 			}
 			return LabCases.GetForPeriod(contrApptPanel.DateStart,contrApptPanel.DateEnd,listOperatoryNums).Count(x => x.DateTimeChecked.Year<=1880 && x.DateTimeRecd.Year<=1880);
 		}
@@ -295,7 +295,16 @@ namespace OpenPmsDental {
 
 		///<summary>For CareCredit: what the patient is expected to pay for the appointment.</summary>
 		private decimal GetPatientPortionShown(Appointment appointment) {
-			return GetRowShown(appointment.AptNum)?.PatientPortion??Appointments.GetEstPatientPortion(appointment);
+			return IsPeriodReadThroughApi ? GetRowShown(appointment.AptNum)?.PatientPortion??0 : Appointments.GetEstPatientPortion(appointment);
+		}
+
+		///<summary>Somebody took it off the schedule while its menu was open: what the patient would pay for it is not known any more. Says so.</summary>
+		private bool IsGoneFromSchedule(Appointment appointment) {
+			if(!IsPeriodReadThroughApi || GetRowShown(appointment.AptNum)!=null) {
+				return false;
+			}
+			MsgBox.Show(this,"Appointment not found.");
+			return true;
 		}
 
 		///<summary>The hours on the screen are those that a dragged appointment gets its provider by, too, and they follow what others change. While the schedule is read or saved past the API, the window
@@ -306,9 +315,13 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>A blockout is looked for among those that are drawn, and its save looks for the others by itself. Null, and they are read, while the schedule is read or saved past the API.</summary>
-		private List<Schedule>? GetSchedulesInTheWay() {
-			return IsPeriodReadThroughApi && AppointmentCalls.IsOn() ? contrApptPanel.ListSchedules : null;
+		///<summary>A blockout is moved or pasted among those that are drawn: its save looks for the others by itself, and is refused when the blockout is no longer as drawn. False while the schedule is
+		///read or saved past the API: everything is read before.</summary>
+		private static bool IsBlockoutSavedAsDrawn => IsPeriodReadThroughApi && AppointmentCalls.IsOn();
+
+		///<summary>Where a blockout of that day is looked for that is in the way.</summary>
+		private List<Schedule> GetSchedulesInTheWay(DateTime dateSched) {
+			return IsBlockoutSavedAsDrawn ? contrApptPanel.ListSchedules : Schedules.GetDayList(dateSched);
 		}
 
 		///<summary>For the tabs of the tasks: read through the API they bring the notes themselves.</summary>

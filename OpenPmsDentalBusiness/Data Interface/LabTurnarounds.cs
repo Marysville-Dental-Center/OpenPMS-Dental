@@ -85,6 +85,8 @@ namespace OpenPmsDentalBusiness{
 			Meth.NoCheckMiddleTierRole();
 			DateTime date=dateStart;
 			int counter=0;
+			DateTime dateRead=dateStart;//the holidays are known up to this day
+			List<DateTime> listHolidays=new List<DateTime>();
 			while(true){
 				if(counter>=days) {
 					break;
@@ -93,7 +95,11 @@ namespace OpenPmsDentalBusiness{
 				if(date.DayOfWeek==DayOfWeek.Saturday || date.DayOfWeek==DayOfWeek.Sunday){
 					continue;
 				}
-				if(Schedules.DateIsHoliday(date)){
+				if(date>dateRead) {//all at once, not each day; a second time only when most of the days are holidays
+					dateRead=date.AddDays(Math.Min(days,1000)*2+14);
+					listHolidays=Schedules.GetHolidays(date,dateRead,Clinics.ClinicNum);
+				}
+				if(listHolidays.Contains(date.Date)){
 					continue;
 				}
 				counter++;

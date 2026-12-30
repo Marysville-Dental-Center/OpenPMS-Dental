@@ -364,7 +364,7 @@ namespace OpenPmsDental {
 		private FormProcEdit Reads_MakeProcEdit(Procedure procedure) {
 			(List<ClaimProcHist>,List<ClaimProcHist>) GetHists() {
 				Reads_NeedCoverage();
-				return (_loadData.ListClaimProcHists,FormProcEdit.GetHistsLoop(procedure.ProcNum,Procedures.GetTpForPats(new List<long> { _appointment.PatNum }),ClaimProcs.RefreshForTP(_appointment.PatNum)));
+				return (_loadData.ListClaimProcHists,FormProcEdit.GetHistsLoopOfPatient(procedure.ProcNum,_appointment.PatNum));
 			}
 			if(ProcedureReads.IsOn()) {
 				Family family=Patients.GetFamily(_appointment.PatNum);//the appointment's answer has not the columns that the fees need
@@ -372,6 +372,35 @@ namespace OpenPmsDental {
 			}
 			(List<ClaimProcHist> listClaimProcHists,List<ClaimProcHist> listClaimProcHistsLoop)=GetHists();
 			return new FormProcEdit(procedure,_patient,_family) { ListClaimProcHists=listClaimProcHists,ListClaimProcHistsLoop=listClaimProcHistsLoop };
+		}
+
+		///<summary>The description of the appointment, from these procedures. Of the answer the window has what it needs for it.</summary>
+		private void Reads_SetProcDescript(List<Procedure> listProcedures) {
+			if(IsReadThroughApi) {
+				Appointments.SetProcDescriptShown(_appointment,listProcedures,_appointmentEditData?.ProcNumsLingualClassV??new HashSet<long>());
+				return;
+			}
+			Appointments.SetProcDescript(_appointment,listProcedures);
+		}
+
+		///<summary>Add: the API works out what a new procedure's fee is, and the window of the procedure reads the coverage itself: nothing of it is asked for here.</summary>
+		private static bool IsFeeOfAddFromApi => IsReadThroughApi && AppointmentCalls.IsOn() && ProcedureReads.IsOn();
+
+		private void Reads_AddProc(long codeNum) {
+			if(Reads_ComposeProc(codeNum) is (Procedure procedure,Family family)) {
+				Routed_AddProc(procedure,family);
+			}
+		}
+
+		///<summary>A new procedure with its fee, and the family for its window. Null, having said why, without a fee: no window then that would show 0.</summary>
+		private (Procedure procedure,Family family)? Reads_ComposeProc(long codeNum) {
+			Appointment appointmentShown=GetAppointmentForNewProcs();
+			(Procedure procedure,Family family)? composed=null;
+			ApiListWindow.TryRead(this,() => {
+				Family family=Patients.GetFamily(appointmentShown.PatNum);//the appointment's answer has not all of the patient's columns
+				composed=(Procedures.ConstructProcedureForAppt(codeNum,appointmentShown,family.GetPatient(appointmentShown.PatNum)??_patient,ProcedureFees.Lookup),family);
+			});
+			return composed;
 		}
 
 		///<summary>The tasks of the appointment, done or not. False, having said why, when there is no answer.</summary>

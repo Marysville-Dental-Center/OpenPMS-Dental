@@ -253,12 +253,14 @@ namespace OpenPmsDental {
 
 		#region Procedures
 		///<summary>Add's procedure: Edit Procedure stores it at its Save, on no appointment; this window then selects it, and its own save attaches it.</summary>
-		private void Routed_AddProc(Procedure procedure) {
+		private void Routed_AddProc(Procedure procedure,Family family) {
 			procedure.ProcStatus=ProcStat.TP;
 			ChartEntry.MakeUnsaved(procedure);
-			using FormProcEdit formProcEdit=new FormProcEdit(procedure,_patient.Copy(),_family);
-			formProcEdit.ListClaimProcHists=_loadData.ListClaimProcHists;
-			formProcEdit.ListClaimProcHistsLoop=new List<ClaimProcHist>();
+			using FormProcEdit formProcEdit=new FormProcEdit(procedure,(family.GetPatient(procedure.PatNum)??_patient).Copy(),family);
+			formProcEdit.FuncGetClaimProcHists=() => {//for the window of an estimate only
+				Reads_NeedCoverage();
+				return (_loadData.ListClaimProcHists,new List<ClaimProcHist>());//a new one comes after none
+			};
 			formProcEdit.IsNew=true;
 			if(formProcEdit.ShowDialog()!=DialogResult.OK) {
 				return;
@@ -302,7 +304,7 @@ namespace OpenPmsDental {
 				_listProceduresForAppointment=Procedures.GetProcsForApptEdit(_appointment);
 			}
 			if(proceduresDeleted!.Deleted.Count>0) {
-				Appointments.SetProcDescript(_appointment,_listProceduresForAppointment,_appointmentEditData?.ProcNumsLingualClassV);
+				Reads_SetProcDescript(_listProceduresForAppointment);
 				_appointmentOld.ProcDescript=_appointment.ProcDescript;
 				_appointmentOld.ProcsColored=_appointment.ProcsColored;
 			}

@@ -68,7 +68,7 @@ namespace OpenPmsDental{
 			_listOperatories=new List<Operatory>();
 			//Get all op nums for this schedule, as _schedCur.Ops may not actually contain all of them.
 			//READS-APPT: the schedule read through the API holds each blockout with all of its operatories, also those it does not show, and the save is refused when they were changed since.
-			List<long> listSchedOpNums=IsReadThroughApi && _schedule.ScheduleNum!=0 ? _schedule.Ops.ToList() : ScheduleOps.GetForSched(_schedule.ScheduleNum).Select(x=>x.OperatoryNum).ToList();
+			List<long> listSchedOpNums=_schedule.ScheduleNum==0 ? new List<long>() : IsReadThroughApi ? _schedule.Ops.ToList() : ScheduleOps.GetForSched(_schedule.ScheduleNum).Select(x=>x.OperatoryNum).ToList();
 			for(int i=0;i<listOperatories.Count;i++) {
 				if(PrefC.HasClinicsEnabled && _clinicNum!=0) {//Using clinics and a clinic filter was passed in.
 					if(listOperatories[i].ClinicNum!=_clinicNum) {

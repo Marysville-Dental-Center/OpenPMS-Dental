@@ -62,14 +62,22 @@ namespace OpenPmsDentalBusiness.Api.TimeClock {
 			List<ClockEvent> listClockEvents;
 			List<TimeAdjust> listTimeAdjusts=new List<TimeAdjust>();
 			TimeAdjust? note;
-			ApiAnswer? apiAnswer=null;
+			TimeSpan weekBefore=TimeSpan.Zero;
+			//Null: nothing is shown whose week can have begun before.
+			DateTime? GetDateFirst(List<ClockEvent> listEvents) {
+				return isBreaks || listEvents.Count+listTimeAdjusts.Count==0 ? (DateTime?)null
+					: listEvents.Select(x => x.TimeDisplayed1.Date).Concat(listTimeAdjusts.Select(x => x.TimeEntry.Date)).Min();
+			}
 			if(ApiRouting.IsReadRouted(ApiArea.TimeClock)) {
-				apiAnswer=AskTimeCard(employeeNum,dateStart,dateStop);
+				ApiAnswer apiAnswer=AskTimeCard(employeeNum,dateStart,dateStop);
 				listClockEvents=GetEvents(apiAnswer,isBreaks);
 				if(!isBreaks) {
 					listTimeAdjusts=apiAnswer.Rows<TimeAdjust>("TimeAdjusts").OrderBy(x => x.TimeEntry).ToList();
 				}
 				note=apiAnswer.IsNull("PayPeriodNote") ? null : MakeNote(employeeNum,dateStart,apiAnswer.Text("PayPeriodNote"));
+				if(GetDateFirst(listClockEvents)<GetNextWeek(dateStart)) {//in a later week no day is before the period
+					weekBefore=apiAnswer.Hours("WeekBefore");
+				}
 			}
 			else {
 				listClockEvents=ClockEvents.Refresh(employeeNum,dateStart,dateStop,isBreaks);
@@ -78,15 +86,8 @@ namespace OpenPmsDentalBusiness.Api.TimeClock {
 				}
 				note=TimeAdjusts.GetPayPeriodNote(employeeNum,dateStart.Date);
 				listTimeAdjusts.RemoveAll(x => x.TimeAdjustNum==note?.TimeAdjustNum);
-			}
-			TimeSpan weekBefore=TimeSpan.Zero;
-			if(!isBreaks && listClockEvents.Count+listTimeAdjusts.Count>0) {
-				DateTime dateFirst=listClockEvents.Select(x => x.TimeDisplayed1.Date).Concat(listTimeAdjusts.Select(x => x.TimeEntry.Date)).Min();
-				if(apiAnswer==null) {
+				if(GetDateFirst(listClockEvents) is DateTime dateFirst) {
 					weekBefore=ClockEvents.GetWeekTotal(employeeNum,dateFirst);
-				}
-				else if(dateFirst<GetNextWeek(dateStart)) {//in a later week no day is before the period
-					weekBefore=apiAnswer.Hours("WeekBefore");
 				}
 			}
 			return new TimeCardToShow(listClockEvents,listTimeAdjusts,note??MakeNote(employeeNum,dateStart,""),weekBefore);

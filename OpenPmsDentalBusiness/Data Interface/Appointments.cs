@@ -2380,12 +2380,23 @@ namespace OpenPmsDentalBusiness{
 		///Pass in the list of procs attached to the appointment to avoid a db call to the procedurelog table.</summary>
 		///<param name="hashSetLingualClassV">Those of the procedures that are a lingual Class V, where the caller has them (READS-APPT): then nothing is read, and the previous dates that ProcsColored can have
 		///are left out. The API works out both columns by itself at each save.</param>
-		public static void SetProcDescript(Appointment appointment,List<Procedure> listProcedures = null,HashSet<long> hashSetLingualClassV=null) {
-			appointment.ProcDescript="";
-			appointment.ProcsColored="";
+		public static void SetProcDescript(Appointment appointment,List<Procedure> listProcedures = null) {
 			if(listProcedures == null) {
 				listProcedures=Procedures.GetProcsForSingle(appointment.AptNum,appointment.AptStatus == ApptStatus.Planned);
 			}
+			SetProcDescript(appointment,listProcedures,null,x => Procedures.GetRecentProcDateString(appointment.PatNum,appointment.AptDateTime,x));
+		}
+
+		///<summary>For a window that is read through the OpenPMS API, with what its answer has of the procedures (GetProcDescriptOne): nothing is asked for.
+		///The previous dates are left out; the save, which works the description out again, puts them in.</summary>
+		public static void SetProcDescriptShown(Appointment appointment,List<Procedure> listProcedures,HashSet<long> hashSetLingualClassV) {
+			SetProcDescript(appointment,listProcedures,hashSetLingualClassV,x => "");
+		}
+
+		///<summary>funcGetPreviousDate: by the range of codes of a ProcApptColor, "" for none.</summary>
+		private static void SetProcDescript(Appointment appointment,List<Procedure> listProcedures,HashSet<long> hashSetLingualClassV,Func<string,string> funcGetPreviousDate) {
+			appointment.ProcDescript="";
+			appointment.ProcsColored="";
 			List<ProcedureCode> listProcCodes = ProcedureCodes.GetCodesForCodeNums(listProcedures.Select(x => x.CodeNum).ToList());
 			foreach(Procedure proc in listProcedures) {
 				if(appointment.AptStatus==ApptStatus.Planned && appointment.AptNum != proc.PlannedAptNum) {
@@ -2406,8 +2417,8 @@ namespace OpenPmsDentalBusiness{
 				string prevDateString = "";
 				if(procApptColor!=null) {
 					colorProc=procApptColor.ColorText;
-					if(procApptColor.ShowPreviousDate && hashSetLingualClassV==null) {
-						prevDateString=Procedures.GetRecentProcDateString(appointment.PatNum,appointment.AptDateTime,procApptColor.CodeRange);
+					if(procApptColor.ShowPreviousDate) {
+						prevDateString=funcGetPreviousDate(procApptColor.CodeRange);
 						if(prevDateString!="") {
 							prevDateString=" ("+prevDateString+")";
 						}
@@ -3197,8 +3208,17 @@ namespace OpenPmsDentalBusiness{
 		///Also, does not flag the patient as prospective.  That must be done outside this method as well. Defaults to marking appt as new patient.
 		///Used by multiple applications so be very careful when changing this method.  E.g. Open Dental and Web Sched.</summary>
 		public static Appointment CreateNewAppointment(Patient patient,Operatory operatory,DateTime dateTimeStart,DateTime dateTimeAskedToArrive
-			,string pattern,List<Schedule> listSchedulesPeriod,string apptNote="",long defNumApptConfirmed=0,AppointmentType appointmentType=null,bool isNewPatAppt=true,
-			bool isInserting=true)
+			,string pattern,List<Schedule> listSchedulesPeriod,string apptNote="",long defNumApptConfirmed=0,AppointmentType appointmentType=null,bool isNewPatAppt=true)
+		{
+			Meth.NoCheckMiddleTierRole();
+			Appointment appointment=ComposeNewAppointment(patient,operatory,dateTimeStart,dateTimeAskedToArrive,pattern,listSchedulesPeriod,apptNote,defNumApptConfirmed,appointmentType,isNewPatAppt);
+			Appointments.Insert(appointment);//Handles inserting signal
+			return appointment;
+		}
+
+		///<summary>The appointment of CreateNewAppointment, not stored. MA-ROUTE-APPT: through the OpenPMS API nothing is stored before Edit Appointment's save.</summary>
+		public static Appointment ComposeNewAppointment(Patient patient,Operatory operatory,DateTime dateTimeStart,DateTime dateTimeAskedToArrive
+			,string pattern,List<Schedule> listSchedulesPeriod,string apptNote="",long defNumApptConfirmed=0,AppointmentType appointmentType=null,bool isNewPatAppt=true)
 		{
 			Meth.NoCheckMiddleTierRole();
 			Appointment appointment=new Appointment();
@@ -3247,9 +3267,6 @@ namespace OpenPmsDentalBusiness{
 				//Set the appointment's AppointmentTypeNum and ColorOverride to the corresponding values of the appointment type passed in.
 				appointment.AppointmentTypeNum=appointmentType.AppointmentTypeNum;
 				appointment.ColorOverride=appointmentType.AppointmentTypeColor;
-			}
-			if(isInserting) {//MA-ROUTE-APPT: through the OpenPMS API nothing is stored before Edit Appointment's save
-				Appointments.Insert(appointment);//Handles inserting signal
 			}
 			return appointment;
 		}
@@ -4453,13 +4470,18 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		///<summary>Returns true if there is an overlap with a blockout with the the flag "NS", or if apts AppointmentType is associated to different blockouts.</summary>
-		public static bool CheckForBlockoutOverlap(Appointment appointment,List<Schedule> listSchedulesBlockouts=null) {
+		public static bool CheckForBlockoutOverlap(Appointment appointment) {
+			return GetBlockoutsOverlappingNoSchedule(appointment).Count > 0;
+		}
+
+		///<summary>listSchedulesBlockouts: those of the day in the operatory.</summary>
+		public static bool CheckForBlockoutOverlap(Appointment appointment,List<Schedule> listSchedulesBlockouts) {
 			return GetBlockoutsOverlappingNoSchedule(appointment,listSchedulesBlockouts).Count > 0;
 		}
 
 		///<summary>Returns true if there is an overlap with a blockout with the the flag "NS" based on a given time point.
-		///If operatoryNum=0 then all operatories will be checked. listSchedulesBlockouts: those of the day in the operatory, null to read them.</summary>
-		public static bool CheckTimeForBlockoutOverlap(DateTime aptDateTime, long operatoryNum,List<Schedule> listSchedulesBlockouts=null) {
+		///If operatoryNum=0 then all operatories will be checked. listSchedulesBlockouts: those of the day in the operatory.</summary>
+		public static bool CheckTimeForBlockoutOverlap(DateTime aptDateTime, long operatoryNum,List<Schedule> listSchedulesBlockouts) {
 			return GetBlockoutsOverlappingNoSchedule(new Appointment {
 				AptDateTime=aptDateTime,
 				Op=operatoryNum,
@@ -4526,12 +4548,16 @@ namespace OpenPmsDentalBusiness{
 		}
 		
 		///<summary>Returns overlapping blockouts with the the flag "NS", or with a BlockoutType not present in the current apt's AppointmentType.BlockoutTypes.</summary>
-		public static List<Schedule> GetBlockoutsOverlappingNoSchedule(Appointment appointment,List<Schedule> listSchedulesBlockouts=null) {
+		public static List<Schedule> GetBlockoutsOverlappingNoSchedule(Appointment appointment) {
+			Meth.NoCheckMiddleTierRole();
+			//Get all of today's blockouts that exist in the same operatory as the appointment
+			return GetBlockoutsOverlappingNoSchedule(appointment,Schedules.GetAllForDateAndType(appointment.AptDateTime,ScheduleType.Blockout,listOpNums:new List<long> { appointment.Op }));
+		}
+
+		///<summary>listSchedulesBlockouts: those of the day in the appointment's operatory.</summary>
+		public static List<Schedule> GetBlockoutsOverlappingNoSchedule(Appointment appointment,List<Schedule> listSchedulesBlockouts) {
 			Meth.NoCheckMiddleTierRole();
 			List<Def> listDefs=Defs.GetDefsForCategory(DefCat.BlockoutTypes);
-			if(listSchedulesBlockouts is null) { //Get all of today's blockouts that exist in the same operatory as the appointment
-				listSchedulesBlockouts=Schedules.GetAllForDateAndType(appointment.AptDateTime,ScheduleType.Blockout,listOpNums:new List<long> { appointment.Op });
-			}
 			//Get all of today's blockouts that overlap the appointment, and that are of type "NoSchedule"
 			List<Schedule> listSchedulesOverlappingBlockouts=listSchedulesBlockouts
 				.FindAll(x => MiscUtils.DoSlotsOverlap(x.SchedDate.Add(x.StartTime),x.SchedDate.Add(x.StopTime),appointment.AptDateTime,appointment.AptDateTime.AddMinutes(appointment.Length)));
@@ -5104,12 +5130,9 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		///<summary>Returns true if appt has at least 1 completed proc attached.</summary>
-		public static bool HasCompletedProcsAttached(long aptNum,List<Procedure> listProceduresAttachToApt=null) {
-			if(listProceduresAttachToApt!=null) { 
-				return listProceduresAttachToApt.Any(x => x.AptNum==aptNum && x.ProcStatus==ProcStat.C);
-			}
+		public static bool HasCompletedProcsAttached(long aptNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetBool(MethodBase.GetCurrentMethod(),aptNum,listProceduresAttachToApt);
+				return Meth.GetBool(MethodBase.GetCurrentMethod(),aptNum);
 			}
 			string command=$"SELECT COUNT(*) FROM procedurelog " +
 					$"WHERE AptNum={POut.Long(aptNum)} AND ProcStatus={POut.Int((int)ProcStat.C)}";
