@@ -431,8 +431,9 @@ Deleting a group cannot do it, because a group with a user is refused, and Set N
 4. *Computers of two releases:* users, groups and grants are changed once every computer has the new release, because an older one writes directly, outside the lock.
 5. *After it,* an administrator adds a user, gives and takes a right, sets a password, logs on as that user, and hides them. The release notes list these steps.
 
-**Going back.** The release before reads and writes the same tables in the same form, so going back converts nothing and loses nothing that was saved through the API. The service can stay as it is; its operations are then
-not used. If only the API fails, going back is not needed: everyone still signs in and works in what does not need it.
+**Going back.** The release before reads and writes the same tables in the same form, so nothing has to be converted. But it stops at the schema step of the release that routes the area: going back means the backup made before that step, without what was entered since
+([api-reads.md](api-reads.md#11-order-and-packages)). The service of the version before goes back with it: the new
+one does its work only on a database that has the step. If only the API fails, going back is not needed: everyone still signs in and works in what does not need it.
 
 **The way back in**, when no administrator can log on, is the statement in the installing guide, run on the database server by whoever administers it; the user must then change the password. It works without the API and
 without the program. Beside it there will be **`restore-admin <UserName>`**, a command of the API's program on its server and never an operation of the API (owner, 2026-12-24): a new start password, shown in that terminal only and in no
@@ -704,8 +705,8 @@ practice's users only after that practice's administrator has registered it (4.9
 - **Never without an administrator:** each row of 4.3 against the direct code and the API; two administrators removing each other at once, one is refused; a stop after each statement of `saveUserod`,
   `setUserGroupPermissions`, `setDentalSchoolUserGroup` and `applyCentralSecurity` leaves an administrator who can sign in.
 - **The API away:** signing in by password, domain and badge; the change asked for at sign-in; the lockout; log-off; an administrator without a password. No direct write but signing in's own (4.1).
-- **Switching on and going back:** a database of the release before, opened by the new one: the same users sign in with the same rights, and no row of the area has changed. Users, groups and passwords saved through the API,
-  then opened by the release before: the same.
+- **Switching on and going back:** a database of the release before, opened by the new one: the same users sign in with the same rights, and no row of the area has changed. The release before, on that
+  database, stops at its start and changes nothing; on the backup made before, it opens as it did.
 - **No password leaves:** every request of the program captured while a user is made, copied, changed, reset and signed in; none holds a typed or a start password. The service's logs, events, audit and stored replays searched
   for the hash.
 - **The hash:** other forms and lengths; one's own with an old session; another's without `SecurityAdmin`; sessions ended. `Upgrade`: a password set by an administrator meanwhile stays; signing in with the API away or refusing

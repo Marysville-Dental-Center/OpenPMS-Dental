@@ -663,7 +663,7 @@ An expired password does not stop a badge, since no password is shown with it; W
 5. **The installation of the release checks it on the server and does not begin** while no shown administrator has a link to an active account and has signed in that way once. With exactly one it warns and goes on only after somebody confirms: two are recommended, since with one alone nobody else can let people in. A practice can have one administrator only. It lists the shown users without a link or with one to an account that is missing or not active, and goes on only when somebody confirms the list.
 6. On the day, whoever was forgotten is linked by any administrator in Edit User. If no administrator gets in: the way back in, above.
 
-**The stored passwords stay in the database until the practice says that it needs no way back** (section 11), because the release before needs them. Then the server's tool puts a random value that fits no password in place of each. Not a blank: an older release or another program could take that for "no password needed".
+**The stored passwords stay in the database until the practice says that it needs no way back** (section 11), as they are in the backup of that evening, with which the release before works. Then the server's tool puts a random value that fits no password in place of each. Not a blank: an older release or another program could take that for "no password needed".
 The columns stay, as they are Open Dental's.
 
 **When somebody leaves:** their Windows account is switched off, which ends every way in at the next sign-in, and their user is hidden, which ends the session that is open at once. If their account name is given to somebody else later, that person would be linked to the old user; hiding prevents it, and the window of step 3 names links whose user is hidden.
@@ -819,9 +819,11 @@ One release for everything is a larger step for a practice than ten small ones w
 
 **How long it takes:** section 15.4 has the first estimate for the program's side.
 
-**When the account goes.** The release does not use it. But the release before it does, and going back to that one is the way out if something is wrong. So:
+**The way back is the backup of that evening:** the database, the service's own records and the images, made when Open PMS is closed everywhere and before the service applies the release's steps. What was entered since is lost, or is typed in again. The release before doesn't open the database as it is then: it stops at a step that it doesn't know (exit code 172, [release-process.md](../develop/release-process.md#startup-checks)), so that no computer writes beside the API. The service of the version before goes back with it, since the new one works only on a database that has the steps. No script takes the steps' marks out.
 
-1. Every computer runs the release, and the search of 8.6 has found no other user of the account: a script on the server **locks** the account. Going back means unlocking it, with the same database.
+**When the account goes.** The release does not use it. But the release before it does, on the database of the backup. So:
+
+1. Every computer runs the release, and the search of 8.6 has found no other user of the account: a script on the server **locks** the account. Going back means putting the backup back and unlocking the account.
 2. The practice says it needs no way back: the account is **deleted** on the server, the setup has removed the password from each computer's settings, and the stored passwords of the users are replaced (8.5).
 
 The direct code goes from the program one release later, with the Middle Tier's lines and the SQL of the 1,357 methods.
