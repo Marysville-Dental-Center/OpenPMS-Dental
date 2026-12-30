@@ -135,8 +135,11 @@ Some places read rows for a yes or no that the program or the save has already. 
 | `Payments.Refresh`, `GetTransfers`, `PaySplits.GetForPats`, `Adjustments.GetAdjustForPats` | `listPayments`, `listPaySplits`, `listAdjustments` by patients | by number. Transfers of all patients, which no window asks for, are still read from the database |
 | `PaySplits.GetForPayment`, `GetForPayments`, `GetForPayPlanCharges`, `Adjustments.GetOne` | the table's list by payment, by payments, by plan charges; its get | |
 | `Payments.AllocationRequired`, `Allocate` | the patient, for `Allocate` the family too, and what insurance is expected to pay on claims that were sent | the patient first, then the family by number |
+| `Adjustments.GetAmtAllocated`, `PayPlanCharges.GetPatientPayPlanCreditsForProcs` | the splits by adjustment, the charges by procedure | |
+| `PayPlanPeriodsSkipped.GetDates` | `getPayPlanEdit` | the skipped periods have no list of their own |
+| `Benefits.GetForPlanOrPatPlan` | the benefits by plan and by the patient's coverage | as `Benefits.Refresh` |
 | `PayPlanCharges.GetOne`, `GetMany`, `GetForPayPlan`, `GetForPayPlans` | the table's get, its list by numbers or by plans | a plan's by date. For the plans of some patients or guarantors the plans are asked for first |
-| `PayPlanLinks.GetListForPayplan`, `GetForPayPlans`, `GetForFKeysAndLinkType` | `listPayPlanLinks` by plans, or by what they are for | the list does not tell the number of a procedure from that of an adjustment, so the kind is looked at here |
+| `PayPlanLinks.GetListForPayplan`, `GetForPayPlans`, `GetForFKeysAndLinkType`, `GetListForLinkTypeAndFKeys` | `listPayPlanLinks` by plans, or by what they are for | the list does not tell the number of a procedure from that of an adjustment, so the kind is looked at here |
 | `PayPlans.GetAmtPaid`, `GetBalance`, `GetDueNow` | the splits of the plan; of an insurance's plan its claim procedures; the charges | |
 | `InstallmentPlans.GetOne`, `GetForFams` | the table's get, its list by patients | of several the first by number |
 | `RepeatCharges.ActiveRepeatChargeExists` | `listRepeatCharges` by patient | today is the server's |

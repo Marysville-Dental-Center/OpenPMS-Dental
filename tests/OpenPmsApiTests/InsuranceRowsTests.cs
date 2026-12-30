@@ -121,6 +121,11 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(2,_kit.TakeRequests().Count);
 			CollectionAssert.AreEqual(new[] { ofPatient },Benefits.Refresh(listPatPlans,new List<InsSub> { new InsSub { InsSubNum=7 } }).Select(x => x.BenefitNum).ToList());
 			Assert.AreEqual(1,_kit.TakeRequests().Count);
+			//The fee of a new procedure
+			CollectionAssert.AreEquivalent(new[] { ofPlan,ofPatient },Benefits.GetForPlanOrPatPlan(_planNum,_patPlanNumFirst).Select(x => x.BenefitNum).ToList());
+			Assert.AreEqual(2,_kit.TakeRequests().Count);
+			CollectionAssert.AreEqual(new[] { ofPlan },Benefits.GetForPlanOrPatPlan(_planNum,0).Select(x => x.BenefitNum).ToList());
+			Assert.AreEqual(1,_kit.TakeRequests().Count);
 		}
 
 		[TestMethod]

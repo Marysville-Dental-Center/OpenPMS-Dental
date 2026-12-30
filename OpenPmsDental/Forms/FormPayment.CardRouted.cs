@@ -328,7 +328,7 @@ namespace OpenPmsDental {
 				}
 			}
 			if(numberFound=="" && _payment.PayNum!=0) {
-				List<string> listNumbers=CardNumbersOfPayment.Get(_payment.PayNum);
+				List<string> listNumbers=_apiDialog==null ? CardNumbersOfPayment.Get(_payment.PayNum) : Reads_GetNumbersToVoid();
 				if(listNumbers.Count>1) {
 					number="";
 					CardVoidL.ShowUnclear(this,_patient.PatNum,_payment.PayNum);
@@ -559,7 +559,7 @@ namespace OpenPmsDental {
 				OriginalPayNum=_xWebResponse.PaymentNum,CanRun=true,NumberForServer=_xWebResponse.TransactionID??"",PayNote=payNote };
 			cardStart.ListNumbersOriginal.Add(_xWebResponse.TransactionID);
 			return CardVoidL.TrySetOriginal(this,cardStart,_xWebResponse.PaymentNum,_xWebResponse.TransactionID)
-				&& CardRunL.RunXWeb(this,cardStart,() => XWebs.VoidPayment(_patient.PatNum,payNote,_xWebResponse.XWebResponseNum),isPositive:isRefund)!=null;
+				&& CardRunL.RunXWeb(this,cardStart,CardLogins.AreLeftOut() ? null : () => XWebs.VoidPayment(_patient.PatNum,payNote,_xWebResponse.XWebResponseNum),isPositive:isRefund)!=null;
 		}
 		#endregion X-Web
 

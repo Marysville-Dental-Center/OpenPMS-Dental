@@ -301,8 +301,8 @@ namespace OpenPmsDental {
 							rcmResponse.ACCOUNT,CreditCardSource.EdgeExpressRCM);
 						EndSaveCard(ref cardRun,CardOutcome.Approved,creditCard);
 					}
-					else if(TrySaveCardByServer(ref cardRun)) {
-						//saved there, or staff were told why not
+					else if(TrySaveCardByServer(ref cardRun) || CardLogins.AreLeftOut()) {
+						//saved there, or staff were told why not; the start refused what the server doesn't send
 					}
 					//Card Not Present API
 					else {
@@ -599,10 +599,13 @@ namespace OpenPmsDental {
 		}
 
 		private void SwapRouted(int index,int indexOther) {
+			if(_apiList!=null && _apiList.SayIfLoading()) {
+				return;
+			}
 			List<CreditCard> listCreditCards=new List<CreditCard>(_listCreditCards);
 			(listCreditCards[index],listCreditCards[indexOther])=(listCreditCards[indexOther],listCreditCards[index]);
 			//The cards of the web pages of a practice's portal are not in this window; they keep their places after these.
-			listCreditCards.AddRange((_apiList?.Shown?.ListAll??CreditCards.RefreshAll(_patient.PatNum)).FindAll(x => !_listCreditCards.Exists(y => y.CreditCardNum==x.CreditCardNum)));
+			listCreditCards.AddRange((_apiList==null ? CreditCards.RefreshAll(_patient.PatNum) : _apiList.Shown.ListAll).FindAll(x => !_listCreditCards.Exists(y => y.CreditCardNum==x.CreditCardNum)));
 			using IDisposable saves=_apiList?.Saves();//its answer brings the list, with the same card chosen
 			if(!LedgerL.TrySave(this,() => CreditCardSaves.SetOrder(this,_patient.PatNum,listCreditCards)) || _apiList!=null) {
 				return;

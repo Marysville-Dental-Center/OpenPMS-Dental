@@ -3143,7 +3143,8 @@ namespace OpenPmsDental {
 				dateStart=PIn.Date(textDateStart.Text);
 			}
 			bool isFirstDayByApi=IsStatementReadThroughApi;
-			Statement statement=Statements.GenerateStatement(_patient,dateStart,dateStop,StatementMode.InPerson,isFirstDayByApi:isFirstDayByApi);
+			Statement statement=isFirstDayByApi ? Statements.GenerateStatementFirstDayByApi(_patient,dateStart,dateStop,StatementMode.InPerson)
+				: Statements.GenerateStatement(_patient,dateStart,dateStop,StatementMode.InPerson);
 			PrintStatement(statement,isSinceBalZero:isFirstDayByApi && Statements.IsFirstDaySinceBalZero(statement,dateStart));
 			ModuleSelected(_patient.PatNum);
 		}
@@ -3152,16 +3153,12 @@ namespace OpenPmsDental {
 		#region Methods - Private Refresh
 		///<summary></summary>
 		private void RefreshModuleData(long patNum,bool isSelectingFamily) {
-			UpdateUrgFinNote(EnumNoteSave.BoxReplaced);
-			UpdateFinNote(EnumNoteSave.BoxReplaced);
 			if(patNum==0) {
-				_patient=null;
-				_family=null;
-				_dataSetMain=null;
-				_listPaySplitsHidden.Clear();
-				Plugins.HookAddCode(this,"ContrAccount.RefreshModuleData_null");
+				ClearModuleData();
 				return;
 			}
+			UpdateUrgFinNote(EnumNoteSave.BoxReplaced);
+			UpdateFinNote(EnumNoteSave.BoxReplaced);
 			GetDateRange(out DateTime dateFrom,out DateTime dateTo);
 			bool doMakeSecLog=false;
 			if(_patNumLast!=patNum) {
@@ -3186,6 +3183,17 @@ namespace OpenPmsDental {
 				throw;
 			}
 			TakeLoadData(_loadData,patNum,isSelectingFamily);
+		}
+
+		///<summary>RefreshModuleData for nobody.</summary>
+		private void ClearModuleData() {
+			UpdateUrgFinNote(EnumNoteSave.BoxReplaced);
+			UpdateFinNote(EnumNoteSave.BoxReplaced);
+			_patient=null;
+			_family=null;
+			_dataSetMain=null;
+			_listPaySplitsHidden.Clear();
+			Plugins.HookAddCode(this,"ContrAccount.RefreshModuleData_null");
 		}
 
 		///<summary>The days that the two date boxes ask for. All of them while a box has no valid date.</summary>

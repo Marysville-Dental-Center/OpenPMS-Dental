@@ -45,17 +45,20 @@ namespace OpenPmsDentalBusiness.Bridges {
 		///missing, closed or not 16 digits; the message names the provider or clinic.</summary>
 		public static string GetMerchantNumber(long clinicNum,long provNum,bool isProvOverride) {
 			Meth.NoCheckMiddleTierRole();
-			string merchantNum;
-			if(isProvOverride) {
-				merchantNum=GetMerchantNumberByProv(provNum,clinicNum);
+			if(!isProvOverride) {
+				return GetMerchantNumberNotOfProv(clinicNum,provNum);
 			}
-			else {
-				if(!PrefC.HasClinicsEnabled) {
-					clinicNum=0;//A clinic row left from when clinics were on is not used.
-				}
-				merchantNum=GetMerchantNumberByClinic(clinicNum);
+			string merchantNum=GetMerchantNumberByProv(provNum,clinicNum);
+			ThrowIfNotUsable(GetState(merchantNum),clinicNum,provNum,isProvOverride:true);
+			return merchantNum;
+		}
+
+		private static string GetMerchantNumberNotOfProv(long clinicNum,long provNum) {
+			if(!PrefC.HasClinicsEnabled) {
+				clinicNum=0;//A clinic row left from when clinics were on is not used.
 			}
-			ThrowIfNotUsable(GetState(merchantNum),clinicNum,provNum,isProvOverride);
+			string merchantNum=GetMerchantNumberByClinic(clinicNum);
+			ThrowIfNotUsable(GetState(merchantNum),clinicNum,provNum,isProvOverride:false);
 			return merchantNum;
 		}
 
@@ -64,7 +67,7 @@ namespace OpenPmsDentalBusiness.Bridges {
 		public static void CheckMerchantNumber(long clinicNum,long provNum,bool isProvOverride) {
 			Meth.NoCheckMiddleTierRole();
 			if(!isProvOverride) {
-				GetMerchantNumber(clinicNum,provNum,isProvOverride:false);
+				GetMerchantNumberNotOfProv(clinicNum,provNum);
 				return;
 			}
 			ThrowIfNotUsable(GetMerchantStateByProv(provNum,clinicNum),clinicNum,provNum,isProvOverride:true);

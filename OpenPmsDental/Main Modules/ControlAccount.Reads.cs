@@ -158,7 +158,7 @@ namespace OpenPmsDental {
 
 		///<summary>Nothing of the patient stays where a command or the mouse could still find it.</summary>
 		private void AccountLeavePatient() {
-			RefreshModuleData(0,false);
+			ClearModuleData();
 			_accountModuleData=null;
 			FillSummary();
 			gridAutoOrtho.BeginUpdate();

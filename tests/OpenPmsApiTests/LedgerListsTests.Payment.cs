@@ -140,6 +140,29 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("",rig.TakeAsked());
 		}
 
+		///<summary>The numbers that a void can go by, of what was run on a card company's page: in the answer, so the companies' rows are not read.</summary>
+		[TestMethod]
+		public void TheNumbersThatCanBeVoided_AreInTheAnswer() {
+			using Owed owed=new Owed();
+			using Rig rig=new Rig(isApi:true);
+			long payNum=owed.PaySplitStored.PayNum;
+			InWindow(() => {
+				FormPayment form=MakePayment(owed,payNum);
+				ServePayment(rig,owed,payNum);
+				string path="/api/v1/payments/"+payNum+"/Edit";
+				Func<Dictionary<string,string>,JsonObject> funcAnswer=rig.Practice.DictLists[path];
+				rig.Practice.DictLists[path]=dictQuery => {
+					JsonObject jsonObject=funcAnswer(dictQuery);
+					jsonObject["NumbersToVoid"]=new JsonArray("800001","800002");
+					return jsonObject;
+				};
+				return form;
+			},"FormPayment_Load",form => {
+				WaitUntil(() => GetDialog(form).IsFilled,"the payment");
+				CollectionAssert.AreEqual(new[] { "800001","800002" },(List<string>)Invoke(form,"Reads_GetNumbersToVoid")!);
+			});
+		}
+
 		///<summary>What was paid on a card company's page: the answer has what its void or refund goes by, so its row is not read.</summary>
 		[TestMethod]
 		public void AnOnlineTransaction_IsEnoughForItsVoid() {

@@ -219,6 +219,11 @@ namespace OpenPmsDental {
 			return accounting?.AccountNum==null ? "" : (accounting.DateDisplayed?.ToDateTime(TimeOnly.MinValue)??DateTime.MinValue).ToShortDateString()+" "+accounting.Amount.ToString("c");
 		}
 
+		///<summary>As CardNumbersOfPayment.Get. None for a payment that was new when the window opened: what was run for it since is this window's own.</summary>
+		private List<string> Reads_GetNumbersToVoid() {
+			return _apiDialog!.Data!.Answer.NumbersToVoid??new List<string>();
+		}
+
 		private bool Reads_IsFromPortal() {
 			return _apiDialog!.Data!.Answer.OnlineTransaction?.IsFromPortal==true;
 		}
@@ -255,7 +260,7 @@ namespace OpenPmsDental {
 
 		///<summary>X-Charge takes no card whose token another saved card has too.</summary>
 		private bool IsXChargeTokenShared(CreditCard creditCard) {
-			return CardTokens.IsOnFile(creditCard.XChargeToken) ? _apiDialog!.Data!.SavedCards.IsTokenShared(creditCard) : CreditCards.GetXChargeTokenCount(creditCard.XChargeToken,false)!=1;
+			return Reads_IsTokenWithStart ? _apiDialog!.Data!.SavedCards.IsTokenShared(creditCard) : CreditCards.GetXChargeTokenCount(creditCard.XChargeToken,false)!=1;
 		}
 
 		///<summary>After a card was run: the patient's cards as they are now, the one that was run or saved chosen. funcIsCard: which one that is, by its token. creditCardNum: its number, 0 when it was saved

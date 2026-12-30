@@ -2,6 +2,7 @@
 // here through the OpenPMS API.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using OpenPmsDentalBusiness.Api.Rows;
@@ -105,6 +106,16 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///<summary>Of those plans that are not an insurance's and whose patient or guarantor is one of these.</summary>
 		public static List<DbPayPlanCharge> GetPayPlanChargesOfPayPlans(IEnumerable<long> enumerablePayPlanNums,IReadOnlyCollection<long> listPatNums) {
 			return GetPayPlanChargesOfPayPlans(GetPayPlans(enumerablePayPlanNums).Where(x => x.PlanNum==0 && (listPatNums.Contains(x.PatNum) || listPatNums.Contains(x.Guarantor))).Select(x => x.PayPlanNum));
+		}
+
+		///<summary>What older plans took over from these procedures.</summary>
+		public static List<DbPayPlanCharge> GetPayPlanCreditsOfProcedures(IEnumerable<long> enumerableProcNums) {
+			return ApiRows.List(new PayPlanChargeFilter { ProcNums=ToKeys(enumerableProcNums) }).Where(x => x.ChargeType==PayPlanChargeType.Credit).OrderBy(x => x.PayPlanChargeNum).ToList();
+		}
+
+		///<summary>The periods of a dynamic plan that no charge comes for any more. No table of their own is served: they are in the answer for the plan's window.</summary>
+		public static List<DateTime> GetDatesSkipped(long payPlanNum) {
+			return payPlanNum<=0 ? new List<DateTime>() : PayPlanEditData.Read(PayPlanEditQuestion.For(new DbPayPlan { PayPlanNum=payPlanNum })).GetDatesSkipped();
 		}
 
 		public static List<DbPayPlanLink> GetPayPlanLinks(IEnumerable<long> enumerablePayPlanNums) {

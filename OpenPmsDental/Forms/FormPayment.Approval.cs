@@ -132,7 +132,7 @@ namespace OpenPmsDental {
 				StoreGivenBack(openApproval);
 				return;
 			}
-			if(openApproval.PaymentOwn!=null) {
+			if(!LedgerCalls.IsOn() && openApproval.PaymentOwn!=null) {//through the API the server stores it
 				StoreOwnPayment(openApproval);
 				return;
 			}

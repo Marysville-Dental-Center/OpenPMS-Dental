@@ -1912,11 +1912,8 @@ namespace OpenPmsDentalBusiness {
 		#endregion
 
 		#region Misc
-		///<summary>Distributes available unearned money to the account entries up to the amount passed in. accountChargeRows: the family's account as a transfer sees it, where the OpenPMS API was asked;
-		///null: read from the database.</summary>
-		public static List<PaySplit> AllocateUnearned(long payNum,double amountUnearned,List<AccountEntry> listAccountEntries,Family fam=null, bool excludeHiddenUnearned=false,
-			Api.Ledger.AccountChargeRows accountChargeRows=null)
-		{
+		///<summary>Distributes available unearned money to the account entries up to the amount passed in.</summary>
+		public static List<PaySplit> AllocateUnearned(long payNum,double amountUnearned,List<AccountEntry> listAccountEntries,Family fam=null, bool excludeHiddenUnearned=false) {
 			Meth.NoCheckMiddleTierRole();
 			if(CompareDouble.IsLessThanOrEqualToZero(amountUnearned) || listAccountEntries.IsNullOrEmpty()) {
 				return new List<PaySplit>();
@@ -1924,14 +1921,24 @@ namespace OpenPmsDentalBusiness {
 			if(fam==null) {
 				fam=Patients.GetFamily(listAccountEntries.First().PatNum);
 			}
+			return AllocateUnearned(payNum,amountUnearned,listAccountEntries,fam,excludeHiddenUnearned,
+				ConstructAndLinkChargeCredits(fam.GetPatNums(),fam.Guarantor.PatNum,new List<PaySplit>(),new Payment(),listAccountEntries,isIncomeTxfr:true,isAllocateUnearned:true));
+		}
+
+		///<summary>READS-PAYMENTS: the same, with the family's account as a transfer sees it, which the OpenPMS API answered.</summary>
+		public static List<PaySplit> AllocateUnearnedOfAnswer(long payNum,double amountUnearned,List<AccountEntry> listAccountEntries,Family fam,Api.Ledger.AccountChargeRows accountChargeRows) {
+			Meth.NoCheckMiddleTierRole();
+			if(CompareDouble.IsLessThanOrEqualToZero(amountUnearned) || listAccountEntries.IsNullOrEmpty()) {
+				return new List<PaySplit>();
+			}
+			return AllocateUnearned(payNum,amountUnearned,listAccountEntries,fam,false,LinkToAccountCharges(accountChargeRows,fam.Guarantor.PatNum,fam.GetPatNums(),new List<PaySplit>(),new Payment(),listAccountEntries,
+				isIncomeTxfr:true,isPreferCurPat:false,doIncludeExplicitCreditsOnly:false,isAllocateUnearned:true));
+		}
+
+		///<param name="constructResults">Explicit and implicit linking on the entire account, to get the actual account entries that make up the current unearned bucket.</param>
+		private static List<PaySplit> AllocateUnearned(long payNum,double amountUnearned,List<AccountEntry> listAccountEntries,Family fam,bool excludeHiddenUnearned,ConstructResults constructResults) {
 			List<PaySplit> listPaySplits=new List<PaySplit>();
 			double amountRemaining=amountUnearned;
-			//Perform explicit and implicit linking on the entire account and get the actual account entries that make up the current unearned bucket.
-			ConstructResults constructResults=accountChargeRows!=null
-				? LinkToAccountCharges(accountChargeRows,fam.Guarantor.PatNum,fam.GetPatNums(),new List<PaySplit>(),new Payment(),listAccountEntries,isIncomeTxfr:true,isPreferCurPat:false,
-					doIncludeExplicitCreditsOnly:false,isAllocateUnearned:true)
-				: ConstructAndLinkChargeCredits(fam.GetPatNums(),fam.Guarantor.PatNum,new List<PaySplit>(),new Payment(),
-					listAccountEntries,isIncomeTxfr:true,isAllocateUnearned:true);
 			//The account entries passed in may not have had explicit linking executed on them so find the same entries from our results.
 			//Allow allocating to account entries that are related by proxy (e.g. payment plan debits that are linked to procedures via credits).
 			List<AccountEntry> listAllocateEntries=new List<AccountEntry>();

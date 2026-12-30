@@ -78,7 +78,7 @@ namespace OpenPmsDental {
 			if((_isEdgeExpressEnabled || _isXChargeEnabled || _isPayConnectEnabled || _isPaySimpleEnabled || _isGlobalPaymentsV2Enabled) 
 				&& (!CreditCardCur.IsXWeb() && !CreditCardCur.IsPayConnectPortal())) 
 			{//Get recurring payment plan information if using a card processor with recurring charges and the card is not from XWeb or PayConnectPortal.
-				_listPayPlans=SavedCardsRead?.ListPayPlans??ReadPayPlans();
+				_listPayPlans=SavedCardsRead==null ? ReadPayPlans() : SavedCardsRead.ListPayPlans;
 				comboPaymentPlans.Items.Add("None");
 				comboPaymentPlans.SelectedIndex=0;
 				for(int i=0;i<_listPayPlans.Count;i++) {
@@ -514,7 +514,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			//Warn if attached to a different active card for this patient
-			if(SavedCardsRead?.IsProcLinkedToOtherCard(procCode,CreditCardCur.CreditCardNum)??CreditCards.ProcLinkedToCard(CreditCardCur.PatNum,procCode,CreditCardCur.CreditCardNum)) {
+			if(SavedCardsRead==null ? CreditCards.ProcLinkedToCard(CreditCardCur.PatNum,procCode,CreditCardCur.CreditCardNum) : SavedCardsRead.IsProcLinkedToOtherCard(procCode,CreditCardCur.CreditCardNum)) {
 				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"This procedure is already linked with another credit card on this patient's "
 					+"account. Adding the procedure to this card will result in the patient being charged twice for this procedure. Add this procedure?")) {
 					return;
@@ -873,7 +873,7 @@ namespace OpenPmsDental {
 				CreditCardCur.ChargeFrequency=GetFormattedChargeFrequency();
 			}
 			if(CreditCardCur.IsNew) {
-				CreditCardCur.ItemOrder=SavedCardsRead?.ListAll.Count??CreditCards.GetItemOrderOfNew(_patient.PatNum);
+				CreditCardCur.ItemOrder=SavedCardsRead==null ? CreditCards.GetItemOrderOfNew(_patient.PatNum) : SavedCardsRead.ListAll.Count;
 				CreditCardCur.CCSource=CreditCardSource.None;
 				CreditCardCur.ClinicNum=Clinics.ClinicNum;
 				if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER
@@ -901,7 +901,7 @@ namespace OpenPmsDental {
 				else if(!Reads_LoadTokens()) {
 					return;
 				}
-				if(_isEdgeExpressEnabled && CreditCardCur.XChargeToken!="" && !CreditCardCur.IsGlobalPaymentsV2() && isExpirationChanged)
+				if(!Reads_IsWhole && _isEdgeExpressEnabled && CreditCardCur.XChargeToken!="" && !CreditCardCur.IsGlobalPaymentsV2() && isExpirationChanged)
 				{
 					Cursor=Cursors.WaitCursor;
 					try {

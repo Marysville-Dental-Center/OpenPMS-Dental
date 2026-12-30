@@ -168,6 +168,20 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(listLines.Exists(x => x.Contains("Procedure Status: TP")),"Whether it is completed comes with the procedures.");
 		}
 
+		///<summary>For a schedule that is made without the plan's window, such as that of a sheet: from the answer for the window, as they have no list of their own.</summary>
+		[TestMethod]
+		public void ThePeriodsSkipped_AreInThePlansAnswer() {
+			using Owed owed=new Owed();
+			PayPlan payPlan=owed.AddDynamicPlan();
+			List<DateTime> listDates=PayPlanPeriodsSkipped.GetDates(payPlan.PayPlanNum);
+			Assert.AreEqual(1,listDates.Count);
+			using Rig rig=new Rig(isApi:true);
+			ListsPractice.FromDatabase(() => ServePlan(rig,owed.PatientCur,payPlan));
+			ServeProcedures(rig,owed);
+			CollectionAssert.AreEqual(listDates,PayPlanPeriodsSkipped.GetDates(payPlan.PayPlanNum));
+			StringAssert.StartsWith(rig.TakeAsked(),"/payplans/"+payPlan.PayPlanNum+"/Edit");
+		}
+
 		///<summary>Terms that are typed and not saved: the program's own schedule, without the period that was skipped.</summary>
 		[TestMethod]
 		public void OtherTermsOfADynamicPlan_GiveTheSameSchedule_WithNothingMoreAsked() {

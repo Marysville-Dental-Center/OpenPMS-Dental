@@ -151,6 +151,8 @@ namespace ApiTrialTests.Reads {
 				List<PatPlan> listPatPlans=PatPlans.Refresh(x);
 				return Benefits.Refresh(listPatPlans,InsSubs.GetMany(listPatPlans.ConvertAll(y => y.InsSubNum)));
 			});
+			yield return MakeByKeys("Benefits.GetForPlanOrPatPlan","insplan","PlanNum",ApiRowTables.Get<Benefit>().List!,new[] { EnumPermType.FamilyModule },
+				x => x.SelectMany(y => Benefits.GetForPlanOrPatPlan(y,0)).OrderBy(y => y.BenefitNum),"BenefitNum");
 			yield return MakeByKeys("SubstitutionLinks.GetAllForPlans","insplan","PlanNum",ApiRowTables.Get<SubstitutionLink>().List!,new[] { EnumPermType.FamilyModule,EnumPermType.TPModule },
 				x => SubstitutionLinks.GetAllForPlans(x.ToArray()),"SubstitutionLinkNum");
 			//Its rights are those that both lists have.
@@ -329,6 +331,16 @@ namespace ApiTrialTests.Reads {
 			yield return MakeByKeys("PayPlanLinks.GetForPayPlans","payplan","PayPlanNum",ApiRowTables.Get<PayPlanLink>().List!,arrayRights,x => PayPlanLinks.GetForPayPlans(x).OrderBy(y => y.PayPlanLinkNum),"PayPlanLinkNum");
 			yield return MakeByKeys("PayPlanLinks.GetForFKeysAndLinkType","procedurelog","ProcNum",ApiRowTables.Get<PayPlanLink>().List!,arrayRights,
 				x => PayPlanLinks.GetForFKeysAndLinkType(x,PayPlanLinkType.Procedure).OrderBy(y => y.PayPlanLinkNum),"PayPlanLinkNum");
+			yield return MakeByKeys("PayPlanCharges.GetPatientPayPlanCreditsForProcs","procedurelog","ProcNum",ApiRowTables.Get<PayPlanCharge>().List!,arrayRights,
+				x => PayPlanCharges.GetPatientPayPlanCreditsForProcs(x).OrderBy(y => y.PayPlanChargeNum),"PayPlanChargeNum");
+			yield return new ReadTrial("PayPlanLinks.GetListForLinkTypeAndFKeys") { Operations=new[] { ApiRowTables.Get<PayPlanLink>().List! },Rights=arrayRights,Cases=x =>
+				x.GetNums("SELECT AdjNum FROM adjustment ORDER BY AdjNum DESC LIMIT 12").Append(NOBODY).Select(y => MakeValueCase("AdjNum "+y,() =>
+					string.Join(",",PayPlanLinks.GetListForLinkTypeAndFKeys(PayPlanLinkType.Adjustment,new List<long> { y })))) };
+			yield return new ReadTrial("Adjustments.GetAmtAllocated") { Operations=new[] { ApiRowTables.Get<PaySplit>().List! },Rights=arrayRights,Cases=x =>
+				x.GetNums("SELECT DISTINCT AdjNum FROM paysplit WHERE AdjNum!=0 ORDER BY AdjNum DESC LIMIT 8").Append(NOBODY).Select(y => MakeValueCase("AdjNum "+y,() => Adjustments.GetAmtAllocated(y,0).ToString("n2"))) };
+			yield return new ReadTrial("PayPlanPeriodsSkipped.GetDates") { Operations=new[] { ApiOperations.GetPayPlanEdit },Rights=arrayRights,Cases=x =>
+				x.GetNums("SELECT PayPlanNum FROM payplan WHERE IsDynamic=1 ORDER BY PayPlanNum DESC LIMIT 6").Select(y => MakeValueCase("PayPlanNum "+y,() =>
+					string.Join(",",PayPlanPeriodsSkipped.GetDates(y).OrderBy(z => z).Select(z => z.ToString("yyyy-MM-dd"))))) };
 			yield return MakeByKey("InstallmentPlans.GetOne","installmentplan","InstallmentPlanNum",ApiRowTables.Get<InstallmentPlan>().Get!,arrayRights,InstallmentPlans.GetOne);
 			yield return MakeByPatient("PaySplits.GetUnearnedForPats","SplitNum",new[] { ApiRowTables.Get<PaySplit>().List! },arrayRights,x => PaySplits.GetUnearnedForPats(new List<long> { x }).OrderBy(y => y.SplitNum));
 			yield return new ReadTrial("Payments.HasSameCardPaymentOnDate") { Operations=new[] { ApiRowTables.Get<Payment>().List! },Rights=arrayRights,Cases=x =>

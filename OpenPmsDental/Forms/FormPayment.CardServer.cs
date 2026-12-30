@@ -11,6 +11,21 @@ using OpenPmsDentalBusiness.VendorDirect;
 
 namespace OpenPmsDental {
 	public partial class FormPayment {
+		///<summary>Global Payments V1's terminal didn't void what was just charged on it. Its web service is asked then, as ever, but by the server, for a transaction of its own. Not when the terminal may
+		///have voided it: that transaction is in doubt, and a person settles it.</summary>
+		private void VoidAtServerAfterTerminal(string transactionId,bool isTerminalUnknown) {
+			LogVoidNotDone("Global Payments V1","transaction "+transactionId,isRefused:!isTerminalUnknown);
+			if(isTerminalUnknown || !StartCard(CardKinds.Void,CreditCardSource.EdgeExpressCNP,(decimal)_payment.PayAmt,numberForServer:transactionId,canWait:true)
+				|| !TryVoidByServer(CreditCardSource.EdgeExpressCNP,out string receipt))
+			{
+				MsgBox.Show(Lans.g(this,"There was a problem voiding the transaction.  Please try again or attempt a return instead."));
+				return;
+			}
+			if(_doPrintReceipt && receipt!="") {
+				PrintReceipt(receipt,PrintedKind.GlobalPaymentsV1Receipt);
+			}
+		}
+
 		///<summary>Just after StartCard. False: this window has to ask the card company. payNote: the note, null when there is nothing to go on with, as MakeEdgeExpressTransactionCNP answers it.</summary>
 		private bool TryRunEdgeExpressByServer(EdgeExpressTransType edgeExpressTransType,double amt,double prepaidAmount,string transactionId,long clinicNumSession,out string? payNote) {
 			payNote=null;

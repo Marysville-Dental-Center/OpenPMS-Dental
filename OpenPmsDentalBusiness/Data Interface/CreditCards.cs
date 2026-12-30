@@ -165,7 +165,7 @@ namespace OpenPmsDentalBusiness{
 			creditCard.CCExpiration=xWebResponse.AccountExpirationDate;
 			creditCard.CCSource=xWebResponse.CCSource;
 			creditCard.ClinicNum=xWebResponse.ClinicNum;
-			creditCard.ItemOrder=RefreshAll(xWebResponse.PatNum).Count;
+			creditCard.ItemOrder=GetItemOrderOfNew(xWebResponse.PatNum);
 			creditCard.Address="";
 			creditCard.Zip="";
 			creditCard.ChargeAmt=0;
@@ -1055,8 +1055,7 @@ namespace OpenPmsDentalBusiness{
 		{
 			Meth.NoCheckMiddleTierRole();
 			CreditCard creditCard=new CreditCard();
-			List<CreditCard> listCreditCardItemOrderCount=RefreshAll(patNum);
-			creditCard.ItemOrder=listCreditCardItemOrderCount.Count;
+			creditCard.ItemOrder=GetItemOrderOfNew(patNum);
 			creditCard.PatNum=patNum;
 			creditCard.CCExpiration=new DateTime(Convert.ToInt32("20"+expYear),Convert.ToInt32(expMonth),1);
 			creditCard.XChargeToken=token;

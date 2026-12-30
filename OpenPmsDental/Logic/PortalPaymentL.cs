@@ -166,7 +166,7 @@ namespace OpenPmsDental {
 				CanRun=true,NumberForServer=xWebResponse.TransactionID??"",PayNote=payNote };
 			cardStart.ListNumbersOriginal.Add(xWebResponse.TransactionID);
 			return CardVoidL.TrySetOriginal(owner,cardStart,payNum,xWebResponse.TransactionID)
-				&& CardRunL.RunXWeb(owner,cardStart,() => XWebs.VoidPayment(patNum,payNote,xWebResponse.XWebResponseNum),
+				&& CardRunL.RunXWeb(owner,cardStart,CardLogins.AreLeftOut() ? null : () => XWebs.VoidPayment(patNum,payNote,xWebResponse.XWebResponseNum),
 					isPositive:xWebResponse.XTransactionType==XWebTransactionType.CreditReturnTransaction)!=null;
 		}
 

@@ -199,6 +199,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PayPlanCharge>>(MethodBase.GetCurrentMethod(),listProcNums);
 			}
+			if(Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS
+				return Api.Ledger.LedgerRows.GetPayPlanCreditsOfProcedures(listProcNums);
+			}
 			string command=$"SELECT * FROM payplancharge WHERE payplancharge.ProcNum IN({string.Join(",",listProcNums.Select(x => POut.Long(x)))})" +
 				$" AND payplancharge.ChargeType={POut.Int((int)PayPlanChargeType.Credit)}";
 			return Crud.PayPlanChargeCrud.SelectMany(command);

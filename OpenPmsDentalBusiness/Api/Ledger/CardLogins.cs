@@ -15,6 +15,18 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		private const string XCHARGE_PASSWORD="Password";
 		private static readonly AsyncLocal<CardRun?> _cardRunInUse=new AsyncLocal<CardRun?>();
 
+		///<summary>Whether the settings of the program links come through the OpenPMS API, and so without the logins of the card companies. A company's web service is then asked by the server alone: the
+		///program's own calls of X-Web and of Global Payments V1's page have no login, and no table for their answers. X-Charge's program, the terminal of Global Payments V1 and a number typed for PaySimple
+		///stay this computer's (GetLinkToAsk).</summary>
+		public static bool AreLeftOut() {
+			return ApiLists.IsOn();
+		}
+
+		///<summary>Whether nobody can send this transaction: the API left it to this computer, which has no login for that company. The practice has not switched the company over (CardCompanyCheck).</summary>
+		public static bool IsWithoutSender(CardRun cardRun) {
+			return AreLeftOut() && !cardRun.IsByServer && cardRun.Start.Source.In(CreditCardSource.EdgeExpressCNP,CreditCardSource.XWeb);
+		}
+
 		///<summary>The program link whose login has to be asked for before this transaction is sent; null when the server sends it, when the settings here have the login, or when it needs none.</summary>
 		public static Program? GetLinkToAsk(CardRun cardRun) {
 			if(cardRun.IsByServer) {

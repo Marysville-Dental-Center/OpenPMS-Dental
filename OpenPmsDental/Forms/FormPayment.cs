@@ -305,7 +305,8 @@ namespace OpenPmsDental {
 			}
 			SetStoredAtLoad();//MA-ROUTE-LEDGER
 			if(IsNew && CompareDecimal.IsGreaterThanZero(UnearnedAmt)) {
-				_loadData.ListSplits=PaymentEdit.AllocateUnearned(_payment.PayNum,UnearnedAmt,ListAccountEntriesPayFirst,_family,accountChargeRows:_loadData.ChargeRows);
+				_loadData.ListSplits=_apiDialog==null ? PaymentEdit.AllocateUnearned(_payment.PayNum,UnearnedAmt,ListAccountEntriesPayFirst,_family)
+					: PaymentEdit.AllocateUnearnedOfAnswer(_payment.PayNum,UnearnedAmt,ListAccountEntriesPayFirst,_family,_loadData.ChargeRows);
 				_listPaySplits=_loadData.ListSplits;
 			}
 			if(IsNew) {
@@ -2808,7 +2809,7 @@ namespace OpenPmsDental {
 			//the card company. A saved card is charged on the account it was saved with, which alone knows it.
 			long clinicNumSession=GetClinicNumOfCharge();
 			if(edgeExpressTransType==EdgeExpressTransType.CreditSale && !string.IsNullOrEmpty(aliasToken)) {
-				clinicNumSession=CardTokens.IsOnFile(aliasToken) ? (creditCard.ClinicNum>0 && PrefC.HasClinicsEnabled ? creditCard.ClinicNum : clinicNumSession)
+				clinicNumSession=Reads_IsTokenWithStart ? (creditCard.ClinicNum>0 && PrefC.HasClinicsEnabled ? creditCard.ClinicNum : clinicNumSession)
 					: EdgeExpress.CNP.GetClinicNumOfAlias(_patient.PatNum,aliasToken,clinicNumSession);
 			}
 			if(!StartCard(GetEdgeExpressKind(edgeExpressTransType),CreditCardSource.EdgeExpressCNP,(decimal)amt,creditCard:creditCard,numberOriginal:transactionId,
@@ -2818,6 +2819,9 @@ namespace OpenPmsDental {
 			}
 			if(TryRunEdgeExpressByServer(edgeExpressTransType,amt,prepaidAmount,transactionId,clinicNumSession,out string payNoteOfServer)) {
 				return payNoteOfServer;
+			}
+			if(CardLogins.AreLeftOut()) {
+				return null;//the start refused what the server doesn't send
 			}
 			if(CardTokens.IsOnFile(aliasToken)) {
 				aliasToken=CardTokens.Fill(aliasToken,creditCard.XChargeToken);
@@ -3604,6 +3608,10 @@ namespace OpenPmsDental {
 					HandleVoidPaymentForFormClosing(rcmResponse.GetPayNote(),rcmResponse.RECEIPTTEXT,showApprovedAmtNotice,approvedAmt,CreditCardSource.EdgeExpressRCM);
 					hasVoided=true;
 				}
+			}
+			if(!hasVoided && CardLogins.AreLeftOut()) {
+				VoidAtServerAfterTerminal(transactionId,isTerminalUnknown);
+				return;
 			}
 			//Void using the Card Not Present API if RCM didn't void the transaction.
 			if(!hasVoided) {

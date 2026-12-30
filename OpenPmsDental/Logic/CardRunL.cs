@@ -57,6 +57,12 @@ namespace OpenPmsDental {
 
 		///<summary>READS-PAYMENTS P11: the card company's login, when this computer sends the transaction and the settings don't have it. False: nothing was sent, which the API knows and the user was told.</summary>
 		private static bool TryAskLogin(IWin32Window? owner,CardRun cardRun) {
+			if(CardLogins.IsWithoutSender(cardRun)) {
+				Record(owner,cardRun,new CardOutcome(CardOutcome.NotSent));
+				Show(owner,Lan.g(LAN,"Card payments through this company are not switched over to the OpenPMS API yet:")+" "+CardListText.GetCompanyName(cardRun.Start.Source.ToString())+". "
+					+Lan.g(LAN,"Ask the administrator to switch them over in its settings.")+"\r\n\r\n"+Lan.g(LAN,"The card was not run."));
+				return false;
+			}
 			Program? program=CardLogins.GetLinkToAsk(cardRun);
 			if(program==null) {
 				return true;
@@ -287,7 +293,7 @@ namespace OpenPmsDental {
 		#region X-Web
 		///<summary>A void or a return through X-Web. funcRun asks X-Web; its own row stays the program's, the payment is the API's. Null when it was not done, which is shown. creditCard: the card of a
 		///return, whose renewed expiration or number is saved with it. isPositive: the void of a refund.</summary>
-		public static XWebResponse? RunXWeb(IWin32Window? owner,CardStart cardStart,Func<XWebResponse> funcRun,bool isPositive=false,CreditCard? creditCard=null) {
+		public static XWebResponse? RunXWeb(IWin32Window? owner,CardStart cardStart,Func<XWebResponse>? funcRun,bool isPositive=false,CreditCard? creditCard=null) {
 			CardRun? cardRun=Start(owner,cardStart);
 			if(cardRun==null) {
 				return null;
@@ -301,7 +307,7 @@ namespace OpenPmsDental {
 			}
 			XWebResponse xWebResponse;
 			try {
-				xWebResponse=funcRun();
+				xWebResponse=funcRun!();//null: Start refused what the server doesn't send
 			}
 			catch(Exception ex) {
 				string result=GetResult(ex);

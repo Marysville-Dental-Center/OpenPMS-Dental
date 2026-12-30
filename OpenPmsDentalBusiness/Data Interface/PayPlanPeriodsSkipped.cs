@@ -50,6 +50,9 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The dates of the plan's skipped periods.</summary>
 		public static List<DateTime> GetDates(long payPlanNum) {
 			Meth.NoCheckMiddleTierRole();
+			if(Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS
+				return Api.Ledger.LedgerRows.GetDatesSkipped(payPlanNum);
+			}
 			return GetForPayPlans(new List<long> { payPlanNum }).Select(x => x.PeriodDate.Date).ToList();
 		}
 

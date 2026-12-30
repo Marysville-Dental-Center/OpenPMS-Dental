@@ -1216,6 +1216,23 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Takes the passed in patient to create a statement for the guarantor. This logic used to just exist behind the toolBarButStatement_Click in the account controller</summary>
 		///<param name="isFirstDayByApi">READS-BILLING: "since the balance was zero" is worked out by the OpenPMS API as it stores the statement, where IsFirstDaySinceBalZero says so.</param>
 		public static Statement GenerateStatement(Patient patient,DateTime dateStart,DateTime dateEnd,StatementMode statementMode,bool isSinglePatient=false,bool isFirstDayByApi=false) {
+			Statement statement=GenerateStatementFirstDayByApi(patient,dateStart,dateEnd,statementMode,isSinglePatient);
+			if(!isFirstDayByApi && dateStart==DateTime.MinValue && statement.ShowTransSinceBalZero) {
+				Patient patientForAging=Patients.GetPat(statement.PatNum);
+				List<PatAging> listPatAgings=Patients.GetAgingListSimple(new List<long> {}, new List<long> { patientForAging.Guarantor },true);
+				DataTable tableBals=Ledgers.GetDateBalanceBegan(listPatAgings,isSuperBills:false);//More Options selection has a super family option. We would need new checkbox here.
+				if(tableBals.Rows.Count>0) {
+					DateTime dateTimeFrom=PIn.Date(tableBals.Rows[0]["DateZeroBal"].ToString());
+					if(dateTimeFrom.Year>1880) {//Matches logic in BillingL.CreateStatementHelper() that uses zero balance date if pref is enabled and date is more recent than 1880.
+						statement.DateRangeFrom=dateTimeFrom;
+					}
+				}
+			}
+			return statement;
+		}
+
+		///<summary>GenerateStatement with isFirstDayByApi.</summary>
+		public static Statement GenerateStatementFirstDayByApi(Patient patient,DateTime dateStart,DateTime dateEnd,StatementMode statementMode,bool isSinglePatient=false) {
 			Statement statement=new Statement();
 			statement.PatNum=patient.Guarantor;
 			if(isSinglePatient) {
@@ -1241,17 +1258,6 @@ namespace OpenPmsDentalBusiness {
 				long billingDefaultsLastDaysPref=PrefC.GetLong(PrefName.BillingDefaultsLastDays);
 				if(billingDefaultsLastDaysPref>0) {//0 days means ignore preference and show everything.
 					statement.DateRangeFrom=DateTime.Today.AddDays(-billingDefaultsLastDaysPref);
-				}
-				if(statement.ShowTransSinceBalZero && !isFirstDayByApi) {
-					Patient patientForAging=Patients.GetPat(statement.PatNum);
-					List<PatAging> listPatAgings=Patients.GetAgingListSimple(new List<long> {}, new List<long> { patientForAging.Guarantor },true);
-					DataTable tableBals=Ledgers.GetDateBalanceBegan(listPatAgings,isSuperBills:false);//More Options selection has a super family option. We would need new checkbox here.
-					if(tableBals.Rows.Count>0) {
-						DateTime dateTimeFrom=PIn.Date(tableBals.Rows[0]["DateZeroBal"].ToString());
-						if(dateTimeFrom.Year>1880) {//Matches logic in BillingL.CreateStatementHelper() that uses zero balance date if pref is enabled and date is more recent than 1880.
-							statement.DateRangeFrom=dateTimeFrom;
-						}
-					}
 				}
 			}
 			statement.Note="";

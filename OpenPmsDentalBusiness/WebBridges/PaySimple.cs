@@ -525,6 +525,9 @@ namespace OpenPmsDentalBusiness {
 			if(patNum<=0) {
 				return 0;
 			}
+			if(Api.PatientsArea.FamilyRows.IsOn()) {//READS-PAYMENTS
+				return Api.PatientsArea.PaySimpleCustomers.Get(patNum);
+			}
 			return PatientLinks.GetPatNumsLinkedFrom(patNum,PatientLinkType.PaySimple).FirstOrDefault();
 		}
 
@@ -723,7 +726,7 @@ namespace OpenPmsDentalBusiness {
 			if(patNum==0) {//No patient (an insurance company's card): a customer of its own each time, never kept, or the next one would be put under it.
 				return AddCustomer(string.IsNullOrWhiteSpace(fname) ? "UNKNOWN" : fname,string.IsNullOrWhiteSpace(lname) ? "UNKNOWN" : lname,"",clinicNum);
 			}
-			long psCustomerId=PatientLinks.GetPatNumsLinkedFrom(patNum,PatientLinkType.PaySimple).FirstOrDefault();
+			long psCustomerId=GetLinkedCustomerId(patNum);
 			if(psCustomerId==0) {//Patient doesn't have a PaySimpleCustomerId
 				psCustomerId=AddCustomer(fname,lname,(patNum>0 ? "PatNum: "+patNum.ToString() : ""),clinicNum);
 				PatientLinks.Insert(new PatientLink() {

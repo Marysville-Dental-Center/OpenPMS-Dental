@@ -236,7 +236,9 @@ namespace OpenPmsDental {
 			reportComplex.GetTitle("Title").IsUnderlined=true;
 			reportComplex.AddSubTitle("SubTitle","No Matching Transaction Found in Open PMS - Dental",fontSubTitle);
 			QueryObject queryObject;
-			table??=XChargeTransactions.GetMissingPaymentsTable(date1.SelectionStart,date2.SelectionStart);
+			if(!LedgerL.IsReadThroughApi) {
+				table=XChargeTransactions.GetMissingPaymentsTable(date1.SelectionStart,date2.SelectionStart);
+			}
 			queryObject=reportComplex.AddQuery(table,"Missing Payments","",SplitByKind.None,1,true);//Valid entries to count have result code 0
 			queryObject.AddColumn("Transaction Date/Time",170,FieldValueType.String,font);
 			queryObject.AddColumn("Transaction Type",120,FieldValueType.String,font);
@@ -273,7 +275,9 @@ namespace OpenPmsDental {
 			reportComplex.GetTitle("Title").IsUnderlined=true;
 			reportComplex.AddSubTitle("SubTitle","No Matching X-Charge Transactions for these Payments",fontSubTitle);
 			QueryObject queryObject;
-			table??=XChargeTransactions.GetMissingXTransTable(date1.SelectionStart,date2.SelectionStart);
+			if(!LedgerL.IsReadThroughApi) {
+				table=XChargeTransactions.GetMissingXTransTable(date1.SelectionStart,date2.SelectionStart);
+			}
 			queryObject=reportComplex.AddQuery(table,"Extra Payments","",SplitByKind.None,1,true);
 			queryObject.AddColumn("Pat",50,FieldValueType.String,font);
 			queryObject.AddColumn("LName",100,FieldValueType.String,font);
@@ -313,7 +317,9 @@ namespace OpenPmsDental {
 
 		private void validateBatch(DataTable table) {
 			string message="";
-			table ??= XChargeTransactions.GetXChargeTransactionValidateBatchData(date1.SelectionStart, date2.SelectionStart);
+			if(!LedgerL.IsReadThroughApi) {
+				table=XChargeTransactions.GetXChargeTransactionValidateBatchData(date1.SelectionStart, date2.SelectionStart);
+			}
 			for(int i = 0;i<table.Rows.Count;++i) {
 				if(table.Rows[i]["Difference"].ToString() != "0") {
 					message+=$"Batch:{table.Rows[i]["BatchNum"]} | XC:{table.Rows[i]["Total"]} | Summed:{table.Rows[i]["Summed"]} | Diff:{table.Rows[i]["Difference"]}\n";

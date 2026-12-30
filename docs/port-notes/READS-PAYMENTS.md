@@ -210,7 +210,13 @@ Built, switched off, with [ProgramLinkCredentialTests](../../tests/OpenPmsApiTes
 - **It belongs to the run** (`CardRun.Login`) and is gone with its result, as the card's token is. The calls to the company take it only while they are made (`CardLogins.Use`). It is in no log.
 - **X-Charge's command line** is made ready before the start and gets the password after it (`CardLogins.Fill`).
 - **Before it is switched on** the program asks whether the server makes all the other calls, and whether the practice has switched its card companies over (`CardCompanyCheck`; [READS-L1](READS-L1.md), "The rule for switching on").
-- **The void when a new payment is cancelled** goes the same way at X-Charge and at the terminal. Everything else that needs a login is the server's call.
+- **The void when a new payment is cancelled** goes the same way at X-Charge and at the terminal. Everything else that needs a login is the server's call. When Global Payments V1's terminal did not void, the server does it over the
+  company's web service, as a transaction of its own (`VoidAtServerAfterTerminal`). **Deviation:** not when the terminal may have voided it. That void is in doubt, a person settles it, and nothing is sent a second time; the program asked
+  the web service then too.
+- **What the server doesn't send is not sent at all.** X-Web and Global Payments V1's page have no login here (`CardLogins.AreLeftOut`). Should the server leave such a transaction to this computer, because the practice has not switched the
+  company over, `CardRunL.Start` ends it as not sent and says so, before anybody is asked.
+- **PaySimple with a number that staff type** needs the patient's customer number at PaySimple: the patient's link of that kind (`listPatientLinks`; written by hand in `PaySimpleCustomers` until the client has it). When it can't be read,
+  nothing is sent, as PaySimple would get the patient a second time.
 
 ## Published since
 

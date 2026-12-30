@@ -170,7 +170,7 @@ namespace OpenPmsDental {
 				}
 				SetComboDepositAccounts();
 			}
-			if(LedgerCalls.IsOn() && doSaveCard && result.TransType==GpV2TransType.Sale) {
+			if(LedgerCalls.IsOn() && doSaveCard && result.TransType==GpV2TransType.Sale && !CardLogins.AreLeftOut()) {//else the server ran it, and saves the card with it
 				_creditCardToSave=GlobalPaymentsV2.MakeCard(_patient.PatNum,_payment.ClinicNum,result);
 			}
 			RecordCardCharge();

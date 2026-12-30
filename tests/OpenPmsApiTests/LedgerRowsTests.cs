@@ -122,6 +122,26 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,_kit.TakeRequests().Count);
 		}
 
+		///<summary>What is on a plan already: adjustments by the links, procedures of an older plan by its credits. And what was paid on an adjustment.</summary>
+		[TestMethod]
+		public void WhatIsOnAPlan_AndWhatWasPaidOnAnAdjustment() {
+			_kit.Add<PayPlanLink>(new JsonObject { ["PayPlanNum"]=5,["LinkType"]="Adjustment",["FKey"]=41 });
+			_kit.Add<PayPlanLink>(new JsonObject { ["PayPlanNum"]=5,["LinkType"]="Procedure",["FKey"]=42 });
+			long credit=_kit.Add<PayPlanCharge>(new JsonObject { ["PayPlanNum"]=6,["ProcNum"]=42,["ChargeType"]="Credit",["Principal"]=10 });
+			_kit.Add<PayPlanCharge>(new JsonObject { ["PayPlanNum"]=6,["ProcNum"]=42,["ChargeType"]="Debit",["Principal"]=10 });
+			_kit.Add<PaySplit>(new JsonObject { ["PayNum"]=71,["AdjNum"]=41,["SplitAmt"]=12.5 });
+			_kit.Add<PaySplit>(new JsonObject { ["PayNum"]=72,["AdjNum"]=41,["SplitAmt"]=2.5 });
+			_kit.TakeRequests();
+			CollectionAssert.AreEqual(new[] { 41L },PayPlanLinks.GetListForLinkTypeAndFKeys(PayPlanLinkType.Adjustment,new List<long> { 41,42 }));
+			CollectionAssert.AreEqual(new[] { credit },PayPlanCharges.GetPatientPayPlanCreditsForProcs(new List<long> { 42 }).Select(x => x.PayPlanChargeNum).ToList());
+			Assert.AreEqual(15.0,Adjustments.GetAmtAllocated(41,0));
+			Assert.AreEqual(2.5,Adjustments.GetAmtAllocated(41,71),"The payment on the screen aside.");
+			Assert.AreEqual(4,_kit.TakeRequests().Count);
+			Assert.AreEqual(0,PayPlanLinks.GetListForLinkTypeAndFKeys(PayPlanLinkType.Adjustment,new List<long>()).Count+PayPlanCharges.GetPatientPayPlanCreditsForProcs(new List<long>()).Count
+				+PayPlanPeriodsSkipped.GetDates(0).Count);
+			Assert.AreEqual(0,_kit.TakeRequests().Count);
+		}
+
 		///<summary>A charge that starts tomorrow, or that ended yesterday, is not active.</summary>
 		[TestMethod]
 		public void InstallmentPlans_AndRepeatingCharges() {

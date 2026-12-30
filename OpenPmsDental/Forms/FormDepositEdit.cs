@@ -169,7 +169,7 @@ namespace OpenPmsDental{
 				//They need to detach it from within the transaction
 				//Might be enhanced later to allow, but that's very complex.
 				DepositData depositData=_depositAnswer as DepositData;//null: read from the database
-				Transaction transaction=depositData==null ? Transactions.GetAttachedToDeposit(_depositCur.DepositNum) : null;
+				Transaction transaction=IsReadThroughApi ? null : Transactions.GetAttachedToDeposit(_depositCur.DepositNum);
 				if(transaction==null && (depositData==null || depositData.TransactionNum==0)) {
 					labelDepositAccount.Visible=false;
 					comboDepositAccount.Visible=false;
@@ -183,7 +183,7 @@ namespace OpenPmsDental{
 						comboDepositAccount.SelectedIndex=0;
 						textDepositAccount.Text=depositData.DateAccounting.ToShortDateString()+" "+depositData.AccountingAmt.ToStringNetFx("c");
 					}
-					List<JournalEntry> listJournalEntries=depositData==null ? JournalEntries.GetForTrans(transaction.TransactionNum) : new List<JournalEntry>();
+					List<JournalEntry> listJournalEntries=IsReadThroughApi ? new List<JournalEntry>() : JournalEntries.GetForTrans(transaction.TransactionNum);
 					for(int i=0;i<listJournalEntries.Count;i++) {
 						if(Accounts.GetAccount(listJournalEntries[i].AccountNum).AcctType!=AccountType.Asset) {
 							continue;

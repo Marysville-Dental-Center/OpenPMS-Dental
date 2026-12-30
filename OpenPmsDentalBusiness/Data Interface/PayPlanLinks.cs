@@ -36,6 +36,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<long>>(MethodBase.GetCurrentMethod(),linkType,listFKeys);
 			}
+			if(Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS. For none of them there is nothing to know; the database answers with everybody's then
+				return Api.Ledger.LedgerRows.GetPayPlanLinksOf(listFKeys??new List<long>(),linkType).Select(x => x.FKey).ToList();
+			}
 			string command=$"SELECT FKey FROM payplanlink WHERE LinkType={POut.Int((int)linkType)}";
 			if(!listFKeys.IsNullOrEmpty()) {
 				command+=$" AND FKey IN ({string.Join(",",listFKeys.Select(x => POut.Long(x)))})";

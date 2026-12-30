@@ -213,7 +213,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		}
 
 		///<summary>The periods of the stored terms before the last charge to come that have neither a charge nor one to come: theirs was deleted or moved away.</summary>
-		private List<DateTime> GetDatesSkipped() {
+		internal List<DateTime> GetDatesSkipped() {
 			if(_listDatesSkipped!=null) {
 				return _listDatesSkipped;
 			}

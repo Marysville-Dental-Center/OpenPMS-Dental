@@ -184,6 +184,35 @@ namespace OpenPmsApi.Tests {
 			Assert.IsNull(CardLogins.GetLinkToAsk(MakeRun(B.CreditCardSource.PayConnect)),"Its calls are the server's.");
 		}
 
+		///<summary>With the settings from the API the program has no login for a company's web service: what the server doesn't send is refused before the company is asked, and ends as not sent.</summary>
+		[TestMethod]
+		public void ACompanyWhoseCallsAreNotSwitchedOver_IsNotAskedFromHere() {
+			foreach(B.CreditCardSource creditCardSource in new[] { B.CreditCardSource.EdgeExpressCNP,B.CreditCardSource.XWeb }) {
+				Assert.IsTrue(CardLogins.IsWithoutSender(MakeRun(creditCardSource)),creditCardSource.ToString());
+			}
+			foreach(B.CreditCardSource creditCardSource in new[] { B.CreditCardSource.XServer,B.CreditCardSource.EdgeExpressRCM,B.CreditCardSource.PaySimple,B.CreditCardSource.PaySimpleACH }) {
+				Assert.IsFalse(CardLogins.IsWithoutSender(MakeRun(creditCardSource)),creditCardSource+" is this computer's.");
+			}
+			ApiRouting.FuncIsReadRoutedOverride=x => x!=ApiArea.ReferenceData;
+			Assert.IsFalse(CardLogins.IsWithoutSender(MakeRun(B.CreditCardSource.XWeb)),"The settings of the database have the login.");
+		}
+
+		///<summary>A card or account that staff type is PaySimple's by the patient's number there: the one that is kept, asked for by the patient and the kind of the link. Unread, nothing is sent.</summary>
+		[TestMethod]
+		public void PaySimplesCustomer_IsThePatientsLink_AndUnreadNothingIsSent() {
+			string asked="";
+			_kit.Api.Serve(OpenPmsDentalBusiness.Api.PatientsArea.PaySimpleCustomers.ListPatientLinks,call => {
+				asked=string.Join("&",call.Query.Select(x => x.Key+"="+x.Value));
+				return new JsonObject { ["Items"]=new JsonArray(new JsonObject { ["PatientLinkNum"]=3,["PatNumFrom"]=21,["PatNumTo"]=440011,["LinkType"]="PaySimple" }) };
+			});
+			Assert.AreEqual(440011,OpenPmsDentalBusiness.Api.PatientsArea.PaySimpleCustomers.Get(21));
+			Assert.AreEqual("PatNumFrom=21&LinkType=PaySimple",asked);
+			_kit.Api.Serve(OpenPmsDentalBusiness.Api.PatientsArea.PaySimpleCustomers.ListPatientLinks,call => new JsonObject { ["Items"]=new JsonArray() });
+			Assert.AreEqual(0,OpenPmsDentalBusiness.Api.PatientsArea.PaySimpleCustomers.Get(21));
+			_kit.Api.Serve(OpenPmsDentalBusiness.Api.PatientsArea.PaySimpleCustomers.ListPatientLinks,call => throw new FakeSetupListsApi.Refusal(403,"forbidden","Not allowed"));
+			StringAssert.Contains(Assert.ThrowsExactly<CodeBase.ODException>(() => OpenPmsDentalBusiness.Api.PatientsArea.PaySimpleCustomers.Get(21)).Message,"nothing was sent to PaySimple");
+		}
+
 		///<summary>Global Payments V1's terminal and PaySimple take the login only while it is in use, and each its own.</summary>
 		[TestMethod]
 		public void TheLoginOfACardRun_IsUsedForItsOwnCallsOnly() {

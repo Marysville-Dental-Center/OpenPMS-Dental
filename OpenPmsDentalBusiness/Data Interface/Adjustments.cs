@@ -95,6 +95,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetDouble(MethodBase.GetCurrentMethod(),adjNum,payNumExcluded,listPaySplits);
 			}
+			if(Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS
+				return Api.Ledger.LedgerRows.GetPaySplitsOfAdjustments(new[] { adjNum }).Where(x => payNumExcluded==0 || x.PayNum!=payNumExcluded).Sum(x => x.SplitAmt);
+			}
 			string command="SELECT SUM(SplitAmt) FROM paysplit WHERE AdjNum="+POut.Long(adjNum);
 			if(payNumExcluded!=0) {
 				command+=" AND PayNum!="+POut.Long(payNumExcluded);

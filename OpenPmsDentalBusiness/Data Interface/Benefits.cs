@@ -163,6 +163,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Benefit>>(MethodBase.GetCurrentMethod(),planNum,patPlanNum);
 			}
+			if(Api.InsuranceSetup.InsuranceRows.IsOn()) {//PLAIN-READS
+				return Api.InsuranceSetup.InsuranceRows.GetBenefits(new[] { planNum },new[] { patPlanNum });
+			}
 			string command="SELECT * FROM benefit WHERE PlanNum = "+POut.Long(planNum);
 			if(patPlanNum!=0) {
 				command+=" OR PatPlanNum = "+POut.Long(patPlanNum);
