@@ -1276,6 +1276,7 @@ namespace OpenPmsDental {
 					}
 				}
 			}
+			CheckTogether(listClaimSendQueueItems);
 			long clearinghouseNum0=listClaimSendQueueItems[0].ClearinghouseNum;
 			EnumClaimMedType claimMedType0=GetClinicAndMedType(listClaimSendQueueItems[0]).medType;
 			for(int i=0;i<listClaimSendQueueItems.Count;i++){//we start with 0 so that we can check medtype match on the first claim
@@ -1367,6 +1368,14 @@ namespace OpenPmsDental {
 				FormClaimPrint.FillRenaissance,claimLaunchReport);//this also calls SetClaimSentOrPrinted which creates the etrans entry.
 			listClaimNumsNotConfirmed?.AddRange(claimLaunchReport.ListClaimNumsNotConfirmed.Concat(claimLaunchReport.ListClaimNumsNotWaiting));
 			return listClaimSendQueueItemsRetVal;
+		}
+
+		///<summary>Those that were not checked yet, in one question, where the OpenPMS API checks the claims (ClaimsSendRouted.CheckAll); else nothing: each is checked by itself (SetClaimItemIsValid).</summary>
+		private static void CheckTogether(List<ClaimSendQueueItem> listClaimSendQueueItems) {
+			List<ClaimSendQueueItem> listNotChecked=listClaimSendQueueItems.FindAll(x => !x.IsValid && x.CanSendElect);
+			if(ClaimsSendRouted.CheckAll(listNotChecked)) {
+				listNotChecked.ForEach(x => x.IsValid=x.MissingData=="");
+			}
 		}
 
 		///<summary>The clearinghouse with the settings of the claim's own clinic, as the claim is sent. Every check before sending uses the same. Null when there is no clearinghouse.</summary>

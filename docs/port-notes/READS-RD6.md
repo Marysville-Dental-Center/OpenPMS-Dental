@@ -376,7 +376,7 @@ reads no claim to check it or to write its file ([legacy-claims-sending.md](../s
 | Step | With the feature | Where |
 |---|---|---|
 | The checks of Insurance Claims | one `validateClaims` for the selection | `FormClaimsSend.ValidateClaimsRouted` |
-| The check of one claim, in every other window (Edit Claim, the Account, the Treatment Plan module, predeterminations) | `validateClaims`; a provider's term date holds no claim there, as today, for a claim may be sent again after its provider left | `ClaimsSendRouted.CheckOne`, from `Eclaims.GetMissingData` |
+| The check of one claim, in every other window (Edit Claim, the Account, the Treatment Plan module, predeterminations) | `validateClaims`; a provider's term date holds no claim there, as today, for a claim may be sent again after its provider left | `ClaimsSendRouted.CheckOne`, from `Eclaims.GetMissingData`; the claims that an answered question sends in one call, `CheckAll` |
 | The batch | `beginLegacyClaimSend` with `WithFiles` answers the number and the finished files; a format that the API does not make, or a claim that lacks something, is refused in its words | `LegacySender`, `LegacyClaimFiles` |
 | Saving and uploading | the program's: folder, names, a connection that takes no line ends, the upload. An answer without the files of every claim of the batch is not sent | `Eclaims.MakeFile` |
 | ClaimConnect's validation of a claim | `beginLegacyRequest` with `WithFiles` | `ClaimConnect.ValidateClaim` |

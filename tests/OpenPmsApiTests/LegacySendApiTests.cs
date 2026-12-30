@@ -266,6 +266,23 @@ namespace OpenPmsApi.Tests {
 			StringAssert.StartsWith(item.MissingData,B.ClaimsSendRouted.TextNotChecked+" You cannot see this claim");
 		}
 
+		///<summary>The claims that an answered question sends: one question for all of them, and each its own findings.</summary>
+		[TestMethod]
+		public void SeveralClaims_AreCheckedInOneQuestion() {
+			List<B.ClaimSendQueueItem> listItems=new[] { 81L,82L,83L }.Select(x => new B.ClaimSendQueueItem { ClaimNum=x,MissingData="",Warnings="" }).ToList();
+			Assert.IsFalse(B.ClaimsSendRouted.CheckAll(listItems),"The program checks each by itself.");
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Claims;
+			ApiClaims.FuncIsLegacyFilesServedOverride=() => true;
+			int countCalls=Fake.Calls.Count;
+			Assert.IsFalse(B.ClaimsSendRouted.CheckAll(new List<B.ClaimSendQueueItem>()));
+			Assert.AreEqual(countCalls,Fake.Calls.Count,"Nothing to ask.");
+			Fake.AnswerJson("validateClaims",new { Items=new[] { new { ClaimNum=82,CanSend=false,MissingData=new[] { "Patient City" },Warnings=Array.Empty<string>() },
+				new { ClaimNum=81,CanSend=true,MissingData=Array.Empty<string>(),Warnings=new[] { "x" } } } });
+			Assert.IsTrue(B.ClaimsSendRouted.CheckAll(listItems));
+			Assert.AreEqual(countCalls+1,Fake.Calls.Count);
+			Assert.AreEqual("|x;Patient City|;"+B.ClaimsSendRouted.TextNotChecked+"|",string.Join(";",listItems.Select(x => x.MissingData+"|"+x.Warnings)));
+		}
+
 		///<summary>The API's refusal says which claims, since when, by whom and on which computer: that is what staff read. It never reaches the log.</summary>
 		[TestMethod]
 		public void ARefusalsDetail_IsForStaff_AndNotForTheLog() {

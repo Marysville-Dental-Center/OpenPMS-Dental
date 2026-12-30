@@ -303,26 +303,39 @@ namespace OpenPmsDentalBusiness {
 		///date, a procedure's attachments that its provider has not completed; the API looks at both again when the claim is sent).
 		///False: the program checks the claim itself (ApiClaims.IsCheckingTheClaims).</summary>
 		public static bool CheckOne(ClaimSendQueueItem claimSendQueueItem) {
-			ClaimValidation? claimValidation;
+			return CheckAll(new List<ClaimSendQueueItem> { claimSendQueueItem });
+		}
+
+		///<summary>CheckOne for claims that are checked together, in one question.</summary>
+		public static bool CheckAll(List<ClaimSendQueueItem> listClaimSendQueueItems) {
+			List<ClaimValidation> listClaimValidations;
 			try {
-				if(!ApiClaims.IsCheckingTheClaims()) {
+				if(listClaimSendQueueItems.Count==0 || !ApiClaims.IsCheckingTheClaims()) {
 					return false;
 				}
-				claimValidation=ApiClaims.ValidateClaims(new List<long> { claimSendQueueItem.ClaimNum }).FirstOrDefault(x => x.ClaimNum==claimSendQueueItem.ClaimNum);
+				listClaimValidations=ApiClaims.ValidateClaims(listClaimSendQueueItems.Select(x => x.ClaimNum).ToList());
 			}
 			catch(ApiException ex) {
-				ApiLog.Write("LEGACY-SEND: validateClaims for claim "+claimSendQueueItem.ClaimNum.ToString(CultureInfo.InvariantCulture)+" refused: "+ex.ToLogLine());
-				claimSendQueueItem.MissingData=Lans.g("Eclaims",TextNotChecked)+" "+ClaimsAreaRouted.GetUserText(ex);
+				ApiLog.Write("LEGACY-SEND: validateClaims for claim "+string.Join(", ",listClaimSendQueueItems.Select(x => x.ClaimNum.ToString(CultureInfo.InvariantCulture)))+" refused: "+ex.ToLogLine());
+				foreach(ClaimSendQueueItem claimSendQueueItem in listClaimSendQueueItems) {
+					claimSendQueueItem.MissingData=Lans.g("Eclaims",TextNotChecked)+" "+ClaimsAreaRouted.GetUserText(ex);
+				}
 				return true;
 			}
+			foreach(ClaimSendQueueItem claimSendQueueItem in listClaimSendQueueItems) {
+				TakeOver(claimSendQueueItem,listClaimValidations.Find(x => x.ClaimNum==claimSendQueueItem.ClaimNum));
+			}
+			return true;
+		}
+
+		private static void TakeOver(ClaimSendQueueItem claimSendQueueItem,ClaimValidation? claimValidation) {
 			if(claimValidation==null) {
 				claimSendQueueItem.MissingData=Lans.g("Eclaims",TextNotChecked);
-				return true;
+				return;
 			}
 			claimSendQueueItem.MissingData=string.Join(", ",claimValidation.MissingData.Where(x => !string.IsNullOrWhiteSpace(x) && !_arrayTextsTermDate.Contains(x)));
 			claimSendQueueItem.Warnings=string.Join(", ",claimValidation.Warnings.Where(x => !string.IsNullOrWhiteSpace(x)));
 			claimSendQueueItem.ErrorsPreventingSave=claimValidation.MissingData.Contains(TEXT_PLAN_GONE) ? TEXT_PLAN_GONE : "";
-			return true;
 		}
 
 		///<summary>Claims to Send's retry: retryClaim sends the failed parts again and marks the claim sent as the send marks it, with its security log.
