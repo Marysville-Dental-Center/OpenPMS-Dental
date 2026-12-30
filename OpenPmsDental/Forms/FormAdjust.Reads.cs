@@ -115,7 +115,7 @@ namespace OpenPmsDental {
 		}
 
 		private bool IsGuarantorInCollections() {
-			return _adjustmentData==null ? _program.Enabled && Patients.IsGuarCollections(_patientGuar.PatNum) : _adjustmentData.IsGuarantorInCollections;
+			return _adjustmentData==null ? _program.Enabled && _patientGuar!=null && Patients.IsGuarCollections(_patientGuar.PatNum) : _adjustmentData.IsGuarantorInCollections;
 		}
 
 		private bool IsOnPayPlan() {

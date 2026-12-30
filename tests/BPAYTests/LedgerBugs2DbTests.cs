@@ -82,6 +82,34 @@ namespace BPAYTests {
 			}
 		}
 
+		///<summary>An adjustment of an earlier version whose patient is no longer in the database opens and is saved, with Transworld and without it, also where the window is given no patient (a report).</summary>
+		[TestMethod]
+		public void AnAdjustmentWhosePatientIsGone_OpensAndIsSaved() {
+			Patient patient=BPayDb.CreatePatient("Gone");
+			Adjustment adjustment=AdjustmentT.MakeAdjustment(patient.PatNum,40,adjType:Defs.GetPositiveAdjTypes()[0].DefNum,provNum:patient.PriProv);
+			DataCore.NonQ("DELETE FROM patient WHERE PatNum="+POut.Long(patient.PatNum));
+			bool isTransworldOld=Programs.IsEnabled(ProgramName.Transworld);
+			try {
+				foreach(bool isTransworld in new[] { false,true }) {
+					DataCore.NonQ("UPDATE program SET Enabled="+POut.Bool(isTransworld)+" WHERE ProgName='Transworld'");
+					Cache.Refresh(InvalidType.Programs);
+					LedgerWindowRig.Run(() => {
+						FormAdjust formAdjust=new FormAdjust(isTransworld ? null : patient,Adjustments.GetOne(adjustment.AdjNum));
+						LedgerWindowRig.WithOpen(formAdjust,() => {
+							LedgerWindowRig.Get<Control>(formAdjust,"textNote").Text="Note "+isTransworld;
+							LedgerWindowRig.Call(formAdjust,"butSave_Click");
+						});
+					});
+					Assert.AreEqual("Note "+isTransworld,Adjustments.GetOne(adjustment.AdjNum).AdjNote);
+				}
+			}
+			finally {
+				DataCore.NonQ("UPDATE program SET Enabled="+POut.Bool(isTransworldOld)+" WHERE ProgName='Transworld'");
+				Cache.Refresh(InvalidType.Programs);
+				DataCore.NonQ("DELETE FROM adjustment WHERE AdjNum="+POut.Long(adjustment.AdjNum));
+			}
+		}
+
 		///<summary>Apply Sales Tax pressed twice, the second time with one more procedure: each is taxed once, and staff are told which one has it.</summary>
 		[TestMethod]
 		public void ApplySalesTax_Twice_TaxesOnce_AndNamesTheProcedure() {

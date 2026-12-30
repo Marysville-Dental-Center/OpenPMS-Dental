@@ -141,7 +141,7 @@ namespace OpenPmsDental {
 					&& (x.PropertyDesc==ProgramProperties.PropertyDescs.TransWorld.SyncExcludePosAdjType
 						|| x.PropertyDesc==ProgramProperties.PropertyDescs.TransWorld.SyncExcludeNegAdjType));
 			//use guar's clinic if clinics are enabled and props for that clinic exist, otherwise use ClinicNum 0
-			long clinicNumGuar=_adjustmentData==null ? _patientGuar.ClinicNum : _adjustmentData.ClinicNumGuarantor;
+			long clinicNumGuar=_adjustmentData==null ? _patientGuar?.ClinicNum??0 : _adjustmentData.ClinicNumGuarantor;
 			List<ProgramProperty> listProgramPropertiesForClinicExcludedAdjTypes=listProgramPropertiesExcludedAdjTypes.FindAll(x => x.ClinicNum==clinicNumGuar);
 			if(!PrefC.HasClinicsEnabled || listProgramPropertiesForClinicExcludedAdjTypes.Count==0) {
 				listProgramPropertiesForClinicExcludedAdjTypes=listProgramPropertiesExcludedAdjTypes.FindAll(x => x.ClinicNum==0);
