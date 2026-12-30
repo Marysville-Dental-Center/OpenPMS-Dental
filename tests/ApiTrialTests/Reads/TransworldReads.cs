@@ -18,7 +18,8 @@ namespace ApiTrialTests.Reads {
 		public static IEnumerable<ReadTrial> Get() {
 			yield return new ReadTrial("Messages to the collection agency") { Operations=new[] { ApiOperations.ListTransworldHistory },Rights=_arrayRights,Cases=GetCases };
 			yield return new ReadTrial("A message to the collection agency") { Operations=new[] { ApiOperations.GetTransworldMessage },Rights=_arrayRights,
-				Cases=x => x.GetNums("SELECT MIN(TsiTransLogNum) FROM tsitranslog GROUP BY TransType ORDER BY TransType").DefaultIfEmpty(0).Where(y => y>0).Select(y => new ReadCase("TsiTransLogNum "+y,
+				Cases=x => x.GetNums("SELECT MIN(TsiTransLogNum) FROM tsitranslog"+(x.User.ClinicIsRestricted ? " WHERE ClinicNum IN ("+string.Join(",",x.GetClinicNums().Append(0).Distinct())+")" : "")
+					+" GROUP BY TransType ORDER BY TransType").DefaultIfEmpty(0).Where(y => y>0).Select(y => new ReadCase("TsiTransLogNum "+y,
 					() => HideAll(MessageTextShown.GetPlacementShown(GetLogs().Find(z => z.TsiTransLogNum==y)!.RawMsgText)),() => HideAll(TransworldHistoryReads.GetMessage(GetLogs().Find(z => z.TsiTransLogNum==y)!)))) };
 		}
 
