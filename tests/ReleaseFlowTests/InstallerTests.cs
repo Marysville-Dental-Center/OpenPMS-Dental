@@ -170,7 +170,7 @@ namespace ReleaseFlowTests {
 			//(S3b-4, S3b-7); no *.exe.config is staged (section 7 of docs/specs/net10-plan.md, "Config file name").
 			foreach(string name in new[] { "WebView2Loader.dll","pdfium.dll","WeCantSpell.Hunspell.dll","ODR.dll","OpenPmsDental.exe","OpenPmsDental.dll","OpenPmsDental.dll.config",
 				"OpenPmsDental.runtimeconfig.json","OpenPmsDental.deps.json","UpdateFileCopier.exe","UpdateFileCopier.dll","UpdateFileCopier.runtimeconfig.json",
-				"UpdateFileCopier.deps.json","ImagingDeviceManager.dll","ImagingCapture.dll","RdlEngine.dll","RdlViewer.dll","Direct2dWrapper.dll",
+				"UpdateFileCopier.deps.json","OpenPmsDentalUpdater.deps.json",ForkReleases.UPDATER_NUMBER_FILE_NAME,"ImagingDeviceManager.dll","ImagingCapture.dll","RdlEngine.dll","RdlViewer.dll","Direct2dWrapper.dll",
 				ProgramNames.DbSettingsExeFileName,"OpenPmsDentalDbSettings.dll.config","Microsoft.CodeAnalysis.dll","Microsoft.CodeAnalysis.VisualBasic.dll" })
 			{
 				CollectionAssert.Contains(listPaths,name);

@@ -171,6 +171,9 @@ namespace OpenPmsDentalBusiness {
 			Path.GetFileNameWithoutExtension(ProgramNames.UpdaterExeFileName)+".dll",
 			Path.GetFileNameWithoutExtension(ProgramNames.ReleaseSignerExeFileName)+".dll",
 		};
+		///<summary>The updater's number, a file of the updater's beside its own four. Its assembly carries the release's version number, so its bytes are others in every release; this file's are not. A release with
+		///the same number leaves the updater on a computer as it is, and the updater service can install that release.</summary>
+		public const string UPDATER_NUMBER_FILE_NAME="OpenPmsDentalUpdater.number.txt";
 		///<summary>Key of the AssemblyMetadata attribute that holds the build time of OpenPmsDental.exe (written by OpenPmsDental.csproj).</summary>
 		public const string BUILD_UTC_METADATA_KEY="ForkBuildUtc";
 

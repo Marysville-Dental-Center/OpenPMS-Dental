@@ -31,3 +31,5 @@ icons/custom/** -text
 # (docs/port-notes/CLAIM-GOLDEN.md). Diffs and merges stay text.
 tests/M2CLAIMFORMTests/ClaimFiles/** -text
 tests/StatementTests/Golden/csv-* -text
+# The updater's number ships as it is and is compared by its SHA-256 between two releases: no line-ending conversion (docs/port-notes/UPDATE-SVC.md).
+OpenPmsDentalUpdater/OpenPmsDentalUpdater.number.txt -text

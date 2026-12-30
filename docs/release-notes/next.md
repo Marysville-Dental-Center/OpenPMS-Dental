@@ -686,6 +686,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - **Three settings that were stored without a clinic are removed:** Default Billing Type, Always Assign Benefits to the Patient, and Auto receive claims with no assignment of benefits. The practice's own settings hold there again. The Audit Trail names each one. Look at the three if you use clinics.
 - **Show Site** (Preferences, Main Window - General) is ticked once where Public Health is on and patients have sites. The title shows the site only with that box.
 - **New tables** of the program's own: `autonoteproccode`, `proclingualclassv`, `payplanperiodskipped`, `benefityearlymax`. Open Dental's tables keep their columns.
+- **This update asks for an administrator once at each computer,** as it brings a new updater. Later ones don't, on a computer that trusts the practice's release key, unless the updater changes again.
 - **When an administrator's password allowed the update, Open PMS doesn't start by itself afterwards.** The window says so: close it and start Open PMS from the desktop. It would be open under the administrator's Windows account otherwise.
 - The setup no longer has `Whisper.net.dll` and `Microsoft.Extensions.AI.Abstractions.dll`, and deletes them from an earlier version.
 

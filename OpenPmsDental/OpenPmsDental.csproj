@@ -5877,13 +5877,14 @@
     </Copy>
   </Target>
   <!-- The updater and the release signer next to the program (UPDATE-SVC), as UpdateFileCopier: each one's apphost, assembly, .runtimeconfig.json
-       and .deps.json. -->
+       and .deps.json, and the updater's number. -->
   <Target Name="CopyUpdaterAndSigner" AfterTargets="Build" Condition="Exists('..\OpenPmsDentalUpdater\bin\$(Configuration)\OpenPmsDentalUpdater.exe') and Exists('..\OpenPmsDentalReleaseSigner\bin\$(Configuration)\OpenPmsDentalReleaseSigner.exe')">
     <ItemGroup>
       <_OpmsUpdaterFile Include="..\OpenPmsDentalUpdater\bin\$(Configuration)\OpenPmsDentalUpdater.exe" />
       <_OpmsUpdaterFile Include="..\OpenPmsDentalUpdater\bin\$(Configuration)\OpenPmsDentalUpdater.dll" />
       <_OpmsUpdaterFile Include="..\OpenPmsDentalUpdater\bin\$(Configuration)\OpenPmsDentalUpdater.runtimeconfig.json" />
       <_OpmsUpdaterFile Include="..\OpenPmsDentalUpdater\bin\$(Configuration)\OpenPmsDentalUpdater.deps.json" />
+      <_OpmsUpdaterFile Include="..\OpenPmsDentalUpdater\bin\$(Configuration)\OpenPmsDentalUpdater.number.txt" />
       <_OpmsUpdaterFile Include="..\OpenPmsDentalReleaseSigner\bin\$(Configuration)\OpenPmsDentalReleaseSigner.exe" />
       <_OpmsUpdaterFile Include="..\OpenPmsDentalReleaseSigner\bin\$(Configuration)\OpenPmsDentalReleaseSigner.dll" />
       <_OpmsUpdaterFile Include="..\OpenPmsDentalReleaseSigner\bin\$(Configuration)\OpenPmsDentalReleaseSigner.runtimeconfig.json" />

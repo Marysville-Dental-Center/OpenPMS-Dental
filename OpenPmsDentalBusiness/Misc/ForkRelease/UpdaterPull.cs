@@ -44,9 +44,14 @@ namespace OpenPmsDentalBusiness {
 			return new List<string> { baseName+".exe",baseName+".dll",baseName+".runtimeconfig.json",baseName+".deps.json" };
 		}
 
-		///<summary>True when the manifest lists an updater file whose size or SHA-256 differs from the copy in folderUpdater (or that copy is
-		///missing). A release that lists none of them (before UPDATE-SVC) changes nothing of the updater.</summary>
+		///<summary>True when the release needs another updater than the one in folderUpdater. A release that lists the updater's number is asked by that alone: other than the installed one, or none installed
+		///(an updater of a release before). Its assembly's bytes say nothing, as they hold the release's version number. A release before the number: true when it lists an updater file whose size or SHA-256
+		///differs from the copy in folderUpdater (or that copy is missing). A release that lists none of them (before UPDATE-SVC) changes nothing of the updater.</summary>
 		public static bool IsUpdaterChanged(ReleaseManifest releaseManifest,string folderUpdater) {
+			ReleaseManifestFile? releaseManifestFileNumber=releaseManifest.ListFiles.FirstOrDefault(x => string.Equals(x.RelativePath,ForkReleases.UPDATER_NUMBER_FILE_NAME,StringComparison.OrdinalIgnoreCase));
+			if(releaseManifestFileNumber!=null) {
+				return ReleaseManifest.VerifyFile(folderUpdater,releaseManifestFileNumber,"File").Count>0;
+			}
 			foreach(string fileName in ListUpdaterOwnFiles()) {
 				ReleaseManifestFile? releaseManifestFile=releaseManifest.ListFiles.FirstOrDefault(x => string.Equals(x.RelativePath,fileName,
 					StringComparison.OrdinalIgnoreCase));

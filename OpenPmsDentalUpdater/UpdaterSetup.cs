@@ -110,11 +110,14 @@ namespace OpenPmsDentalUpdater {
 		public const int EXIT_NO_KEY=21;
 		public const int EXIT_NO_DATABASE=22;
 
-		///<summary>The files Updater\ holds: the updater's own four, and every runtime and native asset its .deps.json names (the runtime, CodeBase,
+		///<summary>The files Updater\ holds: the updater's own four and its number, and every runtime and native asset its .deps.json names (the runtime, CodeBase,
 		///DataConnectionBase and their packages), by file name. Throws InvalidDataException for a .deps.json this does not read.</summary>
 		public static List<string> GetUpdaterFiles(string folderSource) {
 			string baseName=Path.GetFileNameWithoutExtension(ProgramNames.UpdaterExeFileName);
 			List<string> listFiles=new List<string> { baseName+".exe",baseName+".dll",baseName+".runtimeconfig.json",baseName+".deps.json" };
+			if(File.Exists(Path.Combine(folderSource,ForkReleases.UPDATER_NUMBER_FILE_NAME))) {
+				listFiles.Add(ForkReleases.UPDATER_NUMBER_FILE_NAME);
+			}
 			string pathDeps=Path.Combine(folderSource,baseName+".deps.json");
 			try {
 				using JsonDocument jsonDocument=JsonDocument.Parse(File.ReadAllBytes(pathDeps));

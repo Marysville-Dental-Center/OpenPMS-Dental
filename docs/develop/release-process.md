@@ -206,6 +206,15 @@ No row offers a downgrade. A pull always goes to a build that is newer, or, when
 
 Dynamic mode, where Open Dental kept per-version program folders, isn't part of the fork's release channel.
 
+#### The updater's number
+
+`OpenPmsDentalUpdater/OpenPmsDentalUpdater.number.txt` says which updater a release has. While it stays the same, a computer that trusts the release key installs the next release by itself, and the updater service on it stays as it is, with the .NET runtime it was installed with. A higher number brings the new updater and asks for an administrator once at each computer. Raise it when
+
+- the updater itself or what it links (`ForkReleaseCore`, `ReleaseInstaller`, `ApiReleaseSource` and the others of `tests/UpdaterServiceTests/Data/updater-sources.tsv`) has a fix that computers need;
+- .NET, `CodeBase`, `DataConnectionBase` or a package that it uses has a security fix that concerns the updater.
+
+The test `UpdaterNumberTests` fails after a change of the updater's own code and gives the rows for the file. The second case no test sees.
+
 ## Building the installer
 
 A release is `OpenPmsDental-<version>-Setup.exe`, made by `tools/Build-Release.ps1` with Inno Setup 6 (6.7.4 for 0.0, 0.1, 0.1.1, 0.2, 0.2.1, 0.3, 0.3.1, 0.4, 0.5, 0.5.1, 0.5.2 and 0.5.3):

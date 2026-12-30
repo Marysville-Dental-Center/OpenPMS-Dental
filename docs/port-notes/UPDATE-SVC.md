@@ -51,7 +51,9 @@ checks.
   signed, **Updates here** says whether this computer installs it without an administrator, and **Trust Release Key** runs the trust step
   ahead of time. No taskbar icon: all update status stays in the program (owner, 2026-12-13).
 - **A release that changes the updater** goes through the copier (`UpdaterPull.IsUpdaterChanged`): the copier's end runs `install`, so a
-  fix to the updater costs one UAC prompt per computer.
+  fix to the updater costs one UAC prompt per computer. What counts is the updater's number (`OpenPmsDentalUpdater.number.txt`, shipped beside its four files and copied into `Updater\` with them). Up to 0.5.3 the bytes of its files were
+  compared: they hold the release's version number, so every release with a new one needed an administrator. A computer with an updater from before the number takes the first release that has one through the copier.
+  `UpdaterNumberTests` fails when the updater's own code changes, so that somebody decides about the number ([release process](../develop/release-process.md#the-updaters-number)).
 - **The copier starts the program only for the person at the screen** (`PersonAtScreen`): it runs as the administrator who allowed the update, and what it starts does too. When the account of the Windows session is another
   one, or Windows does not say which it is, it starts nothing and says to start the program from the desktop. The service starts the program with the caller's own token, so nothing changes there.
 - **The setup deletes `ForkRelease.manifest`** that an update left in the program folder: `install` compares the updater's files with it and refused them (`refused, files differ from the installed release`, exit code 11).

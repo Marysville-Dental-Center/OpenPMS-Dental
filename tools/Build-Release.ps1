@@ -215,6 +215,8 @@ $OwnFiles=[ordered]@{
 	'OpenPmsDentalUpdater.dll'='OpenPmsDentalUpdater\bin\Release'
 	'OpenPmsDentalUpdater.runtimeconfig.json'=''
 	'OpenPmsDentalUpdater.deps.json'=''
+	#The updater's number: a release with the same one leaves the installed updater as it is (UpdaterPull.IsUpdaterChanged).
+	'OpenPmsDentalUpdater.number.txt'=''
 	'OpenPmsDentalReleaseSigner.exe'='OpenPmsDentalReleaseSigner\bin\Release'
 	'OpenPmsDentalReleaseSigner.dll'='OpenPmsDentalReleaseSigner\bin\Release'
 	'OpenPmsDentalReleaseSigner.runtimeconfig.json'=''

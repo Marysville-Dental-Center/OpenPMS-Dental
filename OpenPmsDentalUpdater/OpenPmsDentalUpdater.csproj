@@ -46,6 +46,10 @@
     </Compile>
   </ItemGroup>
   <ItemGroup>
+    <!-- The updater's number (ForkReleases.UPDATER_NUMBER_FILE_NAME): raised only when the computers need the new updater, which then takes an administrator once at each. -->
+    <None Update="OpenPmsDentalUpdater.number.txt" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+  <ItemGroup>
     <!-- MySqlConnector and System.ServiceProcess.ServiceController come with these two, at the versions of Directory.Packages.props. -->
     <ProjectReference Include="..\CodeBase\xCodeBase.csproj" />
     <ProjectReference Include="..\DataConnectionBase\xDataConnectionBase.csproj" />
