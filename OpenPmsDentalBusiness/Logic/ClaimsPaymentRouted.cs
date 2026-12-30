@@ -22,6 +22,8 @@ namespace OpenPmsDentalBusiness {
 		public List<ClaimProc> ListClaimProcs { get; }=new List<ClaimProc>();
 		///<summary>The window's payment, for ApiClaims.SaveMoney.</summary>
 		internal object Saved { get; }=new object();
+		///<summary>The rows that the claim had when the window was opened (IsEntryThere). Null: not all of them were read.</summary>
+		public IReadOnlyCollection<long>? ClaimProcNumsBefore { get; set; }
 		private readonly List<Api.EraLineWithoutRow> _listLinesWithoutRow=new List<Api.EraLineWithoutRow>();
 		///<summary>What of this claim, or of the payment, can't be read in the ERA, with the API's sentences for staff.</summary>
 		public EraRowsNotRead EraRowsNotRead { get; }=new EraRowsNotRead();
@@ -266,6 +268,7 @@ namespace OpenPmsDentalBusiness {
 			eraClaimPayRouted.SetAnswers(dictAnswers);
 			eraClaimPayRouted.SetLinesWithoutRow(eraClaimPreview.WithoutRow);
 			eraClaimPayRouted.Facts=Api.ClaimsArea.InsurancePaymentReads.IsOn() ? new EraClaimPayFacts(eraClaimPreview) : null;
+			eraClaimPayRouted.ClaimProcNumsBefore=eraClaimPayRouted.Facts==null ? listClaimProcsForClaim.Select(x => x.ClaimProcNum).ToList() : null;
 			foreach(EraClaimPreviewRowsItem eraClaimPreviewRowsItem in eraClaimPreview.Rows) {
 				ClaimProc claimProc=eraClaimPayRouted.Facts!=null ? MakeClaimProcShown(eraClaimPreviewRowsItem,claim) : MakeClaimProc(eraClaimPreviewRowsItem,claim,listClaimProcsForClaim,eraClaimPayRouted.InsPayPlanNum);
 				eraClaimPayRouted.ListClaimProcs.Add(claimProc);
@@ -420,7 +423,7 @@ namespace OpenPmsDentalBusiness {
 			try {
 				ApiEmpty? apiEmpty=ClaimsNextInsurance.SendAsking(funcAskUsed => Api.Ledger.MoneySaves.TryAgain(() =>
 					ApiClaims.ReceiveEraClaim(eraClaimPayRouted.EtransNum,receiveEraClaimRequest,funcAskUsed,eraClaimPayRouted.Saved,
-						() => IsEntryThere(receiveEraClaimRequest.Payment,ClaimsEditRouted.ReadRows(eraClaimPayRouted.ClaimNum))) ? new ApiEmpty() : null,funcAskAgain),
+						x => IsEntryThere(ApiOperations.ReceiveEraClaim,receiveEraClaimRequest.Payment,ClaimsEditRouted.ReadRows(eraClaimPayRouted.ClaimNum),x),eraClaimPayRouted.ClaimProcNumsBefore) ? new ApiEmpty() : null,funcAskAgain),
 					eraClaimPayRouted.AskOnce(funcAsk));
 				return apiEmpty!=null;
 			}

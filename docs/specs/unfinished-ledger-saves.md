@@ -119,7 +119,9 @@ have one home (`MoneySaves`):
   meant another one, enter it once more."
 - **An answer to the key of an earlier try is looked up** before a window believes it (`MoneySaves.CheckStillThere`): the API answers an old key as it did the first time, also when the check, the payment or the adjustment was deleted since, here
   or on another computer. When it is gone, the key is over, and staff read "This was saved at an earlier try, whose answer did not arrive, and it has been deleted or changed since then. Nothing was saved now." The next press is a new save. When
-  it can't be read, the key stays and the window says what it says for a missing answer. By Total, By Procedure, Supplemental and an ERA's payment look for their rows by the amount, as the answer names none. An ordinary save reads nothing more.
+  it can't be read, the key stays and the window says what it says for a missing answer. The answer to By Total, By Procedure, Supplemental and an ERA's payment names no row. So the key is kept
+  with the numbers of the rows that the claim had before the first try, and a new row counts only when its number is not among them; a row that was there must be received, with the amount. When only some of the rows are there, staff read "Part of it is
+  still there." A check is compared by its amount, date and number. An ordinary save reads nothing more.
 - **Batch and This Claim Only** (`createClaimPaymentBatch`) ask "Try it once more now?" too, as the button itself would find the claim's rows on the check already and nothing to attach. After No staff read where to look for the check.
 - **Edit Insurance Payment** asks before it closes after a Save without an answer, and the list of insurance payments behind it is read again. `createClaimPayment` has no guard of its own against a second one, nor against a second automatic deposit.
 - **The open windows are asked for again** 75 and 150 seconds after such a save, whether or not an event told of it (`ApiSaveScope`).

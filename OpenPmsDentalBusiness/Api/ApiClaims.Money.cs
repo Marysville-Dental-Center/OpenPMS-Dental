@@ -26,6 +26,21 @@ namespace OpenPmsDentalBusiness.Api {
 			return claimPaymentNum==null || claimPaymentNum==0 || IsThere(ApiOperations.GetClaimPayment,PathClaimPayment(claimPaymentNum.Value));
 		}
 
+		///<summary>With the amount, the date and the check number that were sent: somebody can have corrected it since. Throws 404 when it is gone.</summary>
+		private static bool IsClaimPaymentAsSent(long? claimPaymentNum,JsonObject body) {
+			if(claimPaymentNum==null || claimPaymentNum==0) {
+				return true;
+			}
+			ClaimPayment? claimPayment=Send<ClaimPayment>(new ApiCall(ApiOperations.GetClaimPayment) { PathValues=PathClaimPayment(claimPaymentNum.Value) }).Value;
+			if(claimPayment?.CheckAmt!=null && body["CheckAmt"]!=null && claimPayment.CheckAmt!=(decimal)body["CheckAmt"]!) {
+				return false;
+			}
+			if(claimPayment?.CheckDate!=null && body["CheckDate"]!=null && claimPayment.CheckDate.Value.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture)!=(string)body["CheckDate"]!) {
+				return false;
+			}
+			return claimPayment?.CheckNum==null || body["CheckNum"]==null || claimPayment.CheckNum.Trim()==((string)body["CheckNum"]!).Trim();
+		}
+
 		///<summary>The API looked at this very save and refused it, so nothing of it is there: with its key, one that was done would have been answered. Anything else says nothing of an earlier try with the same key:
 		///it never went out, the sign-in or the right was missing, or another save had the record.</summary>
 		private static bool IsSaveRefused(ApiException apiException) {
@@ -42,10 +57,10 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>One save of money. The same one sent again, after a try that got no answer, goes with that try's key, from whichever window (ApiKeptSaves.GetUnsettled): createClaimPayment has no other
 		///guard against a second insurance payment. saved: what the window saves, which stays the same when its button is pressed again; a bare new object() where it has none. body: without Answers. funcAsk: as for SendAnswering; null: none are asked. funcReadETag: called for a new save only: one that is sent
 		///again goes with the ETag it had. isNew: something is made; changed since a try that got no answer, it goes with that one's key, so that the API refuses it and never makes a second one.
-		///funcIsThere: whether what the answer names is still there, asked only of an answer to the key of an earlier try (MoneySaves.CheckStillThere). isTellingEarlier: staff are told when it went as an earlier one of another window (MoneySaves.GetTextOfEarlier). answersIn: the member of the body that has the Answers, "" for the body itself. Null when a question was cancelled. Throws ApiException.</summary>
+		///funcIsThere: whether what the answer names (null for an operation that answers with nothing) is still there, given ApiKeptSave.NumsBefore, which funcNumsBefore gives when the save is new, after funcReadETag; asked only of an answer to the key of an earlier try (MoneySaves.CheckStillThere). isTellingEarlier: staff are told when it went as an earlier one of another window (MoneySaves.GetTextOfEarlier). answersIn: the member of the body that has the Answers, "" for the body itself. Null when a question was cancelled. Throws ApiException.</summary>
 		private static ApiResponse<T>? SaveMoney<T>(object saved,ApiOperation apiOperation,Dictionary<string,long>? dictPath,object? body,Func<ApiQuestion,string?>? funcAsk=null,Func<string>? funcReadETag=null,
 			bool isNew=false,string answersIn="",IReadOnlyList<KeyValuePair<string,string>>? listQuery=null,bool isTellingEarlier=true,
-			Func<T,bool>? funcIsThere=null) where T:class
+			Func<T?,IReadOnlyCollection<long>?,bool>? funcIsThere=null,Func<IReadOnlyCollection<long>?>? funcNumsBefore=null) where T:class
 		{
 			ApiSession apiSession=GetSession();
 			JsonObject jsonObjectBody=body==null ? new JsonObject() : body as JsonObject??Procs.ProcedureCalls.ToBody(body);
@@ -67,6 +82,7 @@ namespace OpenPmsDentalBusiness.Api {
 			else {
 				apiKeptSaveOther=isNew && apiKeptSaveFound!=null && apiKeptSaveFound.Signature.StartsWith(apiOperation.OperationId+" ",StringComparison.Ordinal) ? apiKeptSaveFound : null;
 				apiKeptSave=new ApiKeptSave(signature,funcReadETag?.Invoke()??"",jsonObjectBody,apiKeptSaveOther?.IdempotencyKey);
+				apiKeptSave.NumsBefore=funcNumsBefore?.Invoke();
 			}
 			ApiResponse<T> SendOnce(Dictionary<string,string>? dictAnswers) {
 				if(dictAnswers!=null) {//Refused with a question, so nothing was done with its key: the answered request is another one, with a key of its own.
@@ -77,13 +93,13 @@ namespace OpenPmsDentalBusiness.Api {
 					foreach(KeyValuePair<string,string> pair in dictAnswers) {
 						jsonObjectAnswers[pair.Key]=pair.Value;
 					}
-					apiKeptSave=new ApiKeptSave(signature,apiKeptSave.ETag,jsonObjectAnswered);
+					apiKeptSave=new ApiKeptSave(signature,apiKeptSave.ETag,jsonObjectAnswered) { NumsBefore=apiKeptSave.NumsBefore };
 				}
 				try {
 					ApiResponse<T> apiResponse=ApiKeptSaves.Send<T>(apiSession,saved,apiKeptSave,new ApiCall(apiOperation) { PathValues=dictPath,Body=body==null ? null : apiKeptSave.Body,
 						IfMatch=apiKeptSave.ETag=="" ? null : apiKeptSave.ETag,Query=listQuery });
-					if(funcIsThere!=null && apiKeptSave.IdempotencyKey==apiKeptSaveUnsettled?.IdempotencyKey && apiResponse.Value!=null) {
-						Ledger.MoneySaves.CheckStillThere(apiOperation,() => funcIsThere(apiResponse.Value));
+					if(funcIsThere!=null && apiKeptSave.IdempotencyKey==apiKeptSaveUnsettled?.IdempotencyKey) {
+						Ledger.MoneySaves.CheckStillThere(apiOperation,() => funcIsThere(apiResponse.Value,apiKeptSave.NumsBefore));
 					}
 					apiSession.KeptSaves.Forget(saved);
 					apiSession.KeptSaves.NoteMoney(apiKeptSave,isSettled:true);

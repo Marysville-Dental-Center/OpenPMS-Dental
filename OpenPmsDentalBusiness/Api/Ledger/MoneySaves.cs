@@ -81,6 +81,9 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			try {
 				isThere=funcIsThere();
 			}
+			catch(ApiException ex) when(ex.Code==CodeDeletedSince) {//funcIsThere has more to say of it (MakeDeletedSince)
+				throw;
+			}
 			catch(ApiException ex) when(ex.Status==404) {
 				isThere=false;
 			}
@@ -97,9 +100,14 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			if(isThere) {
 				return;
 			}
-			ApiLog.Write("What "+apiOperation.OperationId+" saved at an earlier try is not there any more: its key is over.");
-			throw new ApiException(apiOperation.OperationId,409,CodeDeletedSince,"",G("This was saved at an earlier try, whose answer did not arrive, and it has been deleted or changed since then. Nothing was saved now.")
-				+"\r\n\r\n"+G("Look at what is there. To enter it again, press the button once more."));
+			throw MakeDeletedSince(apiOperation);
+		}
+
+		///<summary>isPartThere: some of its rows are there, and some not.</summary>
+		public static ApiException MakeDeletedSince(ApiOperation apiOperation,bool isPartThere=false) {
+			ApiLog.Write("What "+apiOperation.OperationId+" saved at an earlier try is not there any more"+(isPartThere ? ", but for a part of it" : "")+": its key is over.");
+			return new ApiException(apiOperation.OperationId,409,CodeDeletedSince,"",G("This was saved at an earlier try, whose answer did not arrive, and it has been deleted or changed since then. Nothing was saved now.")
+				+(isPartThere ? " "+G("Part of it is still there.") : "")+"\r\n\r\n"+G("Look at what is there. To enter it again, press the button once more."));
 		}
 
 		private static ApiException MakeNotLookedUp(ApiOperation apiOperation,Exception exception) {

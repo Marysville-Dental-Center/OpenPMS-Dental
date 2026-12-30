@@ -42,39 +42,53 @@ namespace OpenPmsApi.Tests {
 			};
 			foreach(string operationId in new[] { "getClaimPayment","getClaimProc" }) {
 				Fake.Answer(operationId,call => _statusRead!=200 ? FakeClaimsApi.Problem(_statusRead,"not_now","Not now",null) : _isDeleted ? FakeClaimsApi.Problem(404,"not_found","Gone",null)
-					: operationId=="getClaimProc" ? FakeClaimsApi.Json(200,new ClaimProc { ClaimProcNum=705 },"\"1\"") : FakeClaimsApi.Json(200,new ClaimPayment { ClaimPaymentNum=90 },"\"6\""));
+					: operationId=="getClaimProc" ? FakeClaimsApi.Json(200,new ClaimProc { ClaimProcNum=705 },"\"1\"") : FakeClaimsApi.Json(200,_claimPaymentStored??new ClaimPayment { ClaimPaymentNum=90 },"\"6\""));
 			}
 		}
 
 		///<summary>What the first try saved was deleted since, by whomever.</summary>
 		private bool _isDeleted;
 		private int _statusRead=200;
-		///<summary>The claim's rows, as the last payment left them.</summary>
-		private readonly List<B.ClaimProc> _listRows=new List<B.ClaimProc>();
+		///<summary>The claim's rows as the server has them: at first one procedure that is received.</summary>
+		private readonly List<B.ClaimProc> _listRows=new List<B.ClaimProc> { new B.ClaimProc { ClaimProcNum=701,ProcNum=501,ClaimNum=81,Status=B.ClaimProcStatus.Received,InsPayAmt=60 } };
+		///<summary>Those that the last payment wrote.</summary>
+		private readonly List<B.ClaimProc> _listRowsWritten=new List<B.ClaimProc>();
+		///<summary>The check as somebody has changed it since; null: as it was sent.</summary>
+		private ClaimPayment? _claimPaymentStored;
 
 		private void WriteRows(FakeClaimsApi.Call call) {
 			System.Text.Json.Nodes.JsonNode? jsonNodeEntry=call.OperationId=="receiveEraClaim" ? call.BodyJson!["Payment"] : call.OperationId=="receiveClaimPayment" ? call.BodyJson : null;
 			if(jsonNodeEntry==null) {
 				return;
 			}
-			_listRows.Clear();
-			_listRows.Add(new B.ClaimProc { ClaimProcNum=701,ProcNum=501,ClaimNum=81,Status=B.ClaimProcStatus.Received,InsPayAmt=60 });
+			_listRowsWritten.Clear();
 			foreach(System.Text.Json.Nodes.JsonNode? jsonNode in jsonNodeEntry["Procedures"]!.AsArray()) {
-				double insPayAmt=(double)(decimal)jsonNode!["InsPayAmt"]!;
-				if(((long)jsonNode["ClaimProcNum"]!)==701) {
-					_listRows[0].InsPayAmt=insPayAmt;
+				long claimProcNum=(long)jsonNode!["ClaimProcNum"]!;
+				B.ClaimProc? claimProc=_listRows.Find(x => x.ClaimProcNum==claimProcNum);
+				if(claimProc==null) {
+					bool isSupplemental=(string?)jsonNode["NewRow"]=="Supplemental" || (string?)jsonNodeEntry["Mode"]=="Supplemental";
+					claimProc=new B.ClaimProc { ClaimProcNum=_listRows.Max(x => x.ClaimProcNum)+1,ProcNum=isSupplemental ? 501 : 0,ClaimNum=81 };
+					_listRows.Add(claimProc);
 				}
-				else {
-					_listRows.Add(new B.ClaimProc { ClaimProcNum=702,ProcNum=(string?)jsonNode["NewRow"]=="Supplemental" ? 501 : 0,ClaimNum=81,Status=B.ClaimProcStatus.Received,InsPayAmt=insPayAmt });
-				}
+				claimProc.Status=claimProc.ClaimProcNum==701 || claimProc.ProcNum==0 ? B.ClaimProcStatus.Received : B.ClaimProcStatus.Supplemental;
+				claimProc.InsPayAmt=(double)(decimal)jsonNode["InsPayAmt"]!;
+				_listRowsWritten.Add(claimProc);
 			}
 		}
 
-		private void Delete() {
+		///<summary>By whomever: a new row is deleted, and one that was there before is set back to not received. countLeft: so many of the rows stay.</summary>
+		private void Delete(int countLeft=0) {
 			lock(_lock) {
 				_isDeleted=true;
-				_listRows.RemoveAll(x => x.ClaimProcNum==702);
-				_listRows.ForEach(x => x.InsPayAmt=0);
+				foreach(B.ClaimProc claimProc in _listRowsWritten.Skip(countLeft)) {
+					if(claimProc.ClaimProcNum==701) {
+						claimProc.Status=B.ClaimProcStatus.NotReceived;
+						claimProc.InsPayAmt=0;
+					}
+					else {
+						_listRows.Remove(claimProc);
+					}
+				}
 			}
 		}
 
@@ -141,6 +155,17 @@ namespace OpenPmsApi.Tests {
 					B.EraClaimPayRouted eraClaimPayRouted=new B.EraClaimPayRouted { EtransNum=900,ClpSegmentIndex=3,ClaimNum=81 };
 					return amount => {
 						B.ClaimsPaymentRouted.ReceiveEraClaim(eraClaimPayRouted,new List<B.ClaimProc> { MakeClaimProc(amount) },false,x => null,out string errorText);
+						return errorText;
+					};
+				case "ERA, supplemental":
+					Serve("receiveEraClaim",new ApiEmpty());
+					B.EraClaimPayRouted eraClaimPayRoutedSupp=new B.EraClaimPayRouted { EtransNum=900,ClpSegmentIndex=4,ClaimNum=81,IsSupplemental=true,ClaimProcNumsBefore=_listRows.ConvertAll(x => x.ClaimProcNum) };
+					return amount => {
+						B.ClaimProc claimProc=MakeClaimProc(amount);
+						claimProc.ClaimProcNum=0;
+						claimProc.Status=B.ClaimProcStatus.Supplemental;
+						claimProc.TagOD="row-1";
+						B.ClaimsPaymentRouted.ReceiveEraClaim(eraClaimPayRoutedSupp,new List<B.ClaimProc> { claimProc },false,x => null,out string errorText);
 						return errorText;
 					};
 				case "Edit Insurance Payment":
@@ -239,7 +264,11 @@ namespace OpenPmsApi.Tests {
 
 		private static string Receive(string mode,B.ClaimProc claimProc,object saved,B.ClaimProc? claimProcOld=null) {
 			B.ClaimsPaymentRouted.ReceiveClaimPayment(81,B.ClaimsPaymentRouted.MakePaymentEntry(mode,new List<B.ClaimProc> { claimProc },
-				listClaimProcsOld:claimProcOld==null ? null : new List<B.ClaimProc> { claimProcOld }),x => null,out string errorText,saved:saved);
+				listClaimProcsOld:claimProcOld==null ? null : new List<B.ClaimProc> { claimProcOld }),x => null,out string errorText,saved:saved,funcNumsBefore:() => {
+					lock(_lock) {
+						return _listRows.ConvertAll(x => x.ClaimProcNum);
+					}
+				});
 			return errorText;
 		}
 		#endregion The windows
@@ -487,6 +516,8 @@ namespace OpenPmsApi.Tests {
 		[DataRow("By Procedure",false)]
 		[DataRow("Supplemental",false)]
 		[DataRow("ERA",false)]
+		[DataRow("ERA",true)]
+		[DataRow("ERA, supplemental",false)]
 		public void DeletedSince_IsSaid_AndTheNextPressIsANewSave(string what,bool isSameWindow) {
 			Func<double,string> save=Open(what);
 			_countToLose=2;
@@ -501,6 +532,83 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("",save(77),what);
 			Assert.AreEqual(2,_countDone,what);
 			Assert.IsFalse(_isDeleted,"It is there.");
+		}
+
+		///<summary>The claim has a payment of the same kind and amount from before, which is not the one that was deleted: the amount alone can't tell them apart.</summary>
+		[TestMethod]
+		[DataRow("By Total")]
+		[DataRow("Supplemental")]
+		[DataRow("ERA, supplemental")]
+		public void DeletedSince_AnOlderOneOfTheSameAmount_IsNotTakenForIt(string what) {
+			Assert.AreEqual("",Open(what)(100));
+			_countToLose=2;
+			Open(what)(100);
+			Assert.AreEqual(2,_countDone);
+			Delete();
+			Func<double,string> save=Open(what);
+			StringAssert.Contains(save(100),"it has been deleted or changed since then. Nothing was saved now.");
+			Assert.AreEqual("",save(100));
+			Assert.AreEqual(3,_countDone);
+		}
+
+		///<summary>And with the older one beside it, the one that is there is found.</summary>
+		[TestMethod]
+		[DataRow("By Total")]
+		[DataRow("Supplemental")]
+		[DataRow("ERA, supplemental")]
+		public void StillThere_BesideAnOlderOneOfTheSameAmount_IsThereOnce(string what) {
+			Assert.AreEqual("",Open(what)(100));
+			_countToLose=2;
+			Open(what)(100);
+			Assert.AreEqual("",Open(what)(100));
+			Assert.AreEqual(2,_countDone);
+		}
+
+		///<summary>A denied claim is received with 0.00: set back to not received, it isn't there.</summary>
+		[TestMethod]
+		[DataRow("By Procedure")]
+		[DataRow("ERA")]
+		public void DeletedSince_APaymentOfNothing_IsSaid(string what) {
+			_countToLose=2;
+			Open(what)(0);
+			Delete();
+			StringAssert.Contains(Open(what)(0),"it has been deleted or changed since then.");
+			_countToLose=2;
+			Open(what)(0);
+			Assert.AreEqual("",Open(what)(0),"There, with 0.00.");
+		}
+
+		///<summary>Somebody corrected the check since: the window must not go on with the old one.</summary>
+		[TestMethod]
+		[DataRow("amount")]
+		[DataRow("date")]
+		[DataRow("number")]
+		[DataRow("nothing")]
+		public void TheCheckWasCorrectedSince_IsSaid(string what) {
+			_countToLose=2;
+			Open("Edit Insurance Payment")(77);
+			_claimPaymentStored=new ClaimPayment { ClaimPaymentNum=90,CheckAmt=what=="amount" ? 80 : 77,CheckDate=new DateOnly(2026,12,what=="date" ? 17 : 16),CheckNum=what=="number" ? "1002" : "1001" };
+			string text=Open("Edit Insurance Payment")(77);
+			Assert.AreEqual(what!="nothing",text.Contains("it has been deleted or changed since then.",StringComparison.Ordinal),text);
+			Assert.AreEqual(1,_countDone);
+		}
+
+		///<summary>One of two rows was deleted: staff read that the other is there, so that they don't enter both again.</summary>
+		[TestMethod]
+		public void DeletedSince_APartOfIt_IsSaidSo() {
+			Serve("receiveClaimPayment",new Claim { ClaimNum=81 });
+			string Save() {
+				List<B.ClaimProc> listClaimProcs=new List<B.ClaimProc>();
+				foreach(double amount in new[] { 30d,40d }) {
+					listClaimProcs.Add(B.ClaimsPaymentRouted.TagNewRow(new B.ClaimProc { ClaimNum=81,ProcNum=501,Status=B.ClaimProcStatus.Supplemental,InsPayAmt=amount },"supp-"+amount,B.ClaimsPaymentRouted.NewRowSupplemental,701));
+				}
+				B.ClaimsPaymentRouted.ReceiveClaimPayment(81,B.ClaimsPaymentRouted.MakePaymentEntry(B.ClaimsPaymentRouted.ModeSupplemental,listClaimProcs),x => null,out string errorText,funcNumsBefore:() => new long[] { 701 });
+				return errorText;
+			}
+			_countToLose=2;
+			Save();
+			Delete(countLeft:1);
+			StringAssert.Contains(Save(),"Nothing was saved now. Part of it is still there.");
 		}
 
 		///<summary>Whether it is still there can't be read now: nothing is believed, the key stays, and it is there once.</summary>

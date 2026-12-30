@@ -174,15 +174,18 @@ namespace OpenPmsDental {
 			bool isByTotal=claimPaymentEntry.Mode==ClaimsPaymentRouted.ModeByTotal;
 			//Read before the rows are compared: a change after it refuses the payment. Through the API both are of one answer.
 			string ReadVersion() => OpenPmsDentalBusiness.Api.ClaimsArea.ClaimReads.Read(_claim.ClaimNum)?.ETag??throw OpenPmsDentalBusiness.Api.Ledger.MoneySaves.MakeClaimChanged();
+			List<long>? listNumsBefore=null;
 			void VersionRead() {
 				_claimSeen.BeforeOwnWrite(ReadClaimSeen());//what was saved until then is not the payment's
-				ClaimsPaymentRouted.CheckRows(claimPaymentEntry,_claimRowsKnown,ReadRowsSeen());
+				List<ClaimProc> listClaimProcsNow=ReadRowsSeen();
+				listNumsBefore=listClaimProcsNow.ConvertAll(x => x.ClaimProcNum);
+				ClaimsPaymentRouted.CheckRows(claimPaymentEntry,_claimRowsKnown,listClaimProcsNow);
 			}
 			using(Reads_BeginSaves()) {
 				isReceived=_claimSeen.OwnWrite(ReadClaimSeen,
 					() => OwnRowsWrite(() => ClaimsPaymentRouted.ReceiveClaimPayment(_claim.ClaimNum,claimPaymentEntry,ClaimsApiQuestionL.Ask,out errorText,
 						actionVersionRead:VersionRead,funcAskAgain:AskAgain,saved:_savedPayment,funcReadVersion:IsReadThroughApi ? ReadVersion : (System.Func<string>?)null,
-						actionClaimChanged:x => textClaimChanged=x)));
+						actionClaimChanged:x => textClaimChanged=x,funcNumsBefore:() => listNumsBefore)));
 			}
 			if(textClaimChanged!="") {
 				if(IsClaimDeleted()) {

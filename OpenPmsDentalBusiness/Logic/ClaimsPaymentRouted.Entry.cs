@@ -133,25 +133,39 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
-		///<summary>Whether the claim has what this entry wrote at an earlier try. The API's answer names no row, so it is looked for by its amount: the entry's own rows, and for each new one a row of its kind.</summary>
-		public static bool IsEntryThere(ClaimPaymentEntry claimPaymentEntry,List<ClaimProc> listClaimProcsNow) {
-			bool IsAmount(ClaimPaymentEntryProceduresItem item,ClaimProc claimProc) => item.InsPayAmt==null || Math.Abs(item.InsPayAmt.Value-(decimal)claimProc.InsPayAmt)<0.005m;
+		///<summary>Whether the claim has what this entry wrote at an earlier try. The API's answer names no row, so each of the entry's is looked for: a stored one is received, with its amount; a new one has a number
+		///that the claim had not before the first try (listNumsBefore; null: not known, then any row of its kind can be it), and its amount. Throws MoneySaves.MakeDeletedSince when only some are there.</summary>
+		public static bool IsEntryThere(Api.ApiOperation apiOperation,ClaimPaymentEntry claimPaymentEntry,List<ClaimProc> listClaimProcsNow,IReadOnlyCollection<long>? listNumsBefore) {
+			bool IsAmount(decimal? amount,double stored) => amount==null || Math.Abs(amount.Value-(decimal)stored)<0.005m;
+			bool IsPaid(ClaimPaymentEntryProceduresItem item,ClaimProc claimProc) => claimProc.Status==ClaimProcStatus.Preauth ? IsAmount(item.InsPayEst,claimProc.InsPayEst)
+				: claimProc.Status.In(ClaimProcStatus.Received,ClaimProcStatus.Supplemental,ClaimProcStatus.CapClaim) && IsAmount(item.InsPayAmt,claimProc.InsPayAmt);
+			List<ClaimProc> listLeft=listClaimProcsNow.FindAll(x => listNumsBefore==null || !listNumsBefore.Contains(x.ClaimProcNum));
+			int countThere=0;
+			int countGone=0;
 			foreach(ClaimPaymentEntryProceduresItem item in claimPaymentEntry.Procedures??new List<ClaimPaymentEntryProceduresItem>()) {
+				ClaimProc? claimProc;
 				if(item.ClaimProcNum>0) {
-					if(!listClaimProcsNow.Any(x => x.ClaimProcNum==item.ClaimProcNum && IsAmount(item,x))) {
-						return false;
+					claimProc=listClaimProcsNow.Find(x => x.ClaimProcNum==item.ClaimProcNum && IsPaid(item,x));
+				}
+				else {
+					long procNum=item.NewRow==NewRowSupplemental ? listClaimProcsNow.Find(x => x.ClaimProcNum==item.FromClaimProcNum)?.ProcNum??-1 : 0;
+					bool isKindKnown=!string.IsNullOrEmpty(item.NewRow);//an ERA's new row does not say it
+					claimProc=listLeft.Find(x => x.ClaimProcNum!=item.FromClaimProcNum && (!isKindKnown || x.ProcNum==procNum) && IsPaid(item,x));
+					if(claimProc!=null) {
+						listLeft.Remove(claimProc);//two of the same amount are two rows
 					}
-					continue;
 				}
-				if(string.IsNullOrEmpty(item.NewRow)) {
-					continue;//an ERA's new row does not say its kind
+				if(claimProc==null) {
+					countGone++;
 				}
-				long procNum=item.NewRow==NewRowSupplemental ? listClaimProcsNow.Find(x => x.ClaimProcNum==item.FromClaimProcNum)?.ProcNum??-1 : 0;
-				if(!listClaimProcsNow.Any(x => x.ProcNum==procNum && x.ClaimProcNum!=item.FromClaimProcNum && IsAmount(item,x))) {
-					return false;
+				else {
+					countThere++;
 				}
 			}
-			return true;
+			if(countThere>0 && countGone>0) {
+				throw Api.Ledger.MoneySaves.MakeDeletedSince(apiOperation,isPartThere:true);
+			}
+			return countGone==0;
 		}
 
 		///<summary>Whether it makes a new row, so that staff can say that it is another payment. By Total split over the procedures writes theirs, and the API refuses those that are received.</summary>
@@ -209,15 +223,18 @@ namespace OpenPmsDentalBusiness {
 		///the program), all the API's. False with errorText "" when a question was cancelled, with the API's words when refused: nothing written.
 		///actionVersionRead: ApiClaims.ReceiveClaimPayment. funcAskAgain: MoneySaves.TryAgain, for a save that may be unfinished, whose text it has shown: errorText is "" then. saved: the window's, the
 		///same for each of its payments (ApiClaims.SaveMoney). funcReadVersion: ApiClaims.ReceiveClaimPayment.
-		///actionClaimChanged: gets the text when nothing was saved since the claim is not as the window read it, for a window that asks what to do with the entry; errorText is "" then.</summary>
+		///actionClaimChanged: gets the text when nothing was saved since the claim is not as the window read it, for a window that asks what to do with the entry; errorText is "" then.
+		///funcNumsBefore: the numbers of the claim's rows that actionVersionRead has read (IsEntryThere).</summary>
 		public static bool ReceiveClaimPayment(long claimNum,ClaimPaymentEntry claimPaymentEntry,Func<ApiQuestion,string?> funcAsk,out string errorText,Action? actionVersionRead=null,
-			Func<string,bool>? funcAskAgain=null,object? saved=null,Func<string>? funcReadVersion=null,Action<string>? actionClaimChanged=null)
+			Func<string,bool>? funcAskAgain=null,object? saved=null,Func<string>? funcReadVersion=null,Action<string>? actionClaimChanged=null,
+			Func<IReadOnlyCollection<long>?>? funcNumsBefore=null)
 		{
 			errorText="";
 			object savedUsed=saved??new object();
 			try {
 				Api.Claim? claim=ClaimsNextInsurance.SendAsking(funcAskUsed => Api.Ledger.MoneySaves.TryAgain(
-					() => ApiClaims.ReceiveClaimPayment(claimNum,claimPaymentEntry,funcAskUsed,actionVersionRead,savedUsed,funcReadVersion,() => IsEntryThere(claimPaymentEntry,ClaimsEditRouted.ReadRows(claimNum))),funcAskAgain),funcAsk);
+					() => ApiClaims.ReceiveClaimPayment(claimNum,claimPaymentEntry,funcAskUsed,actionVersionRead,savedUsed,funcReadVersion,
+						x => IsEntryThere(ApiOperations.ReceiveClaimPayment,claimPaymentEntry,ClaimsEditRouted.ReadRows(claimNum),x),funcNumsBefore),funcAskAgain),funcAsk);
 				return claim!=null;
 			}
 			catch(ApiException ex) {

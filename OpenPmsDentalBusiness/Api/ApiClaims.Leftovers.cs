@@ -108,7 +108,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///Throws ApiException (422 when the subscriber is not of the plan). saved: SaveMoney: nothing else keeps a second one from being made after an answer that was lost.</summary>
 		public static ClaimProc CreateInsuranceAdjustment(CreateInsuranceAdjustmentRequest createInsuranceAdjustmentRequest,object? saved=null) {
 			return SaveMoney<ClaimProc>(saved??new object(),ApiOperations.CreateInsuranceAdjustment,null,createInsuranceAdjustmentRequest,isNew:true,
-				funcIsThere:x => (x.ClaimProcNum??0)==0 || IsThere(ApiOperations.GetClaimProc,PathClaimProc(x.ClaimProcNum!.Value)))!.Value ?? new ClaimProc();
+				funcIsThere:(x,_) => (x?.ClaimProcNum??0)==0 || IsThere(ApiOperations.GetClaimProc,PathClaimProc(x!.ClaimProcNum!.Value)))!.Value ?? new ClaimProc();
 		}
 
 		///<summary>requestEligibility (G29): x270Controller.RequestBenefits in the API: the batch number, the 270 built, sent and recorded, its answer

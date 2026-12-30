@@ -15,6 +15,8 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		public string ETag { get; }
 		public JsonObject Body { get; }
 		public string Confirm { get; }
+		///<summary>A payment on a claim, whose answer names no row: the numbers of the claim's rows before its first try, so that only a row with another number can be it. Null: not known.</summary>
+		public IReadOnlyCollection<long>? NumsBefore { get; internal set; }
 
 		///<summary>idempotencyKey: null for a save not sent before.</summary>
 		public ApiKeptSave(string signature,string eTag,JsonObject body,string? idempotencyKey=null,string confirm="") {
