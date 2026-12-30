@@ -57,6 +57,10 @@ namespace OpenPmsDental {
 			comboStage.Items.Add(Lan.g(this,"Modified Stage 2"),EhrMeasureStage.ModifiedStage2);
 			textDateStart.Value=new DateTime(DateTime.Today.Year,1,1);
 			textDateEnd.Value=new DateTime(DateTime.Today.Year,12,31);
+			if(IsReadThroughApi) {
+				ShowNotThroughApi();
+				return;
+			}
 			_listEhrMeasureCalcProviders=EhrMeasureCalcRules.GetProviderChoices(EhrMeasures.GetReportingProviders(),Providers.GetDeepCopy(),
 				Security.CurUser.ProvNum);
 			for(int i=0;i<_listEhrMeasureCalcProviders.Count;i++) {

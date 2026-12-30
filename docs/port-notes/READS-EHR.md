@@ -137,3 +137,12 @@ Compared again at `d7f1bb712`, whose client has `listMedLabOrders`, `getMedLabRe
 **Open:** the printed report asks for the same reports again, up to three times (`SheetFiller`, `SheetDataTableUtil`). These are the forms' files: told to their owner, not changed here.
 
 **MD3, corrected in the direct way:** the account numbers stand in quotes. Before, one with a letter gave an error in place of the list, and one that begins with 0 found the same number without it.
+
+# Part 7. What the API doesn't have
+
+The calculation has no operation yet; it comes later. Nothing is taken out.
+
+| Window | With reading through the API | The words |
+|---|---|---|
+| Measure Calc (`FormEhrMeasureCalc`): the calculation of about 56 measures with the work tables of `EhrMeasures` | opens, with its words where the progress stands; the providers, the stage, the days, Refresh and Print are off; nothing is asked and no work table is made | "The calculation of the measures isn't available through the OpenPMS API yet." |
+| A measure's detail (`FormEhrMeasureCalcDetail`) | can't be opened: Measure Calc has no rows | none |
