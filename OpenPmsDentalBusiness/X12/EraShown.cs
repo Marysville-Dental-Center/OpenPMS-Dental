@@ -53,6 +53,11 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
+		///<summary>False when an adjustment of the claim itself, not of one of its lines, is part of the amount and cannot be read.</summary>
+		public static bool IsKnownWithoutLines(Hx835_Claim hx835_Claim,EnumEraAmount amount) {
+			return AreAdjustmentsKnown(hx835_Claim.ListClaimAdjustments,amount);
+		}
+
 		public static string Amount(Hx835_Claim hx835_Claim,EnumEraAmount amount,string format="f2") {
 			return IsKnown(hx835_Claim,amount) ? Get(hx835_Claim,amount).ToString(format) : "";
 		}
@@ -109,6 +114,12 @@ namespace OpenPmsDentalBusiness {
 		///<summary>What was paid with the ERA. Empty also when the ERA does not say it.</summary>
 		public static string Payment(X835 x835,string format="f2") {
 			return x835.ListNotRead.Any(x => x.Place=="BPR02") ? "" : x835.InsPaid.ToString(format);
+		}
+
+		///<summary>What was paid with the ERA, for the audit trail: a 0 there would be a payment of 0.</summary>
+		public static string PaymentForLog(X835 x835) {
+			string payment=Payment(x835,"G");
+			return payment=="" ? "not known" : payment;
 		}
 
 		private static bool IsKnown(List<EraNotRead> listEraNotReads,string place) {

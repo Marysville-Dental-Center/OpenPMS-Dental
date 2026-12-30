@@ -512,25 +512,12 @@ namespace OpenPmsDental {
 
 		///<Summary>Fails silently if text is in invalid format.</Summary>
 		private void FillTotals(){
-			double claimFee=0;
-			double dedApplied=0;
-			double insPayAmtAllowed=0;
-			double insPayAmt=0;
-			double writeOff=0;
-			//double amt;
-			for(int i=0;i<gridPayments.ListGridRows.Count;i++){
-				ClaimProc claimProc=(ClaimProc)gridPayments.ListGridRows[i].Tag;
-				claimFee+=claimProc.FeeBilled;//5
-				dedApplied+=PIn.Double(gridPayments.ListGridRows[i].Cells[_idxDeduct].Text);//6.deduct
-				insPayAmtAllowed+=PIn.Double(gridPayments.ListGridRows[i].Cells[_idxAllowed].Text);//7.allowed
-				insPayAmt+=PIn.Double(gridPayments.ListGridRows[i].Cells[_idxInsPayEst].Text);//8.inspayest
-				writeOff+=PIn.Double(gridPayments.ListGridRows[i].Cells[_idxWriteoff].Text);//9.writeoff
-			}
-			textClaimFee.Text=claimFee.ToStringNetFx("F");
-			textDedApplied.Text=dedApplied.ToStringNetFx("F");
-			textInsPayAllowed.Text=insPayAmtAllowed.ToStringNetFx("F");
-			textInsPayAmt.Text=insPayAmt.ToStringNetFx("F");
-			textWriteOff.Text=writeOff.ToStringNetFx("F");
+			textClaimFee.Text=gridPayments.ListGridRows.Sum(x => ((ClaimProc)x.Tag).FeeBilled).ToStringNetFx("F");
+			//Blank, and not the sum of the others, while an amount that can't be read in the ERA is missing in the column.
+			textDedApplied.Text=GetTotalDedApplied(gridPayments.ListGridRows);
+			textInsPayAllowed.Text=GetTotalAllowed(gridPayments.ListGridRows);
+			textInsPayAmt.Text=GetTotalInsPay(gridPayments.ListGridRows);
+			textWriteOff.Text=EraRowsNotRead.GetTotalText(gridPayments.ListGridRows.Select(x => ((ClaimProc)x.Tag,nameof(ClaimProc.WriteOff),x.Cells[_idxWriteoff].Text)),"");
 			UpdateLinesWithoutRow();
 		}
 
@@ -709,9 +696,7 @@ namespace OpenPmsDental {
 		///Returns true if the entered payment rows sum up to the sub set proc information present on this split claim.</summary>
 		private bool HasValidSplitClaimTotals() {
 			double claimFee=0;
-			double dedApplied=0;
-			double insPayAmtAllowed=0;
-			double insPayAmt=0;
+			List<GridRow> listGridRows=new List<GridRow>();
 			for(int i=0;i<gridPayments.ListGridRows.Count;i++){
 				ClaimProc claimProc=(ClaimProc)gridPayments.ListGridRows[i].Tag;
 				if((_isSupplementalPay && claimProc.Status!=ClaimProcStatus.Supplemental)
@@ -723,14 +708,12 @@ namespace OpenPmsDental {
 					continue;
 				}
 				claimFee+=claimProc.FeeBilled;
-				dedApplied+=PIn.Double(gridPayments.ListGridRows[i].Cells[_idxDeduct].Text);
-				insPayAmtAllowed+=PIn.Double(gridPayments.ListGridRows[i].Cells[_idxAllowed].Text);
-				insPayAmt+=PIn.Double(gridPayments.ListGridRows[i].Cells[_idxInsPayEst].Text);
+				listGridRows.Add(gridPayments.ListGridRows[i]);
 			}
 			if(textEobClaimFee.Text!=claimFee.ToStringNetFx("F")
-				|| textEobDedApplied.Text!=dedApplied.ToStringNetFx("F")
-				|| textEobInsPayAllowed.Text!=insPayAmtAllowed.ToStringNetFx("F")
-				|| textEobInsPayAmt.Text!=insPayAmt.ToStringNetFx("F"))
+				|| textEobDedApplied.Text!=GetTotalDedApplied(listGridRows)
+				|| textEobInsPayAllowed.Text!=GetTotalAllowed(listGridRows)
+				|| textEobInsPayAmt.Text!=GetTotalInsPay(listGridRows))
 			{ 
 				return false;
 			}

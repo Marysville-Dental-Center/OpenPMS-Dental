@@ -1475,6 +1475,7 @@ namespace OpenPmsDentalBusiness{
 				cpByTotal.Remarks=TextFit.AtWord(string.Join("\r\n",listNotDetachedPaidClaims.Select(x => x.GetRemarks())),ColumnWidths.Get<ClaimProc>(nameof(ClaimProc.Remarks)));
 				cpByTotal.PayPlanNum=insPayPlanNum;
 				cpByTotal.IsNew=true;//Used in FormEtrans835ClaimPay.FillGridProcedures().
+				eraRowsNotRead?.SetAmounts(cpByTotal,EraRowsNotRead.GetNamesTotalRow(listNotDetachedPaidClaims,listProcsUnassigned));
 				//Add the total payment to the beginning of the list, so that the ins paid amount for the total payment will be highlighted when FormEtrans835ClaimPay loads.
 				listClaimProcsForClaim.Insert(0,cpByTotal);
 			}

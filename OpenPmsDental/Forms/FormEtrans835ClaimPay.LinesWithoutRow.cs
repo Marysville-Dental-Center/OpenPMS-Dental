@@ -30,6 +30,20 @@ namespace OpenPmsDental {
 			}
 		}
 
+		#region Totals of the rows
+		private string GetTotalDedApplied(IEnumerable<GridRow> listGridRows) {
+			return EraRowsNotRead.GetTotalText(listGridRows.Select(x => ((ClaimProc)x.Tag,nameof(ClaimProc.DedApplied),x.Cells[_idxDeduct].Text)),textEobDedApplied.Text);
+		}
+
+		private string GetTotalAllowed(IEnumerable<GridRow> listGridRows) {
+			return EraRowsNotRead.GetTotalText(listGridRows.Select(x => ((ClaimProc)x.Tag,nameof(ClaimProc.AllowedOverride),x.Cells[_idxAllowed].Text)),textEobInsPayAllowed.Text);
+		}
+
+		private string GetTotalInsPay(IEnumerable<GridRow> listGridRows) {
+			return EraRowsNotRead.GetTotalText(listGridRows.Select(x => ((ClaimProc)x.Tag,EraRowsNotRead.GetNameInsPay((ClaimProc)x.Tag),x.Cells[_idxInsPayEst].Text)),textEobInsPayAmt.Text);
+		}
+		#endregion Totals of the rows
+
 		private string GetTextLinesWithoutRow() {
 			decimal paidProcedures=0;
 			decimal paidTotal=0;
@@ -49,7 +63,11 @@ namespace OpenPmsDental {
 				}
 			}
 			decimal? paidEra=_listHx835_ClaimsAll.Any(x => x.InsPaidNotRead!="") ? (decimal?)null : _listHx835_ClaimsAll.Sum(x => x.InsPaid);
-			return EraLinesWithoutRow.GetText(EraRowsNotRead.GetTexts(),ListEraLinesWithoutRow,paidEra,paidProcedures,paidTotal);
+			string text=EraLinesWithoutRow.GetText(EraRowsNotRead.GetTexts(),ListEraLinesWithoutRow,paidEra,paidProcedures,paidTotal);
+			if(text!="" && new[] { textDedApplied.Text,textInsPayAllowed.Text,textInsPayAmt.Text,textWriteOff.Text }.Contains("")) {
+				text+="\r\n"+Lan.g(this,"A total stays empty until the amount that can't be read is entered in its column.");
+			}
+			return text;
 		}
 	}
 }

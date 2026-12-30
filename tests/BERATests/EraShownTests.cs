@@ -2,6 +2,7 @@
 // An amount or a date of an ERA that can't be read is empty in the windows and on paper, never 0, 1/1/0001 or a date from elsewhere (EraShown). Synthetic messages, no database.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
@@ -88,11 +89,42 @@ namespace BERATests {
 			}
 		}
 
+		///<summary>The totals of the ERA payment window. The sum of the cells that are there would look like the whole.</summary>
+		[DataTestMethod]
+		[DataRow("","40.00","","",DisplayName="Blank, and the ERA's total can't be read")]
+		[DataRow("","40.00","88.00","",DisplayName="Blank, and less than the ERA's total")]
+		[DataRow("","88.00","88.00","88.00",DisplayName="Blank, and the other row has it all")]
+		[DataRow("0","40.00","","40.00",DisplayName="A 0 that was entered")]
+		[DataRow("48","40.00","","88.00",DisplayName="Entered")]
+		public void ATotalOfRows_IsEmpty_WhileAnAmountThatCannotBeReadIsMissing(string text,string textOther,string textEob,string total) {
+			ClaimProc claimProc=new ClaimProc();
+			ClaimProc claimProcOther=new ClaimProc();
+			EraRowsNotRead eraRowsNotRead=new EraRowsNotRead();
+			eraRowsNotRead.SetAmounts(claimProc,new[] { nameof(ClaimProc.InsPayAmt) });
+			string GetTotal(string name) => eraRowsNotRead.GetTotalText(new[] { (claimProc,name,text),(claimProcOther,name,textOther) },textEob);
+			Assert.AreEqual(total,GetTotal(nameof(ClaimProc.InsPayAmt)));
+			Assert.AreNotEqual("",GetTotal(nameof(ClaimProc.DedApplied)),"A cell that is blank for another reason counts as 0, as always.");
+		}
+
+		///<summary>The Total Payment row has the amounts of the claim itself: its cell showed 0.00 for one that can't be read.</summary>
+		[DataTestMethod]
+		[DataRow(CLP,CLP,"")]
+		[DataRow(CLP,"CLP*1001*1*60*5O*0*12*PCN1001*11","InsPayAmt AllowedOverride")]
+		[DataRow(SVC,"SVC*AD:D1110*60*5O**1","AllowedOverride")]
+		[DataRow(CAS,"CAS*CO*45*1O","")]
+		[DataRow(NAME,NAME+"~CAS*PR*1*1O","DedApplied")]
+		[DataRow(NAME,NAME+"~CAS*CO*45*1O","WriteOff")]
+		public void TheTotalPaymentRow_HasNoAmountOfTheClaimThatCannotBeRead(string segment,string segmentNew,string names) {
+			Hx835_Claim claim=EraNotReadTests.ReadWith((segment,segmentNew)).ListClaimsPaid.Single();
+			Assert.AreEqual(names,string.Join(" ",EraRowsNotRead.GetNamesTotalRow(new List<Hx835_Claim> { claim },new List<Hx835_Proc>())));
+		}
+
 		[TestMethod]
 		public void ThePayment_IsEmpty_WhenTheEraDoesNotSayIt() {
 			foreach((string segment,string shown) in new[] { ("BPR*I*5O*C*CHK************20261020",""),("BPR*I**C*CHK************20261020",""),("","") ,("BPR*I*0*C*CHK************20261020","0.00") }) {
 				X835 x835=EraNotReadTests.ReadWith(("BPR*I*50*C*CHK************20261020",segment));
 				Assert.AreEqual(shown,EraShown.Payment(x835),segment);
+				Assert.AreEqual(shown=="" ? "not known" : "0",EraShown.PaymentForLog(x835),"The audit trail has no payment of 0.");
 				StringAssert.Contains(x835.GetHumanReadable(),"Amount: "+(shown=="" ? "" : "0")+"\r\n");
 			}
 			StringAssert.Contains(EraNotReadTests.ReadWith(("BPR*I*50*C*CHK************20261020","BPR*I*50*C*CHK************20261340")).GetHumanReadable(),"Effective Pay Date: \r\n");

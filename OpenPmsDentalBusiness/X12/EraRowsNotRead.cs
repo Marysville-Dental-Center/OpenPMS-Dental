@@ -40,6 +40,44 @@ namespace OpenPmsDentalBusiness {
 			return value==0 && _dictAmounts.TryGetValue(claimProc,out List<string>? listNames) && listNames.Contains(name) ? "" : value.ToStringNetFx("F");
 		}
 
+		///<summary>The names for the Total Payment row, which has what the ERA says of the whole claim and of the lines that fit no procedure. A payment that can be read for the claim is known here,
+		///whatever its lines say: the row begins with what they leave of it.</summary>
+		public static List<string> GetNamesTotalRow(List<Hx835_Claim> listLoops,List<Hx835_Proc> listProcsUnassigned) {
+			List<string> listNames=new List<string>();
+			void AddIfNotKnown(EnumEraAmount enumEraAmount,string name) {
+				if(listLoops.Any(x => !EraShown.IsKnownWithoutLines(x,enumEraAmount)) || listProcsUnassigned.Any(x => !EraShown.IsKnown(x,enumEraAmount))) {
+					listNames.Add(name);
+				}
+			}
+			AddIfNotKnown(EnumEraAmount.Deductible,nameof(ClaimProc.DedApplied));
+			AddIfNotKnown(EnumEraAmount.Writeoff,nameof(ClaimProc.WriteOff));
+			if(listLoops.Any(x => !EraShown.IsKnown(x,EnumEraAmount.InsPaid))) {
+				listNames.Add(nameof(ClaimProc.InsPayAmt));
+			}
+			if(listLoops.Any(x => !EraShown.IsKnown(x,EnumEraAmount.Allowed) || x.ListProcs.Any(y => !EraShown.IsKnown(y,EnumEraAmount.Allowed)))) {
+				listNames.Add(nameof(ClaimProc.AllowedOverride));
+			}
+			return listNames;
+		}
+
+		///<summary>The member that the column of the payment has in this row.</summary>
+		public static string GetNameInsPay(ClaimProc claimProc) {
+			return claimProc.Status==ClaimProcStatus.Preauth ? nameof(ClaimProc.InsPayEst) : nameof(ClaimProc.InsPayAmt);
+		}
+
+		///<summary>The total of a column as its cells show it: blank while the cell of an amount that can't be read in the ERA is blank, because the sum of the others would look like the whole.
+		///textEob: the ERA's own total, blank when it can't be read either. A sum equal to it is shown: what the blank cell lacks is in the Total Payment row then.</summary>
+		public string GetTotalText(IEnumerable<(ClaimProc claimProc,string name,string text)> listCells,string textEob) {
+			double total=0;
+			bool isMissing=false;
+			foreach((ClaimProc claimProc,string name,string text) in listCells) {
+				total+=PIn.Double(text);
+				isMissing|=string.IsNullOrWhiteSpace(text) && _dictAmounts.TryGetValue(claimProc,out List<string>? listNames) && listNames.Contains(name);
+			}
+			string textTotal=total.ToStringNetFx("F");
+			return isMissing && textTotal!=textEob ? "" : textTotal;
+		}
+
 		///<summary>What of the payment itself and of the claim, with its other parts, can't be read: sentences for staff, each once.</summary>
 		public void SetTexts(IEnumerable<string> listTexts) {
 			_listTexts.Clear();

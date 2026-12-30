@@ -24,6 +24,7 @@ namespace ODOPTSTests {
 	public class EraPaymentWindowTests {
 		public const string VARIABLE_FOLDER="OPMS_ERA_LINES_GALLERY";
 		private const string TOTALS_DIFFER="Some of the EOB totals do not match the totals entered.  Continue?";
+		private const string EMPTY="A total stays empty until the amount that can't be read is entered in its column.";
 		private const int COL_INSPAY=9;
 		private Patient _patient=new Patient();
 		private Claim _claim=new Claim();
@@ -103,12 +104,40 @@ namespace ODOPTSTests {
 			});
 		}
 
+		private static string GetTotals(Form form) {
+			return string.Join("|",new[] { "textDedApplied","textInsPayAllowed","textInsPayAmt","textWriteOff" }.Select(x => AccessRig.Get<Control>(form,x).Text));
+		}
+
+		///<summary>The sum of the other rows looked like the whole. Where the claim's payment can be read, the Total Payment row has what the line lacks, and the sum is the ERA's.</summary>
+		[TestMethod]
+		[DataRow("not read","0.00||88.00|32.00")]
+		[DataRow("not read, nor the claim's","0.00|||32.00")]
+		public void ATotal_IsEmpty_UntilTheAmountThatCannotBeReadIsEntered(string first,string totals) {
+			Create(first);
+			InWindow(form => {
+				Assert.AreEqual(totals,GetTotals(form));
+				Label label=AccessRig.Get<Label>(form,"_labelLinesWithoutRow");
+				StringAssert.EndsWith(label.Text,EMPTY);
+				Size size=TextRenderer.MeasureText(label.Text,label.Font);
+				Assert.IsTrue(size.Width<=label.Width && size.Height<=label.Height,"The text fits: "+size+" "+label.Size);
+				GridOD gridPayments=AccessRig.Get<GridOD>(form,"gridPayments");
+				if(first.Contains("nor")) {
+					GridRow gridRow=gridPayments.ListGridRows.Single(x => x.Cells[COL_INSPAY].Text=="");
+					gridRow.Cells[COL_INSPAY].Text="0";
+					gridRow.Cells[COL_INSPAY-1].Text="48";
+					AccessRig.Call(form,"FillTotals");
+					Assert.AreEqual("0.00|88.00|40.00|32.00",GetTotals(form),"A 0 that was entered counts.");
+					Assert.IsFalse(label.Text.Contains(EMPTY),label.Text);
+				}
+			});
+		}
+
 		///<summary>The cell of the line is blank. Save always asks about the totals, also when they look alike.</summary>
 		[TestMethod]
 		[DataRow("not read","total 48.00; ; 40.00","An amount for D0120 can't be read: \"48.0O\". Check the claim by hand.\r\n"
-			+"The ERA paid 88.00 on the claim. Entered below from this ERA: 88.00, of it 48.00 in the Total Payment row.")]
+			+"The ERA paid 88.00 on the claim. Entered below from this ERA: 88.00, of it 48.00 in the Total Payment row.\r\n"+EMPTY)]
 		[DataRow("not read, nor the claim's","; 40.00","An amount of this claim can't be read: \"88.0O\". Check the claim by hand.\r\n"
-			+"An amount for D0120 can't be read: \"48.0O\". Check the claim by hand.\r\nEntered below from this ERA: 40.00.")]
+			+"An amount for D0120 can't be read: \"48.0O\". Check the claim by hand.\r\nEntered below from this ERA: 40.00.\r\n"+EMPTY)]
 		public void AnAmountThatCannotBeRead_IsNamed_AndSaveAsks(string first,string rows,string said) {
 			Create(first);
 			List<string> listMessages=InWindow(form => {
