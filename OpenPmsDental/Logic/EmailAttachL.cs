@@ -9,6 +9,8 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.ImagesArea;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ApiLog=OpenPmsDentalBusiness.Api.ApiLog;
 
 namespace OpenPmsDental {
 	public class EmailAttachL {
@@ -22,6 +24,39 @@ namespace OpenPmsDental {
 			catch(Exception ex) when(ex is ODException || ex is IOException || ex is UnauthorizedAccessException) {
 				MessageBox.Show(ex.Message);
 				return false;
+			}
+		}
+
+		///<summary>The path of an attachment's file, to open it. False, having said why, when its name isn't used or the OpenPMS API doesn't give it. Whether it is there, the caller sees.</summary>
+		public static bool TryGetPath(EmailAttach emailAttach,out string path) {
+			path=null;
+			try {
+				path=StoredFiles.TryGetAttachPath(emailAttach);
+			}
+			catch(Exception ex) when(ex is ApiException || ex is IOException || ex is UnauthorizedAccessException) {
+				ApiLog.Write("READS-SETUP: the file of EmailAttachNum "+emailAttach.EmailAttachNum+" was not read: "+(ex is ApiException apiException ? apiException.ToLogLine() : ex.GetType().Name));
+				MessageBox.Show(Lan.g("EmailAttachL","The attachment could not be read.")+"\r\n"+ex.Message);
+				return false;
+			}
+			if(path==null) {
+				MessageBox.Show(StoredFiles.TextNotUsed);
+				return false;
+			}
+			return true;
+		}
+
+		///<summary>For the signature that a message shows by itself. Null when there is none to show: a message can be read without it.</summary>
+		public static string TryGetSignaturePath(EmailAttach emailAttach) {
+			if(!OpenPmsDentalBusiness.Api.Email.EmailAttachStore.IsOn) {
+				return StoredFiles.TryGetAttachPath(emailAttach);
+			}
+			try {
+				string path=StoredFiles.TryGetAttachPath(emailAttach);
+				return path!=null && File.Exists(path) ? path : null;
+			}
+			catch(Exception ex) when(ex is ApiException || ex is IOException || ex is UnauthorizedAccessException) {
+				ApiLog.Write("READS-SETUP: the signature of EmailAttachNum "+emailAttach.EmailAttachNum+" was not read: "+(ex is ApiException apiException ? apiException.ToLogLine() : ex.GetType().Name));
+				return null;
 			}
 		}
 

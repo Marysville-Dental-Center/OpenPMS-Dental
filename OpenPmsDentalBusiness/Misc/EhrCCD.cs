@@ -4140,11 +4140,11 @@ Vital Signs
 		}
 
 		public static bool IsCcdEmailAttachment(EmailAttach emailAttach) {
-			string strFilePathAttach=StoredFiles.TryGetAttachPath(emailAttach);
-			if(strFilePathAttach==null) {
+			if(Path.GetExtension(emailAttach.ActualFileName??"").ToLower()!=".xml") {//before the file is asked for
 				return false;
 			}
-			if(Path.GetExtension(strFilePathAttach).ToLower()!=".xml") {
+			string strFilePathAttach=StoredFiles.TryGetAttachPath(emailAttach);
+			if(strFilePathAttach==null) {
 				return false;
 			}
 			string strTextXml=FileAtoZ.ReadAllText(strFilePathAttach);

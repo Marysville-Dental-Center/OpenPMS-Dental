@@ -172,7 +172,19 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select an attachment in the lower list first.");
 				return;
 			}
-			string path=MaintAttachments.GetFilePath(maintRecord.MaintItemNum,maintRecordValue.ValueText);
+			string path;
+			if(OpenPmsDentalBusiness.Api.ImagesArea.MaintFiles.IsOn) {//READS-SETUP
+				try {
+					path=OpenPmsDentalBusiness.Api.ImagesArea.MaintFiles.MakeCopy(maintRecordValue.MaintRecordValueNum,maintRecordValue.ValueText);
+				}
+				catch(Exception ex) when(ex is OpenPmsDentalBusiness.Api.ApiException || ex is System.IO.IOException || ex is UnauthorizedAccessException) {
+					MessageBox.Show(Lan.g(this,"The attached file could not be read:")+" "+ex.Message);
+					return;
+				}
+			}
+			else {
+				path=MaintAttachments.GetFilePath(maintRecord.MaintItemNum,maintRecordValue.ValueText);
+			}
 			if(path==null || !FileAtoZ.Exists(path)) {
 				MsgBox.Show(this,"The attached file was not found in the images folder.");
 				return;

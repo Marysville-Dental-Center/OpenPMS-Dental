@@ -414,6 +414,9 @@ namespace OpenPmsDentalBusiness.Api.Email {
 			if(string.IsNullOrEmpty(displayedFileName)) {
 				displayedFileName="attach";
 			}
+			if(EmailAttachStore.IsOn) {//READS-SETUP: the file itself goes to the API
+				return new DbEmailAttach { DisplayedFileName=displayedFileName,ActualFileName=EmailAttachStore.Give(GetClient(),displayedFileName,byteArrayData,Guid.NewGuid()) };
+			}
 			EmailAttachAllocation emailAttachAllocation=GetClient().AllocateAttach(displayedFileName);
 			string actualFileName=ToProgramFileName(CheckAllocatedName(emailAttachAllocation.ActualFileName));
 			string attachFilePath=FileAtoZ.CombinePaths(EmailAttaches.GetAttachPath(),actualFileName);
@@ -468,6 +471,12 @@ namespace OpenPmsDentalBusiness.Api.Email {
 				string pathOld=StoredFiles.GetAttachPath(emailAttach);
 				string displayedFileName=string.IsNullOrEmpty(emailAttach.DisplayedFileName) ? System.IO.Path.GetFileName(emailAttach.ActualFileName)
 					: emailAttach.DisplayedFileName;
+				if(EmailAttachStore.IsOn) {//READS-SETUP: the window wrote it into a folder of this computer
+					byte[] arrayFile=System.IO.File.ReadAllBytes(pathOld);
+					emailAttach.ActualFileName=EmailAttachStore.Give(emailApiClient,displayedFileName,arrayFile,EmailAttachStore.MakeFileKey(emailAttach.ActualFileName,arrayFile));
+					System.IO.File.Delete(pathOld);
+					continue;
+				}
 				EmailAttachAllocation emailAttachAllocation=emailApiClient.AllocateAttach(displayedFileName);
 				string actualFileName=ToProgramFileName(CheckAllocatedName(emailAttachAllocation.ActualFileName));
 				attachPath??=EmailAttaches.GetAttachPath();

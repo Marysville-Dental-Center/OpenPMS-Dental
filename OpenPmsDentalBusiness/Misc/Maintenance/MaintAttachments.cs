@@ -22,6 +22,11 @@ namespace OpenPmsDentalBusiness {
 			return PrefC.AtoZfolderUsed!=DataStorageType.InDatabase;
 		}
 
+		///<summary>Whether a file can be added on this computer: it reaches the images folder, or the files go through the OpenPMS API.</summary>
+		public static bool CanAdd() {
+			return IsAvailable() && (Api.ImagesArea.MaintFiles.IsOn || !string.IsNullOrEmpty(FileAtoZ.GetPreferredAtoZpath()));
+		}
+
 		///<summary>The item's folder relative to the images folder: Maintenance\&lt;MaintItemNum&gt;.</summary>
 		public static string GetFolderRelative(long maintItemNum) {
 			return FileAtoZ.CombinePaths(FOLDER,maintItemNum.ToString(CultureInfo.InvariantCulture));

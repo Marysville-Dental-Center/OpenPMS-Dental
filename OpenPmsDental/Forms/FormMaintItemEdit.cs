@@ -391,7 +391,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select a step first.");
 				return;
 			}
-			if(!MaintAttachments.IsAvailable() || string.IsNullOrEmpty(OpenPmsDentalBusiness.FileIO.FileAtoZ.GetPreferredAtoZpath())) {
+			if(!MaintAttachments.CanAdd()) {
 				MsgBox.Show(this,"Pictures are kept in the images folder. This office stores images in the database, so pictures cannot be added.");
 				return;
 			}
@@ -452,6 +452,9 @@ namespace OpenPmsDental {
 			if(listStepsWithBytes.Count==0) {
 				return true;
 			}
+			if(OpenPmsDentalBusiness.Api.ImagesArea.MaintFiles.IsOn) {//READS-SETUP
+				return GiveStepPictures(maintItemNum,listStepsWithBytes);
+			}
 			string folder=MaintAttachments.GetStepPictureFolder(maintItemNum);
 			try {
 				if(folder==null) {
@@ -474,6 +477,23 @@ namespace OpenPmsDental {
 					}
 				}
 				MessageBox.Show(Lan.g(this,"A step picture could not be copied into the images folder, so it was left off its step:")+" "+ex.Message);
+				return false;
+			}
+			_dictPictureBytes.Clear();
+			return true;
+		}
+
+		///<summary>As WriteStepPictures, through the OpenPMS API.</summary>
+		private bool GiveStepPictures(long maintItemNum,List<MaintStep> listStepsWithBytes) {
+			int countGiven=0;
+			try {
+				for(;countGiven<listStepsWithBytes.Count;countGiven++) {
+					OpenPmsDentalBusiness.Api.ImagesArea.MaintFiles.Give(maintItemNum,isStepPicture:true,listStepsWithBytes[countGiven].ImageFileName,_dictPictureBytes[listStepsWithBytes[countGiven]]);
+				}
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				listStepsWithBytes.Skip(countGiven).ToList().ForEach(x => x.ImageFileName="");
+				MessageBox.Show(Lan.g(this,"A step picture could not be stored, so it was left off its step:")+" "+ex.Message);
 				return false;
 			}
 			_dictPictureBytes.Clear();

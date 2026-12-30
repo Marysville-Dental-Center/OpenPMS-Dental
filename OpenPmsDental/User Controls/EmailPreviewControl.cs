@@ -506,7 +506,7 @@ namespace OpenPmsDental {
 			gridAttachments.Columns.Add(new OpenPmsDental.UI.GridColumn("",90){ IsWidthDynamic=true });//No name column, since there is only one column.
 			for(int i=0;i<_emailMessage.Attachments.Count;i++) {
 				if(_emailMessage.Attachments[i].DisplayedFileName.ToLower()=="smime.p7s") {
-					string smimeP7sFilePath=_isComposing ? null : StoredFiles.TryGetAttachPath(_emailMessage.Attachments[i]);
+					string smimeP7sFilePath=_isComposing ? null : EmailAttachL.TryGetSignaturePath(_emailMessage.Attachments[i]);
 					if(smimeP7sFilePath!=null) {
 						string localFile=PrefC.GetRandomTempFile(".p7s");
 						FileAtoZ.Copy(smimeP7sFilePath,localFile,FileAtoZSourceDestination.AtoZToLocal,doOverwrite:true);
@@ -583,9 +583,7 @@ namespace OpenPmsDental {
 
 		private void OpenFile() {
 			EmailAttach emailAttach=_listEmailAttachDisplayed[gridAttachments.SelectedIndices[0]];
-			string strFilePathAttach=StoredFiles.TryGetAttachPath(emailAttach);
-			if(strFilePathAttach==null) {
-				MessageBox.Show(StoredFiles.TextNotUsed);
+			if(!EmailAttachL.TryGetPath(emailAttach,out string strFilePathAttach)) {
 				return;
 			}
 			try {

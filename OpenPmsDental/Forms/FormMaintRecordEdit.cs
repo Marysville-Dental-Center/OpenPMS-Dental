@@ -11,6 +11,9 @@ using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.FileIO;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ApiLog=OpenPmsDentalBusiness.Api.ApiLog;
+using MaintFiles=OpenPmsDentalBusiness.Api.ImagesArea.MaintFiles;
 
 namespace OpenPmsDental {
 	///<summary>Records that a maintenance item was done: the date done, the checklist ticks, the results and a note. The logged-on user is who did it
@@ -46,6 +49,8 @@ namespace OpenPmsDental {
 		private Bitmap _bitmapStep;
 		///<summary>The step whose picture is shown, -1 for none.</summary>
 		private int _indexStepPicture=-1;
+		///<summary>READS-SETUP: the pictures that the OpenPMS API gave, by MaintStepNum; null for one that isn't there.</summary>
+		private Dictionary<long,byte[]> _dictPictures=new Dictionary<long,byte[]>();
 
 		///<summary>Records a new completion of the item, closing dateDue.</summary>
 		public FormMaintRecordEdit(MaintItem maintItem,DateTime dateDue,DateTime dateToday) {
@@ -206,8 +211,9 @@ namespace OpenPmsDental {
 				message=Lan.g(this,"No picture for this step");
 			}
 			else {
-				_bitmapStep=LoadStepPicture(_listMaintSteps[index].ImageFileName);
-				message=_bitmapStep==null ? Lan.g(this,"Picture not found") : "";
+				string errorPicture="";
+				_bitmapStep=MaintFiles.IsOn ? LoadStepPictureThroughApi(_listMaintSteps[index],out errorPicture) : LoadStepPicture(_listMaintSteps[index].ImageFileName);
+				message=_bitmapStep!=null ? "" : errorPicture!="" ? errorPicture : Lan.g(this,"Picture not found");
 			}
 			pictureStep.Image=_bitmapStep;
 			pictureStep.Visible=_bitmapStep!=null;
@@ -236,6 +242,36 @@ namespace OpenPmsDental {
 				return new Bitmap(image);
 			}
 			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException || ex is ODException) {
+				Logger.WriteLine("Maintenance step picture of item "+_maintItem.MaintItemNum+" could not be read: "+ex.GetType().Name,"MaintStepPicture");
+				return null;
+			}
+		}
+
+		///<summary>READS-SETUP: as LoadStepPicture; each picture is asked for once in this window. error: why the OpenPMS API gave none, "" when there is none.</summary>
+		private Bitmap LoadStepPictureThroughApi(MaintStep maintStep,out string error) {
+			error="";
+			try {
+				if(!_dictPictures.TryGetValue(maintStep.MaintStepNum,out byte[] arrayBytes)) {
+					arrayBytes=MaintFiles.GetStepPicture(maintStep.MaintStepNum);
+					_dictPictures[maintStep.MaintStepNum]=arrayBytes;
+				}
+				if(arrayBytes==null) {
+					return null;
+				}
+				if(MaintAttachments.GetPictureFileError(maintStep.ImageFileName,arrayBytes.LongLength)!=null || MaintAttachments.GetPictureContentError(arrayBytes)!=null) {
+					Logger.WriteLine("Maintenance step picture refused for item "+_maintItem.MaintItemNum+": not a picture of an accepted size.","MaintStepPicture");
+					return null;
+				}
+				using MemoryStream memoryStream=new MemoryStream(arrayBytes);
+				using Image image=Image.FromStream(memoryStream);
+				return new Bitmap(image);
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("READS-SETUP: a maintenance step's picture was not read: "+ex.ToLogLine());
+				error=ex.Message;
+				return null;
+			}
+			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException || ex is ArgumentException) {
 				Logger.WriteLine("Maintenance step picture of item "+_maintItem.MaintItemNum+" could not be read: "+ex.GetType().Name,"MaintStepPicture");
 				return null;
 			}
@@ -431,7 +467,7 @@ namespace OpenPmsDental {
 							break;
 						}
 					}
-					if(!MaintAttachments.IsAvailable() || MaintAttachments.GetFolder(_maintItem.MaintItemNum)==null) {
+					if(!MaintAttachments.CanAdd()) {
 						MsgBox.Show(this,"Attachments are kept in the images folder. This office stores images in the database, so attachments cannot be added.");
 						return;
 					}
@@ -601,6 +637,9 @@ namespace OpenPmsDental {
 			if(_dictAttachmentPaths.Count==0) {
 				return true;
 			}
+			if(MaintFiles.IsOn) {//READS-SETUP
+				return GiveAttachments();
+			}
 			string folder=MaintAttachments.GetFolder(_maintItem.MaintItemNum);
 			if(folder==null) {
 				MsgBox.Show(this,"Attachments cannot be added: there is no images folder.");
@@ -621,6 +660,22 @@ namespace OpenPmsDental {
 				return false;
 			}
 			return true;
+		}
+
+		///<summary>As CopyAttachments, through the OpenPMS API. Saved again after a refusal, what is stored already stays as it is.</summary>
+		private bool GiveAttachments() {
+			try {
+				foreach(KeyValuePair<int,string> pair in _dictAttachmentPaths) {
+					if(!string.IsNullOrEmpty(_listFieldValues[pair.Key])) {
+						MaintFiles.Give(_maintItem.MaintItemNum,isStepPicture:false,_listFieldValues[pair.Key],File.ReadAllBytes(pair.Value));
+					}
+				}
+				return true;
+			}
+			catch(Exception ex) when(ex is ApiException || ex is IOException || ex is UnauthorizedAccessException) {
+				MessageBox.Show(Lan.g(this,"The attachment could not be stored:")+" "+ex.Message);
+				return false;
+			}
 		}
 		#endregion Save
 	}

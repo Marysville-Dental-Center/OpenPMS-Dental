@@ -148,6 +148,9 @@ namespace OpenPmsDentalBusiness{
 		///folder: without it the path would be one in the folder where the program runs, and a patient's file would stay on this computer.</summary>
 		public static string GetAttachPath() {
 			Meth.NoCheckMiddleTierRole();
+			if(Api.Email.EmailAttachStore.IsOn) {//READS-SETUP: a folder of this computer; the files go through the OpenPMS API
+				return Api.Email.EmailAttachStore.GetFolder();
+			}
 			string attachPath;
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
 				string pathImages=ImageStore.GetPreferredAtoZpath();
@@ -178,7 +181,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>To open a file: GetAttachPath, or a folder that is not there when this computer doesn't reach the image folder, so that whoever opens the file says that it was not found.</summary>
 		internal static string GetAttachPathToRead() {
-			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ && !IsImageFolder(ImageStore.GetPreferredAtoZpath())) {
+			if(!Api.Email.EmailAttachStore.IsOn && PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ && !IsImageFolder(ImageStore.GetPreferredAtoZpath())) {
 				return ODFileUtils.CombinePaths(Path.GetTempPath(),"EmailAttachments"+Guid.NewGuid().ToString("N"));
 			}
 			return GetAttachPath();

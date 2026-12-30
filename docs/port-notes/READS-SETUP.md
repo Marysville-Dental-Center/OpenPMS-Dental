@@ -345,6 +345,24 @@ Closed with the direct database, and not reached by any button: the backup and r
 
 Every class that reads a left-out column has been looked at (`tests/OpenPmsApiTests/left-out-readers.tsv`). Open are the wiki, which is being replaced, Glidewell's accounts, and the check of a claim to EDS.
 
+## 14. Files of e-mails and of maintenance
+
+Read through the service, a computer needs no folder of the practice for these files either.
+
+| File | Before | Now |
+|---|---|---|
+| A file that is attached to an e-mail or a template | a name from the service, then the file into the folder | the file itself goes to the service (`uploadEmailAttach`), which names it |
+| A receipt, a statement, a sheet, a treatment plan, a summary or a deposit slip for an e-mail | written into the folder by its window, and moved when the message is stored or sent | written into the program's temporary folder, and given to the service when the message is stored or sent |
+| Opening an attachment; the signature of a message | from the folder | `getEmailAttachFile`; once read, the copy serves until the program closes |
+| Maintenance: a step's picture, a file that is a result | into the item's folder and from there | `uploadMaintFile`, `getMaintStepPicture`, `getMaintRecordValueFile` |
+
+- **The copies on this computer** are in the program's temporary folder, which is emptied when the program closes, as with every other file that is opened.
+- **Not sent after all:** the service removes a file that no message and no template names after 7 days.
+- **After a refusal** the same file is sent by the same key again, so that there is one, not two.
+- **A file that can't be read** is said when somebody opens it. The signature that a message shows by itself is then missing, and the log says why.
+- **Images in a cloud store or on an SFTP server:** the windows that make a file for an e-mail still write there themselves (`EmailAttachStore.IsOn` is false).
+- **With images in the database** attachments of e-mails are kept now; before, they were gone with the temporary folder. Pictures and files of maintenance still need a folder at the server.
+
 ## A. What the trial of the reads takes as decided
 
 The rows of `tests/ApiTrialTests/Allowed/Reads/Service/READS-SETUP.tsv`:

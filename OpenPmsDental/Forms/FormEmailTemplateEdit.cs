@@ -93,9 +93,7 @@ namespace OpenPmsDental {
 		}
 
 		private void OpenAttachment(EmailAttach emailAttach) {
-			string path=StoredFiles.TryGetAttachPath(emailAttach);
-			if(path==null) {
-				MessageBox.Show(this,StoredFiles.TextNotUsed);
+			if(!EmailAttachL.TryGetPath(emailAttach,out string path)) {
 				return;
 			}
 			FileAtoZ.OpenFile(path,emailAttach.DisplayedFileName);

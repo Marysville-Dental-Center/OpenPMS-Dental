@@ -87,8 +87,12 @@ namespace OpenPmsDentalBusiness {
 		#endregion EOBs, amendments and claim attachments
 
 		#region Attachments of e-mails and claims
-		///<summary>The file of an e-mail's or a template's attachment in the e-mail attachments folder.</summary>
+		///<summary>The file of an e-mail's or a template's attachment in the e-mail attachments folder. Read through the OpenPMS API: of a copy on this computer (EmailAttachStore); waits for the answer then, and
+		///throws ApiException when there is none.</summary>
 		public static string? TryGetAttachPath(EmailAttach emailAttach) {
+			if(Api.Email.EmailAttachStore.IsOn) {//READS-SETUP
+				return Api.Email.EmailAttachStore.TryGetPath(emailAttach);
+			}
 			return TryGetAttachPath(emailAttach.ActualFileName,"EmailAttachNum "+emailAttach.EmailAttachNum.ToString());
 		}
 

@@ -3576,6 +3576,7 @@ namespace OpenPmsDentalBusiness {
 			emailMessageNew.HideIn=HideInFlags.None;
 			emailMessageNew.Attachments.RemoveAll(x => string.Equals(x.DisplayedFileName,"smime.p7s",StringComparison.OrdinalIgnoreCase));//the signature of the other message
 			emailMessageNew.Attachments.ForEach(x => {
+				Api.Email.EmailAttachStore.NoteSource(x);
 				x.EmailAttachNum=0;
 				x.EmailMessageNum=0;
 			});

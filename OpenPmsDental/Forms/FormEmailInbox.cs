@@ -817,9 +817,7 @@ namespace OpenPmsDental {
 				if(emailMessage.Attachments[i].DisplayedFileName.ToLower()!="smime.p7s") {
 					continue;
 				}
-				string smimeP7sFilePath=StoredFiles.TryGetAttachPath(emailMessage.Attachments[i]);
-				if(smimeP7sFilePath==null) {
-					MessageBox.Show(this,StoredFiles.TextNotUsed);
+				if(!EmailAttachL.TryGetPath(emailMessage.Attachments[i],out string smimeP7sFilePath)) {
 					return;
 				}
 				string localFile=PrefC.GetRandomTempFile(".p7s");
