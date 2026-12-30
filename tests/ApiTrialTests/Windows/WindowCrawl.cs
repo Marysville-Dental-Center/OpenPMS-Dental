@@ -425,6 +425,9 @@ namespace ApiTrialTests.Windows {
 			bool isNamed=false;
 			//First with a name, then with everything that is still empty, then with Yes to what it asks.
 			for(int i=0;i<3 && hwndOpened==IntPtr.Zero && window!=MAIN && IsTurnedDown(crawlLine);i++) {
+				if(i<2 && crawlLine.Messages.Any(_regexOnlyAsks.IsMatch)) {//it lacks nothing: it asks whether to go on, and filling in lists would make another record of it
+					continue;
+				}
 				if(i<2 && !AskTyping(crawlLine,() => i==0 ? FillNames(hwnd,crawlLine) : FillEverything(hwnd,crawlLine))) {
 					continue;
 				}
@@ -627,6 +630,7 @@ namespace ApiTrialTests.Windows {
 				&& crawlLine.Requests.All(IsQuestion);
 		}
 
+		private static readonly Regex _regexOnlyAsks=new Regex(@"\[(OK/Cancel|Yes/No|Yes/No/Cancel)\]$",RegexOptions.CultureInvariant);
 		private static readonly Regex _regexOpensNew=new Regex(@"(^|/|but|:)(Add|New|Blank)",RegexOptions.CultureInvariant);
 
 		///<summary>Of a request as the journal has it: it changes nothing.</summary>
@@ -1048,7 +1052,7 @@ namespace ApiTrialTests.Windows {
 				Answer(hwndSaying);
 			}
 			crawlLine.IsClosed=hwnd!=GetMain() && !Native.IsWindowVisible(hwnd);
-			IntPtr hwndUnder=crawlLine.IsClosed && hwndOpened==IntPtr.Zero && window.EndsWith("PickEob",StringComparison.Ordinal) ? GetWindows().LastOrDefault(Native.IsWindowEnabled) : IntPtr.Zero;
+			IntPtr hwndUnder=crawlLine.IsClosed && hwndOpened==IntPtr.Zero && window.EndsWith("PickEob",StringComparison.Ordinal) ? GetWindows().FirstOrDefault(x => GetTypeName(x)=="FormEtrans835Edit") : IntPtr.Zero;
 			string loading=WaitUntilLoaded(hwndOpened!=IntPtr.Zero ? hwndOpened : hwndUnder!=IntPtr.Zero ? hwndUnder : hwnd);
 			if(hwndUnder!=IntPtr.Zero) {
 				crawlLine.Shown=GetTypeName(hwndUnder)+": "+string.Join("; ",ReadEverything(hwndUnder).Where(x => x.Value!="" && x.Value!="False").Select(x => x.Key+"="+x.Value));

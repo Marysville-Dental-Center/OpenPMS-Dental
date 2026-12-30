@@ -18,7 +18,7 @@ namespace ApiTrialTests.Windows {
 		public const string WORD="SomebodyElse";
 		public const string NOTE="TreatPlanNote",NOTE_STORED="TreatPlanNoteStored",FEE="OrthoFee",FEE_STORED="OrthoFeeStored";
 		public const string PAYMENT_BY_NOTE="PaymentByNote",PAYMENT_STORED="PaymentStored",SPLITS_STORED="SplitsStored",ADJUSTMENT_BY_NOTE="AdjustmentByNote",ADJUSTMENT_STORED="AdjustmentStored",AUDIT_NEWEST="AuditNewest",
-			AUDIT="Audit";
+			AUDIT="Audit",FAMILY_OWING="FamilyOwing",PLAN_OWING="PlanOwing",PROCEDURE_OWING="ProcedureOwing";
 		private const string FILE_ASK="somebody-else-ask.txt";
 		private const string FILE_ANSWER="somebody-else-answer.txt";
 		private static readonly Dictionary<string,string> _dictStatements=new Dictionary<string,string>(StringComparer.Ordinal) {
@@ -31,6 +31,17 @@ namespace ApiTrialTests.Windows {
 				+"FROM paysplit WHERE PayNum=@num",
 			[ADJUSTMENT_BY_NOTE]="SELECT MAX(AdjNum) FROM adjustment WHERE AdjNote=@value",
 			[ADJUSTMENT_STORED]="SELECT CONCAT('amount ',AdjAmt,', type ',AdjType,', patient ',PatNum,', provider ',ProvNum,', on ',AdjDate,', note ',AdjNote) FROM adjustment WHERE AdjNum=@num",
+			//The member with the lowest number of the family that owes most, where two or more owe.
+			[FAMILY_OWING]="SELECT MIN(PatNum) FROM patient WHERE PatStatus=0 AND EstBalance>20 AND NOT EXISTS(SELECT 1 FROM popup WHERE popup.PatNum=patient.PatNum) GROUP BY Guarantor HAVING COUNT(*)>=2 ORDER BY SUM(EstBalance) DESC LIMIT 1",
+			//Whoever pays a plan of the patient's own that has more due by today than was paid.
+			[PLAN_OWING]="SELECT payplan.Guarantor FROM payplan INNER JOIN payplancharge ON payplancharge.PayPlanNum=payplan.PayPlanNum AND payplancharge.ChargeType=0 AND payplancharge.ChargeDate<=CURDATE() "
+				+"WHERE payplan.PlanNum=0 AND payplan.IsClosed=0 AND NOT EXISTS(SELECT 1 FROM popup WHERE popup.PatNum=payplan.Guarantor) GROUP BY payplan.PayPlanNum "
+				+"HAVING SUM(payplancharge.Principal+payplancharge.Interest)>IFNULL((SELECT SUM(SplitAmt) FROM paysplit WHERE paysplit.PayPlanNum=payplan.PayPlanNum),0)+1 ORDER BY payplan.PayPlanNum LIMIT 1",
+			//Work that nothing was paid, estimated or adjusted for: first of a patient who has an open plan beside it.
+			[PROCEDURE_OWING]="SELECT p.PatNum FROM patient p INNER JOIN procedurelog l ON l.PatNum=p.PatNum AND l.ProcStatus=2 AND l.ProcFee>40 WHERE p.PatStatus=0 AND NOT EXISTS(SELECT 1 FROM popup WHERE popup.PatNum=p.PatNum) "
+				+"AND NOT EXISTS(SELECT 1 FROM claimproc c WHERE c.ProcNum=l.ProcNum) AND NOT EXISTS(SELECT 1 FROM paysplit s WHERE s.ProcNum=l.ProcNum) AND NOT EXISTS(SELECT 1 FROM adjustment a WHERE a.ProcNum=l.ProcNum) "
+				+"AND NOT EXISTS(SELECT 1 FROM payplancharge g WHERE g.ProcNum=l.ProcNum) AND NOT EXISTS(SELECT 1 FROM payplanlink k WHERE k.FKey=l.ProcNum) "
+				+"ORDER BY EXISTS(SELECT 1 FROM payplan y WHERE (y.PatNum=p.PatNum OR y.Guarantor=p.PatNum) AND y.IsClosed=0) DESC,p.PatNum LIMIT 1",
 			[AUDIT_NEWEST]="SELECT MAX(SecurityLogNum) FROM securitylog",
 			[AUDIT]="SELECT GROUP_CONCAT(CONCAT(PermType,' of patient ',PatNum,': ',LogText) ORDER BY SecurityLogNum SEPARATOR ' / ') FROM securitylog WHERE SecurityLogNum>@num",
 			[FEE]="UPDATE patplan SET OrthoAutoFeeBilledOverride=@value WHERE PatPlanNum=@num",

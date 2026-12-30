@@ -22,6 +22,7 @@ namespace ApiTrialTests.Windows {
 		private const string NOTE_OWN="Scene own splits";
 		private const string NOTE_FAMILY="Scene family";
 		private const string NOTE_PLAN="Scene plan";
+		private const string NOTE_PREPAID="Scene prepaid";
 		private const string NOTE_UNEARNED="Scene unearned";
 		private const string NOTE_ADJUSTMENT="Scene adjustment";
 		private const string NOTE_REFUND="Scene refund";
@@ -31,6 +32,7 @@ namespace ApiTrialTests.Windows {
 				("1 a payment whose splits the program makes",PayOwnSplits),
 				("2 a payment over several family members",PayFamily),
 				("3 a payment with a payment plan",PayPlanCharge),
+				("3a a prepayment",Prepay),
 				("3b unearned money, with the question about the plan",AllocateUnearned),
 				("4 a payment's amount and split changed, then deleted",ChangeAndDelete),
 				("5 an adjustment",Adjust),
@@ -57,24 +59,76 @@ namespace ApiTrialTests.Windows {
 			CheckAgain(NOTE_OWN);
 		}
 
+		///<summary>The run's own patient may owe nothing. False when the kit has nobody of that kind.</summary>
+		private bool ChooseWhoOwes(string who,string note) {
+			long patNum=ToNum(SomebodyElse.Ask(_folder,who,0));
+			TellScene(note+": patient","one who owes",patNum==0 ? "none in the kit" : "patient "+patNum);
+			if(patNum==0) {
+				return false;
+			}
+			ChoosePatient(patNum);
+			PressMain("module:Account");
+			return true;
+		}
+
 		private void PayFamily() {
+			if(!ChooseWhoOwes(SomebodyElse.FAMILY_OWING,NOTE_FAMILY)) {
+				return;
+			}
 			IntPtr hwnd=OpenNewPayment("30.00");
-			string chosen=hwnd==IntPtr.Zero ? "no window" : Ask(() => ChooseCharges(hwnd,listEntries => listEntries.GroupBy(x => x.entry.PatNum).Select(x => x.First().row).Take(3).ToList()));
+			string chosen=hwnd==IntPtr.Zero ? "no window" : Ask(() => ChooseCharges(hwnd,listEntries => listEntries.GroupBy(x => x.entry.PatNum).Select(x => x.First().row).Take(3).ToList()));//one charge of each member
 			TellScene(NOTE_FAMILY+": charges chosen","of two members at least",chosen);
 			MakeSplits(hwnd,NOTE_FAMILY);
 		}
 
 		private void PayPlanCharge() {
+			if(!ChooseWhoOwes(SomebodyElse.PLAN_OWING,NOTE_PLAN)) {
+				return;
+			}
 			IntPtr hwnd=OpenNewPayment("30.00");
 			string chosen=hwnd==IntPtr.Zero ? "no window" : Ask(() => ChooseCharges(hwnd,listEntries => listEntries.Where(x => x.entry.PayPlanChargeNum>0 || x.entry.PayPlanNum>0).Select(x => x.row).Take(1).ToList()));
 			TellScene(NOTE_PLAN+": charge chosen","of a payment plan",chosen);
 			if(chosen=="none") {
 				return;
 			}
+			List<string> listBefore=ReadPlans();
 			MakeSplits(hwnd,NOTE_PLAN);
+			//By the program's version of payment plans it may have no row of its own in the Account: then the plan shows it.
+			TellScene(NOTE_PLAN+": what the plans' list says now","before: "+string.Join(" / ",listBefore),string.Join(" / ",ReadPlans()));
+			TellScene(NOTE_PLAN+": the version of payment plans","",Ask(() => ((PayPlanVersions)PrefC.GetInt(PrefName.PayPlansVersion)).ToString()));
+		}
+
+		private List<string> ReadPlans() {
+			return Ask(() => {
+				GetGridAccount();
+				return ((GridOD)Ui.GetField(_controlAccount,"gridPayPlan")).ListGridRows.Select(x => string.Join(" ",x.Cells.Select(y => y.Text))).ToList();
+			});
+		}
+
+		private void Prepay() {
+			if(!ChooseWhoOwes(SomebodyElse.PROCEDURE_OWING,NOTE_PREPAID)) {
+				return;
+			}
+			IntPtr hwnd=OpenNewPayment("40.00");
+			if(hwnd==IntPtr.Zero) {
+				return;
+			}
+			FillPayment(hwnd,NOTE_PREPAID,"40.00");
+			CrawlLine crawlLine=new CrawlLine();
+			IntPtr hwndAsks=PressKey(hwnd,PAYMENT,"butPrePay",crawlLine);
+			if(hwndAsks!=IntPtr.Zero && Native.IsWindowVisible(hwndAsks)) {
+				crawlLine.Messages.Add("asks with "+GetTypeName(hwndAsks));
+				ChooseAndGoOn(hwndAsks,crawlLine);
+			}
+			long payNum=GetPayNum(NOTE_PREPAID);
+			_crawlJournal.Add(Scene(NOTE_PREPAID+": stored","40, unearned",SomebodyElse.Ask(_folder,SomebodyElse.PAYMENT_STORED,payNum)+"; "+SomebodyElse.Ask(_folder,SomebodyElse.SPLITS_STORED,payNum),crawlLine));
+			CheckAgain(NOTE_PREPAID);
 		}
 
 		private void AllocateUnearned() {
+			if(!ChooseWhoOwes(SomebodyElse.PROCEDURE_OWING,NOTE_UNEARNED)) {
+				return;
+			}
 			CrawlLine crawlLine=new CrawlLine();
 			IntPtr hwnd=PressKey(GetMain(),MAIN,"ControlAccount/ToolBarMain:Payment > Allocate Unearned",crawlLine);
 			for(int i=0;i<3 && hwnd!=IntPtr.Zero && GetTypeName(hwnd)!=PAYMENT;i++) {//which work it is for
@@ -143,6 +197,9 @@ namespace ApiTrialTests.Windows {
 		}
 
 		private void Refund() {
+			if(!ChooseWhoOwes(SomebodyElse.FAMILY_OWING,NOTE_REFUND)) {
+				return;
+			}
 			long payNum=GetPayNum(NOTE_FAMILY);
 			int row=Ask(() => FindRow("PayNum",payNum));
 			if(row<0) {
@@ -242,7 +299,9 @@ namespace ApiTrialTests.Windows {
 		///<summary>A list that asks something: its first row, and OK. Returns what opens then.</summary>
 		private IntPtr ChooseAndGoOn(IntPtr hwnd,CrawlLine crawlLine) {
 			string list=GetTypeName(hwnd);
-			ChooseRow(hwnd,list,0,crawlLine);
+			for(int i=0;i<30 && !ChooseRow(hwnd,list,0,crawlLine) && Native.IsWindowVisible(hwnd);i++) {
+				System.Threading.Thread.Sleep(100);//its rows are still coming
+			}
 			return Native.IsWindowVisible(hwnd) ? PressSave(hwnd,list,crawlLine) : IntPtr.Zero;
 		}
 
@@ -265,7 +324,7 @@ namespace ApiTrialTests.Windows {
 			CrawlLine crawlLinePress=new CrawlLine();
 			IsAnsweredYes=true;
 			try {
-				return Press(hwnd,window,clickable,crawlLinePress,out _);
+				return PressChosen(hwnd,window,clickable,crawlLinePress);
 			}
 			finally {
 				IsAnsweredYes=false;

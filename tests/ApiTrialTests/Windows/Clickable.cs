@@ -206,6 +206,11 @@ namespace ApiTrialTests.Windows {
 				}
 				return;
 			}
+			if(dependencyObject is WpfControls.UI.TextVDouble || dependencyObject is WpfControls.UI.TextVDate || dependencyObject is WpfControls.UI.TextVInt || dependencyObject is WpfControls.UI.TextVTime) {
+				System.Reflection.PropertyInfo propertyInfo=dependencyObject.GetType().GetProperty("Text")!;
+				listTexts.Add((((System.Windows.FrameworkElement)dependencyObject).Name,() => propertyInfo.GetValue(dependencyObject) as string??"",x => propertyInfo.SetValue(dependencyObject,x),0));
+				return;
+			}
 			for(int i=0;i<System.Windows.Media.VisualTreeHelper.GetChildrenCount(dependencyObject);i++) {
 				FindTextsWpf(System.Windows.Media.VisualTreeHelper.GetChild(dependencyObject,i),listTexts);
 			}
@@ -722,7 +727,7 @@ namespace ApiTrialTests.Windows {
 		internal static void DoubleClickRow(GridOD gridOD,int row) {
 			SelectRow(gridOD,row);
 			if(Ui.GetField(gridOD,"CellDoubleClick")==null) {
-				Ui.Call(gridOD,"OnDoubleClick",EventArgs.Empty);
+				Ui.Call(gridOD,"OnDoubleClick",new MouseEventArgs(MouseButtons.Left,2,10,Enumerable.Range(0,gridOD.Height).FirstOrDefault(x => gridOD.PointToRow(x)==row),0));
 				return;
 			}
 			InProcChecks.DoubleClickRowOnThread(gridOD,row);
