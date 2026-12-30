@@ -3,7 +3,7 @@ Made-up values where the OpenPMS API leaves one out of its lists (docs/port-note
 such a column opens as if nothing were wrong. Each is a plain text, "sample-...", that opens nothing: no link, account or connection is on (outside-connections.sql, which runs after this).
 Only what is empty gets one, and never the rows of old-rows.sql and column-rows.sql (7000000 to 7999999), which are about empty values.
 Not here, because outside-connections.sql takes them for a connection that is not off: the sign-in of a clearinghouse and of electronic statements, the tokens of an e-mail account and of a card, and the preferences BillingElectPassword
-and EmailPassword. Nor a user's password and what the kit gives the trial's own users, QuickBooks Online (a stored token is a connection), DistributorKey and Provider.EcwID (each turns the program into another one).
+and EmailPassword. Nor a user's password and what the kit gives the trial's own users, QuickBooks Online (a stored token is a connection), DistributorKey and provider.EcwID (each turns the program into another one).
 Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 */
 /* These two forms are how the program itself keeps some of them, and it takes a plain text there for a damaged one: X-Charge's and an e-mail account's password ("sample-password"), and those of prescription monitoring (the text of
