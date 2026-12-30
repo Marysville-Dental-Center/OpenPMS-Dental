@@ -290,9 +290,22 @@ namespace OpenPmsDentalBusiness {
 				listClaimSendQueueItems[i].MissingData=missingData;
 				listClaimSendQueueItems[i].Warnings=string.Join(", ",claimValidation.Warnings.Where(x => !string.IsNullOrWhiteSpace(x)));
 				listClaimSendQueueItems[i].IsValid=claimValidation.CanSend;
+				listClaimSendQueueItems[i].ListFindings=GetFindings(claimValidation);
 			}
 		}
 
+		///<summary>What was found, each with its kind. An API that does not say the kinds yet: every text is of the kind Other.</summary>
+		private static List<ClaimFinding> GetFindings(ClaimValidation claimValidation) {
+			return claimValidation.Findings??claimValidation.MissingData.Select(x => new ClaimFinding { Kind=KindOther,Text=x })
+				.Concat(claimValidation.Warnings.Select(x => new ClaimFinding { Kind=KindOther,IsWarning=true,Text=x })).ToList();
+		}
+
+		///<summary>ClaimFinding.Kind: a provider's term ended before the claim's date of service.</summary>
+		private const string KIND_TERM_DATE="TermDate";
+		///<summary>ClaimFinding.Kind: a rule of the connection that the claim goes through (EDS's), beside those of its format.</summary>
+		public const string KindConnection="Connection";
+		///<summary>ClaimFinding.Kind: anything else, and every kind that this program does not know.</summary>
+		public const string KindOther="Other";
 		///<summary>What validateClaims says of a provider's term date. Only Insurance Claims holds a claim for it: a claim that is sent again may have a provider who has left since.</summary>
 		private static readonly string[] _arrayTextsTermDate=new[] { "Billing Provider invalid Term Date","Treating Provider invalid Term Date","Ordering Provider Override invalid Term Date" };
 		///<summary>Nothing of such a claim can be saved (ClaimSendQueueItem.ErrorsPreventingSave).</summary>
@@ -318,7 +331,7 @@ namespace OpenPmsDentalBusiness {
 			catch(ApiException ex) {
 				ApiLog.Write("LEGACY-SEND: validateClaims for claim "+string.Join(", ",listClaimSendQueueItems.Select(x => x.ClaimNum.ToString(CultureInfo.InvariantCulture)))+" refused: "+ex.ToLogLine());
 				foreach(ClaimSendQueueItem claimSendQueueItem in listClaimSendQueueItems) {
-					claimSendQueueItem.MissingData=Lans.g("Eclaims",TextNotChecked)+" "+ClaimsAreaRouted.GetUserText(ex);
+					SetNotChecked(claimSendQueueItem,Lans.g("Eclaims",TextNotChecked)+" "+ClaimsAreaRouted.GetUserText(ex));
 				}
 				return true;
 			}
@@ -328,11 +341,17 @@ namespace OpenPmsDentalBusiness {
 			return true;
 		}
 
+		private static void SetNotChecked(ClaimSendQueueItem claimSendQueueItem,string text) {
+			claimSendQueueItem.MissingData=text;
+			claimSendQueueItem.ListFindings=new List<ClaimFinding> { new ClaimFinding { Kind=KindOther,Text=text } };
+		}
+
 		private static void TakeOver(ClaimSendQueueItem claimSendQueueItem,ClaimValidation? claimValidation) {
 			if(claimValidation==null) {
-				claimSendQueueItem.MissingData=Lans.g("Eclaims",TextNotChecked);
+				SetNotChecked(claimSendQueueItem,Lans.g("Eclaims",TextNotChecked));
 				return;
 			}
+			claimSendQueueItem.ListFindings=GetFindings(claimValidation).FindAll(x => x.Kind!=KIND_TERM_DATE && (x.IsWarning || !_arrayTextsTermDate.Contains(x.Text)));
 			claimSendQueueItem.MissingData=string.Join(", ",claimValidation.MissingData.Where(x => !string.IsNullOrWhiteSpace(x) && !_arrayTextsTermDate.Contains(x)));
 			claimSendQueueItem.Warnings=string.Join(", ",claimValidation.Warnings.Where(x => !string.IsNullOrWhiteSpace(x)));
 			claimSendQueueItem.ErrorsPreventingSave=claimValidation.MissingData.Contains(TEXT_PLAN_GONE) ? TEXT_PLAN_GONE : "";

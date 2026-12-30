@@ -26,6 +26,8 @@ namespace OpenPmsDentalBusiness.VendorDirect.Eds {
 		public const string CHECK_ATTACHMENT_REQUIRED="AttachmentRequired";
 		public const string CHECK_NARRATIVE_REQUIRED="NarrativeRequired";
 		public const string CHECK_OTHER_MISSING_DATA="ClaimMissingData";
+		///<summary>A check that the OpenPMS API made. Its place and message tell it from another.</summary>
+		public const string CHECK_BY_API="ByApi";
 		///<summary>The claim was deleted, or (re-validated from the Send Claims window) is no longer waiting to send. See
 		///EdsValidationResult.NotSendableReason.</summary>
 		public const string CHECK_CLAIM_NOT_SENDABLE="ClaimNotSendable";
@@ -195,6 +197,18 @@ namespace OpenPmsDentalBusiness.VendorDirect.Eds {
 				listIssues.Add(MakeLocal(EdsIssueSeverity.Error,CHECK_PROC_DATE_FUTURE,GetProcLineLocation(edsProcLine),
 					Lans.g("EDS","The procedure date")+" "+edsProcLine.ProcDate.ToShortDateString()+" "+Lans.g("EDS","is in the future."),howToFix));
 			}
+		}
+
+		///<summary>The same checks when the OpenPMS API made them (validateClaims): its findings of the kind Connection. Those of another kind are the format's, not EDS's.</summary>
+		public static List<EdsValidationIssue> GetIssuesFromFindings(IEnumerable<Api.ClaimFinding> enumerableFindings) {
+			return Order(enumerableFindings.Where(x => x.Kind==ClaimsSendRouted.KindConnection)
+				.Select(x => MakeLocal(x.IsWarning ? EdsIssueSeverity.Warning : EdsIssueSeverity.Error,CHECK_BY_API,x.Place??"",string.IsNullOrWhiteSpace(x.Message) ? x.Text : x.Message,x.HowToFix??"")).ToList());
+		}
+
+		public static List<EdsValidationIssue> GetNarrativeIssues(EdsClaimSnapshot snapshot) {
+			List<EdsValidationIssue> listIssues=new List<EdsValidationIssue>();
+			AddNarrativeIssues(listIssues,snapshot);
+			return listIssues;
 		}
 
 		///<summary>Rule 2, "a narrative is present when a procedure code requires one". No public source says which procedure codes need a narrative,

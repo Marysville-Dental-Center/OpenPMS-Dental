@@ -10,6 +10,7 @@ using System.Text.Json.Nodes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Eclaims;
+using OpenPmsDentalBusiness.VendorDirect.Eds;
 using B=OpenPmsDentalBusiness;
 
 namespace OpenPmsApi.Tests {
@@ -309,6 +310,50 @@ namespace OpenPmsApi.Tests {
 			fakeAnswer=FakeClaimsApi.Problem(403,"clinic_restricted","You cannot see this claim",null);
 			item=Eclaims.GetMissingData(new B.Clearinghouse(),new B.ClaimSendQueueItem { ClaimNum=81 });
 			StringAssert.StartsWith(item.MissingData,B.ClaimsSendRouted.TextNotChecked+" You cannot see this claim");
+		}
+
+		///<summary>What EDS's own rules found comes with the kind Connection and fills the EDS window's rows; all else is one row, as with the program's own checks. EDS is asked only without an error.</summary>
+		[TestMethod]
+		public void TheEdsWindow_ListsWhatTheApiFound() {
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Claims || x==ApiArea.Patients || x==ApiArea.InsuranceSetup;//so that nothing asks a database
+			ApiClaims.FuncIsLegacyFilesServedOverride=() => true;
+			B.Clearinghouse clearinghouse=new B.Clearinghouse { CommBridge=B.EclaimsCommBridge.EDS,IsAttachmentSendAllowed=true,LoginID="sample",Password="Sample" };
+			B.Claim claim=new B.Claim { ClaimNum=81,ClaimType="P",ClaimStatus="W",Narrative="",AttachmentID="" };
+			EdsValidationResult Validate(string[] missingData,string[] warnings,object[]? findings) {
+				Fake.AnswerJson("validateClaims",new { Items=new[] { new { ClaimNum=81,CanSend=missingData.Length==0,MissingData=missingData,Warnings=warnings,Findings=findings } } });
+				return EdsClaimValidation.ValidateLocal(claim,clearinghouse,Eclaims.GetMissingData(clearinghouse,new B.ClaimSendQueueItem { ClaimNum=81 }));
+			}
+			string GetRows(EdsValidationResult result) {
+				return string.Join(" / ",result.ListIssues.Select(x => x.Severity+" "+x.Source+" "+x.Location+" | "+x.Message+" | "+x.HowToFix));
+			}
+			try {
+				EdsValidationResult result=Validate(new[] { "EDS: Billing provider: The NPI is not valid.","SubscriberID","Treating Provider invalid Term Date" },new[] { "EDS: Carrier: Paper only." },new object[] {
+					new { Kind="Connection",IsWarning=false,Text="EDS: Billing provider: The NPI is not valid.",Place="Billing provider",Message="The NPI is not valid.",HowToFix="Correct it in Lists, Providers." },
+					new { Kind="Other",IsWarning=false,Text="SubscriberID" },new { Kind="TermDate",IsWarning=false,Text="Treating Provider invalid Term Date" },
+					new { Kind="Connection",IsWarning=true,Text="EDS: Carrier: Paper only.",Place="Carrier",Message="Paper only.",HowToFix="" } });
+				Assert.AreEqual("Error Local Claim data | Missing or invalid: SubscriberID | Fix the claim data in Edit Claim, the patient, the plan or the provider. / "
+					+"Error Local Billing provider | The NPI is not valid. | Correct it in Lists, Providers. / Warning Local Carrier | Paper only. | ",GetRows(result));
+				Assert.IsFalse(EdsClaimValidation.CanAskEds(result,clearinghouse));
+				result=Validate(Array.Empty<string>(),Array.Empty<string>(),Array.Empty<object>());
+				Assert.AreEqual(0,result.ListIssues.Count);
+				Assert.IsTrue(EdsClaimValidation.CanAskEds(result,clearinghouse));
+				//An API that does not say the kinds yet
+				result=Validate(new[] { "EDS: The NPI is not valid.","SubscriberID" },new[] { "x" },null);
+				StringAssert.Contains(GetRows(result),"Missing or invalid: EDS: The NPI is not valid., SubscriberID |");
+				Fake.AnswerProblem("validateClaims",403,"clinic_restricted","You cannot see this claim");
+				result=EdsClaimValidation.ValidateLocal(claim,clearinghouse,Eclaims.GetMissingData(clearinghouse,new B.ClaimSendQueueItem { ClaimNum=81 }));
+				StringAssert.Contains(GetRows(result),"You cannot see this claim");
+				Assert.IsTrue(result.HasErrors);
+				//What the API's row of the clearinghouse is without counts as there: the call to EDS gets it
+				B.Clearinghouse clearinghouseApi=new B.Clearinghouse { CommBridge=B.EclaimsCommBridge.EDS,IsAttachmentSendAllowed=true };
+				Assert.IsFalse(EdsClaimValidation.IsRemoteValidationOn(clearinghouseApi));
+				typeof(B.TableBase).GetMethod("SetColumnsNotKnown",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(clearinghouseApi,new object[] { new[] { "LoginID","Password" } });
+				Assert.IsTrue(EdsClaimValidation.IsRemoteValidationOn(clearinghouseApi));
+				Assert.AreEqual("",EdsClaimValidation.GetRemoteOffReason(clearinghouseApi));
+			}
+			finally {
+				EdsClaimValidation.ClearLastResults();
+			}
 		}
 
 		///<summary>The claims that an answered question sends: one question for all of them, and each its own findings.</summary>

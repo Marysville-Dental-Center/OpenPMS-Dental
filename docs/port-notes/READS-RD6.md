@@ -298,7 +298,7 @@ The window's own code fills it either way (`LoadClaim`, `FillForm`, `FillGrids`)
 
 1. `AttachedImages` and `AttachedModels` must be in the answer's claim. They are numbers of the paper form of 2006 that `saveClaimEdit` takes. An answer without them is refused as a broken one, so the window does not open; so a missing number is never shown, or saved, as 0 (`ClaimEditReadTests.AFieldIsMissing_...`).
 2. The openers give the number only (6); today they read the claim first, so a claim costs two calls.
-3. The parts that are still read from the database: which claims go where before Send, Resend and Preview (`Claims.GetQueueList` with the check for missing information), a payment that is opened from the list of payments, the EOBs of a payment that is deleted or shown, whether credits are more than a procedure's fee when a payment is entered (`ClaimL.AreCreditsGreaterThanProcFee`), and what closing without a save brings up to date for the estimates (`InsBlueBooks.SynchForClaimNums`).
+3. The parts that are still read from the database: which claims go where before Send, Resend and Preview (`Claims.GetQueueList` of claims that are named; built against `getClaimsToSend` with `ClaimNums`, which the API client does not have yet: `FALLBACK until getClaimsToSend.ClaimNums`), a payment that is opened from the list of payments, the EOBs of a payment that is deleted or shown, whether credits are more than a procedure's fee when a payment is entered (`ClaimL.AreCreditsGreaterThanProcFee`), and what closing without a save brings up to date for the estimates (`InsBlueBooks.SynchForClaimNums`).
 
 **The Delivery row** says as today whether a claim went through the API and what became of it: `Delivery` with `DeliveryState` (`NotThroughApi`, `Known`, `NotFound`, `Unknown`). What is missing or unknown there never keeps the claim from being shown.
 
@@ -379,6 +379,7 @@ reads no claim to check it or to write its file ([legacy-claims-sending.md](../s
 |---|---|---|
 | The checks of Insurance Claims | one `validateClaims` for the selection | `FormClaimsSend.ValidateClaimsRouted` |
 | The check of one claim, in every other window (Edit Claim, the Account, the Treatment Plan module, predeterminations) | `validateClaims`; a provider's term date holds no claim there, as today, for a claim may be sent again after its provider left | `ClaimsSendRouted.CheckOne`, from `Eclaims.GetMissingData`; the claims that an answered question sends in one call, `CheckAll` |
+| EDS's validation window | its rows are the findings of `validateClaims`: those of EDS's own rules (kind `Connection`) with their place and what to do, all others as one row "Claim data". Only the check that repeats EDS's last answer about a narrative stays the program's, since this computer alone knows that answer. A sign-in that is not known here counts as there | `EdsClaimValidation.ValidateLocal`, `ClaimSendQueueItem.ListFindings` |
 | The batch | `beginLegacyClaimSend` with `WithFiles` answers the number and the finished files; a format that the API does not make, or a claim that lacks something, is refused in its words | `LegacySender`, `LegacyClaimFiles` |
 | Saving and uploading | the program's: folder, names, a connection that takes no line ends, the upload. An answer without the files of every claim of the batch is not sent | `Eclaims.MakeFile` |
 | ClaimConnect's validation of a claim | `beginLegacyRequest` with `WithFiles` | `ClaimConnect.ValidateClaim` |
@@ -388,7 +389,7 @@ The files are in no log and not in the note that this computer keeps of a send. 
 **The warnings about attachments** of a batch through the connection to the OpenPMS API (what the payer requires for a code, attachments set to By Mail for a payer that takes them electronically) are made of the claims as Edit Claim
 reads them (`getClaimEdit`): one call for each claim that passed the checks, four at once. When they cannot be read, there is no warning, as when the payers cannot be read.
 
-What stays the program's to ask: whether to send without the ICD-9 codes, TesiaLink not started, Use Claim Export Path off, and the online checks of XConnect and EDS. **Still read from the database:** what EDS's validation window lists, and the program's own note of sends whose end is not known from before the API kept the claims.
+What stays the program's to ask: whether to send without the ICD-9 codes, TesiaLink not started, Use Claim Export Path off, and the online checks of XConnect and EDS. **Still read from the database:** the program's own note of sends whose end is not known from before the API kept the claims.
 
 The window does not use the lists of [READS-APPT](READS-APPT.md) that only say that something changed: today it already fills itself when an open send is settled, and what it does with claims goes by the claim and reads them again first.
 

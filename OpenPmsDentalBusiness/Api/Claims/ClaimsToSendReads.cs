@@ -98,6 +98,7 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 				}
 				item.MissingData=itemShown.MissingData;
 				item.IsValid=itemShown.IsValid;
+				item.ListFindings=itemShown.ListFindings;
 				item.ErrorsPreventingSave=itemShown.ErrorsPreventingSave;
 				string warnings=UnconfirmedSends.RemoveWarning(itemShown.Warnings);//whether it may have gone is as the answer says
 				item.Warnings=string.IsNullOrEmpty(item.Warnings) ? warnings : item.Warnings+(warnings=="" ? "" : ", "+warnings);
@@ -252,6 +253,24 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 
 	///<summary>For callers that wait for the answer. Throws ApiException.</summary>
 	public static class ClaimListReads {
+		private const int CLAIMS_OF_QUESTION=1000;
+		///<summary>FALLBACK until getClaimsToSend.ClaimNums: Claims.GetQueueList reads claims that are named from the database as before. Only tests switch it on.</summary>
+		public static bool IsByNumbersInTest { get; set; }
+
+		public static bool IsReadByNumbers() {
+			return IsByNumbersInTest && ClaimReads.IsOn();
+		}
+
+		///<summary>These claims as Claims.GetQueueList has them, whatever their status, for whoever may see a claim. STAND-IN: ClaimNums is of our own until getClaimsToSend has it.</summary>
+		public static List<ClaimSendQueueItem> ReadByNumbers(IEnumerable<long> enumerableClaimNums) {
+			List<ClaimSendQueueItem> listItems=new List<ClaimSendQueueItem>();
+			foreach(long[] arrayClaimNums in enumerableClaimNums.Where(x => x>0).Distinct().Chunk(CLAIMS_OF_QUESTION)) {
+				listItems.AddRange(new ClaimsToSendData(SetupLists.SetupListCalls.Send<JsonObject>(new ApiCall(ApiOperations.GetClaimsToSend) {
+					Query=new[] { KeyValuePair.Create("ClaimNums",string.Join(",",arrayClaimNums.Select(x => x.ToString(CultureInfo.InvariantCulture)))) } }).Value!).ListItems);
+			}
+			return listItems;
+		}
+
 		public static ClaimsToSendData ReadToSend() {
 			return new ClaimsToSendData(SetupLists.SetupListCalls.Send<JsonObject>(new ClaimsToSendQuestion().MakeCall()).Value!);
 		}

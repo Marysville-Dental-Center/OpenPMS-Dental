@@ -33,8 +33,14 @@ namespace OpenPmsDentalBusiness.VendorDirect.Eds {
 		public static bool IsRemoteValidationOn(Clearinghouse clearinghouseClin) {
 			return IsEds(clearinghouseClin)
 				&& clearinghouseClin.IsAttachmentSendAllowed
-				&& !string.IsNullOrWhiteSpace(clearinghouseClin.LoginID)
-				&& !string.IsNullOrWhiteSpace(clearinghouseClin.Password);
+				&& HasSignIn(clearinghouseClin);
+		}
+
+		///<summary>Whether a login ID and a password are there. One that is not known here (READS-SETUP: the OpenPMS API gives them to the call that needs them alone) counts as there: that call
+		///says when it is missing.</summary>
+		private static bool HasSignIn(Clearinghouse clearinghouseClin) {
+			return (!clearinghouseClin.IsKnown(nameof(Clearinghouse.LoginID)) || !string.IsNullOrWhiteSpace(clearinghouseClin.LoginID))
+				&& (!clearinghouseClin.IsKnown(nameof(Clearinghouse.Password)) || !string.IsNullOrWhiteSpace(clearinghouseClin.Password));
 		}
 
 		///<summary>Why EDS is not asked about the claim, or "" when it may be.</summary>
@@ -45,7 +51,7 @@ namespace OpenPmsDentalBusiness.VendorDirect.Eds {
 			if(!clearinghouseClin.IsAttachmentSendAllowed) {
 				return Lans.g("EDS","Only local checks ran: online validation with EDS uses the EDS attachment service, which is off for this clearinghouse.");
 			}
-			if(string.IsNullOrWhiteSpace(clearinghouseClin.LoginID) || string.IsNullOrWhiteSpace(clearinghouseClin.Password)) {
+			if(!HasSignIn(clearinghouseClin)) {
 				return Lans.g("EDS","Only local checks ran: the EDS clearinghouse has no login ID or password.");
 			}
 			return "";
@@ -177,13 +183,15 @@ namespace OpenPmsDentalBusiness.VendorDirect.Eds {
 			}
 			List<EdsValidationIssue> listIssuesLocal=new List<EdsValidationIssue>();
 			try {
-				listIssuesLocal=EdsClaimChecks.GetLocalIssues(EdsClaimSnapshot.FromDb(claim,clearinghouseClin));
+				listIssuesLocal=queueItem?.ListFindings==null ? EdsClaimChecks.GetLocalIssues(EdsClaimSnapshot.FromDb(claim,clearinghouseClin))
+					: EdsClaimChecks.GetIssuesFromFindings(queueItem.ListFindings).Concat(EdsClaimChecks.GetNarrativeIssues(EdsClaimSnapshot.OfNarratives(claim))).ToList();//READS-RD6: the API checked it
 			}
 			catch(Exception ex) {
 				listIssuesLocal.Add(EdsClaimChecks.MakeLocal(EdsIssueSeverity.Error,EdsClaimChecks.CHECK_OTHER_MISSING_DATA,Lans.g("EDS","Claim"),
 					Lans.g("EDS","The claim's data could not be read:")+" "+ex.Message,Lans.g("EDS","Recreate the claim.")));
 			}
-			string missingDataOther=GetMissingDataWithoutEds(queueItem?.MissingData,listIssuesLocal).Trim();
+			string missingDataOther=queueItem?.ListFindings==null ? GetMissingDataWithoutEds(queueItem?.MissingData,listIssuesLocal).Trim()
+				: string.Join(", ",queueItem.ListFindings.Where(x => !x.IsWarning && x.Kind!=ClaimsSendRouted.KindConnection && !string.IsNullOrWhiteSpace(x.Text)).Select(x => x.Text));
 			List<EdsValidationIssue> listIssues=new List<EdsValidationIssue>();
 			if(missingDataOther!="") {
 				listIssues.Add(EdsClaimChecks.MakeLocal(EdsIssueSeverity.Error,EdsClaimChecks.CHECK_OTHER_MISSING_DATA,Lans.g("EDS","Claim data"),
@@ -215,7 +223,7 @@ namespace OpenPmsDentalBusiness.VendorDirect.Eds {
 			result.CallFailedMessage="";
 			result.IsRemoteChecked=false;
 			try {
-				EdsClaimSnapshot snapshot=EdsClaimSnapshot.FromDb(claim,clearinghouseClin);
+				EdsClaimSnapshot snapshot=EdsClaimSnapshot.OfClaim(claim);//its narrative and attachments
 				EDS.ListPayerResponses listPayerResponses=EDS.ValidateClaim(claim,timeout);
 				if(listPayerResponses==null || listPayerResponses.Payers==null) {
 					throw new ODException(Lans.g("EDS","EDS returned an empty answer."));

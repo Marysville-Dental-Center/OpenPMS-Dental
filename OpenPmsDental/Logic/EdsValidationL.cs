@@ -65,6 +65,7 @@ namespace OpenPmsDental {
 			queueItemFresh=Eclaims.GetMissingData(clearinghouseClin,queueItemFresh);
 			queueItem.MissingData=queueItemFresh.MissingData;
 			queueItem.Warnings=queueItemFresh.Warnings;
+			queueItem.ListFindings=queueItemFresh.ListFindings;
 		}
 
 		///<summary>After Edit Claim saved a new claim that is waiting to be sent and has no missing data. Never blocks saving: the claim is saved

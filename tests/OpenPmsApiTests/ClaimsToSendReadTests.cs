@@ -254,6 +254,34 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion Both ways
 
+		///<summary>Claims.GetQueueList of claims that are named: of any status, one that is gone is not in the list, and no answer is no empty list.</summary>
+		[TestMethod]
+		public void ClaimsThatAreNamed_AreAskedForByTheirNumbers() {
+			using PatientsKit patientsKit=new PatientsKit();
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Claims;
+			ClaimListReads.IsByNumbersInTest=true;
+			try {
+				patientsKit.Lists.Serve(ApiOperations.GetClaimsToSend,call => {
+					ClaimToSend claimToSend=MakeClaim(1);
+					claimToSend.ClaimStatus="S";
+					claimToSend.CarrierNum=31;
+					claimToSend.ClinicNum=2;
+					return new JsonObject { ["Items"]=ScreenPractice.ToArray(new[] { ScreenPractice.ToNode(claimToSend) }) };
+				});
+				ClaimSendQueueItem claimSendQueueItem=Claims.GetQueueList(new List<long> { 5,6,5 },0,0).Single();
+				Assert.AreEqual((5L,"S",31L),(claimSendQueueItem.ClaimNum,claimSendQueueItem.ClaimStatus,claimSendQueueItem.CarrierNum));
+				Assert.AreEqual("GET /claims/ToSend?ClaimNums=5,6",Uri.UnescapeDataString(patientsKit.TakeRequests().Single()));
+				Assert.AreEqual(1,Claims.GetQueueList(5,2,0).Length);
+				Assert.AreEqual(0,Claims.GetQueueList(5,3,0).Length,"of another clinic");
+				patientsKit.Lists.RefusalNextRead=new FakeSetupListsApi.Refusal(403,"forbidden","");
+				Assert.ThrowsExactly<ApiException>(() => Claims.GetQueueList(5,0,0));
+			}
+			finally {
+				ClaimListReads.IsByNumbersInTest=false;
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
+		}
+
 		#region What the checks found
 		private static ClaimToSend MakeClaim(int minuteEdited) {
 			return new ClaimToSend { ClaimNum=5,PatNum=1,PatName="Sample, Anna",ClaimStatus="W",CarrierName="Fictional Dental",MedType="Dental",NoSendElect="SendElect",CanSendElect=true,Ordinal=1,

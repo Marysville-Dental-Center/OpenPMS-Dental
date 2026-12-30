@@ -441,6 +441,9 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Called from claimsend window and from Claim edit window.  Use an empty listClaimNums to get all waiting claims.</summary>
 		public static ClaimSendQueueItem[] GetQueueList(List<long> listClaimNums,long clinicNum,long customTracking) {
+			if(listClaimNums.Count>0 && Api.ClaimsArea.ClaimListReads.IsReadByNumbers()) {//READS-RD6: of any status; one that is gone is not in the list
+				return Api.ClaimsArea.ClaimListReads.ReadByNumbers(listClaimNums).Where(x => (clinicNum<=0 || x.ClinicNum==clinicNum) && (customTracking<=0 || x.CustomTracking==customTracking)).ToArray();
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<ClaimSendQueueItem[]>(MethodBase.GetCurrentMethod(),listClaimNums,clinicNum,customTracking);
 			}
@@ -2112,6 +2115,9 @@ namespace OpenPmsDentalBusiness{
 		public string ProcedureCodeString;
 		///<summary>Date the claim was last edited.</summary>
 		public DateTime SecDateTEdit;
+		///<summary>What the OpenPMS API's check of the claim found, each with its kind (validateClaims), when it was the one that checked; else null: MissingData and Warnings are the program's own.</summary>
+		[XmlIgnore]
+		public List<Api.ClaimFinding> ListFindings;
 
 		[XmlIgnore]
 		public bool CanSendElect {

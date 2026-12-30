@@ -80,16 +80,7 @@ namespace OpenPmsDentalBusiness.VendorDirect.Eds {
 		///<summary>Reads the snapshot for a claim from the database and the caches. Throws when the claim's plan, subscriber or carrier is missing; the
 		///callers already report those as missing data.</summary>
 		public static EdsClaimSnapshot FromDb(Claim claim,Clearinghouse clearinghouseClin) {
-			EdsClaimSnapshot snapshot=new EdsClaimSnapshot();
-			snapshot.ClaimNum=claim.ClaimNum;
-			snapshot.PatNum=claim.PatNum;
-			snapshot.ClaimType=claim.ClaimType??"";
-			snapshot.MedType=claim.MedType;
-			snapshot.DateService=claim.DateService;
-			snapshot.Narrative=claim.Narrative??"";
-			snapshot.AttachmentID=claim.AttachmentID??"";
-			snapshot.CountAttachments=claim.Attachments?.Count??0;
-			snapshot.DateToday=DateTime_.Today;
+			EdsClaimSnapshot snapshot=OfClaim(claim);
 			snapshot.IsX12Validated=IsX12Format(clearinghouseClin);
 			snapshot.ProvBill=GetProviderInfo(claim.ProvBill);
 			snapshot.ProvTreat=GetProviderInfo(claim.ProvTreat);
@@ -106,7 +97,44 @@ namespace OpenPmsDentalBusiness.VendorDirect.Eds {
 				List<PatPlan> listPatPlans=PatPlans.Refresh(claim.PatNum);
 				snapshot.SubscriberId=X837_5010.GetSubscriberIDorPatID(listPatPlans,insSub)??"";
 			}
-			List<ClaimProc> listClaimProcs=ClaimProcs.RefreshForClaim(claim.ClaimNum).FindAll(x => x.ProcNum!=0);
+			snapshot.FillProcLines();
+			List<ElectID> listElectIDsEds=ElectIDs.GetWhere(x => x.CommBridge==EclaimsCommBridge.EDS);
+			snapshot.IsEdsPayerListLoaded=listElectIDsEds.Count>0;
+			string payerIdTrimmed=snapshot.PayerId.Trim();
+			snapshot.ListEdsPayers=listElectIDsEds
+				.FindAll(x => string.Equals((x.PayorID??"").Trim(),payerIdTrimmed,StringComparison.OrdinalIgnoreCase) && payerIdTrimmed!="")
+				.Select(x => MakePayerListEntry(x.PayorID,x.CarrierName,x.Attributes))
+				.ToList();
+			return snapshot;
+		}
+
+		///<summary>With what the claim itself says, without reading anything: enough for EDS's answer.</summary>
+		public static EdsClaimSnapshot OfClaim(Claim claim) {
+			EdsClaimSnapshot snapshot=new EdsClaimSnapshot();
+			snapshot.ClaimNum=claim.ClaimNum;
+			snapshot.PatNum=claim.PatNum;
+			snapshot.ClaimType=claim.ClaimType??"";
+			snapshot.MedType=claim.MedType;
+			snapshot.DateService=claim.DateService;
+			snapshot.Narrative=claim.Narrative??"";
+			snapshot.AttachmentID=claim.AttachmentID??"";
+			snapshot.CountAttachments=claim.Attachments?.Count??0;
+			snapshot.DateToday=DateTime_.Today;
+			return snapshot;
+		}
+
+		///<summary>For the check of the narratives alone, the one that the OpenPMS API cannot make: only this workstation knows EDS's last answer. The procedures are read only when that asked for one.
+		///</summary>
+		public static EdsClaimSnapshot OfNarratives(Claim claim) {
+			EdsClaimSnapshot snapshot=OfClaim(claim);
+			if(EdsClaimValidation.GetProcCodesNarrativeRequiredByEds(claim.ClaimNum).Count>0) {
+				snapshot.FillProcLines();
+			}
+			return snapshot;
+		}
+
+		private void FillProcLines() {
+			List<ClaimProc> listClaimProcs=ClaimProcs.RefreshForClaim(ClaimNum).FindAll(x => x.ProcNum!=0);
 			List<Procedure> listProcedures=Procedures.GetManyProc(listClaimProcs.Select(x => x.ProcNum).Distinct().ToList(),false);
 			for(int i=0;i<listClaimProcs.Count;i++) {
 				ClaimProc claimProc=listClaimProcs[i];
@@ -122,17 +150,9 @@ namespace OpenPmsDentalBusiness.VendorDirect.Eds {
 					edsProcLine.ProcCode=edsProcLine.ProcCodeOfProcedure;
 				}
 				edsProcLine.ProcDate=procedure?.ProcDate??claimProc.ProcDate;
-				snapshot.ListProcLines.Add(edsProcLine);
+				ListProcLines.Add(edsProcLine);
 			}
-			snapshot.ListProcCodesNarrativeRequiredByEds=EdsClaimValidation.GetProcCodesNarrativeRequiredByEds(claim.ClaimNum);
-			List<ElectID> listElectIDsEds=ElectIDs.GetWhere(x => x.CommBridge==EclaimsCommBridge.EDS);
-			snapshot.IsEdsPayerListLoaded=listElectIDsEds.Count>0;
-			string payerIdTrimmed=snapshot.PayerId.Trim();
-			snapshot.ListEdsPayers=listElectIDsEds
-				.FindAll(x => string.Equals((x.PayorID??"").Trim(),payerIdTrimmed,StringComparison.OrdinalIgnoreCase) && payerIdTrimmed!="")
-				.Select(x => MakePayerListEntry(x.PayorID,x.CarrierName,x.Attributes))
-				.ToList();
-			return snapshot;
+			ListProcCodesNarrativeRequiredByEds=EdsClaimValidation.GetProcCodesNarrativeRequiredByEds(ClaimNum);
 		}
 
 		///<summary>True for the X12 formats whose validator checks NPI format and the subscriber ID.</summary>

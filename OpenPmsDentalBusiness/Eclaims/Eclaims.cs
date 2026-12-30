@@ -438,6 +438,7 @@ namespace OpenPmsDentalBusiness.Eclaims
 			queueItem.Warnings="";
 			queueItem.MissingData="";
 			queueItem.ErrorsPreventingSave="";
+			queueItem.ListFindings=null;
 			if(!isNewClaim && !skipUB04 && ClaimsSendRouted.CheckOne(queueItem)) {//READS-RD6, section 18; a new claim is checked by the API as it makes it
 				return queueItem;
 			}
