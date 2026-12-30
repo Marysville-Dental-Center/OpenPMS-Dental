@@ -143,9 +143,10 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 					TakeSaved(observationItems,item,item.ProcNumPlanned,result);
 					continue;
 				}
+				bool isLineTheApis=false;
 				try {
 					if(item.Kind==ConditionKind.MissingTooth) {
-						ToothInitials.SetValue(observationItems.PatNum,item.ToothNum,ToothInitialType.Missing);
+						isLineTheApis=Api.Clinical.ToothSaves.SetMissingDictated(observationItems.PatNum,item.ToothNum);
 						result.ListTeethMissing.Add(item.ToothNum);
 					}
 					else if(!item.IsNoteOnly) {
@@ -175,7 +176,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 					}
 					result.ListWarningTexts.Add(GetPlace(item)+": "+Lans.g("Dictation","added, but what follows an entry was not finished. Open the procedure and save it."));
 				}
-				TakeSaved(observationItems,item,procedure?.ProcNum??0,result);
+				TakeSaved(observationItems,item,procedure?.ProcNum??0,result,isLineTheApis);
 				if(item.IsMarkMissingToo) {
 					MarkMissingToo(item,observationItems.PatNum,result);
 				}
@@ -188,13 +189,17 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 
 		///<summary>The implant or pontic is on the chart; its tooth, as Missing/Primary's button marks it.</summary>
 		private void MarkMissingToo(ObservationItem item,long patNum,ObservationSaveResult result) {
+			bool isLineTheApis;
 			try {
-				ToothInitials.SetValue(patNum,item.ToothNum,ToothInitialType.Missing);
+				isLineTheApis=Api.Clinical.ToothSaves.SetMissingDictated(patNum,item.ToothNum);
 				result.ListTeethMissing.Add(item.ToothNum);
 			}
 			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
 				ODException.SwallowAnyException(() => Logger.WriteLine("Marking a dictated tooth missing failed: "+ex.GetType().Name,"Dictation"));
 				result.ListWarningTexts.Add(GetPlace(item)+": "+Lans.g("Dictation","added, but the tooth could not be marked missing. Mark it in Missing/Primary."));
+				return;
+			}
+			if(isLineTheApis) {
 				return;
 			}
 			ODException.SwallowAnyException(() => SecurityLogs.MakeLogEntry(EnumPermType.ProcEdit,patNum,GetPlace(item)+", "+Lans.g("Dictation","marked missing")+", "
@@ -224,7 +229,7 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 		}
 
 		///<summary>It is on the chart: out of the list before anything else, so that nothing that fails here can have it added twice, or lose what was saved.</summary>
-		private void TakeSaved(ObservationItems observationItems,ObservationItem item,long procNum,ObservationSaveResult result) {
+		private void TakeSaved(ObservationItems observationItems,ObservationItem item,long procNum,ObservationSaveResult result,bool isLineTheApis=false) {
 			observationItems.SetSaved(item);
 			result.CountSaved++;
 			try {
@@ -235,8 +240,8 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 				ODException.SwallowAnyException(() => place=GetPlace(item)+": ");
 				result.ListWarningTexts.Add(place+Lans.g("Dictation","added, but its line for the visit's note could not be made."));
 			}
-			if(procNum>0 && ProceduresArea.IsOn()) {
-				return;//MA-ROUTE-PROC: the API wrote the line of a procedure with it
+			if(isLineTheApis || (procNum>0 && ProceduresArea.IsOn())) {
+				return;//MA-ROUTE-PROC: the API wrote the line of a procedure with it, or of a missing tooth
 			}
 			ODException.SwallowAnyException(() => SecurityLogs.MakeLogEntry(EnumPermType.ProcEdit,observationItems.PatNum,GetLogText(item)));
 		}

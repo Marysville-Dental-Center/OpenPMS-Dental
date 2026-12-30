@@ -52,6 +52,29 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(new[] { "POST /toothinitials/SetMarks" },_kit.TakeRequests());
 		}
 
+		///<summary>READS-SETUP: a tooth that was dictated as missing is said to be so with its mark, and the API writes the one line of it. For a server that doesn't take that, the line is the program's.</summary>
+		[TestMethod]
+		public void AMissingTooth_ThatWasDictated_IsSaidToBe_AndHasOneLine() {
+			ServeMarks();
+			Assert.IsTrue(ToothSaves.SetMissingDictated(5,"14"));
+			Assert.AreEqual(true,(bool)_kit.GetBody()["IsDictated"]!);
+			CollectionAssert.AreEqual(new[] { "Set Missing 14 " },ToChanges(_kit.GetBody()));
+			CollectionAssert.AreEqual(new[] { "POST /toothinitials/SetMarks" },_kit.TakeRequests());
+			OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailMembers.FuncAreTakenOverride=() => false;
+			try {
+				Assert.IsFalse(ToothSaves.SetMissingDictated(5,"14"));
+			}
+			finally {
+				OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailMembers.FuncAreTakenOverride=null;
+			}
+			Assert.IsFalse(_kit.GetBody().ContainsKey("IsDictated"));
+			CollectionAssert.AreEqual(new[] { "Set Missing 14 " },ToChanges(_kit.GetBody()));
+			string source=ApiAreaTests.ReadSource("OpenPmsDentalBusiness","Speech","Charting","ObservationSaver.cs");
+			Assert.AreEqual(2,source.Split("isLineTheApis=Api.Clinical.ToothSaves.SetMissingDictated(").Length-1,"The tooth itself, and the one under an implant or a pontic.");
+			StringAssert.Contains(source,"if(isLineTheApis || (procNum>0 && ProceduresArea.IsOn())) {");
+			Assert.IsFalse(source.Contains("ToothInitials.SetValue("));
+		}
+
 		[TestMethod]
 		public void Movements_SetAddedAndCleared_WithNoRead() {
 			ServeMarks();

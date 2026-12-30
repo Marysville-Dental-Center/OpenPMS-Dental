@@ -35,6 +35,19 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			Send(setToothMarksRequest);
 		}
 
+		///<summary>READS-SETUP: a tooth that was dictated as missing. True: the API was told that it was dictated, and has entered it in the Audit Trail. False: that line is the caller's.</summary>
+		public static bool SetMissingDictated(long patNum,string toothNum) {
+			if(!ClinicalCalls.IsRouted() || !SecurityArea.AuditTrailMembers.AreTaken()) {
+				ToothInitials.SetValue(patNum,toothNum,ToothInitialType.Missing);
+				return false;
+			}
+			SetToothMarksRequest setToothMarksRequest=MakeRequest(patNum);
+			setToothMarksRequest.IsDictated=true;
+			setToothMarksRequest.Changes!.Add(new SetToothMarksRequestChangesItem { ToothNum=toothNum,InitialType=ToothInitialType.Missing.ToString(),Do=DoSet });
+			Send(setToothMarksRequest);
+			return true;
+		}
+
 		public static void Set(long patNum,string toothNum,ToothInitialType toothInitialType,float movement) {
 			Change(patNum,toothNum,toothInitialType,DoSet,movement);
 		}
