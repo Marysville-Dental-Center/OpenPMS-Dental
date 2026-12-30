@@ -143,6 +143,7 @@ namespace ApiTrialTests.Reads {
 						: apiOperation==ApiOperations.GetInsPlansToChoose ? MakePlansToChoose(mySqlConnection,long.Parse(path.Split('/')[2],CultureInfo.InvariantCulture))
 						: apiOperation==ApiOperations.RunReport ? RunAdjustments(mySqlConnection,recordedRequest,path)
 						: apiOperation==ApiOperations.ShowProgramLinkCredentials ? ShowCredentials(mySqlConnection,recordedRequest,long.Parse(path.Split('/')[2],CultureInfo.InvariantCulture))
+						: apiOperation==ApiOperations.GetPatientForProgramLink ? MakeSent(mySqlConnection,long.Parse(path.Split('/')[2],CultureInfo.InvariantCulture))
 						: apiOperation==ApiOperations.GetQuickBooksOnline ? new JsonObject { ["State"]="NotConnected",["CompanyName"]=null,["Environment"]="Production",["ExpiresAt"]=null }
 						: apiOperation==ApiOperations.GetPostcards ? MakePostcards(mySqlConnection,dictQuery)
 						: apiOperation==ApiOperations.ListCreditCardsStoredAtXCharge ? ListXChargeCards(mySqlConnection)
@@ -272,6 +273,12 @@ namespace ApiTrialTests.Reads {
 					["CCSource"]=((CreditCardSource)Convert.ToInt32(dataRow["CCSource"])).ToString() });
 			}
 			return new JsonObject { ["Items"]=jsonArray,["Count"]=jsonArray.Count,["ServerDateTime"]="2026-12-29T12:00:00Z" };
+		}
+
+		private static JsonObject MakeSent(MySqlConnection mySqlConnection,long patNum) {
+			DataRow dataRow=GetTable(mySqlConnection,"SELECT SSN,CASE WHEN YEAR(Birthdate)>1 THEN DATE_FORMAT(Birthdate,'%Y-%m-%d') ELSE '' END Birthday FROM patient WHERE PatNum="+patNum).Rows[0];
+			string birthday=(string)dataRow["Birthday"];
+			return new JsonObject { ["PatNum"]=patNum,["SSN"]=(string)dataRow["SSN"],["Birthdate"]=birthday=="" ? null : birthday,["LeftOut"]=new JsonArray(),["Properties"]=new JsonArray() };
 		}
 
 		private JsonObject ShowXChargeToken(MySqlConnection mySqlConnection,long creditCardNum) {

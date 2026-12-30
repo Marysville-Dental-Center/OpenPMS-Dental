@@ -197,7 +197,14 @@ namespace OpenPmsDental.Bridges {
 				writer.Close();
 				//The user cancelled: SendData deletes the file, so it is not written after that (S3a-1b).
 				ODCancellation.ThrowIfCancellationRequested();
-				ODFileUtils.WriteAllText(extract,strb.ToString());
+				string extractPart=extract+".part";//under its own name only when it is whole
+				try {
+					ODFileUtils.WriteAllText(extractPart,strb.ToString());
+					File.Move(extractPart,extract,overwrite:true);
+				}
+				finally {
+					CheckCreatedFile(extractPart);
+				}
 			}
 			catch(OperationCanceledException) {
 				throw;//The user cancelled (a progress event or the check above): no "failed" message from the worker thread, no file.

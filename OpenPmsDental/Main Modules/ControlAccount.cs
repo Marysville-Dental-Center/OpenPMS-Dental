@@ -2529,7 +2529,7 @@ namespace OpenPmsDental {
 				}
 			}
 			else if(e.Button.Tag.GetType()==typeof(Program)) {
-				WpfControls.ProgramL.Execute(((Program)e.Button.Tag).ProgramNum,GetPatientWhole(_patient),
+				WpfControls.ProgramL.Execute(((Program)e.Button.Tag).ProgramNum,_patient?.PatNum??0,() => GetPatientWhole(_patient),
 					ProgramLinkSelectedProcs.FromLedgerRows(_dataSetMain?.Tables["account"],gridAccount.SelectedIndices));
 			}
 			Plugins.HookAddCode(this,"ContrAccount.ToolBarMain_ButtonClick_end",_patient,e);

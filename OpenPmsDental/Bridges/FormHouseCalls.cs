@@ -58,11 +58,14 @@ namespace OpenPmsDental{
 			if(!Directory.Exists(PPCur.PropertyValue)){
 				Directory.CreateDirectory(PPCur.PropertyValue);
 			}
+			DataTable table=null;
+			if(!UI.ApiListWindow.TryRead(this,() => table=HouseCallsQueries.GetHouseCalls(FromDate,ToDate))) {//before the file is begun
+				return;
+			}
 			StreamWriter sr=File.CreateText(fileName);
 			sr.WriteLine("\"LastName\",\"FirstName\",\"PatientNumber\",\"HomePhone\",\"WorkNumber\","
 				+"\"EmailAddress\",\"SendEmail\",\"Address\",\"Address2\",\"City\",\"State\",\"Zip\","
 				+"\"ApptDate\",\"ApptTime\",\"ApptReason\",\"DoctorNumber\",\"DoctorName\",\"IsNewPatient\",\"WirelessPhone\"");
-			DataTable table=HouseCallsQueries.GetHouseCalls(FromDate,ToDate);
 			bool usePatNum=false;
 			PPCur=ProgramProperties.GetCur(ForProgram, "Enter 0 to use PatientNum, or 1 to use ChartNum");;
 			if(PPCur.PropertyValue=="0"){

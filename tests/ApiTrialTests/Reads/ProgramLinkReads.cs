@@ -38,6 +38,22 @@ namespace ApiTrialTests.Reads {
 		public static IEnumerable<ReadTrial> Get() {
 			yield return new ReadTrial("Program link credentials, for one start of the other program") { Operations=new[] { ApiOperations.ShowProgramLinkCredentials },
 				Writes=new[] { EnumPermType.Setup },IsLineEachTime=true,Cases=GetLinks };
+			yield return new ReadTrial("Program links, the patient that one sends") { Covers=new[] { "BridgeReads.IsOn" },Operations=new[] { ApiOperations.GetPatientForProgramLink },
+				Rights=new[] { EnumPermType.FamilyModule },Cases=GetPatientsSent };
+			yield return new ReadTrial("Program links, what is sent beside the patient") { Operations=Array.Empty<ApiOperation>(),Rights=new[] { EnumPermType.FamilyModule },Cases=x =>
+				x.GetNums("SELECT PatNum FROM refattach WHERE RefType=1 GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT "+COUNT)
+					.Concat(x.GetNums("SELECT PatNum FROM patplan GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT "+COUNT)).Distinct().Select(patNum =>
+						new ReadCase("PatNum "+patNum,() => {
+							(InsSub? insSub,InsPlan? insPlan)=BridgeReads.GetPrimaryInsurance(patNum);
+							return new[] { new { Name="Beside",ReferralNum=Referrals.GetReferralForPat(patNum,BridgeReads.GetRefAttaches(patNum))?.ReferralNum??0,
+								Doctors=string.Join(",",Referrals.GetIsDoctorReferralsForPat(patNum,BridgeReads.GetRefAttaches(patNum)).Select(y => y.ReferralNum)),
+								Subscriber=insSub?.Subscriber??0,GroupName=insPlan?.GroupName??"",GroupNum=insPlan?.GroupNum??"",CarrierNum=insPlan?.CarrierNum??0,EmployerNum=insPlan?.EmployerNum??0 } };
+						})) };
+			//Not for a user who is limited to clinics: the API gives the appointments of theirs (READS-LINKS.md).
+			yield return new ReadTrial("HouseCalls, the appointments of its file") { Operations=Array.Empty<ApiOperation>(),Rights=new[] { EnumPermType.AppointmentsModule },Cases=x => x.User.ClinicIsRestricted
+				? Array.Empty<ReadCase>() : x.GetDates("SELECT DATE(AptDateTime) FROM appointment WHERE AptStatus=1 GROUP BY DATE(AptDateTime) ORDER BY COUNT(*) DESC,DATE(AptDateTime) LIMIT "+COUNT).Select(date =>
+					new ReadCase(date.ToString("yyyy-MM-dd"),() => { System.Data.DataTable table=HouseCallsQueries.GetHouseCalls(date,date.AddDays(1));table.TableName="Calls";return table; }) {
+						Rules=new ReadRules { Keys={ ["Calls"]="AptDateTime,PatNum" },TablesWithoutOrder=new[] { "Calls" } } }) };
 			yield return new ReadTrial("X-Charge's saved cards, the list of the check") { Covers=new[] { "XChargeTokenCheck.GetCards" },Operations=new[] { ApiOperations.ListCreditCardsStoredAtXCharge },
 				Rights=new[] { EnumPermType.Setup },Cases=x => new[] { new ReadCase("all",() => XChargeTokenCheck.GetCards().Select(WithoutToken).ToList()) {
 					Rules=new ReadRules { Keys={ [ReadResult.NAME]=nameof(XChargeCheckCard.CreditCardNum) } } } } };
@@ -49,6 +65,21 @@ namespace ApiTrialTests.Reads {
 			yield return new ReadTrial("Postcards, the state of a clinic's account") { Covers=new[] { "PostcardCalls.GetState" },Operations=new[] { ApiOperations.GetPostcards },
 				Rights=new[] { EnumPermType.Advertising },Cases=x => new long[] { 0 }.Concat(x.GetClinicNums()).Distinct().Take(COUNT)
 					.Select(y => new ReadCase("clinic "+y,() => new[] { MakePostcards(y) },() => new[] { MakePostcards(PostcardCalls.GetState(y)) })) };
+		}
+
+		///<summary>As a link sends it, whatever the user may see: the Social Security number and the birth date of the database.</summary>
+		private static IEnumerable<ReadCase> GetPatientsSent(ReadData readData) {
+			OpenPmsDentalBusiness.Program? program=BridgeReads.ProgNamesPrivate.Select(x => Programs.GetFirstOrDefault(y => y.ProgName==x)).FirstOrDefault(x => x!=null && x.Enabled);
+			if(program==null) {
+				yield break;
+			}
+			foreach(long patNum in readData.GetNums("SELECT PatNum FROM patient WHERE SSN!='' AND PatStatus=0 ORDER BY PatNum LIMIT "+COUNT)) {
+				yield return new ReadCase("PatNum "+patNum,() => MakeSent(Patients.GetPat(patNum)),() => MakeSent(BridgeReads.AskPatient(program,patNum,isOriginalOfClone:false)));
+			}
+		}
+
+		private static object MakeSent(Patient? patient) {
+			return new[] { new { Name="Patient",patient!.PatNum,patient.LName,patient.FName,patient.SSN,Birthdate=patient.Birthdate.ToString("yyyy-MM-dd"),patient.ChartNumber,patient.HmPhone,patient.Address } };
 		}
 
 		///<summary>As the window shows it from this computer's own reads.</summary>

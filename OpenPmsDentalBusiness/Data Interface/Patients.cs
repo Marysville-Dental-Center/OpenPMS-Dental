@@ -1331,7 +1331,7 @@ namespace OpenPmsDentalBusiness {
 			ReplaceTags.ReplaceOneTag(template,"[PatientPreferredName]",pat.Preferred,emailType);
 			ReplaceTags.ReplaceOneTag(template,"[PrimaryProviderNameFLSuffix]",Providers.GetFormalName(pat.PriProv),emailType);
 			if(message.Contains("[ReferredFromProvNameFL]")) {
-				Referral patRef = Referrals.GetReferralForPat(pat.PatNum);
+				Referral patRef = Referrals.GetReferralForPat(pat.PatNum,Api.ProgramLinks.BridgeReads.GetRefAttaches(pat.PatNum));
 				if(patRef!=null) {
 					ReplaceTags.ReplaceOneTag(template,"[ReferredFromProvNameFL]",Patients.GetNameFL(patRef.LName,patRef.FName,"",""),emailType);
 				}
@@ -1359,7 +1359,10 @@ namespace OpenPmsDentalBusiness {
 			if(pat==null) {
 				return message;
 			}
-			Patient guar=Patients.GetPat(pat.Guarantor)??new Patient();//gone: nothing stands in the places of its tags, not the tags themselves
+			if(!message.Contains("[Guarantor")) {//Only ask when a tag is used.
+				return ReplaceTags.Finish(message,isLast);
+			}
+			Patient guar=Api.ProgramLinks.BridgeReads.GetPatient(pat.Guarantor)??new Patient();//gone: nothing stands in the places of its tags, not the tags themselves
 			string retVal=message;
 			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorPatNum]",(guar.PatNum==0 ? "" : guar.PatNum.ToString()),emailType);
 			retVal=ReplaceTags.ReplaceExactTag(retVal,"[GuarantorTitle]",guar.Title??"",emailType);
@@ -3862,7 +3865,8 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),folderName);
 			}
-			string command ="SELECT COUNT(*) FROM patient WHERE TrophyFolder LIKE '%"+POut.String(folderName)+"%'";
+			//Not LIKE: _ and % are characters of a folder's name.
+			string command ="SELECT COUNT(*) FROM patient WHERE LOCATE('"+POut.String(folderName)+"',TrophyFolder)>0";
 			if(Db.GetCount(command)=="0") {
 				return false;
 			}

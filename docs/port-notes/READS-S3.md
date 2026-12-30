@@ -117,7 +117,7 @@ How it behaves:
 - **The picture** is read from its folder in the background, and not again while it is the same one.
 - **Windows opened from here** that show, change or compare the patient read the patient for themselves (part C). They still read the database: they move with their own areas.
 
-**Before it is switched on:** program links have to use `getPatientForProgramLink` (B2). Until then the toolbar's links read the patient from the database.
+**Program links** use `getPatientForProgramLink` (B2) as soon as patients are read through the API ([READS-LINKS](READS-LINKS.md)).
 
 **One difference on purpose:** a hidden birth date is xx/xx/xxxx for everybody; made from the date itself, it tells by its length that day and month have one digit.
 

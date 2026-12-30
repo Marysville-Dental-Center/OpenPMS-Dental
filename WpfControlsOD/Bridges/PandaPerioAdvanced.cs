@@ -3,6 +3,7 @@ using System.Linq;
 using System.Windows.Forms;
 using Microsoft.Win32;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ProgramLinks;
 using CodeBase;
 using System.IO;
 
@@ -75,8 +76,9 @@ namespace OpenPmsDental.Bridges {
 				MsgBox.Show("PandaPerioAdvanced","The ini file is not available.");
 				return;
 			}
+			string iniString=GetIniString(pat,programCur);
 			try {
-				ODFileUtils.WriteAllTextThenStart(iniPath,GetIniString(pat,programCur),path);
+				ODFileUtils.WriteAllTextThenStart(iniPath,iniString,path);
 			}
 			catch(Exception ex) {
 				MessageBox.Show(ex.Message);
@@ -112,7 +114,7 @@ namespace OpenPmsDental.Bridges {
 			iniString+="SSN="+ssn+nl;
 			iniString+="ProviderName="+Providers.GetFormalName(pat.PriProv)+nl;
 			//The patient's guarantor
-			Patient guar=Patients.GetPat(pat.Guarantor);
+			Patient guar=BridgeReads.GetPatient(pat.Guarantor);
 			iniString+="[ACCOUNT]"+nl;
 			iniString+="AccountNO="+(guar!=null ? guar.PatNum.ToString() : "")+nl;
 			iniString+="Title="+(guar!=null ? guar.Title : "")+nl;
@@ -128,7 +130,7 @@ namespace OpenPmsDental.Bridges {
 			iniString+="State="+(guar!=null ? guar.State : "")+nl;
 			iniString+="Zip="+(guar!=null ? guar.Zip : "")+nl;
 			//The patient's most recent referral that is marked as 'IsDoctor'
-			Referral patRefMostRecent = Referrals.GetIsDoctorReferralsForPat(pat.PatNum).LastOrDefault();
+			Referral patRefMostRecent = Referrals.GetIsDoctorReferralsForPat(pat.PatNum,BridgeReads.GetRefAttaches(pat.PatNum)).LastOrDefault();
 			iniString+="[REFERDR]"+nl;
 			iniString+="RefdrID="+(patRefMostRecent!=null ? patRefMostRecent.ReferralNum.ToString() : "")+nl;
 			iniString+="RefdrLastName="+(patRefMostRecent!=null ? patRefMostRecent.LName : "")+nl;

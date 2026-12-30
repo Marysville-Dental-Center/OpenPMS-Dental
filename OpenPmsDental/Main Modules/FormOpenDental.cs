@@ -2287,7 +2287,7 @@ namespace OpenPmsDental{
 				}
 			}
 			else if(e.Button.Tag.GetType()==typeof(Program)) {
-				WpfControls.ProgramL.Execute(((Program)e.Button.Tag).ProgramNum,Patients.GetPat(PatNumCur));
+				WpfControls.ProgramL.Execute(((Program)e.Button.Tag).ProgramNum,PatNumCur,() => Patients.GetPat(PatNumCur));
 			}
 		}
 
@@ -5947,7 +5947,7 @@ namespace OpenPmsDental{
 		private void menuReportLink_Click(object sender,System.EventArgs e) {
 			MenuItemOD menuItem=(MenuItemOD)sender;
 			ToolButItem toolButItem=((ToolButItem)menuItem.Tag);			
-			WpfControls.ProgramL.Execute(toolButItem.ProgramNum,Patients.GetPat(PatNumCur));
+			WpfControls.ProgramL.Execute(toolButItem.ProgramNum,PatNumCur,() => Patients.GetPat(PatNumCur));
 		}
 
 		private void menuItemRDLReport_Click(object sender,System.EventArgs e) {

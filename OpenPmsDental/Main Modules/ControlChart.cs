@@ -3572,7 +3572,7 @@ namespace OpenPmsDental {
 			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
 			if(e.Button.Tag.GetType()!=typeof(string)) {
 				if(e.Button.Tag.GetType()==typeof(Program)) {
-					WpfControls.ProgramL.Execute(((Program)e.Button.Tag).ProgramNum,GetPatientWhole(),
+					WpfControls.ProgramL.Execute(((Program)e.Button.Tag).ProgramNum,Pd.Patient?.PatNum??0,GetPatientWhole,
 						ProgramLinkSelectedProcs.FromProgNotesRows(gridProg.SelectedIndices.Select(x => gridProg.ListGridRows[x].Tag as DataRow)));
 				}
 				return;

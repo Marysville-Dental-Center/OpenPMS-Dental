@@ -881,11 +881,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(e.Button.Tag.GetType()==typeof(Program)) {
-				Patient patient=null;
-				if(_patient!=null) {
-					patient=Patients.GetPat(_patient.PatNum);
-				}
-				WpfControls.ProgramL.Execute(((Program)e.Button.Tag).ProgramNum,patient);
+				WpfControls.ProgramL.Execute(((Program)e.Button.Tag).ProgramNum,_patient?.PatNum??0,() => Patients.GetPat(_patient.PatNum));
 			}
 		}
 

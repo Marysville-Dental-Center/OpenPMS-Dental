@@ -11,6 +11,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),FromDate,ToDate);
 			}
+			if(Api.ProgramLinks.BridgeReads.IsOn()) {//READS-LINKS
+				return Api.ProgramLinks.BridgeReads.AskHouseCalls(FromDate,ToDate);
+			}
 			//now, the query--------------------------------------------------------------------------
 			//Appointment Reminder Fields- numbers are as they come back from db-----------------------
 			//0-LastName

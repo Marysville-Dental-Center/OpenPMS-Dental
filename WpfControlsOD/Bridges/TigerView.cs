@@ -5,6 +5,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ProgramLinks;
 using System.Collections.Generic;
 using CodeBase;
 
@@ -281,12 +282,12 @@ namespace OpenPmsDental.Bridges {
 			}
 			Patient patCur;
 			if(!useChartNum) {//Use PatNum
-				patCur=Patients.GetPat(PIn.Long(identifier));
+				patCur=BridgeReads.GetPatient(PIn.Long(identifier));
 			}
 			else {//Use ChartNum
-				patCur=Patients.GetPatByChartNumber(identifier);
+				patCur=BridgeReads.GetPatientByChartNumber(identifier);
 			}
-			if(patCur==null) { //Could not find a patient with given PatNum/ChartNum
+			if(patCur==null || patCur.PatStatus==PatientStatus.Deleted) { //Could not find a patient with given PatNum/ChartNum
 				return "no patient has the number in its name";
 			}
 			long imageCatDefNum=0;
@@ -311,7 +312,6 @@ namespace OpenPmsDental.Bridges {
 			string newFileName="TV_"+filename.Substring(0,filename.IndexOf('.')+1)+CodeBase.MiscUtils.CreateRandomAlphaNumericString(4);
 			newFileName=newFileName.Replace('.','_'); //Get rid of any periods in the file name.
 			newFileName=TextFit.FileNameWithEnd(newFileName,".tig"); //Add extention on to file name after other '.' were replaced.
-			string newpath=CodeBase.ODFileUtils.CombinePaths(ImageStore.GetPatientFolder(patCur,ImageStore.GetPreferredAtoZpath()),newFileName);
 			Document docCur = new Document();
 			docCur.DocCategory=imageCatDefNum;
 			docCur.FileName=newFileName;
@@ -326,7 +326,7 @@ namespace OpenPmsDental.Bridges {
 				System.IO.File.Delete(fullPath);
 				return "";
 			}
-			System.IO.File.Move(fullPath,newpath);
+			System.IO.File.Move(fullPath,CodeBase.ODFileUtils.CombinePaths(ImageStore.GetPatientFolder(patCur,ImageStore.GetPreferredAtoZpath()),newFileName));
 			Documents.Insert(docCur,patCur);
 			return "";
 		}

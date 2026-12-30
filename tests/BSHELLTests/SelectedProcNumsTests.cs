@@ -92,7 +92,7 @@ namespace BSHELLTests {
 			string source=TestPaths.ReadRepoFile("WpfControlsOD","Logic","ProgramL.cs");
 			StringAssert.Contains(source,"public static void Execute(long programNum,Patient patient,List<long> listSelectedProcNums)");
 			StringAssert.Contains(source,"Execute(programNum,patient,null);");
-			string body=TestPaths.GetMethodBody(source,"public static void Execute(long programNum,Patient patient,List<long> listSelectedProcNums)");
+			string body=TestPaths.GetMethodBody(source,"private static void Start(Program program,Patient patient,List<long> listSelectedProcNums)");
 			int indexPatientBlock=body.IndexOf("if(patient!=null) {\r\n\t\t\t\tcmdline=ReplaceHelper",StringComparison.Ordinal);
 			if(indexPatientBlock<0) {
 				indexPatientBlock=body.IndexOf("if(patient!=null) {\n\t\t\t\tcmdline=ReplaceHelper",StringComparison.Ordinal);

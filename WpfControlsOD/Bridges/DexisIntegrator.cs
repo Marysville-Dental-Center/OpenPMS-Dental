@@ -207,7 +207,14 @@ namespace OpenPmsDental.Bridges {
 			Program prog=Programs.GetCur(ProgramName.DexisIntegrator);
 			Patient pat=null;
 			if(prog.Enabled && _ddeConversation!=null && _ddeConversation.IsConnected) {//prog enabled and connection made (i.e. user previously pressed the button)
-				pat=Patients.GetPat((long)e.Tag);//the tag for this event is the newly selected PatNum
+				long patNum=(long)e.Tag;//the tag for this event is the newly selected PatNum
+				if(!OpenPmsDentalBusiness.Api.ProgramLinks.BridgeReads.IsOn()) {
+					pat=Patients.GetPat(patNum);
+				}
+				else if(!WpfControls.ProgramL.TryStart(prog,() => pat=OpenPmsDentalBusiness.Api.ProgramLinks.BridgeReads.AskPatient(prog,patNum,isOriginalOfClone:false))) {
+					CloseConversation();//Dexis would stay with the patient before; the user must press the button again
+					return;
+				}
 			}
 			if(pat!=null) {//pat is not null, so prog is enabled and connection has been previously made (i.e. user has pressed the button)
 				SendDataDDE(prog,pat);

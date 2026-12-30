@@ -479,6 +479,9 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Popups:** a popup that is on pops up. Its window showed it as on, but it never did.
 - **Audit Trail:** lines written in the same second stand in the order in which they were written, also behind the audit buttons. Before, the last one mostly stood first.
 - **Task Search:** tasks made in the same second always stand in one order, the newest number first.
+- **Trophy (enhanced):** a folder whose name has a _ or % is no longer taken for another patient's because of a similar name.
+- **DemandForce:** the file has its name only once it is whole. A write that stopped left half a file under it.
+- **TigerView:** an image whose number is that of a deleted chart stays in the folder, with a line in the log. It was filed in the deleted chart, where nobody saw it.
 - **Tasks:** Go To of a task whose patient no longer exists says so. In a Tasks window of its own it ended in an error.
 - **Tasks:** a done task without a finish date is listed with Show Done, and Database Maintenance finds and corrects it.
 - **Referred Procedure Tracking** lists every procedure that isn't complete.

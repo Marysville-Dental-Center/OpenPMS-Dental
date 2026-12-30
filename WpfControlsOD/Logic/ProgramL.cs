@@ -5,6 +5,10 @@ using System.Text;
 using System.Threading.Tasks;
 using WpfControls.UI;
 using OpenPmsDentalBusiness;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ApiLog=OpenPmsDentalBusiness.Api.ApiLog;
+using BridgeReads=OpenPmsDentalBusiness.Api.ProgramLinks.BridgeReads;
+using SetupListRefusal=OpenPmsDentalBusiness.Api.SetupLists.SetupListRefusal;
 using OpenPmsDental;
 using OpenPmsDental.Bridges;
 using CodeBase;
@@ -19,6 +23,11 @@ namespace WpfControls {
 		///<summary>Same as Execute(programNum,patient), from a module where procedures can be selected. listSelectedProcNums replaces
 		///[SelectedProcNums] (25.1) in the command line, path and output file; null or empty replaces it with an empty string.</summary>
 		public static void Execute(long programNum,Patient patient,List<long> listSelectedProcNums) {
+			Execute(programNum,patient?.PatNum??0,() => patient,listSelectedProcNums);
+		}
+
+		///<summary>The same for a caller that has not every column of the patient: funcGetPatient reads them, and is not called when the OpenPMS API answers with the patient. 0: started without one.</summary>
+		public static void Execute(long programNum,long patNum,Func<Patient> funcGetPatient,List<long> listSelectedProcNums=null) {
 			Program program=Programs.GetFirstOrDefault(x => x.ProgramNum==programNum);
 			if(program==null) {//no match was found
 				MsgBox.Show("Program","Error, program entry not found in database.");
@@ -28,15 +37,37 @@ namespace WpfControls {
 				MsgBox.Show("Program","This program link was discontinued and can no longer be used.");
 				return;
 			}
-			if(patient!=null && PrefC.GetBool(PrefName.ShowFeaturePatientClone)) {
-				patient=Patients.GetOriginalPatientForClone(patient);
+			if(!BridgeReads.IsOn()) {
+				Patient patient=patNum==0 ? null : funcGetPatient();
+				if(patient!=null && PrefC.GetBool(PrefName.ShowFeaturePatientClone)) {
+					patient=Patients.GetOriginalPatientForClone(patient);
+				}
+				Start(program,patient,listSelectedProcNums);
+				return;
 			}
+			TryStart(program,() => Start(program,BridgeReads.AskPatient(program,patNum,isOriginalOfClone:true),listSelectedProcNums));//READS-LINKS
+		}
+
+		///<summary>READS-LINKS: runs what reads a link's patient and starts its program. False when the OpenPMS API refused or did not answer: the user is told why, and nothing was started.</summary>
+		public static bool TryStart(Program program,Action action) {
+			try {
+				action();
+				return true;
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("READS-LINKS: program link "+program.ProgramNum+" was not started: "+ex.ToLogLine());
+				SetupListsL.Tell(program.ProgDesc+" "+Lang.g("ProgramLinks","was not started:")+" "+SetupListRefusal.GetText(ex));
+				return false;
+			}
+		}
+
+		private static void Start(Program program,Patient patient,List<long> listSelectedProcNums) {
 			if(program.PluginDllName!="") {
 				if(patient==null) {
-					Plugins.LaunchToolbarButton(programNum,0);
+					Plugins.LaunchToolbarButton(program.ProgramNum,0);
 				}
 				else{
-					Plugins.LaunchToolbarButton(programNum,patient.PatNum);
+					Plugins.LaunchToolbarButton(program.ProgramNum,patient.PatNum);
 				}
 				return;
 			}

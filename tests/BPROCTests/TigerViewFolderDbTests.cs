@@ -81,6 +81,18 @@ namespace BPROCTests {
 			}
 		}
 
+		///<summary>An image was filed in a chart that is deleted, where nobody sees it.</summary>
+		[TestMethod]
+		public void AFileOfADeletedChart_StaysInTheFolder() {
+			Patient patient=PatientT.CreatePatient(suffix:"Tiger",lName:"Sample",fName:"Gone");
+			Patient patientOld=patient.Copy();
+			patient.PatStatus=PatientStatus.Deleted;
+			Patients.Update(patient,patientOld);
+			string fileName="tmb.20260102."+patient.PatNum+".tig";
+			StringAssert.Contains(Arrive(fileName),"no patient has the number in its name");
+			Assert.IsTrue(IsInFolder(fileName));
+		}
+
 		///<summary>The image category "Xray" is made when there is none. Through the API that can be refused, or the API is away: the file waits in the folder.</summary>
 		[TestMethod]
 		public void WhenTheCategoryCannotBeMade_TheFileStays_ThenItIsFiled() {

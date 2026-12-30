@@ -354,7 +354,10 @@ namespace OpenPmsDentalBusiness{
 			if(pat==null) {
 				return message;
 			}
-			List<Referral> listRefFrom=Referrals.GetIsDoctorReferralsForPat(pat.PatNum);
+			if(!message.Contains("[ReferredFromProv")) {//Only ask when a tag is used.
+				return ReplaceTags.Finish(message,isLast);
+			}
+			List<Referral> listRefFrom=Referrals.GetIsDoctorReferralsForPat(pat.PatNum,Api.ProgramLinks.BridgeReads.GetRefAttaches(pat.PatNum));
 			string retVal=message;
 			//The oldest referral 'From". Without one nothing stands in the places of its tags: the tags themselves went to the patient.
 			Referral refOldest=listRefFrom.FirstOrDefault()??new Referral();

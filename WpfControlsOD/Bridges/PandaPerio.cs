@@ -69,7 +69,7 @@ namespace OpenPmsDental.Bridges {
 				else {
 					cmdline+=" NA";
 				}
-				Referral referral = Referrals.GetReferralForPat(pat.PatNum);
+				Referral referral = Referrals.GetReferralForPat(pat.PatNum,OpenPmsDentalBusiness.Api.ProgramLinks.BridgeReads.GetRefAttaches(pat.PatNum));
 				if(referral!=null && referral.IsDoctor) {
 					cmdline+=" "+referral.ReferralNum.ToString();
 					if(referral.FName!="") {

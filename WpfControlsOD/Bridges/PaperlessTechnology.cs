@@ -9,6 +9,7 @@ using System.Threading;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ProgramLinks;
 
 namespace OpenPmsDental.Bridges{
 	/// <summary>PT Dental.  www.gopaperlessnow.com.  This bridge only works on Windows and in English, so some shortcuts were taken.</summary>
@@ -59,7 +60,7 @@ namespace OpenPmsDental.Bridges{
 			if(diseaseDefNum==0){
 				return "Disease: "+diseaseName+", "+diseaseNote+"\r\n";
 			}
-			Disease disease=Diseases.GetSpecificDiseaseForPatient(patNum,diseaseDefNum);
+			Disease disease=BridgeReads.GetProblem(patNum,diseaseDefNum);
 			if(OpenPmsDentalBusiness.Api.Clinical.ClinicalCalls.IsRouted()) {//MA-ROUTE-CHART
 				OpenPmsDentalBusiness.Api.Clinical.HealthImports.ImportBridgeProblem(patNum,diseaseDefNum,disease,
 					disease==null || disease.PatNote=="" ? diseaseNote : disease.PatNote+"  "+diseaseNote);
@@ -109,12 +110,11 @@ namespace OpenPmsDental.Bridges{
 				MessageBox.Show(patNum.ToString()+" is not a recognized PatNum.");
 				return false;
 			}
-			Family fam=Patients.GetFamily(patNum);
-			if(fam==null){
+			Patient pat=BridgeReads.GetPatient(patNum);
+			if(pat==null){
 				MessageBox.Show("Could not find patient based on PatNum "+patNum.ToString());
 				return false;
 			}
-			Patient pat=fam.GetPatient(patNum);
 			Patient patOld=pat.Copy();
 			string txt;
 			string note="PT Dental import processed.  Some information is shown below which was too complex to import automatically.\r\n";
@@ -419,6 +419,9 @@ namespace OpenPmsDental.Bridges{
 				MessageBox.Show(dir+"\\"+exportUpdateExe+" does not exist.  PT Dental doesn't seem to be properly installed on this computer.");
 				return;
 			}
+			//Read before the file is begun: half a file would be taken for a whole one.
+			(InsSub sub,InsPlan plan)=BridgeReads.GetPrimaryInsurance(pat.PatNum);
+			Referral referral=Referrals.GetReferralForPat(pat.PatNum,BridgeReads.GetRefAttaches(pat.PatNum));//could be null
 			string filename=dir+"\\"+exportAddCsv;
 			if(isUpdate){
 				filename=dir+"\\"+exportUpdateCsv;
@@ -470,19 +473,9 @@ namespace OpenPmsDental.Bridges{
 				sw.Write(",");//PAT_NOCORR No correspondence HIPAA
 				sw.Write(",");//PAT_DISRES Internal PT logical, it can be ignored.
 				sw.Write(",");//PAT_LSTUPD Internal PT logical, it can be ignored.
-				List <PatPlan> patPlanList=PatPlans.Refresh(pat.PatNum);
-				Family fam=Patients.GetFamily(pat.PatNum);
-				List<InsSub> subList=InsSubs.RefreshForFam(fam);
-				List <InsPlan> planList=InsPlans.RefreshForSubList(subList);
-				PatPlan patplan=null;
-				InsSub sub=null;
-				InsPlan plan=null;
 				Carrier carrier=null;
 				Employer emp=null;
-				if(patPlanList.Count>0){
-					patplan=patPlanList[0];
-					sub=InsSubs.GetSub(patplan.InsSubNum,subList);
-					plan=InsPlans.GetPlan(sub.PlanNum,planList);
+				if(plan!=null){
 					carrier=Carriers.GetCarrier(plan.CarrierNum);
 					if(plan.EmployerNum!=0){
 						emp=Employers.GetEmployer(plan.EmployerNum);
@@ -535,7 +528,6 @@ namespace OpenPmsDental.Bridges{
 				sw.Write(Tidy(emp.State)+",");//PAT_EMPST
 				sw.Write(Tidy(emp.State)+",");//PAT_EMPZIP
 				sw.Write(TelephoneNumbers.FormatNumbersOnly(emp.Phone)+",");//PAT_EMPPHN*/
-				Referral referral=Referrals.GetReferralForPat(pat.PatNum);//could be null
 				if(referral==null){
 					sw.Write(",");//PAT_REFLNM
 					sw.Write(",");//PAT_REFFNM
