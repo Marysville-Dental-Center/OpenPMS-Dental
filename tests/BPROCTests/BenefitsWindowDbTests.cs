@@ -169,6 +169,30 @@ namespace BPROCTests {
 			Assert.AreEqual((InsBenefitType.Deductible,EnumYearlyMaximum.Undecided),(benefit.BenefitType,benefit.YearlyMaximum));
 		}
 
+		///<summary>A limit for a period that is neither a year nor a life has no decision, in the window, in the list, and stored; the OpenPMS API stores the same.</summary>
+		[TestMethod]
+		[DataRow(BenefitTimePeriod.None)]
+		[DataRow(BenefitTimePeriod.NumberInLast12Months)]
+		public void EditBenefit_AnotherKindOfPeriod_TakesTheDecisionAway(BenefitTimePeriod benefitTimePeriod) {
+			List<Benefit> listBenefits=CreateWithCrowns(EnumYearlyMaximum.Separate);
+			Benefit benefit=EditBenefit(listBenefits[1],listBenefits,(formBenefitEdit,checkBox) => {
+				Assert.IsTrue(checkBox.Enabled);
+				WindowRig.Get<OpenPmsDental.UI.ComboBox>(formBenefitEdit,"listTimePeriod").SetSelectedEnum(benefitTimePeriod);
+				WindowRig.Call(formBenefitEdit,"input_Changed");
+				Assert.AreEqual((false,CheckState.Unchecked),(checkBox.Enabled,checkBox.CheckState));
+			});
+			Assert.AreEqual((benefitTimePeriod,EnumYearlyMaximum.Undecided),(benefit.TimePeriod,benefit.YearlyMaximum));
+			listBenefits=CreateWithCrowns(EnumYearlyMaximum.Separate);
+			OpenAndSave(listBenefits,formInsBenefits => {
+				OpenPmsDental.UI.GridRow gridRow=WindowRig.Get<OpenPmsDental.UI.GridOD>(formInsBenefits,"gridBenefits").ListGridRows.Single();
+				gridRow.Cells[COL_YEARLY_MAX+1].ComboSelectedIndex=(int)benefitTimePeriod;
+				WindowRig.CallWith(formInsBenefits,"gridBenefits_CellSelectionCommitted",new OpenPmsDental.UI.ODGridClickEventArgs(COL_YEARLY_MAX+1,0,MouseButtons.Left));
+				Assert.AreEqual("",gridRow.Cells[COL_YEARLY_MAX].Text);
+			});
+			benefit=listBenefits.Single(x => x.BenefitNum==2);
+			Assert.AreEqual((benefitTimePeriod,EnumYearlyMaximum.Undecided),(benefit.TimePeriod,benefit.YearlyMaximum));
+		}
+
 		///<summary>A limit that staff add starts not ticked; without a click it is kept so.</summary>
 		[TestMethod]
 		public void EditBenefit_ANewLimit_Counts() {

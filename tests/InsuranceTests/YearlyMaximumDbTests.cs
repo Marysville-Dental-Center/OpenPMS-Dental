@@ -165,6 +165,19 @@ namespace InsuranceTests {
 			Assert.AreEqual(2,Benefits.GetForPlanOrPatPlan(_planNum,0).Count);
 		}
 
+		///<summary>Whoever saves it: a limit for a period that is neither a year nor a life keeps no decision.</summary>
+		[TestMethod]
+		public void AnotherKindOfPeriod_LeavesNoRow() {
+			foreach(BenefitTimePeriod benefitTimePeriod in new[] { BenefitTimePeriod.None,BenefitTimePeriod.NumberInLast12Months }) {
+				Benefit benefit=Insert(EbenefitCategory.Crowns,900,EnumYearlyMaximum.Separate);
+				Assert.AreEqual("1",CountRows());
+				Benefit benefitNew=Read(benefit).Copy();
+				benefitNew.TimePeriod=benefitTimePeriod;
+				Benefits.Update(benefitNew,Read(benefit));
+				Assert.AreEqual(("0",EnumYearlyMaximum.Undecided),(CountRows(),Read(benefit).YearlyMaximum));
+			}
+		}
+
 		///<summary>A change of the tick alone must be saved, and must be seen where plans and lists of benefits are compared.</summary>
 		[TestMethod]
 		public void TheDecisionAlone_IsAChange() {

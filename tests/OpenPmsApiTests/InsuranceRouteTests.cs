@@ -230,7 +230,8 @@ namespace OpenPmsApi.Tests {
 			InsuranceCalls.FuncIsYearlyMaximumKeptOverride=() => true;
 			try {
 				foreach((string what,Action<Benefit> change) in new (string,Action<Benefit>)[] { ("a deductible",x => x.BenefitType=InsBenefitType.Deductible),("no amount",x => x.MonetaryAmt=-1),
-					("a frequency",x => { x.MonetaryAmt=-1; x.QuantityQualifier=BenefitQuantity.Years; x.Quantity=5; }),("the yearly maximum itself",x => x.CodeGroupNum=0) })
+					("a frequency",x => { x.MonetaryAmt=-1; x.QuantityQualifier=BenefitQuantity.Years; x.Quantity=5; }),("the yearly maximum itself",x => x.CodeGroupNum=0),
+					("a period that is neither a year nor a life",x => x.TimePeriod=BenefitTimePeriod.NumberInLast12Months) })
 				{
 					InsPlanEditRequest request=MakeEdit();
 					request.ListBenefits=new List<Benefit> { benefit.Copy() };
