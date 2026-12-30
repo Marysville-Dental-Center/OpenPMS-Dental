@@ -11,6 +11,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.SecurityArea;
+using AuditTrailLines=OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines;
 
 namespace OpenPmsApi.Tests {
 	[TestClass]
