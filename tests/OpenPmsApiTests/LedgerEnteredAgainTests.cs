@@ -651,7 +651,7 @@ namespace OpenPmsApi.Tests {
 			int countAsked=0;
 			_kit.Api.CountAnswersToLose=10;
 			MoneySaves.TryAgain(() => {
-				repeatCharge.RepeatChargeNum=B.RepeatCharges.Insert(repeatCharge,Never);
+				repeatCharge.RepeatChargeNum=B.RepeatCharges.InsertAsking(repeatCharge,Never);
 				return true;
 			},x => {
 				countAsked++;

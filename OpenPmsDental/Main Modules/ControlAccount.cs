@@ -2034,7 +2034,7 @@ namespace OpenPmsDental {
 		///<summary>For the menus, which have no window whose button could be pressed again, and some of which add two: after no answer the same one is sent again when staff say so, and the first is not added a second time.</summary>
 		private bool TryAddRepeatCharge(RepeatCharge repeatCharge) {
 			return LedgerL.TrySaveClosed(this,() => {
-				repeatCharge.RepeatChargeNum=RepeatCharges.Insert(repeatCharge,LedgerL.Ask);
+				repeatCharge.RepeatChargeNum=RepeatCharges.InsertAsking(repeatCharge,LedgerL.Ask);
 				return true;
 			},Lan.g(this,"It isn't known whether this repeating charge was added. Look at the patient's repeating charges in a minute, before you use this menu again."));
 		}

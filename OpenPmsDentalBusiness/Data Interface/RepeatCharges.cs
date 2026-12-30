@@ -73,16 +73,25 @@ namespace OpenPmsDentalBusiness {
 			Db.NonQ(command);
 		}
 
-		///<summary>funcAsk: for staff, whether it is the same as one that got no answer before (EnteredAgain); only through the OpenPMS API.</summary>
-		public static long Insert(RepeatCharge charge,Func<Api.ApiQuestion,string> funcAsk=null) {
+		///<summary></summary>
+		public static long Insert(RepeatCharge charge) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				charge.RepeatChargeNum=Meth.GetLong(MethodBase.GetCurrentMethod(),charge);
 				return charge.RepeatChargeNum;
 			}
 			if(Api.Ledger.LedgerCalls.IsRouted()) {
-				return Api.Ledger.RepeatChargeSaves.Insert(charge,funcAsk);//and its log line
+				return Api.Ledger.RepeatChargeSaves.Insert(charge,null);//and its log line
 			}
 			return Crud.RepeatChargeCrud.Insert(charge);
+		}
+
+		///<summary>funcAsk: for staff, whether it is the same as one that got no answer before (EnteredAgain); only through the OpenPMS API.</summary>
+		public static long InsertAsking(RepeatCharge charge,Func<Api.ApiQuestion,string> funcAsk) {
+			Meth.NoCheckMiddleTierRole();
+			if(RemotingClient.MiddleTierRole!=MiddleTierRole.ClientMT && Api.Ledger.LedgerCalls.IsRouted()) {
+				return Api.Ledger.RepeatChargeSaves.Insert(charge,funcAsk);
+			}
+			return Insert(charge);
 		}
 
 		///<summary>Called from FormRepeatCharge.</summary>
