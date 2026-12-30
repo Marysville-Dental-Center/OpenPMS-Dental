@@ -2392,7 +2392,9 @@ namespace OpenPmsDental {
 					ChartLetters_OpenReadOnly(rowPk);//A read-only copy opens in another program; nothing here changes.
 					return;
 				case ProgNotesRowType.FormPat:
-					FormPat formPat=FormPats.GetOne(rowPk);
+					if(!FormFormPatEdit.TryRead(rowPk,out FormPat formPat)) {
+						return;
+					}
 					using(FormFormPatEdit formFormPatEdit=new FormFormPatEdit()) {
 						formFormPatEdit.FormPatCur=formPat;
 						formFormPatEdit.ShowDialog();

@@ -90,6 +90,11 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 
 	///<summary>A whole sheet or eForm. Each throws ApiException, and waits for the answer.</summary>
 	public static class FormReads {
+		///<summary>The patient's exam sheets by their time, without the deleted ones and without their fields.</summary>
+		public static List<DbSheet> GetExamSheets(long patNum) {
+			return ApiRows.List(new SheetFilter { PatNum=patNum }).Where(x => x.SheetType==SheetTypeEnum.ExamSheet && !x.IsDeleted).OrderBy(x => x.DateTimeSheet).ThenBy(x => x.SheetNum).ToList();
+		}
+
 		///<summary>With its fields and parameters, as Sheets.GetSheet gives it, also one that is marked as deleted. Null when there is none.</summary>
 		public static DbSheet? GetSheet(long sheetNum) {
 			JsonObject? answer=Read(ApiOperations.GetSheetWhole,nameof(DbSheet.SheetNum),sheetNum);

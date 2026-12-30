@@ -18,10 +18,17 @@ namespace OpenPmsDental {
 			InitializeComponent();
 			InitializeLayoutManager();
 			Lan.F(this);
+			Disposed+=(sender,e) => _bitmapPreview?.Dispose();
 		}
 
 		private void FormExamSheets_Load(object sender,EventArgs e) {
-			Patient patient=Patients.GetLim(PatNum);
+			Patient patient=null;
+			if(!IsReadThroughApi) {
+				patient=Patients.GetLim(PatNum);
+			}
+			else if(!UI.ApiListWindow.TryRead(this,() => patient=Patients.GetLim(PatNum))) {
+				patient=new Patient();
+			}
 			Text=Lan.g(this,"Exam Sheets for")+" "+patient.GetNameFL();
 			LayoutMenu();
 			FillListExamTypes();
@@ -76,8 +83,13 @@ namespace OpenPmsDental {
 				panelSheetPreview.Invalidate();
 				return;
 			}
-			_listSheets=Sheets.GetExamSheetsTable(PatNum,DateTime.MinValue,DateTime.MaxValue,sheetDefSelected.SheetDefNum);//SheetDefNum is -1 when 'All' is selected
-			Sheets.SetSheetFieldsForSheets(_listSheets);
+			if(IsReadThroughApi) {//READS-FORMS
+				_listSheets=Reads_GetSheets(sheetDefSelected.SheetDefNum);
+			}
+			else {
+				_listSheets=Sheets.GetExamSheetsTable(PatNum,DateTime.MinValue,DateTime.MaxValue,sheetDefSelected.SheetDefNum);//SheetDefNum is -1 when 'All' is selected
+				Sheets.SetSheetFieldsForSheets(_listSheets);
+			}
 			List<SheetDef> listSheetDefsExam=SheetDefs.GetCustomForType(SheetTypeEnum.ExamSheet);
 			int indexToSelect=0;
 			for(int i=0;i<_listSheets.Count;i++) {
@@ -99,16 +111,28 @@ namespace OpenPmsDental {
 			}
 			gridMain.EndUpdate();
 			gridMain.SetSelected(indexToSelect);
-			panelSheetPreview.Invalidate();
+			ShowPreview();
 		}
 
 		private void gridMain_SelectionCommitted(object sender,EventArgs e) {
+			ShowPreview();
+		}
+
+		private void ShowPreview() {
+			if(IsReadThroughApi) {
+				Reads_ShowPreview();
+				return;
+			}
 			panelSheetPreview.Invalidate();
 		}
 
 		private void panelSheetPreview_Paint(object sender,PaintEventArgs e) {
 			Graphics g=e.Graphics;
 			g.Clear(panelSheetPreview.BackColor);//UI-11: the surround takes the window's Surface token (its parent's colour), as the designer does
+			if(IsReadThroughApi) {
+				Reads_PaintPreview(g);
+				return;
+			}
 			if(gridMain.GetSelectedIndex()==-1) {
 				return;
 			}
@@ -135,6 +159,11 @@ namespace OpenPmsDental {
 
 		private void gridMain_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			Sheet sheet=(Sheet)gridMain.ListGridRows[e.Row].Tag;
+			if(IsReadThroughApi && !FormOpenL.TryGetSheet(sheet.SheetNum,out sheet)) {//the list has no fields
+				_listSheetsRead=null;
+				FillGrid();
+				return;
+			}
 			FormSheetFillEdit.ShowForm(sheet,FormSheetFillEdit_Grid_FormClosing);
 		}
 
@@ -168,8 +197,9 @@ namespace OpenPmsDental {
 
 		/// <summary>Event handler for closing FormSheetFillEdit when it is non-modal.</summary>
 		private void FormSheetFillEdit_Grid_FormClosing(object sender,FormClosingEventArgs e) {
+			_listSheetsRead=null;
 			FillGrid();
-			panelSheetPreview.Invalidate();//The sheet may have changed, so we refresh the preview.
+			ShowPreview();//The sheet may have changed, so we refresh the preview.
 		}
 
 		/// <summary>Event handler for closing FormSheetFillEdit when it is non-modal.</summary>
@@ -178,10 +208,11 @@ namespace OpenPmsDental {
 				if(((FormSheetFillEdit)sender).SheetCur!=null && ((FormSheetFillEdit)sender).SheetCur.Description!=listExamTypes.GetSelected<SheetDef>().ToString()) {
 					listExamTypes.SelectedIndex=0;//0 => All
 				}
+				_listSheetsRead=null;
 				FillGrid();
 				gridMain.SetAll(false);//unselect all rows
 				gridMain.SetSelected(gridMain.ListGridRows.Count-1,setValue:true);//Select the newly added row. Always last, since ordered by date.
-				panelSheetPreview.Invalidate();//The new sheet is selected, so we refresh the preview.
+				ShowPreview();//The new sheet is selected, so we refresh the preview.
 			}
 		}
 

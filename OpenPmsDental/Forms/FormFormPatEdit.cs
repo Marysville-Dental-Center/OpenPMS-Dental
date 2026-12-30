@@ -14,7 +14,6 @@ namespace OpenPmsDental{
 	/// </summary>
 	public partial class FormFormPatEdit : FormODBase {
 		//private Question[] QuestionList;
-		private QuestionDef[] _questionDefArray;
 		//private ContrMultInput multInput;
 		public FormPat FormPatCur;
 		//public bool IsNew;
@@ -33,8 +32,18 @@ namespace OpenPmsDental{
 			//multInput.IsQuestionnaire=true;
 		}
 		
+		///<summary>The questionnaire to open. False, having said why, when it was deleted meanwhile or when there is no answer.</summary>
+		public static bool TryRead(long formPatNum,out FormPat formPat) {
+			FormPat formPatRead=null;
+			bool isRead=FormOpenL.TryReadStored(() => formPatRead=FormPats.GetOne(formPatNum));
+			formPat=formPatRead;
+			if(isRead && formPat==null) {
+				MsgBox.Show("FormFormPatEdit","This questionnaire has been deleted.");
+			}
+			return formPat!=null;
+		}
+
 		private void FormFormPatEdit_Load(object sender,EventArgs e) {
-			_questionDefArray=QuestionDefs.Refresh();
 			/*if(IsNew){
 				gridMain.Visible=false;
 				butDelete.Visible=false;
@@ -135,10 +144,6 @@ namespace OpenPmsDental{
 		}
 
 		private void butOK_Click(object sender, System.EventArgs e) {
-			if(_questionDefArray.Length==0){
-				MsgBox.Show(this,"No questions to save.");
-				return;
-			}
 			//only visible if IsNew
 			/*
 			FormPats.Insert(FormPatCur);

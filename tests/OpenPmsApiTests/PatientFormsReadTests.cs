@@ -414,6 +414,52 @@ namespace OpenPmsApi.Tests {
 				.Select(x => x.Name+"="+x.GetValue(row)));
 		}
 
+		///<summary>Exam Sheets: the list by date, for all types and for one, and the page of the one that is chosen. A questionnaire with its answers.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ExamSheets_AndAQuestionnaire_AreTheSame() {
+			List<long> listSheetNums=new List<long> { AddSheet(SheetTypeEnum.ExamSheet,"Second exam",_dateTime.AddDays(1)),AddSheet(SheetTypeEnum.ExamSheet,"First exam",_dateTime) };
+			listSheetNums.ForEach(x => Crud.SheetFieldCrud.Insert(new SheetField { SheetNum=x,FieldType=SheetFieldType.StaticText,FieldName="",FieldValue="Sample exam",Width=300,Height=40,XPos=50,YPos=60,
+				FontName="Segoe UI",FontSize=20 }));
+			long formPatNum=Crud.FormPatCrud.Insert(new OpenPmsDentalBusiness.FormPat { PatNum=_patient.PatNum,FormDateTime=_dateTime });
+			foreach((string question,int order) in new[] { ("Second question",2),("First question",1) }) {
+				Crud.QuestionCrud.Insert(new OpenPmsDentalBusiness.Question { PatNum=_patient.PatNum,FormPatNum=formPatNum,ItemOrder=order,Description=question,Answer="Sample answer" });
+			}
+			try {
+				string[] arrayTexts=new string[2];
+				for(int i=0;i<2;i++) {
+					using Rig rig=new Rig(i==1);
+					if(i==1) {
+						ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Images || x==ApiArea.Clinical;
+						listSheetNums.ForEach(x => rig.Practice.DictLists["/api/v1/sheets/"+x+"/Whole"]=_ => MakeSheet(x));
+					}
+					CollectionAssert.AreEqual(Array.Empty<string>(),InWindow(() => {
+						System.Threading.SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());
+						return new FormExamSheets { PatNum=_patient.PatNum };
+					},"FormExamSheets_Load",form => {
+						GridOD grid=WindowRig.Get<GridOD>(form,"gridMain");
+						WaitUntil(() => grid.ListGridRows.Count==2,"the sheets");
+						arrayTexts[i]=form.Text+"\n"+string.Join("\n",GetRows(grid));
+						if(isApiOn()) {
+							WaitUntil(() => typeof(FormExamSheets).GetField("_bitmapPreview",BindingFlags.Instance|BindingFlags.NonPublic)!.GetValue(form)!=null,"the page");
+						}
+					}));
+					OpenPmsDentalBusiness.FormPat formPat=FormPats.GetOne(formPatNum);
+					arrayTexts[i]+="\n"+formPat.FormDateTime+" "+string.Join(",",formPat.QuestionList.Select(x => x.Description+"="+x.Answer));
+					bool isApiOn() => i==1;
+				}
+				Assert.AreEqual(arrayTexts[0],arrayTexts[1]);
+				StringAssert.Contains(arrayTexts[1],"First exam");
+				StringAssert.Contains(arrayTexts[1],"First question=Sample answer,Second question=Sample answer");
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM sheetfield WHERE SheetNum IN ("+string.Join(",",listSheetNums)+")");
+				DataCore.NonQ("DELETE FROM sheet WHERE SheetNum IN ("+string.Join(",",listSheetNums)+")");
+				DataCore.NonQ("DELETE FROM question WHERE FormPatNum="+formPatNum);
+				DataCore.NonQ("DELETE FROM formpat WHERE FormPatNum="+formPatNum);
+			}
+		}
+
 		private static FormSheetProcSelect MakeProcSelect() {
 			System.Threading.SynchronizationContext.SetSynchronizationContext(new WindowsFormsSynchronizationContext());//what an await comes back to, as inside the program's own message loop; the thread ends with the test
 			return new FormSheetProcSelect { PatNum=_patient.PatNum };

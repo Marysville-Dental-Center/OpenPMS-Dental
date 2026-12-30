@@ -794,7 +794,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(_dataSetMain.Tables["Commlog"].Rows[row]["FormPatNum"].ToString()!="0") {
-				FormPat formPat=FormPats.GetOne(PIn.Long(_dataSetMain.Tables["Commlog"].Rows[row]["FormPatNum"].ToString()));
+				if(!FormFormPatEdit.TryRead(PIn.Long(_dataSetMain.Tables["Commlog"].Rows[row]["FormPatNum"].ToString()),out FormPat formPat)) {
+					return;
+				}
 				using FormFormPatEdit formFormPatEdit=new FormFormPatEdit();
 				formFormPatEdit.FormPatCur=formPat;
 				formFormPatEdit.ShowDialog();

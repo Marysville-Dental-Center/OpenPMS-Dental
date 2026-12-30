@@ -27,7 +27,7 @@ figures belong to their areas; the setup windows of layouts; screening groups wi
 | A sheet that was kept as a PDF (`ShowSheet`) | the document, its file in the folder | `getDocumentFile` with `SheetNum` | nothing |
 | An eForm (`FrmEFormFillEdit`) | whether somebody changed it, fields; the birth date, for what only a minor's guardian sees | `getEFormWhole`, `getPatient` | nothing |
 | An eForm: insurance, family | coverage of the family and pending insurance to choose, the words for the one chosen; members of the family, and the name of the one chosen | `getInsPlansToChoose` (any module) has the subscriptions; `listInsPendings` needs `FamilyModule` | M2 |
-| Exam Sheets | the patient's exam sheets with all their fields, for the small preview | `listSheets`, then `listSheetFields` with `SheetNums` (Family or Chart) | M7, a wish |
+| Exam Sheets | the patient's exam sheets with all their fields, for the small preview | `listSheets`, and `getSheetWhole` of the one that is chosen: section 11 | nothing |
 | Import (`FormSheetImport`) | patient, emergency contact, family's addresses, coverage with plans and carriers, allergies, problems, medications, referral, patient fields, vital signs, pending insurance, scanned insurance cards | `getPatientFormImport` (M1): section 9 | `DateTStamp` of the medical history |
 | Kiosk (`FormTerminal`) | its own row, the forms in the queue | `getFrontdeskKiosk`, after each `frontdesk.kiosk.updated`; each form with `getSheetWhole` | the kiosk that opens from Patient Forms: M3 |
 | Kiosk Manager | all kiosks, the patient of each, the forms in the queue | `listFrontdeskKiosks` (`Forms`) | the queue of a patient who is on no kiosk yet: M3 |
@@ -168,3 +168,9 @@ Labels, routing slips and prescriptions, several on one sheet too, are filled by
 grids still come from the database while the sheet is drawn.
 
 Tests: `tests/OpenPmsApiTests/SheetPictureReadTests.cs`, each picture both ways, pixel by pixel.
+
+## 11. Exam Sheets and questionnaires, as built
+
+- **Exam Sheets** (`FormExamSheets.Reads.cs`): the list is one question for all types (`listSheets`), and the types are picked out of it here. The page beside it is that of the sheet that is chosen (`getSheetWhole`), read in
+  the background and drawn once. Opening a sheet reads it anew. So the fields of all sheets, which the program read for the one page, aren't needed (M7).
+- **A questionnaire** (`FormFormPatEdit.TryRead`, from the Account and the Chart): its row and its answers (`getFormPat`, `listQuestions`). One that was deleted meanwhile is said to be. The list of questions that nothing used isn't read any more.
