@@ -45,15 +45,15 @@ namespace ImagingCapture.Save {
 			photoUnsaved.TakenByUserNum=Security.CurUser?.UserNum??0;
 			CaptureToFile captureToFile=new CaptureToFile { CaptureKey=photoUnsaved.CaptureKey,PatNum=photoUnsaved.PatNum,MountNum=photoUnsaved.MountNum,
 				MountItemNum=photoUnsaved.MountItemNum,DateCreated=photoUnsaved.DateTimeTaken,ImgType=ImageType.Photo,ToothNumbers=photoUnsaved.ToothNumbers??"" };
-			captureToFile.ListImages.Add(new CaptureImage { File=ImageFile.Of(PhotoSaver.ToFile(bitmap,"image/jpeg")),Extension=".jpg",DocCategory=photoUnsaved.CategoryDefNum });
 			try {
+				captureToFile.ListImages.Add(new CaptureImage { File=ImageFile.Of(PhotoSaver.ToFile(bitmap,"image/jpeg")),Extension=".jpg",DocCategory=photoUnsaved.CategoryDefNum });
 				CaptureFiled captureFiled=FileOrBeside(captureToFile);
 				message=Recovery.CaptureRecoveryText.GetMergedText(captureToFile.PatNum,captureFiled);//saved, and not in the chart that the window shows
 				return captureFiled;
 			}
-			catch(ApiException ex) {
+			catch(Exception ex) {//whatever it is, the photo has no other copy
 				photoUnsaved.Reason=ex.Message;
-				photoUnsaved.IsWaiting=CaptureSaves.IsToWait(ex) && photoUnsaved.TakenByUserNum!=0;
+				photoUnsaved.IsWaiting=ex is ApiException apiException && CaptureSaves.IsToWait(apiException) && photoUnsaved.TakenByUserNum!=0;
 				string error;
 				string path=folder==null ? PhotoQuarantine.Write(bitmap,photoUnsaved,out error) : PhotoQuarantine.WriteToFolder(folder,bitmap,photoUnsaved,out error);
 				message="The photo could not be saved: "+ex.Message+(path==null ? "\r\nIt could not be kept on this computer either: "+error
@@ -71,15 +71,15 @@ namespace ImagingCapture.Save {
 			CaptureToFile captureToFile=new CaptureToFile { CaptureKey=captureUnsaved.CaptureKey,PatNum=captureUnsaved.PatNum,MountNum=captureUnsaved.MountNum,
 				MountItemNum=captureUnsaved.MountItemNum,IsExtra=captureUnsaved.MountNum!=0 && captureUnsaved.MountItemNum==0,DateCreated=DateTime.Now,PrintHeading=true,
 				ToothNumbers=captureUnsaved.ToothNumbers??"",ImagingDeviceNum=captureUnsaved.ImagingDeviceNum };
-			captureToFile.ListImages.Add(new CaptureImage { File=ImageFile.Of(PhotoSaver.ToFile(bitmap,"image/tiff")),Extension=".tif",DocCategory=captureUnsaved.DocCategory });
 			try {
+				captureToFile.ListImages.Add(new CaptureImage { File=ImageFile.Of(PhotoSaver.ToFile(bitmap,"image/tiff")),Extension=".tif",DocCategory=captureUnsaved.DocCategory });
 				CaptureFiled captureFiled=FileOrBeside(captureToFile);
 				message=Recovery.CaptureRecoveryText.GetMergedText(captureToFile.PatNum,captureFiled);//saved, and not in the chart that the window shows
 				return captureFiled;
 			}
-			catch(ApiException ex) {
+			catch(Exception ex) {
 				captureUnsaved.Reason=ex.Message;
-				captureUnsaved.IsWaiting=CaptureSaves.IsToWait(ex) && captureUnsaved.TakenByUserNum!=0;
+				captureUnsaved.IsWaiting=ex is ApiException apiException && CaptureSaves.IsToWait(apiException) && captureUnsaved.TakenByUserNum!=0;
 				string error;
 				string path=(keepXray??CaptureQuarantine.Keep)(bitmap,captureUnsaved,out error);
 				message="The X-ray could not be saved: "+ex.Message+(path==null ? "\r\nIt could not be kept in Unassigned captures either: "+error
@@ -99,6 +99,38 @@ namespace ImagingCapture.Save {
 			}
 		}
 		#endregion MA-ROUTE-IMAGES
+
+		///<summary>An X-ray of the plain Mount/Acquire loop that came when the window did not show its patient any more, or somebody else or nobody was signed in (AcquireStart.IsSame): for the patient of the
+		///start in any case. Who took it is still signed in: it is filed. Else it is kept on this computer with its patient, and through the OpenPMS API it is filed by itself once who took it signs in here
+		///again: nothing is filed in the name of somebody else. userNumNow: 0 for nobody. funcSaveDirect: the save without the API. False: it could not be kept either. message always says what became of it.</summary>
+		public static bool SaveForStart(Bitmap bitmap,AcquireStart acquireStart,long imagingDeviceNum,string source,long userNumNow,bool isRouted,Func<Document> funcSaveDirect,out string message,
+			KeepXray keepXray=null)
+		{
+			CaptureUnsaved captureUnsaved=acquireStart.MakeUnsaved(imagingDeviceNum,source);
+			bool isKept=false;
+			string Keep(Bitmap bitmapToKeep,CaptureUnsaved captureToKeep,out string errorKeep) {
+				string pathKept=(keepXray??CaptureQuarantine.Keep)(bitmapToKeep,captureToKeep,out errorKeep);
+				isKept=pathKept!=null;
+				return pathKept;
+			}
+			if(userNumNow!=0 && userNumNow==acquireStart.UserNum) {
+				Document document=isRouted ? FileXray(bitmap,captureUnsaved,out message,Keep)?.Document : SaveXray(bitmap,funcSaveDirect,() => captureUnsaved,out message,Keep);
+				if(document!=null && message=="") {
+					message="The X-ray came when another patient or mount was shown. It is in the images of "+acquireStart.PatientName+", of whom it was taken.";
+				}
+				return document!=null || isKept;
+			}
+			captureUnsaved.Reason="Who took it was not signed in any more when it came.";
+			if(isRouted) {
+				captureUnsaved.CaptureKey=Guid.NewGuid();
+				captureUnsaved.IsWaiting=acquireStart.UserNum!=0;
+			}
+			string path=Keep(bitmap,captureUnsaved,out string error);
+			message="An X-ray came after the person who took it had signed out. "+(path==null ? "It could not be kept in Unassigned captures: "+error
+				: captureUnsaved.IsWaiting ? "It is kept on this computer with its patient, and is saved by itself when that person signs in here again."
+				: "It is kept on this computer with its patient. File it from Unassigned captures, in Setup, Imaging, Devices.");
+			return path!=null;
+		}
 
 		///<summary>The saved document; or null, and message says why and where the X-ray is kept: Unassigned captures assigns it. keepXray: null for
 		///the program's own (CaptureQuarantine.Keep).</summary>

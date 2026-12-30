@@ -256,7 +256,7 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void EveryWindowThatKeepsADocument_SaysWhereItComesFrom_OrAsksImageCreate() {
 			string root=FrontDeskTests.FindRoot();
-			string[] arrayAsking={ "DocumentWindows.cs","ChartLetterL.cs","ControlImages.cs","ControlImages.Routed.cs","ControlImages.Reads.cs","CrmTextPictureSave.cs","ControlImageDisplay.cs","ControlVideoPlayer.cs" };
+			string[] arrayAsking={ "DocumentWindows.cs","ChartLetterL.cs","ControlImages.cs","ControlImages.Routed.cs","ControlImages.Reads.cs","ControlImages.AcquireStart.cs","CrmTextPictureSave.cs","ControlImageDisplay.cs","ControlVideoPlayer.cs" };
 			string[] arrayStatements={ "FormStatementOptions.cs","ControlAccount.cs" };//createStatementDocument's; this code is behind it
 			List<string> listSilent=new List<string>();
 			int countNamed=0;
@@ -430,6 +430,35 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("SEALED",document.Signature);
 			_kit.AssertRequests("GET /documents/81","POST /documents/81/Sign");
 			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => DocumentSaves.Sign(document.Copy(),documentOld,signature),"somebody signed it since");
+		}
+
+		///<summary>The window signs the document that the Imaging module shows. Refused, the module's has nothing that is not stored, also after Cancel; the window keeps what was typed, and Save again stores it.</summary>
+		[TestMethod]
+		public void ANoteThatIsRefused_StaysInItsWindow_AndIsNotShownAsStored() {
+			B.Document document=Stored(x => x.Note="Before");
+			bool isRefused=true;
+			_kit.Api.Serve(ApiOperations.SignDocument,call => {
+				if(isRefused) {
+					throw new FakeSetupListsApi.Refusal(403,"not_granted","Not now.");
+				}
+				JsonObject stored=_kit.Api.Documents["/documents/81"];
+				stored["Note"]=call.Body["Note"]!.DeepClone();
+				return stored.DeepClone();
+			},call => "/documents/81");
+			BPROCTests.WindowRig.Run(() => {
+				OpenPmsDental.FrmDocSign frmDocSign=new OpenPmsDental.FrmDocSign(document,new B.Patient { PatNum=11,LName="Exampleton",FName="Pat" });
+				BPROCTests.WindowRig.Set(frmDocSign,"_isStartingUp",true);//as while it loads: the text is no change of a signature
+				WpfControls.UI.TextBox textNote=BPROCTests.WindowRig.Get<WpfControls.UI.TextBox>(frmDocSign,"textNote");
+				textNote.Text="Typed";
+				BPROCTests.WindowRig.Call(frmDocSign,"butSave_Click");
+				Assert.IsFalse(frmDocSign.IsDialogOK);
+				Assert.AreEqual("Typed",textNote.Text);
+				Assert.AreEqual("Before",document.Note,"What the module shows after Cancel.");
+				isRefused=false;
+				BPROCTests.WindowRig.Call(frmDocSign,"butSave_Click");
+				Assert.IsTrue(frmDocSign.IsDialogOK);
+				Assert.AreEqual("Typed",document.Note);
+			});
 		}
 
 		///<summary>A pad encrypts over the 16 characters the program makes of the file and the note; they are sent as they are, in base 64.</summary>

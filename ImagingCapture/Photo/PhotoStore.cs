@@ -130,9 +130,9 @@ namespace ImagingCapture.Photo {
 					return result;//as it is now, whatever was done to it since
 				}
 			}
-			catch(ApiException ex) {
+			catch(Exception ex) {//whatever it is, the caller keeps the photo: it has no other copy
 				result.Error="The photo could not be saved: "+ex.Message;
-				result.IsWaiting=CaptureSaves.IsToWait(ex);
+				result.IsWaiting=ex is ApiException apiException && CaptureSaves.IsToWait(apiException);
 				return result;
 			}
 			try {//Only when the stored photo is not as it was planned: a rotation that is no quarter turn, or a server that gives a slot's photo what the slot has. It needs Image Edit.
@@ -148,7 +148,7 @@ namespace ImagingCapture.Photo {
 					store.UpdateDocument(result.Document,documentOld);
 				}
 			}
-			catch(ApiException ex) {
+			catch(Exception ex) {
 				result.Error=("The photo was saved, but not its teeth or its rotation: "+ex.Message+" "+result.Error).Trim();
 			}
 			return result;

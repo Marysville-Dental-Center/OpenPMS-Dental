@@ -3079,7 +3079,8 @@ namespace OpenPmsDental{
 				doc=ImageStore.Import(tempFile,GetCurrentCategory(),_patient);
 			}
 			catch(Exception ex) {
-				MessageBox.Show(ImagesInDatabase.GetTextNotSaved(ex,"",Lan.g(this,"Unable to copy file, May be in use: ")+ex.Message+": "+tempFile));
+				MessageBox.Show(ImagesInDatabase.GetTextNotSaved(ex,"",Lan.g(this,"Unable to copy file, May be in use: ")+ex.Message)
+					+"\r\n\r\n"+Lan.g(this,"The scanned pages stay on this computer until the program is closed. Import them from:")+"\r\n"+tempFile);
 				copied = false;
 			}
 			if(copied) {
@@ -3100,9 +3101,11 @@ namespace OpenPmsDental{
 					SetDocumentShowing(0,doc.Copy());
 				}
 			}
-			ImageStore.TryDeleteFile(tempFile
-				,actInUseException:(msg) => MsgBox.Show(msg)//Informs user when a 'file is in use' exception occurs.
-			);
+			if(copied) {//else they would have to be scanned again
+				ImageStore.TryDeleteFile(tempFile
+					,actInUseException:(msg) => MsgBox.Show(msg)//Informs user when a 'file is in use' exception occurs.
+				);
+			}
 			//Reselect the last successfully added node when necessary. js This code seems to be copied from import multi.  Simplify it.
 			if(doc!=null && !new NodeTypeAndKey(EnumImageNodeType.Document,doc.DocNum).Equals(nodeTypeAndKey)) {
 				SelectTreeNode1(new NodeTypeAndKey(EnumImageNodeType.Document,doc.DocNum));
@@ -4424,8 +4427,12 @@ namespace OpenPmsDental{
 				return;//the capture session ran, or refused to start; with [Session] Enabled=0 it returns false and the legacy loop below runs (the rollback)
 			}
 			//Acquire from here down--------------------------------------------------------------------------------------------
+			if(_patient==null) {
+				return;
+			}
 			PreselectFirstItem();
 			//Might still not be one selected
+			ImagingCapture.Save.AcquireStart acquireStart=MakeAcquireStart();//whose images they are, whatever happens until they come
 			_isAcquiring=true;
 			SetUnmountedBarVisibility();
 			LayoutControls();
@@ -4451,8 +4458,8 @@ namespace OpenPmsDental{
 				EZTwain.SetHideUI(true);
 			}
 			if(imagingDevice.DeviceType==EnumImgDeviceType.TwainMulti) {
-				AcquireMulti(imagingDevice);
-				if(GetMountShowing().AdjModeAfterSeries) {
+				AcquireMulti(imagingDevice,acquireStart);
+				if(IsMountShowing() && GetMountShowing().AdjModeAfterSeries) {
 					SetCropPanAdj(EnumCropPanAdj.Adj);
 					LayoutControls();
 				}
@@ -4470,7 +4477,7 @@ namespace OpenPmsDental{
 						if(!EZTwain.OpenSource(imagingDevice.TwainName)) {//Sets which TWAIN UI to open, must be done with each scan or it reverts back to default
 							throw new Exception("Imaging Device unavailable.");
 						}
-						IntPtr handleDIB=EZTwain.Acquire(formHidden.Handle);//Synchronous blocking call. This is where the options dialog would come up.
+						IntPtr handleDIB=EZTwain.Acquire(formHidden.Handle,acquireStart.PatNum);//Synchronous blocking call. This is where the options dialog would come up.
 						int errorCode=EZTwain.LastErrorCode();
 						if(errorCode==(int)EZTwainErrorCode.EZTEC_USER_CANCEL) {//19, user cancelled
 							EZTwain.DIB_Free(handleDIB);
@@ -4503,7 +4510,7 @@ namespace OpenPmsDental{
 					//when user cancels, we will keep panelUnmounted open so that they can do things like retake
 					break;
 				}
-				if(!PlaceAcquiredBitmapInUI(bitmap,imagingDevice)){
+				if(!PlaceAcquiredBitmapInUI(bitmap,imagingDevice,acquireStart)){
 					break;
 				}
 				if(!IsMountShowing()){//single
@@ -4521,7 +4528,7 @@ namespace OpenPmsDental{
 		}
 
 		///<summary></summary>
-		private void AcquireMulti(ImagingDevice imagingDevice) {
+		private void AcquireMulti(ImagingDevice imagingDevice,ImagingCapture.Save.AcquireStart acquireStart) {
 			if(!EZTwain.OpenSource(imagingDevice.TwainName)) {
 				return;
 			}
@@ -4544,18 +4551,21 @@ namespace OpenPmsDental{
 			formHidden.WindowState=FormWindowState.Minimized;
 			formHidden.Show();
 			while(true) {
-				IntPtr hdib=EZTwain.Acquire(formHidden.Handle);
+				IntPtr hdib=EZTwain.Acquire(formHidden.Handle,acquireStart.PatNum);
 				if(hdib==IntPtr.Zero) {
 					break;
 				}
 				Bitmap bitmap=(Bitmap)EZTwain.DIB_ToImage(hdib);
-				if(isDexis) {
+				if(bitmap==null) {//one that cannot be read does not take the others with it; its copy is in this computer's journal
+					MessageBox.Show(EZTwain.LastErrorText());
+				}
+				else if(isDexis) {
 					//make a copy to avoid complications with DIB_Free
 					listBitMapsDexis.Add((Bitmap)bitmap.Clone());
 					bitmap?.Dispose();
 				}
 				else {//Not Dexis so images are ordered correctly
-					PlaceAcquiredBitmapInUI(bitmap,imagingDevice);
+					PlaceAcquiredBitmapInUI(bitmap,imagingDevice,acquireStart);
 				}
 				EZTwain.DIB_Free(hdib);
 				if(EZTwain.IsDone()) {
@@ -4565,7 +4575,7 @@ namespace OpenPmsDental{
 			formHidden.Close();
 			//if not Dexis, this list will be empty and not run
 			for(int i=listBitMapsDexis.Count-1;i >= 0;i--) {//Iterate through the list backwords to correctly place the mounts
-				PlaceAcquiredBitmapInUI(listBitMapsDexis[i],imagingDevice);
+				PlaceAcquiredBitmapInUI(listBitMapsDexis[i],imagingDevice,acquireStart);
 			}
 			EZTwain.CloseSource();
 			//when user cancels, we will keep panelAcquire open so that they can do things like retake
@@ -4573,8 +4583,12 @@ namespace OpenPmsDental{
 		}
 		
 		///<summary>Returns true if successful. Returns false if it failed or if no more images should be acquired.</summary>
-		private bool PlaceAcquiredBitmapInUI(Bitmap bitmap,ImagingDevice imagingDevice) {
+		private bool PlaceAcquiredBitmapInUI(Bitmap bitmap,ImagingDevice imagingDevice,ImagingCapture.Save.AcquireStart acquireStart) {
 			if(bitmap is null){
+				return false;
+			}
+			if(!IsAcquireStartShown(acquireStart)) {//a log-off, a Windows lock or another patient since: never at whoever is shown now
+				SaveForAcquireStart(bitmap,imagingDevice,acquireStart);
 				return false;
 			}
 			//An X-ray that cannot be saved is kept on this computer.

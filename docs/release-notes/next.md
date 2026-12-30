@@ -509,6 +509,9 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 ### Images, sheets and eForms
 
 - A patient whose image folder can't be used no longer shows the last patient's pictures. Images in a very long path, or with a long name or a symbol in it, open.
+- An X-ray that comes after an automatic log-off, without the capture window, is kept for the patient it was taken of. It was lost, or could go to the patient shown by then.
+- A scan of several pages that can't be saved stays on the computer, and the message says where. It was deleted.
+- A note or signature on an image that can't be saved is not shown as if it were, after Cancel.
 - An image that could not be deleted stays on the screen and in its slot. A mount shown on a sheet can't be deleted.
 - Two files whose names differ only in capitals are one image. Deleting the second took the file of the first.
 - AI findings stay on their teeth when an X-ray is moved, turned, flipped or retaken.

@@ -224,9 +224,9 @@ namespace ImagingCapture.Save {
 					result.IsSlotTaken=true;
 				}
 			}
-			catch(ApiException ex) {
+			catch(Exception ex) {
 				result.Error=ex.Message;
-				result.IsWaiting=CaptureSaves.IsToWait(ex);
+				result.IsWaiting=ex is ApiException apiException && CaptureSaves.IsToWait(apiException);
 				result.IsRefused=!result.IsWaiting;
 				return result;
 			}

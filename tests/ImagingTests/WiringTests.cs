@@ -200,6 +200,27 @@ namespace ImagingTests {
 			//The institutional claim window FormClaimInstEdit was never compiled and was deleted with the other uncompiled sources.
 		}
 
+		///<summary>The plain Mount/Acquire loop takes its patient at the start, and nothing of it goes to whoever is shown when an image comes (AcquireStartTests).</summary>
+		[TestMethod]
+		public void PlainAcquire_FilesForThePatientOfItsStart() {
+			string source=Read("OpenPmsDental","Main Modules","ControlImages.cs");
+			AssertBefore(MethodBody(source,"private void AcquireWith("),"AcquireStart acquireStart=MakeAcquireStart();","EZTwain.Acquire(formHidden.Handle,acquireStart.PatNum)");
+			Assert.AreEqual(0,Count(source,"EZTwain.Acquire(formHidden.Handle)"),"The copy in the journal has the patient's number too.");
+			string place=MethodBody(source,"private bool PlaceAcquiredBitmapInUI(");
+			AssertBefore(place,"if(!IsAcquireStartShown(acquireStart)) {","SaveForAcquireStart(bitmap,imagingDevice,acquireStart);");
+			AssertBefore(place,"SaveForAcquireStart(bitmap,imagingDevice,acquireStart);","GetCaptureUnsaved(imagingDevice)");
+		}
+
+		///<summary>A scan of several pages whose save failed keeps its file, and the message says where: the pages would have to be scanned again.</summary>
+		[TestMethod]
+		public void ScanMulti_KeepsItsFile_WhenTheSaveFailed() {
+			string body=MethodBody(Read("OpenPmsDental","Main Modules","ControlImages.cs"),"private void ToolBarScanMulti_Click(");
+			Assert.AreEqual(2,Count(body,"ImageStore.TryDeleteFile(tempFile"));
+			AssertBefore(body,"copied = false;","if(copied) {");
+			Assert.IsTrue(Regex.IsMatch(body,@"if\(copied\) \{//[^\r\n]*\s*ImageStore\.TryDeleteFile\(tempFile"),"Deleted only after it was saved.");
+			AssertBefore(body,"The scanned pages stay on this computer until the program is closed.","copied = false;");
+		}
+
 		///<summary>CLEAN-1 (S3a-1's lead note): the imports of a picture (ImageStore.Import(Bitmap,...) and ImportEobAttach(Bitmap,...)) read this
 		///computer's scan quality and choose the JPEG encoder before the row's insert unit, so the try whose catch deletes the row follows the
 		///unit at once. Before, ComputerPrefs.LocalComputer was read between the two, where a failure left the row without its file.</summary>

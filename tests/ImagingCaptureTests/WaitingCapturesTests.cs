@@ -31,6 +31,8 @@ namespace ImagingCapture.Tests {
 		public int CountAnswersToLose;
 		///<summary>Not null: the next request is refused with this code.</summary>
 		public string CodeRefused;
+		///<summary>Not null: the next request ends in this, which is no answer of the API.</summary>
+		public Exception ExceptionOther;
 		///<summary>A server that gives an image in a slot the slot's teeth and rotation, whatever is sent.</summary>
 		public bool IsSlotDeciding;
 		///<summary>Not 0: the patients were merged into this one, whom CaptureSaves.File files for then.</summary>
@@ -47,6 +49,11 @@ namespace ImagingCapture.Tests {
 		public CaptureFiled FileCapture(CaptureToFile captureToFile) {
 			if(IsAway) {
 				throw new ApiUnavailableException("fileCapture","The OpenPMS API cannot be reached.");
+			}
+			if(ExceptionOther!=null) {
+				Exception exception=ExceptionOther;
+				ExceptionOther=null;
+				throw exception;
 			}
 			ListKeysSent.Add(captureToFile.CaptureKey);
 			if(CodeRefused!=null) {
@@ -587,6 +594,23 @@ namespace ImagingCapture.Tests {
 				Assert.IsFalse(result.IsPlaced);
 				filingStore.IsAway=true;
 				Assert.IsTrue(PhotoSaver.Save(photoFilingStore,bitmap,new PhotoShotPlan(),42,30).IsWaiting);
+			}
+		}
+
+		///<summary>A fault of the program itself: the X-ray goes to the unassigned captures, and the camera session is told that the photo is not saved, so that it keeps it.</summary>
+		[TestMethod]
+		public void AnotherFaultThanTheApis_LosesNothing() {
+			FilingStore filingStore=new FilingStore();
+			CaptureControllerHarness harness=Session(filingStore);
+			filingStore.ExceptionOther=new InvalidOperationException("Synthetic fault.");
+			harness.Expose();
+			Assert.AreEqual(0,filingStore.DictStored.Count);
+			Assert.AreEqual(1,harness.Twain.ListQuarantined.Count);
+			filingStore.ExceptionOther=new InvalidOperationException("Synthetic fault.");
+			using(Bitmap bitmap=new Bitmap(8,6)) {
+				PhotoSaveResult result=PhotoSaver.Save(new PhotoFilingStore(filingStore),bitmap,new PhotoShotPlan { MountNum=7,MountItemNum=101 },42,30);
+				Assert.IsNull(result.Document);
+				Assert.AreEqual("The photo could not be saved: Synthetic fault. False",result.Error+" "+result.IsWaiting);
 			}
 		}
 

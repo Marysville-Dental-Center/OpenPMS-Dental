@@ -98,7 +98,7 @@ namespace OpenPmsDental {
 				}
 			}
 			EnumImageSaved imageSaved=ImageSaveL.Save(() => OpenPmsDentalBusiness.Api.ImagesArea.DocumentSaves.Sign(_document,_documentOld,signature));
-			if(imageSaved==EnumImageSaved.Gone) {
+			if(imageSaved!=EnumImageSaved.Saved) {//the module shows this document: after Cancel it must not have a note and a signature that are not stored. The window keeps what was typed and signed.
 				OpenPmsDentalBusiness.Api.ImagesArea.DocumentSaves.PutBack(_document,_documentOld);
 			}
 			return imageSaved!=EnumImageSaved.Refused;
