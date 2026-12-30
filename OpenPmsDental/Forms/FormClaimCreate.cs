@@ -7,6 +7,7 @@ using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental{
 ///<summary>Lists all insurance plans for which the supplied patient is the subscriber. Lets you select an insurance plan based on a patNum. InsPlanSelected will contain the plan selected.</summary>
@@ -17,16 +18,13 @@ namespace OpenPmsDental{
 		//<summary>Set to true to view the relationship selection</summary>
 		//public bool ViewRelat;
 		//private Patient PatientCur;
-		private Family _family;
+		///<summary>The subscriptions of the family, in one read (READS-INS): through the OpenPMS API once this build reads so.</summary>
+		private InsPlanChoices _insPlanChoices;
 		///<summary>After closing this form, this will contain the selected plan.</summary>
 		public InsPlan InsPlanSelected;
 		public InsSub InsSubSelected;
-		private List <InsPlan> _listInsPlans;
 		private long _patNum;
 		//public long ClaimFormNum;
-		private List<InsSub> _listInsSubs;
-		//List of PatPlans for PatCur.
-		private List<PatPlan> _listPatPlans;
 
 		///<summary></summary>
 		public FormClaimCreate(long patNum) {
@@ -39,11 +37,10 @@ namespace OpenPmsDental{
 
 		private void FormClaimCreate_Load(object sender, System.EventArgs e) {
 			//usage: eg. from coverage.  Since can be totally new subscriber, get all plans for them.
-			_family=Patients.GetFamily(_patNum);
-			//PatientCur=FamilyCur.GetPatient(PatNum);
-			_listInsSubs=InsSubs.RefreshForFam(_family);
-			_listInsPlans=InsPlans.RefreshForSubList(_listInsSubs);
-			_listPatPlans=PatPlans.Refresh(_patNum);
+			if(!InsuranceL.TryRead(() => _insPlanChoices=InsPlanChoices.Read(_patNum))) {
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
 			FillPlanData();
 			//FillClaimForms();
     }
@@ -74,48 +71,17 @@ namespace OpenPmsDental{
 			gridMain.ListGridRows.Clear();
 			GridRow row;
 			List<GridRow> listGridRows=new List<GridRow>(); //create a list of gridrows so that we can order them by Ordinal after creating them.
-			for(int i=0;i<_listInsSubs.Count;i++) {
-				row=new GridRow();
-				if(!checkShowPlansNotInUse.Checked && //Only show insurance plans for PatCur.
-					!_listPatPlans.Exists(x => x.InsSubNum==_listInsSubs[i].InsSubNum)) 
-				{
+			foreach(InsPlanChoice insPlanChoice in _insPlanChoices.Items) {
+				if(!insPlanChoice.IsOfPatient && !checkShowPlansNotInUse.Checked) {//Only show insurance plans for PatCur.
 					continue;
 				}
-				else if(checkShowPlansNotInUse.Checked && !_listPatPlans.Exists(x => x.InsSubNum==_listInsSubs[i].InsSubNum)) {
-					row.Cells.Add("Not Used");
-				}
-				else {
-					PatPlan patPlan=_listPatPlans.FirstOrDefault(x => x.InsSubNum==_listInsSubs[i].InsSubNum);
-					if(patPlan==null) {
-						continue;
-					}
-					if(patPlan.Ordinal==1) {
-						row.Cells.Add("Pri");
-					}
-					else if(patPlan.Ordinal==2) {
-						row.Cells.Add("Sec");
-					}
-					else {
-						row.Cells.Add("Other");
-					}					
-				}
-				InsPlan insPlan=InsPlans.GetPlan(_listInsSubs[i].PlanNum,_listInsPlans);
-				row.Tag=_listInsSubs[i];
-				row.Cells.Add(_family.GetNameInFamLF(_listInsSubs[i].Subscriber));
-				string carrierName=Carriers.GetName(insPlan.CarrierNum);
-				row.Cells.Add(carrierName);
-				if(_listInsSubs[i].DateEffective.Year<1880) {
-					row.Cells.Add("");
-				}
-				else {
-					row.Cells.Add(_listInsSubs[i].DateEffective.ToString("d"));
-				}
-				if(_listInsSubs[i].DateTerm.Year<1880) {
-					row.Cells.Add("");
-				}
-				else {
-					row.Cells.Add(_listInsSubs[i].DateTerm.ToString("d"));
-				}
+				row=new GridRow();
+				row.Tag=insPlanChoice;
+				row.Cells.Add(!insPlanChoice.IsOfPatient ? "Not Used" : insPlanChoice.Ordinal==1 ? "Pri" : insPlanChoice.Ordinal==2 ? "Sec" : "Other");
+				row.Cells.Add(insPlanChoice.SubscriberName);
+				row.Cells.Add(insPlanChoice.CarrierName);
+				row.Cells.Add(insPlanChoice.DateEffective.Year<1880 ? "" : insPlanChoice.DateEffective.ToString("d"));
+				row.Cells.Add(insPlanChoice.DateTerm.Year<1880 ? "" : insPlanChoice.DateTerm.ToString("d"));
 				listGridRows.Add(row);
 			}
 			listGridRows=listGridRows.OrderBy(x => x.Cells[0].Text != "Pri")
@@ -142,9 +108,24 @@ namespace OpenPmsDental{
 				MessageBox.Show(Lan.g(this,"Please select a relationship first."));
 				return;
 			}
+			Choose(e.Row);
+		}
+
+		private void Choose(int idxRow) {
+			InsPlanChoice insPlanChoice=(InsPlanChoice)gridMain.ListGridRows[idxRow].Tag;
+			if(insPlanChoice.IsPlanGone) {
+				MsgBox.Show(this,"The insurance plan of this subscriber no longer exists. Please select another one.");
+				return;
+			}
+			if(InsPlanChoices.IsOn()) {//what a claim made by the OpenPMS API takes of them
+				InsSubSelected=new InsSub { InsSubNum=insPlanChoice.InsSubNum,PlanNum=insPlanChoice.PlanNum };
+				InsPlanSelected=new InsPlan { PlanNum=insPlanChoice.PlanNum,ClaimFormNum=insPlanChoice.ClaimFormNum,IsMedical=insPlanChoice.IsMedical };
+			}
+			else {
+				InsSubSelected=InsSubs.GetOne(insPlanChoice.InsSubNum);
+				InsPlanSelected=InsPlans.RefreshOne(insPlanChoice.PlanNum);
+			}
 			RelatPat=(Relat)listRelat.SelectedIndex;
-			InsSubSelected=(InsSub)gridMain.ListGridRows[e.Row].Tag;
-			InsPlanSelected=InsPlans.GetPlan(InsSubSelected.PlanNum,_listInsPlans);
 			DialogResult=DialogResult.OK;
 		}
 
@@ -161,11 +142,8 @@ namespace OpenPmsDental{
 			//	MessageBox.Show(Lan.g(this,"Please select a claimform first."));
 			//	return;
 			//}
-			RelatPat=(Relat)listRelat.SelectedIndex;
-			InsSubSelected=(InsSub)gridMain.ListGridRows[gridMain.GetSelectedIndex()].Tag;
-			InsPlanSelected=InsPlans.GetPlan(InsSubSelected.PlanNum,_listInsPlans);
 			//ClaimFormNum=ClaimForms.ListShort[comboClaimForm.SelectedIndex].ClaimFormNum;
-			DialogResult=DialogResult.OK;
+			Choose(gridMain.GetSelectedIndex());
 		}
 
 	}

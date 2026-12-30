@@ -103,6 +103,27 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,_kit.ListShown.Count);
 		}
 
+		///<summary>New Claim, Other: the same question, the patient's own plans first by their order, and what the claim takes of the one that is chosen.</summary>
+		[TestMethod]
+		public void NewClaimOther_ShowsThemByTheirOrder() {
+			Serve(new[] { MakePatPlan(1,2),MakePatPlan(2,1),MakePatPlan(3,3) },MakeSub(4,"",false,0),MakeSub(1,"Sampleton",true,3),MakeSub(2,"Example",true,1),MakeSub(3,"Third",true,1,isPlanGone:true));
+			ApiSendAsyncTests.RunInWindow(form => {
+				using FormClaimCreate formClaimCreate=new FormClaimCreate(5) { ShowInTaskbar=false,Opacity=0 };
+				formClaimCreate.Show(form);
+				string own="Pri|Example, 'Al' Sam Q|Synthetic Dental 2|| / Sec|Sampleton, 'Al' Sam Q|Synthetic Dental 1|| / Other|Third, 'Al' Sam Q|||";
+				Assert.AreEqual(own,GetRows(formClaimCreate));
+				Get<OpenPmsDental.UI.CheckBox>(formClaimCreate,"checkShowPlansNotInUse").Checked=true;
+				Click(formClaimCreate,"checkPlansNotInUse_Click");
+				Assert.AreEqual(own+" / Not Used||Synthetic Dental 4||",GetRows(formClaimCreate));
+				Get<OpenPmsDental.UI.ListBox>(formClaimCreate,"listRelat").SelectedIndex=(int)B.Relat.Child;
+				Get<GridOD>(formClaimCreate,"gridMain").SetSelected(0,true);
+				Click(formClaimCreate,"butOK_Click");
+				Assert.AreEqual((DialogResult.OK,2L,20L,B.Relat.Child),(formClaimCreate.DialogResult,formClaimCreate.InsSubSelected.InsSubNum,formClaimCreate.InsPlanSelected.PlanNum,formClaimCreate.RelatPat));
+				return Task.CompletedTask;
+			});
+			Assert.AreEqual("GET "+PATH,string.Join(", ",_api.ListAsked.Select(x => x.request)));
+		}
+
 		[TestMethod]
 		public void OnlyCoverage_IsChosenBeforeTheWindowIsShown() {
 			Serve(new[] { MakePatPlan(2,1,"Spouse") },MakeSub(1,"Sampleton",false,3),MakeSub(2,"Example",true,1));

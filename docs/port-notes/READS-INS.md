@@ -18,7 +18,7 @@ Insurance Remaining goes with the Treatment Plan's figures ([READS-TP](READS-TP.
 
 ## 1. Select Insurance Plan
 
-`InsPlanChoices.Read(patNum)` (`Api/InsuranceSetup/InsPlanChoices.cs`) gives the rows in one call, `getInsPlansToChoose`, or from the database. The window (`FormInsPlanSelectFam`) and what it hands back are the same both ways.
+`InsPlanChoices.Read(patNum)` (`Api/InsuranceSetup/InsPlanChoices.cs`) gives the rows in one call, `getInsPlansToChoose`, or from the database. The window (`FormInsPlanSelectFam`) and what it hands back are the same both ways. New Claim, Other in the Account (`FormClaimCreate`) asks the same question and shows the patient's own plans first, by the order of the coverages.
 
 | Opened from | Takes from the choice |
 |---|---|

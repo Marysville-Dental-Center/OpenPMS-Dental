@@ -1801,6 +1801,7 @@ too long at Save (an auto note, for example), the window names the box and stays
 - CareCredit's payment type can't be hidden, as those of the other card programs.
 - The layout of a mount: a slot that was added, then opened and saved in its own window, is there once, and Delete in that window deletes it.
 - **A lost connection to the database is waited for in every list.** Where lists of patients, procedures or claim procedures were read at that moment, the program showed "Object reference not set to an instance of an object" instead of waiting and trying again ([READS-G7](../port-notes/READS-G6-G8.md#a-bug-found-on-the-way)).
+- **New Claim, Other:** the window did not open when the insurance plan of somebody in the family was gone. The subscriber is listed now, and cannot be chosen.
 - **Insurance Payment (EOB), Attach:** a claim that is attached stands last in the list of attached claims. The first one attached could stand before the last ([READS-INSPAY](../port-notes/READS-INSPAY.md#corrected-bugs-of-today)).
 - Insurance Payment (EOB): several outstanding claims of one patient always stand in the same order.
 - **Lists, Insurance Plans, with more than 200 plans:** the list has the first 200 in the order chosen. It had any 200 of them, so a plan could be missing where it belongs ([READS-INS](../port-notes/READS-INS.md#3-the-lists)).
