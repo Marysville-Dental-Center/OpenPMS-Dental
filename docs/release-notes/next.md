@@ -1874,7 +1874,7 @@ too long at Save (an auto note, for example), the window names the box and stays
 - **Audit Trail: one line for one thing.** With saving through the OpenPMS API a new prescription, a web mail that was deleted, the reports that a user group may open, and the credentials sent for Transworld and CareCredit stood twice,
   once in the API's words and once in the program's. The API's line stays.
 - **Audit Trail: no line of what nobody changed.** Saving through the OpenPMS API, Save with nothing changed in an adjustment, a saved treatment plan or a row of it, an allergy, a problem, a medication, the family's health or a provider's
-  EHR key leaves no line that says "edited", and Sign TP none when nobody signed.
+  EHR key leaves no line that says "edited", and Sign TP none when nobody signed. OK on a sheet that nobody changed has no line either.
 - **Medical and Smoking Status, tobacco use**: a medication code of an imported value set that is not a number is passed over. It stopped the window with an error.
 - **The patient dashboard** says when it could not be refreshed, and shows nothing of the patient before then; it kept the old boxes without a word. A double-click on an appointment opens that appointment also when a completed planned one
   is left out above it. A text with the family's next appointments keeps the whole family when a module is opened, and texts and tooth chart follow a changed appointment. It asks the database for each thing once

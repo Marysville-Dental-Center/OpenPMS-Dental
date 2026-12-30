@@ -189,9 +189,15 @@ namespace OpenPmsApi.Tests {
 			B.Sheet sheet=StoredSheet(isSigned:true);
 			SheetWindowSave sheetWindowSave=new SheetWindowSave(sheet);
 			Assert.IsFalse(sheetWindowSave.IsChangedElsewhere(sheet));
-			Assert.IsFalse(sheetWindowSave.Save(sheet,new List<FormBoxSave>(),new SheetSaveOptions()),"so the program writes the line that OK always writes");
+			Assert.IsFalse(sheetWindowSave.Save(sheet,new List<FormBoxSave>(),new SheetSaveOptions()));
 			_kit.AssertRequests("GET /sheets/31/Whole");
 			Assert.IsTrue(_kit.IsSheetSignatureValid(31,"sig1"));
+			//The program's line of OK is only for a save of its own: the API has none of what nobody changed, and writes that of a change itself.
+			string source=ApiAreaTests.ReadSource("OpenPmsDental","Forms","FormSheetFillEdit.cs");
+			int index=source.IndexOf("private void ValidateSaveAndExit()",StringComparison.Ordinal);
+			string method=source.Substring(index,source.IndexOf("private bool OkToSaveBecauseNoOtherEdits()",StringComparison.Ordinal)-index);
+			StringAssert.Contains(method,"if(butOK.Enabled && !ImagesCalls.IsOn()) {");
+			Assert.AreEqual(2,method.Split("MakeLogEntry").Length);
 		}
 
 		[TestMethod]

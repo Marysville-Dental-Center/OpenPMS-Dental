@@ -106,7 +106,7 @@ number in the list below), or **CLOSE (program)**.
 | 30 | A Social Security number on an eForm outside of the United States | not checked | checked as one of the United States | CLOSED (API), 11 |
 | 31 | A new chart letter made again after a lost answer | (the database is there) | there were two letters | closed by the program: the same letter made again on that day is found. One that the word processor merges (`.doc`, `.dot`) is another file each time, and there are two |
 | 32 | A sheet that is deleted: `DateTSheetEdited` | stays, so who has it open is not told | the time of the delete | BUG 60 |
-| 33 | OK in a sheet that nobody changed | writes `DateTSheetEdited`, so who has it open is asked about a change that nobody made | nothing is written | BUG 94 |
+| 33 | OK in a sheet that nobody changed | writes `DateTSheetEdited`, so who has it open is asked about a change that nobody made, and a line in the Audit Trail | nothing is written, and there is no line | BUG 94 |
 | 34 | A screening group that is deleted: its list of patients | stays in the database for good | goes with it | BUG 95 |
 | 35 | A copy of a signed sheet: the date of a signature box that the copy has empty | that of the original's signature | none | BUG 96 |
 | 36 | An eForm layout that is duplicated, imported or deleted, and a dashboard made from one of the old kind | other computers do not see it, or not its translations | they do | BUG 97 |
@@ -121,7 +121,7 @@ number in the list below), or **CLOSE (program)**.
 
 The same, although it is done another way:
 
-- **OK on a sheet that was not changed** sends nothing, and the program writes the line it always wrote for OK.
+- **OK on a sheet that was not changed** sends nothing, and the Audit Trail has no line of it (row 33).
 - **The question** "There have been changes to this sheet since it was loaded. ..." is asked at the same moment, before the save.
 - **The revision of a layout** is the API's, by the same rule.
 - **Deleting a sheet or an eForm** asks what it asked, and the queue of the kiosk closes up.

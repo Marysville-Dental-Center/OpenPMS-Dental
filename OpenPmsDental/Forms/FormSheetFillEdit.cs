@@ -2827,7 +2827,7 @@ namespace OpenPmsDental {
 			if(IsAutoSaveCopyDue()) {
 				SaveAsDocument('U',"PatientForm");
 			}
-			if(butOK.Enabled && (!ImagesCalls.IsOn() || _isNothingSent)) {//MA-ROUTE-FORMS: else written by the API with the save. UnDelete without permission saves nothing.
+			if(butOK.Enabled && !ImagesCalls.IsOn()) {//MA-ROUTE-FORMS: else written by the API with the save, and nothing changed has no line. UnDelete without permission saves nothing.
 				SecurityLogs.MakeLogEntry(EnumPermType.SheetEdit,SheetCur.PatNum,SheetCur.Description+" from "+SheetCur.DateTimeSheet.ToShortDateString());
 			}
 			DialogResult=DialogResult.OK;

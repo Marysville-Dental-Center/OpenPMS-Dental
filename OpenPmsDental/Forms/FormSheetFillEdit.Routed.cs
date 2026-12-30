@@ -26,8 +26,6 @@ namespace OpenPmsDental {
 		private bool _isRequiredSkipped;
 		private bool _isDeletedAsRead;
 		private bool _isToKiosk;
-		///<summary>The last save changed nothing, so the API has written no line in the security log; the program always wrote one for OK.</summary>
-		private bool _isNothingSent;
 
 		private void OpenRouted() {
 			_sheetWindowSave=ImagesCalls.IsOn() && !IsStatement && SheetCur.SheetType!=SheetTypeEnum.PaymentPlan ? new SheetWindowSave(SheetCur) : null;
@@ -73,7 +71,7 @@ namespace OpenPmsDental {
 				if(IsNewReferralLetterWithProcsOrChart()) {
 					return TryToSaveLetter(sheetSaveOptions);
 				}
-				if(!SetupListsL.TrySave(() => _isNothingSent=!_sheetWindowSave!.Save(SheetCur,listFormBoxSaves,sheetSaveOptions))) {
+				if(!SetupListsL.TrySave(() => _sheetWindowSave!.Save(SheetCur,listFormBoxSaves,sheetSaveOptions))) {
 					return false;
 				}
 			}

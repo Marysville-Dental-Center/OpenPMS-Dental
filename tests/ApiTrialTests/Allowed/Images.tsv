@@ -95,6 +95,7 @@ An image is sent again after its upload failed	Value	pearlrequest	DateTChecked	*
 The upload to the analysis fails	Value	pearlrequest	DateTChecked	*	#-#-#*	IMAGES 44
 A new sheet of the program's own registration form is saved	Added	patientnote		PatNum=#, OrthoMonthsTreatOverride=-1, SecDateTEntry=#-#-# #:#:#, SecDateTEdit=#-#-# #:#:#		PAT 23
 A sheet is opened and saved unchanged	Value	sheet	DateTSheetEdited	#-#-# #:#:#	#-#-# #:#:#	FORMS 33
+A sheet is opened and saved unchanged	Added	securitylog		PermType=#,*LogText=* from #/#/#,*		FORMS 33
 A signed sheet is unlocked and changed: the signature goes	Value	securitylog	LogText	Consent from #/#/#	Consent from #/#/#, signatures cleared	FORMS 15
 A signed sheet is unlocked, changed and signed again	Value	securitylog	LogText	Consent from #/#/#	Consent from #/#/#, signatures cleared	FORMS 15
 An exam sheet is saved and stays open	Added	securitylog			PermType=42, UserNum=#, LogDateTime=#-#-# #:#:#, LogText=Exam from #/#/#, PatNum=#, CompName=*	FORMS 7
