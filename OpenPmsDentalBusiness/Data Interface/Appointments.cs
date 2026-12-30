@@ -409,7 +409,8 @@ namespace OpenPmsDentalBusiness{
 			string command="SELECT * "
 					+"FROM appointment "
 					+"WHERE AptStatus IN ("+POut.Int((int)ApptStatus.Scheduled)+","+POut.Int((int)ApptStatus.Complete)+") "
-					+"AND "+DbHelper.DtimeToDate("AptDateTime")+">="+POut.Date(dateFrom)+" AND "+DbHelper.DtimeToDate("AptDateTime")+"<="+POut.Date(dateTo);
+					+"AND "+DbHelper.DtimeToDate("AptDateTime")+">="+POut.Date(dateFrom)+" AND "+DbHelper.DtimeToDate("AptDateTime")+"<="+POut.Date(dateTo)+" "
+					+"ORDER BY AptDateTime,AptNum";//as the OpenPMS API gives them
 			List<Appointment> listAppointments=Crud.AppointmentCrud.SelectMany(command);
 			for(int i=0;i<listAppointments.Count;i++) {
 				if(retVal.ContainsKey(listAppointments[i].PatNum)) {
@@ -432,7 +433,8 @@ namespace OpenPmsDentalBusiness{
 			SerializableDictionary<long,List<long>> retVal=new SerializableDictionary<long,List<long>>();
 			string command="SELECT appointment.AptNum,procedurelog.CodeNum "
 				+"FROM appointment "
-				+"LEFT JOIN procedurelog ON procedurelog.AptNum=appointment.AptNum";
+				+"LEFT JOIN procedurelog ON procedurelog.AptNum=appointment.AptNum "
+				+"ORDER BY appointment.AptNum,procedurelog.ProcNum";
 			DataTable table=Db.GetTable(command);
 			for(int i=0;i<table.Rows.Count;i++) {
 				long aptNum=PIn.Long(table.Rows[i]["AptNum"].ToString());

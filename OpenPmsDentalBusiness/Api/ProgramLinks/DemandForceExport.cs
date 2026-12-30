@@ -35,23 +35,24 @@ namespace OpenPmsDentalBusiness.Api.ProgramLinks {
 		///Throws ApiException, also when that one ends too.</summary>
 		public static string MakeFile(string licenseKey,string version,DateTime dateTimeNow,Action<int> actionProgress) {
 			try {
-				return Write(Read(),licenseKey,version,dateTimeNow,actionProgress);
+				return Write(Read(dateTimeNow),licenseKey,version,dateTimeNow,actionProgress);
 			}
 			catch(ApiException ex) when(ex.Status==409 && ex.Code==CODE_RUN_OVER) {
 				ApiLog.Write("READS-LINKS: the run of the DemandForce file is over; it is made again from the beginning.");
-				return Write(Read(),licenseKey,version,dateTimeNow,actionProgress);
+				return Write(Read(dateTimeNow),licenseKey,version,dateTimeNow,actionProgress);
 			}
 		}
 
-		private static IEnumerable<DemandForcePatient> Read() {
-			return BridgeReads.IsOn() ? ReadPages() : ReadDatabase();
+		private static IEnumerable<DemandForcePatient> Read(DateTime dateTimeNow) {
+			return BridgeReads.IsOn() ? ReadPages() : ReadDatabase(dateTimeNow.ToLocalTime().Date);
 		}
 
-		private static IEnumerable<DemandForcePatient> ReadDatabase() {
+		///<summary>dateToday: the day here. By the day of Greenwich, as it was, the file had no appointment of today from the afternoon on.</summary>
+		private static IEnumerable<DemandForcePatient> ReadDatabase(DateTime dateToday) {
 			Dictionary<long,DateTime> dictLastVisits=Appointments.GetDateLastVisit();
-			Dictionary<long,List<DbAppointment>> dictAppointments=Appointments.GetAptsForPats(DateTime.Now.ToUniversalTime(),DateTime.Now.AddDays(DAYS).ToUniversalTime());
+			Dictionary<long,List<DbAppointment>> dictAppointments=Appointments.GetAptsForPats(dateToday,dateToday.AddDays(DAYS));
 			Dictionary<long,List<long>> dictCodeNums=Appointments.GetCodeNumsAllApts();
-			foreach(long patNum in Patients.GetAllPatNums(false)) {
+			foreach(long patNum in Patients.GetAllPatNums(false).OrderBy(x => x)) {
 				DbPatient? patient=Patients.GetPat(patNum);
 				if(patient==null) {
 					continue;
@@ -138,7 +139,7 @@ namespace OpenPmsDentalBusiness.Api.ProgramLinks {
 				xmlWriter.WriteAttributeString("confirmed",Defs.GetName(DefCat.ApptConfirmed,appointment.Confirmed).Equals("unconfirmed",StringComparison.OrdinalIgnoreCase) ? "0" : "1");
 				xmlWriter.WriteAttributeString("date",ToText(appointment.AptDateTime));
 				xmlWriter.WriteAttributeString("duration",(appointment.Pattern.Length*5).ToString(CultureInfo.InvariantCulture));
-				WriteIfAny("code",string.Join(", ",codeNums.Select(x => ProcedureCodes.GetStringProcCode(x))));
+				WriteIfAny("code",string.Join(", ",codeNums.Select(x => ProcedureCodes.GetStringProcCode(x,doThrowIfMissing:false)).Where(x => x!="")));//one without its code stopped the whole file
 				xmlWriter.WriteEndElement();//Appointment
 			}
 			xmlWriter.WriteEndElement();//Customer

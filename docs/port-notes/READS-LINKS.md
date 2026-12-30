@@ -38,7 +38,8 @@ A program link starts another program with the patient, or reads what that progr
 | Trophy (enhanced) passed over a folder with a _ or % in its name when a similar one was in use | `TrophyFolderDbTests` |
 | DemandForce wrote its file under the name that is read, so a stop left half a file there. It is written under another name and put in place at the end | |
 | DemandForce said "Export complete" and started the other program also after the file could not be made | |
+| DemandForce went by the day of Greenwich, so from the late afternoon on the file had no appointment of the same day. It goes by the day here. A patient's appointments and an appointment's codes had no fixed order, and one procedure whose code is gone stopped the whole file | `DemandForceFileTests` |
 
 ## Tests
 
-`ProgramLinkPatientTests` in `tests/OpenPmsApiTests`, over the stand-in API without a database: what each start asks, a refusal, a clone, the tags. In the trial of the reads: `ProgramLinkReads`.
+`ProgramLinkPatientTests` in `tests/OpenPmsApiTests`, over the stand-in API without a database: what each start asks, a refusal, a clone, the tags. In the trial of the reads: `ProgramLinkReads`. The DemandForce file can't be compared there against the service, as no program link is on in a trial: `DemandForceFileTests` makes it both ways over made-up rows, with answers written by the operation's description.
