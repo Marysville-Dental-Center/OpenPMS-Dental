@@ -29,6 +29,10 @@
     <Compile Include="..\..\CentralManager\WindowInfo.cs" Link="CentralManager\WindowInfo.cs" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Which automations happen for a trigger; the OpenPMS API can run the same cases. -->
+    <EmbeddedResource Include="AutomationCases.json" LogicalName="AutomationCases.json" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" />
     <ProjectReference Include="..\..\DataConnectionBase\xDataConnectionBase.csproj" />
     <ProjectReference Include="..\..\OpenPmsDentalBusiness\OpenPmsDentalBusiness.csproj" />

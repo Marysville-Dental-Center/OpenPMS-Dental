@@ -180,24 +180,7 @@ namespace OpenPmsDentalBusiness{
 			List<Automation> listAutomations=Automations.GetDeepCopy();
 			bool didAutomationHappen=false;
 			for(int i=0;i<listAutomations.Count;i++) {
-				if(listAutomations[i].Autotrigger!=automationTrigger) {
-					continue;
-				}
-				if(automationTrigger==EnumAutomationTrigger.ProcedureComplete || automationTrigger==EnumAutomationTrigger.ProcSchedule) {
-					if(listProcCodes==null || listProcCodes.Count==0) {
-						continue;//fail silently
-					}
-					string[] arrayCodes=listAutomations[i].ProcCodes.Split(',');
-					if(listProcCodes.All(x => !arrayCodes.Contains(x))) {
-						continue;
-					}
-				}
-				//matching automation item has been found
-				//Get possible list of conditions that exist for this automation item
-				List<AutomationCondition> listAutomationConditions=AutomationConditions.GetListByAutomationNum(listAutomations[i].AutomationNum);
-				if(listAutomationConditions.Count>0
-					&& !CheckAutomationConditions(listAutomationConditions,patNum,triggerObj,listAutomations[i],automationTrigger,listProcCodes))
-				{
+				if(!IsMet(listAutomations[i],automationTrigger,listProcCodes,patNum,triggerObj)) {
 					continue;
 				}
 				SheetDef sheetDef;
@@ -480,6 +463,26 @@ namespace OpenPmsDentalBusiness{
 			return didAutomationHappen;
 		}
 
+		///<summary>Whether an automation is to happen: it is for this trigger, for one of these procedure codes where the trigger has any, and all of its conditions are met.
+		///The OpenPMS API's cases are the program's: tests/ODOPTSTests/AutomationCases.json.</summary>
+		public static bool IsMet<T>(Automation automation,EnumAutomationTrigger automationTrigger,List<string> listProcCodes,long patNum,T triggerObj=default(T)) {
+			if(automation.Autotrigger!=automationTrigger) {
+				return false;
+			}
+			if(automationTrigger==EnumAutomationTrigger.ProcedureComplete || automationTrigger==EnumAutomationTrigger.ProcSchedule) {
+				if(listProcCodes==null || listProcCodes.Count==0) {
+					return false;//fail silently
+				}
+				string[] arrayCodes=automation.ProcCodes.Split(',');
+				if(listProcCodes.All(x => !arrayCodes.Contains(x))) {
+					return false;
+				}
+			}
+			List<AutomationCondition> listAutomationConditions=AutomationConditions.GetListByAutomationNum(automation.AutomationNum);
+			return listAutomationConditions.Count==0
+				|| CheckAutomationConditions(listAutomationConditions,patNum,triggerObj,automation,automationTrigger,listProcCodes);
+		}
+
 		///<summary>automation, automationTrigger and listProcCodes are what fired; the 26.1 clinic mismatch condition needs them.</summary>
 		private static bool CheckAutomationConditions<T>(List<AutomationCondition> listAutomationConditions,long patNum,T triggerObj=default(T),
 			Automation automation=null,EnumAutomationTrigger? automationTrigger=null,List<string> listProcCodes=null)
@@ -495,7 +498,7 @@ namespace OpenPmsDentalBusiness{
 			for(int i=0;i<listAutomationConditions.Count;i++) {
 				switch(listAutomationConditions[i].CompareField) {
 					case AutoCondField.NeedsSheet:
-						if(NeedsSheet(listAutomationConditions[i],patNum)) {
+						if(!NeedsSheetComparison(listAutomationConditions[i],patNum)) {
 							return false;
 						}
 						break;
@@ -579,86 +582,45 @@ namespace OpenPmsDentalBusiness{
 					case AutoCondField.CarriersMatch:
 						//26.2. ONLY TO BE USED FOR DoNotBillInsuranceCheck AUTOMATION TRIGGER. Evaluated above, all of them together (ORed).
 						break;
+					default:
+						return false;//of a newer version: what this one cannot tell is not met
 				}
 			}
 			return true;
 		}
 
 		#region Comparisons
-		private static bool NeedsSheet(AutomationCondition automationCondition, long patNum) {
-			List<Sheet> listSheets=Sheets.GetForPatientForToday(patNum);
-			switch(automationCondition.Comparison) {//Find out what operand to use.
-				case AutoCondComparison.Equals:
-					//Loop through every sheet to find one that matches the condition.
-					for(int i=0;i<listSheets.Count;i++) {
-						if(listSheets[i].Description==automationCondition.CompareString) {//Operand based on AutoCondComparison.
-							return true;
-						}
-					}
-					break;
-				case AutoCondComparison.Contains:
-					for(int i=0;i<listSheets.Count;i++) {
-						if(listSheets[i].Description.ToLower().Contains(automationCondition.CompareString.ToLower())) {
-							return true;
-						}
-					}
-					break;
+		///<summary>Whether a text meets a condition; capitals play no part. A condition without a value is never met, nor is one with a comparison that a text doesn't have.</summary>
+		private static bool IsMatch(AutomationCondition automationCondition,string text) {
+			if(!HasTextComparison(automationCondition)) {
+				return false;
 			}
-			return false;
+			if(automationCondition.Comparison==AutoCondComparison.Contains) {
+				return (text??"").Contains(automationCondition.CompareString,StringComparison.OrdinalIgnoreCase);
+			}
+			return (text??"").Trim().Equals(automationCondition.CompareString.Trim(),StringComparison.OrdinalIgnoreCase);
+		}
+
+		private static bool HasTextComparison(AutomationCondition automationCondition) {
+			return !string.IsNullOrWhiteSpace(automationCondition.CompareString)
+				&& (automationCondition.Comparison==AutoCondComparison.Equals || automationCondition.Comparison==AutoCondComparison.Contains);
+		}
+
+		///<summary>True when the patient has no such sheet of today yet.</summary>
+		private static bool NeedsSheetComparison(AutomationCondition automationCondition,long patNum) {
+			return HasTextComparison(automationCondition) && !Sheets.GetForPatientForToday(patNum).Any(x => IsMatch(automationCondition,x.Description));
 		}
 
 		private static bool ProblemComparison(AutomationCondition automationCondition,long patNum) {
-			List<Disease> listDiseases=Diseases.Refresh(patNum,true);
-			switch(automationCondition.Comparison) {//Find out what operand to use.
-				case AutoCondComparison.Equals:
-					for(int i=0;i<listDiseases.Count;i++) {//Includes hidden
-						if(DiseaseDefs.GetName(listDiseases[i].DiseaseDefNum)==automationCondition.CompareString) {
-							return true;
-						}
-					}
-					break;
-				case AutoCondComparison.Contains:
-					for(int i=0;i<listDiseases.Count;i++) {
-						if(DiseaseDefs.GetName(listDiseases[i].DiseaseDefNum).ToLower().Contains(automationCondition.CompareString.ToLower())) {
-							return true;
-						}
-					}
-					break;
-			}
-			return false;
+			return Diseases.Refresh(patNum,true).Any(x => IsMatch(automationCondition,DiseaseDefs.GetName(x.DiseaseDefNum)));//Includes hidden
 		}
 
 		private static bool MedicationComparison(AutomationCondition automationCondition,long patNum) {
-			List<Medication> listMedication=Medications.GetMedicationsByPat(patNum);
-			switch(automationCondition.Comparison) {
-				case AutoCondComparison.Equals:
-					for(int i=0;i<listMedication.Count;i++) {
-						if(listMedication[i].MedName==automationCondition.CompareString) {
-							return true;
-						}
-					}
-					break;
-				case AutoCondComparison.Contains:
-					for(int i=0;i<listMedication.Count;i++) {
-						if(listMedication[i].MedName.ToLower().Contains(automationCondition.CompareString.ToLower())) {
-							return true;
-						}
-					}
-					break;
-			}
-			return false;
+			return Medications.GetMedicationsByPat(patNum).Any(x => IsMatch(automationCondition,x.MedName));
 		}
 
 		private static bool AllergyComparison(AutomationCondition automationCondition,long patNum) {
-			List<AllergyDef> listAllergyDefs=AllergyDefs.GetAllergyDefs(patNum,false);
-			switch(automationCondition.Comparison) {
-				case AutoCondComparison.Equals:
-					return listAllergyDefs.Any(x => x.Description==automationCondition.CompareString);
-				case AutoCondComparison.Contains:
-					return listAllergyDefs.Any(x => x.Description.ToLower().Contains(automationCondition.CompareString.ToLower()));
-				default:
-					return false;
-			}
+			return AllergyDefs.GetAllergyDefs(patNum,false).Any(x => IsMatch(automationCondition,x.Description));
 		}
 
 		private static bool AgeComparison(AutomationCondition automationCondition,long patNum) {
@@ -684,35 +646,11 @@ namespace OpenPmsDentalBusiness{
 
 		private static bool GenderComparison(AutomationCondition automationCondition,long patNum) {
 			Patient pat=Patients.GetPat(patNum);
-			switch(automationCondition.Comparison) {
-				case AutoCondComparison.Equals:
-					return (pat.Gender.ToString().Substring(0,1).ToLower()==automationCondition.CompareString.ToLower());
-				case AutoCondComparison.Contains:
-					return (pat.Gender.ToString().Substring(0,1).ToLower().Contains(automationCondition.CompareString.ToLower()));
-				default:
-					return false;
-			}
+			return IsMatch(automationCondition,pat.Gender.ToString().Substring(0,1));
 		}
 
 		private static bool LabresultComparison(AutomationCondition automationCondition,long patNum) {
-			List<LabResult> listLabResults=LabResults.GetAllForPatient(patNum);
-			switch(automationCondition.Comparison) {
-				case AutoCondComparison.Equals:
-					for(int i=0;i<listLabResults.Count;i++) {
-						if(listLabResults[i].TestName==automationCondition.CompareString) {
-							return true;
-						}
-					}
-					break;
-				case AutoCondComparison.Contains:
-					for(int i=0;i<listLabResults.Count;i++) {
-						if(listLabResults[i].TestName.ToLower().Contains(automationCondition.CompareString.ToLower())) {
-							return true;
-						}
-					}
-					break;
-			}
-			return false;
+			return LabResults.GetAllForPatient(patNum).Any(x => IsMatch(automationCondition,x.TestName));
 		}
 
 		///<summary>Returns false if the insurance plan is effective.  True if today is outside of the insurance effective date range.</summary>
@@ -725,7 +663,7 @@ namespace OpenPmsDentalBusiness{
 			if(insSub==null) {
 				return false;
 			}
-			if(DateTime.Today>=insSub.DateEffective && DateTime.Today<=insSub.DateTerm) {
+			if(DateTime.Today>=insSub.DateEffective && (insSub.DateTerm.Year<1880 || DateTime.Today<=insSub.DateTerm)) {//without a last day it goes on
 				return false;//Allen - Not not effective
 			}
 			return true;
@@ -738,14 +676,7 @@ namespace OpenPmsDentalBusiness{
 			if(defBillType==null) {
 				return false;
 			}
-			switch(automationCondition.Comparison) {
-				case AutoCondComparison.Equals:
-					return defBillType.ItemName.ToLower()==automationCondition.CompareString.ToLower();
-				case AutoCondComparison.Contains:
-					return defBillType.ItemName.ToLower().Contains(automationCondition.CompareString.ToLower());
-				default:
-					return false;
-			}
+			return IsMatch(automationCondition,defBillType.ItemName);
 		}
 
 		///<summary>Returns true if the patient is a RxPat and if IsProcRequired is true</summary>
@@ -793,14 +724,7 @@ namespace OpenPmsDentalBusiness{
 				return false;
 			}
 			List<InsSub> listInsSubs=InsSubs.GetMany(listPatPlans.Select(x => x.InsSubNum).ToList());
-			switch(automationCondition.Comparison) {
-				case AutoCondComparison.Equals:
-					return listInsSubs.Any(x => x.PlanNum.ToString().ToLower()==automationCondition.CompareString.ToLower());
-				case AutoCondComparison.Contains:
-					return listInsSubs.Any(x => x.PlanNum.ToString().ToLower().Contains(automationCondition.CompareString.ToLower()));
-				default:
-					return false;
-			}
+			return listInsSubs.Any(x => IsMatch(automationCondition,x.PlanNum.ToString()));
 		}
 
 		///<summary>Returns true if the claim contains the ProcCode supplied.</summary>
