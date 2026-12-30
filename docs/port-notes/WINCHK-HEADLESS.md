@@ -414,7 +414,7 @@ answers no UAC prompt, prints nothing, sends nothing and changes no Windows sett
 
 **The launch checks (LAUNCH-3b, decision 25).** Every "For a person" row above, the PARTLY items of section 6 and the gate's other person
 checks (the Middle Tier as a Windows service, the clean install, the Direct LDAP resolver, the WebView2 windows) are one checklist for the
-owner: [docs/admin/launch-checks-3b.md](../admin/launch-checks-3b.md), with the command or steps, the time, what each changes and what to send back.
+owner: [docs/reports/launch-checks-3b.md](../reports/launch-checks-3b.md), with the command or steps, the time, what each changes and what to send back.
 D7 (group D, `DETests.D7_WebView2Windows`) is the WebView2 window check of that list; the lead runs it at the next connected session.
 
 ### 4. Program defects found and fixed (same behaviour as net48)

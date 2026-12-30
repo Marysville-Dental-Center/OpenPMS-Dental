@@ -25,7 +25,6 @@ Also here: the [roadmap](roadmap.md), [how Open PMS - Dental differs from Open D
 | [db-connection-security.md](admin/db-connection-security.md) | The server side of encrypted database connections and the program's database account |
 | [adoption-runbook.md](admin/adoption-runbook.md) | Moving an office from Open Dental, step by step, with checks and rollback |
 | [intraoral-capture-setup.md](admin/intraoral-capture-setup.md) | Setting up intraoral X-ray capture in a clinic, and what its notices mean |
-| [launch-checks-3b.md](admin/launch-checks-3b.md) | The owner's checklist for the 64-bit .NET 10 build |
 
 ## develop: building and releasing
 

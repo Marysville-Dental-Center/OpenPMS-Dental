@@ -2,6 +2,9 @@
 
 With a Windows domain, staff can sign in to Open PMS with their Windows account. Each user is linked to one account. This window shows all of them at once.
 
+> **Planned:** with the next large release, everybody signs in with their Windows account, and Open PMS keeps no passwords of its own. Without a linked account nobody gets in, and a badge without one ends. Link every user
+> before then, and see that two administrators have [signed in that way once](#show-that-it-works).
+
 You need **Security Admin**, and domain login with the domain's path in Setup > Users and Security > Security > Global Security Settings.
 
 ![Windows Accounts](../screenshots/howto-windows-accounts.png)

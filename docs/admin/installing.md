@@ -62,6 +62,9 @@ Silent installs, the setup's switches and the uninstall are described in the rel
 
 ## Users and passwords
 
+> **Planned:** with the next large release, everybody signs in with their Windows account, and Open PMS keeps no passwords of its own; so the practice needs a Windows domain. Prepare it with
+> [Link users to their Windows accounts](../how-to/link-users-to-windows-accounts.md). Until then, what follows holds.
+
 - **A new user** gets a start password unless one is typed: the program makes it, shows it once, and the user must change it at the first log on.
 - **A new database** opens as its first administrator, without the log-on window. It is new while no user has a password or a Windows account, domain login is off, and there is no patient.
 - **A blank password** signs in nobody else but an administrator in the case below. Give every user a password; Tools, Database Maintenance names those without one.

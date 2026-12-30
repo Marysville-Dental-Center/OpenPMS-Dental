@@ -423,6 +423,9 @@ office uses it. Write the list down, per computer.
 [server] `sudo mariadb -e "SELECT user,host FROM mysql.user"`, the jobs on `<db-server>` (`sudo crontab -l; ls /etc/cron.d /etc/cron.daily;
 systemctl list-timers --all --no-pager`), and ask each vendor. They are paused in step 1.2 and pointed at `opendental_pms` in step 9.
 
+**Planned:** with the next large release the program works through the OpenPMS API, which is then the one that writes the database. So ask each vendor now whether their program can read through the API in place of the database, and whether it writes
+anything: what it writes may go against the API's rules.
+
 For each such program, also write down, from its configuration and its owner (vendor, or whoever wrote it):
 
 - **Where it is pointed at `opendental`**: the file, setting or environment variable that names the database, and the computer.
@@ -448,6 +451,13 @@ For each such program, also write down, from its configuration and its owner (ve
 - **Whether it loads files from the Open Dental program folder** (for example Open Dental's `MySqlConnector.dll` from
   `C:\Program Files (x86)\Open Dental`): step 2.1 uninstalls Open Dental, so such a program stops working. Give it its own copy before the
   day.
+
+0.4.1. **What the practice gives up, or has to wait for.** Go through this with the owner before the day is set, and write the answers on the checklist:
+
+- **HL7 messages** (the services `OpenDentalHL7` of step 0.3, or a definition that is on under Setup > HL7): with them on, wait until the OpenPMS API exchanges them ([design](../specs/api-hl7.md)), or decide how that work is done meanwhile (step 2).
+- **User queries and report files of the practice's own (RDL): planned to end with the next large release.** List those that staff use, and which built-in report has the same figures. They are kept by the adoption and work until then.
+- **Windows accounts: planned to be the only way to sign in from the next large release on.** The practice needs a Windows domain and an account for each person ([how-to](../how-to/link-users-to-windows-accounts.md)). Without a domain, talk about it before the
+  move.
 
 0.5. **Workstations.** For every computer that runs Open Dental, write down: its name, the Open Dental folder (usually
 `C:\Program Files (x86)\Open Dental`), and the server, database and user in that folder's `FreeDentalConfig.xml`. This list is used in steps
@@ -1022,7 +1032,7 @@ backup jobs on `<db-server>` to back up `opendental_pms`. For each program, in t
    if it needed a change for the 26.2 schema).
 4. Its own check (its health check or log, a read and, if it writes, a test record that is deleted afterwards in this program).
 
-Note on the checklist which programs were repointed, and when.
+Note on the checklist which programs were repointed, and when, and what each vendor said about reading through the OpenPMS API (step 0.4): with a later release the other programs have to stop reading the database.
 
 ## 10. Go live
 
@@ -1143,6 +1153,7 @@ Sign each line with time and initials.
 | 0.2 | Versions; FLOAT check filed; fork migration preview | 25.3.47.0 / 25.3.54.0 (or 25.3.48.0 / 25.3.48.0), `migration-preview` first line "Versions: adoptable", not corrupted, no update running; `float-check` exit 0 or 6, file kept; `migration-preview` exit 0, each report row rename written here (old name, new name, DisplayReportNum), or "none"; NULL notes ___, preferences ___, PhoneExtension grants moved ___, user groups BlockoutAdd ___ / BlockoutDelete ___; DXC Patient Credit Score row disabled ___ (ProgramNum or none), buttons deleted ___; Trojan Express Collect row disabled ___ (ProgramNum or none), buttons deleted ___; UDS+ row after DisplayReportNum ___, rows moved ___, user groups granted ___; Insurance History code groups added ___ (name and History Proc Code); settings read under Open Dental's names, each shown value written here (or the line kept with the file); step 2026110731 changes no preference row | |
 | 0.3 | Services and tasks listed, per computer (both service queries) | List filed | |
 | 0.4 | Direct database users and jobs listed | List filed: per program its configuration, account and grants (`GRANT` statements for `opendental_pms` prepared), the tables it writes, its additions to the database, files it loads from the Open Dental folder; each problem solved or given to the developers | |
+| 0.4.1 | HL7 messages, user queries and own report files, Windows accounts: looked at with the owner | The owner's answers written down | |
 | 0.5 | Workstations listed, with folder, database and MariaDB user | List filed | |
 | 0.6 | Owner's answer on the preparation dry run | Yes / no, signed | |
 | 0.6 | If yes, outside office hours: services stopped, nobody connected, folder copy, dry run, `credentials` | `connections` exit 0; `IDENTICAL`, `active`; `Dry run: PASS`; times filed | |

@@ -1,5 +1,7 @@
 # Launch checks of stage 3b (.NET 10 x64): the checklist for the owner
 
+**History.** These checks were made for the first releases of the 64-bit .NET 10 program (November 2026). The page is kept as it was; no release needs it now.
+
 The stage 3b gate (`docs/specs/net10-plan.md`, the 3b full-test gate paragraph and section 6's "Stage 3b (net10)" item) has checks that
 no automatic test run can make: they need an elevated PowerShell, a clean Windows, the desktop, real hardware or a vendor's software. With
 `net10/switch` merged into `main` (decision 25), they are **launch checks**: each is done once before a release, on a test PC,

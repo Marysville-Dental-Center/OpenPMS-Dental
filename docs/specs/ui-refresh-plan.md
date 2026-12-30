@@ -1979,7 +1979,7 @@ their own fonts from the real DPI). So G-UI2's approval for UI-3 and for UI-2b i
 selected row, the dashboard (`FormDashboardEditTab`) and Central Manager's main window. The lead lists the screens in the gallery
 page; the owner notes "fine" or what looks wrong. UI-2a-2, which has no gallery, gets the same check at 150% for the dashboard and
 Central Manager before it merges (section 7), because the scan's simulated scales do not reach the plain forms. The same check stays in the
-launch checks (`docs/admin/launch-checks-3b.md`, item 8, "the screenshot pass's items for a person") for the final build.
+launch checks (`docs/reports/launch-checks-3b.md`, item 8, "the screenshot pass's items for a person") for the final build.
 
 ---
 

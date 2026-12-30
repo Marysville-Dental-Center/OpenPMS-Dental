@@ -16,6 +16,14 @@ is called **adoption**. It runs once, on a copy, never on the live database, and
 
 Your version is in Open Dental under Help > About, and in the `DataBaseVersion` preference.
 
+## Look at these first
+
+- **Messages with other programs (HL7):** the setup installs no HL7 service, so messages with a medical record system or a laboratory stop. A practice that depends on them waits until the OpenPMS API exchanges them ([design](../specs/api-hl7.md)).
+- **Programs that read the database themselves,** such as reporting tools or portals: list them now. They go on after the move, when they are pointed at the new database.
+
+> **Planned:** with the next large release, more of a practice's day changes. Everybody signs in with a Windows account, so the practice needs a Windows domain and [a linked account for each person](link-users-to-windows-accounts.md).
+> User Query and report files of your own end. And the program works through the practice's own OpenPMS API server; other programs that read the database have to be changed in the end. Count on it before you move.
+
 ## Steps
 
 For an office, follow the full procedure, [the adoption runbook](../admin/adoption-runbook.md): it has every command, what to expect, a second

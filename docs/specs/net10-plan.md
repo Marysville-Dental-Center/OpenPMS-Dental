@@ -2052,7 +2052,7 @@ The owner answered the plan's questions "as recommended", with the corrections b
 25. **The 3b merge after the automated gate (owner, 2026-11-16: "B").** `net10/switch` merges into `main` once the main merge (S3b-MAIN)
     and a Full x64 run on the final tree are green, without waiting for the gate's person checks. Nothing in production runs the program
     (decision 22), so a defect a person check finds is fixed on `main` like any other. The person checks become launch checks before a
-    release (`docs/admin/launch-checks-3b.md`, package LAUNCH-3b): the clean install without .NET (Windows Sandbox), the self-update from a
+    release (`docs/reports/launch-checks-3b.md`, package LAUNCH-3b): the clean install without .NET (Windows Sandbox), the self-update from a
     standard user, the Middle Tier as a Windows service, a Direct message through the LDAP resolver, a WebView2 window, a real sensor
     through the 64-bit TWAINDSM, each helper link where a test PC has the vendor software, and the screenshot pass's PARTLY items; the WPF
     picture suites run again at the next connected session (the final Full run ran disconnected).
