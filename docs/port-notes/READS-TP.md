@@ -45,7 +45,7 @@ With reading on a button asks for what the module does not have, and for no more
 
 - **Add Procedures** sends what was entered (code, tooth, surface, range, dates, priority, status). The provider, the clinic, the place of service, the medical code and the fee are the service's to fill in, so the program reads neither the coverage nor the fees for them.
   **Not to be switched on before the service says yes:** `createProcedures` has to fill them in by the program's rule (`ChartModules.SetFieldsForEntry`): the code's own provider; else that of today's appointment that is not planned, for a hygiene code its hygienist; else the patient's primary provider, for a hygiene code the secondary one; for a hidden primary
-  provider the default of the clinic or the practice; the clinic of that appointment, else the patient's. Its description names other defaults. Asked for on 2026-12-29.
+  provider the default of the clinic or the practice; the clinic of that appointment, else the patient's. The service has said yes; its description follows. The rule, with the fee, is in the made-up cases of [ProcedureEntryCases.json](../../tests/BTPTests/ProcedureEntryCases.json), which the program's test and the service's both run.
 - **Plan Appt** finds a procedure that is planned already in the module's rows, and does not count the planned appointments: the service puts a new one after the others.
 - **Save TP** no longer reads the attachments, which the service does not need.
 - **Classic print, e-mail and Edit Claim of a preauthorization** read the patient and the family; the drawing comes with the paper's answer.

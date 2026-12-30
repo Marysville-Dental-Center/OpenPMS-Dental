@@ -590,6 +590,15 @@ namespace OpenPmsDentalBusiness{
 					}
 				}
 			}
+			//Add feesched of the clinic's default provider, who is entered in the place of a hidden provider (ChartModules.SetFieldsForEntry)---------------
+			if(listAppointments!=null && listClinicNums!=null){//only when the providers aren't set yet
+				for(int i=0;i<listClinicNums.Count;i++) {
+					Provider provDefaultOfClinic=Providers.GetProv(Clinics.GetClinic(listClinicNums[i])?.DefaultProv??0);
+					if(provDefaultOfClinic!=null && provDefaultOfClinic.FeeSched!=0 && !listFeeScheds.Contains(provDefaultOfClinic.FeeSched)) {
+						listFeeScheds.Add(provDefaultOfClinic.FeeSched);
+					}
+				}
+			}
 			//Add feesched for patient.  Rare. --------------------------------------------------------------------------------------------------
 			if(patFeeSched!=0){
 				if(!listFeeScheds.Contains(patFeeSched)){
@@ -625,6 +634,13 @@ namespace OpenPmsDentalBusiness{
 				for(int i=0;i<listClinicNums.Count;i++) {
 					if(listClinicNums[i]!=0 && !listClinicNumsOut.Contains(listClinicNums[i])){
 						listClinicNumsOut.Add(listClinicNums[i]);//proc ClinicNums
+					}
+				}
+			}
+			if(listAppointments!=null){
+				for(int i=0;i<listAppointments.Count;i++) {
+					if(listAppointments[i].ClinicNum!=0 && !listClinicNumsOut.Contains(listAppointments[i].ClinicNum)){
+						listClinicNumsOut.Add(listAppointments[i].ClinicNum);//a new procedure gets the clinic of today's appointment
 					}
 				}
 			}

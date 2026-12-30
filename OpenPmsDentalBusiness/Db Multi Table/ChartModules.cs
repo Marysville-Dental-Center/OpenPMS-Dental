@@ -2087,6 +2087,7 @@ namespace OpenPmsDentalBusiness {
 			long prognosisNum,long provNum=0,string note="")
 		{
 			procedure.PatNum=patientData.PatNum;
+			procedure.ProcStatus=procStatNew;//before the fee, which for a completed procedure is that of its day
 			if(procStatNew!=ProcStat.EO) {
 				procedure.ProcDate=procedure.DateTP;
 			}
@@ -2110,16 +2111,11 @@ namespace OpenPmsDentalBusiness {
 						procedure.ClinicNum=listAppointments[0].ClinicNum;
 					}
 				}
-				if(Providers.GetProv(provPri).IsHidden) {
-					//If the Patient's Primary Provider is hidden, use the patient's clinic's default provider, or practice default provider
-					if(PrefC.HasClinicsEnabled){
-						provPri=Providers.GetDefaultProvider(patientData.Patient.ClinicNum).ProvNum;
-					}
-					else {
-						provPri=Providers.GetDefaultProvider().ProvNum;
-					}
+				if(Providers.GetProv(provPri)?.IsHidden??true) {
+					//If the Patient's Primary Provider is hidden or missing, use the patient's clinic's default provider, or practice default provider
+					provPri=Providers.GetDefaultProvider(PrefC.HasClinicsEnabled ? patientData.Patient.ClinicNum : 0)?.ProvNum??0;
 				}
-				if(procedureCode.IsHygiene && provSec!=0 && !Providers.GetProv(provSec).IsHidden) {//Do not assign Sec. Provider's to Procedures when hidden
+				if(procedureCode.IsHygiene && !(Providers.GetProv(provSec)?.IsHidden??true)) {//Do not assign Sec. Provider's to Procedures when hidden or missing
 					procedure.ProvNum=provSec;
 				}
 				else {
@@ -2151,7 +2147,6 @@ namespace OpenPmsDentalBusiness {
 			}
 			//surf
 			//toothnum
-			procedure.ProcStatus=procStatNew;
 			procedure.BaseUnits=procedureCode.BaseUnits;
 			procedure.SiteNum=patientData.Patient.SiteNum;
 			procedure.RevCode=procedureCode.RevenueCodeDefault;
