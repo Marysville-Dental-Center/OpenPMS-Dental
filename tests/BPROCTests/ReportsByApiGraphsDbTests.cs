@@ -188,7 +188,7 @@ namespace BPROCTests {
 			Func<string,ReportRunRequest,OpenPmsDentalBusiness.Api.ReportRun> funcAnswer=ReportRuns.FuncAnswerOverride!;
 			ReportRuns.FuncAnswerOverride=(report,reportRunRequest) => {
 				OpenPmsDentalBusiness.Api.ReportRun reportRun=funcAnswer(report,reportRunRequest);
-				DashboardARs.Truncate();
+				DataCore.NonQ("TRUNCATE dashboardar");//not DashboardARs.Truncate: with this report read through the API that asks the service, which keeps the months then
 				return reportRun;
 			};
 		}
