@@ -62,12 +62,6 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 				}
 			}
 			ListItems=listItems;
-			foreach(JsonNode? jsonNodeItem in jsonObject["Items"]!.AsArray()) {//STAND-IN: until the API client's ClaimToSend has Validation
-				if(jsonNodeItem?["Validation"] is JsonObject jsonObjectValidation) {
-					ClaimValidation claimValidation=ReadFacts<ClaimValidation>(jsonObjectValidation,"Items.Validation");
-					listItems.FindAll(x => x.ClaimNum==claimValidation.ClaimNum).ForEach(x => x.ClaimValidationOfRow=claimValidation);
-				}
-			}
 		}
 
 		private ClaimSendQueueItem MakeItem(ClaimToSend claimToSend) {
@@ -89,6 +83,7 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 				HasIcd9=claimToSend.HasIcd9,
 				ProcedureCodeString=string.Join(", ",claimToSend.ProcCodes),
 				SecDateTEdit=claimToSend.SecDateTEdit==null ? DateTime.MinValue : PracticeClock.FromApi(claimToSend.SecDateTEdit.Value),
+				ClaimValidationOfRow=claimToSend.Validation,
 				Warnings=claimToSend.UnconfirmedSend==null ? null : UnconfirmedSends.GetWarning(PracticeClock.FromApi(claimToSend.UnconfirmedSend.Value)),
 			};
 		}
@@ -124,8 +119,8 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 			if(!ApiOperations.SaveClaimEdit.Screens.Contains(ApiOperations.GetClaimsToSend.OperationId) || !ApiClaims.IsCheckingTheClaims() || !ApiClaims.IsToSendValidationServed()) {
 				return null;
 			}
-			return ApiNamedScreen.Of(new ApiCall(ApiOperations.GetClaimsToSend) { Query=new[] {//STAND-IN: the parameters are of our own until the API client has them
-				KeyValuePair.Create("ClaimNums",claimNum.ToString(CultureInfo.InvariantCulture)),KeyValuePair.Create("Parts","Validation") } },typeof(JsonObject));
+			return ApiNamedScreen.Of(new ApiCall(ApiOperations.GetClaimsToSend) { Query=new[] {
+				KeyValuePair.Create("ClaimNums",claimNum.ToString(CultureInfo.InvariantCulture)),KeyValuePair.Create("Parts",nameof(ClaimToSend.Validation)) } },typeof(JsonObject));
 		}
 
 		///<summary>The save is done, whatever is wrong with this.</summary>

@@ -383,15 +383,14 @@ namespace OpenPmsApi.Tests {
 			_dictClaimsDb[81]=claim.Copy();
 			Fake.AnswerJson("getClaim",new Claim { ClaimNum=81 },"\"6\"");
 			Fake.AnswerJson("saveClaimEdit",new Claim { ClaimNum=81 });
-			JsonNode? validation=JsonNode.Parse("{\"ClaimNum\":81,\"CanSend\":false,\"MissingData\":[\"Patient City\"],\"Warnings\":[],\"Findings\":[{\"Kind\":\"Other\",\"Text\":\"Patient City\",\"IsWarning\":false}]}");
+			ClaimValidation? validation=new ClaimValidation { ClaimNum=81,MissingData=new List<string> { "Patient City" },Findings=new List<ClaimFinding> { new ClaimFinding { Kind="Other",Text="Patient City" } } };
 			string result="There";
 			List<string> listHeaders=new List<string>();
 			_server.FuncScreen=(header,recordedRequest,answer) => {
 				listHeaders.Add(Uri.UnescapeDataString(header));
 				JsonObject jsonNodeItem=ScreenPractice.ToNode(new ClaimToSend {//with its members that are null, as the API sends them: the client wants each of them
 					ClaimNum=81,PatNum=12,PatName="Sample, Anna",ClaimStatus="W",MedType="Dental",NoSendElect="SendElect",
-					CanSendElect=true,Ordinal=1,ClinicNum=2,SecDateTEdit=new DateTimeOffset(new DateTime(2026,11,5,9,0,0)) });
-				jsonNodeItem["Validation"]=validation?.DeepClone();
+					CanSendElect=true,Ordinal=1,ClinicNum=2,SecDateTEdit=new DateTimeOffset(new DateTime(2026,11,5,9,0,0)),Validation=validation });
 				return new JsonObject { ["Operation"]="getClaimsToSend",["Result"]=result,["AsOf"]="s1.5",["Body"]=result=="There" ? new JsonObject { ["Items"]=new JsonArray(jsonNodeItem) } : null }.ToJsonString();
 			};
 			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Claims;
