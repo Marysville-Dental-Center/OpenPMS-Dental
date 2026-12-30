@@ -120,7 +120,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>createClaimPayment: a payment with nothing attached (partial), as the program's insert. jsonObjectCreate is a ClaimPaymentToCreate.
 		///Throws ApiException.</summary>
 		public static ClaimPayment CreateClaimPayment(JsonObject jsonObjectCreate,object? saved=null) {
-			return SaveMoney<ClaimPayment>(saved??new object(),ApiOperations.CreateClaimPayment,null,jsonObjectCreate,isNew:true,funcIsThere:(x,_) => IsClaimPaymentAsSent(x?.ClaimPaymentNum,jsonObjectCreate))!.Value ?? new ClaimPayment();
+			return SaveMoney<ClaimPayment>(saved??new object(),ApiOperations.CreateClaimPayment,null,jsonObjectCreate,isNew:true,funcIsThere:(x,_) => IsClaimPaymentAsSent(ApiOperations.CreateClaimPayment,x?.ClaimPaymentNum,jsonObjectCreate))!.Value ?? new ClaimPayment();
 		}
 
 		///<summary>updateClaimPayment with the payment's ETag read now: jsonObjectUpdate is a ClaimPaymentToUpdate. context (CLAIMS-MOVE-13, S8):
@@ -128,7 +128,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///Throws ApiException. actionRead: SaveClaimProc.</summary>
 		public static ClaimPayment? UpdateClaimPayment(long claimPaymentNum,JsonObject jsonObjectUpdate,string? context=null,object? saved=null,Action<ClaimPayment>? actionRead=null) {
 			return SaveMoney<ClaimPayment>(saved??new object(),ApiOperations.UpdateClaimPayment,PathClaimPayment(claimPaymentNum),jsonObjectUpdate,funcReadETag:() => GetClaimPaymentETag(claimPaymentNum,actionRead),
-				isNew:jsonObjectUpdate.ContainsKey("AutoDeposit"),listQuery:QueryContext(context),funcIsThere:(_,__) => IsClaimPaymentAsSent(claimPaymentNum,jsonObjectUpdate))!.Value;
+				isNew:jsonObjectUpdate.ContainsKey("AutoDeposit"),listQuery:QueryContext(context),funcIsThere:(_,__) => IsClaimPaymentAsSent(ApiOperations.UpdateClaimPayment,claimPaymentNum,jsonObjectUpdate))!.Value;
 		}
 
 		///<summary>deleteClaimPayment with the payment's ETag read now: the program's delete (its claim procedures detached, an automatic deposit

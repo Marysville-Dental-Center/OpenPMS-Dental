@@ -81,10 +81,10 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>receiveEraClaim: the ERA claim payment window's save (G18) with the window's rows (rows previewEraClaim made named by RowKey), its
 		///questions asked through funcAsk. False when a question was cancelled: nothing was written. Throws ApiException. saved: SaveMoney.</summary>
 		public static bool ReceiveEraClaim(long etransNum,ReceiveEraClaimRequest receiveEraClaimRequest,Func<ApiQuestion,string?> funcAsk,object? saved=null,Func<IReadOnlyCollection<long>?,bool>? funcIsThere=null,
-			IReadOnlyCollection<long>? listNumsBefore=null)
+			Func<IReadOnlyCollection<long>?>? funcNumsBefore=null)
 		{
 			return SaveMoney<ApiEmpty>(saved??new object(),ApiOperations.ReceiveEraClaim,PathEtrans(etransNum),receiveEraClaimRequest,funcAsk,isNew:true,answersIn:nameof(ReceiveEraClaimRequest.Payment),
-				funcIsThere:(_,x) => funcIsThere==null || funcIsThere(x),funcNumsBefore:() => listNumsBefore)!=null;
+				funcIsThere:(_,x) => funcIsThere==null || funcIsThere(x),funcNumsBefore:funcNumsBefore)!=null;
 		}
 
 		///<summary>splitEraClaim: the ERA claim payment window's Split Procs (G18), the overpaid check's question asked through funcAsk. Null when a

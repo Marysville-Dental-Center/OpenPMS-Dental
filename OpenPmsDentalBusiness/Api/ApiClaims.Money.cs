@@ -26,19 +26,24 @@ namespace OpenPmsDentalBusiness.Api {
 			return claimPaymentNum==null || claimPaymentNum==0 || IsThere(ApiOperations.GetClaimPayment,PathClaimPayment(claimPaymentNum.Value));
 		}
 
-		///<summary>With the amount, the date and the check number that were sent: somebody can have corrected it since. Throws 404 when it is gone.</summary>
-		private static bool IsClaimPaymentAsSent(long? claimPaymentNum,JsonObject body) {
+		///<summary>With the amount, the date and the check number that were sent: somebody can have corrected it since, which it throws (MoneySaves.MakeChangedSince). Throws 404 when it is gone.</summary>
+		private static bool IsClaimPaymentAsSent(ApiOperation apiOperation,long? claimPaymentNum,JsonObject body) {
 			if(claimPaymentNum==null || claimPaymentNum==0) {
 				return true;
 			}
 			ClaimPayment? claimPayment=Send<ClaimPayment>(new ApiCall(ApiOperations.GetClaimPayment) { PathValues=PathClaimPayment(claimPaymentNum.Value) }).Value;
-			if(claimPayment?.CheckAmt!=null && body["CheckAmt"]!=null && claimPayment.CheckAmt!=(decimal)body["CheckAmt"]!) {
-				return false;
+			if(claimPayment==null) {
+				return true;
 			}
-			if(claimPayment?.CheckDate!=null && body["CheckDate"]!=null && claimPayment.CheckDate.Value.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture)!=(string)body["CheckDate"]!) {
-				return false;
+			bool isAsSent=(claimPayment.CheckAmt==null || body["CheckAmt"]==null || claimPayment.CheckAmt==(decimal)body["CheckAmt"]!)
+				&& (claimPayment.CheckDate==null || body["CheckDate"]==null || claimPayment.CheckDate.Value.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture)==(string)body["CheckDate"]!)
+				&& (claimPayment.CheckNum==null || body["CheckNum"]==null || claimPayment.CheckNum.Trim()==((string)body["CheckNum"]!).Trim());
+			if(isAsSent) {
+				return true;
 			}
-			return claimPayment?.CheckNum==null || body["CheckNum"]==null || claimPayment.CheckNum.Trim()==((string)body["CheckNum"]!).Trim();
+			System.Globalization.CultureInfo cultureInfo=System.Globalization.CultureInfo.CurrentCulture;
+			throw Ledger.MoneySaves.MakeChangedSince(apiOperation,Lans.g("FormClaimPayEdit","Amount")+" "+(claimPayment.CheckAmt??0).ToString("n",cultureInfo)+", "+Lans.g("FormClaimPayEdit","Date")+" "
+				+claimPayment.CheckDate?.ToString("d",cultureInfo)+", "+Lans.g("FormClaimPayEdit","Check #")+" "+claimPayment.CheckNum);
 		}
 
 		///<summary>The API looked at this very save and refused it, so nothing of it is there: with its key, one that was done would have been answered. Anything else says nothing of an earlier try with the same key:
@@ -120,7 +125,11 @@ namespace OpenPmsDentalBusiness.Api {
 					apiSession.KeptSaves.NoteMoney(apiKeptSave,isSettled:ex.Code==Ledger.LedgerCalls.CodeSaveClosed,record);//a person has settled it: another window may mean a new one
 					throw;
 				}
-				catch(ApiException ex) when(ex.Code==Ledger.MoneySaves.CodeDeletedSince) {
+				catch(ApiException ex) when(ex.Code==Ledger.MoneySaves.CodeChangedSince && apiOperation.OperationId!=ApiOperations.UpdateClaimPayment.OperationId) {
+					apiSession.KeptSaves.Keep(saved,apiKeptSave);
+					throw;
+				}
+				catch(ApiException ex) when(ex.Code==Ledger.MoneySaves.CodeDeletedSince || ex.Code==Ledger.MoneySaves.CodeChangedSince) {//an update makes no second one: the next is compared with what the window read
 					apiSession.KeptSaves.Forget(saved);
 					apiSession.KeptSaves.NoteMoney(apiKeptSave,isSettled:true);
 					throw;

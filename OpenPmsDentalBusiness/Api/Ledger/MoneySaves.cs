@@ -71,17 +71,19 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 
 		///<summary>What was saved at an earlier try is not there any more: the key of that try is over, nothing was saved now, and the same again is a new save.</summary>
 		public const string CodeDeletedSince="deleted_since";
+		///<summary>What was saved at an earlier try is there, and somebody has changed it since: the key of that try stays, so that the same again makes no second one, however often it is pressed.</summary>
+		public const string CodeChangedSince="changed_since";
 		private const string CODE_NOT_LOOKED_UP="not_looked_up";
 
 		///<summary>After a success that went with the key of an earlier try without an answer, and before anybody believes it: the API answers an old key as it did the first time, also when the record was deleted since,
-		///here or on another computer. apiOperation: the save's. funcIsThere reads the record. Throws ApiException with CodeDeletedSince when it is gone (404 too): the caller then ends the key. When it can't be read
+		///here or on another computer. apiOperation: the save's. funcIsThere reads the record. Throws ApiException with CodeDeletedSince when it is gone (404 too): the caller then ends the key. With CodeChangedSince, from funcIsThere, when it is there and is not as it was sent: the key stays. When it can't be read
 		///now, it throws as for a save without an answer: the key stays, and the same button tries again. A reading that is refused for another reason tells nothing, and the save is taken as done.</summary>
 		public static void CheckStillThere(ApiOperation apiOperation,Func<bool> funcIsThere) {
 			bool isThere;
 			try {
 				isThere=funcIsThere();
 			}
-			catch(ApiException ex) when(ex.Code==CodeDeletedSince) {//funcIsThere has more to say of it (MakeDeletedSince)
+			catch(ApiException ex) when(ex.Code==CodeDeletedSince || ex.Code==CodeChangedSince) {//funcIsThere has more to say of it (MakeDeletedSince, MakeChangedSince)
 				throw;
 			}
 			catch(ApiException ex) when(ex.Status==404) {
@@ -106,8 +108,15 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///<summary>isPartThere: some of its rows are there, and some not.</summary>
 		public static ApiException MakeDeletedSince(ApiOperation apiOperation,bool isPartThere=false) {
 			ApiLog.Write("What "+apiOperation.OperationId+" saved at an earlier try is not there any more"+(isPartThere ? ", but for a part of it" : "")+": its key is over.");
-			return new ApiException(apiOperation.OperationId,409,CodeDeletedSince,"",G("This was saved at an earlier try, whose answer did not arrive, and it has been deleted or changed since then. Nothing was saved now.")
+			return new ApiException(apiOperation.OperationId,409,CodeDeletedSince,"",G("This was saved at an earlier try, whose answer did not arrive, and it has been deleted since then. Nothing was saved now.")
 				+(isPartThere ? " "+G("Part of it is still there.") : "")+"\r\n\r\n"+G("Look at what is there. To enter it again, press the button once more."));
+		}
+
+		///<summary>textNow: what it says now, in staff's words.</summary>
+		public static ApiException MakeChangedSince(ApiOperation apiOperation,string textNow) {
+			ApiLog.Write("What "+apiOperation.OperationId+" saved at an earlier try was changed since: nothing is sent again.");
+			return new ApiException(apiOperation.OperationId,409,CodeChangedSince,"",G("This was saved at an earlier try, whose answer did not arrive, and somebody has changed it since then. It is there. Nothing was saved now.")
+				+(textNow=="" ? "" : "\r\n"+G("It says now:")+" "+textNow)+"\r\n\r\n"+G("Close the window, and open it from the list or the claim to see it."));
 		}
 
 		private static ApiException MakeNotLookedUp(ApiOperation apiOperation,Exception exception) {

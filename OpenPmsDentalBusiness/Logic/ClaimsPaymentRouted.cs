@@ -22,7 +22,7 @@ namespace OpenPmsDentalBusiness {
 		public List<ClaimProc> ListClaimProcs { get; }=new List<ClaimProc>();
 		///<summary>The window's payment, for ApiClaims.SaveMoney.</summary>
 		internal object Saved { get; }=new object();
-		///<summary>The rows that the claim had when the window was opened (IsEntryThere). Null: not all of them were read.</summary>
+		///<summary>The rows that the claim had when the window was opened (IsEntryThere). Null: not all of them were read (GetNumsBefore).</summary>
 		public IReadOnlyCollection<long>? ClaimProcNumsBefore { get; set; }
 		private readonly List<Api.EraLineWithoutRow> _listLinesWithoutRow=new List<Api.EraLineWithoutRow>();
 		///<summary>What of this claim, or of the payment, can't be read in the ERA, with the API's sentences for staff.</summary>
@@ -420,10 +420,13 @@ namespace OpenPmsDentalBusiness {
 				InsPayPlanNum=eraClaimPayRouted.InsPayPlanNum>0 ? eraClaimPayRouted.InsPayPlanNum : (long?)null,
 				IncludeWriteOffPercCoPay=isIncludeWriteOffPercCoPay,
 			};
+			//Those that are paid with it: a procedure that the ERA leaves open stays as it is, and the rows of a supplemental transfer are taken away after the payment.
+			ClaimPaymentEntry claimPaymentEntryPaid=new ClaimPaymentEntry { Mode=receiveEraClaimRequest.Payment.Mode,
+				Procedures=receiveEraClaimRequest.Payment.Procedures!.Where((x,i) => listClaimProcs[i].Status!=ClaimProcStatus.NotReceived && !listClaimProcs[i].IsTransfer).ToList() };
 			try {
 				ApiEmpty? apiEmpty=ClaimsNextInsurance.SendAsking(funcAskUsed => Api.Ledger.MoneySaves.TryAgain(() =>
 					ApiClaims.ReceiveEraClaim(eraClaimPayRouted.EtransNum,receiveEraClaimRequest,funcAskUsed,eraClaimPayRouted.Saved,
-						x => IsEntryThere(ApiOperations.ReceiveEraClaim,receiveEraClaimRequest.Payment,ClaimsEditRouted.ReadRows(eraClaimPayRouted.ClaimNum),x),eraClaimPayRouted.ClaimProcNumsBefore) ? new ApiEmpty() : null,funcAskAgain),
+						x => IsEntryThere(ApiOperations.ReceiveEraClaim,claimPaymentEntryPaid,ClaimsEditRouted.ReadRows(eraClaimPayRouted.ClaimNum),x),() => GetNumsBefore(eraClaimPayRouted,receiveEraClaimRequest.Payment)) ? new ApiEmpty() : null,funcAskAgain),
 					eraClaimPayRouted.AskOnce(funcAsk));
 				return apiEmpty!=null;
 			}
@@ -432,6 +435,21 @@ namespace OpenPmsDentalBusiness {
 					+eraClaimPayRouted.ClaimNum.ToString(CultureInfo.InvariantCulture)+" refused: "+ex.ToLogLine());
 				errorText=funcAskAgain!=null && Api.Ledger.MoneySaves.IsMaybeUnfinished(ex) ? "" : ClaimsAreaRouted.GetUserText(ex);
 				return false;
+			}
+		}
+
+		///<summary>For IsEntryThere: the rows of the claim before the first try. Only for an ERA that makes new rows (a supplemental payment, a total row), and read now when the window was opened on what the OpenPMS
+		///API answered, which has not all of them.</summary>
+		private static IReadOnlyCollection<long>? GetNumsBefore(EraClaimPayRouted eraClaimPayRouted,ClaimPaymentEntry claimPaymentEntry) {
+			if(eraClaimPayRouted.ClaimProcNumsBefore!=null || claimPaymentEntry.Procedures!.All(x => x.ClaimProcNum>0) || !Api.ClaimsArea.InsurancePaymentReads.IsOn()) {
+				return eraClaimPayRouted.ClaimProcNumsBefore;
+			}
+			try {
+				return ClaimsEditRouted.ReadRows(eraClaimPayRouted.ClaimNum).ConvertAll(x => x.ClaimProcNum);
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("CLAIMS-MOVE: the rows of claim "+eraClaimPayRouted.ClaimNum.ToString(CultureInfo.InvariantCulture)+" not read before an ERA's payment: "+ex.ToLogLine());
+				return null;
 			}
 		}
 

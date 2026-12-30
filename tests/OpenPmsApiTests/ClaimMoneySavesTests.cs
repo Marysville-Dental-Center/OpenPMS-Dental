@@ -527,7 +527,7 @@ namespace OpenPmsApi.Tests {
 				save=Open(what);
 			}
 			string text=save(77);
-			StringAssert.Contains(text,"it has been deleted or changed since then. Nothing was saved now.",what);
+			StringAssert.Contains(text,"it has been deleted since then. Nothing was saved now.",what);
 			Assert.AreEqual(1,_countDone,what);
 			Assert.AreEqual("",save(77),what);
 			Assert.AreEqual(2,_countDone,what);
@@ -546,7 +546,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(2,_countDone);
 			Delete();
 			Func<double,string> save=Open(what);
-			StringAssert.Contains(save(100),"it has been deleted or changed since then. Nothing was saved now.");
+			StringAssert.Contains(save(100),"it has been deleted since then. Nothing was saved now.");
 			Assert.AreEqual("",save(100));
 			Assert.AreEqual(3,_countDone);
 		}
@@ -572,13 +572,13 @@ namespace OpenPmsApi.Tests {
 			_countToLose=2;
 			Open(what)(0);
 			Delete();
-			StringAssert.Contains(Open(what)(0),"it has been deleted or changed since then.");
+			StringAssert.Contains(Open(what)(0),"it has been deleted since then.");
 			_countToLose=2;
 			Open(what)(0);
 			Assert.AreEqual("",Open(what)(0),"There, with 0.00.");
 		}
 
-		///<summary>Somebody corrected the check since: the window must not go on with the old one.</summary>
+		///<summary>Somebody corrected the check since: it is there, so the same again must not make a second one, however often it is pressed and from whichever window. Staff read what it says now.</summary>
 		[TestMethod]
 		[DataRow("amount")]
 		[DataRow("date")]
@@ -588,8 +588,104 @@ namespace OpenPmsApi.Tests {
 			_countToLose=2;
 			Open("Edit Insurance Payment")(77);
 			_claimPaymentStored=new ClaimPayment { ClaimPaymentNum=90,CheckAmt=what=="amount" ? 80 : 77,CheckDate=new DateOnly(2026,12,what=="date" ? 17 : 16),CheckNum=what=="number" ? "1002" : "1001" };
-			string text=Open("Edit Insurance Payment")(77);
-			Assert.AreEqual(what!="nothing",text.Contains("it has been deleted or changed since then.",StringComparison.Ordinal),text);
+			Func<double,string> save=Open("Edit Insurance Payment");
+			if(what=="nothing") {
+				Assert.AreEqual("",save(77));
+				Assert.AreEqual(1,_countDone);
+				return;
+			}
+			for(int i=0;i<3;i++) {
+				string text=i<2 ? save(77) : Open("Edit Insurance Payment")(77);
+				StringAssert.Contains(text,"somebody has changed it since then. It is there. Nothing was saved now.");
+				StringAssert.Contains(text,"Amount "+(what=="amount" ? 80m : 77m).ToString("n"));
+				Assert.IsFalse(text.Contains("press the button once more",StringComparison.Ordinal),text);
+			}
+			Assert.AreEqual(1,_countDone);
+		}
+
+		///<summary>A stored check whose change had no answer, and somebody saved another amount since: said the same. The next save is a new one, as an update makes no second check: the window compares it with what it read.</summary>
+		[TestMethod]
+		public void AStoredCheck_ChangedSince_IsSaid_AndCanBeSavedLater() {
+			_countToLose=2;
+			Open("A stored payment")(77);
+			_claimPaymentStored=new ClaimPayment { ClaimPaymentNum=90,CheckAmt=80 };
+			StringAssert.Contains(Open("A stored payment")(77),"somebody has changed it since then.");
+			Assert.AreEqual("",Open("A stored payment")(77));
+			Assert.AreEqual(2,_countDone);
+		}
+
+		///<summary>The payment on the claim is there with another amount: corrected, not deleted, and not entered a second time.</summary>
+		[TestMethod]
+		[DataRow("By Total")]
+		[DataRow("By Procedure")]
+		[DataRow("Supplemental")]
+		[DataRow("ERA")]
+		[DataRow("ERA, supplemental")]
+		public void ThePaymentWasCorrectedSince_IsSaid_AndNotEnteredAgain(string what) {
+			_countToLose=2;
+			Open(what)(77);
+			lock(_lock) {
+				_listRowsWritten.ForEach(x => x.InsPayAmt=80);
+			}
+			for(int i=0;i<2;i++) {
+				string text=Open(what)(77);
+				StringAssert.Contains(text,"somebody has changed it since then. It is there. Nothing was saved now.");
+				StringAssert.Contains(text,"Ins Pay "+80.ToString("n"));
+			}
+			Assert.AreEqual(1,_countDone);
+		}
+
+		///<summary>With the claims read through the API the window of an ERA has not all rows of the claim: an ERA that makes a new row reads them before its first try, so that an older one of the same amount is not taken
+		///for a deleted one. One that pays the claim's own rows reads nothing.</summary>
+		[TestMethod]
+		public void AnEraReadThroughTheApi_ThatMakesNewRows_ReadsTheRowsBefore() {
+			int countRead=0;
+			Func<long,List<B.ClaimProc>> funcReadWas=B.ClaimsEditRouted.FuncReadClaimProcsOverride!;
+			B.ClaimsEditRouted.FuncReadClaimProcsOverride=x => {
+				countRead++;
+				return funcReadWas(x);
+			};
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Claims;
+			try {
+				Assert.AreEqual("",Open("ERA")(100));
+				Assert.AreEqual(0,countRead);
+				Serve("receiveEraClaim",new ApiEmpty());
+				string Save() {
+					B.EraClaimPayRouted eraClaimPayRouted=new B.EraClaimPayRouted { EtransNum=900,ClpSegmentIndex=5,ClaimNum=81,IsSupplemental=true };
+					B.ClaimsPaymentRouted.ReceiveEraClaim(eraClaimPayRouted,new List<B.ClaimProc> { new B.ClaimProc { ClaimNum=81,ProcNum=501,Status=B.ClaimProcStatus.Supplemental,InsPayAmt=100,TagOD="row-1" } },false,x => null,
+						out string errorText);
+					return errorText;
+				}
+				Assert.AreEqual("",Save());
+				Assert.AreEqual(1,countRead);
+				_countToLose=2;
+				Save();
+				Delete();
+				StringAssert.Contains(Save(),"it has been deleted since then. Nothing was saved now.");
+				Assert.AreEqual("",Save());
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
+		}
+
+		///<summary>A procedure that the ERA leaves open is not paid by it, and is no sign that the payment was deleted.</summary>
+		[TestMethod]
+		public void AnEraWithAnOpenProcedure_IsThere() {
+			Serve("receiveEraClaim",new ApiEmpty());
+			_listRows.Add(new B.ClaimProc { ClaimProcNum=702,ProcNum=502,ClaimNum=81,Status=B.ClaimProcStatus.NotReceived });
+			string Save() {
+				B.ClaimsPaymentRouted.ReceiveEraClaim(new B.EraClaimPayRouted { EtransNum=900,ClpSegmentIndex=6,ClaimNum=81 },new List<B.ClaimProc> {
+					new B.ClaimProc { ClaimProcNum=701,ClaimNum=81,ProcNum=501,Status=B.ClaimProcStatus.Received,InsPayAmt=77 },
+					new B.ClaimProc { ClaimProcNum=702,ClaimNum=81,ProcNum=502,Status=B.ClaimProcStatus.NotReceived } },false,x => null,out string errorText);
+				return errorText;
+			}
+			_countToLose=2;
+			Save();
+			lock(_lock) {
+				_listRows.Single(x => x.ClaimProcNum==702).Status=B.ClaimProcStatus.NotReceived;//as the server leaves it
+			}
+			Assert.AreEqual("",Save());
 			Assert.AreEqual(1,_countDone);
 		}
 

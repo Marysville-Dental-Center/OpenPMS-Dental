@@ -134,38 +134,54 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Whether the claim has what this entry wrote at an earlier try. The API's answer names no row, so each of the entry's is looked for: a stored one is received, with its amount; a new one has a number
-		///that the claim had not before the first try (listNumsBefore; null: not known, then any row of its kind can be it), and its amount. Throws MoneySaves.MakeDeletedSince when only some are there.</summary>
+		///that the claim had not before the first try (listNumsBefore; null: not known, then any row of its kind can be it), and its amount. Throws MoneySaves.MakeChangedSince when one is there
+		///with another amount, and MakeDeletedSince when only some are there.</summary>
 		public static bool IsEntryThere(Api.ApiOperation apiOperation,ClaimPaymentEntry claimPaymentEntry,List<ClaimProc> listClaimProcsNow,IReadOnlyCollection<long>? listNumsBefore) {
 			bool IsAmount(decimal? amount,double stored) => amount==null || Math.Abs(amount.Value-(decimal)stored)<0.005m;
-			bool IsPaid(ClaimPaymentEntryProceduresItem item,ClaimProc claimProc) => claimProc.Status==ClaimProcStatus.Preauth ? IsAmount(item.InsPayEst,claimProc.InsPayEst)
-				: claimProc.Status.In(ClaimProcStatus.Received,ClaimProcStatus.Supplemental,ClaimProcStatus.CapClaim) && IsAmount(item.InsPayAmt,claimProc.InsPayAmt);
+			bool IsReceived(ClaimProc claimProc) => claimProc.Status.In(ClaimProcStatus.Received,ClaimProcStatus.Supplemental,ClaimProcStatus.CapClaim,ClaimProcStatus.Preauth);
+			bool IsPaid(ClaimPaymentEntryProceduresItem item,ClaimProc claimProc) => IsReceived(claimProc)
+				&& (claimProc.Status==ClaimProcStatus.Preauth ? IsAmount(item.InsPayEst,claimProc.InsPayEst) : IsAmount(item.InsPayAmt,claimProc.InsPayAmt));
+			bool IsKind(ClaimPaymentEntryProceduresItem item,ClaimProc claimProc) {
+				if(string.IsNullOrEmpty(item.NewRow)) {
+					return true;//an ERA's new row does not say it
+				}
+				long procNum=item.NewRow==NewRowSupplemental ? listClaimProcsNow.Find(x => x.ClaimProcNum==item.FromClaimProcNum)?.ProcNum??-1 : 0;
+				return claimProc.ProcNum==procNum && claimProc.ClaimProcNum!=item.FromClaimProcNum;
+			}
 			List<ClaimProc> listLeft=listClaimProcsNow.FindAll(x => listNumsBefore==null || !listNumsBefore.Contains(x.ClaimProcNum));
+			List<ClaimPaymentEntryProceduresItem> listItemsMissing=new List<ClaimPaymentEntryProceduresItem>();
 			int countThere=0;
-			int countGone=0;
 			foreach(ClaimPaymentEntryProceduresItem item in claimPaymentEntry.Procedures??new List<ClaimPaymentEntryProceduresItem>()) {
 				ClaimProc? claimProc;
 				if(item.ClaimProcNum>0) {
 					claimProc=listClaimProcsNow.Find(x => x.ClaimProcNum==item.ClaimProcNum && IsPaid(item,x));
 				}
 				else {
-					long procNum=item.NewRow==NewRowSupplemental ? listClaimProcsNow.Find(x => x.ClaimProcNum==item.FromClaimProcNum)?.ProcNum??-1 : 0;
-					bool isKindKnown=!string.IsNullOrEmpty(item.NewRow);//an ERA's new row does not say it
-					claimProc=listLeft.Find(x => x.ClaimProcNum!=item.FromClaimProcNum && (!isKindKnown || x.ProcNum==procNum) && IsPaid(item,x));
+					claimProc=listLeft.Find(x => IsKind(item,x) && IsPaid(item,x));
 					if(claimProc!=null) {
 						listLeft.Remove(claimProc);//two of the same amount are two rows
 					}
 				}
 				if(claimProc==null) {
-					countGone++;
+					listItemsMissing.Add(item);
 				}
 				else {
 					countThere++;
 				}
 			}
-			if(countThere>0 && countGone>0) {
+			if(listItemsMissing.Count==0) {
+				return true;
+			}
+			List<ClaimProc> listChanged=listItemsMissing.Select(item => item.ClaimProcNum>0 ? listClaimProcsNow.Find(x => x.ClaimProcNum==item.ClaimProcNum && IsReceived(x))
+				: listNumsBefore==null ? null : listLeft.Find(x => IsKind(item,x) && IsReceived(x))).Where(x => x!=null).Select(x => x!).Distinct().ToList();
+			if(listChanged.Count>0) {
+				throw Api.Ledger.MoneySaves.MakeChangedSince(apiOperation,string.Join("; ",listChanged.Select(x => Lans.g("TableClaimProc","Ins Pay")+" "+x.InsPayAmt.ToString("n",CultureInfo.CurrentCulture)+", "
+					+x.DateCP.ToString("d",CultureInfo.CurrentCulture))));
+			}
+			if(countThere>0) {
 				throw Api.Ledger.MoneySaves.MakeDeletedSince(apiOperation,isPartThere:true);
 			}
-			return countGone==0;
+			return false;
 		}
 
 		///<summary>Whether it makes a new row, so that staff can say that it is another payment. By Total split over the procedures writes theirs, and the API refuses those that are received.</summary>

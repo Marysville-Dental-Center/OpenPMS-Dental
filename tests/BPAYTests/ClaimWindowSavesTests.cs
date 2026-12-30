@@ -28,6 +28,8 @@ namespace BPAYTests {
 		private readonly Api.ApiTransport _transport;
 		private readonly object _lock=new object();
 		private readonly Dictionary<string,string> _dictContent=new Dictionary<string,string>();
+		///<summary>By the key, what was answered the first time, also when that was lost: the API gives the same again, whatever became of the record.</summary>
+		private readonly Dictionary<string,(object answer,string version)> _dictAnswer=new Dictionary<string,(object answer,string version)>();
 		private readonly Func<Api.ApiArea,bool>? _funcRoutedWas=Api.ApiRouting.FuncIsRoutedOverride;
 		private readonly long _claimNum;
 		///<summary>Each change of a row has a time of its own, however fast the test is.</summary>
@@ -55,7 +57,7 @@ namespace BPAYTests {
 			Claims.Answer("getClaim",call => FakeClaimsApi.Json(200,new Api.Claim { ClaimNum=_claimNum },GetVersion()));
 			Claims.Answer("getClaimProc",call => FakeClaimsApi.Json(200,ReadRow(NumIn(call.Path)),"\"1\""));
 			Claims.Answer("getClaimPayment",call => DataCore.GetScalar("SELECT COUNT(*) FROM claimpayment WHERE ClaimPaymentNum="+POut.Long(NumIn(call.Path)))=="0" ? FakeClaimsApi.Problem(404,"not_found","Gone",null)
-				: FakeClaimsApi.Json(200,new Api.ClaimPayment { ClaimPaymentNum=NumIn(call.Path) },"\"1\""));
+				: FakeClaimsApi.Json(200,ReadPayment(NumIn(call.Path)),"\"1\""));
 			Claims.Answer("deleteClaimPayment",call => {
 				DataCore.NonQ("DELETE FROM claimpayment WHERE ClaimPaymentNum="+POut.Long(NumIn(call.Path)));
 				return FakeClaimsApi.Json(200,new Api.ApiEmpty());
@@ -108,12 +110,22 @@ namespace BPAYTests {
 			return jsonObject;
 		}
 
+		private static Api.ClaimPayment ReadPayment(long claimPaymentNum) {
+			ClaimPayment claimPayment=OpenPmsDentalBusiness.Crud.ClaimPaymentCrud.SelectOne(claimPaymentNum);
+			return new Api.ClaimPayment { ClaimPaymentNum=claimPaymentNum,CheckAmt=(decimal)claimPayment.CheckAmt,CheckDate=DateOnly.FromDateTime(claimPayment.CheckDate),CheckNum=claimPayment.CheckNum };
+		}
+
 		private string GetVersion() {
 			return "\""+DataCore.GetScalar("SELECT CONCAT(ClaimStatus,(SELECT CONCAT('-',COUNT(*),'-',CAST(SUM(InsPayAmt)*100 AS SIGNED)) FROM claimproc WHERE ClaimNum=claim.ClaimNum)) FROM claim WHERE ClaimNum="+POut.Long(_claimNum))+"\"";
 		}
 
 		///<summary>funcAnswer: what is answered; null for the claim.</summary>
 		private FakeAnswer Do(FakeClaimsApi.Call call,Action action,Func<object>? funcAnswer=null) {
+			(object answer,string version) MakeAnswer() => (funcAnswer?.Invoke()??new Api.Claim { ClaimNum=_claimNum },GetVersion());
+			void DoAndKeep() {
+				action();
+				_dictAnswer[call.IdempotencyKey]=MakeAnswer();
+			}
 			lock(_lock) {
 				string content=call.Path+call.IfMatch+call.Body;
 				if(_dictContent.TryGetValue(call.IdempotencyKey,out string? contentBefore)) {
@@ -127,17 +139,18 @@ namespace BPAYTests {
 					}
 					_dictContent[call.IdempotencyKey]=content;
 					if(IsLate) {
-						_listLate.Add(action);
+						_listLate.Add(DoAndKeep);
 					}
 					else {
-						action();
+						DoAndKeep();
 					}
 				}
 				if(CountToLose>0 && (OperationToLose=="" || OperationToLose==call.OperationId)) {
 					CountToLose--;
 					return new FakeAnswer { IsAbort=true };
 				}
-				return FakeClaimsApi.Json(200,funcAnswer?.Invoke()??new Api.Claim { ClaimNum=_claimNum },GetVersion());
+				(object answer,string version)=_dictAnswer.TryGetValue(call.IdempotencyKey,out (object answer,string version) answerKept) ? answerKept : MakeAnswer();
+				return FakeClaimsApi.Json(200,answer,version);
 			}
 		}
 
@@ -357,7 +370,7 @@ namespace BPAYTests {
 			Assert.AreEqual(800d,PaidInAll());
 			DataCore.NonQ("DELETE FROM claimproc WHERE ProcNum=0 AND ClaimNum="+POut.Long(_claimNum));
 			string messages=string.Join(" | ",Work(x => Press(x,"By Total")));
-			StringAssert.Contains(messages,"it has been deleted or changed since then. Nothing was saved now.");
+			StringAssert.Contains(messages,"it has been deleted since then. Nothing was saved now.");
 			Assert.AreEqual(300d,PaidInAll(),messages);
 			messages=string.Join(" | ",Work(x => Press(x,"By Total")));
 			Assert.AreEqual(800d,PaidInAll(),messages);
@@ -646,11 +659,45 @@ namespace BPAYTests {
 				WorkWindow(2);
 			},x => x.Contains("Close the window all the same?",StringComparison.Ordinal) ? DialogResult.Yes : (DialogResult?)null);
 			string messages=string.Join(" | ",listMessages);
-			StringAssert.Contains(messages,"it has been deleted or changed since then. Nothing was saved now.");
+			StringAssert.Contains(messages,"it has been deleted since then. Nothing was saved now.");
 			Assert.AreNotEqual(DialogResult.OK,listResults[1],"Not as if it were there: "+messages);
 			Assert.AreEqual(DialogResult.OK,listResults[2],messages);
 			Assert.AreEqual(1,CountChecks(checkNum),messages);
 			Assert.AreEqual(GetNum(),claimPaymentNumOfWindow,"The window goes on with the check that is there.");
+		}
+
+		///<summary>The check whose answer was lost is there, and somebody has corrected it since: the same again makes no second one, however often it is pressed, and staff read what it says now.</summary>
+		[TestMethod]
+		public void InsurancePayment_CorrectedAfterTheLostAnswer_IsNotSavedAgain() {
+			string checkNum="E"+_patient.PatNum;
+			DefT.CreateDefinition(DefCat.InsurancePaymentType,"Check "+checkNum);
+			Cache.Refresh(InvalidType.Defs);
+			List<DialogResult> listResults=new List<DialogResult>();
+			void WorkWindow(int countPresses) {
+				FormClaimPayEdit formClaimPayEdit=new FormClaimPayEdit(new ClaimPayment { CheckDate=DateTime.Today,CarrierName="Example Carrier",CheckNum="",BankBranch="",Note="" }) { IsNew=true };
+				Rig.WithOpen(formClaimPayEdit,() => {
+					Rig.Get<Control>(formClaimPayEdit,"textCheckNum").Text=checkNum;
+					Rig.Get<Control>(formClaimPayEdit,"textAmount").Text="77.00";
+					for(int i=0;i<countPresses;i++) {
+						Rig.Call(formClaimPayEdit,"butSave_Click");
+						listResults.Add(formClaimPayEdit.DialogResult);
+					}
+					formClaimPayEdit.DialogResult=DialogResult.Cancel;//as its X does when it is shown as a dialog
+					formClaimPayEdit.Close();
+				});
+			}
+			_claimServer.CountToLose=2;
+			List<string> listMessages=Rig.Run(() => {
+				WorkWindow(1);
+				DataCore.NonQ("UPDATE claimpayment SET CheckAmt=80 WHERE CheckNum='"+POut.String(checkNum)+"'");
+				WorkWindow(2);
+				WorkWindow(1);
+			},x => x.Contains("Close the window all the same?",StringComparison.Ordinal) ? DialogResult.Yes : (DialogResult?)null);
+			string messages=string.Join(" | ",listMessages);
+			Assert.AreEqual(3,listMessages.Count(x => x.Contains("somebody has changed it since then. It is there. Nothing was saved now.",StringComparison.Ordinal) && x.Contains("Amount "+80m.ToString("n"),StringComparison.Ordinal)),messages);
+			Assert.IsFalse(listResults.Contains(DialogResult.OK),messages);
+			Assert.AreEqual(1,CountChecks(checkNum),messages);
+			Assert.AreEqual(1,_claimServer.CallsOf("createClaimPayment").Select(x => x.IdempotencyKey).Distinct().Count(),messages);
 		}
 		#endregion The other two windows
 

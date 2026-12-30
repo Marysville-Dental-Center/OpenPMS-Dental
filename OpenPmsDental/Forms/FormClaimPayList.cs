@@ -117,7 +117,7 @@ namespace OpenPmsDental {
 				formClaimPayEdit.ShowDialog();
 			}
 			if(formClaimPayEdit.DialogResult!=DialogResult.OK) {
-				if(formClaimPayEdit.IsMaybeSaved) {
+				if(formClaimPayEdit.IsMaybeSaved || formClaimPayEdit.IsChangedElsewhere) {
 					FillGrid();//it is in the list if the server has saved it
 				}
 				return;
