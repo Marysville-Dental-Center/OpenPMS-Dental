@@ -26,7 +26,7 @@ namespace M2CLAIMFORMTests {
 			Claim claimB=ClaimFileData.DictClaims["B"];
 			Claim claimMedicaid=ClaimFileData.DictClaims["XFull"];
 			long subscriberB=InsSubs.GetOne(claimB.InsSubNum).Subscriber;
-			long clearinghouseNum=PIn.Long(DataCore.GetScalar("SELECT MIN(ClearinghouseNum) FROM clearinghouse"));
+			long clearinghouseNum=PIn.Long(DataCore.GetScalar("SELECT ClearinghouseNum FROM clearinghouse WHERE ISA08='DENTICAL'"));
 			(string,long,string,object)[] InClinic(params (string,long,string,object)[] arrayMore) => new (string,long,string,object)[] { ("patient",claimB.PatNum,"ClinicNum",ClaimFileData.ClinicNumNorth) }.Concat(arrayMore).ToArray();
 			ClaimFileCase caseEmdeon=Make("Emdeon-DentiCal","A",0,() => new (string,long,string,object)[] { ("carrier",ClaimFileData.CarrierNumFirst,"ElectID","94146"),("clearinghouse",clearinghouseNum,"ISA08","DENTICAL"),
 				("clearinghouse",clearinghouseNum,"Password","sample4a") });

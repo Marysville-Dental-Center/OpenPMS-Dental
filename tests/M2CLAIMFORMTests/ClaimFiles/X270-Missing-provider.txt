@@ -1,0 +1,1 @@
+REFUSED: Prov TIN 9 digits,Billing Prov LName,Billing Prov SSN/TIN must be a 9 digit number,Billing Prov NPI must be a 10 digit number with an optional prefix of 80840

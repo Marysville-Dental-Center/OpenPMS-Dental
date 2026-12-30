@@ -1,0 +1,1 @@
+REFUSED: Practice Address,Practice City,Practice State(2 char),Practice Zip

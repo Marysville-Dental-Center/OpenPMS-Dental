@@ -1,0 +1,1 @@
+REFUSED: Clinic Address,Clinic Zip

@@ -1,0 +1,48 @@
+{
+  "Rows": "Rows.json",
+  "Format": "4010",
+  "PatNum": 50001,
+  "PlanNum": 50001,
+  "InsSubNum": 50001,
+  "BatchNum": 7,
+  "Receiver": {
+    "ISA02": "",
+    "ISA05": "ZZ",
+    "ISA07": "ZZ",
+    "ISA08": "0135WCH00",
+    "ISA15": "T",
+    "GS03": "0135WCH00",
+    "ISA16": "",
+    "SeparatorData": "",
+    "SeparatorSegment": "",
+    "SenderTIN": "991234567",
+    "SenderName": "Sample Billing",
+    "SenderTelephone": "5035550199",
+    "Description": "Sample Receiver",
+    "LoginID": "SAMPLELOGIN",
+    "Password": "samplepw"
+  },
+  "Settings": {
+    "PracticeDefaultProv": "50001"
+  },
+  "Changed": [
+    {
+      "Table": "carrier",
+      "Key": 50001,
+      "Column": "ElectID",
+      "Value": "94146"
+    },
+    {
+      "Table": "clearinghouse",
+      "Key": 14,
+      "Column": "ISA08",
+      "Value": "DENTICAL"
+    },
+    {
+      "Table": "clearinghouse",
+      "Key": 14,
+      "Column": "Password",
+      "Value": "sample4a"
+    }
+  ]
+}

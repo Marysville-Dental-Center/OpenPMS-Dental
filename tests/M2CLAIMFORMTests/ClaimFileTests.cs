@@ -694,9 +694,9 @@ namespace M2CLAIMFORMTests {
 			}
 		}
 
-		///<summary>An X12 batch has the time at which it was made.</summary>
+		///<summary>An X12 batch has the time at which it was made: a day of six or eight digits, then the time (not a number of four before the day).</summary>
 		private static byte[] WithoutTimes(byte[] arrayBytes) {
-			return Encoding.UTF8.GetBytes(System.Text.RegularExpressions.Regex.Replace(Encoding.UTF8.GetString(arrayBytes),@"(?<=\*)[0-9]{4,8}\*[0-9]{4,8}(?=\*)","TIME"));
+			return Encoding.UTF8.GetBytes(System.Text.RegularExpressions.Regex.Replace(Encoding.UTF8.GetString(arrayBytes),@"(?<=\*)(?:20)?[0-9]{6}\*[0-9]{4,6}(?=\*)","TIME"));
 		}
 
 		///<summary>Such a claim made no file, or one with a heading or an empty line, and was marked sent all the same.</summary>

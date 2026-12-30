@@ -1,0 +1,1 @@
+REFUSED: Electronic ID,SubscriberID,Group Number
