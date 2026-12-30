@@ -51,6 +51,7 @@ namespace BPAYTests {
 			Api.ApiRouting.FuncIsRoutedOverride=x => x==Api.ApiArea.Claims;
 			Claims.Answer("getClaim",call => FakeClaimsApi.Json(200,new Api.Claim { ClaimNum=_claimNum },GetVersion()));
 			Claims.Answer("getClaimProc",call => FakeClaimsApi.Json(200,ReadRow(NumIn(call.Path)),"\"1\""));
+			Claims.Answer("getClaimPayment",call => FakeClaimsApi.Json(200,new Api.ClaimPayment { ClaimPaymentNum=NumIn(call.Path) },"\"1\""));
 			Claims.Answer("saveClaimProc",call => {
 				WriteRow(NumIn(call.Path),call.BodyJson!);
 				return FakeClaimsApi.Json(200,ReadRow(NumIn(call.Path)));
