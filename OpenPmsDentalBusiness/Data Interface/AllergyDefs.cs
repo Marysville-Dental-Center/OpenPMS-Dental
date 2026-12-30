@@ -313,14 +313,6 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<AllergyDef>>(MethodBase.GetCurrentMethod(),patNum,includeInactive);
 			}
-			if(ClinicalCalls.IsPlainReadOn()) {//PLAIN-READS: one for each of the patient's allergies, so that a kind can come twice
-				if(patNum<=0) {
-					return new List<AllergyDef>();
-				}
-				List<Allergy> listAllergies=ApiRows.List(new AllergyFilter { PatNum=patNum }).FindAll(x => includeInactive || x.StatusIsActive);
-				Dictionary<long,AllergyDef> dictAllergyDefs=ApiRows.GetMany<AllergyDef>(listAllergies.Select(x => x.AllergyDefNum).Where(x => x>0).Distinct()).ToDictionary(x => x.AllergyDefNum);
-				return listAllergies.FindAll(x => dictAllergyDefs.ContainsKey(x.AllergyDefNum)).OrderBy(x => x.AllergyNum).Select(x => dictAllergyDefs[x.AllergyDefNum].Copy()).ToList();
-			}
 			string command=@"SELECT allergydef.* FROM allergydef
 				INNER JOIN allergy ON allergy.AllergyDefNum=allergydef.AllergyDefNum
 				WHERE allergy.PatNum="+POut.Long(patNum)+" ";

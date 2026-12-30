@@ -151,6 +151,30 @@ Links of clones have no list of their own: the Family module's answer has them. 
 - **The history of the benefits** is worked out from the coverage that is there. Before, a fill of the history alone was worked out from an empty object and stopped with an error; from the database it was always filled together with the coverage.
 - **Set Complete, Set EO, Set EC for several procedures** read once what they are checked with, not once for each procedure. The API checks every one again when it saves.
 
+## What the automations ask
+
+An automation (Setup, Automation) looks at its patient before it does something: up to 16 kinds of conditions. **One question** takes the place of all these reads (`AutomationsAsked`): the patient, the
+trigger, the procedure codes, and the numbers of the prescriptions or of the claim. The answer says which automations are met, and who referred the patient, for the one that prints a letter. It does not say
+what a condition looked at. So nobody needs a right for that, and no automation is left out for a user without it.
+
+- **Nothing is asked** when no automation has the trigger (and one of the codes), or none of those has a condition. The lists of automations and conditions are in memory.
+- **What an automation does** stays with the program and its saves. After it showed a sheet, it asks again for one that comes later and needs a sheet of today.
+- **A medication that the patient reported** to an electronic prescribing service triggers "Rx created" too. It is no prescription here and has no number, so only "controlled" is sent.
+- **The status** (Change Patient Status): the save itself refuses a merged patient, an e-mail address that is taken, and a patient who died with appointments in the future. It names those, and the program asks
+  about them and saves again, as Edit Patient does. Nothing is read before.
+- **Restrict Scheduling:** the program read before and after whether it was restricted, for its line in the Audit Trail. The API writes that line itself.
+- **An answer that does not come** does not stop what the user was at: the reason is shown.
+- The operation is not in the API client yet. Its place is marked as a stand-in, and the conditions are looked at in the database until then (`FALLBACK until listAutomationsToRun`).
+
+The rules are in 169 made-up cases, which the API can run too: [AutomationCases.json](../../tests/ODOPTSTests/AutomationCases.json). They found six faults, corrected in the program ([BUGS-SETUP](BUGS-SETUP.md)).
+
+These readers serve other windows too, and stay:
+
+| Reader | Asks | |
+|---|---|---|
+| `PatRestrictions.IsRestricted` | `listPatRestrictions` by patient | |
+| `LabResults.GetAllForPatient` | `listLabPanels` by patient, and `listLabResults` for each panel | |
+
 ## What the predeterminations ask
 
 The run that makes and sends predeterminations (`PredetPreAuths.Run`, also at sign-in) and their column in the windows.
@@ -206,6 +230,9 @@ The operations ask these rights, any one of which is enough. A user without them
 | Windows that ask for rows while a test of theirs runs on a scratch database: the fake server answers a table that the test gave no rows from that database | `tests/OpenPmsApiTests/FakeDatabaseRows.cs`; the trial's stand-in answers with it, too |
 | Payments, their splits, payment plans and adjustments: the order of each list, the questions counted, 0 never asked for | `tests/OpenPmsApiTests/LedgerRowsTests.cs` |
 | Benefits of a subscription whose plan is gone, from the database | `tests/InsuranceTests/YearlyMaximumDbTests.cs` |
+| Which automations are met: each condition, also what fails without a word | `tests/ODOPTSTests/AutomationCasesTests.cs`, `AutomationCases.json` |
+| When that is asked, what is sent; the status and its refusals | `tests/OpenPmsApiTests/AutomationsAskedTests.cs` |
+| The readers beside it: their rows, and the questions counted | `tests/OpenPmsApiTests/AutomationReadsTests.cs` |
 | The newest note, many notes in one question, deleted procedures, the order of each list | `tests/OpenPmsApiTests/ProcedureRowsTests.cs` |
 | `PatientData`: the questions counted, what stands on procedures in one, the history of the benefits, appointments that would be empty | `tests/OpenPmsApiTests/PatientDataTests.cs` |
 | Guardians, a super family, who was merged into whom, what stops a delete, a taken e-mail address | `tests/OpenPmsApiTests/FamilyRowsTests.cs`; the Family module's buttons `tests/OpenPmsApiTests/FamilyModuleTests.cs` |

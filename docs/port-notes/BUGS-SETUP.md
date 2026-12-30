@@ -48,7 +48,20 @@ the API must do. P1 14 and P2 3 are one bug. P1 23 is the insurance track's.
 | Merge Referrals said to how many patients the referral is attached, and counted the attachments | each patient once | Referrals | `ReferralsMerged_...` |
 | Edit Medication named a patient once for each entry of the medication, or of the allergy that belongs to it, in no order | each patient once, by name | Medications, Allergies | `MedicationPatients_...`, `AllergyPatients_...` |
 
-These counts stay in the program until the setup windows read through the OpenPMS API, which then follows the same rules.
+2026-12-29, found while the cases for the automations' conditions were written (`Automations.IsMet`, `tests/ODOPTSTests/AutomationCases.json`; `Corrected` in a case says what it did before). Test: `AutomationCasesTests`.
+
+| Fault | Now |
+|---|---|
+| Insurance Not Effective was met by primary coverage without a last day, which is most of it | such coverage goes on |
+| "Equals" told capitals apart for a sheet, a problem, a medication, an allergy and a lab result | capitals play no part, as for the other fields, nor do blanks around the text |
+| "Contains" with an empty value was met by every text (only in old rows: the window asks for a value) | an empty value is never met |
+| A patient without a birth date counted as 0 years old, so "Age less than" was met | without a birth date no age is met |
+| A code after a comma and a blank was never found (only in old rows: the window refuses blanks) | blanks around a code play no part |
+| An unknown field, and for Needs Sheet an unknown comparison or an empty value, counted as met (only in rows of another version) | never met |
+
+Two cases have an open question (`OpenQuestion`): a medication that was stopped counts, and one with only a description doesn't. They are as they were.
+
+The counts of the first table stay in the program until the setup windows read through the OpenPMS API, which then follows the same rules.
 
 ## Fixed in the API, not in the program
 

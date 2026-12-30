@@ -179,15 +179,15 @@ namespace OpenPmsDentalBusiness{
 			}
 			List<Automation> listAutomations=Automations.GetDeepCopy();
 			bool didAutomationHappen=false;
+			Api.Clinical.AutomationsAsked automationsAsked=Api.Clinical.AutomationsAsked.IsOn() ? new Api.Clinical.AutomationsAsked(patNum,automationTrigger,listProcCodes,triggerObj) : null;//PLAIN-READS
 			for(int i=0;i<listAutomations.Count;i++) {
-				if(!IsMet(listAutomations[i],automationTrigger,listProcCodes,patNum,triggerObj)) {
+				if(!IsMet(listAutomations[i],automationTrigger,listProcCodes,patNum,triggerObj,automationsAsked)) {
 					continue;
 				}
 				SheetDef sheetDef;
 				Sheet sheet;
 				Appointment appointmentNew;
 				Appointment appointmentOld;
-				bool isPatApptSchedRestricted;
 				switch(listAutomations[i].AutoAction) {
 					case AutomationAction.CreateCommlog:
 						#region CreateCommLog
@@ -250,12 +250,13 @@ namespace OpenPmsDentalBusiness{
 						}
 						SheetUtil.CalculateHeights(sheet);
 						actionShowSheetFillEdit.Invoke(sheet);
+						automationsAsked?.NoteSheetShown();
 						didAutomationHappen=true;
 						#endregion Sheets
 						continue;
 					case AutomationAction.PrintReferralLetter:
 						#region PrintReferralLetter
-						long referralNum =RefAttaches.GetReferralNum(patNum);
+						long referralNum=automationsAsked?.GetReferralNum(listAutomations[i].AutomationNum)??RefAttaches.GetReferralNum(patNum);
 						if(referralNum==0) {
 							actionShowMsg?.Invoke(Lans.g(nameof(Automations),"This patient has no referral source entered."));
 							didAutomationHappen=true;
@@ -288,6 +289,7 @@ namespace OpenPmsDentalBusiness{
 						}
 						SheetUtil.CalculateHeights(sheet);
 						actionShowSheetFillEdit.Invoke(sheet);
+						automationsAsked?.NoteSheetShown();
 						didAutomationHappen=true;
 						#endregion PrintReferralLetter
 						continue;
@@ -349,9 +351,7 @@ namespace OpenPmsDentalBusiness{
 							SecurityLogs.MakeLogEntry(EnumPermType.PatientApptRestrict,patNum,"Attempt to restrict patient scheduling was blocked due to lack of user permission.");
 							continue;
 						}
-						isPatApptSchedRestricted=PatRestrictions.IsRestricted(patNum,PatRestrict.ApptSchedule);
-						PatRestrictions.Upsert(patNum,PatRestrict.ApptSchedule);
-						PatRestrictions.InsertPatRestrictApptChangeSecurityLog(patNum,isPatApptSchedRestricted,PatRestrictions.IsRestricted(patNum,PatRestrict.ApptSchedule));
+						SetSchedulingRestricted(patNum,() => PatRestrictions.Upsert(patNum,PatRestrict.ApptSchedule));
 						didAutomationHappen=true;
 						continue;
 					case AutomationAction.PatRestrictApptSchedFalse:
@@ -359,9 +359,7 @@ namespace OpenPmsDentalBusiness{
 							SecurityLogs.MakeLogEntry(EnumPermType.PatientApptRestrict,patNum,"Attempt to allow patient scheduling was blocked due to lack of user permission.");
 							continue;
 						}
-						isPatApptSchedRestricted=PatRestrictions.IsRestricted(patNum,PatRestrict.ApptSchedule);
-						PatRestrictions.RemovePatRestriction(patNum,PatRestrict.ApptSchedule);
-						PatRestrictions.InsertPatRestrictApptChangeSecurityLog(patNum,isPatApptSchedRestricted,PatRestrictions.IsRestricted(patNum,PatRestrict.ApptSchedule));
+						SetSchedulingRestricted(patNum,() => PatRestrictions.RemovePatRestriction(patNum,PatRestrict.ApptSchedule));
 						didAutomationHappen=true;
 						#endregion PatRestrictApptSchedTrue
 						continue;
@@ -388,12 +386,19 @@ namespace OpenPmsDentalBusiness{
 							}
 							SheetUtil.CalculateHeights(sheet);
 							actionShowSheetFillEdit.Invoke(sheet);
+							automationsAsked?.NoteSheetShown();
 							didAutomationHappen=true;
 						}
 						#endregion PrintRxInstruction
 						continue;
 					case AutomationAction.ChangePatStatus:
 						#region ChangePatStatus
+						if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT: with the Audit Trail line and the recalls
+							if(SetStatusThroughApi(patNum,listAutomations[i].PatStatus,actionShowMsg,funcYesNoMsgPrompt)) {
+								didAutomationHappen=true;
+							}
+							continue;
+						}
 						Patient pat =Patients.GetPat(patNum);
 						Patient patOld=pat.Copy();
 						pat.PatStatus=listAutomations[i].PatStatus;
@@ -421,31 +426,11 @@ namespace OpenPmsDentalBusiness{
 								if(listFutureAppts.Count<=0) {
 									break;
 								}
-								string apptDates=string.Join("\r\n",listFutureAppts.Take(10).Select(x => x.AptDateTime.ToString()));
-								if(listFutureAppts.Count>10) {
-									apptDates+="(...)";
-								}
-								if(!funcYesNoMsgPrompt.Invoke(
-									Lans.g("FormPatientEdit","This patient has scheduled appointments in the future")+":\r\n"+apptDates+"\r\n"
-										+Lans.g("FormPatientEdit","Would you like to delete them and set the patient to Deceased?"),
-									Lans.g("FormPatientEdit","Delete future appointments?")))
-								{
+								if(!AskToDeleteFutureAppts(listFutureAppts.Select(x => x.AptDateTime).ToList(),funcYesNoMsgPrompt)) {
 									continue;
 								}
 								listAptNumsToDelete=listFutureAppts.Select(x => x.AptNum).ToList();
 								break;
-						}
-						if(Api.PatientsArea.PatientCalls.IsRouted()) {//MA-ROUTE-PAT: with the Audit Trail line and the recalls
-							try {
-								Api.PatientsArea.PatientSaves.SetStatus(patNum,pat.PatStatus,Api.PatientsArea.PatientStatusReason.Automation,listAptNumsToDelete!=null);
-							}
-							catch(Api.ApiException ex) {
-								actionShowMsg?.Invoke(ex.Message);
-								continue;
-							}
-							Patients.DeleteConfirmedFutureAppts(patNum,listAptNumsToDelete);
-							didAutomationHappen=true;
-							continue;
 						}
 						if(Patients.Update(pat,patOld)) {
 							SecurityLogs.MakeLogEntry(EnumPermType.PatientEdit,patNum,"Patient status changed from "+patOld.PatStatus.GetDescription()+
@@ -463,9 +448,59 @@ namespace OpenPmsDentalBusiness{
 			return didAutomationHappen;
 		}
 
+		///<summary>Restricts the patient's scheduling, or takes that back, with its line in the Audit Trail: the OpenPMS API writes that itself.</summary>
+		private static void SetSchedulingRestricted(long patNum,Action actionSave) {
+			if(!Api.PatientsArea.PatientCalls.IsDirect()) {
+				actionSave();
+				return;
+			}
+			bool isRestrictedOld=PatRestrictions.IsRestricted(patNum,PatRestrict.ApptSchedule);
+			actionSave();
+			PatRestrictions.InsertPatRestrictApptChangeSecurityLog(patNum,isRestrictedOld,PatRestrictions.IsRestricted(patNum,PatRestrict.ApptSchedule));
+		}
+
+		private static bool AskToDeleteFutureAppts(List<DateTime> listAptDateTimes,Func<string,string,bool> funcYesNoMsgPrompt) {
+			string apptDates=string.Join("\r\n",listAptDateTimes.Take(10).Select(x => x.ToString()));
+			if(listAptDateTimes.Count>10) {
+				apptDates+="(...)";
+			}
+			return funcYesNoMsgPrompt.Invoke(
+				Lans.g("FormPatientEdit","This patient has scheduled appointments in the future")+":\r\n"+apptDates+"\r\n"
+					+Lans.g("FormPatientEdit","Would you like to delete them and set the patient to Deceased?"),
+				Lans.g("FormPatientEdit","Delete future appointments?"));
+		}
+
+		///<summary>The save itself refuses a merged patient and an e-mail address that is taken, so neither is read before. For a patient who died it asks about the appointments last, and names
+		///them, so nothing is asked for a change that is refused. False when the status stays; a refusal is shown.</summary>
+		private static bool SetStatusThroughApi(long patNum,PatientStatus patientStatus,Action<string> actionShowMsg,Func<string,string,bool> funcYesNoMsgPrompt) {
+			List<long> listAptNumsToDelete=null;
+			try {
+				try {
+					Api.PatientsArea.PatientSaves.SetStatus(patNum,patientStatus,Api.PatientsArea.PatientStatusReason.Automation);
+				}
+				catch(Api.ApiException ex) when(ex.Code==Api.PatientsArea.PatientEditRouted.CodeFutureAppointments) {
+					List<(long AptNum,DateTime AptDateTime)> listFutureAppts=Patients.GetFutureAppts(patNum,ex);
+					if(!AskToDeleteFutureAppts(listFutureAppts.Select(x => x.AptDateTime).ToList(),funcYesNoMsgPrompt)) {
+						return false;
+					}
+					Api.PatientsArea.PatientSaves.SetStatus(patNum,patientStatus,Api.PatientsArea.PatientStatusReason.Automation,isDeletingFutureAppts:true);
+					listAptNumsToDelete=listFutureAppts.Select(x => x.AptNum).ToList();
+				}
+				Patients.DeleteConfirmedFutureAppts(patNum,listAptNumsToDelete);
+			}
+			catch(Api.ApiException ex) {
+				actionShowMsg?.Invoke(ex.Message);
+				return false;
+			}
+			return true;
+		}
+
 		///<summary>Whether an automation is to happen: it is for this trigger, for one of these procedure codes where the trigger has any, and all of its conditions are met.
 		///The OpenPMS API's cases are the program's: tests/ODOPTSTests/AutomationCases.json.</summary>
-		public static bool IsMet<T>(Automation automation,EnumAutomationTrigger automationTrigger,List<string> listProcCodes,long patNum,T triggerObj=default(T)) {
+		///<param name="automationsAsked">PLAIN-READS: the OpenPMS API looks at the conditions; null: they are looked at here.</param>
+		public static bool IsMet<T>(Automation automation,EnumAutomationTrigger automationTrigger,List<string> listProcCodes,long patNum,T triggerObj=default(T),
+			Api.Clinical.AutomationsAsked automationsAsked=null)
+		{
 			if(automation.Autotrigger!=automationTrigger) {
 				return false;
 			}
@@ -473,12 +508,15 @@ namespace OpenPmsDentalBusiness{
 				if(listProcCodes==null || listProcCodes.Count==0) {
 					return false;//fail silently
 				}
-				string[] arrayCodes=automation.ProcCodes.Split(',');
-				if(listProcCodes.All(x => !arrayCodes.Contains(x))) {
+				List<string> listCodesOfAutomation=AutomationClinicMismatches.GetAutomationCodes(automation);
+				if(listProcCodes.All(x => !listCodesOfAutomation.Contains(x))) {
 					return false;
 				}
 			}
 			List<AutomationCondition> listAutomationConditions=AutomationConditions.GetListByAutomationNum(automation.AutomationNum);
+			if(automationsAsked!=null) {
+				return automationsAsked.IsMet(automation,listAutomationConditions);
+			}
 			return listAutomationConditions.Count==0
 				|| CheckAutomationConditions(listAutomationConditions,patNum,triggerObj,automation,automationTrigger,listProcCodes);
 		}
@@ -625,6 +663,9 @@ namespace OpenPmsDentalBusiness{
 
 		private static bool AgeComparison(AutomationCondition automationCondition,long patNum) {
 			Patient pat=Patients.GetPat(patNum);
+			if(pat.AgeTold==null && pat.Birthdate.Year<1880) {
+				return false;//no birth date: the age is not known, and not 0
+			}
 			int age=pat.Age;
 			int ageTrigger=0;
 			if(!int.TryParse(automationCondition.CompareString,out ageTrigger)){

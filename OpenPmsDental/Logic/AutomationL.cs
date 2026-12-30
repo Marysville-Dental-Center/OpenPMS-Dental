@@ -41,8 +41,8 @@ namespace OpenPmsDental {
 					actionShowCommlog,actionShowSheetFillEdit,funcCreateToothChartImage,aptNum,triggerObj
 				);
 			}
-			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//What the user was at goes on: only the automations are left out, and that is said.
-				MessageBox.Show(Lan.g("Automations","Not every automation for this step could be done.")+"\r\n"+ex.Message);
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//no answer: what the user was at goes on without the automations
+				MessageBox.Show(ex.Message);
 				return false;
 			}
 		}

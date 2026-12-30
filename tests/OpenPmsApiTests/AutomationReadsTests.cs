@@ -54,32 +54,6 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,_kit.TakeRequests().Count,"nobody");
 		}
 
-		///<summary>The first in the window's order who referred the patient, not one whom the patient was referred to.</summary>
-		[TestMethod]
-		public void TheReferralSource_IsTheFirstOfThoseWhoReferred() {
-			void add(long referralNum,string refType,int itemOrder) => _kit.Add<RefAttach>(new JsonObject { ["PatNum"]=PATIENT,["ReferralNum"]=referralNum,["RefType"]=refType,["ItemOrder"]=itemOrder });
-			add(8,"RefFrom",3);
-			add(7,"RefTo",0);
-			add(9,"RefFrom",1);
-			Assert.AreEqual(9L,RefAttaches.GetReferralNum(PATIENT));
-			Assert.AreEqual(0L,RefAttaches.GetReferralNum(OTHER));
-		}
-
-		///<summary>Inactive ones are left out on request; a kind that no longer exists is no kind.</summary>
-		[TestMethod]
-		public void Allergies_AreNamedByTheirKinds() {
-			long allergyDefNum=_kit.Add<AllergyDef>(new JsonObject { ["Description"]="Sample latex" });
-			long allergyDefNumOld=_kit.Add<AllergyDef>(new JsonObject { ["Description"]="Sample pollen" });
-			_kit.Add<Allergy>(new JsonObject { ["PatNum"]=PATIENT,["AllergyDefNum"]=allergyDefNum,["StatusIsActive"]=true });
-			_kit.Add<Allergy>(new JsonObject { ["PatNum"]=PATIENT,["AllergyDefNum"]=allergyDefNumOld,["StatusIsActive"]=false });
-			_kit.Add<Allergy>(new JsonObject { ["PatNum"]=PATIENT,["AllergyDefNum"]=999999,["StatusIsActive"]=true });
-			_kit.TakeRequests();
-			Assert.AreEqual("Sample latex",string.Join(",",AllergyDefs.GetAllergyDefs(PATIENT,false).Select(x => x.Description)));
-			Assert.AreEqual(2,_kit.TakeRequests().Count,"the allergies, and their kinds");
-			Assert.AreEqual("Sample latex,Sample pollen",string.Join(",",AllergyDefs.GetAllergyDefs(PATIENT,true).Select(x => x.Description)));
-			Assert.AreEqual(0,AllergyDefs.GetAllergyDefs(OTHER,true).Count);
-		}
-
 		[TestMethod]
 		public void LabResults_AreThoseOfThePatientsPanels() {
 			long labPanelNum=_kit.Add<LabPanel>(new JsonObject { ["PatNum"]=PATIENT });
@@ -87,31 +61,6 @@ namespace OpenPmsApi.Tests {
 			_kit.Add<LabResult>(new JsonObject { ["LabPanelNum"]=labPanelNum,["TestName"]="Sample test" });
 			_kit.Add<LabResult>(new JsonObject { ["LabPanelNum"]=labPanelNumOther,["TestName"]="Another" });
 			Assert.AreEqual("Sample test",string.Join(",",LabResults.GetAllForPatient(PATIENT).Select(x => x.TestName)));
-		}
-
-		///<summary>Of every plan, each carrier once.</summary>
-		[TestMethod]
-		public void Carriers_AreThoseOfThePatientsPlans() {
-			long planNum=_kit.Add<InsPlan>(new JsonObject { ["CarrierNum"]=31 });
-			long planNumSecond=_kit.Add<InsPlan>(new JsonObject { ["CarrierNum"]=32 });
-			foreach(long plan in new[] { planNum,planNumSecond,planNum }) {
-				long insSubNum=_kit.Add<InsSub>(new JsonObject { ["PlanNum"]=plan });
-				_kit.Add<PatPlan>(new JsonObject { ["PatNum"]=PATIENT,["InsSubNum"]=insSubNum });
-			}
-			_kit.TakeRequests();
-			CollectionAssert.AreEquivalent(new long[] { 31,32 },AutomationDoNotBillIns.GetCarrierNumsForPat(PATIENT));
-			Assert.AreEqual(3,_kit.TakeRequests().Count,"coverage, subscriptions and plans");
-			Assert.AreEqual(0,AutomationDoNotBillIns.GetCarrierNumsForPat(OTHER).Count);
-		}
-
-		///<summary>By the day on which it was set complete, not by the day of the procedure.</summary>
-		[TestMethod]
-		public void ProceduresSetCompleteToday_AreFoundByThatDay() {
-			long procNum=AddProcedure("2026-11-01","C","2026-12-01");
-			AddProcedure("2026-12-01","C","2026-12-02");
-			AddProcedure("2026-12-01","TP","2026-12-01");
-			AddProcedure("2026-12-01","C","2026-12-01",codeNum:4);
-			CollectionAssert.AreEqual(new[] { procNum },AutomationClinicMismatches.GetCompletedToday(PATIENT,new List<long> { 3 },new DateTime(2026,12,1)).Select(x => x.ProcNum).ToList());
 		}
 
 		///<summary>Both days are included; group notes and the notes only when they are asked for.</summary>

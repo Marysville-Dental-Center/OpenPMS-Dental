@@ -605,6 +605,9 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - PaySimple: a card of an insurance company that is only authorized, without a patient, is no longer put under the customer of the payment before it.
 - HL7 messages: a procedure sent as completed for a day to come is not taken; a patient record that ends before the phone number no longer stops the message.
 - HL7 messages: saving a note no longer sends a message a second time that the HL7 service sent while its window was open.
+- **Automations:** the condition Insurance Not Effective was also met by coverage without a last day, so the automation happened for nearly everybody with insurance. Now it is met only when the primary
+  coverage has not begun or is over. "Equals" no longer tells capitals apart for sheets, problems, medications, allergies and lab results. A patient without a birth date
+  no longer counts as 0 years old for the condition Age.
 - Cancel in Edit Automation and in Quick Paste Notes now really cancels; new quick paste notes stay where you put them.
 - A renamed patient field keeps its column in the super family list.
 - Closing Appointment Fields no longer undoes what another computer just added or changed.

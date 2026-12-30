@@ -33,7 +33,7 @@ namespace ApiTrialTests.Reads {
 		private static readonly EnumPermType[] _arrayRightsPatient={ EnumPermType.FamilyModule,EnumPermType.AppointmentsModule,EnumPermType.ChartModule,EnumPermType.AccountModule,EnumPermType.TPModule };
 
 		public static IEnumerable<ReadTrial> Get() {
-			return GetPatients().Concat(GetInsurance()).Concat(GetProcedures()).Concat(GetLedger());
+			return GetPatients().Concat(GetInsurance()).Concat(GetProcedures()).Concat(GetLedger()).Concat(GetOfAutomations());
 		}
 
 		#region Patients
@@ -235,6 +235,25 @@ namespace ApiTrialTests.Reads {
 			yield return MakeByPatient("Adjustments.Refresh","AdjNum",new[] { ApiRowTables.Get<Adjustment>().List! },arrayRights,Adjustments.Refresh);
 		}
 		#endregion Ledger
+
+		#region What the automations ask
+		private static IEnumerable<ReadTrial> GetOfAutomations() {
+			yield return new ReadTrial("PatRestrictions.IsRestricted") { Operations=new[] { ApiRowTables.Get<PatRestriction>().List! },Rights=new[] { EnumPermType.FamilyModule,EnumPermType.AppointmentsModule },
+				Cases=x => x.GetNums("SELECT DISTINCT PatNum FROM patrestriction ORDER BY PatNum DESC LIMIT 5").Concat(FamilyReads.GetPatNums(x)).Append(NOBODY).Distinct()
+					.Select(y => MakeValueCase("PatNum "+y,() => PatRestrictions.IsRestricted(y,PatRestrict.ApptSchedule).ToString())) };
+			yield return new ReadTrial("LabResults.GetAllForPatient") { Covers=new[] { "ClinicalCalls.IsPlainReadOn" },Operations=new[] { ApiRowTables.Get<OpenPmsDentalBusiness.LabResult>().List! },Rights=new[] { EnumPermType.ChartModule },
+				Cases=x => x.GetNums("SELECT DISTINCT PatNum FROM labpanel ORDER BY PatNum DESC LIMIT 5").Append(NOBODY).Select(y => MakeRowsCase("PatNum "+y,"LabResultNum",() => LabResults.GetAllForPatient(y))) };
+		}
+
+		///<summary>One value in place of rows.</summary>
+		private static ReadCase MakeValueCase(string name,Func<string> funcRead) {
+			return new ReadCase(name,() => {
+				DataTable table=new DataTable("Value") { Columns={ "Value" } };
+				table.Rows.Add(funcRead());
+				return table;
+			});
+		}
+		#endregion What the automations ask
 
 		#region Any table
 		private static ReadCase MakeRowsCase<T>(string name,string key,Func<IEnumerable<T>> funcRead) where T:TableBase {

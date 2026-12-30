@@ -103,10 +103,6 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<long>>(MethodBase.GetCurrentMethod(),patNum);
 			}
-			if(Api.InsuranceSetup.InsuranceRows.IsOn()) {//PLAIN-READS
-				List<InsSub> listInsSubs=InsSubs.GetMany(PatPlans.Refresh(patNum).Select(x => x.InsSubNum).Distinct().ToList());
-				return InsPlans.GetPlans(listInsSubs.Select(x => x.PlanNum).Distinct().ToList()).Select(x => x.CarrierNum).Distinct().ToList();
-			}
 			string command="SELECT DISTINCT insplan.CarrierNum FROM patplan "
 				+"INNER JOIN inssub ON inssub.InsSubNum=patplan.InsSubNum "
 				+"INNER JOIN insplan ON insplan.PlanNum=inssub.PlanNum "
