@@ -326,6 +326,20 @@ A list in memory from the API is without passwords, keys and some numbers ([READ
 | Transworld Systems | stopped when it opened, at the SFTP password | the password is not edited there: a typed one goes to the service by itself, a stored one stays |
 | Global Payments V2, Test and Test Terminal | stopped at the App Key | the server tests; one that can't: the window asks for the key to be typed again |
 | USPS address validation, Test; the check of a patient's address | stopped at the Consumer Secret | `testPostalAddressCheck` and `checkPostalAddress`: this computer asks the postal service nothing (`PostalAddressCalls`) |
+| The setups of X-Charge, Global Payments V1, PayConnect and PaySimple | stopped when they opened, at the password or key | "(not shown)", as in section 12: blank keeps what is stored, and it counts as filled in |
+| Data Paths with images on an SFTP server | stopped at the password | "(not shown)"; Clear, then type another one. Nothing is checked when the folder is as it was; for another one the password is typed again |
+| XVWeb | stopped at the password | the server signs in (`getProgramLinkToken`); without a token the viewer opens and asks for its own sign-in |
+
+**What differs in the four card setups** while a password or key is not told:
+
+- **Clinics that follow Headquarters:** when Headquarters' login changes, so does that of each clinic with the same one. Two keys that are not told can't be compared, so the same user name (X-Charge, PaySimple) or the same XWeb ID and terminal ID (X-Web, Global Payments V1)
+  counts as the same login.
+- **PaySimple, a clinic without settings of its own** gets Headquarters' with the save, but no key: it uses Headquarters'. It gets one of its own when somebody types it.
+- **Test connection** of PaySimple tests what is stored, unless a key was typed; with another user name the key has to be typed. PayConnect's takes what is typed and the stored rest.
+
+**Whether there is one:** the service says it with each credential (`IsSet`). None is an empty value here, as before; a server that doesn't say it yet leaves it open, and then it counts as stored.
+
+**So that it can't come back:** `UntoldPropertyReadersTests` finds each source file that names such a password or key, and `untold-property-readers.tsv` says how it does without the value. `LeftOutReadersTests` does the same for columns.
 
 Closed with the direct database, and not reached by any button: the backup and restore of Backup, the optimize of Archive, the switching-on of indexes at the start, the lists of databases in Report Setup and Server Connections.
 

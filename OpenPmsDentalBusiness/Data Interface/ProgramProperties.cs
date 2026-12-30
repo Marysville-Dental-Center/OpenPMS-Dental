@@ -484,6 +484,16 @@ namespace OpenPmsDentalBusiness {
 			return retval;
 		}
 
+		///<summary>As GetPropValFromList, for a credential: null for one that the OpenPMS API did not tell (READS-SETUP). Something is stored then, and only whoever types another one changes it.</summary>
+		public static string GetPropValOrNotTold(List<ProgramProperty> listProgramProperties,string propertyDesc,long clinicNum) {
+			Meth.NoCheckMiddleTierRole();
+			ProgramProperty programProperty=listProgramProperties.Find(x => x.ClinicNum==clinicNum && x.PropertyDesc==propertyDesc);
+			if(programProperty==null) {
+				return "";
+			}
+			return programProperty.IsValueTold() ? programProperty.PropertyValue??"" : null;
+		}
+
 		///<summary>Returns the property with the matching description from the provided list.  Null if the property cannot be found by the description.</summary>
 		public static ProgramProperty GetPropByDesc(string propertyDesc,List<ProgramProperty> listProperties) {
 			Meth.NoCheckMiddleTierRole();

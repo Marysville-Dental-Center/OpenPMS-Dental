@@ -33,5 +33,10 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			return SetupListCalls.Send<ProgramLinkCredentials>(new ApiCall(ApiOperations.ShowProgramLinkCredentials) { PathValues=SetupListCalls.Path("ProgramNum",programNum),
 				Body=showProgramLinkCredentialsRequest,IsAnswerSecret=true }).Value!;
 		}
+
+		///<summary>XVWeb: the server signs in there and answers the token for the address that is opened right after. Not on the window's thread. Throws ApiException.</summary>
+		public static string GetToken(long programNum) {
+			return SetupListCalls.Send<ProgramLinkToken>(new ApiCall(ApiOperations.GetProgramLinkToken) { PathValues=SetupListCalls.Path("ProgramNum",programNum),IsAnswerSecret=true }).Value!.Token;
+		}
 	}
 }

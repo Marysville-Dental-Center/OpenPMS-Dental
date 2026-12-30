@@ -90,9 +90,9 @@ namespace OpenPmsDentalBusiness {
 			}
 
 			///<summary>A value that is equal for equal credentials, for grouping clinics that share one merchant account. Holds the key: keep it in
-			///memory only.</summary>
+			///memory only. Of keys that were not told, the user name says the account.</summary>
 			public string GetGroupingKey() {
-				return Environment+"\n"+ApiUserName+"\n"+ApiKey;
+				return Environment+"\n"+ApiUserName+"\n"+(_apiKey.Status==SecretReadStatus.NotTold ? "\n" : ApiKey);
 			}
 		}
 

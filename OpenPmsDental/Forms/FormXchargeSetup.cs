@@ -24,6 +24,9 @@ namespace OpenPmsDental{
 		private long _clinicNumRevert;
 		private bool _isLoading = false;
 		private List<Def> _listDefsPayTypes;
+		//READS-SETUP: the OpenPMS API says only that a password or key is stored.
+		private readonly NotShownBox _notShownBoxPassword;
+		private readonly NotShownBox _notShownBoxAuthKey;
 
 		///<summary></summary>
 		public FormXchargeSetup()
@@ -33,6 +36,8 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_notShownBoxPassword=new NotShownBox(textPassword);
+			_notShownBoxAuthKey=new NotShownBox(textAuthKey);
 			_textLimits.Set<ProgramProperty>(textUsername,nameof(ProgramProperty.PropertyValue));
 			_textLimits.Set<ProgramProperty>(textXWebID,nameof(ProgramProperty.PropertyValue));
 			_textLimits.Set<ProgramProperty>(textAuthKey,nameof(ProgramProperty.PropertyValue));
@@ -67,7 +72,7 @@ namespace OpenPmsDental{
 			_listProgramProperties=ProgramProperties.GetForProgram(_program.ProgramNum);
 			ProgramProperties.DecryptXChargeAuthKeys(_listProgramProperties);//plain while this window is open, so clinics can be compared with Headquarters
 			for(int i=0;i<_listProgramProperties.Count;i++) {
-				if(IsHighSecurity(_listProgramProperties[i])) {
+				if(IsHighSecurity(_listProgramProperties[i]) && _listProgramProperties[i].IsValueTold()) {
 					_listProgramProperties[i].TagOD=_listProgramProperties[i].PropertyValue;
 				}
 			}
@@ -90,11 +95,19 @@ namespace OpenPmsDental{
 		///<summary>True when the value differs from the one the window read (TagOD). An empty password can be stored encrypted; Save stores it empty, which is
 		///no change.</summary>
 		private static bool IsAltered(ProgramProperty programProperty) {
+			if(!programProperty.IsValueTold()) {
+				return false;//nobody typed another one
+			}
 			string valueOld=programProperty.TagOD?.ToString()??"";
 			if(programProperty.PropertyDesc=="Password" && programProperty.PropertyValue=="" && valueOld!="") {
 				return CodeBase.MiscUtils.Decrypt(valueOld)!="";
 			}
 			return programProperty.PropertyValue!=valueOld;
+		}
+
+		///<summary>The clinic's password or key in the list. Null when the OpenPMS API did not tell it.</summary>
+		private string GetSecret(string propertyDesc,long clinicNum) {
+			return ProgramProperties.GetPropValOrNotTold(_listProgramProperties,propertyDesc,clinicNum);
 		}
 
 		///<summary>Fills all but comboClinic, checkEnabled, textPath, and textOverride which are filled on load.</summary>
@@ -104,18 +117,18 @@ namespace OpenPmsDental{
 				clinicNum=comboClinic.ClinicNumSelected;
 			}
 			//Password
-			string password=ProgramProperties.GetPropValFromList(_listProgramProperties,"Password",clinicNum);
-			if(password.Length>0) {
+			string password=GetSecret("Password",clinicNum);
+			if(!string.IsNullOrEmpty(password)) {
 				password=CodeBase.MiscUtils.Decrypt(password);
 				textPassword.UseSystemPasswordChar=true;
 			}
-			textPassword.Text=password;
+			_notShownBoxPassword.Fill(password);
 			//Stored encrypted once saved here; a plain one Open Dental stored is still read. The list holds it plain while this window is open.
-			string authKey=ProgramProperties.GetPropValFromList(_listProgramProperties,"AuthKey",clinicNum);
-			if(authKey.Length>0) {
+			string authKey=GetSecret("AuthKey",clinicNum);
+			if(!string.IsNullOrEmpty(authKey)) {
 				textAuthKey.UseSystemPasswordChar=true;
 			}
-			textAuthKey.Text=authKey;
+			_notShownBoxAuthKey.Fill(authKey);
 			//PaymentType ComboBox
 			string payTypeDefNum=ProgramProperties.GetPropValFromList(_listProgramProperties,"PaymentType",clinicNum);
 			comboPaymentType.Items.Clear();
@@ -144,7 +157,7 @@ namespace OpenPmsDental{
 			}
 			//XWeb will be enabled for the clinic if the enabled checkbox is checked and the 3 XWeb fields are not blank.  Don't let them switch clinics or
 			//close the form with only 1 or 2 of the three fields filled in.  If they fill in 1, they must fill in the other 2.  Per JasonS - 10/12/2015
-			bool isXWebEnabled=checkEnabled.Checked && (textXWebID.Text.Trim().Length>0 || textAuthKey.Text.Trim().Length>0  || textTerminalID.Text.Trim().Length>0);
+			bool isXWebEnabled=checkEnabled.Checked && (textXWebID.Text.Trim().Length>0 || _notShownBoxAuthKey.IsEntered  || textTerminalID.Text.Trim().Length>0);
 			if(isXWebEnabled && !ValidateXWeb()) {//error message box displayed in ValidateXWeb()
 				comboClinic.ClinicNumSelected=_clinicNumRevert;//validation didn't pass, revert clinic choice so they have to fix it
 				return;//if any of the X-Web fields do not pass validation, return
@@ -168,9 +181,9 @@ namespace OpenPmsDental{
 			for(int i = 0;i<listProgramPropertiesPropertyDesc.Count;i++) {
 				listProgramPropertiesPropertyDesc[i].PropertyValue=textUsername.Text.Trim();//always 1 item, null safe
 			}
-			listProgramPropertiesPropertyDesc=_listProgramProperties.FindAll(x => x.ClinicNum==_clinicNumRevert && x.PropertyDesc=="Password");
+			listProgramPropertiesPropertyDesc=_listProgramProperties.FindAll(x => x.ClinicNum==_clinicNumRevert && x.PropertyDesc=="Password" && !_notShownBoxPassword.IsKept);
 			for(int i = 0;i<listProgramPropertiesPropertyDesc.Count;i++) {
-				listProgramPropertiesPropertyDesc[i].PropertyValue=passwordEncrypted;//always 1 item, null safe
+				listProgramPropertiesPropertyDesc[i].SetValueTyped(passwordEncrypted);//always 1 item, null safe
 			}
 			listProgramPropertiesPropertyDesc=_listProgramProperties.FindAll(x => x.ClinicNum==_clinicNumRevert && x.PropertyDesc=="PromptSignature");
 			for(int i = 0;i<listProgramPropertiesPropertyDesc.Count;i++) {
@@ -184,9 +197,9 @@ namespace OpenPmsDental{
 			for(int i = 0;i<listProgramPropertiesPropertyDesc.Count;i++) {
 				listProgramPropertiesPropertyDesc[i].PropertyValue=textXWebID.Text.Trim();//always 1 item, null safe
 			}
-			listProgramPropertiesPropertyDesc=_listProgramProperties.FindAll(x => x.ClinicNum==_clinicNumRevert && x.PropertyDesc=="AuthKey");
+			listProgramPropertiesPropertyDesc=_listProgramProperties.FindAll(x => x.ClinicNum==_clinicNumRevert && x.PropertyDesc=="AuthKey" && !_notShownBoxAuthKey.IsKept);
 			for(int i = 0;i<listProgramPropertiesPropertyDesc.Count;i++) {
-				listProgramPropertiesPropertyDesc[i].PropertyValue=textAuthKey.Text.Trim();//always 1 item, null safe
+				listProgramPropertiesPropertyDesc[i].SetValueTyped(textAuthKey.Text.Trim());//always 1 item, null safe
 			}
 			listProgramPropertiesPropertyDesc=_listProgramProperties.FindAll(x => x.ClinicNum==_clinicNumRevert && x.PropertyDesc=="TerminalID");
 			for(int i = 0;i<listProgramPropertiesPropertyDesc.Count;i++) {
@@ -284,7 +297,7 @@ namespace OpenPmsDental{
 				}
 				return false;
 			}
-			if(!Regex.IsMatch(textAuthKey.Text.Trim(),"^[A-Za-z0-9]{32}$")) {
+			if(!_notShownBoxAuthKey.IsKept && !Regex.IsMatch(textAuthKey.Text.Trim(),"^[A-Za-z0-9]{32}$")) {
 				if(!suppressMessage) {
 					MsgBox.Show(this,"Auth Key must be 32 alphanumeric characters.");
 				}
@@ -321,9 +334,9 @@ namespace OpenPmsDental{
 			//XWeb will be enabled for the clinic if the XWeb enabled checkbox is checked and the 3 XWeb fields are not blank.  Don't let them switch clinics or
 			//close the form with only 1 or 2 of the three fields filled in.  If they fill in 1, they must fill in the other 2.  Per JasonS - 10/12/2015
 			bool isXWebEnabled=checkWebPayEnabled.Checked 
-				&& (textXWebID.Text.Trim().Length>0 || textAuthKey.Text.Trim().Length>0  || textTerminalID.Text.Trim().Length>0);
+				&& (textXWebID.Text.Trim().Length>0 || _notShownBoxAuthKey.IsEntered  || textTerminalID.Text.Trim().Length>0);
 			//X-Charge will be enabled if the enabled checkbox is checked and either clinics are disabled OR both Username and Password are set
-			bool isClientEnabled=!PrefC.HasClinicsEnabled || (textUsername.Text.Trim().Length>0 && textPassword.Text.Trim().Length>0);
+			bool isClientEnabled=!PrefC.HasClinicsEnabled || (textUsername.Text.Trim().Length>0 && _notShownBoxPassword.IsEntered);
 			if((isClientEnabled || isXWebEnabled) && comboPaymentType.SelectedIndex<0) {
 				MsgBox.Show(this,"Please select a payment type first.");
 				return false;
@@ -338,11 +351,11 @@ namespace OpenPmsDental{
 				string strPayType=ProgramProperties.GetPropValFromList(_listProgramProperties,"PaymentType",listClinicNumsUser[i]);
 				//isClientEnabled will be true if both username and password are set for this clinic
 				isClientEnabled=ProgramProperties.GetPropValFromList(_listProgramProperties,"Username",listClinicNumsUser[i]).Length>0
-					&& ProgramProperties.GetPropValFromList(_listProgramProperties,"Password",listClinicNumsUser[i]).Length>0;
+					&& GetSecret("Password",listClinicNumsUser[i])!="";
 				//isXWebEnabled will be true if any of the XWeb values are set
 				isXWebEnabled=checkWebPayEnabled.Checked
 					&& (ProgramProperties.GetPropValFromList(_listProgramProperties,"XWebID",listClinicNumsUser[i]).Length>0
-					|| ProgramProperties.GetPropValFromList(_listProgramProperties,"AuthKey",listClinicNumsUser[i]).Length>0
+					|| GetSecret("AuthKey",listClinicNumsUser[i])!=""
 					|| ProgramProperties.GetPropValFromList(_listProgramProperties,"TerminalID",listClinicNumsUser[i]).Length>0);
 				//if the program is enabled and the username and password fields are not blank for client, or XWebID, AuthKey, and TerminalID are not blank
 				//for XWeb, then X-Charge is enabled for this clinic so make sure the payment type is also set
@@ -359,15 +372,16 @@ namespace OpenPmsDental{
 		///If the clinic X-Charge client Username and Password are the same as HQ, the clinic values will be updated with the values entered.
 		///If the clinic XWeb values are the same as HQ, the clinic XWeb values will be updated with the values entered.
 		///If both the X-Charge client values and the XWeb values are the same as HQ, the payment type will be updated.
+		///Of two passwords or keys that the OpenPMS API did not tell, the user name or the two IDs say that the account is the same.
 		///The values in the local list for HQ, or for the clinic modified if it was not HQ, have to be updated after calling this method.</summary>
 		private void SyncWithHQ() {
 			if(!PrefC.HasClinicsEnabled || _clinicNumRevert>0) {
 				return;
 			}
 			string hqUsername=ProgramProperties.GetPropValFromList(_listProgramProperties,"Username",0);//HQ Username before updating to value in textbox
-			string hqPassword=ProgramProperties.GetPropValFromList(_listProgramProperties,"Password",0);//HQ Password before updating to value in textbox
+			string hqPassword=GetSecret("Password",0);//HQ Password before updating to value in textbox
 			string hqXWebID=ProgramProperties.GetPropValFromList(_listProgramProperties,"XWebID",0);//HQ XWebID before updating to value in textbox
-			string hqAuthKey=ProgramProperties.GetPropValFromList(_listProgramProperties,"AuthKey",0);//HQ AuthKey before updating to value in textbox
+			string hqAuthKey=GetSecret("AuthKey",0);//HQ AuthKey before updating to value in textbox
 			string hqTerminalID=ProgramProperties.GetPropValFromList(_listProgramProperties,"TerminalID",0);//HQ TerminalID before updating to value in textbox
 			string hqPayType=ProgramProperties.GetPropValFromList(_listProgramProperties,"PaymentType",0);//HQ PaymentType before updating to combo box selection
 			//IsOnlinePaymentsEnabled will not be synced with HQ so specific clinics can be disabled for patient portal payments.
@@ -385,10 +399,10 @@ namespace OpenPmsDental{
 				//Updates the PaymentType in both if checks, in case the other isn't met so the payment type will be synched if either condition is true.
 				//if this clinic has the same Username and Password, update them
 				bool isClientSynch=_listProgramProperties.Exists(x => x.ClinicNum==listClinicNums[i] && x.PropertyDesc=="Username" && x.PropertyValue==hqUsername)
-					&& _listProgramProperties.Exists(x => x.ClinicNum==listClinicNums[i] && x.PropertyDesc=="Password" && x.PropertyValue==hqPassword);
+					&& _listProgramProperties.Exists(x => x.ClinicNum==listClinicNums[i] && x.PropertyDesc=="Password") && GetSecret("Password",listClinicNums[i])==hqPassword;
 				//only if all three XWeb HQ values are not blank
 				bool isXWebSynch=_listProgramProperties.Exists(x => x.ClinicNum==listClinicNums[i] && x.PropertyDesc=="XWebID" && x.PropertyValue==hqXWebID)
-					&& _listProgramProperties.Exists(x => x.ClinicNum==listClinicNums[i] && x.PropertyDesc=="AuthKey" && x.PropertyValue==hqAuthKey)
+					&& _listProgramProperties.Exists(x => x.ClinicNum==listClinicNums[i] && x.PropertyDesc=="AuthKey") && GetSecret("AuthKey",listClinicNums[i])==hqAuthKey
 					&& _listProgramProperties.Exists(x => x.ClinicNum==listClinicNums[i] && x.PropertyDesc=="TerminalID" && x.PropertyValue==hqTerminalID);
 				if(!isClientSynch && !isXWebSynch) {
 					continue;
@@ -400,9 +414,9 @@ namespace OpenPmsDental{
 					for(int j=0;j<listProgramPropertiesPropertyDesc.Count;j++) {
 						listProgramPropertiesPropertyDesc[j].PropertyValue=textUsername.Text.Trim();//always 1 item; null safe
 					}
-					listProgramPropertiesPropertyDesc=_listProgramProperties.FindAll(x => x.ClinicNum==listClinicNums[i] && x.PropertyDesc=="Password");
+					listProgramPropertiesPropertyDesc=_listProgramProperties.FindAll(x => x.ClinicNum==listClinicNums[i] && x.PropertyDesc=="Password" && !_notShownBoxPassword.IsKept);
 					for(int j=0;j<listProgramPropertiesPropertyDesc.Count;j++) {
-						listProgramPropertiesPropertyDesc[j].PropertyValue=passwordEncrypted;
+						listProgramPropertiesPropertyDesc[j].SetValueTyped(passwordEncrypted);
 					}
 				}
 				if(isXWebSynch) {
@@ -411,9 +425,9 @@ namespace OpenPmsDental{
 					for(int j=0;j<listProgramPropertiesPropertyDesc.Count;j++) {
 						listProgramPropertiesPropertyDesc[j].PropertyValue=textXWebID.Text.Trim();//always 1 item; null safe
 					}
-					listProgramPropertiesPropertyDesc=_listProgramProperties.FindAll(x => x.ClinicNum==listClinicNums[i] && x.PropertyDesc=="AuthKey");
+					listProgramPropertiesPropertyDesc=_listProgramProperties.FindAll(x => x.ClinicNum==listClinicNums[i] && x.PropertyDesc=="AuthKey" && !_notShownBoxAuthKey.IsKept);
 					for(int j=0;j<listProgramPropertiesPropertyDesc.Count;j++) {
-						listProgramPropertiesPropertyDesc[j].PropertyValue=textAuthKey.Text.Trim();//always 1 item; null safe
+						listProgramPropertiesPropertyDesc[j].SetValueTyped(textAuthKey.Text.Trim());//always 1 item; null safe
 					}
 					listProgramPropertiesPropertyDesc=_listProgramProperties.FindAll(x => x.ClinicNum==listClinicNums[i] && x.PropertyDesc=="TerminalID");
 					for(int j=0;j<listProgramPropertiesPropertyDesc.Count;j++) {
@@ -474,7 +488,7 @@ namespace OpenPmsDental{
 			//If clinics are not enabled and the X-Charge program link is enabled, make sure there is a username and password set.
 			//If clinics are enabled, the program link can be enabled with blank username and/or password fields for some clinics.
 			//X-Charge will be disabled for any clinic with a blank username or password.
-			if(checkEnabled.Checked && !PrefC.HasClinicsEnabled && (textUsername.Text.Trim().Length==0 || textPassword.Text.Trim().Length==0)) {
+			if(checkEnabled.Checked && !PrefC.HasClinicsEnabled && (textUsername.Text.Trim().Length==0 || !_notShownBoxPassword.IsEntered)) {
 				MsgBox.Show(this,"Please enter a username and password first.");
 				return;
 			}
@@ -484,7 +498,7 @@ namespace OpenPmsDental{
 			//XWeb will be enabled for the clinic if the enabled checkbox is checked and the 3 XWeb fields are not blank.  Don't let them switch clinics or
 			//close the form with only 1 or 2 of the three fields filled in.  If they fill in 1, they must fill in the other 2.  Per JasonS - 10/12/2015
 			if(checkEnabled.Checked
-				&& (textXWebID.Text.Trim().Length>0 || textAuthKey.Text.Trim().Length>0  || textTerminalID.Text.Trim().Length>0)
+				&& (textXWebID.Text.Trim().Length>0 || _notShownBoxAuthKey.IsEntered  || textTerminalID.Text.Trim().Length>0)
 				&& !ValidateXWeb()) //error message box displayed in ValidateXWeb()
 			{
 				return;
@@ -512,9 +526,9 @@ namespace OpenPmsDental{
 			for(int i = 0;i<listProgramPropertiesPropertyDesc.Count;i++) {
 				listProgramPropertiesPropertyDesc[i].PropertyValue=textUsername.Text.Trim();
 			}
-			listProgramPropertiesPropertyDesc=_listProgramProperties.FindAll(x => x.ClinicNum==clinicNum && x.PropertyDesc=="Password");
+			listProgramPropertiesPropertyDesc=_listProgramProperties.FindAll(x => x.ClinicNum==clinicNum && x.PropertyDesc=="Password" && !_notShownBoxPassword.IsKept);
 			for(int i = 0;i<listProgramPropertiesPropertyDesc.Count;i++) {
-				listProgramPropertiesPropertyDesc[i].PropertyValue=passwordEncrypted;
+				listProgramPropertiesPropertyDesc[i].SetValueTyped(passwordEncrypted);
 			}
 			listProgramPropertiesPropertyDesc=_listProgramProperties.FindAll(x => x.ClinicNum==clinicNum && x.PropertyDesc=="PromptSignature");
 			for(int i = 0;i<listProgramPropertiesPropertyDesc.Count;i++) {
@@ -528,9 +542,9 @@ namespace OpenPmsDental{
 			for(int i = 0;i<listProgramPropertiesPropertyDesc.Count;i++) {
 				listProgramPropertiesPropertyDesc[i].PropertyValue=textXWebID.Text.Trim();//always 1 item, null safe
 			}
-			listProgramPropertiesPropertyDesc=_listProgramProperties.FindAll(x => x.ClinicNum==clinicNum && x.PropertyDesc=="AuthKey");
+			listProgramPropertiesPropertyDesc=_listProgramProperties.FindAll(x => x.ClinicNum==clinicNum && x.PropertyDesc=="AuthKey" && !_notShownBoxAuthKey.IsKept);
 			for(int i = 0;i<listProgramPropertiesPropertyDesc.Count;i++) {
-				listProgramPropertiesPropertyDesc[i].PropertyValue=textAuthKey.Text.Trim();//always 1 item, null safe
+				listProgramPropertiesPropertyDesc[i].SetValueTyped(textAuthKey.Text.Trim());//always 1 item, null safe
 			}
 			listProgramPropertiesPropertyDesc=_listProgramProperties.FindAll(x => x.ClinicNum==clinicNum && x.PropertyDesc=="TerminalID");
 			for(int i = 0;i<listProgramPropertiesPropertyDesc.Count;i++) {

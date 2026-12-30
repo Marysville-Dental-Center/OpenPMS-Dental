@@ -30,6 +30,9 @@ namespace OpenPmsDental{
 		private int _indexClinicRevert;
 		private List<Def> _listDefsPaymentType;
 		private List<PayTerminal> _listPayTerminals;
+		//READS-SETUP: the OpenPMS API says only that a key or Secret is stored.
+		private readonly NotShownBox _notShownBoxAPIKey;
+		private readonly NotShownBox _notShownBoxAPISecret;
 
 		///<summary></summary>
 		public FormPayConnectSetup()
@@ -39,6 +42,8 @@ namespace OpenPmsDental{
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			_notShownBoxAPIKey=new NotShownBox(textAPIKey);
+			_notShownBoxAPISecret=new NotShownBox(textAPISecret);
 			Lan.F(this);
 		}
 
@@ -91,7 +96,7 @@ namespace OpenPmsDental{
 			//Opening this window writes nothing. This also marks every key and Secret row masked and high security.
 			PayConnect2.AddMissingProperties(_listProgramProperties,_program.ProgramNum,_listUserClinicNums);
 			for(int i=0;i<_listProgramProperties.Count;i++) {
-				if(_listProgramProperties[i].IsHighSecurity){
+				if(_listProgramProperties[i].IsHighSecurity && _listProgramProperties[i].IsValueTold()) {
 					_listProgramProperties[i].TagOD=_listProgramProperties[i].PropertyValue;
 				}
 			}
@@ -119,10 +124,8 @@ namespace OpenPmsDental{
 			string processingMethod=ProgramProperties.GetPropValFromList(_listProgramProperties,PayConnect.ProgramProperties.DefaultProcessingMethod,clinicNum);
 			checkTerminal.Checked=PIn.Bool(ProgramProperties.GetPropValFromList(_listProgramProperties,"TerminalProcessingEnabled",clinicNum));
 			//Secrets are stored as osd1$; a Secret Open Dental left in plain text is shown as-is and encrypted on Save. An unreadable value shows blank.
-			textAPISecret.Text=SecretValue.ReadOrBlank(ProgramProperties.GetPropValFromList(_listProgramProperties,PayConnect.ProgramProperties.ApiSecret,clinicNum),
-				LegacyPolicy.AcceptPlaintext);
-			textAPIKey.Text=SecretValue.ReadOrBlank(ProgramProperties.GetPropValFromList(_listProgramProperties,PayConnect.ProgramProperties.ApiKey,0),
-				LegacyPolicy.AcceptPlaintext);
+			_notShownBoxAPISecret.Fill(GetSecret(PayConnect.ProgramProperties.ApiSecret,clinicNum));
+			_notShownBoxAPIKey.Fill(GetSecret(PayConnect.ProgramProperties.ApiKey,0));
 			checkUseSandbox.Checked=PIn.Bool(ProgramProperties.GetPropValFromList(_listProgramProperties,PayConnect.ProgramProperties.UseSandbox,0));
 			FillGridTerminals();
 			checkPreventSavingNewCC.Checked=PIn.Bool(ProgramProperties.GetPropValFromList(_listProgramProperties,
@@ -148,6 +151,12 @@ namespace OpenPmsDental{
 			else {
 				checkSurcharge.Checked=false;
 			}
+		}
+
+		///<summary>The key or Secret in the list, as it was typed. Null when the OpenPMS API did not tell it.</summary>
+		private string GetSecret(string propertyDesc,long clinicNum) {
+			string stored=ProgramProperties.GetPropValOrNotTold(_listProgramProperties,propertyDesc,clinicNum);
+			return stored==null ? null : SecretValue.ReadOrBlank(stored,LegacyPolicy.AcceptPlaintext);
 		}
 
 		private void FillGridTerminals() {
@@ -178,7 +187,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			//if PayConnect is enabled and the Secret is set for the current clinic, make the user select a payment type before switching clinics
-			if(checkEnabled.Checked && textAPISecret.Text.Trim()!="" && comboPaymentType.SelectedIndex==-1) {
+			if(checkEnabled.Checked && _notShownBoxAPISecret.IsEntered && comboPaymentType.SelectedIndex==-1) {
 				comboClinic.SelectedIndex=_indexClinicRevert;
 				MsgBox.Show(this,"Please select a payment type first.");
 				return;
@@ -195,12 +204,12 @@ namespace OpenPmsDental{
 		///rows. Returns false, having changed nothing, if a secret could not be encrypted: secrets are never stored as plain text.</summary>
 		private bool UpdateListProgramPropertiesForClinic(long clinicNum) {
 			string secretStored=null;
-			if(!textAPISecret.ReadOnly && !SecretValue.Protect(textAPISecret.Text.Trim(),out secretStored)) {
+			if(!textAPISecret.ReadOnly && !_notShownBoxAPISecret.IsKept && !SecretValue.Protect(textAPISecret.Text.Trim(),out secretStored)) {
 				MsgBox.Show(this,"The Secret could not be encrypted, so it was not saved.");
 				return false;
 			}
 			string apiKeyStored=null;
-			if(!textAPIKey.ReadOnly && !SecretValue.Protect(textAPIKey.Text.Trim(),out apiKeyStored)) {
+			if(!textAPIKey.ReadOnly && !_notShownBoxAPIKey.IsKept && !SecretValue.Protect(textAPIKey.Text.Trim(),out apiKeyStored)) {
 				MsgBox.Show(this,"The API key could not be encrypted, so it was not saved.");
 				return false;
 			}
@@ -221,13 +230,13 @@ namespace OpenPmsDental{
 				.ForEach(x => x.PropertyValue=POut.Bool(checkPreventSavingNewCC.Checked));
 			_listProgramProperties.FindAll(x => x.ClinicNum==clinicNum && x.PropertyDesc==PayConnect.ProgramProperties.PatientPortalPaymentsEnabled)
 				.ForEach(x => x.PropertyValue=POut.Bool(checkPatientPortalPayEnabled.Checked));
-			if(secretStored!=null) {//Null when the user can't edit high-security properties: leave the stored value alone.
+			if(secretStored!=null) {//Null when the user can't edit high-security properties, or left one that is not shown: leave the stored value alone.
 				_listProgramProperties.FindAll(x => x.ClinicNum==clinicNum && x.PropertyDesc==PayConnect.ProgramProperties.ApiSecret)
-					.ForEach(x => x.PropertyValue=secretStored);//always 1 item; null safe
+					.ForEach(x => x.SetValueTyped(secretStored));//always 1 item; null safe
 			}
 			if(apiKeyStored!=null) {
 				_listProgramProperties.FindAll(x => x.ClinicNum==0 && x.PropertyDesc==PayConnect.ProgramProperties.ApiKey)
-					.ForEach(x => x.PropertyValue=apiKeyStored);//practice-wide, always 1 item
+					.ForEach(x => x.SetValueTyped(apiKeyStored));//practice-wide, always 1 item
 			}
 			if(checkUseSandbox.Enabled) {
 				_listProgramProperties.FindAll(x => x.ClinicNum==0 && x.PropertyDesc==PayConnect.ProgramProperties.UseSandbox)
@@ -285,7 +294,10 @@ namespace OpenPmsDental{
 			string secret=textAPISecret.Text;
 			bool useSandbox=checkUseSandbox.Checked;
 			if(CardTerminals.IsTestOffered()) {
-				TestByServer(apiKey,secret,useSandbox);
+				TestByServer(apiKey,secret,useSandbox);//one that is left out is the stored one
+				return;
+			}
+			if(!AreCredentialsKnown()) {
 				return;
 			}
 			PayConnect2Response payConnect2Response=null;
@@ -317,6 +329,15 @@ namespace OpenPmsDental{
 				return;
 			}
 			MsgBox.Show(GetMerchantText(merchantInfo,useSandbox)+apiTestLine);
+		}
+
+		///<summary>Where this computer asks PayConnect itself, it needs what is stored. False, having said so, when that was not told.</summary>
+		private bool AreCredentialsKnown() {
+			if(!_notShownBoxAPIKey.IsKept && !_notShownBoxAPISecret.IsKept) {
+				return true;
+			}
+			MsgBox.Show(this,"The saved API key and Secret are not shown to this computer. Type both again first.");
+			return false;
 		}
 
 		///<summary>The OpenPMS API asks PayConnect, with what is typed here.</summary>
@@ -373,6 +394,9 @@ namespace OpenPmsDental{
 			}
 			if(CardTerminals.IsOffered()) {
 				ImportTerminalsByServer(clinicNum);
+				return;
+			}
+			if(!AreCredentialsKnown()) {
 				return;
 			}
 			ApiCredentials apiCredentials;
@@ -485,17 +509,17 @@ namespace OpenPmsDental{
 			if(checkEnabled.Checked //if PayConnect is enabled
 				&& comboPaymentType.SelectedIndex<0 //and the payment type is not set
 				&& (!PrefC.HasClinicsEnabled  //and either clinics are not enabled (meaning this is the only set of values)
-				|| textAPISecret.Text.Trim()!="")) //or clinics are enabled and this clinic has a Secret
+				|| _notShownBoxAPISecret.IsEntered)) //or clinics are enabled and this clinic has a Secret
 			{
 				MsgBox.Show(this,"Please select a payment type first.");
 				return;
 			}
 			if(checkEnabled.Checked) {
-				if(textAPIKey.Text.Trim()=="") {
+				if(!_notShownBoxAPIKey.IsEntered) {
 					MsgBox.Show(this,"Please enter the API key first.");
 					return;
 				}
-				if(textAPISecret.Text.Trim()=="") {
+				if(!_notShownBoxAPISecret.IsEntered) {
 					MsgBox.Show(this,"Please enter a Secret first.");
 					return;
 				}
@@ -519,9 +543,8 @@ namespace OpenPmsDental{
 				payTypeCur=ProgramProperties.GetPropValFromList(_listProgramProperties,"PaymentType",_listUserClinicNums[i]);
 				//if the program is enabled and the clinic has a Secret (or terminal processing), PayConnect is on for this clinic, so make sure the
 				//payment type is also set
-				string secret=SecretValue.ReadOrBlank(ProgramProperties.GetPropValFromList(_listProgramProperties,PayConnect.ProgramProperties.ApiSecret,
-					_listUserClinicNums[i]),LegacyPolicy.AcceptPlaintext);
-				if((secret!="" //a Secret set
+				string secret=GetSecret(PayConnect.ProgramProperties.ApiSecret,_listUserClinicNums[i]);
+				if((secret!="" //a Secret set, or one that is not shown
 					|| ProgramProperties.GetPropValFromList(_listProgramProperties,"TerminalProcessingEnabled",_listUserClinicNums[i])=="1")//or terminal enabled
 					&& !_listDefsPaymentType.Any(x => x.DefNum.ToString()==payTypeCur)) //and paytype is not a valid DefNum
 				{
@@ -556,7 +579,9 @@ namespace OpenPmsDental{
 			}
 			#endregion Save
 			for(int i=0;i<_listProgramProperties.Count;i++) {
-				if(_listProgramProperties[i].IsHighSecurity && _listProgramProperties[i].PropertyValue!=_listProgramProperties[i].TagOD.ToString()) {
+				if(_listProgramProperties[i].IsHighSecurity && _listProgramProperties[i].IsValueTold()
+					&& _listProgramProperties[i].PropertyValue!=(_listProgramProperties[i].TagOD?.ToString()??""))
+				{
 					StringBuilder stringBuilderLogText=new StringBuilder();
 					stringBuilderLogText.Append(_program.ProgDesc+"'s "+_listProgramProperties[i].PropertyDesc);
 					if(PrefC.HasClinicsEnabled) {

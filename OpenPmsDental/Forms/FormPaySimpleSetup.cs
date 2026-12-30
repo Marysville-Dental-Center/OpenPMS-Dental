@@ -38,10 +38,12 @@ namespace OpenPmsDental {
 		private List<Def> _listDefsPaymentType;
 		///<summary>Each clinic's user name and stored key as loaded, so Save sends the API only the credentials that changed.</summary>
 		private Dictionary<long,Tuple<string,string>> _dictCredentialsLoaded=new Dictionary<long,Tuple<string,string>>();
+		private readonly NotShownBox _notShownBoxKey;//READS-SETUP: the OpenPMS API says only that a key is stored
 
 		public FormPaySimpleSetup() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_notShownBoxKey=new NotShownBox(textKey);
 			Lan.F(this);
 		}
 
@@ -101,7 +103,7 @@ namespace OpenPmsDental {
 			}
 			_listProgramProperties=ProgramProperties.GetForProgram(_program.ProgramNum);
 			for(int i=0;i<_listProgramProperties.Count;i++) {
-				if(_listProgramProperties[i].IsHighSecurity) {
+				if(_listProgramProperties[i].IsHighSecurity && _listProgramProperties[i].IsValueTold()) {
 					_listProgramProperties[i].TagOD=_listProgramProperties[i].PropertyValue;
 				}
 			}
@@ -140,6 +142,9 @@ namespace OpenPmsDental {
 				return;
 			}
 			ProgramProperty programPropertyHq=_listProgramProperties.FirstOrDefault(x => x.PropertyDesc==propertyDesc && x.ClinicNum==0);
+			if(programPropertyHq!=null && !programPropertyHq.IsValueTold()) {
+				return;//A key that was not told can't be copied. Without a row of its own the clinic uses Headquarters' key (GetKeyRow), as every reader does.
+			}
 			ProgramProperty programProperty=new ProgramProperty();
 			programProperty.ClinicNum=clinicNum;
 			programProperty.PropertyDesc=propertyDesc;
@@ -162,7 +167,8 @@ namespace OpenPmsDental {
 			long clinicNum=GetSelectedClinicNum();
 			textUsername.Text=ProgramProperties.GetPropValFromList(_listProgramProperties,PaySimple.PropertyDescs.PaySimpleApiUserName,clinicNum);
 			//An unreadable key shows blank: it has to be re-entered.
-			textKey.Text=SecretValue.ReadOrBlank(GetKeyStoredForClinic(clinicNum),LegacyPolicy.AcceptPlaintext);
+			string keyStored=GetKeyStoredForClinic(clinicNum);
+			_notShownBoxKey.Fill(keyStored==null ? null : SecretValue.ReadOrBlank(keyStored,LegacyPolicy.AcceptPlaintext));
 			string payTypeDefNumCC=ProgramProperties.GetPropValFromList(_listProgramProperties,PaySimple.PropertyDescs.PaySimplePayTypeCC,clinicNum);
 			string payTypeDefNumACH=ProgramProperties.GetPropValFromList(_listProgramProperties,PaySimple.PropertyDescs.PaySimplePayTypeACH,clinicNum);
 			checkPreventSavingNewCC.Checked=PIn.Bool(ProgramProperties.GetPropValFromList(_listProgramProperties,
@@ -183,9 +189,19 @@ namespace OpenPmsDental {
 			return ProgramProperties.GetPropValFromList(_listProgramProperties,PaySimple.PropertyDescs.PaySimpleApiUserName,clinicNum);
 		}
 
-		///<summary>The key as stored in the list: osd1$, plain text from Open Dental, or blank.</summary>
+		///<summary>The clinic's row of the key, or Headquarters' for a clinic without one.</summary>
+		private ProgramProperty GetKeyRow(long clinicNum) {
+			return _listProgramProperties.Find(x => x.ClinicNum==clinicNum && x.PropertyDesc==PaySimple.PropertyDescs.PaySimpleApiKey)
+				??_listProgramProperties.Find(x => x.ClinicNum==0 && x.PropertyDesc==PaySimple.PropertyDescs.PaySimpleApiKey);
+		}
+
+		///<summary>The key as stored in the list: osd1$, plain text from Open Dental, or blank. Null when the OpenPMS API did not tell it.</summary>
 		private string GetKeyStoredForClinic(long clinicNum) {
-			return ProgramProperties.GetPropValFromList(_listProgramProperties,PaySimple.PropertyDescs.PaySimpleApiKey,clinicNum);
+			ProgramProperty programProperty=GetKeyRow(clinicNum);
+			if(programProperty==null) {
+				return "";
+			}
+			return programProperty.IsValueTold() ? programProperty.PropertyValue : null;
 		}
 
 		private string GetEnvironmentForClinic(long clinicNum) {
@@ -206,12 +222,16 @@ namespace OpenPmsDental {
 		///<summary>The credentials in the list for clinicNum, decrypted. Clinic rows only; Sync has not run yet.</summary>
 		private PaySimple.PaySimpleCredentials GetCredentialsFromList(long clinicNum) {
 			return new PaySimple.PaySimpleCredentials(GetUsernameForClinic(clinicNum),
-				SecretValue.ReadOrBlank(GetKeyStoredForClinic(clinicNum),LegacyPolicy.AcceptPlaintext),GetEnvironmentForClinic(clinicNum));
+				SecretValue.ReadProperty(GetKeyRow(clinicNum),LegacyPolicy.AcceptPlaintext),GetEnvironmentForClinic(clinicNum));
 		}
 
 		///<summary>The value to store for the key typed in textKey: unchanged if the text matches what is stored (so an untouched key isn't rewritten),
-		///otherwise osd1$. Returns false if encryption failed; the caller must not save.</summary>
+		///otherwise osd1$. Null when the stored key was not told and stays. Returns false if encryption failed; the caller must not save.</summary>
 		private bool TryGetKeyToStore(long clinicNum,out string keyStored) {
+			if(_notShownBoxKey.IsKept) {
+				keyStored=null;
+				return true;
+			}
 			string keyStoredCur=GetKeyStoredForClinic(clinicNum);
 			SecretReadResult secretReadResult=SecretValue.Read(keyStoredCur,LegacyPolicy.AcceptPlaintext);
 			if(secretReadResult.Status==SecretReadStatus.Ok && secretReadResult.PlainText==textKey.Text) {
@@ -219,6 +239,20 @@ namespace OpenPmsDental {
 				return true;
 			}
 			return SecretValue.Protect(textKey.Text,out keyStored);
+		}
+
+		///<summary>Puts the key into the clinic's row. A clinic without a row gets one for a key of its own only.</summary>
+		private void SetKeyInList(long clinicNum,string keyStored) {
+			ProgramProperty programProperty=_listProgramProperties.Find(x => x.ClinicNum==clinicNum && x.PropertyDesc==PaySimple.PropertyDescs.PaySimpleApiKey);
+			if(programProperty==null) {
+				if(keyStored==GetKeyStoredForClinic(clinicNum)) {
+					return;
+				}
+				programProperty=new ProgramProperty { ProgramNum=_program.ProgramNum,ClinicNum=clinicNum,PropertyDesc=PaySimple.PropertyDescs.PaySimpleApiKey,ComputerName="",
+					IsMasked=true,IsHighSecurity=true };
+				_listProgramProperties.Add(programProperty);
+			}
+			programProperty.SetValueTyped(keyStored);
 		}
 
 		///<summary>Copies the text boxes and combo boxes into the list for clinicNum. Returns false if the key couldn't be encrypted.</summary>
@@ -230,8 +264,9 @@ namespace OpenPmsDental {
 			}
 			_listProgramProperties.FindAll(x => x.ClinicNum==clinicNum && x.PropertyDesc==PaySimple.PropertyDescs.PaySimpleApiUserName)
 				.ForEach(x => x.PropertyValue=textUsername.Text.Trim());//always 1 item; null safe
-			_listProgramProperties.FindAll(x => x.ClinicNum==clinicNum && x.PropertyDesc==PaySimple.PropertyDescs.PaySimpleApiKey)
-				.ForEach(x => x.PropertyValue=keyStored);//always 1 item; null safe
+			if(keyStored!=null) {
+				SetKeyInList(clinicNum,keyStored);
+			}
 			_listProgramProperties.FindAll(x => x.ClinicNum==clinicNum
 					&& x.PropertyDesc==PaySimple.PropertyDescs.PaySimplePayTypeCC
 					&& comboPaymentTypeCC.SelectedIndex>-1)
@@ -279,11 +314,11 @@ namespace OpenPmsDental {
 
 		private bool IsClinicCurSetupDone() {
 			//If nothing is set, they are OK to change clinics and save.
-			if(string.IsNullOrWhiteSpace(textUsername.Text) && string.IsNullOrWhiteSpace(textKey.Text)){
+			if(string.IsNullOrWhiteSpace(textUsername.Text) && !_notShownBoxKey.IsEntered){
 				return true;
 			}
 			//If everything is set, they are OK to change clinics and save.
-			if(!string.IsNullOrWhiteSpace(textUsername.Text) && !string.IsNullOrWhiteSpace(textKey.Text)
+			if(!string.IsNullOrWhiteSpace(textUsername.Text) && _notShownBoxKey.IsEntered
 				&& comboPaymentTypeCC.SelectedIndex>=0 && comboPaymentTypeACH.SelectedIndex>=0)
 			{
 				return true;
@@ -293,7 +328,8 @@ namespace OpenPmsDental {
 
 		///<summary>For each clinic, if the Username and Key are the same as the HQ (ClinicNum=0) Username and Key, update the clinic with the
 		///values in the text boxes.  Only modifies other clinics if _indexClinicRevert=0, meaning user just modified the HQ clinic credentials.
-		///Keys are compared as stored: osd1$ is deterministic, so equal keys have equal ciphertexts. Returns false if the key couldn't be encrypted.
+		///Keys are compared as stored: osd1$ is deterministic, so equal keys have equal ciphertexts. Of two keys that were not told, the user name says that the
+		///account is the same. Returns false if the key couldn't be encrypted.
 		///</summary>
 		private bool SynchWithHQ() {
 			if(!PrefC.HasClinicsEnabled || _listUserClinicNums[_indexClinicRevert]>0) {//using clinics, and modifying the HQ clinic. otherwise return.
@@ -301,7 +337,7 @@ namespace OpenPmsDental {
 			}
 			string hqUsername=ProgramProperties.GetPropValFromList(_listProgramProperties,PaySimple.PropertyDescs.PaySimpleApiUserName,0);//HQ Username before updating to value in textbox
 			string hqKey=GetKeyStoredForClinic(0);//HQ Key before updating to value in textbox
-			string hqKeyPlain=SecretValue.ReadOrBlank(hqKey,LegacyPolicy.AcceptPlaintext);
+			string hqKeyPlain=hqKey==null ? null : SecretValue.ReadOrBlank(hqKey,LegacyPolicy.AcceptPlaintext);
 			string hqEnvironment=GetEnvironmentForClinic(0);
 			string keyStoredNew;
 			if(!TryGetKeyToStore(0,out keyStoredNew)) {
@@ -323,16 +359,17 @@ namespace OpenPmsDental {
 			for(int i=0;i<listClinicNumsDistinct.Count;i++) {
 				//if this clinic has a different username or key, skip it. A plain-text copy of the HQ key (from Open Dental) also counts as the same.
 				if(!_listProgramProperties.Exists(x => x.ClinicNum==listClinicNumsDistinct[i] && x.PropertyDesc==PaySimple.PropertyDescs.PaySimpleApiUserName && x.PropertyValue==hqUsername)
-					|| !_listProgramProperties.Exists(x => x.ClinicNum==listClinicNumsDistinct[i] && x.PropertyDesc==PaySimple.PropertyDescs.PaySimpleApiKey
-						&& (x.PropertyValue==hqKey || SecretValue.ReadOrBlank(x.PropertyValue,LegacyPolicy.AcceptPlaintext)==hqKeyPlain)))
+					|| !IsKeySame(GetKeyStoredForClinic(listClinicNumsDistinct[i]),hqKey,hqKeyPlain))
 				{
 					continue;
 				}
 				//this clinic had a matching username and key, so update the username and key to keep it synched with HQ
 				_listProgramProperties.FindAll(x => x.ClinicNum==listClinicNumsDistinct[i] && x.PropertyDesc==PaySimple.PropertyDescs.PaySimpleApiUserName)
 					.ForEach(x => x.PropertyValue=textUsername.Text.Trim());//always 1 item; null safe
-				_listProgramProperties.FindAll(x => x.ClinicNum==listClinicNumsDistinct[i] && x.PropertyDesc==PaySimple.PropertyDescs.PaySimpleApiKey)
-					.ForEach(x => x.PropertyValue=keyStoredNew);//always 1 item; null safe
+				if(keyStoredNew!=null) {
+					_listProgramProperties.FindAll(x => x.ClinicNum==listClinicNumsDistinct[i] && x.PropertyDesc==PaySimple.PropertyDescs.PaySimpleApiKey)
+						.ForEach(x => x.SetValueTyped(keyStoredNew));//1 item, or none for a clinic that uses Headquarters'
+				}
 				//The same merchant account is in the same environment.
 				_listProgramProperties.FindAll(x => x.ClinicNum==listClinicNumsDistinct[i] && x.PropertyDesc==PaySimple.PropertyDescs.PaySimpleEnvironment
 						&& PaySimple.NormalizeEnvironment(x.PropertyValue)==hqEnvironment)
@@ -353,19 +390,31 @@ namespace OpenPmsDental {
 			return true;
 		}
 
+		///<summary>keyStored: the clinic's. Null for one that was not told.</summary>
+		private static bool IsKeySame(string keyStored,string hqKey,string hqKeyPlain) {
+			return keyStored==hqKey || (keyStored!=null && hqKeyPlain!=null && SecretValue.ReadOrBlank(keyStored,LegacyPolicy.AcceptPlaintext)==hqKeyPlain);
+		}
+
 		///<summary>OS-VENDOR: the OpenPMS API tests the typed user name and key for the selected clinic (testSystemProgramLink; not kept), with the
-		///saved environment.</summary>
+		///saved environment. With a stored key that is not shown here it tests what is stored.</summary>
 		private void butTestConnection_Click(object sender,EventArgs e) {
 			PaySimple.PaySimpleCredentials paySimpleCredentials=GetCredentialsFromForm();
-			if(!paySimpleCredentials.IsComplete) {
+			if(paySimpleCredentials.ApiUserName=="" || !_notShownBoxKey.IsEntered) {
 				MsgBox.Show(this,"Please enter a username and key first.");
 				return;
 			}
 			long clinicNum=GetSelectedClinicNum();
-			Dictionary<string,string> dictValues=new Dictionary<string,string> {
-				{ ProgramLinksClient.CredentialPaySimpleApiUserName,paySimpleCredentials.ApiUserName },
-				{ ProgramLinksClient.CredentialPaySimpleApiKey,paySimpleCredentials.ApiKey },
-			};
+			Dictionary<string,string> dictValues=null;
+			if(!_notShownBoxKey.IsKept) {
+				dictValues=new Dictionary<string,string> {
+					{ ProgramLinksClient.CredentialPaySimpleApiUserName,paySimpleCredentials.ApiUserName },
+					{ ProgramLinksClient.CredentialPaySimpleApiKey,paySimpleCredentials.ApiKey },
+				};
+			}
+			else if(!_dictCredentialsLoaded.TryGetValue(clinicNum,out Tuple<string,string> tupleLoaded) || tupleLoaded.Item1!=paySimpleCredentials.ApiUserName) {
+				MsgBox.Show(this,"The saved key is not shown to this computer. Type it again to test it with another username.");
+				return;
+			}
 			if(!ProgramLinksL.TryRun(Lan.g(this,"Testing the credentials..."),"Testing the PaySimple credentials",
 				x => x.Test(ProgramLinksClient.PartPaySimple,_program.ProgramNum,clinicNum,dictValues),out SystemProgramLinkTest systemProgramLinkTest,out _))
 			{
@@ -461,7 +510,7 @@ namespace OpenPmsDental {
 		private void LogHighSecurityChanges() {
 			for(int i=0;i<_listProgramProperties.Count;i++) {
 				ProgramProperty programProperty=_listProgramProperties[i];
-				if(!programProperty.IsHighSecurity || programProperty.PropertyValue==(programProperty.TagOD?.ToString()??"")) {
+				if(!programProperty.IsHighSecurity || !programProperty.IsValueTold() || programProperty.PropertyValue==(programProperty.TagOD?.ToString()??"")) {
 					continue;
 				}
 				StringBuilder stringBuilderLogText=new StringBuilder();
@@ -520,7 +569,7 @@ namespace OpenPmsDental {
 			//Keys Open Dental stored as plain text are encrypted now; every key row is masked and high security.
 			for(int i=0;i<_listProgramProperties.Count;i++) {
 				ProgramProperty programProperty=_listProgramProperties[i];
-				if(programProperty.PropertyDesc!=PaySimple.PropertyDescs.PaySimpleApiKey) {
+				if(programProperty.PropertyDesc!=PaySimple.PropertyDescs.PaySimpleApiKey || !programProperty.IsValueTold()) {//not told and not typed: nothing of it is saved
 					continue;
 				}
 				programProperty.IsMasked=true;

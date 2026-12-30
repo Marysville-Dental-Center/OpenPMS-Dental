@@ -44,6 +44,9 @@ namespace OpenPmsDental {
 		///<summary>Nothing was entered, so what is stored stays.</summary>
 		public bool IsKept => IsNotShown && !IsCleared && _textBox.Text=="";
 
+		///<summary>There is a value: one that is typed, or the stored one that stays. For a window that asks whether everything is filled in.</summary>
+		public bool IsEntered => IsKept || !string.IsNullOrWhiteSpace(_textBox.Text);
+
 		///<summary>What is stored goes with the save.</summary>
 		public bool IsTakenAway => IsNotShown && IsCleared && _textBox.Text=="";
 

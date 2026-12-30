@@ -209,6 +209,21 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion The link's other settings
 
+		///<summary>The service says of a credential whether there is one (IsSet): that there is none is no secret. An earlier one says nothing, and then it is not known.</summary>
+		[TestMethod]
+		public void ACredentialThatIsNotEntered_IsKnownToBeEmpty() {
+			foreach(bool? isSet in new bool?[] { false,true,null }) {
+				JsonObject jsonObject=UntoldSettings.ToJson(new ProgramProperty { ProgramPropertyNum=1,ProgramNum=2,PropertyDesc="API Key",PropertyValue="",ComputerName="",IsMasked=true,IsHighSecurity=true });
+				jsonObject.Remove("PropertyValue");
+				if(isSet!=null) {
+					jsonObject["IsSet"]=isSet.Value;
+				}
+				ProgramProperty programProperty=UntoldSettings.FromJson(jsonObject);
+				Assert.AreEqual(isSet==false,programProperty.IsValueTold());
+				Assert.AreEqual(isSet==false ? "" : null,ProgramProperties.GetPropValOrNotTold(new List<ProgramProperty> { programProperty },"API Key",0));
+			}
+		}
+
 		#region The bridges
 		[TestMethod]
 		public void GlobalPayments_PayConnect_PaySimple_AndEdgeExpress_AreOffered_AndTheCallSaysWhatIsMissing() {

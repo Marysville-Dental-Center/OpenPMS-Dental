@@ -336,6 +336,9 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			if(row is DbProcedure procedure) {//READS-TP: beside the columns
 				procedure.IsLingualClassV=jsonObject[nameof(DbProcedure.IsLingualClassV)]?.GetValue<bool>();
 			}
+			if(row is ProgramProperty programProperty && !programProperty.IsValueTold() && jsonObject[nameof(ApiProgramProperty.IsSet)]?.GetValue<bool>()==false) {
+				programProperty.SetValueTyped("");//READS-SETUP: nothing is stored, and that is no secret: who asks whether a credential is entered knows it
+			}
 			NoteMaskedSsn(row);
 			if(row is Patient patient && jsonObject.TryGetPropertyValue("AgeYears",out JsonNode? jsonNodeAge)) {//PLAIN-READS: beside the columns, so that an age is known where the birth date is not
 				PatientsArea.PatientEditReads.TakeAge(patient,jsonNodeAge?.GetValue<int>());

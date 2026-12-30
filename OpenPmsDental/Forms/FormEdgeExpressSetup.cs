@@ -25,9 +25,12 @@ namespace OpenPmsDental {
 		///<summary>The Auth Key of each clinic as it was when the window opened, decrypted. Used to log changes to the key.</summary>
 		private Dictionary<long,string> _dictAuthKeysOld=new Dictionary<long,string>();
 
+		private readonly NotShownBox _notShownBoxAuthKey;//READS-SETUP: the OpenPMS API says only that a key is stored
+
 		public FormEdgeExpressSetup() {
 			InitializeComponent();
 			InitializeLayoutManager();
+			_notShownBoxAuthKey=new NotShownBox(textAuthKey);
 			Lan.F(this);
 		}
 
@@ -55,7 +58,7 @@ namespace OpenPmsDental {
 			checkEnabled.Checked=_program.Enabled;
 			_listProgramProperties=ProgramProperties.GetForProgram(_program.ProgramNum);
 			for(int i=0;i<_listProgramProperties.Count;i++) {
-				if(_listProgramProperties[i].PropertyDesc==EdgeExpressProps.AuthKey) {
+				if(_listProgramProperties[i].PropertyDesc==EdgeExpressProps.AuthKey && _listProgramProperties[i].IsValueTold()) {
 					_dictAuthKeysOld[_listProgramProperties[i].ClinicNum]=ReadAuthKey(_listProgramProperties[i].PropertyValue);
 				}
 			}
@@ -75,6 +78,12 @@ namespace OpenPmsDental {
 			return SecretValue.ReadOrBlank(stored,LegacyPolicy.AcceptPlaintext);
 		}
 
+		///<summary>The clinic's Auth Key in the list. Null when the OpenPMS API did not tell it.</summary>
+		private string GetAuthKey(long clinicNum) {
+			string stored=ProgramProperties.GetPropValOrNotTold(_listProgramProperties,EdgeExpressProps.AuthKey,clinicNum);
+			return stored==null ? null : ReadAuthKey(stored);
+		}
+
 		///<summary>The value of the clinic's row, or the practice's row (ClinicNum 0) when the clinic has none. The card entry settings fall back to
 		///the practice's at runtime too (ProgramProperties.GetValOrDefault).</summary>
 		private string GetPropValWithDefault(string propertyDesc,long clinicNum) {
@@ -92,7 +101,7 @@ namespace OpenPmsDental {
 			}
 			//The Auth Key is stored as osd1$. Open Dental stored it as plain text, which is still read and is encrypted on the next save. A value that
 			//doesn't decrypt shows blank, so it gets re-entered.
-			textAuthKey.Text=ReadAuthKey(ProgramProperties.GetPropValFromList(_listProgramProperties,EdgeExpressProps.AuthKey,clinicNum));
+			_notShownBoxAuthKey.Fill(GetAuthKey(clinicNum));
 			//PaymentType ComboBox
 			string payTypeDefNum=ProgramProperties.GetPropValFromList(_listProgramProperties,EdgeExpressProps.PaymentType,clinicNum);
 			comboPaymentType.Items.Clear();
@@ -121,7 +130,7 @@ namespace OpenPmsDental {
 			}
 			//EdgeExpress will be enabled for the clinic if the enabled checkbox is checked and the 3 XWeb fields are not blank. Don't let them switch
 			//clinics or close the form with only 1 or 2 of the three fields filled in.  If they fill in 1, they must fill in the other 2.
-			bool isXWebEnabled=checkEnabled.Checked && (textXWebID.Text.Trim().Length>0 || textAuthKey.Text.Trim().Length>0
+			bool isXWebEnabled=checkEnabled.Checked && (textXWebID.Text.Trim().Length>0 || _notShownBoxAuthKey.IsEntered
 				|| textTerminalID.Text.Trim().Length>0);
 			if(isXWebEnabled && !ValidateXWeb()) {//error message box displayed in ValidateXWeb()
 				comboClinic.ClinicNumSelected=_clinicNumRevert;//validation didn't pass, revert clinic choice so they have to fix it
@@ -157,7 +166,7 @@ namespace OpenPmsDental {
 				}
 				return false;
 			}
-			if(!Regex.IsMatch(textAuthKey.Text.Trim(),"^[A-Za-z0-9]{32}$")) {
+			if(!_notShownBoxAuthKey.IsKept && !Regex.IsMatch(textAuthKey.Text.Trim(),"^[A-Za-z0-9]{32}$")) {
 				if(!suppressMessage) {
 					MsgBox.Show(this,"Auth Key must be 32 alphanumeric characters.");
 				}
@@ -182,9 +191,13 @@ namespace OpenPmsDental {
 			return false;
 		}
 
-		///<summary>Encrypts the Auth Key in the text box for storage. Shows a message and returns false if encryption fails; nothing is saved then.
-		///</summary>
+		///<summary>Encrypts the Auth Key in the text box for storage; null when the stored one was not told and stays. Shows a message and returns false if
+		///encryption fails; nothing is saved then.</summary>
 		private bool TryProtectAuthKey(out string authKeyStored) {
+			if(_notShownBoxAuthKey.IsKept) {
+				authKeyStored=null;
+				return true;
+			}
 			if(SecretValue.Protect(textAuthKey.Text.Trim(),out authKeyStored)) {
 				return true;
 			}
@@ -202,7 +215,7 @@ namespace OpenPmsDental {
 			if(!checkEnabled.Checked) {
 				return true;
 			}
-			bool isClientEnabled=!PrefC.HasClinicsEnabled || textXWebID.Text.Trim().Length>0 || textAuthKey.Text.Trim().Length>0  ||
+			bool isClientEnabled=!PrefC.HasClinicsEnabled || textXWebID.Text.Trim().Length>0 || _notShownBoxAuthKey.IsEntered  ||
 				textTerminalID.Text.Trim().Length>0;
 			if(isClientEnabled && comboPaymentType.SelectedIndex<0) {
 				MsgBox.Show(this,"Please select a payment type first.");
@@ -235,13 +248,13 @@ namespace OpenPmsDental {
 		///If both the EdgeExpress client values and the XWeb values are the same as HQ, the payment type will be updated.
 		///The values in the local list for HQ, or for the clinic modified if it was not HQ, have to be updated after calling this method.
 		///"HQ" here means the practice-level (ClinicNum 0) credentials. Auth Keys are compared decrypted, so a clinic still holding Open Dental's
-		///plain-text copy of the same key stays in sync. authKeyStored is the encrypted key from the text box.</summary>
+		///plain-text copy of the same key stays in sync; of two that were not told, the XWeb ID and terminal ID say that the account is the same. authKeyStored is the encrypted key from the text box.</summary>
 		private void SyncWithHQ(string authKeyStored) {
 			if(!PrefC.HasClinicsEnabled || _clinicNumRevert>0) {
 				return;
 			}
 			string hqXWebID=ProgramProperties.GetPropValFromList(_listProgramProperties,EdgeExpressProps.XWebID,0);//HQ XWebID before updating to value in textbox
-			string hqAuthKey=ReadAuthKey(ProgramProperties.GetPropValFromList(_listProgramProperties,EdgeExpressProps.AuthKey,0));//HQ AuthKey before updating to value in textbox
+			string hqAuthKey=GetAuthKey(0);//HQ AuthKey before updating to value in textbox
 			string hqTerminalID=ProgramProperties.GetPropValFromList(_listProgramProperties,EdgeExpressProps.TerminalID,0);//HQ TerminalID before updating to value in textbox
 			string hqPayType=ProgramProperties.GetPropValFromList(_listProgramProperties,EdgeExpressProps.PaymentType,0);//HQ PaymentType before updating to combo box selection
 			string strPayTypeDefNum="";
@@ -254,7 +267,7 @@ namespace OpenPmsDental {
 				//Updates the PaymentType in both if checks, in case the other isn't met so the payment type will be synched if either condition is true.
 				//only if all three XWeb HQ values are not blank
 				bool isXWebSynch=_listProgramProperties.Exists(x => x.ClinicNum==listClinicNums[i] && x.PropertyDesc==EdgeExpressProps.XWebID && x.PropertyValue==hqXWebID)
-					&& _listProgramProperties.Exists(x => x.ClinicNum==listClinicNums[i] && x.PropertyDesc==EdgeExpressProps.AuthKey && ReadAuthKey(x.PropertyValue)==hqAuthKey)
+					&& _listProgramProperties.Exists(x => x.ClinicNum==listClinicNums[i] && x.PropertyDesc==EdgeExpressProps.AuthKey) && GetAuthKey(listClinicNums[i])==hqAuthKey
 					&& _listProgramProperties.Exists(x => x.ClinicNum==listClinicNums[i] && x.PropertyDesc==EdgeExpressProps.TerminalID && x.PropertyValue==hqTerminalID);
 				if(!isXWebSynch) {
 					continue;
@@ -271,8 +284,11 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Updates the program property for this clinic. Creates and adds to the list if it cannot be found. The Auth Key row is always masked and
-		///high security.</summary>
+		///high security. Null: what is stored was not told and stays.</summary>
 		void UpdateProperty(long clinicNum,string propDesc,string propVal) {
+			if(propVal==null) {
+				return;
+			}
 			ProgramProperty programProperty=_listProgramProperties.FirstOrDefault(x => x.ClinicNum==clinicNum && x.PropertyDesc==propDesc);
 			if(programProperty==null) {
 				programProperty=new ProgramProperty {
@@ -282,7 +298,7 @@ namespace OpenPmsDental {
 				};
 				_listProgramProperties.Add(programProperty);
 			}
-			programProperty.PropertyValue=propVal;
+			programProperty.SetValueTyped(propVal);
 			if(propDesc==EdgeExpressProps.AuthKey) {
 				programProperty.IsMasked=true;
 				programProperty.IsHighSecurity=true;
@@ -344,7 +360,7 @@ namespace OpenPmsDental {
 			}
 			//EdgeExpress will be enabled for the clinic if the enabled checkbox is checked and the 3 XWeb fields are not blank. Don't let them switch
 			//clinics or close the form with only 1 or 2 of the three fields filled in.  If they fill in 1, they must fill in the other 2.
-			bool isXWebEnabled=checkEnabled.Checked && (textXWebID.Text.Trim().Length>0 || textAuthKey.Text.Trim().Length>0
+			bool isXWebEnabled=checkEnabled.Checked && (textXWebID.Text.Trim().Length>0 || _notShownBoxAuthKey.IsEntered
 				|| textTerminalID.Text.Trim().Length>0);
 			if(isXWebEnabled && !ValidateXWeb()) {//error message box displayed in ValidateXWeb()
 				return;
@@ -405,7 +421,7 @@ namespace OpenPmsDental {
 		///<summary>Makes a security log entry for each clinic whose Auth Key changed (compared decrypted, so re-encrypting Open Dental's plain-text copy
 		///of the same key isn't a change). The key itself is never logged.</summary>
 		private void LogAuthKeyChanges() {
-			List<ProgramProperty> listAuthKeys=_listProgramProperties.FindAll(x => x.PropertyDesc==EdgeExpressProps.AuthKey);
+			List<ProgramProperty> listAuthKeys=_listProgramProperties.FindAll(x => x.PropertyDesc==EdgeExpressProps.AuthKey && x.IsValueTold());
 			for(int i=0;i<listAuthKeys.Count;i++) {
 				string authKeyOld;
 				if(!_dictAuthKeysOld.TryGetValue(listAuthKeys[i].ClinicNum,out authKeyOld)) {

@@ -29,6 +29,7 @@ namespace OpenPmsDental{
 		private ProgramProperty _programPropertySftpHostname;
 		private ProgramProperty _programPropertySftpUsername;
 		private ProgramProperty _programPropertySftpPassword;
+		private readonly NotShownBox _notShownBoxSftpPassword;//READS-SETUP: the OpenPMS API says only that a password is stored
 		#endregion
 
 		///<summary>This is the database storage type that the user has chosen (or was pulled from the database.
@@ -39,6 +40,7 @@ namespace OpenPmsDental{
 		public FormPath(){
 			InitializeComponent();
 			InitializeLayoutManager();
+			_notShownBoxSftpPassword=new NotShownBox(textSftpPassword);
 			_textLimits.Set<ReplicationServer>(textServerPath,nameof(ReplicationServer.AtoZpath));
 			Lan.F(this);
 			//We only show the tabs in the designer for development purposes.  We want to hide them for our users.
@@ -339,8 +341,12 @@ namespace OpenPmsDental{
 			textSftpAtoZ.Text=_programPropertySftpPathAtoZ.PropertyValue;
 			textSftpHostname.Text=_programPropertySftpHostname.PropertyValue;
 			textSftpUsername.Text=_programPropertySftpUsername.PropertyValue;
-			textSftpPassword.Text=_programPropertySftpPassword.PropertyValue;
-			if(textSftpPassword.Text.Length>0) {
+			textSftpPassword.ReadOnly=!_programPropertySftpPassword.IsValueTold();//until Clear is clicked, as with a password that is known
+			_notShownBoxSftpPassword.Fill(_programPropertySftpPassword.IsValueTold() ? _programPropertySftpPassword.PropertyValue : null);
+			if(_notShownBoxSftpPassword.IsNotShown) {
+				textSftpPassword.UseSystemPasswordChar=true;
+			}
+			else if(textSftpPassword.Text.Length>0) {
 				string pass="";
 				if(Secrets.DecryptSftp(textSftpPassword.Text,out pass)) {
 					textSftpPassword.Text=pass;
@@ -353,9 +359,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butSftpClear_Click(object sender,EventArgs e) {
-			textSftpPassword.Text="";
-			textSftpPassword.UseSystemPasswordChar=false;
 			textSftpPassword.ReadOnly=false;
+			_notShownBoxSftpPassword.Clear();
+			textSftpPassword.UseSystemPasswordChar=false;
 		}
 
 		///<summary>The remembered SSH host keys (Setup, Advanced Setup, SSH Host Keys), where a changed key of the SFTP server is accepted. Security Admin only.</summary>
@@ -386,13 +392,21 @@ namespace OpenPmsDental{
 				isAnyChanged|=ProgramProperties.UpdateProgramPropertyWithValue(_programPropertySftpPathAtoZ,textSftpAtoZ.Text);
 				isAnyChanged|=ProgramProperties.UpdateProgramPropertyWithValue(_programPropertySftpHostname,textSftpHostname.Text);
 				isAnyChanged|=ProgramProperties.UpdateProgramPropertyWithValue(_programPropertySftpUsername,textSftpUsername.Text);
-				string encryptedText=Secrets.EncryptSftp(textSftpPassword.Text);
+				string encryptedText=_notShownBoxSftpPassword.IsKept ? "" : Secrets.EncryptSftp(textSftpPassword.Text);
 				if(encryptedText!="") { 
 					isAnyChanged|=ProgramProperties.UpdateProgramPropertyWithValue(_programPropertySftpPassword,encryptedText);
 				}
 			}));
 			isChanged|=isAnyChanged;
 			return isSaved;
+		}
+
+		///<summary>The folder on the SFTP server as it is stored, with its password: there is nothing to check, and without the password this computer couldn't.</summary>
+		private bool IsSftpUnchanged() {
+			return _notShownBoxSftpPassword.IsKept && PrefC.AtoZfolderUsed==DataStorageType.SftpAtoZ
+				&& textSftpAtoZ.Text==_programPropertySftpPathAtoZ.PropertyValue
+				&& textSftpHostname.Text==_programPropertySftpHostname.PropertyValue
+				&& textSftpUsername.Text==_programPropertySftpUsername.PropertyValue;
 		}
 
 		///<summary>READS-FILES: with the server serving the files, a computer that can't reach their folder may still save the other paths. A changed path is checked as always.</summary>
@@ -429,8 +443,12 @@ namespace OpenPmsDental{
 					}
 				}				
     		}
+			if(radioSftp.Checked && _notShownBoxSftpPassword.IsKept && !IsSftpUnchanged()) {
+				MsgBox.Show(this,"The saved password is not shown to this computer. Click Clear and type it again, so that the folder on the SFTP server can be checked.");
+				return;
+			}
 			Cursor=Cursors.WaitCursor;
-			if(radioSftp.Checked) {
+			if(radioSftp.Checked && !IsSftpUnchanged()) {
 				bool doesFileExist;
 				try {
 					//A refused host key throws, so its message (the server and both keys) is shown below.

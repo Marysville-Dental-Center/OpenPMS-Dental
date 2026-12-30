@@ -33,12 +33,19 @@ namespace OpenPmsDental.Bridges {
 
 		///<summary></summary>
 		public static void SendData(Program ProgramCur,Patient pat) {
-			GetAuthorizationToken();
+			string token;
+			if(OpenPmsDentalBusiness.Api.SetupLists.ProgramLinkCredentialCalls.IsNotTold(ProgramCur.ProgramNum,ProgramProps.Password,0)) {//READS-SETUP: the server signs in; the token is kept nowhere
+				token=Uri.EscapeDataString(ProgramLinkCredentialsL.GetTokenOrNone(ProgramCur));
+			}
+			else {
+				GetAuthorizationToken();
+				token=_xvwebToken.accessToken;
+			}
 			string urlPath=ProgramProperties.GetPropVal(ProgramCur.ProgramNum,ProgramProps.UrlPath);
 			string progPath=Programs.GetProgramPath(ProgramCur);
 			if(pat==null) {
-				if(!_xvwebToken.accessToken.IsNullOrEmpty()) {
-					urlPath+=$"?token={_xvwebToken.accessToken}";
+				if(!token.IsNullOrEmpty()) {
+					urlPath+=$"?token={token}";
 				}
 				//Launch program without any patient.
 				try {
@@ -82,8 +89,8 @@ namespace OpenPmsDental.Bridges {
 				string bDayFormat=ProgramProperties.GetCur(listProgramProperties,"Birthdate format (default MM/dd/yyyy)").PropertyValue;
 				urlcomm+="&birthdate="+pat.Birthdate.ToString(bDayFormat);
 			}
-			if(!_xvwebToken.accessToken.IsNullOrEmpty()) {
-				urlcomm+=$"&token={_xvwebToken.accessToken}";
+			if(!token.IsNullOrEmpty()) {
+				urlcomm+=$"&token={token}";
 			}
 			string url=(urlPath+urlcomm).Replace(" ","+");
 			try {

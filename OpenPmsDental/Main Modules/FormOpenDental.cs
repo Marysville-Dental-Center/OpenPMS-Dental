@@ -718,7 +718,9 @@ namespace OpenPmsDental{
 				ProgramProperty programPropertyHost=listProgramProperties.Find(x => x.PropertyDesc==ODSftp.PropertyDescs.SftpHostname);
 				ProgramProperty programPropertyUsername=listProgramProperties.Find(x => x.PropertyDesc==ODSftp.PropertyDescs.UserName);
 				ProgramProperty programPropertyPassword=listProgramProperties.Find(x => x.PropertyDesc==ODSftp.PropertyDescs.Password);
-				if(programPropertyPath==null || programPropertyHost==null || programPropertyUsername==null || programPropertyPassword==null) {
+				if(programPropertyPath==null || programPropertyHost==null || programPropertyUsername==null || programPropertyPassword==null
+					|| !programPropertyPassword.IsValueTold())//READS-SETUP: the files go through the server then, so this computer can't reach them by itself
+				{
 					hasConnected=false;//If an error occurs, DataStorageType does not connect
 				}
 				else {

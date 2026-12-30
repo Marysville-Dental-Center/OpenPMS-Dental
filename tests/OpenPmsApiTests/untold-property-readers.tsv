@@ -1,0 +1,57 @@
+# The passwords and keys of program links that the list from the OpenPMS API is without (READS-SETUP.md, section 13), and every source file that names one or its marks: UntoldPropertyReadersTests.
+# Tab-separated: file, how many of its lines, how, a word about it. How: asks - does with "one is stored", or keeps what isn't typed anew; server - the server makes the call, or tells the credential for one
+# call; writes - only stores or marks it; none - only a name, or another password; open - stops with an error while the lists come from the API. Nothing is open.
+ApiLeftOut.cs	1	none	the marks that can't be saved without the value
+BillingCredentials.cs	8	asks	null for one that was not told; never sent, neither as unchanged nor as empty
+CardLogins.cs	5	server	showProgramLinkCredentials with each card transaction; the stored one only when it was told
+ClerriProgram.cs	6	server	showProgramLinkCredentials for each opening; the setup asks SecretReadResult
+DatabaseMaintenances.cs	1	none	the password of a user, no program link's
+DentalStudio.cs	1	server	showProgramLinkCredentials for each start (ProgramLinkCredentialsL)
+DivvyPostcardSending.cs	1	none	only whether the row is there
+DoseSpotConfig.cs	4	server	openErxPage and refreshErx; the setup asks IsValueTold
+EdgeExpress.cs	4	server	showProgramLinkCredentials with the card transaction, or the server's own calls
+Erx.cs	1	none	the setting's name
+FormCareCreditSetup.cs	2	writes	marks a new row; its credentials are not in these settings
+FormClaimPayEdit.cs	1	asks	only whether one is entered (IsEntered)
+FormClerriSetup.cs	4	asks	"saved" in place of the key; only a typed one is saved
+FormCreditCardEdit.Reads.cs	1	server	with the cards read through the API the login comes from showProgramLinkCredentials for each start; the stored one only without it
+FormEdgeExpressSetup.cs	10	asks	NotShownBox; clinics are compared by their two IDs. The user name and password in the check of the clinics are settings that this link doesn't have
+FormErxSetup.cs	11	asks	NotShownBox
+FormGlidewellSetup.cs	1	none	a column's heading; the accounts are a table of their own
+FormGlobalPaymentsV2Setup.cs	3	asks	"saved" in place of the key; the test is the server's, or asks for the key to be typed again
+FormOpenDental.cs	1	asks	the check of the SFTP folder at the start: without the password this computer doesn't connect by itself, the files are the server's
+FormPath.cs	1	asks	NotShownBox; a folder that wasn't changed is not checked, for another one the password is typed again
+FormPayConnectSetup.cs	7	asks	NotShownBox; the test and the terminals are the server's, or ask for both to be typed again
+FormPaySimpleSetup.cs	14	asks	NotShownBox; clinics are compared by their user name; a clinic without a key of its own uses Headquarters'
+FormPayment.cs	2	asks	only whether one is entered (IsEntered)
+FormProgramLinkEdit.cs	3	asks	eight stars in place of the value (IsValueTold)
+FormProgramProperty.cs	4	asks	eight stars; saved only when something is typed
+FormTransworldSetup.cs	9	asks	not edited there; a typed one goes to the server by itself
+FormUspsAddressSetup.cs	3	asks	"saved" in place of the secret; the test is the server's
+FormXchargeSetup.cs	17	asks	NotShownBox; clinics are compared by their user name and their two IDs
+FormXchargeTokenTool.cs	4	server	showProgramLinkCredentials for each card (ProgramLinkCredentialCalls); the stored one only when it was told
+GlobalPaymentsV2.cs	6	server	its calls are the server's (SecretReadResult)
+GoogleOAuthSettings.cs	7	server	the sign-in is the server's (SecretReadResult)
+NewCropConfig.cs	8	server	showErxCredentials; the setup asks SecretReadResult
+PDMP.cs	2	none	the names of the settings that the generic window leaves out
+PayConnect.cs	2	none	the settings' names
+PayConnect2.cs	12	server	runCardTransaction; the setup's new rows and marks leave out one that was not told
+PaySimple.cs	4	server	runCardTransaction, or showProgramLinkCredentials for a typed number (SecretReadResult)
+PdmpCertificate.cs	3	server	the certificate is used and imported at the server; empties one only when it is known
+PdmpProperty.cs	14	server	requestPdmpReport and testPdmpSetup (SecretReadResult)
+Pearl.cs	1	none	the setting's name; its value is read through ProgramLinkSecrets
+PearlLog.cs	1	asks	what is never written to the log; one that isn't known here can't come into it
+PostcardManiaProgram.cs	19	server	its calls are the server's; the setup says "saved" (SecretReadResult)
+PreXion.cs	1	server	showProgramLinkCredentials for each start (ProgramLinkCredentialsL)
+ProgramLinkSave.cs	6	asks	sends nothing of one that was neither told nor typed
+ProgramLinkSecrets.cs	5	none	six credentials whose row is not marked, which are told as any other setting
+ProgramProperties.cs	22	asks	IsValueTold; X-Web's key and PaySimple's stop only whoever makes the call by itself
+QboSettings.cs	15	server	its calls are the server's; the setup says whether it is connected (SecretReadResult)
+QboTokenManager.cs	2	server	the next token is stored with rotateProgramLinkSecret
+RecurringCharges.cs	1	server	the charges are a job of the server; nothing in the program runs them any more
+ReferenceDataStore.cs	1	none	the names that are never written to this computer's disk
+ServiceHL7.cs	1	none	the password of a file of settings, no program link's
+Sftp.cs	3	server	the files are the server's; this computer connects by itself only without it
+UspsAddresses.cs	6	server	checkPostalAddress and testPostalAddressCheck (SecretReadResult)
+XVWeb.cs	3	server	getProgramLinkToken for each start; without a token the viewer asks for its own sign-in
+XWebs.cs	2	server	the key that whoever makes the call by itself has already; runCardTransaction

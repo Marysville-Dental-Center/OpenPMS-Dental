@@ -70,6 +70,29 @@ namespace OpenPmsDental {
 			return null;
 		}
 
+		///<summary>A token for the address of a link that starts without one too: "" when there is none, which is logged only, since the other program then asks for its own sign-in.</summary>
+		public static string GetTokenOrNone(Program program) {
+			string token="";
+			void Ask() {
+				try {
+					token=ProgramLinkCredentialCalls.GetToken(program.ProgramNum);
+				}
+				catch(ApiException ex) {
+					ApiLog.Write("READS-L1: no token for program link "+program.ProgramNum+": "+ex.ToLogLine());
+				}
+			}
+			if(FuncShowOverride!=null) {//tests: without the progress window
+				Ask();
+				return token;
+			}
+			ProgressWin progressWin=new ProgressWin();
+			progressWin.ShowCancelButton=false;//seconds at most
+			progressWin.StartingMessage=Lans.g("ProgramLinks","Signing in at")+" "+program.ProgDesc+"...";
+			progressWin.ActionMain=Ask;
+			progressWin.ShowDialog();
+			return token;
+		}
+
 		///<summary>The password of a link that has one for the practice, as it is stored here or, when it was not told, as the API answers it. Null: the user was told why there is none.</summary>
 		public static string? GetPassword(Program program,string propertyDesc) {
 			if(!ProgramLinkCredentialCalls.IsNotTold(program.ProgramNum,propertyDesc,0)) {

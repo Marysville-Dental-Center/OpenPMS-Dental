@@ -335,6 +335,20 @@ namespace OpenPmsApi.Tests {
 			Assert.Throws<ApiException>(() => XChargeTokenCheck.GetNumsOfPatient(7),"The window says so and keeps its list: no card is taken for deleted.");
 		}
 
+		///<summary>XVWeb: the server signs in and answers a token for the address, anew for each start. Without one the viewer is opened as well, and asks for its own sign-in.</summary>
+		[TestMethod]
+		public void AToken_IsAskedForEachStart_AndNoneStopsNothing() {
+			B.Program program=AddLink(B.ProgramName.XVWeb,"Password");
+			_kit.Api.Serve(ApiOperations.GetProgramLinkToken,call => new JsonObject { ["Token"]=TOKEN,["ExpiresAt"]="2026-03-04T08:05:00Z" });
+			_kit.TakeRequests();
+			Assert.AreEqual(TOKEN,ProgramLinkCredentialsL.GetTokenOrNone(program));
+			Assert.AreEqual(TOKEN,ProgramLinkCredentialsL.GetTokenOrNone(program));
+			CollectionAssert.AreEqual(new[] { "POST /programs/1/Token","POST /programs/1/Token" },_kit.TakeRequests());
+			_kit.Api.Serve(ApiOperations.GetProgramLinkToken,call => throw new FakeSetupListsApi.Refusal(502,"link_unreachable","It did not answer."));
+			Assert.AreEqual("",ProgramLinkCredentialsL.GetTokenOrNone(program));
+			Assert.AreEqual(0,_listMessages.Count);
+		}
+
 		///<summary>The Consumer Secret is told to no computer, so the server asks the postal service. The answer is as USPS gave it to this computer before.</summary>
 		[TestMethod]
 		public void TheAddressCheck_IsTheServers_AndItsAnswerIsReadAsBefore() {
