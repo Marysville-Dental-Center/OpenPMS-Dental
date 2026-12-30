@@ -525,6 +525,26 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(body.ContainsKey("IsPartial"));
 		}
 
+		///<summary>READS-SETUP: staff saved although required fields were empty: said once with the save, whose line it is, so the window writes its own only where it was not said.</summary>
+		[TestMethod]
+		public void ClaimPayment_SavedWithRequiredFieldsMissing_IsSaidWithTheSave_AndTheWindowWritesNoLineBeside() {
+			const string MEMBER=nameof(ClaimPaymentToUpdate.SavedWithRequiredFieldsMissing);
+			Fake.AnswerJson("createClaimPayment",new ClaimPayment { ClaimPaymentNum=90 });
+			Fake.AnswerJson("getClaimPayment",new ClaimPayment { ClaimPaymentNum=90 },"\"6\"");
+			Fake.AnswerJson("updateClaimPayment",new ClaimPayment { ClaimPaymentNum=90 });
+			foreach(bool isMissing in new[] { true,false }) {
+				B.ClaimPayment claimPayment=new B.ClaimPayment { CheckDate=new DateTime(2026,12,16),CheckAmt=80 };
+				B.ClaimPaymentsRouted.Insert(claimPayment,isWithFieldsMissing:isMissing);
+				Assert.AreEqual(isMissing,Fake.Calls.Last().BodyJson!.AsObject().ContainsKey(MEMBER));
+				B.ClaimPaymentsRouted.Update(claimPayment,isWithFieldsMissing:isMissing);
+				Assert.AreEqual(isMissing,Fake.Calls.Last().BodyJson!.AsObject().ContainsKey(MEMBER));
+			}
+			string source=ApiAreaTests.ReadSource("OpenPmsDental","Forms","FormClaimPayEdit.cs");
+			StringAssert.Contains(source,"bool isMissingToldToApi=isSavedWithFieldsMissing && isLogTheApis && OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailMembers.AreTaken();");
+			StringAssert.Contains(source,"if(isSavedWithFieldsMissing && !isMissingToldToApi) {");
+			Assert.AreEqual(2,source.Split("Saved claim payment with required fields missing.").Length,"One line of its own.");
+		}
+
 		[TestMethod]
 		public void ClaimPaymentUpdate_TheDepositAlways_IsPartialNever() {
 			Fake.AnswerJson("getClaimPayment",new ClaimPayment { ClaimPaymentNum=90 },"\"6\"");

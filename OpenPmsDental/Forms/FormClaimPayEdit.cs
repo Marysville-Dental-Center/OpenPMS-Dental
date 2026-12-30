@@ -798,9 +798,10 @@ namespace OpenPmsDental{
 			//(InsPayCreate on a just-made payment's first save, as IsCreateLogEntry) and move its claim procedures' dates with a changed CheckDate
 			//(SynchDateCP, G21); the window then writes neither.
 			bool isLogTheApis=ClaimPaymentsRouted.IsLogTheApis();
+			bool isMissingToldToApi=isSavedWithFieldsMissing && isLogTheApis && OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailMembers.AreTaken();//with the save, whose line it is then
 			if(IsNew) {
 				try{
-					ClaimPaymentsRouted.Insert(ClaimPaymentCur,autoDeposit);//error thrown if trying to change amount and already attached to a deposit.
+					ClaimPaymentsRouted.Insert(ClaimPaymentCur,autoDeposit,isMissingToldToApi);//error thrown if trying to change amount and already attached to a deposit.
 				}
 				catch(ApplicationException ex){
 					MessageBox.Show(ex.Message);
@@ -815,7 +816,7 @@ namespace OpenPmsDental{
 				}
 			else {
 				try {
-					ClaimPaymentsRouted.Update(ClaimPaymentCur,autoDeposit:autoDeposit);//error thrown if trying to change amount and already attached to a deposit.
+					ClaimPaymentsRouted.Update(ClaimPaymentCur,autoDeposit:autoDeposit,isWithFieldsMissing:isMissingToldToApi);//error thrown if trying to change amount and already attached to a deposit.
 				}
 				catch(ApplicationException ex) {
 					MessageBox.Show(ex.Message);
@@ -843,7 +844,7 @@ namespace OpenPmsDental{
 			if(!isLogTheApis) {
 				ClaimProcs.SynchDateCP(ClaimPaymentCur.ClaimPaymentNum,ClaimPaymentCur.CheckDate);
 			}
-			if(isSavedWithFieldsMissing) {//Only for a save that went through; it belongs to the payment and to no patient, as the lines above.
+			if(isSavedWithFieldsMissing && !isMissingToldToApi) {//Only for a save that went through; it belongs to the payment and to no patient, as the lines above.
 				SecurityLogs.MakeLogEntry(EnumPermType.RequiredFields,0,"Saved claim payment with required fields missing.",ClaimPaymentCur.ClaimPaymentNum,DateTime.MinValue);
 			}
 			DialogResult=DialogResult.OK;

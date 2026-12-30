@@ -495,15 +495,17 @@ namespace OpenPmsDentalBusiness {
 	public static class ClaimPaymentsRouted {
 		///<summary>ClaimPayments.Insert: the payment's number, and what the API set (IsPartial, the entering user, the entry date), on claimPayment.
 		///CLAIMS-MOVE-13 (S7): a payment the window put on its automatic deposit (DepositNum set before the insert, as ClaimPayments.Insert stores
-		///it) is made on it by createClaimPayment, which checks the deposit's amount as the update does.</summary>
-		public static long Insert(ClaimPayment claimPayment,ClaimPaymentAutoDeposit? autoDeposit=null) {
+		///it) is made on it by createClaimPayment, which checks the deposit's amount as the update does. isWithFieldsMissing: staff saved although required fields were empty, which the API enters
+		///in the Audit Trail (AuditTrailMembers.AreTaken).</summary>
+		public static long Insert(ClaimPayment claimPayment,ClaimPaymentAutoDeposit? autoDeposit=null,bool isWithFieldsMissing=false) {
 			if(!ApiClaims.IsClaimsAreaServed()) {
 				return ClaimPayments.Insert(claimPayment);
 			}
 			Api.ClaimPayment claimPaymentApi;
+			JsonObject jsonObjectCreate=ClaimsEditRouted.MakeClaimPaymentJson(claimPayment);
+			SetFieldsMissing(jsonObjectCreate,isWithFieldsMissing);
 			try {
-				claimPaymentApi=autoDeposit!=null ? SaveWithDeposit(claimPayment,ApiOperations.CreateClaimPayment,ClaimsEditRouted.MakeClaimPaymentJson(claimPayment),autoDeposit)
-					: ApiClaims.CreateClaimPayment(ClaimsEditRouted.MakeClaimPaymentJson(claimPayment));
+				claimPaymentApi=autoDeposit!=null ? SaveWithDeposit(claimPayment,ApiOperations.CreateClaimPayment,jsonObjectCreate,autoDeposit) : ApiClaims.CreateClaimPayment(jsonObjectCreate);
 			}
 			catch(ApiException ex) {
 				throw Refused("createClaimPayment",0,ex);
@@ -516,22 +518,29 @@ namespace OpenPmsDentalBusiness {
 		///<summary>ClaimPayments.Update: the payment's columns with its deposit (G21); IsPartial as the API answers it. isDepNew is the program's (a new deposit's own check); the API works it out itself and checks the deposit's
 		///amount in the program's words. A CheckDate changed with claims attached moves their DateCP (SynchDateCP), and the security log is the
 		///window's (InsPayCreate on a just-made payment's first save, InsPayEdit otherwise), both the API's.</summary>
-		public static void Update(ClaimPayment claimPayment,bool isDepNew=false,ClaimPaymentAutoDeposit? autoDeposit=null) {
+		public static void Update(ClaimPayment claimPayment,bool isDepNew=false,ClaimPaymentAutoDeposit? autoDeposit=null,bool isWithFieldsMissing=false) {
 			if(!ApiClaims.IsClaimsAreaServed()) {
 				ClaimPayments.Update(claimPayment,isDepNew);
 				return;
 			}
+			JsonObject jsonObjectUpdate=ClaimsEditRouted.MakeClaimPaymentJson(claimPayment,isUpdate:true);
+			SetFieldsMissing(jsonObjectUpdate,isWithFieldsMissing);
 			if(autoDeposit!=null) {
 				try {
-					CopyApiColumns(SaveWithDeposit(claimPayment,ApiOperations.UpdateClaimPayment,ClaimsEditRouted.MakeClaimPaymentJson(claimPayment,isUpdate:true),
-						autoDeposit),claimPayment);
+					CopyApiColumns(SaveWithDeposit(claimPayment,ApiOperations.UpdateClaimPayment,jsonObjectUpdate,autoDeposit),claimPayment);
 				}
 				catch(ApiException ex) {
 					throw Refused("updateClaimPayment",claimPayment.ClaimPaymentNum,ex);
 				}
 				return;
 			}
-			UpdateServed(claimPayment,ClaimsEditRouted.MakeClaimPaymentJson(claimPayment,isUpdate:true),null);
+			UpdateServed(claimPayment,jsonObjectUpdate,null);
+		}
+
+		private static void SetFieldsMissing(JsonObject jsonObject,bool isWithFieldsMissing) {
+			if(isWithFieldsMissing) {
+				jsonObject[nameof(ClaimPaymentToUpdate.SavedWithRequiredFieldsMissing)]=true;
+			}
 		}
 
 		///<summary>The batch window's close, which finishes a partial payment whose claims come to its amount. IsPartial is sent alone: whoever may only enter insurance payments, or gave the check an
