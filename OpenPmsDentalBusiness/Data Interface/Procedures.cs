@@ -435,7 +435,7 @@ namespace OpenPmsDentalBusiness {
 			DataTable table=Db.GetTable(command);
 			List<Procedure> listProcs=Crud.ProcedureCrud.TableToList(table);
 			for(int i=0;i<table.Rows.Count;i++) {
-				if(table.Rows[i]["NoteNote"].ToString()=="") {
+				if(table.Rows[i]["NoteUserNum"].ToString()=="") {//no note. An empty one can be signed.
 					continue;
 				}
 				listProcs[i].UserNum=PIn.Long(table.Rows[i]["NoteUserNum"].ToString());

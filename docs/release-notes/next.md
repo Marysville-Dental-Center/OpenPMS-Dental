@@ -1452,6 +1452,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - A medication that is made for an intervention, or while a list of medications is reconciled, is in the other computers' lists at once. Medical no longer reads the whole list of medications each time that it is resized.
 - Interventions, Encounters, a rule for clinical decisions and the alerts of a prescription ask the database once for the names of their codes, not once for each row. Medical asks once what the user may see of the rules, not twice for
   each medication, problem and allergy.
+- Dictation: the group note of a visit is found by five questions to the database, however much was charted that day; it was several for each procedure.
 - Rules for clinical decisions (EHR triggers): "at least" and "at most" for the age, height, weight and BMI are met by more than the exact number; a rule that needs all its conditions can have two on the age or on a vital sign, and
   asks for its problems too; a lab result is found by its second code, and only by a code that the rule names; a lab code that was not imported no longer ends in an error. What is being added counts for a rule that needs several
   things. An age that is not known, and a vital sign that was not taken, meet nothing. The message says what met the rule, also for an allergy, a lab result, a vital sign and a medication without an RxNorm name.

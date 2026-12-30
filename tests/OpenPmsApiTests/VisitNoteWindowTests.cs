@@ -5,8 +5,10 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Windows.Forms;
+using DataConnectionBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using OpenPmsDentalBusiness;
@@ -147,6 +149,35 @@ namespace OpenPmsApi.Tests {
 				VisitNotePlace visitNotePlace=VisitRecords.GetNote(dictationRecords,patNum,aptNum,DateTime.Today);
 				Assert.AreNotEqual(procedureOther.ProcNum,visitNotePlace.Procedure?.ProcNum);
 				StringAssert.StartsWith(visitNotePlace.Choice.Problem,DictationVisitNote.TextNoneYet,"Locked: no note can be made for it, and staff are told.");
+			});
+		}
+
+		///<summary>The visit's day is read as a whole: with eight procedures and two group notes no question more than with one.</summary>
+		[TestMethod]
+		public void Visit_ItsNote_AsksTheDatabaseAsOften_HoweverMuchIsCharted() {
+			Run(() => {
+				int Count(int countProcedures) {
+					long patNum=NewPatient();
+					long aptNum=NewAppointment(patNum,9);
+					long aptNumOther=NewAppointment(patNum,14);
+					List<long> listProcNums=Enumerable.Range(1,countProcedures).Select(x => NewProcedure(patNum,_codeNumFilling,ProcStat.C,x.ToString(),aptNum:aptNum).ProcNum).ToList();
+					long noteOwn=NewNote(patNum,0,listProcNums.ToArray());
+					NewNote(patNum,0,NewProcedure(patNum,_codeNumFilling,ProcStat.C,"30",aptNum:aptNumOther).ProcNum);
+					int count=0;
+					QueryMonitor queryMonitor=new QueryMonitor { IsMonitoring=true };
+					queryMonitor.Fired+=e => count++;
+					QueryMonitor.Monitor=queryMonitor;
+					try {
+						Assert.AreEqual(noteOwn,VisitRecords.GetNote(new DictationRecords(),patNum,aptNum,DateTime.Today).Choice.Target?.ProcNum);
+					}
+					finally {
+						QueryMonitor.Monitor=null;//this thread's own
+					}
+					return count;
+				}
+				int countOfOne=Count(1);
+				Assert.IsTrue(countOfOne>0);
+				Assert.AreEqual(countOfOne,Count(8));
 			});
 		}
 

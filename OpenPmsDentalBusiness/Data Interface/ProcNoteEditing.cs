@@ -269,7 +269,8 @@ namespace OpenPmsDentalBusiness {
 
 		#region With the database
 		///<summary>The rights of the logged-on user over procedure's note, read silently (no message boxes), as Procedure Info reads them.</summary>
-		public static ProcNoteEditRights GetRights(Procedure procedure,bool isAuditMode) {
+		///<param name="listProcStatsGroup">Of a group note: the statuses of what is attached to it, when the caller has them. Null: they are read.</param>
+		public static ProcNoteEditRights GetRights(Procedure procedure,bool isAuditMode,List<ProcStat>? listProcStatsGroup=null) {
 			ProcNoteEditRights rights=new ProcNoteEditRights {
 				ProcStatus=procedure.ProcStatus,
 				IsLocked=procedure.IsLocked,
@@ -286,7 +287,7 @@ namespace OpenPmsDentalBusiness {
 			if(IsGroupNote(procedure)) {
 				rights.IsGroupNote=true;
 				rights.HasGroupNoteEditSigned=Security.IsAuthorized(EnumPermType.GroupNoteEditSigned,true);
-				List<ProcStat> listProcStats=GetGroupProcStats(procedure.ProcNum);
+				List<ProcStat> listProcStats=listProcStatsGroup??GetGroupProcStats(procedure.ProcNum);
 				rights.HasCompletedNotePermission=Security.IsAuthorized(GroupNotes.GetNotePermission(listProcStats),
 					GroupNotes.GetPermissionDate(procedure,listProcStats),true);
 				return rights;
@@ -336,8 +337,8 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>CanEdit for the logged-on user.</summary>
-		public static ProcNoteEditCheck CanEdit(Procedure procedure,bool isAuditMode) {
-			return CanEdit(GetRights(procedure,isAuditMode));
+		public static ProcNoteEditCheck CanEdit(Procedure procedure,bool isAuditMode,List<ProcStat>? listProcStatsGroup=null) {
+			return CanEdit(GetRights(procedure,isAuditMode,listProcStatsGroup));
 		}
 
 		///<summary>Saves a note typed in its row. procNoteAtLoad is the newest procnote row when the row opened for typing (null when none). The

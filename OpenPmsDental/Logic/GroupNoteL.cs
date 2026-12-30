@@ -16,12 +16,13 @@ namespace OpenPmsDental {
 		///(GroupNoteDefaultNotes' visit), and procedure itself whatever its status, each with its newest note. aptNum: a recorded visit's, without what
 		///belongs to another appointment of that day; 0 for all.</summary>
 		public static List<Procedure> GetVisitProcedures(Procedure procedure,long aptNum=0) {
-			VisitOthers visitOthers=new VisitOthers(aptNum,procedure.ProcDate);
-			List<long> listProcNums=Procedures.GetProcsForPatByDate(procedure.PatNum,procedure.ProcDate)
-				.Where(x => x.ProcNum!=procedure.ProcNum && x.ProcDate.Date==procedure.ProcDate.Date && x.ClinicNum==procedure.ClinicNum
-					&& x.ProcStatus==ProcStat.C && GroupNotes.GetAttachBlockReason(x)==null && !visitOthers.Has(x))
-				.Select(x => x.ProcNum).Prepend(procedure.ProcNum).ToList();
-			return listProcNums.Select(x => Procedures.GetOneProc(x,true)).Where(x => x!=null && x.ProcNum!=0).ToList();
+			return GetVisitProcedures(VisitChart.Read(procedure.PatNum,procedure.ProcDate),procedure,aptNum);
+		}
+
+		///<summary>The same of a day that is read already.</summary>
+		public static List<Procedure> GetVisitProcedures(VisitChart visitChart,Procedure procedure,long aptNum) {
+			return visitChart.ListProcedures.Where(x => x.ProcNum!=procedure.ProcNum && x.ClinicNum==procedure.ClinicNum && x.ProcStatus==ProcStat.C && GroupNotes.GetAttachBlockReason(x)==null
+				&& !visitChart.IsOthers(x,aptNum)).Prepend(visitChart.Get(procedure.ProcNum)??Procedures.GetOneProc(procedure.ProcNum,true)).Where(x => x!=null && x.ProcNum!=0).ToList();
 		}
 
 		///<summary>Inserts a new group note with listProcedures attached. The caller has checked that each can be (GroupNotes.GetAttachBlockReason) and

@@ -83,7 +83,7 @@ of the appointment's day now:
    locked or signed note keeps its rules (`DictationRecords.GetNoteOfProcedure`).
 2. Else what was charted that day for no other appointment of the day: with no appointment, or planned for one of another day.
 3. Else a group note with nothing of another appointment attached.
-4. What belongs to the patient's other appointment of that day is never taken (`VisitOthers`): **Add to Note** says so and what to do, and offers **Copy Text**. A note made for the visit leaves the
+4. What belongs to the patient's other appointment of that day is never taken (`VisitChart`): **Add to Note** says so and what to do, and offers **Copy Text**. A note made for the visit leaves the
    other appointment's procedures out.
 
 ## SCRIBE-8b: the windows

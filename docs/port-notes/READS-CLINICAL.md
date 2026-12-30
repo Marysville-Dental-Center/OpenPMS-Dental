@@ -142,3 +142,17 @@ whole patient is read when the reference window (Infobutton) opens, which shows 
 is known.
 
 Popups and Radiology Orders ask the database less already: the names come by one question, not one for each row.
+
+## 8. The note of a visit
+
+Which group note a dictated text goes into was worked out by asking for each procedure of the day by itself: the procedure, its newest note, what its group note is attached to, and its appointment. `VisitChart` reads the day once: the
+patient's links to group notes, the day's procedures, these with their group notes and notes, and their appointments. The dictation, a recorded visit and the making of a new group note ask it.
+
+**Through the API** it needs `listProcedureGroupNotes`, which is published and not in the client yet; the lists of procedures, notes and appointments are there.
+
+*BUG, fixed:* `Procedures.GetManyProc` left out the user and the signature of a note without a text.
+
+## 9. Vital signs, and records by themselves
+
+One exam, one problem, one reason why something was not done, one prescription, the exams of a pregnancy, the assessments and the day of a pop-up's last change are read through the API in the data methods, one call each.
+Reconcile Allergies finds the practice's definition of each received allergy in the list that the window has; it asked for each row.

@@ -32,6 +32,14 @@ namespace OpenPmsDental {
 		///else the one of its date, else one to be made; or why there is none. aptNum: a recorded visit's, whose note is not that of another appointment of
 		///that day; 0 for any.</summary>
 		DictationNoteChoice GetNoteOfProcedure(long patNum,long procNum,long aptNum=0);
+		///<summary>The same for a procedure of a day that is read already.</summary>
+		DictationNoteChoice GetNoteOfProcedure(VisitChart visitChart,long procNum,long aptNum) {
+			return GetNoteOfProcedure(visitChart.PatNum,procNum,aptNum);
+		}
+		///<summary>What opens a group note of that day again.</summary>
+		DictationOpenAs GetOpenAs(VisitChart visitChart,DictationTarget dictationTarget) {
+			return GetOpenAs(dictationTarget);
+		}
 	}
 
 	public sealed class DictationRecords:IDictationRecords {
@@ -83,12 +91,20 @@ namespace OpenPmsDental {
 			if(DictationListKinds.IsForList(dictationTarget.Kind)) {
 				return DictationOpenAs.ExamList;
 			}
-			Procedure? procedure=GetProcedure(dictationTarget);
+			return GetOpenAs(dictationTarget,GetProcedure(dictationTarget),listProcStatsGroup:null);
+		}
+
+		public DictationOpenAs GetOpenAs(VisitChart visitChart,DictationTarget dictationTarget) {
+			return GetOpenAs(dictationTarget,visitChart.Get(dictationTarget.ProcNum),visitChart.GetAttached(dictationTarget.ProcNum).ConvertAll(x => x.ProcStatus));
+		}
+
+		///<summary>procedure: null when it is gone. listProcStatsGroup: null, they are read.</summary>
+		private static DictationOpenAs GetOpenAs(DictationTarget dictationTarget,Procedure? procedure,List<ProcStat>? listProcStatsGroup) {
 			//A procedure's own note is read-only (FB-3a: notes are typed in group notes), so its text can only be copied.
 			if(procedure==null || !ProcNoteEditing.IsGroupNote(procedure)) {
 				return dictationTarget.GetOpenAs(isRecordThere:false,isNoteLocked:false);
 			}
-			ProcNoteEditCheck procNoteEditCheck=ProcNoteEditing.CanEdit(procedure,isAuditMode:false);
+			ProcNoteEditCheck procNoteEditCheck=ProcNoteEditing.CanEdit(procedure,isAuditMode:false,listProcStatsGroup);
 			//Append Note for a locked note alone. A signed one opens in its own window, which asks before a signature is cleared, merges and alerts. Another
 			//user's signed note, without the permission to edit it, takes nothing: its text can be copied.
 			bool isLocked=procNoteEditCheck.State==ProcNoteEditState.Locked;
@@ -96,30 +112,33 @@ namespace OpenPmsDental {
 		}
 
 		public DictationNoteChoice GetNoteOfProcedure(long patNum,long procNum,long aptNum=0) {
-			Procedure? procedure=GetProcedure(new DictationTarget(DictationPlaceKind.ProcedureNote,patNum,procNum));
+			VisitChart? visitChart=VisitChart.ReadOf(patNum,procNum);
+			return visitChart==null ? DictationNoteChoice.Refused(DictationVisitNote.TextProcedureGone) : GetNoteOfProcedure(visitChart,procNum,aptNum);
+		}
+
+		public DictationNoteChoice GetNoteOfProcedure(VisitChart visitChart,long procNum,long aptNum) {
+			Procedure? procedure=visitChart.Get(procNum);
 			if(procedure==null) {
 				return DictationNoteChoice.Refused(DictationVisitNote.TextProcedureGone);
 			}
-			VisitOthers visitOthers=new VisitOthers(aptNum,procedure.ProcDate);
-			List<long> listGroupNums=ProcGroupItems.Refresh(patNum).Where(x => x.ProcNum==procNum).Select(x => x.GroupNum).Distinct().ToList();
-			return DictationVisitNote.ChooseForProcedure(GetNotes(patNum,listGroupNums),
-				() => GetNotes(patNum,Procedures.GetProcsForPatByDate(patNum,procedure.ProcDate).Where(x => x.ProcDate.Date==procedure.ProcDate.Date)
-					.Select(x => x.ProcNum)).Where(x => !visitOthers.HasNote(x.Key.ProcNum)).ToList(),
-				() => GetProblemToMake(procedure,aptNum));
+			return DictationVisitNote.ChooseForProcedure(GetNotes(visitChart,visitChart.GetGroupNums(procNum)),
+				() => GetNotes(visitChart,visitChart.ListProcedures.Select(x => x.ProcNum).Where(x => !visitChart.IsOthersNote(x,aptNum))),
+				() => GetProblemToMake(visitChart,procedure,aptNum));
 		}
 
-		///<summary>Those of listProcNums that are group notes there now, each with why it takes no text, "" when it does.</summary>
-		private List<KeyValuePair<DictationTarget,string>> GetNotes(long patNum,IEnumerable<long> listProcNums) {
+		///<summary>Those of listProcNums that are group notes, each with why it takes no text, "" when it does.</summary>
+		private List<KeyValuePair<DictationTarget,string>> GetNotes(VisitChart visitChart,IEnumerable<long> listProcNums) {
 			List<KeyValuePair<DictationTarget,string>> listNotes=new List<KeyValuePair<DictationTarget,string>>();
 			foreach(long procNum in listProcNums) {
-				DictationTarget dictationTarget=new DictationTarget(DictationPlaceKind.GroupNote,patNum,procNum);
-				Procedure? procedure=GetProcedure(dictationTarget);
+				Procedure? procedure=visitChart.Get(procNum);
 				if(procedure==null || !ProcNoteEditing.IsGroupNote(procedure)) {
 					continue;
 				}
+				DictationTarget dictationTarget=new DictationTarget(DictationPlaceKind.GroupNote,visitChart.PatNum,procNum);
 				string problem="";
-				if(GetOpenAs(dictationTarget)==DictationOpenAs.ChartAndCopyText) {
-					problem="The visit's group note takes no text now. "+ProcNoteEditing.CanEdit(procedure,isAuditMode:false).Reason;
+				if(GetOpenAs(visitChart,dictationTarget)==DictationOpenAs.ChartAndCopyText) {
+					problem="The visit's group note takes no text now. "
+						+ProcNoteEditing.CanEdit(procedure,isAuditMode:false,visitChart.GetAttached(procNum).ConvertAll(x => x.ProcStatus)).Reason;
 				}
 				listNotes.Add(new KeyValuePair<DictationTarget,string>(dictationTarget,problem));
 			}
@@ -128,12 +147,12 @@ namespace OpenPmsDental {
 
 		///<summary>Why no group note can be made for the procedure's visit, "" when one can: the Chart's rules for what is attached, and the permission its
 		///note then needs, so that no note is made only to be refused.</summary>
-		private static string GetProblemToMake(Procedure procedure,long aptNum) {
+		private static string GetProblemToMake(VisitChart visitChart,Procedure procedure,long aptNum) {
 			string? reason=GroupNotes.GetAttachBlockReason(procedure);
 			if(reason!=null) {
 				return reason;
 			}
-			List<ProcStat> listProcStats=GroupNoteL.GetVisitProcedures(procedure,aptNum).Select(x => x.ProcStatus).ToList();
+			List<ProcStat> listProcStats=GroupNoteL.GetVisitProcedures(visitChart,procedure,aptNum).Select(x => x.ProcStatus).ToList();
 			return Security.IsAuthorized(GroupNotes.GetNotePermission(listProcStats),
 				GroupNotes.GetPermissionDate(procedure.ProcDate,DateTime.Now,listProcStats),true) ? "" : DictationVisitNote.TextNoPermission;
 		}
@@ -143,10 +162,10 @@ namespace OpenPmsDental {
 		}
 
 		public DictationTarget? GetVisitNoteOf(long patNum,DateTime date) {
-			List<DictationTarget> listGroupNotes=Procedures.GetProcsForPatByDate(patNum,date)
-				.Where(x => x.ProcDate.Date==date.Date && ProcNoteEditing.IsGroupNote(x))
+			VisitChart visitChart=VisitChart.Read(patNum,date);
+			List<DictationTarget> listGroupNotes=visitChart.ListProcedures.Where(ProcNoteEditing.IsGroupNote)
 				.Select(x => new DictationTarget(DictationPlaceKind.GroupNote,patNum,x.ProcNum))
-				.Where(x => GetOpenAs(x)!=DictationOpenAs.ChartAndCopyText).ToList();
+				.Where(x => GetOpenAs(visitChart,x)!=DictationOpenAs.ChartAndCopyText).ToList();
 			//No procedures: their own notes take no text (above).
 			return DictationVisitNote.Choose(null,listGroupNotes,Array.Empty<DictationTarget>());
 		}

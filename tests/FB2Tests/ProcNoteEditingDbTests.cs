@@ -107,6 +107,16 @@ namespace FB2Tests {
 			Assert.AreEqual(ProcNoteSaveStatus.Refused,result.Status);
 		}
 
+		///<summary>Many procedures with their notes, as one by itself: a note without a text can be signed.</summary>
+		[TestMethod]
+		public void GetManyProc_ANoteWithoutText_KeepsItsSignature() {
+			Procedure procedure=NewProcedure(ProcStat.C,"");
+			ProcNotes.Insert(new ProcNote { PatNum=procedure.PatNum,ProcNum=procedure.ProcNum,UserNum=_userod.UserNum,Note="",Signature="SIGNED",Signature2="" });
+			Procedure procedureOfMany=Procedures.GetManyProc(new List<long> { procedure.ProcNum },includeNote:true)[0];
+			Assert.AreEqual("SIGNED",procedureOfMany.Signature);
+			Assert.AreEqual(_userod.UserNum,procedureOfMany.UserNum);
+		}
+
 		[TestMethod]
 		public void Save_AuditMode_Refused() {
 			Procedure procedure=NewProcedure(ProcStat.TP,"Note.");
