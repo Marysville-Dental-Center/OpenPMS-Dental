@@ -1608,6 +1608,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Screening groups: Save writes only what was changed in the window. Before, it also wrote back what the window had opened with, over what somebody else had saved meanwhile, and it emptied a county or a
   school that is no longer in its list. A group that another computer deleted is named; before, the window closed as if it was saved.
 - **Chart and Account: an e-mail that somebody else has deleted meanwhile** is said to be deleted when it is opened from the list. The program showed an error.
+- **E-mail templates with `[DueDate]`:** for a patient without a recall, or whose recall has no date, nothing stands in its place. The message said "[DueDate]" itself, or a date of the year 1.
 
 ### Tasks and commlogs
 

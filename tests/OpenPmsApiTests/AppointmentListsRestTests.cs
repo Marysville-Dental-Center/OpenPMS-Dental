@@ -89,6 +89,19 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(_api.ListAsked[1].request,"RecallNums=9");
 		}
 
+		///<summary>The tag itself, or a date of the year 1, went to the patient.</summary>
+		[TestMethod]
+		public void DueDate_WithoutARecall_OrWithoutItsDate_WritesNothing() {
+			string Fill(params DateTime[] arrayDates) {
+				_api.DictAnswers["/recalls"]=new JsonObject { ["Items"]=ToItems(arrayDates.Select((x,i) => new B.Recall { RecallNum=i+1,PatNum=7,DateDue=x }).ToArray()),["Next"]=null };
+				return B.Recalls.ReplaceRecall("Due: [DueDate].",new B.Patient { PatNum=7 });
+			}
+			DateTime date=new DateTime(2031,5,6);
+			Assert.AreEqual("Due: .",Fill());
+			Assert.AreEqual("Due: .",Fill(DateTime.MinValue));
+			Assert.AreEqual("Due: "+date.ToShortDateString()+".",Fill(date.AddDays(-9),DateTime.MinValue,date));
+		}
+
 		[TestMethod]
 		public void NothingToAskFor_AsksNothing() {
 			Assert.IsNull(B.Appointments.GetScheduledPlannedApt(0));
