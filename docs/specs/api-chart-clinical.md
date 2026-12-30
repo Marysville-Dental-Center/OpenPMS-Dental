@@ -431,7 +431,7 @@ interventions are still saved in their own windows; a new exam that is cancelled
 medication's provider 0; 5 medications: an `ehrmeasureevent` MedicationReconcile; problems: signal Diseases. An empty list is allowed only with `StopAll: true`. No log today; the
 API writes the lists' usual lines (question 1). Kept means by row number (bug 2).
 An allergy's New item also takes an optional **`UniiCode`** (bug 117): ten capitals or digits, left out or null when there is none, never an empty text. The API finds the definition by the medication, else the UNII, else the
-name, by the rules of [What the summary of care says](od-service-jobs-api.md#what-the-summary-of-care-says), and stores the UNII only in a definition that it makes without a medication. The program sends it once the operation has the field.
+name, by the rules of [What the summary of care says](od-service-jobs-api.md#what-the-summary-of-care-says), and stores the UNII only in a definition that it makes without a medication. The program sends it.
 
 **4.4 New prescription** (`F/FormRxSelect.cs:148-181`, `F/FormRxEdit.cs:281-304`) → **`createRxPat`**, extended: 1 `rxpat`; 2 `pharmclinic` when missing; 3 log; with `RxDefNum`:
 4 `medicationpat` (`IsCpoe` and provider when the user is a provider), its `ErxGuid` into both rows; 5 the event CPOE_MedOrdered. Stop: a prescription without its medication; the
@@ -1033,8 +1033,8 @@ in the direct code too (`BPROCTests`, `ClinicalBugsDbTests`; each test failed be
 116. **W** `Misc/EhrCCD.cs`, `GetListMedicationPats`: a medication that the sender marks as completed, without an end date, came in as being taken without a word. It still does, because some programs mean the prescription by that and not the patient, but Reconcile
      Medications says so at its row, and a row without the mark goes before it. **Fixed.**
 117. **W** The same, `GetAllergyDef`, and `F/FormReconcileAllergy.cs`: the UNII of a received allergy was dropped, so an allergy that the list has under another name came in a second time. It is found by the medication, the UNII and
-     the name, in this order; when the UNII alone finds it under another name, the row shows both names. **Fixed.** Through the API it needs the field `UniiCode` in `reconcilePatientAllergies` (4.3); until then only the
-     patient's own allergies are compared by it.
+     the name, in this order; when the UNII alone finds it under another name, the row shows both names. **Fixed.** Through the API it goes with
+     `reconcilePatientAllergies` as `UniiCode` (4.3).
 118. **W** The same, `GenerateCcdSectionVitalSigns`: height and weight went out as whole numbers, 65.5 inches as 66, beside a body mass index that was calculated from the exact ones. Two decimals. **Fixed.**
 119. **W** The same, `GenerateCcdSectionEncounters`: every encounter went out as "Outpatient Visit" with the code 99212, which the chart does not say. No code says it now. **Fixed.**
 120. **W** The same, `GenerateCCD`: without an OID for patients the patient's id was the patient number with an empty root, and a provider without an NPI had an empty id, both against the schema. They say that the id is not known,

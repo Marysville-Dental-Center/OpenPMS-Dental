@@ -198,9 +198,8 @@ matched, which lab message is older, the counts and texts of the value-set impor
 16. `importHealthHistory`: a problem's typed text is `disease.PatNote`, a text column: no limit of 255 characters.
 17. `updatePerioExam`: Perio Edit is asked by the exam's old date alone, as the window opens.
 18. NewCrop's prescriptions (`prescriptions.rs`, `prescriber`): `erxlog.DateTStamp` is a TIMESTAMP, to be compared on the practice's clock.
-19. `reconcilePatientAllergies`: an optional `UniiCode` in the New item (bug 117; the rule is in [What the summary of care says](../specs/od-service-jobs-api.md#what-the-summary-of-care-says)). It is not in the specification yet, so the
-   program does not send it (a TODO at the call, `HealthSaves.Reconcile`): a definition that the API makes has no UNII, and an existing one is found by the medication and the name only. The window compares by the UNII with the patient's
-   own allergies.
+19. `reconcilePatientAllergies`: an optional `UniiCode` in the New item (bug 117; the rule is in [What the summary of care says](../specs/od-service-jobs-api.md#what-the-summary-of-care-says)). The program sends it,
+   in capitals, when it has the form of a UNII, so the definition is found, and made, by the same rule both ways; the window names the practice's definition when the UNII alone finds it.
 
 7 to 14 are specified at `c5d167a`, and the program is built for them. 6 to 10 and 12 to 18 are written in the service since `b716e25c`, to be read again.
 

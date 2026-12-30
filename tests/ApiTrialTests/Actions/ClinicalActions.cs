@@ -713,7 +713,7 @@ namespace ApiTrialTests.Actions {
 		private static FormReconcileAllergy MakeReconcileAllergy(TrialContext trialContext) {
 			return new FormReconcileAllergy(GetPatient(trialContext)) {
 				ListAllergiesNew=new List<Allergy> { new Allergy { IsNew=true,Reaction="Hives",StatusIsActive=true,SnomedReaction="",DateAdverseReaction=DateTime.Today.AddDays(-20) } },
-				ListAllergyDefsNew=new List<AllergyDef> { new AllergyDef { IsNew=true,Description="Trial codeine",SnomedType=SnomedAllergy.DrugAllergy,UniiCode="" } },
+				ListAllergyDefsNew=new List<AllergyDef> { new AllergyDef { IsNew=true,Description="Trial codeine",SnomedType=SnomedAllergy.DrugAllergy,UniiCode="TRIALUNII1" } },
 			};
 		}
 

@@ -173,6 +173,20 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("51 3, 52 4",string.Join(", ",listNew.Select(x => x.AllergyNum+" "+x.AllergyDefNum)));
 		}
 
+		///<summary>The UNII goes with the definition, in capitals; what is no UNII is left out, never an empty text.</summary>
+		[TestMethod]
+		public void ReconcileAllergies_WithTheirUnii() {
+			string[] arrayUniis=new[] { "TESTUNII09","testunii08","","TESTUNII0","TESTUNII-9",null! };
+			for(int i=0;i<arrayUniis.Length;i++) {
+				_kit.Store(new B.Allergy { AllergyNum=71+i,PatNum=5,AllergyDefNum=3,Reaction="",StatusIsActive=true });
+			}
+			_kit.Api.Serve(ApiOperations.ReconcilePatientAllergies,call => new JsonObject { ["Added"]=new JsonArray(arrayUniis.Select((x,i) => (JsonNode)(71L+i)).ToArray()),["Stopped"]=new JsonArray(),
+				["Items"]=new JsonArray(arrayUniis.Select((x,i) => _kit.Api.Documents["/allergies/"+(71+i)].DeepClone()).ToArray()) });
+			List<B.Allergy> listNew=arrayUniis.Select(x => new B.Allergy { PatNum=5,Reaction="",StatusIsActive=true }).ToList();
+			HealthSaves.Reconcile(5,listNew,new List<B.Allergy>(),() => new List<B.Allergy>(),listNew,arrayUniis.Select((x,i) => new B.AllergyDef { Description="Example "+i,UniiCode=x }).ToList());
+			CollectionAssert.AreEqual(new[] { "TESTUNII09","TESTUNII08",null,null,null,null },_kit.GetBody()["New"]!.AsArray().Select(x => (string?)x!["UniiCode"]).ToList());
+		}
+
 		[TestMethod]
 		public void ReconcileProblems_ByTheirCode() {
 			B.Disease disease=new B.Disease { PatNum=5,DateStart=new DateTime(2025,1,2),ProbStatus=B.ProblemStatus.Active };

@@ -172,6 +172,24 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>Reconcile Allergies names the practice's definition that a received allergy is taken for by its UNII alone: by the same rule when the list is saved through the API, which has the UNII too.</summary>
+		[TestMethod]
+		public void AnAllergyKnownByItsUnii_IsFoundBothWays() {
+			DataCore.NonQ("INSERT INTO allergydef (Description,IsHidden,SnomedType,MedicationNum,UniiCode) VALUES ('Example peanut',0,0,0,'TESTUNII09')");
+			AllergyDef allergyDefNew=new AllergyDef { Description="Example groundnut",UniiCode="TESTUNII09",IsNew=true };
+			string Find() => AllergyDefs.GetOtherNameByUnii(allergyDefNew,new List<AllergyDef>(),new List<AllergyDef>())?.Description??"";
+			try {
+				Assert.IsFalse(ClinicalCalls.IsOn());
+				Assert.AreEqual("Example peanut",Find());
+				MakeKit();
+				Assert.IsTrue(ClinicalCalls.IsOn());
+				Assert.AreEqual("Example peanut",Find());
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM allergydef WHERE UniiCode='TESTUNII09'");
+			}
+		}
+
 		private static string GetText(GridOD gridOD) {
 			return string.Join("\n",gridOD.ListGridRows.Select(x => string.Join(" | ",x.Cells.Select(y => y.Text))));
 		}

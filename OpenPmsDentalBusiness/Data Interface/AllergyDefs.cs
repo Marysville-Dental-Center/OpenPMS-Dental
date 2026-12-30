@@ -121,9 +121,6 @@ namespace OpenPmsDentalBusiness{
 			if(allergyDef!=null) {
 				return allergyDef;
 			}
-			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART. TODO: as below, once reconcilePatientAllergies takes the UniiCode (HealthSaves.Reconcile). Until then the API goes by the medication and the name.
-				return null;
-			}
 			if(GetAllergyDefFromMedication(allergyDefNew.MedicationNum)!=null) {
 				return null;
 			}
