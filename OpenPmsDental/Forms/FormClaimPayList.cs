@@ -113,8 +113,13 @@ namespace OpenPmsDental {
 			claimPayment.ClinicNum=Clinics.ClinicNum;
 			using FormClaimPayEdit formClaimPayEdit=new FormClaimPayEdit(claimPayment);
 			formClaimPayEdit.IsNew=true;
-			formClaimPayEdit.ShowDialog();
+			using(OpenPmsDentalBusiness.Api.ApiSaveScope.For(_readsPagedGrid?.Saved)) {
+				formClaimPayEdit.ShowDialog();
+			}
 			if(formClaimPayEdit.DialogResult!=DialogResult.OK) {
+				if(formClaimPayEdit.IsMaybeSaved) {
+					FillGrid();//it is in the list if the server has saved it
+				}
 				return;
 			}
 			FormClaimPayBatch formClaimPayBatch=new FormClaimPayBatch(claimPayment,isRefreshNeeded:true);

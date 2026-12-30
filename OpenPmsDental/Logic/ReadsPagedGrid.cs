@@ -44,6 +44,9 @@ namespace OpenPmsDental {
 			};
 		}
 
+		///<summary>For ApiSaveScope: the saves of a window over the list are the list's too.</summary>
+		public IApiSavedScreen? Saved => _apiPagedScreen.Saved;
+
 		///<summary>Somebody opened the list, chose something else or refreshed it.</summary>
 		public void Ask(TQuestion question) {
 			_isAskedFor=true;

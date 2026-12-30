@@ -1300,6 +1300,11 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>For a payment of which nobody knows whether the server has saved it: whether to send the same one once more (MoneySaves.TryAgain). Yes is the default: it can't be saved twice.</summary>
+		public static bool AskSaveAgain(IWin32Window owner,string text) {
+			return MessageBox.Show(owner,text,"",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)==DialogResult.Yes;
+		}
+
 		///<summary>A question that warns, with No as the default. True for Yes.</summary>
 		public static bool AskWarning(string question) {
 			return MessageBox.Show(question,"",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;

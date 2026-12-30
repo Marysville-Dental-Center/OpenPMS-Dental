@@ -176,7 +176,12 @@ namespace OpenPmsDental {
 
 		///<summary>When a window closes without saving: a save that got no answer may have been done. True when staff close it all the same, or there is none.</summary>
 		public static bool IsCloseConfirmed(IWin32Window? owner,object saved) {
-			return !LedgerCalls.IsUnfinished(saved) || MessageBox.Show(owner,Lan.g("Ledger","The last save got no answer from the OpenPMS API, so it may have been done, or done in part. Press Save again to "
+			return IsCloseConfirmed(owner,LedgerCalls.IsUnfinished(saved));
+		}
+
+		///<summary>isUnfinished: the window's last save got no answer.</summary>
+		public static bool IsCloseConfirmed(IWin32Window? owner,bool isUnfinished) {
+			return !isUnfinished || MessageBox.Show(owner,Lan.g("Ledger","The last save got no answer from the OpenPMS API, so it may have been done, or done in part. Press Save again to "
 				+"find out: nothing is saved twice. If you close the window and it was saved only in part, it is in Card Transactions, under To settle, after a minute. Close the window all the same?"),"",MessageBoxButtons.YesNo)==DialogResult.Yes;
 		}
 	}

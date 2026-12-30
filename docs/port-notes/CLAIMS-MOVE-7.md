@@ -44,6 +44,7 @@ false the program's code runs unchanged.
   `IsPartial` alone: Insurance Payment Create is enough then, also for a check with an old date, while any other change asks Insurance Payment Edit with its date. Sent whole, a payment whose note still had a card number of an earlier
   version came with another note, and was refused to whoever may only enter payments. The API writes the line of the close ("Insurance payment #n") with the save, and the window none
   (`ClaimPaymentsRouted.LogClosed`). A close that is refused leaves the payment partial, and the next one tries again.
+- **A payment's save keeps its Idempotency-Key** until the API has answered it, as the ledger's saves do (`ApiClaims.SaveMoney`; [unfinished-ledger-saves.md](../specs/unfinished-ledger-saves.md#what-every-window-says)).
 - **What closing the batch window says** (a bug, corrected on both ways): the Audit Trail had "Insurance payment #n" under Insurance Payment Edit at every close, also when the payment was only looked at, even by a user who
   may not edit one. The line now comes only when something was changed in the window: the payment, its claims, their order, its EOBs, or that it was finished. A new payment keeps its line under Insurance Payment Create.
 - **Other lines of a save that are the API's too**, and are the program's only where it saves to the database itself: an attachment ID taken off a claim (`ClaimAttachmentSave.LogRemoved`), and a failed delivery set to

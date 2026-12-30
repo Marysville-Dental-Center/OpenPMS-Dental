@@ -85,6 +85,9 @@ namespace OpenPmsDental {
 				Cursor=Cursors.Default;
 				ApiLog.Write("CLAIMS-MOVE: autoProcessEra for etrans "+EtransCur.EtransNum+" refused: "+ex.ToLogLine());
 				MessageBox.Show(this,ClaimsAreaRouted.GetUserText(ex));
+				if(OpenPmsDentalBusiness.Api.Ledger.MoneySaves.IsMaybeUnfinished(ex)) {//some of its claims may be posted by now
+					FillClaimDetailsFromDb();
+				}
 				return;
 			}
 			RefreshFromDb();

@@ -33,8 +33,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>autoProcessEra: the ERA window's Auto Process (G19): the program's semi-automatic posting, the security log, the next insurance's
 		///claims, the payment finalized when every claim posts, the ERA's note and summary. Throws ApiException (409 with the program's words).</summary>
 		public static AutoProcessEraResponse AutoProcessEra(long etransNum) {
-			return Send<AutoProcessEraResponse>(new ApiCall(ApiOperations.AutoProcessEra) { PathValues=PathEtrans(etransNum) }).Value
-				?? new AutoProcessEraResponse();
+			return SaveMoney<AutoProcessEraResponse>(new object(),ApiOperations.AutoProcessEra,PathEtrans(etransNum),null)!.Value ?? new AutoProcessEraResponse();
 		}
 
 		///<summary>finalizeEraPayment with Partial: the ERA window's Batch before its windows (G17): the preauthorizations neither matched nor detached
@@ -42,11 +41,8 @@ namespace OpenPmsDentalBusiness.Api {
 		///the claim rows attached. Null when the question was answered No or cancelled: nothing was made. Throws ApiException.</summary>
 		public static FinalizeEraPaymentResponse? FinalizeEraPaymentPartial(long etransNum,Func<ApiQuestion,string?> funcAsk) {
 			FinalizeEraPaymentRequest finalizeEraPaymentRequest=new FinalizeEraPaymentRequest { Partial=true };
-			return SendAnswering(dictAnswers => {
-				finalizeEraPaymentRequest.Answers=dictAnswers;
-				return Send<FinalizeEraPaymentResponse>(new ApiCall(ApiOperations.FinalizeEraPayment) { PathValues=PathEtrans(etransNum),
-					Body=finalizeEraPaymentRequest }).Value ?? new FinalizeEraPaymentResponse();
-			},funcAsk);
+			ApiResponse<FinalizeEraPaymentResponse>? apiResponse=SaveMoney<FinalizeEraPaymentResponse>(new object(),ApiOperations.FinalizeEraPayment,PathEtrans(etransNum),finalizeEraPaymentRequest,funcAsk);
+			return apiResponse==null ? null : apiResponse.Value??new FinalizeEraPaymentResponse();
 		}
 
 		///<summary>finalizeClaimPaymentDates: the date finalized of the payment's claim procedures, as ClaimProcs.DateInsFinalizedHelper sets it after
@@ -82,23 +78,16 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		///<summary>receiveEraClaim: the ERA claim payment window's save (G18) with the window's rows (rows previewEraClaim made named by RowKey), its
-		///questions asked through funcAsk. False when a question was cancelled: nothing was written. Throws ApiException.</summary>
-		public static bool ReceiveEraClaim(long etransNum,ReceiveEraClaimRequest receiveEraClaimRequest,Func<ApiQuestion,string?> funcAsk) {
-			return SendAnswering(dictAnswers => {
-				receiveEraClaimRequest.Payment.Answers=dictAnswers;
-				Send<ApiEmpty>(new ApiCall(ApiOperations.ReceiveEraClaim) { PathValues=PathEtrans(etransNum),Body=receiveEraClaimRequest });
-				return new ApiEmpty();
-			},funcAsk)!=null;
+		///questions asked through funcAsk. False when a question was cancelled: nothing was written. Throws ApiException. saved: SaveMoney.</summary>
+		public static bool ReceiveEraClaim(long etransNum,ReceiveEraClaimRequest receiveEraClaimRequest,Func<ApiQuestion,string?> funcAsk,object? saved=null) {
+			return SaveMoney<ApiEmpty>(saved??new object(),ApiOperations.ReceiveEraClaim,PathEtrans(etransNum),receiveEraClaimRequest,funcAsk,isNew:true,answersIn:nameof(ReceiveEraClaimRequest.Payment))!=null;
 		}
 
 		///<summary>splitEraClaim: the ERA claim payment window's Split Procs (G18), the overpaid check's question asked through funcAsk. Null when a
 		///question was cancelled. Throws ApiException (422 with the program's words, 409 claimprocs_changed for a preauthorization).</summary>
 		public static ClaimSplitResult? SplitEraClaim(long etransNum,SplitEraClaimRequest splitEraClaimRequest,Func<ApiQuestion,string?> funcAsk) {
-			return SendAnswering(dictAnswers => {
-				splitEraClaimRequest.Answers=dictAnswers;
-				return Send<ClaimSplitResult>(new ApiCall(ApiOperations.SplitEraClaim) { PathValues=PathEtrans(etransNum),Body=splitEraClaimRequest })
-					.Value ?? new ClaimSplitResult();
-			},funcAsk);
+			ApiResponse<ClaimSplitResult>? apiResponse=SaveMoney<ClaimSplitResult>(new object(),ApiOperations.SplitEraClaim,PathEtrans(etransNum),splitEraClaimRequest,funcAsk);
+			return apiResponse==null ? null : apiResponse.Value??new ClaimSplitResult();
 		}
 
 		///<summary>detachEraClaim: the ERA's claim at clpSegmentIndex no longer matched to a claim of the practice.</summary>

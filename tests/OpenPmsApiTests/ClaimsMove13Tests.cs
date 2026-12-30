@@ -266,7 +266,7 @@ namespace OpenPmsApi.Tests {
 		public void EditClaim_Wiring_TheWindowsOwnWritesAreNotSomebodyElses() {
 			string source=ReadSource("OpenPmsDental","Forms","FormClaimEdit.ClaimsMove.cs");
 			StringAssert.Contains(MethodBody(source,"private bool ReceivePaymentRouted(ClaimPaymentEntry"),"OwnRowsWrite(() => ClaimsPaymentRouted.ReceiveClaimPayment(");
-			StringAssert.Contains(MethodBody(source,"private bool ReceivePaymentRouted(ClaimPaymentEntry"),"actionVersionRead:() => _claimSeen.BeforeOwnWrite(ReadClaimSeen())");
+			StringAssert.Contains(MethodBody(source,"private bool ReceivePaymentRouted(ClaimPaymentEntry"),"actionVersionRead:VersionRead");
 			AssertBefore(MethodBody(source,"private ClaimEdit.UpdateData? UpdateClaimRouted("),"bool isSaved=OwnRowsWrite(() => {","ProcedureSaves.SaveClaimWithPlace(");
 			StringAssert.Contains(MethodBody(source,"private bool SaveClaimRouted("),"isThisClaim ? OwnRowsWrite(SaveClaim) : SaveClaim()");
 			string sourceWindow=ReadSource("OpenPmsDental","Forms","FormClaimEdit.cs");

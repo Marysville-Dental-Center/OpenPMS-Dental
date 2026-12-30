@@ -110,20 +110,34 @@ namespace OpenPmsDentalBusiness {
 			return new ClaimPaymentEntry { Mode=ModeByTotal,Procedures=new List<ClaimPaymentEntryProceduresItem>(),InsPayAmt=0,WriteOff=0,DedApplied=0 };
 		}
 
+		///<summary>By Total from a window that reads the database, and so has no ETag of what it shows: throws when there is a total row on the claim that it does not show. Called when the ETag was read,
+		///so that one which comes later is refused by the API.</summary>
+		public static void CheckTotalRows(IEnumerable<ClaimProc> listShown,IEnumerable<ClaimProc> listNow) {
+			HashSet<long> hashSetShown=new HashSet<long>(listShown.Select(x => x.ClaimProcNum));
+			if(listNow.Any(x => x.ProcNum==0 && !hashSetShown.Contains(x.ClaimProcNum))) {
+				throw Api.Ledger.MoneySaves.MakeClaimChanged();
+			}
+		}
+
 		///<summary>A payment window's save through receiveClaimPayment (with the claim's ETag): the rows, the claim's totals and status, the security
 		///log, ClaimPayEntry.SaveSideEffects, the supplemental transfers removed and the next insurance's claims (a Print answer's claims printed by
 		///the program), all the API's. False with errorText "" when a question was cancelled, with the API's words when refused: nothing written.
-		///actionVersionRead: ApiClaims.ReceiveClaimPayment.</summary>
-		public static bool ReceiveClaimPayment(long claimNum,ClaimPaymentEntry claimPaymentEntry,Func<ApiQuestion,string?> funcAsk,out string errorText,Action? actionVersionRead=null) {
+		///actionVersionRead: ApiClaims.ReceiveClaimPayment. funcAskAgain: MoneySaves.TryAgain, for a save that may be unfinished, whose text it has shown: errorText is "" then. saved: the window's, the
+		///same for each of its payments (ApiClaims.SaveMoney). eTagRead: ApiClaims.ReceiveClaimPayment.</summary>
+		public static bool ReceiveClaimPayment(long claimNum,ClaimPaymentEntry claimPaymentEntry,Func<ApiQuestion,string?> funcAsk,out string errorText,Action? actionVersionRead=null,
+			Func<string,bool>? funcAskAgain=null,object? saved=null,string eTagRead="")
+		{
 			errorText="";
+			object savedUsed=saved??new object();
 			try {
-				Api.Claim? claim=ClaimsNextInsurance.SendAsking(funcAskUsed => ApiClaims.ReceiveClaimPayment(claimNum,claimPaymentEntry,funcAskUsed,actionVersionRead),funcAsk);
+				Api.Claim? claim=ClaimsNextInsurance.SendAsking(funcAskUsed => Api.Ledger.MoneySaves.TryAgain(
+					() => ApiClaims.ReceiveClaimPayment(claimNum,claimPaymentEntry,funcAskUsed,actionVersionRead,savedUsed,eTagRead),funcAskAgain),funcAsk);
 				return claim!=null;
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("CLAIMS-MOVE: receiveClaimPayment ("+claimPaymentEntry.Mode+") for claim "+claimNum.ToString(CultureInfo.InvariantCulture)
 					+" refused: "+ex.ToLogLine());
-				errorText=ClaimsAreaRouted.GetUserText(ex);
+				errorText=funcAskAgain!=null && Api.Ledger.MoneySaves.IsMaybeUnfinished(ex) ? "" : ClaimsAreaRouted.GetUserText(ex);
 				return false;
 			}
 		}

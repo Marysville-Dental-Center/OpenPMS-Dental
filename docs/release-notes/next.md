@@ -28,6 +28,8 @@ Releases are not code-signed yet: how to check this release's files is in the [c
 - **When the server is away, nothing can be saved,** and nobody can sign in, so don't log off. What is open stays on the screen, with a line that says from when it is. What you typed stays in its window.
 - **These go on without it:** the [copy of the schedule](../how-to/schedule-copy.md) of today and the next open day, X-rays and photos (they wait on the computer and are filed later; a new mount can't be started), and the time clock.
 - **When an answer gets lost,** the program says that something may have been saved or sent, and where to look first. It never sends or charges again by itself.
+- **A payment without an answer is not entered again:** press the same button once more, or look again in a minute. The server finishes it by itself, and nothing is saved twice. What it can't finish is in Card Transactions, under To settle, with an
+  alert ([how it works](../specs/unfinished-ledger-saves.md#what-every-window-says)).
 
 ### Two people, one record
 

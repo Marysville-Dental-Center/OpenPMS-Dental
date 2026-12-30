@@ -41,6 +41,8 @@ namespace OpenPmsDental{
 		private bool _isValidating=false;
 		private List<RequiredField> _listRequiredFields;
 		private ClaimPayment _claimPaymentOld;
+		///<summary>A new payment that was sent to the OpenPMS API without an answer: it may be saved, though this window was closed without it.</summary>
+		public bool IsMaybeSaved { get; private set; }
 		/// <summary>Set to true to not check Insurance Payment Edit permission when finalizing a payment.</summary>
 		public bool IsFinalizePayment;
 
@@ -804,6 +806,7 @@ namespace OpenPmsDental{
 					ClaimPaymentsRouted.Insert(ClaimPaymentCur,autoDeposit,isMissingToldToApi);//error thrown if trying to change amount and already attached to a deposit.
 				}
 				catch(ApplicationException ex){
+					IsMaybeSaved=ex.InnerException is OpenPmsDentalBusiness.Api.ApiException apiException && OpenPmsDentalBusiness.Api.Ledger.MoneySaves.IsMaybeUnfinished(apiException);
 					MessageBox.Show(ex.Message);
 					return;
 				}
@@ -852,6 +855,10 @@ namespace OpenPmsDental{
 
 		private void FormClaimPayEdit_FormClosing(object sender,FormClosingEventArgs e) {
 			if(DialogResult!=DialogResult.Cancel){
+				return;
+			}
+			if(e.CloseReason==CloseReason.UserClosing && !LedgerL.IsCloseConfirmed(this,IsMaybeSaved)) {
+				e.Cancel=true;
 				return;
 			}
 			if(_depositNumInserted!=0 && Deposits.DeleteIfEmpty(_depositNumInserted)) {//Stored for an insurance payment that then could not be saved.

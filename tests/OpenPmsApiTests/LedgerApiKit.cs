@@ -44,6 +44,7 @@ namespace OpenPmsApi.Tests {
 			B.Security.CurUser=_userodWas;
 			ApiRouting.FuncIsRoutedOverride=null;
 			ApiRows.FuncGetSessionOverride=null;
+			ApiClaims.FuncGetSessionOverride=null;
 			_prefsFilled.Dispose();
 			_transport.Dispose();
 			Server.Dispose();

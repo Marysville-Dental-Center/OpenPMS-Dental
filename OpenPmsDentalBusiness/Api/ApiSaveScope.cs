@@ -176,6 +176,20 @@ namespace OpenPmsDentalBusiness.Api {
 			return listScreens.Count==0 ? null : new Notice(apiCall,listScreens,apiSaveScopeSeveral);
 		}
 
+		///<summary>Tests set their own.</summary>
+		public static Func<TimeSpan,System.Threading.Tasks.Task> FuncWait { get; set; }=System.Threading.Tasks.Task.Delay;
+
+		///<summary>The server finishes by itself a save of money that was cut off, in about a minute, and the split of a claim in two: the open screens are asked for again then, whether or not an event
+		///told of it. A screen that was closed meanwhile asks nothing.</summary>
+		private static async System.Threading.Tasks.Task AskAgainWhenFinished(List<IApiSavedScreen> listScreens) {
+			for(int i=0;i<2;i++) {
+				await FuncWait(TimeSpan.FromSeconds(75)).ConfigureAwait(false);
+				foreach(IApiSavedScreen apiSavedScreen in listScreens) {
+					Tell(() => apiSavedScreen.SaveFailed(apiSavedScreen.BeginSave(false),isOutcomeUnknown:true));
+				}
+			}
+		}
+
 		///<summary>One save on its way, and the screens that hear of it.</summary>
 		internal sealed class Notice {
 			private readonly ApiCall _apiCall;
@@ -222,6 +236,9 @@ namespace OpenPmsDentalBusiness.Api {
 				bool isOutcomeUnknown=exception is OperationCanceledException || exception is ApiPreconditionFailedException || (exception is ApiException apiException && (apiException.IsMaybeDone || apiException.Code=="idempotency_in_progress"));
 				foreach((IApiSavedScreen screen,ApiFreshnessCall call) in _listCalls) {
 					Tell(() => screen.SaveFailed(call,isOutcomeUnknown));
+				}
+				if(exception is ApiException apiExceptionMoney && (Ledger.MoneySaves.IsMaybeUnfinished(apiExceptionMoney) || Ledger.MoneySaves.IsAnotherUnfinished(apiExceptionMoney.Status,apiExceptionMoney.Code))) {
+					_=AskAgainWhenFinished(_listCalls.Select(x => x.screen).ToList());
 				}
 			}
 

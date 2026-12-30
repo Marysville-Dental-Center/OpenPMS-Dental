@@ -20,6 +20,8 @@ namespace OpenPmsDentalBusiness {
 		public bool IsSupplemental { get; set; }
 		public long InsPayPlanNum { get; set; }
 		public List<ClaimProc> ListClaimProcs { get; }=new List<ClaimProc>();
+		///<summary>The window's payment, for ApiClaims.SaveMoney.</summary>
+		internal object Saved { get; }=new object();
 		private readonly List<Api.EraLineWithoutRow> _listLinesWithoutRow=new List<Api.EraLineWithoutRow>();
 		///<summary>What of this claim, or of the payment, can't be read in the ERA, with the API's sentences for staff.</summary>
 		public EraRowsNotRead EraRowsNotRead { get; }=new EraRowsNotRead();
@@ -403,9 +405,9 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>The window's Save (FormEtrans835ClaimPay.butSave_Click after its checks) through receiveEraClaim: the allowed fees, the receive, the
 		///audit entries, the next insurance's claims (a Print answer's claims printed by the program), the snapshot, all the API's. False with
-		///errorText "" when a question was cancelled, with the API's words when it refused: nothing was written either way.</summary>
+		///errorText "" when a question was cancelled, with the API's words when it refused: nothing was written either way. funcAskAgain: ReceiveClaimPayment.</summary>
 		public static bool ReceiveEraClaim(EraClaimPayRouted eraClaimPayRouted,List<ClaimProc> listClaimProcs,bool isIncludeWriteOffPercCoPay,
-			Func<ApiQuestion,string?> funcAsk,out string errorText,IEnumerable<ClaimProc>? listClaimProcsOld=null)
+			Func<ApiQuestion,string?> funcAsk,out string errorText,IEnumerable<ClaimProc>? listClaimProcsOld=null,Func<string,bool>? funcAskAgain=null)
 		{
 			errorText="";
 			ReceiveEraClaimRequest receiveEraClaimRequest=new ReceiveEraClaimRequest {
@@ -416,15 +418,15 @@ namespace OpenPmsDentalBusiness {
 				IncludeWriteOffPercCoPay=isIncludeWriteOffPercCoPay,
 			};
 			try {
-				ApiEmpty? apiEmpty=ClaimsNextInsurance.SendAsking(funcAskUsed =>
-					ApiClaims.ReceiveEraClaim(eraClaimPayRouted.EtransNum,receiveEraClaimRequest,funcAskUsed) ? new ApiEmpty() : null,
+				ApiEmpty? apiEmpty=ClaimsNextInsurance.SendAsking(funcAskUsed => Api.Ledger.MoneySaves.TryAgain(() =>
+					ApiClaims.ReceiveEraClaim(eraClaimPayRouted.EtransNum,receiveEraClaimRequest,funcAskUsed,eraClaimPayRouted.Saved) ? new ApiEmpty() : null,funcAskAgain),
 					eraClaimPayRouted.AskOnce(funcAsk));
 				return apiEmpty!=null;
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("CLAIMS-MOVE: receiveEraClaim for etrans "+eraClaimPayRouted.EtransNum.ToString(CultureInfo.InvariantCulture)+", claim "
 					+eraClaimPayRouted.ClaimNum.ToString(CultureInfo.InvariantCulture)+" refused: "+ex.ToLogLine());
-				errorText=ClaimsAreaRouted.GetUserText(ex);
+				errorText=funcAskAgain!=null && Api.Ledger.MoneySaves.IsMaybeUnfinished(ex) ? "" : ClaimsAreaRouted.GetUserText(ex);
 				return false;
 			}
 		}

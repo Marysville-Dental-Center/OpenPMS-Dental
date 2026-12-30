@@ -502,7 +502,8 @@ namespace OpenPmsDental {
 					: ClaimProcs.GetOneClaimProc(listStaged[i].ClaimProcNum);
 				ClaimProc claimProcOld=_dictPayStagedOld[listStaged[i].ClaimProcNum];
 				if(claimProcDb==null || claimProcDb.SecDateTEdit!=claimProcOld.SecDateTEdit) {
-					MsgBox.Show(this,"Another user changed this claim's procedures since you started typing. The claim is reloaded; please enter the payment again.");
+					MsgBox.Show(this,_isPaymentMaybeSaved ? "This claim's procedures have changed since you typed the payment, probably because the server has finished saving it. The claim is reloaded: look at it before you enter anything."
+						: "Another user changed this claim's procedures since you started typing. The claim is reloaded; please enter the payment again.");
 					PayInPlace_Discard();
 					RefreshRows();
 					FillGrids();

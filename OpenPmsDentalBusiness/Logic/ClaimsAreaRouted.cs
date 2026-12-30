@@ -51,6 +51,9 @@ namespace OpenPmsDentalBusiness {
 		///<summary>NAMES-API: the refusal's words as the API sent them, its records by number only (no patient data, the API's rule for its texts): for
 		///an exception's message, which a crash report and the logs write, and for any log.</summary>
 		public static string GetPlainText(ApiException apiException) {
+			if(Api.Ledger.MoneySaves.IsMaybeUnfinished(apiException)) {
+				return Api.Ledger.MoneySaves.GetText(apiException);
+			}
 			return apiException.UserDetail=="" || apiException.UserDetail==apiException.Message
 				? apiException.Message
 				: apiException.Message+"\r\n"+apiException.UserDetail;

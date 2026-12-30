@@ -53,7 +53,10 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			if(has("Adjustment")) {
 				return (G("Adjustment"),G("adjustment"),false,DefCat.AdjTypes);
 			}
-			if(has("ClaimPayment") || has("EraPayment")) {
+			if(has("splitClaim")) {
+				return (G("Claim"),G("split of a claim"),false,null);
+			}
+			if(has("ClaimPayment") || has("EraPayment") || has("EraClaim") || has("InsurancePayments")) {
 				return (G("Insurance payment"),G("insurance payment"),false,DefCat.InsurancePaymentType);
 			}
 			if(has("CreditCard")) {
@@ -219,7 +222,15 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				case "Commlogs":
 					return G("the commlogs");
 				case "ClaimProcs":
-					return G("the insurance payments of the plan");
+					return ledgerSave.Operation.Contains("PayPlan",StringComparison.Ordinal) ? G("the insurance payments of the plan") : G("the claim's procedures");
+				case "Claim":
+					return ledgerSave.Operation=="splitClaim" ? G("the new claim") : G("the claim's totals and status");
+				case "Fees":
+					return G("the allowed fees");
+				case "Estimates":
+					return G("what follows from it, such as the other claims' estimates");
+				case "PrepaidReturn":
+					return G("the transfer of money paid ahead");
 				case "Delete":
 					return G("the deletion");
 				case "Logs":

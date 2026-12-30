@@ -90,6 +90,33 @@ This part needed no choice of the owner's.
 - **A window's save is not kept over a restart.** Its key and its request are in memory only (`ApiKeptSaves`), because the request may hold a note. After a restart nothing is sent again by itself: the save is found under To settle, or by its
   alert. When somebody has entered it again meanwhile, the row says so, and the first question is asked there.
 
+## What every window says
+
+The server notes each save of money before its first write, and finishes by itself what was cut off, in about a minute (the split of a claim in two). So the danger is not that a payment is lost, but that staff enter it a second time. The texts
+have one home (`MoneySaves`):
+
+| What came | What staff read | What the window does |
+|---|---|---|
+| No answer, an error of the server (500, 502, 503), or the first try still runs (`idempotency_in_progress`, or `record_busy` after a lost answer) | "The server may still be finishing this save. Don't enter it again. Press the same button once more: nothing is saved twice. Or close the window, and look again in a minute ..." | keeps the key and the request; the same button sends the same save |
+| `save_stopped` | the same, beginning with "This was saved only in part." | the same |
+| `save_unfinished`, `split_unfinished`, `plan_unfinished`: another save has to end first | "An earlier save is not finished yet, so nothing was saved now. ... Look again then, before you enter anything: it may be the same entry." | nothing was written; the key is free |
+
+- **The same key, always.** A save of money is sent again with the key of the try that got no answer: from the same window, and also from a new one after the first was closed (`ApiKeptSaves`; `LedgerCalls.Save` for the ledger, `ApiClaims.SaveMoney`
+  for the claims area: `receiveClaimPayment`, `receiveEraClaim`, `splitClaim`, `splitEraClaim`, `autoProcessEra`, `finalizeEraPayment`, `createClaimPayment`, `createClaimPaymentBatch`, `updateClaimPayment`). Until 2026-12-30 the claims area took a new key for
+  each press, so a payment whose answer was lost could be entered twice.
+- **What was changed since** goes with the old key too, in the window that is still open. If the first one arrived, the API refuses it, and staff read "This was saved before, but the OpenPMS API's answer did not arrive, and it was changed since. Close the window
+  and open it again to see what was saved." If it never arrived, the changed one is saved.
+- **Edit Claim** has closed what was typed in (By Total, By Procedure, Supplemental) by the time it is saved, so there is no button to press again: it asks "Try it once more now? It is the same save: nothing is saved twice." So does the
+  payment window of an ERA, whose answers to the API's questions go with it. Nothing is read anew before the same save is sent again; after No the claim is.
+- **A payment by total** is a new row, which nothing in the request tells from one that is there already. So it goes with the version of the claim that the window read last (`If-Match`), not with one read at the save: a claim that was
+  changed since refuses it, and staff read "Look at its payments before you enter this one again: it may be there already." A window that reads the database looks for a total row that it does not show, and says the same. By Procedure, Supplemental
+  and the payments typed into the grid send the times of their rows (`SecDateTEdit`) as the window read them.
+- **Edit Insurance Payment** asks before it closes after a Save without an answer, and the list of insurance payments behind it is read again. `createClaimPayment` has no guard of its own against a second one, nor against a second automatic deposit.
+- **The open windows are asked for again** 75 and 150 seconds after such a save, whether or not an event told of it (`ApiSaveScope`).
+- **A card that is run** has its own words ([card-transactions-window.md](card-transactions-window.md)): "press it again" is not for a card.
+
+Tests: `ClaimMoneySavesTests` (each save, its answer lost or an error of the server; pressed again, changed, closed and entered again), `LedgerPaymentTests`, `UnfinishedSaveTests`.
+
 ## What the API gives
 
 `listLedgerSaves` says of each save what it is about (`Amount`, `TypeDefNum`, `RecordDate`, `PatNum`, `ClinicNum`), also while nothing is written, and names the patient and the payment or adjustment entered since (`References`).

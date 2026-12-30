@@ -87,7 +87,18 @@ namespace OpenPmsDental {
 		///else's change when it refuses a payment.</summary>
 		private bool OwnRowsWrite(System.Func<bool> funcWrite,System.Func<bool>? funcIsClosing=null) {
 			using(Reads_BeginSaves()) {
-				return ClaimProcsSeen.OwnWrite(GetClaimProcsShown().Union(_listClaimProcsForClaim),ReadRowsSeen,funcWrite,funcIsClosing,x => _actionStaysOpen=x);
+				bool isWritten=ClaimProcsSeen.OwnWrite(GetClaimProcsShown().Union(_listClaimProcsForClaim),ReadRowsSeen,funcWrite,funcIsClosing,x => _actionStaysOpen=x);
+				if(isWritten) {
+					TakeETagAfterSave();
+				}
+				return isWritten;
+			}
+		}
+
+		private void TakeETagAfterSave() {
+			string eTag=_claimEditScreen?.GetETagAfterSave()??"";
+			if(eTag!="") {
+				_eTagRows=eTag;
 			}
 		}
 
@@ -104,6 +115,7 @@ namespace OpenPmsDental {
 			using(Reads_BeginSaves()) {//one question for both
 				actionRows();
 				_claimSeen.AfterOwnWrite(ReadClaimSeen());
+				TakeETagAfterSave();
 			}
 		}
 
@@ -123,19 +135,42 @@ namespace OpenPmsDental {
 			return ReceivePaymentRouted(claimPaymentEntry);
 		}
 
-		///<summary>CLAIMS-MOVE-13: the entry through receiveClaimPayment, its questions asked; a refusal shown in the API's words.</summary>
+		///<summary>This window's payments, for ApiClaims.SaveMoney: another one entered while nobody knows whether the last one was saved can't make a second payment.</summary>
+		private readonly object _savedPayment=new object();
+		///<summary>The server may have saved the last payment, though this window got no answer.</summary>
+		private bool _isPaymentMaybeSaved;
+
+		///<summary>CLAIMS-MOVE-13: the entry through receiveClaimPayment, its questions asked; a refusal shown in the API's words. When nobody knows whether it was saved, the user is asked whether to send the
+		///same one again, since what was typed is not in a window any more; else the claim is read again.</summary>
 		private bool ReceivePaymentRouted(ClaimPaymentEntry claimPaymentEntry) {
 			string errorText="";
 			bool isReceived;
+			_isPaymentMaybeSaved=false;
+			bool AskAgain(string text) {
+				_isPaymentMaybeSaved=true;
+				return ClaimL.AskSaveAgain(this,text);
+			}
+			bool isByTotal=claimPaymentEntry.Mode==ClaimsPaymentRouted.ModeByTotal;
+			void VersionRead() {
+				_claimSeen.BeforeOwnWrite(ReadClaimSeen());//what was saved until then is not the payment's
+				if(isByTotal && !IsReadThroughApi) {
+					ClaimsPaymentRouted.CheckTotalRows(GetClaimProcsShown(),ReadRowsSeen());
+				}
+			}
 			using(Reads_BeginSaves()) {
 				isReceived=_claimSeen.OwnWrite(ReadClaimSeen,
 					() => OwnRowsWrite(() => ClaimsPaymentRouted.ReceiveClaimPayment(_claim.ClaimNum,claimPaymentEntry,ClaimsApiQuestionL.Ask,out errorText,
-						actionVersionRead:() => _claimSeen.BeforeOwnWrite(ReadClaimSeen()))));//what was saved until then is not the payment's
+						actionVersionRead:VersionRead,funcAskAgain:AskAgain,saved:_savedPayment,eTagRead:isByTotal ? _eTagRows : "")));
 			}
 			if(!isReceived) {
 				ShowRefusal(errorText);
+				if(_isPaymentMaybeSaved && errorText=="" && !isByTotal && claimPaymentEntry.Mode!=ClaimsPaymentRouted.ModeInPlace) {//By Total reads them after every try
+					RefreshRows();
+					FillGrids();
+				}
 				return false;
 			}
+			_isPaymentMaybeSaved=false;
 			return true;
 		}
 

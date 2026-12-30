@@ -81,7 +81,7 @@ namespace OpenPmsDentalBusiness.Api {
 		public bool IsEarlierTryLost { get; internal set; }
 
 		///<summary>The API said that it saved (2xx), and its answer cannot be read or used: it must not be done again as if nothing had happened. A message that says "not saved" is wrong then.</summary>
-		public bool IsSavedUnread => Status>=200 && Status<300 && Code=="invalid_answer" && _hashSetSaves.Contains(OperationId);
+		public bool IsSavedUnread => Status>=200 && Status<300 && Code=="invalid_answer" && IsOfSave;
 
 		public const string CodeRecordBusy="record_busy";
 		///<summary>Another save held the record for as long as the API waits: nothing was written, and the same request may be sent again. Not a refusal of what was sent: what is kept to be sent again after a
@@ -103,6 +103,9 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>Whether the API may have done what it was asked: as IsMaybeSaved, and when no answer came to this or an earlier try, or the server failed. False for a refusal, and when nothing went out.</summary>
 		public bool IsMaybeDone => IsMaybeSaved || IsEarlierTryLost || Status>=500 || (this is ApiUnavailableException apiUnavailableException && apiUnavailableException.MayHaveReachedApi);
+
+		///<summary>The operation writes. False for a question, whose failure left nothing behind.</summary>
+		public bool IsOfSave => _hashSetSaves.Contains(OperationId);
 
 		///<summary>The message for the user, after textNotSaved ("The note was not saved:") when that is so.</summary>
 		public string GetMessageAfter(string textNotSaved,string textBetween="\r\n") {

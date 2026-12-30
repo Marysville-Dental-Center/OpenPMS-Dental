@@ -21,7 +21,7 @@ namespace OpenPmsDental {
 			MedicalEobAsking medicalEobAsking=MedicalEobL.MakeAsking(ClaimsApiQuestionL.Ask);
 			//CLAIMS-MOVE-13 (S1): each row's other columns the Claim Procedure window changed, against the rows as the window opened.
 			bool isReceived=ClaimsPaymentRouted.ReceiveEraClaim(EraClaimPayRouted!,ListClaimProcs,checkIncludeWOPercCoPay.Checked,medicalEobAsking.Ask,
-				out string errorText,_listClaimProcsOld);
+				out string errorText,_listClaimProcsOld,text => ClaimL.AskSaveAgain(this,text));
 			Cursor=Cursors.Default;
 			if(!isReceived && errorText!="") {
 				MessageBox.Show(this,errorText);

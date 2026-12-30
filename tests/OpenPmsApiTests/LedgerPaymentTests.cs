@@ -238,6 +238,25 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,paymentToSave.PaymentCur.PayNum);
 		}
 
+		///<summary>The patient's payment, with the texts of MoneySaves: a server that isn't there says not to enter it again, and another save that is not finished says that nothing was saved.</summary>
+		[TestMethod]
+		public void Save_WhileTheServerFinishes_SaysWhatToDo() {
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(503,"unavailable","Not now");
+			PaymentToSave paymentToSave=MakeNew();
+			string text=LedgerCalls.GetUserText(Assert.Throws<ApiException>(() => PaymentSaves.Save(paymentToSave,_kit.Yes)));
+			StringAssert.Contains(text,"Don't enter it again.");
+			StringAssert.Contains(text,"Press the same button once more: nothing is saved twice.");
+			Assert.IsTrue(LedgerCalls.IsUnfinished(paymentToSave.PaymentCur));
+			PaymentSaves.Save(paymentToSave,_kit.Yes);
+			Assert.AreEqual(1,_kit.GetPayments().Count);
+			Assert.AreEqual(1,_kit.GetKeys().Distinct().Count());
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(409,"save_unfinished","A save of the family's account is not finished");
+			paymentToSave=MakeNew();
+			text=LedgerCalls.GetUserText(Assert.Throws<ApiException>(() => PaymentSaves.Save(paymentToSave,_kit.Yes)));
+			StringAssert.StartsWith(text,"An earlier save is not finished yet, so nothing was saved now.");
+			Assert.IsFalse(LedgerCalls.IsUnfinished(paymentToSave.PaymentCur));
+		}
+
 		///<summary>Save pressed again after an answer that never came makes no second payment: the same request is the same save, and a changed one is refused as often as it is pressed.</summary>
 		[TestMethod]
 		public void Save_AfterALostAnswer_NeverMakesASecondPayment() {
@@ -500,6 +519,7 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void InsurancePayment_TakesItsAutomaticDepositWithIt() {
 			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Ledger || x==ApiArea.Claims;
+			ApiClaims.FuncGetSessionOverride=OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride;
 			_kit.Api.Serve(ApiOperations.CreateClaimPayment,call => new JsonObject { ["ClaimPaymentNum"]=52,["DepositNum"]=22,["IsPartial"]=true });
 			B.ClaimPayment claimPayment=new B.ClaimPayment { CheckDate=new DateTime(2026,12,2),CheckAmt=200,CarrierName="Example Dental",PayType=62 };
 			Assert.IsTrue(B.ClaimPaymentsRouted.IsAutoDepositServed());

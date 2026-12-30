@@ -518,7 +518,7 @@ namespace OpenPmsDentalBusiness {
 			JsonObject jsonObjectCreate=ClaimsEditRouted.MakeClaimPaymentJson(claimPayment);
 			SetFieldsMissing(jsonObjectCreate,isWithFieldsMissing);
 			try {
-				claimPaymentApi=autoDeposit!=null ? SaveWithDeposit(claimPayment,ApiOperations.CreateClaimPayment,jsonObjectCreate,autoDeposit) : ApiClaims.CreateClaimPayment(jsonObjectCreate);
+				claimPaymentApi=autoDeposit!=null ? SaveWithDeposit(claimPayment,jsonObjectCreate,autoDeposit) : ApiClaims.CreateClaimPayment(jsonObjectCreate,claimPayment);
 			}
 			catch(ApiException ex) {
 				throw Refused("createClaimPayment",0,ex);
@@ -540,7 +540,7 @@ namespace OpenPmsDentalBusiness {
 			SetFieldsMissing(jsonObjectUpdate,isWithFieldsMissing);
 			if(autoDeposit!=null) {
 				try {
-					CopyApiColumns(SaveWithDeposit(claimPayment,ApiOperations.UpdateClaimPayment,jsonObjectUpdate,autoDeposit),claimPayment);
+					CopyApiColumns(SaveWithDeposit(claimPayment,jsonObjectUpdate,autoDeposit),claimPayment);
 				}
 				catch(ApiException ex) {
 					throw Refused("updateClaimPayment",claimPayment.ClaimPaymentNum,ex);
@@ -589,15 +589,13 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>The insurance payment and its automatic deposit in one save: a payment that is refused leaves no deposit, and a save that got no answer is the same save again. The payment gets
 		///its deposit's number.</summary>
-		private static Api.ClaimPayment SaveWithDeposit(ClaimPayment claimPayment,ApiOperation apiOperation,System.Text.Json.Nodes.JsonObject body,ClaimPaymentAutoDeposit autoDeposit) {
+		private static Api.ClaimPayment SaveWithDeposit(ClaimPayment claimPayment,System.Text.Json.Nodes.JsonObject body,ClaimPaymentAutoDeposit autoDeposit) {
 			body["AutoDeposit"]=Api.Procs.ProcedureCalls.ToBody(autoDeposit);
 			if(claimPayment.DepositNum==0) {
 				body.Remove("DepositNum");//the API makes one; with a number beside it, it refuses
 			}
-			bool isNew=claimPayment.ClaimPaymentNum==0;
-			Api.ClaimPayment claimPaymentApi=Api.Ledger.LedgerCalls.Save<Api.ClaimPayment>(claimPayment,apiOperation,body,null,
-				isNew ? null : Api.Ledger.LedgerCalls.Path("ClaimPaymentNum",claimPayment.ClaimPaymentNum),
-				isNew ? (Func<string>?)null : () => ApiClaims.GetClaimPaymentETag(claimPayment.ClaimPaymentNum),isCreating:isNew,what:"insurance payment").Value!;
+			Api.ClaimPayment claimPaymentApi=claimPayment.ClaimPaymentNum==0 ? ApiClaims.CreateClaimPayment(body,claimPayment)
+				: ApiClaims.UpdateClaimPayment(claimPayment.ClaimPaymentNum,body,null,claimPayment)??new Api.ClaimPayment();
 			claimPayment.DepositNum=claimPaymentApi.DepositNum??0;
 			return claimPaymentApi;
 		}
@@ -616,7 +614,7 @@ namespace OpenPmsDentalBusiness {
 		private static void UpdateServed(ClaimPayment claimPayment,System.Text.Json.Nodes.JsonObject jsonObjectUpdate,string? context) {
 			Api.ClaimPayment? claimPaymentApi;
 			try {
-				claimPaymentApi=ApiClaims.UpdateClaimPayment(claimPayment.ClaimPaymentNum,jsonObjectUpdate,context);
+				claimPaymentApi=ApiClaims.UpdateClaimPayment(claimPayment.ClaimPaymentNum,jsonObjectUpdate,context,claimPayment);
 			}
 			catch(ApiException ex) {
 				throw Refused("updateClaimPayment",claimPayment.ClaimPaymentNum,ex);

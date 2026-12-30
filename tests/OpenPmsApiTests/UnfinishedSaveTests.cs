@@ -87,6 +87,9 @@ namespace OpenPmsApi.Tests {
 		[DataRow("updatePayPlanCharge","Payment plan","This payment plan charge was saved only in part.")]
 		[DataRow("saveDeposit","Deposit","This deposit was saved only in part.")]
 		[DataRow("createClaimPayment","Insurance payment","This insurance payment was saved only in part.")]
+		[DataRow("receiveClaimPayment","Insurance payment","This insurance payment was saved only in part.")]
+		[DataRow("postEraClaim","Insurance payment","This insurance payment was saved only in part.")]
+		[DataRow("splitClaim","Claim","This split of a claim was saved only in part.")]
 		[DataRow("createCreditCard","Saved card","This saved card was saved only in part.")]
 		[DataRow("saveRepeatCharge","Repeating charge","This repeating charge was saved only in part.")]
 		[DataRow("saveTransaction","Accounting","This accounting transaction was saved only in part.")]
@@ -107,7 +110,7 @@ namespace OpenPmsApi.Tests {
 		public void EveryStep_HasItsWords() {
 			LedgerSave ledgerSave=MakeRow(MakeJson()).Save!;
 			foreach(string step in new[] { "Adjustments","InstallmentPlan","Payment","Splits","RecurringCharge","Document","Accounting","Entries","PlanOverpayment","SavedCard","WebAnswer","Collections","LateCharges",
-				"CardTransaction","Deposit","DepositPayments","InsurancePayment","PayPlan","PayPlanCharges","PayPlanLinks","Transfer","BillingDay","RepeatCharge","Procedure","Commlogs","ClaimProcs","Delete","Logs","Aging" })
+				"CardTransaction","Deposit","DepositPayments","InsurancePayment","PayPlan","PayPlanCharges","PayPlanLinks","Transfer","BillingDay","RepeatCharge","Procedure","Commlogs","ClaimProcs","Claim","Fees","Estimates","PrepaidReturn","Delete","Logs","Aging" })
 			{
 				Assert.AreNotEqual("something else",UnfinishedSaveText.GetSteps(ledgerSave,new[] { step }),step);
 			}

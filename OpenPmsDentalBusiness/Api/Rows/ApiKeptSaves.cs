@@ -45,6 +45,11 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		///<summary>The keys of saves that the API surely wrote nothing of, for the record was busy at every try (ApiException.IsRecordBusy): the key, and a hash of what was sent with it.</summary>
 		private readonly Dictionary<string,string> _dictBusy=new Dictionary<string,string>(StringComparer.Ordinal);
 
+		///<summary>Saves of money that nobody knows the end of, by what was saved: also when the window was closed and the same is entered again, and whatever was saved in between.</summary>
+		private readonly Dictionary<string,(ApiKeptSave apiKeptSave,DateTimeOffset dateTime)> _dictUnsettled=new Dictionary<string,(ApiKeptSave apiKeptSave,DateTimeOffset dateTime)>(StringComparer.Ordinal);
+		///<summary>The API keeps a key 24 hours.</summary>
+		private static readonly TimeSpan _timeUnsettled=TimeSpan.FromHours(23);
+
 		public ApiKeptSaves(TimeProvider? timeProvider=null) {
 			_timeProvider=timeProvider??TimeProvider.System;
 		}
@@ -59,6 +64,26 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			}
 			lock(_lock) {
 				return _apiKeptSaveLast!=null && _apiKeptSaveLast.Signature==signature && _timeProvider.GetUtcNow()-_dateTimeLast<_timeLast ? _apiKeptSaveLast : null;
+			}
+		}
+
+		///<summary>The save of money with this signature that got no answer, from any window; null for none. Sent again, it goes with its key, and is never there twice.</summary>
+		public ApiKeptSave? GetUnsettled(string signature) {
+			lock(_lock) {
+				return _dictUnsettled.TryGetValue(signature,out (ApiKeptSave apiKeptSave,DateTimeOffset dateTime) unsettled) && _timeProvider.GetUtcNow()-unsettled.dateTime<_timeUnsettled
+					? unsettled.apiKeptSave : null;
+			}
+		}
+
+		///<summary>isSettled: the API answered it, or refused it. Else nobody knows whether it was done.</summary>
+		public void NoteMoney(ApiKeptSave apiKeptSave,bool isSettled) {
+			lock(_lock) {
+				if(isSettled) {
+					_dictUnsettled.Remove(apiKeptSave.Signature);
+				}
+				else {
+					_dictUnsettled[apiKeptSave.Signature]=(apiKeptSave,_timeProvider.GetUtcNow());
+				}
 			}
 		}
 
@@ -143,6 +168,9 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			catch(ApiException ex) {
 				if(ex.IsRecordBusy && !isMaybeDone && !ex.IsEarlierTryLost) {
 					apiSession.KeptSaves.NoteBusy(apiKeptSave,content);
+				}
+				if(isMaybeDone) {
+					ex.IsEarlierTryLost=true;//"Nothing was saved" would be wrong: the try before this one may be what the server is still at
 				}
 				if(!apiCall.IsBackground && ex.Status!=401 && ex.Status!=429) {//those two are refusals as well: nothing was begun
 					apiSession.KeptSaves.SetLast(apiKeptSave);

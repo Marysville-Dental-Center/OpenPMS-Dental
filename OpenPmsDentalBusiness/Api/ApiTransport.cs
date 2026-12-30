@@ -925,6 +925,9 @@ namespace OpenPmsDentalBusiness.Api {
 			if(status==409 && code==ApiException.CodeRecordBusy && !HasOwnBusyText(apiOperation)) {
 				message=ApiException.GetBusyText();
 			}
+			if(Ledger.MoneySaves.IsAnotherUnfinished(status,code)) {
+				message=Ledger.MoneySaves.GetTextOfAnother(code);
+			}
 			if(status==409 && code==ApiInUseException.CODE_IN_USE) {
 				string detailInUse=GetUserDetail(apiOperation,status,code,problem);//MA-ROUTE-INS: "Not allowed to delete a carrier that has plans..." and what else it lists
 				throw Fail(new ApiInUseException(apiOperation.OperationId,requestId,message,GetInUseReferences(problem),problem?.Count) {
@@ -1040,6 +1043,9 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			if(status==409 && code==ApiException.CodeRecordBusy && !HasOwnBusyText(apiOperation)) {
 				return "";//the same words for every save (ApiException.GetBusyText)
+			}
+			if(Ledger.MoneySaves.IsAnotherUnfinished(status,code)) {
+				return "";//the same words in every window (MoneySaves.GetTextOfAnother)
 			}
 			if(Clinical.ErxServer.IsDetailForUser(apiOperation.OperationId,code)) {//DoseSpot's own words too, whose status is a server's
 				return CleanLines(problem?.Detail,1000);

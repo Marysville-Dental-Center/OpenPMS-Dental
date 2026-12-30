@@ -27,7 +27,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		internal const string CodeIdempotencyMismatch="idempotency_mismatch";
 		///<summary>A save that had stopped part-way cannot be finished: what it wrote was changed since, or a person closed it.</summary>
 		public const string CodeRecordChanged="record_changed";
-		private const string CodeSaveClosed="save_closed";
+		internal const string CodeSaveClosed="save_closed";
 		private const int QUESTIONS_MAX=20;
 
 		#region Whether the area is routed
@@ -113,7 +113,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 					apiSession.KeptSaves.Keep(saved,apiKeptSaveOther);//it is there: a third Save must not make a second one either
 					throw;
 				}
-				catch(ApiException ex) when(isCreating && (ex.Code==CodeRecordChanged || ex.Code==CodeSaveClosed)) {
+				catch(ApiException ex) when(isCreating && IsPartThere(ex)) {
 					apiSession.KeptSaves.Keep(saved,apiKeptSave);//part of it is there: a new key would make a second one
 					throw;
 				}
@@ -319,6 +319,11 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		#endregion Rows
 
 		#region Refusals
+		///<summary>A save that had stopped can't be finished: what it wrote is there, changed since, or was settled by a person.</summary>
+		internal static bool IsPartThere(ApiException apiException) {
+			return apiException.Code==CodeRecordChanged || apiException.Code==CodeSaveClosed;
+		}
+
 		///<summary>A refusal with the program's own message, made here: nothing was sent.</summary>
 		public static ApiException MakeRefused(ApiOperation apiOperation,string code,string message) {
 			ApiException apiException=new ApiException(apiOperation.OperationId,409,code,"",message);
@@ -334,16 +339,12 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 						+"\r\n\r\n"+ProcedureCalls.GetUserText(apiException);
 				case QuickBooksOnlineCalls.CodeSendInProgress when apiException.OperationId==ApiOperations.SaveDeposit.OperationId || apiException.OperationId==ApiOperations.DeleteDeposit.OperationId:
 					return QuickBooksOnlineCalls.GetText(apiException);
-				case CodeSaveStopped:
-					return Lans.g(LAN,"This was saved only in part. Press the same button again to finish it: nothing is saved twice. If you close the window instead, it can be finished "
-						+"in Card Transactions, under To settle. It can take a minute until it is listed there.");
 				case CodeEnteredSince:
 					return Lans.g(LAN,"This was not saved: another one was entered for this patient since the first try, and it may be the same one. Look at the account. If it is there, close this window "
 						+"without saving.");
 			}
-			if(apiException is ApiUnavailableException apiUnavailableException && apiUnavailableException.MayHaveReachedApi) {
-				return apiException.Message+"\r\n\r\n"+Lans.g(LAN,"It may have been saved all the same, or in part. Press the same button again: nothing is saved twice. If you close "
-					+"the window instead, look at the account. One that was saved only in part is in Card Transactions, under To settle, after a minute.");
+			if(MoneySaves.IsMaybeUnfinishedSave(apiException)) {
+				return MoneySaves.GetText(apiException);
 			}
 			return ProcedureCalls.GetUserText(apiException);
 		}

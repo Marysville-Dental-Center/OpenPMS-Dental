@@ -1,0 +1,89 @@
+// MA-ROUTE-LEDGER (docs/specs/unfinished-ledger-saves.md, "What every window says"): a save of money that the server may still be finishing. The server notes each one before its first write and finishes
+// by itself what was cut off, in about a minute; what it can't finish is in Card Transactions, under To settle, with an alert. One home for what staff read meanwhile, so that nothing is entered twice.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+
+namespace OpenPmsDentalBusiness.Api.Ledger {
+	public static class MoneySaves {
+		private const string LAN="MoneySaves";
+		private const string CodeInProgress="idempotency_in_progress";
+
+		///<summary>Those of the claims area. The ledger's are LedgerOperations'.</summary>
+		private static readonly HashSet<string> _hashSetClaims=new HashSet<string>(StringComparer.Ordinal) { ApiOperations.ReceiveClaimPayment.OperationId,ApiOperations.ReceiveEraClaim.OperationId,
+			ApiOperations.SplitClaim.OperationId,ApiOperations.SplitEraClaim.OperationId,ApiOperations.AutoProcessEra.OperationId,ApiOperations.FinalizeEraPayment.OperationId,
+			ApiOperations.CreateClaimPayment.OperationId,ApiOperations.CreateClaimPaymentBatch.OperationId,ApiOperations.UpdateClaimPayment.OperationId,ApiOperations.SaveTransaction.OperationId,
+			ApiOperations.DeleteTransaction.OperationId };
+
+		///<summary>What runs a card, or says how that ended: the windows have words of their own for a server that failed there (CardStates), and only an answer that never came is told here.</summary>
+		private static readonly HashSet<string> _hashSetCards=new HashSet<string>(StringComparer.Ordinal) { ApiOperations.StartCardTransaction.OperationId,ApiOperations.SendCardTransaction.OperationId,
+			ApiOperations.RunCardTransaction.OperationId,ApiOperations.LeaveCardTransaction.OperationId,ApiOperations.RecordCardTransactionResult.OperationId,ApiOperations.SettleCardTransaction.OperationId,
+			ApiOperations.OpenCareCreditPage.OperationId };
+
+		///<summary>Another save has to end first (save_unfinished), of the same claim, family or payment plan. Nothing of this one was written.</summary>
+		public static bool IsAnotherUnfinished(int status,string code) {
+			return status==409 && (code=="save_unfinished" || code=="split_unfinished" || code=="plan_unfinished");
+		}
+
+		///<summary>What staff read for it, in every window (ApiTransport).</summary>
+		public static string GetTextOfAnother(string code) {
+			return (code=="split_unfinished" ? G("An earlier split of this claim is not finished yet, so nothing was saved now.")
+				: code=="plan_unfinished" ? G("An earlier save of this payment plan is not finished yet, so nothing was saved now.")
+				: G("An earlier save is not finished yet, so nothing was saved now."))+"\r\n\r\n"
+				+G("The server finishes it by itself in about a minute. Look again then, before you enter anything: it may be the same entry.")+" "+G("One that the server could not finish is in Card "
+				+"Transactions, under To settle, and an alert says what to do.");
+		}
+
+		///<summary>Whether this save itself may be done, or done in part, and the server may still be at it: no answer came, the server failed, or an earlier try of it still runs. Not when the API said
+		///that it saved and only its answer can't be read.</summary>
+		public static bool IsMaybeUnfinished(ApiException apiException) {
+			return (_hashSetClaims.Contains(apiException.OperationId) || LedgerOperations.IsDetailForUser(apiException.OperationId)) && IsMaybeUnfinishedSave(apiException);
+		}
+
+		///<summary>As IsMaybeUnfinished, for a call that is known to be of the ledger.</summary>
+		internal static bool IsMaybeUnfinishedSave(ApiException apiException) {
+			if(_hashSetCards.Contains(apiException.OperationId)) {
+				return apiException is ApiUnavailableException apiUnavailableException && apiUnavailableException.MayHaveReachedApi;
+			}
+			return apiException.IsOfSave && !apiException.IsMaybeSaved && (apiException.IsMaybeDone || apiException.Code==CodeInProgress);
+		}
+
+		///<summary>What staff read for it. isAskingAgain: with the question whether to try again now, which sends the same save (TryAgain); else the window's button does that.</summary>
+		public static string GetText(ApiException apiException,bool isAskingAgain=false) {
+			string text=apiException.Code==LedgerCalls.CodeSaveStopped ? G("This was saved only in part.") : apiException is ApiUnavailableException
+				? G("The OpenPMS API did not answer, and it may still be finishing this save.") : G("The server may still be finishing this save.");
+			text+=" "+G("Don't enter it again.")+"\r\n\r\n";
+			text+=isAskingAgain ? G("Try it once more now? It is the same save: nothing is saved twice.")+" "+G("Or choose No, and look again in a minute: it is done then.")
+				: G("Press the same button once more: nothing is saved twice.")+" "+G("Or close the window, and look again in a minute: it is done then.");
+			return text+" "+G("One that the server could not finish is in Card Transactions, under To settle, and an alert says what to do. It can take a minute until it is listed there.")+" "
+				+G("If it is neither done nor listed, nothing was saved.");
+		}
+
+		///<summary>A payment by total that was not sent, or refused, since the claim is not as the window showed it: the payment that is there now may be the same one. The window shows the claim again after it.</summary>
+		public static ApiException MakeClaimChanged(string requestId="") {
+			return ApiPreconditionFailedException.WithMessage(ApiOperations.ReceiveClaimPayment.OperationId,"precondition_failed",requestId,
+				G("The claim was changed after this window read it, so nothing was saved now. The window shows it as it is now. Look at its payments before you enter this one again: it may be there already."));
+		}
+
+		///<summary>For a window that has closed what was typed in by the time it is saved, and so has no button to press again: the same save is sent again as often as the user says so. funcSend sends it
+		///with what it was sent with before (its Idempotency-Key); funcAskAgain shows the text and returns whether to try again. Null: not asked.</summary>
+		public static T TryAgain<T>(Func<T> funcSend,Func<string,bool>? funcAskAgain) {
+			while(true) {
+				try {
+					return funcSend();
+				}
+				catch(ApiException ex) when(funcAskAgain!=null && IsMaybeUnfinished(ex)) {
+					ApiLog.Write("A save of money may be unfinished: "+ex.ToLogLine());
+					if(!funcAskAgain(GetText(ex,isAskingAgain:true))) {
+						throw;
+					}
+				}
+			}
+		}
+
+		private static string G(string text) {
+			return Lans.g(LAN,text);
+		}
+	}
+}
