@@ -1368,6 +1368,13 @@ namespace OpenPmsDentalBusiness {
 			if(patient is null || !sheet.SheetFields.Exists(x => x.FieldType==SheetFieldType.PatImage)){
 				return;
 			}
+			if(Api.ImagesArea.ImageFiles.IsOn) {//READS-FORMS: a sheet that the API doesn't fill, such as a treatment plan
+				List<Api.ImagesModuleRow> listRows=Api.ImagesArea.SheetPictureReads.TryGetRows(patient.PatNum);
+				foreach(SheetField sheetField in sheet.SheetFields.FindAll(x => x.FieldType==SheetFieldType.PatImage)) {
+					sheetField.FieldValue=Api.ImagesArea.SheetPictureReads.GetFieldValue(listRows,PIn.Long(sheetField.FieldName));
+				}
+				return;
+			}
 			List<Document> listDocuments=new List<Document>();
 			if(staticTextData!=null && staticTextData.ListDocuments!=null){
 				listDocuments=staticTextData.ListDocuments;

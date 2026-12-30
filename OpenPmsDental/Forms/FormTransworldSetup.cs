@@ -347,7 +347,8 @@ namespace OpenPmsDental {
 				}
 			}
 			stringBuilderLogText.Append(" was altered.");
-			SecurityLogs.MakeLogEntry(EnumPermType.ManageHighSecurityProgProperties,0,stringBuilderLogText.ToString(),_program.ProgramNum,DateTime.Now);
+			OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.EnterOwn(() => SecurityLogs.MakeLogEntry(EnumPermType.ManageHighSecurityProgProperties,0,//else the OpenPMS API's, with the link
+				stringBuilderLogText.ToString(),_program.ProgramNum,DateTime.Now));
 		}
 
 		private void comboClinic_SelectionChangeCommitted(object sender,EventArgs e) {

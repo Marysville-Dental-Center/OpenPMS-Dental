@@ -298,7 +298,8 @@ namespace OpenPmsDentalBusiness {
 					+"practice's sender information)." : reason,clearinghouseClin.HqClearinghouseNum);
 			}
 			if(!claimLaunchReport.IsLoggedByApi) {
-				SecurityLogs.MakeLogEntry(EnumPermType.ClaimSend,claim.PatNum,"Predetermination sent by Open PMS as the provider decided.",claimNum,DateTime.MinValue);
+				Api.SecurityArea.AuditTrailLines.EnterOwn(() => SecurityLogs.MakeLogEntry(EnumPermType.ClaimSend,claim.PatNum,"Predetermination sent by Open PMS as the provider decided.",claimNum,
+					DateTime.MinValue));
 			}
 			Logger.WriteLine("PREDET: preauthorization "+claimNum.ToString(CultureInfo.InvariantCulture)+" sent.","OpenPmsApi");
 			return PredetCheck.None;

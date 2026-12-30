@@ -194,8 +194,9 @@ namespace OpenPmsDental{
 				if(!ClinicalL.TrySave(() => HealthSaves.SaveRow(MedicationCur,_medicationOld,isAdded),MedicationCur,_medicationOld)) {
 					return;
 				}
-				if(isAdded && MedicationCur.IsHidden) {//The API writes the line for a stored one alone.
-					SecurityLogs.MakeLogEntry(EnumPermType.MedicationDefEdit,0,Medications.GetHiddenChangedLogText(MedicationCur,_medicationOld));
+				if(isAdded && MedicationCur.IsHidden) {
+					OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.EnterOwn(() => SecurityLogs.MakeLogEntry(EnumPermType.MedicationDefEdit,0,
+						Medications.GetHiddenChangedLogText(MedicationCur,_medicationOld)));
 				}
 				ClinicalL.SetInvalid(InvalidType.Medications);
 				DialogResult=DialogResult.OK;

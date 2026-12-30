@@ -40,6 +40,8 @@ namespace OpenPmsDentalBusiness {
 		public DateTime DateTimeLastUsed { get; internal set; }
 		///<summary>Since when sign-ins have been seen, DateTime.MinValue when nobody says it.</summary>
 		public DateTime DateTimeSeenSince { get; internal set; }
+		///<summary>Whether an older sign-in may be unknown: then nobody says "never".</summary>
+		public bool IsUseNotKnown { get; internal set; }
 		///<summary>The other users of the same account.</summary>
 		public List<string> ListUserNamesSame { get; }=new List<string>();
 		///<summary>The one account with the same name, for a user without a link; null for none.</summary>
@@ -88,6 +90,9 @@ namespace OpenPmsDentalBusiness {
 			if(!IsLinked) {
 				return "";
 			}
+			if(IsUseNotKnown) {
+				return Lans.g("WindowsAccountList","Not known");
+			}
 			return DateTimeSeenSince.Year>1880 ? Lans.g("WindowsAccountList","None since")+" "+DateTimeSeenSince.ToShortDateString() : Lans.g("WindowsAccountList","Never yet");
 		}
 
@@ -130,6 +135,8 @@ namespace OpenPmsDentalBusiness {
 		public Dictionary<long,DateTime> DictLastUsed=new Dictionary<long,DateTime>();
 		///<summary>Since when whoever answered has seen sign-ins: nobody can say "never" of the time before. DateTime.MinValue for the Audit Trail, which does not say it.</summary>
 		public DateTime DateTimeSeenSince;
+		///<summary>Whoever answered doesn't say since when, or the last sign-ins could not be read: of a user who is not in DictLastUsed nothing is known.</summary>
+		public bool IsUseNotKnown;
 	}
 
 	public static class WindowsAccountList {
@@ -151,7 +158,19 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Reads the facts. For a background thread. Never throws for a domain that is away.</summary>
 		public static WindowsAccountFacts ReadFacts(IDomainDirectory domainDirectory,string ldapPath,List<Userod> listUserods) {
 			Meth.NoCheckMiddleTierRole();
-			WindowsAccountFacts windowsAccountFacts=new WindowsAccountFacts { DictLastUsed=SecurityLogs.GetLastWindowsSignIns() };
+			WindowsAccountFacts windowsAccountFacts=new WindowsAccountFacts();
+			if(ApiRouting.IsReadRouted(ApiArea.Security) && DomainLogin.IsWindowsAccountsOnly) {//every sign-in is one with the Windows account
+				windowsAccountFacts.IsUseNotKnown=true;
+				try {
+					windowsAccountFacts.DictLastUsed=StaffSignIns.GetLast(listUserods.FindAll(x => DomainLogin.IsLinked(x.DomainUser)).ConvertAll(x => x.UserNum));
+				}
+				catch(ApiException ex) {//the accounts can be linked all the same
+					ApiLog.Write("SIGNIN-1: the last sign-ins could not be read: "+ex.ToLogLine());
+				}
+			}
+			else {
+				windowsAccountFacts.DictLastUsed=SecurityLogs.GetLastWindowsSignIns();
+			}
 			try {
 				List<DirectoryAccount> listDirectoryAccounts=domainDirectory.GetAccounts(ldapPath);
 				List<string> listNamesLinked=listUserods.ConvertAll(x => DomainLogin.GetAccountName(x.DomainUser)).FindAll(x => x!="");
@@ -175,6 +194,7 @@ namespace OpenPmsDentalBusiness {
 					row.DateTimeLastUsed=dateTime;
 				}
 				row.DateTimeSeenSince=windowsAccountFacts?.DateTimeSeenSince??DateTime.MinValue;
+				row.IsUseNotKnown=windowsAccountFacts?.IsUseNotKnown??false;
 				if(!row.IsLinked) {
 					continue;
 				}

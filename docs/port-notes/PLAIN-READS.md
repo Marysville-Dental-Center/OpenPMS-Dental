@@ -225,6 +225,19 @@ The run that makes and sends predeterminations (`PredetPreAuths.Run`, also at si
 Insurance Claims offers three: outstanding transactions, payment reconciliation and summary reconciliation (`FormCanadaOutstandingTransactions`, `FormCanadaPaymentReconciliation`, `FormCanadaSummaryReconciliation`).
 Each sends a message and stores the transactions with their answers, and the API has no operation for them. While the claims are read through the API the menu says that they aren't available yet (`CanadaL`), before a window opens. The same is said for the attachments of a claim (Edit Claim) and for a question about eligibility (Edit Insurance Plan) to a Canadian network, in their own words.
 
+## The words and pictures of a sheet that the program fills
+
+A treatment plan's and a payment plan's sheet are filled here, not by `fillSheet`, and their layouts can have any of the words in square brackets and a picture of the patient. `StaticTextData` asks the plain readers for
+what a layout names, and for nothing else:
+
+| Reader | Asks | |
+|---|---|---|
+| `TreatPlans.Refresh` | `listTreatPlans` by patient | the saved ones by date |
+| `Procedures.RefreshForProcCodeNums` | `listProcedures` by patient | those of the codes, without deleted ones |
+| `Appointments.GetOneOrderedByItemOrder` | `listAppointments` by patient | the first planned one whose appointment isn't complete |
+| `Popups.GetForFamily` | `listFamilyPopups` | |
+| `SheetFiller.FillPatientImages` | `getImagesModule` | the newest document or mount of the category; no picture without the right to the images |
+
 ## Sheets that show an image
 
 `SheetRows` asks `listSheets` once for each, and leaves out deleted ones:
@@ -285,6 +298,7 @@ The operations ask these rights, any one of which is enough. A user without them
 | Which automations are met: each condition, also what fails without a word | `tests/ODOPTSTests/AutomationCasesTests.cs`, `AutomationCases.json` |
 | When that is asked, what is sent; the status and its refusals | `tests/OpenPmsApiTests/AutomationsAskedTests.cs` |
 | The readers beside it: their rows, and the questions counted | `tests/OpenPmsApiTests/AutomationReadsTests.cs` |
+| The words and pictures of a sheet; the pairs of X-rays | `LastQuestionsTests` in `tests/OpenPmsApiTests` |
 | The dates of the sheets after a refusal; a patient's sheets of today | `DocumentsRouteTests.TheDatesOfTheSheets_...`, `SheetRowsTests` in `tests/OpenPmsApiTests` |
 | The newest note, many notes in one question, deleted procedures, the order of each list | `tests/OpenPmsApiTests/ProcedureRowsTests.cs` |
 | An enrollment file's members: one question for a file, in parts for a long one, once more at Import, an answer without matches is refused | `tests/OpenPmsApiTests/MemberMatchesTests.cs` |

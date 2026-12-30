@@ -250,7 +250,7 @@ namespace OpenPmsDental {
 			}
 			try {
 				ShowDialPrefix(await _softphoneService.DialPrefixStore.SaveAsync(prefix,_dialPrefixRead.ETag,System.Threading.CancellationToken.None));
-				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Softphone dial prefix of this workstation changed in the OpenPMS API.");
+				OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.EnterOwn(() => SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,"Softphone dial prefix of this workstation changed in the OpenPMS API."));
 				return true;
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiPreconditionFailedException) {

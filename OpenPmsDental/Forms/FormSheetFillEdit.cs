@@ -511,7 +511,8 @@ namespace OpenPmsDental {
 				if(!SaveSignaturePayPlan()) {
 					return;
 				}
-				SecurityLogs.MakeLogEntry(EnumPermType.SheetEdit,SheetCur.PatNum,SheetCur.Description+" from "+SheetCur.DateTimeSheet.ToShortDateString());
+				OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.EnterOwn(() => SecurityLogs.MakeLogEntry(EnumPermType.SheetEdit,SheetCur.PatNum,//else the OpenPMS API's, with the signature
+					SheetCur.Description+" from "+SheetCur.DateTimeSheet.ToShortDateString()));
 				DialogResult=DialogResult.OK;
 				Close();
 				return;

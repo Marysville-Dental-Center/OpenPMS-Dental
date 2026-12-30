@@ -408,7 +408,12 @@ namespace OpenPmsDental{
 			if(!PrintRx(false)) {
 				return;
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.RxEdit,_rxPat.PatNum,"Printed as: "+_rxPat.RxDate.ToShortDateString()+","+_rxPat.Drug+","+RecordReferenceText.Of(RecordKind.Provider,_rxPat.ProvNum)+",Disp:"+_rxPat.Disp+",Refills:"+_rxPat.Refills,_rxPat.RxNum, _rxPat.DateTStamp);
+			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the status and the line in the security log, as in the list of prescriptions
+				ClinicalL.TrySave(() => PrescriptionSaves.SavePrinted(new List<RxPat> { _rxPat }));
+			}
+			else {
+				SecurityLogs.MakeLogEntry(EnumPermType.RxEdit,_rxPat.PatNum,"Printed as: "+_rxPat.RxDate.ToShortDateString()+","+_rxPat.Drug+","+RecordReferenceText.Of(RecordKind.Provider,_rxPat.ProvNum)+",Disp:"+_rxPat.Disp+",Refills:"+_rxPat.Refills,_rxPat.RxNum, _rxPat.DateTStamp);
+			}
 			if(_rxPat.IsNew) {
 				AutomationL.Trigger(EnumAutomationTrigger.RxCreate,new List<string>(),_patient.PatNum,0,new List<RxPat>() { _rxPat });
 			}

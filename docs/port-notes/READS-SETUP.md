@@ -125,6 +125,9 @@ computer, goes to `logAuditLines` once the Audit Trail is read through the API, 
   table does not know is written as before, and the watch over the database names it.
 - **Everything else says its kind** (`AuditTrailLines.Enter`), beside what was done: in the background, and again while the API can't store it.
 - **Before data leave** (a copied or exported image, exported auto notes and medications, a CCD) the line must be there: `EnterBefore`, and without it nothing is copied or written. When the copy then fails, the line stays.
+- **A line that the save has, or the answer,** is the program's only while the program writes these lines itself (`AuditTrailLines.EnterOwn`): the close of an insurance payment, a claim's attachment taken away, a
+  failed delivery set to Waiting to Send, a payment plan signed, a program link's secret, the opening of an ERA. A payment that is canceled has none. A printed prescription has it from `printRxPats`, a capture session
+  that did not start from `logCaptureEvent`.
 - **What a save has to be told** goes with the save, and its line is the API's: that required fields of an insurance payment were left empty, that an eForm asked for a pending insurance, that the provider ticked the procedures of a
   predetermination, that a missing tooth was dictated. The program writes the line itself only when it saves directly, or when the server's version doesn't take the member (`AuditTrailMembers.AreTaken`).
 - **No line of what nobody did:** with nothing changed nothing is sent, and there is no line, also in the setup window of a program link (Microsoft 365 always wrote one) ([MA-ROUTE-TP](MA-ROUTE-TP.md) 21, [MA-ROUTE-LEDGER](MA-ROUTE-LEDGER.md) 67, [MA-ROUTE-CHART](MA-ROUTE-CHART.md) 59).

@@ -86,14 +86,14 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Gets a list of InsSubs from the db.</summary>
 		public static List<InsSub> GetMany(List<long> listInsSubNums) {
-			if(listInsSubNums!=null && InsuranceRows.IsOn()) {//PLAIN-READS
+			if(listInsSubNums==null || listInsSubNums.Count<1) {
+				return new List<InsSub>();
+			}
+			if(InsuranceRows.IsOn()) {//PLAIN-READS
 				return InsuranceRows.GetInsSubs(listInsSubNums);
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<InsSub>>(MethodBase.GetCurrentMethod(),listInsSubNums);
-			}
-			if(listInsSubNums==null || listInsSubNums.Count<1) {
-				return new List<InsSub>();
 			}
 			string command="SELECT * FROM inssub WHERE InsSubNum IN ("+String.Join(",",listInsSubNums)+")";
 			return Crud.InsSubCrud.SelectMany(command);

@@ -294,7 +294,7 @@ namespace OpenPmsDentalBusiness {
 			List<PatientCloneSyncPatientsItem> listItems=FamilySaves.SyncClones(patient.PatNum);
 			System.Text.StringBuilder stringBuilder=new System.Text.StringBuilder();
 			for(int i=0;i<arrayPatients.Length;i++) {
-				string changes=GetDemographicChangesText(SynchCloneDemographics(patient,arrayPatients[i]));//in memory: the API has written them
+				string changes=GetDemographicChangesText(SynchCloneDemographics(patient,arrayPatients[i],listPatNumsGroup[0]));//in memory: the API has written them. The original comes first in the group.
 				PatientCloneSyncPatientsItem? item=listItems.Find(x => x.PatNum==arrayPatients[i].PatNum);
 				changes=item!=null && item.Changes.Count>0 ? changes : "";
 				changes+=string.Concat((item?.Coverage?.Lines??new List<string>()).Select(x => x+"\r\n"));

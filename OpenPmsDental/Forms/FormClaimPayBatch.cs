@@ -750,12 +750,9 @@ namespace OpenPmsDental{
 			if(PrefC.GetBool(PrefName.AgingCalculateOnBatchClaimReceipt)) {
 				RunAgingForClaims();
 			}
-			if(IsNew) {
-				SecurityLogs.MakeLogEntry(EnumPermType.InsPayCreate,0,RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.InsPayment,_claimPayment.ClaimPaymentNum)));//NAMES-2
-			}
-			else {
-				SecurityLogs.MakeLogEntry(EnumPermType.InsPayEdit,0,RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.InsPayment,_claimPayment.ClaimPaymentNum)));//NAMES-2
-			}
+			//The OpenPMS API writes it when it finishes the payment. A close that saves nothing has none.
+			OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.EnterOwn(() => SecurityLogs.MakeLogEntry(IsNew ? EnumPermType.InsPayCreate : EnumPermType.InsPayEdit,0,
+				RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.InsPayment,_claimPayment.ClaimPaymentNum))));//NAMES-2
 		}
 	}
 }

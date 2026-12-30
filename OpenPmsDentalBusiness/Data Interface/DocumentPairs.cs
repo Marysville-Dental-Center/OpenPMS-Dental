@@ -48,6 +48,9 @@ namespace OpenPmsDentalBusiness {
 			if(listNums.Count==0) {
 				return new List<DocumentPair>();
 			}
+			if(Api.ImagesArea.ImageFiles.IsOn) {//READS-IMAGES
+				return Api.ImagesArea.ImagePairReads.GetForDocs(listNums);
+			}
 			List<MySqlParameter> listParameters=new List<MySqlParameter>();
 			List<string> listNames=new List<string>();
 			for(int i=0;i<listNums.Count;i++) {

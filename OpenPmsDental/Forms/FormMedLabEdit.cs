@@ -433,7 +433,8 @@ namespace OpenPmsDental {
 			if(filePathAndName!="") {
 				ODFileUtils.ShellOpen(filePathAndName);
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.SheetEdit,sheet.PatNum,sheet.Description+" from "+sheet.DateTimeSheet.ToShortDateString()+" pdf was created");
+			OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.EnterOwn(() => SecurityLogs.MakeLogEntry(EnumPermType.SheetEdit,sheet.PatNum,//else the document has its line
+				sheet.Description+" from "+sheet.DateTimeSheet.ToShortDateString()+" pdf was created"));
 			DialogResult=DialogResult.OK;
 		}
 

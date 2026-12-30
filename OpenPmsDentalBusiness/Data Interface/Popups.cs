@@ -52,6 +52,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Popup>>(MethodBase.GetCurrentMethod(),pat);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Patients)) {//PLAIN-READS
+				return Api.PatientsArea.FamilyPopupList.Get(pat,withArchived:false).ListPopups.OrderByDescending(x => x.PopupLevel).ThenBy(x => x.PatNum).ToList();
+			}
 			string command="SELECT * FROM popup "
 				+"WHERE (PatNum IN (SELECT PatNum FROM patient "
 				+"WHERE Guarantor = "+POut.Long(pat.Guarantor)+") ";

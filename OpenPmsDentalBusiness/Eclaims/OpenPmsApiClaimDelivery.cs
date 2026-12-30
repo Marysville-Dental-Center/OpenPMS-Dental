@@ -467,9 +467,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.Delivery,deliveryNum))+" failed at the OpenPMS API; set to Waiting to Send to send again.";
 		}
 
-		///<summary>Writes Send Later's and Send Now's security log line for the saved claim (the program's write; the claim row is the program's).</summary>
+		///<summary>Writes Send Later's and Send Now's security log line for the saved claim, while the lines are the program's; else the save through the OpenPMS API has it.</summary>
 		public static void LogSendAgain(EnumPermType enumPermType,Claim claim,long deliveryNum,DateTime dateTimeClaimPrevious) {
-			SecurityLogs.MakeLogEntry(enumPermType,claim.PatNum,MakeSendAgainLogText(deliveryNum),claim.ClaimNum,dateTimeClaimPrevious);
+			Api.SecurityArea.AuditTrailLines.EnterOwn(() => SecurityLogs.MakeLogEntry(enumPermType,claim.PatNum,MakeSendAgainLogText(deliveryNum),claim.ClaimNum,dateTimeClaimPrevious));
 		}
 
 		///<summary>Cancels the mailing of a claim sent again from Edit Claim, as Claims to Send's Cancel Mailing does (its key, the reason "Sent again

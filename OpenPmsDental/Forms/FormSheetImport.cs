@@ -3416,7 +3416,7 @@ namespace OpenPmsDental {
 			#endregion
 			string logText=SecurityLogHelper();
 			if(logText!="") {
-				SecurityLogs.MakeLogEntry(EnumPermType.SheetEdit,_patient.PatNum,logText,0,LogSources.None,DateTime.Now);
+				OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.EnterOwn(() => SecurityLogs.MakeLogEntry(EnumPermType.SheetEdit,_patient.PatNum,logText,0,LogSources.None,DateTime.Now));
 			}
 			bool isMarkedByApi=isRouted && OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.IsOn();
 			if(isMarkedByApi) {//READS-SETUP: last of all; it enters the line below itself. Refused, which is said, the rest is saved all the same.

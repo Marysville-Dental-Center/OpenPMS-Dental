@@ -96,6 +96,7 @@ namespace ApiTrialTests.Reads {
 
 		///<summary>Class.Method or Class.Property, and why no read compares it.</summary>
 		public static readonly IReadOnlyDictionary<string,string> NotCompared=new Dictionary<string,string>(StringComparer.Ordinal) {
+			["WindowsAccountList.ReadFacts"]="with Windows accounts only the last sign-ins are the service's sessions, of which the program's database has nothing: LastQuestionsTests (OpenPmsApiTests)",
 			["PatientRows.WithHiddenValues"]="every question enters a line in the Audit Trail and says what the values are for: PatientRowsTests (OpenPmsApiTests)",
 			["Patients.GetHiddenFieldNamed"]="reads nothing: which fields of a text this user may not see",
 			["ClaimsEditRouted.GetNoteToSend"]="reads nothing: the service takes card numbers out of the note of an insurance payment",

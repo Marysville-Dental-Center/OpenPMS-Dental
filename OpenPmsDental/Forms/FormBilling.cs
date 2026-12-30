@@ -606,7 +606,7 @@ namespace OpenPmsDental {
 					return;
 				}
 				if(!OpenPmsDentalBusiness.Api.ApiStatements.IsAllDatesLogged(listStatements)) {
-					SecurityLogs.MakeLogEntry(EnumPermType.Billing,0,"User proceeded with electronic billing for all dates.");
+					OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.EnterOwn(() => SecurityLogs.MakeLogEntry(EnumPermType.Billing,0,"User proceeded with electronic billing for all dates."));
 				}
 			}
 			int countPrinted=0;

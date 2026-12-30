@@ -65,8 +65,8 @@ namespace OpenPmsDental {
 				_claimAttachmentSave.Revert();
 				return;
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.ClaimEdit,ClaimCur.PatNum
-				,$"Removed attachment {oldAttachmentID} from {RecordReferenceText.Of(RecordKind.Claim,ClaimCur.ClaimNum)}",ClaimCur.ClaimNum,secDateTEdit);
+			OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.EnterOwn(() => SecurityLogs.MakeLogEntry(EnumPermType.ClaimEdit,ClaimCur.PatNum//else the OpenPMS API's, with the save
+				,$"Removed attachment {oldAttachmentID} from {RecordReferenceText.Of(RecordKind.Claim,ClaimCur.ClaimNum)}",ClaimCur.ClaimNum,secDateTEdit));
 		}
 
 		private bool ValidateClaimDXC() {

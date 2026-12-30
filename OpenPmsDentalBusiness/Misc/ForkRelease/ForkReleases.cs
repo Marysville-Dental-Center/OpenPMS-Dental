@@ -398,7 +398,7 @@ namespace OpenPmsDentalBusiness {
 				.Replace("\r"," ").Replace("\n"," ")+"). Release "+releaseIdentity+" published as for a first release with "+releaseManifest.ListFiles.Count
 				+" files.";
 			securityLog.CompName=compName??"";
-			SecurityLogs.MakeLogEntry(securityLog);
+			Api.SecurityArea.AuditTrailLines.EnterOwn(() => SecurityLogs.MakeLogEntry(securityLog));//else the OpenPMS API's, with the release
 			releaseReplaceResult.Outcome=ReleaseReplaceOutcome.Replaced;
 			releaseReplaceResult.Manifest=releaseManifest;
 			return releaseReplaceResult;

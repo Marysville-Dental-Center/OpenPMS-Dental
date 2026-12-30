@@ -166,6 +166,14 @@ namespace OpenPmsDentalBusiness.Api.SecurityArea {
 			actionOwn();
 		}
 
+		///<summary>For a line that the OpenPMS API writes with the save or the answer beside it, and for what was canceled, which has no line there: the program writes it (actionOwn) only while the lines
+		///are its own.</summary>
+		public static void EnterOwn(Action actionOwn) {
+			if(!IsOn()) {
+				actionOwn();
+			}
+		}
+
 		///<summary>For data that leave the program: they may only once this has returned. Throws ApiException when the line could not be entered. Nothing while the program writes its own line, which comes
 		///afterwards, as before.</summary>
 		public static void EnterBefore(ApiAuditLine apiAuditLine) {

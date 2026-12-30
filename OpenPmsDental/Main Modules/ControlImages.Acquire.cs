@@ -53,7 +53,12 @@ namespace OpenPmsDental{
 			if(result.Kind==CaptureSessionLaunchKind.Refused){
 				if(!isMountDeleted){
 					//Design 7.3: the refusal is logged under ImageCreate; with an empty new mount, DeleteEmptyMountAfterSession wrote that entry.
-					SecurityLogs.MakeLogEntry(EnumPermType.ImageCreate,patientBound.PatNum,"Capture session refused: "+result.Reason);
+					if(OpenPmsDentalBusiness.Api.ImagesArea.ImagesCalls.IsOn()){
+						LogSessionRefusedRouted(patientBound.PatNum,result.Reason);
+					}
+					else{
+						SecurityLogs.MakeLogEntry(EnumPermType.ImageCreate,patientBound.PatNum,"Capture session refused: "+result.Reason);
+					}
 				}
 				MsgBox.Show(result.Reason);//the source was never enabled
 				return true;
@@ -63,6 +68,16 @@ namespace OpenPmsDental{
 				MsgBox.Show(result.Reason);//the window failed while the session ran; what it saved is kept
 			}
 			return true;
+		}
+
+		///<summary>MA-ROUTE-IMAGES. The refusal is shown whether or not its line could be written.</summary>
+		private static void LogSessionRefusedRouted(long patNum,string reason) {
+			try {
+				OpenPmsDentalBusiness.Api.ImagesArea.CaptureSaves.LogEvent("SessionRefused",patNum,reason);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				OpenPmsDentalBusiness.Api.ApiLog.Write("Images: a refused capture session is not in the security log: "+ex.ToLogLine());
+			}
 		}
 
 		///<summary>Design 7.3 "The hook": the mount created for the session holds no image. It is deleted, and that is logged under ImageCreate with

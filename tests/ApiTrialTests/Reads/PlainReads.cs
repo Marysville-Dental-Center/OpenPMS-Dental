@@ -171,6 +171,19 @@ namespace ApiTrialTests.Reads {
 			yield return MakeByKeys("Procedures.GetManyProc","procedurelog","ProcNum",ApiRowTables.Get<Procedure>().List!,_arrayRightsProcedure,x => Procedures.GetManyProc(x,includeNote:false));
 			yield return MakeNotes("Procedures.GetManyProc, with their notes",x => Procedures.GetManyProc(x,includeNote:true),hasSecond:true);
 			yield return MakeByPatient("Procedures.Refresh","ProcNum",new[] { ApiRowTables.Get<Procedure>().List! },_arrayRightsProcedure,Procedures.Refresh);
+			yield return MakeByPatient("Procedures.RefreshForProcCodeNums","ProcNum",new[] { ApiRowTables.Get<Procedure>().List! },_arrayRightsProcedure,
+				x => Procedures.RefreshForProcCodeNums(x,ProcedureCodes.GetWhere(y => y.CodeNum%2==1).ConvertAll(y => y.CodeNum)));
+			//The words on a sheet that the program fills (StaticTextData), and which X-rays are kept twice
+			yield return MakeByPatient("TreatPlans.Refresh","TreatPlanNum",new[] { ApiRowTables.Get<OpenPmsDentalBusiness.TreatPlan>().List! },new[] { EnumPermType.TPModule,EnumPermType.ChartModule },TreatPlans.Refresh,
+				"TreatPlans.Refresh");
+			yield return MakeByPatient("Appointments.GetOneOrderedByItemOrder","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },
+				x => Appointments.GetOneOrderedByItemOrder(x) is Appointment appointment ? new[] { appointment } : Array.Empty<Appointment>(),"Appointments.GetOneOrderedByItemOrder");
+			yield return new ReadTrial("Popups.GetForFamily") { Covers=new[] { "Popups.GetForFamily" },Operations=new[] { ApiOperations.ListFamilyPopups },Cases=x =>
+				x.GetNums("SELECT DISTINCT PatNum FROM popup WHERE PatNum>0 ORDER BY PatNum LIMIT 5").Select(y => MakeValueCase("PatNum "+y,() => string.Join(",",Popups.GetForFamily(Patients.GetPat(y))
+					.GroupBy(z => (z.PopupLevel,z.PatNum)).Select(z => z.Key.PopupLevel+" "+z.Key.PatNum+" "+string.Join(" ",z.Select(a => a.PopupNum).OrderBy(a => a)))))) };
+			yield return new ReadTrial("DocumentPairs.GetForDocs") { Operations=new[] { ApiOperations.ListDocumentPairs },Rights=new[] { EnumPermType.ImagingModule },Cases=x => new[] {
+				MakeValueCase("of every document",() => string.Join(",",DocumentPairs.GetForDocs(x.GetNums("SELECT DocNum FROM document ORDER BY DocNum").ToList())
+					.Select(y => string.Join(" ",y.DocumentPairNum,y.DocNumOriginal,y.DocNumDisplay,y.CaptureId,y.Rendering,y.Adjustments,y.ImagingDeviceNum)))) } };
 			yield return new ReadTrial("Procedures.GetProcForPatByToothSurfStat") { Operations=new[] { ApiRowTables.Get<Procedure>().List! },Rights=_arrayRightsProcedure,Cases=x =>
 				x.GetNums("SELECT ProcNum FROM procedurelog WHERE ProcStatus=1 AND ToothNum REGEXP '^[0-9]+$' ORDER BY ProcNum DESC LIMIT 6").Select(y => new { ProcNum=y,PatNum=x.GetNums("SELECT PatNum FROM procedurelog WHERE ProcNum="+y).First(),
 					ToothNum=(int)x.GetNums("SELECT ToothNum FROM procedurelog WHERE ProcNum="+y).First() }).Select(y => MakeValueCase("ProcNum "+y.ProcNum,() => string.Join(",",new[] { "","O","ol","MOD" }.Select(z =>

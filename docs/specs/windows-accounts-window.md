@@ -73,6 +73,7 @@ The window never asks for a password, and no question to the domain in it counts
 | The domain's accounts with their state | one question for the whole domain (`IDomainDirectory.GetAccounts`); a linked account whose state is missing in the answer is asked for by itself |
 | The last sign-ins | the Audit Trail's lines of a sign-in by itself (`SecurityLogs.GetMany`), with a time only for each user |
 
-Later the last sign-ins come from the OpenPMS API.
+Once people sign in with Windows accounts only, the last sign-ins come from the OpenPMS API: the start of each linked user's newest session (`listAuthSessions`). It doesn't say since when it knows sessions, so a user
+without one has "Not known", as everybody has when it can't be asked; the accounts are shown and linked all the same.
 
 Both of the last two in the background. When the domain does not answer, the list stays with "Not known", the line at the top says why, and links can still be taken away.

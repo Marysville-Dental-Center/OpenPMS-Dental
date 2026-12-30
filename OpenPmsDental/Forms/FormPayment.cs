@@ -5136,7 +5136,7 @@ namespace OpenPmsDental {
 			}
 			//make additional logging so user knows changes they had just made to any paysplits were rolled back.
 			//individual audit trails for splits
-			for(int i = 0;i<_listPaySplits.Count;i++) {
+			for(int i = 0;i<_listPaySplits.Count && !OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.IsOn();i++) {//the OpenPMS API's lines are of what was saved: a cancel has none
 				PaySplit paySplit=_listPaySplitsOld.FirstOrDefault(x => x.SplitNum==_listPaySplits[i].SplitNum);
 				string secLogText="Payment changes canceled:";
 				string changesMade="";

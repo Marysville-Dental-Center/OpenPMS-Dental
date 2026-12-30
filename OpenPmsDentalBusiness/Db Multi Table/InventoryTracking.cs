@@ -1101,9 +1101,9 @@ namespace OpenPmsDentalBusiness {
 					SupplySaves.ResumeCount(supplyCountNum);
 				}
 				catch(Api.ApiException ex) when(ex.Code=="count_posting") {
-					throw new ApplicationException(GetTextPosting(SupplyCounts.GetOne(supplyCountNum)),ex);
+					throw new ApplicationException(GetTextPosting(SupplyReads.GetCountOpen(hasLines:false).Count),ex);
 				}
-				return SupplyCounts.GetOne(supplyCountNum);
+				return SupplyReads.GetCountOpen(hasLines:false).Count;//the one that was resumed: there is one at a time
 			}
 			SupplyCount supplyCount=SupplyCounts.GetOne(supplyCountNum);
 			if(supplyCount==null || !supplyCount.IsOpenOrPosting()) {

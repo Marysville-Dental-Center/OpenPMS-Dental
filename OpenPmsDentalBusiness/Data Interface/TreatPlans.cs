@@ -93,6 +93,10 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<TreatPlan>>(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.TreatmentPlans)) {//PLAIN-READS
+				return patNum<=0 ? new List<TreatPlan>() : Api.Rows.ApiRows.List(new Api.Rows.TreatPlanFilter { PatNum=patNum }).FindAll(x => x.TPStatus==TreatPlanStatus.Saved).OrderBy(x => x.DateTP)
+					.ThenBy(x => x.TreatPlanNum).ToList();
+			}
 			string command="SELECT * FROM treatplan "
 			  +"WHERE PatNum="+POut.Long(patNum)+" "
 				+"AND TPStatus=0 "//Saved

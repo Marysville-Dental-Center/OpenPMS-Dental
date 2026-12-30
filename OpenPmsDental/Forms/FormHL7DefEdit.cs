@@ -663,7 +663,7 @@ namespace OpenPmsDental {
 			}
 			#endregion Save
 			if(checkEnabled.Checked && HL7DefCur.ShowDemographics==HL7ShowDemographics.ChangeAndAdd && hL7DefOld.ShowDemographics!=HL7ShowDemographics.ChangeAndAdd) {
-				RiskyStepL.Log("HL7 definition "+HL7DefCur.Description+": patients can be added in this program.");
+				OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.EnterOwn(() => RiskyStepL.Log("HL7 definition "+HL7DefCur.Description+": patients can be added in this program."));
 			}
 			DialogResult=DialogResult.OK;
 		}

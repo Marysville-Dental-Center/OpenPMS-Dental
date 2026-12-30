@@ -5970,9 +5970,13 @@ namespace OpenPmsDentalBusiness{
 			return errorMessage;
 		}
 		
+		///<summary>The patient's first planned appointment that is not done yet. Null: none.</summary>
 		public static Appointment GetOneOrderedByItemOrder(long patNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Appointment>(MethodBase.GetCurrentMethod(),patNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Appointments)) {//PLAIN-READS
+				return Api.AppointmentsArea.AppointmentRows.GetFirstPlanned(patNum);
 			}
 			string command=@$"SELECT a.* FROM appointment a
 				LEFT JOIN appointment ON a.AptNum=appointment.NextAptNum

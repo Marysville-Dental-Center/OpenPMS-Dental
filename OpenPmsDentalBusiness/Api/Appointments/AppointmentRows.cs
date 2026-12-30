@@ -45,6 +45,14 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 				|| (!doExcludePlanned && x.AptStatus==ApptStatus.Planned && !hashSetPlannedScheduled.Contains(x.AptNum)));
 		}
 
+		///<summary>The first planned one, by the order in which they are planned, whose appointment isn't complete. Null: none.</summary>
+		public static DbAppointment? GetFirstPlanned(long patNum) {
+			List<DbAppointment> listAppointments=patNum<=0 ? new List<DbAppointment>() : List(new AppointmentFilter { PatNum=patNum });
+			ILookup<long,ApptStatus> lookupStatuses=listAppointments.Where(x => x.NextAptNum>0).ToLookup(x => x.NextAptNum,x => x.AptStatus);
+			return listAppointments.Where(x => x.AptStatus==ApptStatus.Planned && (!lookupStatuses.Contains(x.AptNum) || lookupStatuses[x.AptNum].Any(y => y!=ApptStatus.Complete)))
+				.OrderBy(x => x.ItemOrderPlanned).ThenBy(x => x.AptNum).FirstOrDefault();
+		}
+
 		private static List<DbAppointment> List(AppointmentFilter appointmentFilter) {
 			return Sort(ApiRows.List(appointmentFilter));
 		}

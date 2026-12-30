@@ -241,8 +241,8 @@ namespace OpenPmsDental {
 					InsuranceL.TrySave(() => PatPlans.IncrementOrthoNextClaimDates(patPlan,insPlan,monthsTreat,patientNote));
 				}
 				listRowsSucceeded.Add(row);
-				SecurityLogs.MakeLogEntry(EnumPermType.ProcComplCreate,patient.PatNum
-						,Lan.g(this,"Automatic ortho procedure and claim generated for")+" "+dateTimeDue.ToShortDateString());
+				OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.EnterOwn(() => SecurityLogs.MakeLogEntry(EnumPermType.ProcComplCreate,patient.PatNum//else the OpenPMS API's, with the claim
+						,Lan.g(this,"Automatic ortho procedure and claim generated for")+" "+dateTimeDue.ToShortDateString()));
 			}
 			string message=Lan.g(this,"Done.")+" "+Lan.g(this,"There were")+" "+listRowsSucceeded.Count+" "
 				+Lan.g(this,"claim(s) generated and")+" "+(rowsFailed+listPatientsFailed.Count)+" "+Lan.g(this,"failures")+".";

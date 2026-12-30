@@ -258,8 +258,9 @@ namespace OpenPmsDental {
 				MsgBox.Show(Lan.g(this,"The file could not be saved:")+" "+ex.Message);
 				return;
 			}
-			SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"UDS+ Dental Services patient-level file saved for "+dateFrom.ToString("yyyy-MM-dd")+" to "
-				+dateTo.ToString("yyyy-MM-dd")+": "+udsPlusResult.ListVisitRows.Count+" rows, "+udsPlusResult.TotalPatients+" patients.");
+			//The OpenPMS API enters each run with its period, and that it was one with the patients.
+			OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.EnterOwn(() => SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,"UDS+ Dental Services patient-level file saved for "+dateFrom.ToString("yyyy-MM-dd")+" to "
+				+dateTo.ToString("yyyy-MM-dd")+": "+udsPlusResult.ListVisitRows.Count+" rows, "+udsPlusResult.TotalPatients+" patients."));
 			MsgBox.Show(Lan.g(this,"File saved. It holds patient information: keep it as securely as the patient chart.")+"\r\n"+path);
 		}
 

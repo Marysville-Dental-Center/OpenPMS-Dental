@@ -175,6 +175,9 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Gets all procedures with a code num in listProcCodeNums for a single patient, without notes.  Does not include deleted procedures.</summary>
 		public static List<Procedure> RefreshForProcCodeNums(long patNum,List<long> listProcCodeNums) {
+			if(listProcCodeNums!=null && listProcCodeNums.Count>0 && Api.Procs.ProcedureRows.IsOn()) {//PLAIN-READS
+				return Api.Procs.ProcedureRows.GetOfPatient(patNum).FindAll(x => listProcCodeNums.Contains(x.CodeNum));
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Procedure>>(MethodBase.GetCurrentMethod(),patNum,listProcCodeNums);
 			}

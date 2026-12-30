@@ -80,7 +80,8 @@ namespace ImagingCapture.Templates {
 		}
 
 		public void MakeLogEntry(EnumPermType permType,long patNum,string logText,long fKey) {
-			SecurityLogs.MakeLogEntry(permType,patNum,logText,fKey,DateTime.MinValue);
+			//Through the OpenPMS API a mount layout has no line of its own, added by hand or from here.
+			OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.EnterOwn(() => SecurityLogs.MakeLogEntry(permType,patNum,logText,fKey,DateTime.MinValue));
 		}
 
 		public void SignalMountDefsChanged() {

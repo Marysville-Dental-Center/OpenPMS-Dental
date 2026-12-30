@@ -88,6 +88,28 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		}
 	}
 
+	///<summary>The pictures on a sheet that is filled here (SheetFiller): of each category the patient's newest.</summary>
+	public static class SheetPictureReads {
+		///<summary>Empty when the user has no right to the images or when there is no answer: the sheet has no picture then.</summary>
+		public static List<ImagesModuleRow> TryGetRows(long patNum) {
+			try {
+				return SetupLists.SetupListCalls.Send<JsonObject>(new ImagesModuleQuestion(patNum).MakeCall()).Value!.Deserialize<ImagesModule>(ApiJson.Options)?.Images??new List<ImagesModuleRow>();
+			}
+			catch(Exception ex) when(ex is ApiException || ex is JsonException) {
+				ApiLog.Write("Images: the pictures of a sheet were not found: "+((ex as ApiException)?.ToLogLine()??ex.GetType().Name));
+				return new List<ImagesModuleRow>();
+			}
+		}
+
+		///<summary>What the field of such a picture holds: the document's number, "MountNum:" with the mount's, or "" for none. Of the same time the mount.</summary>
+		public static string GetFieldValue(IEnumerable<ImagesModuleRow> enumerableRows,long docCategory) {
+			ImagesModuleRow? row=enumerableRows.Where(x => x.DocCategory==docCategory && !(x.MountItemNum>0) && (x.DocNum>0 || x.MountNum>0)).OrderByDescending(x => x.DateCreated)
+				.ThenByDescending(x => x.MountNum??0).ThenByDescending(x => x.DocNum??0).FirstOrDefault();
+			return row==null ? "" : row.MountNum>0 ? "MountNum:"+row.MountNum.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)
+				: row.DocNum!.Value.ToString(System.Globalization.CultureInfo.InvariantCulture);
+		}
+	}
+
 	///<summary>The rows of a list of images as the lists on the screen take them: the columns of Documents.GetTreeListTableForPatient, and what the API says of an image besides.</summary>
 	public static class ImagesTable {
 		public const string COLUMN_FILE_NAME="FileName";

@@ -22,7 +22,7 @@ They look for a fact in the log and show no lines. Each is answered by an operat
 | `CaptureSettingsStore`, `CaptureSessionStore`, `CaptureRecoveryStore.GetSetupLogEntries`, `FrmTestCapture` | whether this computer's and the device's capture settings were saved and tested | `getImagingDeviceSettings` with `Checks` ([design](../specs/api-images-forms.md)) |
 | `CaptureRecoveryStore.GetImageCreateLogEntries` | whether a kept image was filed already | `findCaptures` ([READS-IMAGES](READS-IMAGES.md)) |
 | `CardApproval.GetForPatSince` | card approvals that no payment has | `listOpenCardApprovals` |
-| `SecurityLogs.GetLastWindowsSignIns` | when each user signed in with Windows last ([Windows Accounts](../specs/windows-accounts-window.md)) | an operation of its own |
+| `SecurityLogs.GetLastWindowsSignIns` | when each user signed in with Windows last ([Windows Accounts](../specs/windows-accounts-window.md)) | with Windows accounts only: `listAuthSessions`, the newest session of each linked user |
 | `PatientFormsList.GetStatusTable` | whether a form was imported | `getPatientForms`, as a fact ([READS-IMAGES](READS-IMAGES.md)) |
 | `RpAppointments` | which appointments were scheduled online, for days before version 21.1 | the report, which the service makes ([3.4](../specs/api-reads.md#34-reports)) |
 | `Defs`, before a definition is deleted | whether a line names it | the service, which refuses the delete |

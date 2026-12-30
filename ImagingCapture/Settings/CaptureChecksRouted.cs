@@ -10,6 +10,7 @@ using ImagingDeviceManager.Capture;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.ImagesArea;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 using OpenPmsDentalBusiness.Api.SetupLists;
 using SecurityLog=OpenPmsDentalBusiness.SecurityLog;
 
@@ -72,6 +73,11 @@ namespace ImagingCapture.Settings {
 		///<summary>SecurityLogs.MakeLogEntry of a device's Setup line: saved settings and a test capture are kept by the API too, and any other line is only a line. Throws when it is not written.</summary>
 		public static void MakeSetupLogEntry(string logText,long imagingDeviceNum) {
 			SaveCaptureChecksRequestItemsItem? item=IsOn ? ToItem(logText) : null;
+			if(item==null && imagingDeviceNum==0) {//the camera's picture settings (CameraSettingsModel): the OpenPMS API is told that they changed, and not to what
+				AuditTrailLines.Enter(new ApiAuditLine { Kind="CameraSettingsChanged",Changed=new List<string> { "Camera" } },
+					() => SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,logText,imagingDeviceNum,DateTime.MinValue));
+				return;
+			}
 			if(item==null) {
 				SecurityLogs.MakeLogEntry(EnumPermType.Setup,0,logText,imagingDeviceNum,DateTime.MinValue);
 				return;

@@ -841,13 +841,13 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Synchs the demographics from patient to patientSynch.
 		///Returns a PatientCloneSynch object that represents specifics regarding anything that changed during the synching process.
-		///This method does not synch the family or the super family on purpose.</summary>
-		private static PatientCloneDemographicChanges SynchCloneDemographics(Patient patient,Patient patientSynch) {
+		///This method does not synch the family or the super family on purpose. patNumOriginalKnown: 0 when the original is to be looked for.</summary>
+		private static PatientCloneDemographicChanges SynchCloneDemographics(Patient patient,Patient patientSynch,long patNumOriginalKnown=0) {
 			Meth.NoCheckMiddleTierRole();//Private method.
 			PatientCloneDemographicChanges patientCloneDemoChanges=new PatientCloneDemographicChanges();
 			//We allow users to synch clones to clones now.  Therefore, we need to always go to the database and figure out the PatNum of the original.
-			long patNumOriginal=patient.PatNum;
-			if(PatientLinks.IsPatientAClone(patient.PatNum)) {
+			long patNumOriginal=patNumOriginalKnown==0 ? patient.PatNum : patNumOriginalKnown;
+			if(patNumOriginalKnown==0 && PatientLinks.IsPatientAClone(patient.PatNum)) {
 				//The patient that is going to synch its settings to patientSynch must be a clone, go get the PatNum of the original patient.
 				patNumOriginal=PatientLinks.GetOriginalPatNumFromClone(patient.PatNum);
 			}

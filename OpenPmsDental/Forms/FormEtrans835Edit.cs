@@ -81,7 +81,7 @@ namespace OpenPmsDental {
 			if(_hasPrintPreviewOnLoad) {
 				//This way the form will fully load visually before showing the print preview.
 				EtransL.PrintPreview835(_x835,_preLoadedPrintPreviewClaimNum);
-				SecurityLogs.MakeLogEntry(EnumPermType.InsPayCreate,0,"ERA EOB window opened for "+RecordReferenceText.Of(RecordKind.Era,EtransCur.EtransNum)+", Carrier: "+_x835.PayerName+", Amount: "+EraShown.PaymentForLog(_x835)+", Date: "+EtransCur.DateTimeTrans+".");
+				OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.EnterOwn(() => SecurityLogs.MakeLogEntry(EnumPermType.InsPayCreate,0,"ERA EOB window opened for "+RecordReferenceText.Of(RecordKind.Era,EtransCur.EtransNum)+", Carrier: "+_x835.PayerName+", Amount: "+EraShown.PaymentForLog(_x835)+", Date: "+EtransCur.DateTimeTrans+"."));
 			}
 		}
 
