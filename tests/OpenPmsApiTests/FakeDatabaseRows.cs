@@ -20,7 +20,7 @@ namespace OpenPmsApi.Tests {
 
 		///<summary>path without /api/v1, method GET. Null for anything but a plain read, and when the program is connected to no database now: a test without one gives its rows itself (FakeRowsApi).</summary>
 		public static JsonObject? AnswerFromProgramDatabase(string path,Dictionary<string,string> dictQuery) {
-			if(!IsPlain(path) || DataConnection.GetDatabaseName()=="") {
+			if(!IsPlain(path) || string.IsNullOrEmpty(DataConnection.GetDatabaseName())) {
 				return null;
 			}
 			using MySqlConnection mySqlConnection=new MySqlConnection(DataConnection.GetCurrentConnectionString());

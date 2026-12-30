@@ -108,7 +108,8 @@ namespace ApiTrialTests.Reads {
 			yield return MakeByPatient("PatPlans.Refresh","PatPlanNum",new[] { ApiRowTables.Get<PatPlan>().List! },_arrayRightsInsPlan,PatPlans.Refresh);
 			yield return MakeByPatient("PatPlans.GetPatPlansForPat","PatPlanNum",new[] { ApiRowTables.Get<PatPlan>().List! },_arrayRightsInsPlan,PatPlans.GetPatPlansForPat);
 			yield return MakeByPatient("InsSubs.GetListForSubscriber","InsSubNum",new[] { ApiRowTables.Get<InsSub>().List! },_arrayRightsInsSub,InsSubs.GetListForSubscriber);
-			yield return MakeByPatient("Benefits.Refresh","BenefitNum",new[] { ApiRowTables.Get<Benefit>().List! },new[] { EnumPermType.FamilyModule,EnumPermType.ClaimView },x => {
+			//Asked with the patient's coverage and its subscriptions: the rights are those that all three lists have.
+			yield return MakeByPatient("Benefits.Refresh","BenefitNum",new[] { ApiRowTables.Get<Benefit>().List!,ApiRowTables.Get<InsSub>().List! },new[] { EnumPermType.FamilyModule,EnumPermType.ClaimView },x => {
 				List<PatPlan> listPatPlans=PatPlans.Refresh(x);
 				return Benefits.Refresh(listPatPlans,InsSubs.GetMany(listPatPlans.ConvertAll(y => y.InsSubNum)));
 			});
