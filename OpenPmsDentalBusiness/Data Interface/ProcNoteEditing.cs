@@ -310,6 +310,9 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>The statuses of the procedures a group note is attached to (its note permission depends on them, GroupNotes).</summary>
 		public static List<ProcStat> GetGroupProcStats(long procNumGroup) {
+			if(ProcedureRows.IsOn()) {//READS-TP: the answer for the group note has them
+				return (GroupNoteData.Read(procNumGroup)?.ListProcedures??new List<Procedure>()).GroupBy(x => x.ProcNum).Select(x => x.First().ProcStatus).ToList();
+			}
 			List<long> listProcNums=ProcGroupItems.GetForGroup(procNumGroup).Select(x => x.ProcNum).ToList();
 			if(listProcNums.Count==0) {
 				return new List<ProcStat>();
@@ -325,7 +328,11 @@ namespace OpenPmsDentalBusiness {
 			if(procedure==null || procedure.ProcNum==0) {
 				return null;
 			}
-			ProcNote procNote=ProcNotes.GetNewestForProc(procNum);
+			PutNote(procedure,ProcNotes.GetNewestForProc(procNum));
+			return procedure;
+		}
+
+		private static void PutNote(Procedure procedure,ProcNote? procNote) {
 			if(procNote!=null) {
 				procedure.UserNum=procNote.UserNum;
 				procedure.Note=procNote.Note;
@@ -333,7 +340,17 @@ namespace OpenPmsDentalBusiness {
 				procedure.Signature=procNote.Signature;
 				ProcNotes.CopySecondSignatureTo(procNote,procedure);
 			}
-			return procedure;
+		}
+
+		///<summary>LoadProcedure for several, by their numbers: one that was deleted from the table is missing. Through the OpenPMS API they come at once, and their notes too.</summary>
+		public static Dictionary<long,Procedure> LoadProcedures(List<long> listProcNums) {
+			if(!ProcedureRows.IsOn()) {
+				return listProcNums.Distinct().Select(LoadProcedure).OfType<Procedure>().ToDictionary(x => x.ProcNum);
+			}
+			List<Procedure> listProcedures=ProcedureRows.GetMany(listProcNums,hasNote:false);
+			Dictionary<long,ProcNote> dictProcNotes=ProcedureRows.GetNewestNotes(listProcedures.Select(x => x.ProcNum));
+			listProcedures.ForEach(x => PutNote(x,dictProcNotes.GetValueOrDefault(x.ProcNum)));
+			return listProcedures.ToDictionary(x => x.ProcNum);
 		}
 
 		///<summary>CanEdit for the logged-on user.</summary>

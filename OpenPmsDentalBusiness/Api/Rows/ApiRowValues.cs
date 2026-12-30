@@ -14,6 +14,7 @@ using System.Text.RegularExpressions;
 using CodeBase;
 using DataConnectionBase;
 using DbInterval=OpenPmsDentalBusiness.Interval;
+using DbProcedure=OpenPmsDentalBusiness.Procedure;
 
 namespace OpenPmsDentalBusiness.Api.Rows {
 	///<summary>The mapping between a row's field and its JSON. In between a value has one normal form per kind, which is what two values are compared
@@ -331,6 +332,9 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			row.SetColumnsNotKnown(apiRowTable.Fields.Select(x => x.Column.Name).Where(x => row.IsColumnNotKnown(x)).Concat(apiRowTable.NotServed.Keys).ToArray());
 			if(row is Benefit benefit) {
 				benefit.YearlyMaximum=ToYearlyMaximum(jsonObject);
+			}
+			if(row is DbProcedure procedure) {//READS-TP: beside the columns
+				procedure.IsLingualClassV=jsonObject[nameof(DbProcedure.IsLingualClassV)]?.GetValue<bool>();
 			}
 			NoteMaskedSsn(row);
 			if(row is Patient patient && jsonObject.TryGetPropertyValue("AgeYears",out JsonNode? jsonNodeAge)) {//PLAIN-READS: beside the columns, so that an age is known where the birth date is not

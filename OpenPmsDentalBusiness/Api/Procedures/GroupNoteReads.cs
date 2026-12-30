@@ -98,9 +98,24 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			ListProcGroupItems=facts.ProcNums.Select((x,i) => new ProcGroupItem { ProcGroupItemNum=facts.ProcGroupItemNums[i],GroupNum=facts.ProcNum,ProcNum=x }).OrderBy(x => x.ProcNum).ThenBy(x => x.ProcGroupItemNum).ToList();
 			//One for each link, as from the database: a procedure that is linked twice is there twice.
 			ListProcedures=ListProcGroupItems.Select(x => facts.Procedures.Find(y => y.ProcNum==x.ProcNum)).OfType<ProcedureGroupNoteWindowProceduresItem>().Select(x => new DbProcedure { ProcNum=x.ProcNum,PatNum=facts.PatNum,ProcDate=ChartRow.ToDate(x.ProcDate),CodeNum=x.CodeNum,ProcStatus=ToStatus(x.ProcStatus),
-				ToothNum=x.ToothNum,ToothRange=x.ToothRange,Surf=x.Surf,ProvNum=x.ProvNum??0,ProcFee=(double)x.ProcFee,UnitQty=x.UnitQty,BaseUnits=x.BaseUnits,IsLocked=x.IsLocked,Note="",Signature="" }).ToList();
+				ToothNum=x.ToothNum,ToothRange=x.ToothRange,Surf=x.Surf,ProvNum=x.ProvNum??0,ProcFee=(double)x.ProcFee,UnitQty=x.UnitQty,BaseUnits=x.BaseUnits,IsLocked=x.IsLocked,Note="",Signature="",
+				IsLingualClassV=x.IsLingualClassV }).ToList();
 			ProcNumsLingualClassV=facts.Procedures.Where(x => x.IsLingualClassV).Select(x => x.ProcNum).ToHashSet();
 			ProcNumsInProcess=facts.Procedures.Where(x => x.MultiVisit?.IsInProcess==true && ToStatus(x.ProcStatus)==ProcStat.C).Select(x => x.ProcNum).ToHashSet();
+		}
+
+		///<summary>READS-TP: waits. Null when there is no group note of this number. patNum: whose it is, 0 when that is not known here. Throws ApiException.</summary>
+		public static GroupNoteData? Read(long procNumGroup,long patNum=0) {
+			if(procNumGroup<=0) {
+				return null;
+			}
+			GroupNoteQuestion groupNoteQuestion=new GroupNoteQuestion(procNumGroup,patNum);
+			try {
+				return new GroupNoteData(groupNoteQuestion,ProcedureCalls.GetSession().Send<JsonObject>(groupNoteQuestion.MakeCall()).Value!);
+			}
+			catch(ApiException ex) when(ex.Status==404) {
+				return null;
+			}
 		}
 
 		private static ProcStat ToStatus(string status) {

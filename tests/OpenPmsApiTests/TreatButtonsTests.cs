@@ -61,6 +61,34 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>Add Procedures looks at the plan once more before it closes: at the module's own, which follows what others change. What was picked stays when the plan is no longer the active one.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AddProcedures_LooksAtTheModulesPlan_BeforeItCloses() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				TreatPlan treatPlan=new TreatPlan { TreatPlanNum=_treatDb.TreatPlanNumActive,PatNum=_treatDb.Tina.PatNum,TPStatus=TreatPlanStatus.Active,Heading="Active Treatment Plan" };
+				TreatPlan? treatPlanNow=treatPlan.Copy();
+				using OpenPmsDental.FormTreatPlanAddProcs formTreatPlanAddProcs=new OpenPmsDental.FormTreatPlanAddProcs(_treatDb.Tina,treatPlan) { FuncGetTreatPlanNow=() => treatPlanNow };
+				const System.Reflection.BindingFlags FLAGS=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+				Type type=typeof(OpenPmsDental.FormTreatPlanAddProcs);
+				type.GetMethod("FormTreatPlanAddProcs_Load",FLAGS)!.Invoke(formTreatPlanAddProcs,new object?[] { null,EventArgs.Empty });
+				type.GetField("_listProcAddEntries",FLAGS)!.SetValue(formTreatPlanAddProcs,new List<ProcAddEntry> { new ProcAddEntry { CodeNum=ProcedureCodes.GetCodeNum(TreatDb.CROWN),ToothEntry="3" } });
+				type.GetMethod("FillGrid",FLAGS)!.Invoke(formTreatPlanAddProcs,null);
+				treatPlanNow.TPStatus=TreatPlanStatus.Inactive;
+				void ClickOK() => type.GetMethod("butOK_Click",FLAGS)!.Invoke(formTreatPlanAddProcs,new object?[] { null,EventArgs.Empty });
+				Assert.AreEqual("",string.Join("\n",Watch(ClickOK)));
+				treatPlanNow=null;
+				ClickOK();
+				Assert.AreEqual(System.Windows.Forms.DialogResult.None,formTreatPlanAddProcs.DialogResult);
+				treatPlanNow=treatPlan;
+				ClickOK();
+				Assert.AreEqual(System.Windows.Forms.DialogResult.OK,formTreatPlanAddProcs.DialogResult);
+				Assert.AreEqual(1,formTreatPlanAddProcs.ListProcAddEntries.Count);
+			});
+			Assert.AreEqual("Procedures can only be added to the Active treatment plan.|The treatment plan no longer exists.",string.Join("|",listMessages));
+		}
+
 		///<summary>Dictation: the provider who speaks goes with what was said, and no fee is read.</summary>
 		[TestMethod]
 		[Timeout(180000)]

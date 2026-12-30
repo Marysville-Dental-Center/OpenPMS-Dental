@@ -8,9 +8,11 @@ using OpenPmsDental;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.ImagesArea;
+using OpenPmsDentalBusiness.Api.Rows;
 using DbDocument=OpenPmsDentalBusiness.Document;
 using DbLetterMerge=OpenPmsDentalBusiness.LetterMerge;
 using DbPatient=OpenPmsDentalBusiness.Patient;
+using DbProcedure=OpenPmsDentalBusiness.Procedure;
 
 namespace ApiTrialTests.Reads {
 	public static class LetterReads {
@@ -21,6 +23,16 @@ namespace ApiTrialTests.Reads {
 			yield return new ReadTrial("Chart letter, as it is stored now") { Operations=new[] { ApiOperations.GetChartLetter },Rights=new[] { EnumPermType.ChartModule },
 				Cases=x => x.GetNums("SELECT DocNum FROM document INNER JOIN patient ON patient.PatNum=document.PatNum WHERE ChartLetterStatus>0 AND patient.PatStatus!="+(int)PatientStatus.Archived+" ORDER BY DocNum LIMIT 12")
 					.Select(y => new ReadCase("DocNum "+y,() => ShowChartLetter(Documents.GetByNum(y,doReturnNullIfNotFound:true)),() => ShowChartLetter(ChartLetterSaves.Get(y)))) };
+			yield return new ReadTrial("Chart letters, the hashes of a patient's") { Covers=new[] { "ChartLetters.GetHashTableForPatient" },Operations=new[] { ApiOperations.ListChartLetters },Rights=new[] { EnumPermType.ChartModule },
+				Cases=x => x.GetNums("SELECT document.PatNum FROM document INNER JOIN patient ON patient.PatNum=document.PatNum WHERE ChartLetterStatus>0 AND patient.PatStatus!="+(int)PatientStatus.Archived
+						+" GROUP BY document.PatNum ORDER BY COUNT(*) DESC,document.PatNum LIMIT 5")
+					.Select(y => new ReadCase("PatNum "+y,() => ChartLetters.GetHashTableForPatient(y)) { Rules=new ReadRules { TablesWithoutOrder=new[] { ReadResult.NAME } } }) };
+			yield return new ReadTrial("ProcLingualClassVs.GetProcNumsForProcs") { Operations=new[] { ApiRowTables.Get<DbProcedure>().List! },
+				Rights=new[] { EnumPermType.ChartModule,EnumPermType.TPModule,EnumPermType.AppointmentsModule,EnumPermType.AccountModule },
+				Cases=x => new[] { new ReadCase("lingual surfaces",() => ShowNums(ProcLingualClassVs.GetProcNumsForProcs(x.GetNums("(SELECT ProcNum FROM proclingualclassv ORDER BY ProcNum DESC LIMIT 20) UNION "
+					+"(SELECT ProcNum FROM procedurelog WHERE Surf LIKE '%L%' AND ProcStatus!="+(int)ProcStat.D+" ORDER BY ProcNum DESC LIMIT 20)").ToList()))) } };
+			yield return new ReadTrial("The links of a group note") { Operations=new[] { ApiOperations.GetProcedureGroupNote },Rights=new[] { EnumPermType.ChartModule },
+				Cases=x => ChartReads.GetGroupNums(x).Select(y => new ReadCase("ProcNum "+y,() => ShowLinks(y))) };
 		}
 
 		///<summary>Who came from a referral, has a saved plan, insurance, a recall that is due, a scheduled or a planned appointment, a race; and one with nothing.</summary>
@@ -49,6 +61,22 @@ namespace ApiTrialTests.Reads {
 				tableFields.Rows.Add(pair.Key,pair.Value);
 			}
 			return tableFields;
+		}
+
+		private static DataTable ShowNums(IEnumerable<long> enumerableNums) {
+			DataTable table=new DataTable("Numbers");
+			table.Columns.Add("Num",typeof(long));
+			enumerableNums.OrderBy(x => x).ToList().ForEach(x => table.Rows.Add(x));
+			return table;
+		}
+
+		///<summary>In their order, which is that of a signature's text.</summary>
+		private static DataTable ShowLinks(long groupNum) {
+			DataTable table=new DataTable("Links");
+			table.Columns.Add("ProcGroupItemNum",typeof(long));
+			table.Columns.Add("ProcNum",typeof(long));
+			ProcGroupItems.GetForGroup(groupNum).ForEach(x => table.Rows.Add(x.ProcGroupItemNum,x.ProcNum));
+			return table;
 		}
 
 		private static DataTable ShowChartLetter(DbDocument? document) {

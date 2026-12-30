@@ -46,8 +46,9 @@ namespace OpenPmsDental {
 			gridNotes.Columns.Add(new GridColumn(Lan.g(this,"Note"),220));
 			gridNotes.Columns.Add(new GridColumn(Lan.g(this,"Status"),100){ IsWidthDynamic=true });
 			gridNotes.ListGridRows.Clear();
+			Dictionary<long,Procedure> dictProcedures=ProcNoteEditing.LoadProcedures(_listProcNums);
 			for(int i=0;i<_listProcNums.Count;i++) {
-				Procedure procedure=ProcNoteEditing.LoadProcedure(_listProcNums[i]);
+				Procedure procedure=dictProcedures.GetValueOrDefault(_listProcNums[i]);
 				GridRow gridRow=new GridRow();
 				if(procedure==null) {
 					gridRow.Cells.Add("");

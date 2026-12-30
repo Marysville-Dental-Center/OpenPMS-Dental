@@ -94,3 +94,5 @@ INSERT INTO carecreditwebresponse (CareCreditWebResponseNum,PatNum,PayNum,RefNum
   (8000084,8000081,0,'sample-10',0,'ExpiredBatch',@readday-INTERVAL 90 DAY,'0001-01-01',@readday-INTERVAL 30 DAY,'0001-01-01',6000001,'Batch','None','',1),
   (8000085,8000084,0,'sample-11',0,'BatchError',@readday-INTERVAL 4 DAY,'0001-01-01','0001-01-01',@readday-INTERVAL 4 DAY+INTERVAL 600 MINUTE,6000002,'Batch','None','',1),
   (8000086,8000084,0,'sample-12',0,'ErrorAcknowledged',@readday-INTERVAL 20 DAY,@readday-INTERVAL 19 DAY,'0001-01-01',@readday-INTERVAL 20 DAY,6000002,'Batch','None','',1);
+-- READS-TP: two procedures with a lingual surface that is a Class V
+INSERT IGNORE INTO proclingualclassv (ProcNum) SELECT ProcNum FROM procedurelog WHERE Surf='L' AND ProcStatus!=6 ORDER BY ProcNum DESC LIMIT 2;

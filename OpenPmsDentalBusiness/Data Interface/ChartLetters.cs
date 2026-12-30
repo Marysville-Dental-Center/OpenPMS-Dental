@@ -367,6 +367,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(ApiRouting.IsReadRouted(ApiArea.Images)) {//READS-TP
+				return ChartLetterSaves.GetHashTable(patNum);
+			}
 			string command="SELECT DocNum,ChartLetterHash FROM document WHERE PatNum="+POut.Long(patNum)+" AND ChartLetterStatus>0";
 			return Db.GetTable(command);
 		}

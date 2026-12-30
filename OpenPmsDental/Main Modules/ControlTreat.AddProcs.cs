@@ -29,7 +29,11 @@ namespace OpenPmsDental {
 				return;
 			}
 			UpdateTPNoteIfNeeded();
-			using FormTreatPlanAddProcs formTreatPlanAddProcs=new FormTreatPlanAddProcs(GetPatientWhole(),treatPlanTarget);
+			using FormTreatPlanAddProcs formTreatPlanAddProcs=new FormTreatPlanAddProcs(PatientCur,treatPlanTarget);//it needs the name and the number
+			if(IsReadThroughApi && treatPlanTarget!=null) {//the module is told of what others change while the window is open, and the API looks once more when the procedures are added
+				long treatPlanNumTarget=treatPlanTarget.TreatPlanNum;
+				formTreatPlanAddProcs.FuncGetTreatPlanNow=() => _treatPlanModuleData?.ModuleData.ListTreatPlans.Find(x => x.TreatPlanNum==treatPlanNumTarget);
+			}
 			formTreatPlanAddProcs.ShowDialog();
 			if(formTreatPlanAddProcs.DialogResult!=DialogResult.OK) {
 				return;

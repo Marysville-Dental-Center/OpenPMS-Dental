@@ -4,6 +4,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
@@ -194,6 +195,17 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			document.Signature=chartLetterState.Signature;
 			document.SigIsTopaz=chartLetterState.SigIsTopaz;
 			return document;
+		}
+
+		///<summary>READS-TP: ChartLetters.GetHashTableForPatient: every version of the patient's chart letters, replaced and deleted ones too, with the hash of its content. Throws ApiException.</summary>
+		public static DataTable GetHashTable(long patNum) {
+			DataTable table=new DataTable();
+			table.Columns.Add(nameof(ChartLetter.DocNum),typeof(long));
+			table.Columns.Add(nameof(ChartLetter.ChartLetterHash),typeof(string));
+			foreach(ChartLetter chartLetter in ImagesCalls.Read<ListChartLettersResponse>(ApiOperations.ListChartLetters,null,("PatNum",patNum.ToString(CultureInfo.InvariantCulture)),("History","true")).Value!.Items) {
+				table.Rows.Add(chartLetter.DocNum,chartLetter.ChartLetterHash);
+			}
+			return table;
 		}
 
 		private static ChartLetterState ReadState(long docNum) {

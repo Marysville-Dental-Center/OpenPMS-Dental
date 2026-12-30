@@ -13,6 +13,7 @@ using MySqlConnector;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.Rows;
 using DbPatient=OpenPmsDentalBusiness.Patient;
+using DbProcedure=OpenPmsDentalBusiness.Procedure;
 
 namespace OpenPmsApi.Tests {
 	public static class FakeDatabaseRows {
@@ -47,7 +48,7 @@ namespace OpenPmsApi.Tests {
 				return MakeList(mySqlConnection,apiRowTable,dictQuery,funcHasRight);
 			}
 			TableBase? row=GetRows(mySqlConnection,apiRowTable,"SELECT * FROM "+apiRowTable.TableName+" WHERE "+apiRowTable.Key+"="+ToKey(arrayParts[1])).FirstOrDefault();
-			return row==null ? MakeGone() : ToJson(apiRowTable,row,funcHasRight);
+			return row==null ? MakeGone() : ToJson(mySqlConnection,apiRowTable,row,funcHasRight);
 		}
 
 		private static bool IsPlain(string path) {
@@ -79,7 +80,7 @@ namespace OpenPmsApi.Tests {
 				return MakeGone();
 			}
 			return new JsonObject { ["Guarantor"]=listPatients[0].Guarantor,["SuperFamily"]=listPatients[0].SuperFamily==0 ? null : JsonValue.Create(listPatients[0].SuperFamily),
-				["Members"]=new JsonArray(listPatients.Select(x => (JsonNode?)ToJson(_tablePatient,x,funcHasRight)).ToArray()) };
+				["Members"]=new JsonArray(listPatients.Select(x => (JsonNode?)ToJson(mySqlConnection,_tablePatient,x,funcHasRight)).ToArray()) };
 		}
 
 		///<summary>By the filters that the reads use: a column, or many values of one (PatNums). The patients' list has no deleted ones unless they are asked for by their status.</summary>
@@ -93,7 +94,7 @@ namespace OpenPmsApi.Tests {
 			int limit=dictQuery.TryGetValue("Limit",out string? textLimit) ? int.Parse(textLimit,CultureInfo.InvariantCulture) : 1000;
 			int offset=dictQuery.TryGetValue("Offset",out string? textOffset) ? int.Parse(textOffset,CultureInfo.InvariantCulture) : 0;
 			List<TableBase> listRows=GetRows(mySqlConnection,apiRowTable,"SELECT * FROM "+apiRowTable.TableName+" WHERE TRUE"+where+" ORDER BY "+apiRowTable.Key+" LIMIT "+(limit+1)+" OFFSET "+offset);
-			return new JsonObject { ["Items"]=new JsonArray(listRows.Take(limit).Select(x => (JsonNode?)ToJson(apiRowTable,x,funcHasRight)).ToArray()),
+			return new JsonObject { ["Items"]=new JsonArray(listRows.Take(limit).Select(x => (JsonNode?)ToJson(mySqlConnection,apiRowTable,x,funcHasRight)).ToArray()),
 				["Next"]=listRows.Count>limit ? "/api/v1"+apiRowTable.Collection+"?Offset="+(offset+limit).ToString(CultureInfo.InvariantCulture) : null,["ServerDateTime"]="2026-12-01T00:00:00Z" };
 		}
 
@@ -126,12 +127,16 @@ namespace OpenPmsApi.Tests {
 		}
 
 		///<summary>A patient's hidden values by the user's rights alone: the practice's own masks are the program's.</summary>
-		private static JsonObject ToJson(ApiRowTable apiRowTable,TableBase row,Func<string,bool> funcHasRight) {
+		private static JsonObject ToJson(MySqlConnection mySqlConnection,ApiRowTable apiRowTable,TableBase row,Func<string,bool> funcHasRight) {
 			JsonObject jsonObject=ApiRowValues.ToJson(apiRowTable,row);
 			foreach(ApiRowColumn apiRowColumn in apiRowTable.Columns) {//texts as they are stored: ToJson cleans them as a save does, with \r\n for every line end
 				if(TableColumns.GetField(apiRowTable.TypeRow,apiRowColumn.Name)?.GetValue(row) is string text && jsonObject[apiRowColumn.Name]?.GetValueKind()==System.Text.Json.JsonValueKind.String) {
 					jsonObject[apiRowColumn.Name]=text;
 				}
+			}
+			if(row is DbProcedure procedure) {//READS-TP: a member beside the columns
+				using MySqlCommand mySqlCommand=new MySqlCommand("SELECT COUNT(*) FROM proclingualclassv WHERE ProcNum="+procedure.ProcNum.ToString(CultureInfo.InvariantCulture),mySqlConnection);
+				jsonObject[nameof(DbProcedure.IsLingualClassV)]=procedure.Surf.Contains("L") && Convert.ToInt64(mySqlCommand.ExecuteScalar(),CultureInfo.InvariantCulture)>0;
 			}
 			if(apiRowTable!=_tablePatient) {
 				return jsonObject;

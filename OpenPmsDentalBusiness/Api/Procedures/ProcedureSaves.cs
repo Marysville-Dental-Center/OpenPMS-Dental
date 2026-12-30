@@ -911,6 +911,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			foreach(FieldInfo fieldInfo in _arrayFields) {
 				fieldInfo.SetValue(procedure,fieldInfo.GetValue(procedureStored));
 			}
+			procedure.IsLingualClassV=jsonObject[IS_LINGUAL_CLASS_V]?.GetValue<bool>();
 		}
 
 		///<summary>The items of an answer. count: how many there must be, in the order sent; -1 for any number.</summary>

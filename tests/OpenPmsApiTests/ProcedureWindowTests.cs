@@ -29,7 +29,7 @@ using EditDataRead=OpenPmsDentalBusiness.Api.Procs.ProcedureEditData;
 
 namespace OpenPmsApi.Tests {
 	[TestClass]
-	public class ProcedureWindowTests {
+	public partial class ProcedureWindowTests {
 		private const BindingFlags FLAGS=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public|BindingFlags.FlattenHierarchy;
 		private const string SHORT_DATE_OTHER="dd.MM.yyyy";
 		private const string POINTS="5,5;6.5,7;20,22;30,31;0,0;40,41";

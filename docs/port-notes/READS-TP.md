@@ -23,6 +23,7 @@ All of it switched off (`ApiRouting.AreasReadInThisBuild` is empty): with it off
 | 4 | Deleting the marked procedures uses the `ETag` of each row, in place of reading every procedure once more. A row without one (the service does not take it from here, or it is locked) is read as today, or its refusal is said | built, switched off |
 | 5 | The Insurance Remaining window from `getPatientInsuranceSummary` | built, switched off |
 | 6 | [Letters](#letters): what a letter merge says of a patient (`getLetterMergeData`), and a chart letter as it is stored now (`getChartLetter`). They go with the Images | built, switched off |
+| 7 | [The buttons](#the-buttons) of the module, one way for every window that enters a procedure, and [the small windows](#the-small-windows): dictation, auto notes, Sign Note, Add Procedures | built, switched off |
 
 **Deleting with the versions of the rows** (step 4): one call, and the question before it asks nothing either. When a procedure changed since the module was read, the service refuses, and the procedures are read as before: one deleted meanwhile is left out without a word; one with another status or code, or locked, refuses them all by its name,
 and the module is shown anew; any other change (a prognosis, a note) stops nothing.
@@ -61,6 +62,17 @@ or that were chosen (Edit Appointment: `ProvNum` and `ClinicNum`; dictation: `Pr
 every column as it is stored. A new procedure that opens in Edit Procedure first needs its fee before it is stored: that is `lookupFee`, which comes with the next
 client. It has to follow the same rule, and is switched on together with `createProcedures`. It is asked with the provider, the clinic and the teeth that the procedure gets (a plan can exclude a code for some teeth only), and for a completed one with its
 date as `AsOf`; the teeth may come one client later.
+
+## The small windows
+
+Windows that ask a little at a click, and had nobody else (dictation, auto notes, Sign Note, letters, Add Procedures):
+
+- **A lingual Class V** (L5) comes with every procedure that the service answers with (`Procedure.IsLingualClassV`), so a list of procedures asks for no mark of a row. `ProcLingualClassVs.GetProcNumsForProcs` asks once for all numbers. An answer that does not say it of
+  a lingual surface is refused.
+- **What a group note is attached to** (`ProcGroupItems.GetForGroup`, and the statuses that its note permission depends on) comes with `getProcedureGroupNote`, in the order that a signature's text has.
+- **Sign Note** asks once for all chosen procedures and once for their newest notes.
+- **Add Procedures** looks once more at the plan before it closes: at the module's own, which follows what others change. What was picked stays in the window when the plan is no longer the active one. The service looks again when the procedures are added.
+- **Letters:** the hashes by which an edited copy on this computer is known to be stored come from `listChartLetters` with `History`.
 
 ## Letters
 

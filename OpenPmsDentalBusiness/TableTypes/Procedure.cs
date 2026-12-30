@@ -176,6 +176,8 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Not a database column.  procnote.SigIsTopaz2 (Open Dental 26.1) of the most recent note.</summary>
 		[CrudColumn(IsNotDbColumn=true)]
 		public bool SigIsTopaz2;
+		///<summary>No column: whether the procedure's lingual surface is a Class V (ProcLingualClassVs), as the OpenPMS API told it with the row. Null when nobody told it, as for a row from the database.</summary>
+		public bool? IsLingualClassV { get; set; }
 		/// <summary>Not a database column.  This variable is set to true if the procedure is part of a set several procedures. It is used when 
 		/// calculating auto codes to correctly determine the right procedure code for the "first" and "eachAdditional" auto code rules.</summary>
 		[CrudColumn(IsNotDbColumn=true)]

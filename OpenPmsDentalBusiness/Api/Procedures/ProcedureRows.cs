@@ -46,6 +46,15 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			return listProcedures;
 		}
 
+		///<summary>Those of them whose lingual surface is a Class V. Throws ApiException when the answer does not say it of one that has a lingual surface.</summary>
+		public static List<long> GetLingualClassV(IEnumerable<long> enumerableProcNums) {
+			List<DbProcedure> listProcedures=GetMany(enumerableProcNums,hasNote:false);
+			if(listProcedures.Exists(x => x.IsLingualClassV==null && x.Surf.Contains("L"))) {
+				throw ApiRowValues.MakeInvalidAnswer(ApiRowTables.Get<DbProcedure>().List!.OperationId,nameof(DbProcedure.IsLingualClassV));//missing is not no
+			}
+			return listProcedures.FindAll(x => x.IsLingualClassV==true).ConvertAll(x => x.ProcNum);
+		}
+
 		///<summary>The completed ones of these days, without notes unless hasNote; hasGroupNotes: with the status of a group note (EC) too. No patients: of everybody. In the order of their numbers.</summary>
 		public static List<DbProcedure> GetCompleted(DateTime dateStart,DateTime dateStop,IReadOnlyCollection<long>? listCodeNums,IReadOnlyCollection<long>? listPatNums,bool hasNote,bool hasGroupNotes) {
 			if(dateStop.Year<1880 || dateStop.Date<dateStart.Date) {
@@ -91,7 +100,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		}
 
 		///<summary>By ProcNum. Notes saved in the same second are told apart by their numbers.</summary>
-		private static Dictionary<long,DbProcNote> GetNewestNotes(IEnumerable<long> enumerableProcNums) {
+		public static Dictionary<long,DbProcNote> GetNewestNotes(IEnumerable<long> enumerableProcNums) {
 			return ApiRows.List(new ProcNoteFilter { ProcNums=enumerableProcNums.ToList() }).GroupBy(x => x.ProcNum)
 				.ToDictionary(x => x.Key,x => x.OrderByDescending(y => y.EntryDateTime).ThenByDescending(y => y.ProcNoteNum).First());
 		}

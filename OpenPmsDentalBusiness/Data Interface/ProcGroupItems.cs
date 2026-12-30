@@ -52,6 +52,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ProcGroupItem>>(MethodBase.GetCurrentMethod(),groupNum);
 			}
+			if(Api.Procs.ProcedureRows.IsOn()) {//READS-TP: in the same order
+				return Api.Procs.GroupNoteData.Read(groupNum)?.ListProcGroupItems??new List<ProcGroupItem>();
+			}
 			string command="SELECT * FROM procgroupitem WHERE GroupNum = "+POut.Long(groupNum)+" ORDER BY ProcNum,ProcGroupItemNum";//Order is important for creating signature key in FormProcGroup.cs.
 			return Crud.ProcGroupItemCrud.SelectMany(command);
 		}

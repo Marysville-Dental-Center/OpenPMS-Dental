@@ -34,6 +34,9 @@ namespace OpenPmsDentalBusiness {
 			if(listProcNumsDistinct.Count==0) {
 				return new List<long>();
 			}
+			if(Api.Procs.ProcedureRows.IsOn()) {//READS-TP
+				return Api.Procs.ProcedureRows.GetLingualClassV(listProcNumsDistinct);
+			}
 			string command="SELECT ProcNum FROM proclingualclassv WHERE ProcNum IN ("+string.Join(",",listProcNumsDistinct.Select(x => POut.Long(x)))+")";
 			return Db.GetListLong(command);
 		}
@@ -57,11 +60,11 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>The procedure's surfaces as shown (Tooth.SurfTidyFromDbToDisplay), with its lingual Class V as L5. Reads the mark only for a saved
-		///procedure whose surfaces have L, so a list pays a query only for those rows; a list of a whole chart reads GetForPat once instead.</summary>
+		///procedure whose surfaces have L and that did not bring it along from the OpenPMS API, so a list pays a query only for those rows; a list of a whole chart reads GetForPat once instead.</summary>
 		public static string SurfToDisplay(Procedure procedure) {
 			Meth.NoCheckMiddleTierRole();
 			string surf=procedure.Surf??"";
-			bool isLingualClassV=surf.Contains("L") && procedure.ProcNum>0 && GetProcNumsForProcs(new List<long> { procedure.ProcNum }).Count>0;
+			bool isLingualClassV=surf.Contains("L") && procedure.ProcNum>0 && (procedure.IsLingualClassV??GetProcNumsForProcs(new List<long> { procedure.ProcNum }).Count>0);
 			return SurfToDisplay(procedure,isLingualClassV);
 		}
 

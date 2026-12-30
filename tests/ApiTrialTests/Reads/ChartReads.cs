@@ -336,7 +336,7 @@ namespace ApiTrialTests.Reads {
 
 		#region Group Note
 		///<summary>With the most procedures, signed, signed twice, locked, and the newest.</summary>
-		private static List<long> GetGroupNums(ReadData readData) {
+		internal static List<long> GetGroupNums(ReadData readData) {
 			const string FROM="SELECT procgroupitem.GroupNum FROM procgroupitem INNER JOIN procedurelog ON procedurelog.ProcNum=procgroupitem.GroupNum INNER JOIN patient ON patient.PatNum=procedurelog.PatNum ";
 			const string THERE=" AND NOT EXISTS(SELECT 1 FROM procgroupitem item LEFT JOIN procedurelog linked ON linked.ProcNum=item.ProcNum WHERE item.GroupNum=procgroupitem.GroupNum AND linked.ProcNum IS NULL)";
 			List<long> listGroupNums=new List<long>();
