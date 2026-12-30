@@ -87,11 +87,7 @@ namespace OpenPmsDental {
 		///else's change when it refuses a payment.</summary>
 		private bool OwnRowsWrite(System.Func<bool> funcWrite,System.Func<bool>? funcIsClosing=null) {
 			using(Reads_BeginSaves()) {
-				bool isWritten=ClaimProcsSeen.OwnWrite(GetClaimProcsShown().Union(_listClaimProcsForClaim),ReadRowsSeen,funcWrite,funcIsClosing,x => _actionStaysOpen=x,_claimRowsKnown);
-				if(isWritten) {
-					TakeETagAfterSave();
-				}
-				return isWritten;
+				return ClaimProcsSeen.OwnWrite(GetClaimProcsShown().Union(_listClaimProcsForClaim),ReadRowsSeen,funcWrite,funcIsClosing,x => _actionStaysOpen=x,_claimRowsKnown);
 			}
 		}
 
@@ -109,11 +105,15 @@ namespace OpenPmsDental {
 			FillGrids();
 		}
 
-		private void TakeETagAfterSave() {
-			string eTag=_claimEditScreen?.GetETagAfterSave()??"";
-			if(eTag!="") {
-				_eTagRows=eTag;
+		///<summary>Before a write of single rows, whose versions are read with each: true, with text said, when the claim's rows are not as the window read them last. The window then shows them as they are.</summary>
+		private bool ShowRowsWhenChanged(string text) {
+			if(!_claimRowsKnown.IsChanged(ReadRowsSeen())) {
+				return false;
 			}
+			RefreshRows();
+			FillGrids();
+			MsgBox.Show(this,text);
+			return true;
 		}
 
 		///<summary>CLICKS: Save of a claim that waits to be sent brought what is checked, and the claim was not read again after it, since the window closes. Null: nothing is open.</summary>
@@ -129,7 +129,6 @@ namespace OpenPmsDental {
 			using(Reads_BeginSaves()) {//one question for both
 				actionRows();
 				_claimSeen.AfterOwnWrite(ReadClaimSeen());
-				TakeETagAfterSave();
 			}
 		}
 
@@ -155,7 +154,8 @@ namespace OpenPmsDental {
 		private bool _isPaymentMaybeSaved;
 
 		///<summary>CLAIMS-MOVE-13: the entry through receiveClaimPayment, its questions asked; a refusal shown in the API's words. When nobody knows whether it was saved, the user is asked whether to send the
-		///same one again, since what was typed is not in a window any more; else the claim is read again.</summary>
+		///same one again, since what was typed is not in a window any more; else the claim is read again. On a claim that was changed meanwhile nothing is sent: it is shown anew, with the payments that are stored and what was typed, and for By
+		///Total and Supplemental, which make new rows, the user says whether it is another payment.</summary>
 		private bool ReceivePaymentRouted(ClaimPaymentEntry claimPaymentEntry) {
 			string errorText="";
 			bool isReceived;
@@ -164,17 +164,39 @@ namespace OpenPmsDental {
 				_isPaymentMaybeSaved=true;
 				return ClaimL.AskSaveAgain(this,text);
 			}
+			string textClaimChanged="";
 			bool isByTotal=claimPaymentEntry.Mode==ClaimsPaymentRouted.ModeByTotal;
+			//Read before the rows are compared: a change after it refuses the payment. Through the API both are of one answer.
+			string ReadVersion() => OpenPmsDentalBusiness.Api.ClaimsArea.ClaimReads.Read(_claim.ClaimNum)?.ETag??throw OpenPmsDentalBusiness.Api.Ledger.MoneySaves.MakeClaimChanged();
 			void VersionRead() {
 				_claimSeen.BeforeOwnWrite(ReadClaimSeen());//what was saved until then is not the payment's
-				if(isByTotal && !IsReadThroughApi) {
-					ClaimsPaymentRouted.CheckTotalRows(GetClaimProcsShown(),ReadRowsSeen());
+				if(claimPaymentEntry.Mode!=ClaimsPaymentRouted.ModeInPlace && _claimRowsKnown.IsChanged(ReadRowsSeen())) {//Pay in Place has compared its rows
+					throw OpenPmsDentalBusiness.Api.Ledger.MoneySaves.MakeClaimChanged();
 				}
 			}
 			using(Reads_BeginSaves()) {
 				isReceived=_claimSeen.OwnWrite(ReadClaimSeen,
 					() => OwnRowsWrite(() => ClaimsPaymentRouted.ReceiveClaimPayment(_claim.ClaimNum,claimPaymentEntry,ClaimsApiQuestionL.Ask,out errorText,
-						actionVersionRead:VersionRead,funcAskAgain:AskAgain,saved:_savedPayment,eTagRead:isByTotal ? _eTagRows : "")));
+						actionVersionRead:VersionRead,funcAskAgain:AskAgain,saved:_savedPayment,funcReadVersion:IsReadThroughApi ? ReadVersion : (System.Func<string>?)null,
+						actionClaimChanged:x => textClaimChanged=x)));
+			}
+			if(textClaimChanged!="") {
+				if(IsClaimDeleted()) {
+					ShowRefusal(textClaimChanged);
+					return false;
+				}
+				RefreshRows();
+				FillGrids();
+				string text=textClaimChanged+"\r\n\r\n"+ClaimsPaymentRouted.GetStoredText(GetClaimProcsShown())+"\r\n\r\n"+ClaimsPaymentRouted.GetEntryText(claimPaymentEntry);
+				if(!isByTotal && claimPaymentEntry.Mode!=ClaimsPaymentRouted.ModeSupplemental) {
+					MessageBox.Show(this,text);
+					return false;
+				}
+				if(!ClaimL.AskWarning(text+"\r\n\r\n"+Lan.g(this,"Enter it as another payment?"))) {
+					return false;
+				}
+				ClaimsPaymentRouted.TakeTimes(claimPaymentEntry,_claimRowsKnown);
+				return ReceivePaymentRouted(claimPaymentEntry);
 			}
 			if(!isReceived) {
 				ShowRefusal(errorText);
@@ -298,10 +320,7 @@ namespace OpenPmsDental {
 		///arrived while its question was open, nothing is marked: UpdateClaimProc looks at each one's status once more, with the version that it goes with.</summary>
 		private void MarkAllReceivedRouted(List<ClaimProc> listClaimProcsToMark) {
 			using ApiSaveScope? apiSaveScope=Reads_BeginSaves();
-			if(_claimRowsKnown.IsChanged(ReadRowsSeen())) {
-				RefreshRows();
-				FillGrids();
-				MsgBox.Show(this,"This claim was changed after this window read it, for example by a payment that arrived, so nothing was marked received. The window shows it as it is now.");
+			if(ShowRowsWhenChanged("This claim was changed after this window read it, for example by a payment that arrived, so nothing was marked received. The window shows it as it is now.")) {
 				return;
 			}
 			foreach(ClaimProc claimProc in listClaimProcsToMark) {

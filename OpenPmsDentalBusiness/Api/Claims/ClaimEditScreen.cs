@@ -65,17 +65,10 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 			return ClaimReads.Read(_claimNum);
 		}
 
-		private void Forget() {
+		internal void Forget() {
 			lock(_lock) {
 				_claimEditDataKept=null;
 				_isAfterSave=false;
-			}
-		}
-
-		///<summary>The claim's version after the save that was just made; "" when nothing was read or answered since. Called before the scope of the save (BeginSaves) ends.</summary>
-		public string GetETagAfterSave() {
-			lock(_lock) {
-				return _isAfterSave ? _claimEditDataKept?.ETag??"" : "";
 			}
 		}
 

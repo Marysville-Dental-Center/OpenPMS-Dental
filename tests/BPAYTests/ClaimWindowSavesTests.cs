@@ -9,6 +9,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
 using System.Windows.Forms;
+using BERATests;
 using CodeBase;
 using DataConnectionBase;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -62,6 +63,18 @@ namespace BPAYTests {
 				}
 				DataCore.NonQ("UPDATE claim SET ClaimStatus='R',DateReceived=CURDATE() WHERE ClaimNum="+POut.Long(_claimNum));
 			}));
+			Claims.Answer("receiveEraClaim",call => Do(call,() => {
+				foreach(JsonNode? jsonNode in call.BodyJson!["Payment"]!["Procedures"]!.AsArray()) {
+					WriteRow((long)jsonNode!["ClaimProcNum"]!,jsonNode);
+				}
+			}));
+			Claims.Answer("createClaimPayment",call => Do(call,() => OpenPmsDentalBusiness.Crud.ClaimPaymentCrud.Insert(new ClaimPayment { CheckAmt=(double)(decimal)call.BodyJson!["CheckAmt"]!,
+				CheckNum=(string)call.BodyJson["CheckNum"]!,CheckDate=DateTime.Today,CarrierName="",BankBranch="",Note="" }),
+				() => new Api.ClaimPayment { ClaimPaymentNum=PIn.Long(DataCore.GetScalar("SELECT MAX(ClaimPaymentNum) FROM claimpayment")) }));
+			Claims.Answer("createClaimPaymentBatch",call => Do(call,() => {
+				long claimPaymentNum=OpenPmsDentalBusiness.Crud.ClaimPaymentCrud.Insert(new ClaimPayment { CheckAmt=300,CheckNum="",CheckDate=DateTime.Today,CarrierName="",BankBranch="",Note="",IsPartial=true });
+				DataCore.NonQ("UPDATE claimproc SET ClaimPaymentNum="+POut.Long(claimPaymentNum)+",SecDateTEdit="+NextTime()+" WHERE Status="+POut.Int((int)ClaimProcStatus.Received)+" AND ClaimNum="+POut.Long(_claimNum));
+			},() => new Api.ClaimPayment { ClaimPaymentNum=PIn.Long(DataCore.GetScalar("SELECT MAX(ClaimPaymentNum) FROM claimpayment")),CheckAmt=300 }));
 			Claims.Answer("saveClaimEdit",call => Do(call,() => {
 				foreach(JsonNode? jsonNode in call.BodyJson!["ClaimProcs"]?.AsArray()??new JsonArray()) {
 					WriteRow((long)jsonNode!["ClaimProcNum"]!,jsonNode);
@@ -88,7 +101,8 @@ namespace BPAYTests {
 			return "\""+DataCore.GetScalar("SELECT CONCAT(ClaimStatus,(SELECT CONCAT('-',COUNT(*),'-',CAST(SUM(InsPayAmt)*100 AS SIGNED)) FROM claimproc WHERE ClaimNum=claim.ClaimNum)) FROM claim WHERE ClaimNum="+POut.Long(_claimNum))+"\"";
 		}
 
-		private FakeAnswer Do(FakeClaimsApi.Call call,Action action) {
+		///<summary>funcAnswer: what is answered; null for the claim.</summary>
+		private FakeAnswer Do(FakeClaimsApi.Call call,Action action,Func<object>? funcAnswer=null) {
 			lock(_lock) {
 				string content=call.Path+call.IfMatch+call.Body;
 				if(_dictContent.TryGetValue(call.IdempotencyKey,out string? contentBefore)) {
@@ -97,7 +111,7 @@ namespace BPAYTests {
 					}
 				}
 				else {
-					if(call.IfMatch!=GetVersion()) {
+					if(call.IfMatch!="" && call.IfMatch!=GetVersion()) {
 						return FakeClaimsApi.Problem(412,"precondition_failed","Changed",null);
 					}
 					_dictContent[call.IdempotencyKey]=content;
@@ -112,7 +126,7 @@ namespace BPAYTests {
 					CountToLose--;
 					return new FakeAnswer { IsAbort=true };
 				}
-				return FakeClaimsApi.Json(200,new Api.Claim { ClaimNum=_claimNum },GetVersion());
+				return FakeClaimsApi.Json(200,funcAnswer?.Invoke()??new Api.Claim { ClaimNum=_claimNum },GetVersion());
 			}
 		}
 
@@ -135,6 +149,15 @@ namespace BPAYTests {
 			string status=(string?)jsonNode["Status"]??nameof(ClaimProcStatus.Received);
 			DataCore.NonQ("UPDATE claimproc SET Status="+POut.Int((int)Enum.Parse<ClaimProcStatus>(status))+(jsonNode["InsPayAmt"]==null ? "" : ",InsPayAmt="+((decimal)jsonNode["InsPayAmt"]!).ToString(CultureInfo.InvariantCulture))
 				+",SecDateTEdit="+NextTime()+" WHERE ClaimProcNum="+POut.Long(claimProcNum));
+		}
+
+		///<summary>Somebody else at another computer enters a supplemental payment on the row: a new one, and the row that it follows keeps its time.</summary>
+		public static void SupplementElsewhere(long claimProcNum,double amount) {
+			ClaimProc claimProc=ClaimProcs.GetOneClaimProc(claimProcNum);
+			claimProc.Status=ClaimProcStatus.Supplemental;
+			claimProc.InsPayAmt=amount;
+			claimProc.DateCP=DateTime.Today;
+			OpenPmsDentalBusiness.Crud.ClaimProcCrud.Insert(claimProc);
 		}
 
 		///<summary>Somebody else at another computer pays the row.</summary>
@@ -188,13 +211,16 @@ namespace BPAYTests {
 		private FormClaimEdit Open() => new FormClaimEdit(Claims.GetClaim(_claimNum),_patient,Patients.GetFamily(_patient.PatNum));
 
 		///<summary>Opens Edit Claim and works it. isTryAgain: the answer to "Try it once more now?".</summary>
-		private List<string> Work(Action<FormClaimEdit> action,bool isTryAgain=false,double amount=500,Action? actionAtMarkAll=null) {
+		private List<string> Work(Action<FormClaimEdit> action,bool isTryAgain=false,double amount=500,Action? actionAtMarkAll=null,bool isAnother=false) {
 			return Rig.Run(() => {
 				FormClaimEdit formClaimEdit=Open();
 				Rig.WithOpen(formClaimEdit,() => action(formClaimEdit));
 			},text => {
 				if(text.Contains(ASKED,StringComparison.Ordinal)) {
 					return isTryAgain ? DialogResult.Yes : DialogResult.No;
+				}
+				if(text.Contains("Enter it as another payment?",StringComparison.Ordinal)) {
+					return isAnother ? DialogResult.Yes : DialogResult.No;
 				}
 				if(text.Contains("All items will be marked received",StringComparison.Ordinal)) {
 					actionAtMarkAll?.Invoke();
@@ -299,22 +325,224 @@ namespace BPAYTests {
 			Assert.AreEqual(800d,PaidInAll(),messages);
 		}
 
-		///<summary>It arrives after the window was read, and staff enter it once more in the same window: the claim is not as it was shown.</summary>
+		///<summary>It arrives after the window was read, and staff enter it once more in the same window: the claim is not as it was shown. The question has what was typed, over the claim as it is now; Yes enters it
+		///as another payment.</summary>
 		[TestMethod]
-		public void ByTotal_APaymentByTotalThatTheWindowDoesNotShow_IsSaid_AndNotDoubled() {
+		[DataRow(false)]
+		[DataRow(true)]
+		public void ByTotal_APaymentByTotalThatTheWindowDoesNotShow_IsSaid_AndNotDoubled(bool isAnother) {
 			string shown="";
 			string messages=string.Join(" | ",Work(x => {
 				OpenPmsDentalBusiness.Crud.ClaimProcCrud.Insert(new ClaimProc { ClaimNum=_claimNum,PatNum=_patient.PatNum,PlanNum=Claims.GetClaim(_claimNum).PlanNum,InsSubNum=Claims.GetClaim(_claimNum).InsSubNum,
 					Status=ClaimProcStatus.Received,InsPayAmt=500,DateCP=DateTime.Today,ProcDate=DateTime.Today });
 				Press(x,"By Total");
 				shown=GetPaidShown(x);
-			}));
-			StringAssert.Contains(messages,"it may be there already");
-			Assert.AreEqual(0,_claimServer.CallsOf("receiveClaimPayment").Count,messages);
-			Assert.AreEqual(800d,PaidInAll(),messages);
+			},isAnother:isAnother));
+			StringAssert.Contains(messages,"this one may be there already");
+			StringAssert.Contains(messages,"You entered: Ins Pay 500.00");
+			Assert.AreEqual(isAnother ? 1 : 0,_claimServer.CallsOf("receiveClaimPayment").Count,messages);
+			Assert.AreEqual(isAnother ? 1300d : 800d,PaidInAll(),messages);
 			Assert.IsTrue(shown.Split(' ').Contains("500"),shown);
 		}
+
+		///<summary>The same supplemental payment is there already, from somebody else or from this program before it was started again: nothing in the request tells it from a second one, so staff are asked, with what is
+		///stored and what was typed.</summary>
+		[TestMethod]
+		[DataRow(false)]
+		[DataRow(true)]
+		public void Supplemental_TheSameIsThereAlready_IsAsked(bool isAnother) {
+			string messages=string.Join(" | ",Work(x => {
+				ClaimServer.SupplementElsewhere(_claimProcNumFilling,500);
+				Press(x,"Supplemental");
+			},isAnother:isAnother));
+			StringAssert.Contains(messages,"this one may be there already");
+			StringAssert.Contains(messages,DateTime.Today.ToShortDateString()+", Supplemental: Ins Pay 500.00");
+			StringAssert.Contains(messages,"You entered: Ins Pay 500.00");
+			Assert.AreEqual(isAnother ? 1 : 0,_claimServer.CallsOf("receiveClaimPayment").Count,messages);
+			Assert.AreEqual(isAnother ? 1300d : 800d,PaidInAll(),messages);
+		}
+
+		///<summary>By Procedure on a row that somebody else has paid meanwhile: nothing is sent, and what was typed is in the message.</summary>
+		[TestMethod]
+		public void ByProcedure_TheRowIsPaidMeanwhile_IsSaid() {
+			string shown="";
+			string messages=string.Join(" | ",Work(x => {
+				ClaimServer.PayElsewhere(_claimProcNumCrown,450);
+				Press(x,"By Procedure");
+				shown=GetPaidShown(x);
+			}));
+			StringAssert.Contains(messages,"Ins Pay 450.00");
+			StringAssert.Contains(messages,"You entered: Ins Pay 500.00");
+			Assert.IsFalse(messages.Contains("Enter it as another payment?",StringComparison.Ordinal),messages);
+			Assert.AreEqual(0,_claimServer.CallsOf("receiveClaimPayment").Count,messages);
+			Assert.AreEqual("300 450",shown);
+		}
+
+		///<summary>An ortho auto procedure whose payments belong to the banding's claim is set to 0.00, but not when it was paid while the question was open.</summary>
+		[TestMethod]
+		[DataRow(false)]
+		[DataRow(true)]
+		public void OrthoAutoProcedure_PaidMeanwhile_IsNotSetToZero(bool isPaidMeanwhile) {
+			Claim claim=Claims.GetClaim(_claimNum);
+			long codeNum=PIn.Long(DataCore.GetScalar("SELECT CodeNum FROM procedurelog INNER JOIN claimproc USING(ProcNum) WHERE ClaimProcNum="+POut.Long(_claimProcNumCrown)));
+			DataCore.NonQ("UPDATE insplan SET OrthoAutoProcCodeNumOverride="+POut.Long(codeNum)+" WHERE PlanNum="+POut.Long(claim.PlanNum));
+			DataCore.NonQ("UPDATE carrier SET OrthoInsPayConsolidate="+POut.Int((int)EnumOrthoInsPayConsolidate.ForceConsolidateOn)+" WHERE CarrierNum=(SELECT CarrierNum FROM insplan WHERE PlanNum="+POut.Long(claim.PlanNum)+")");
+			Cache.Refresh(InvalidType.Carriers);
+			List<string> listMessages=Rig.Run(() => {
+				FormClaimEdit formClaimEdit=Open();
+				Rig.WithOpen(formClaimEdit,() => {
+					Rig.Get<GridOD>(formClaimEdit,"gridProc").SetSelected(1,true);
+					Rig.Call(formClaimEdit,"butPayProc_Click");
+				});
+			},text => {
+				if(text.Contains("You have selected an ortho auto procedure",StringComparison.Ordinal)) {
+					if(isPaidMeanwhile) {
+						ClaimServer.PayElsewhere(_claimProcNumCrown,500);
+					}
+					return DialogResult.Yes;
+				}
+				return null;
+			});
+			string messages=string.Join(" | ",listMessages);
+			StringAssert.Contains(messages,"You have selected an ortho auto procedure");
+			Assert.AreEqual(isPaidMeanwhile,messages.Contains("so nothing was set to 0.00",StringComparison.Ordinal),messages);
+			Assert.AreEqual(isPaidMeanwhile ? 0 : 1,_claimServer.CallsOf("updateClaimProc").Count,messages);
+			Assert.AreEqual(isPaidMeanwhile ? 500d : 0d,PaidOf(_claimProcNumCrown),messages);
+		}
+
+		///<summary>Batch and This Claim Only: the button can't send the same again, as the claim's rows are on the check by then. So the question does, and opens the check; after No staff read where to look.</summary>
+		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void ThisClaimOnly_AnswerLost_TheCheckIsFound(bool isTryAgain) {
+			DefT.CreateDefinition(DefCat.InsurancePaymentType,"Check "+_patient.PatNum);
+			Cache.Refresh(InvalidType.Defs);
+			_claimServer.CountToLose=2;
+			long claimPaymentNumOpened=0;
+			int countChecksListed=0;
+			List<string> listMessages=Rig.Run(() => {
+				FormClaimEdit formClaimEdit=Open();
+				Rig.WithOpen(formClaimEdit,() => {
+					Rig.Call(formClaimEdit,"butThisClaimOnly_Click");
+					countChecksListed=Rig.Get<GridOD>(formClaimEdit,"gridPay").ListGridRows.Count;
+				});
+			},text => text.Contains(ASKED,StringComparison.Ordinal) ? isTryAgain ? DialogResult.Yes : DialogResult.No : text.Contains("Some of the items",StringComparison.Ordinal) ? DialogResult.OK : (DialogResult?)null,form => {
+				if(form is FormClaimPayEdit formClaimPayEdit) {
+					claimPaymentNumOpened=formClaimPayEdit.ClaimPaymentCur.ClaimPaymentNum;
+				}
+				return false;
+			});
+			string messages=string.Join(" | ",listMessages);
+			Assert.AreEqual(1,_claimServer.CallsOf("createClaimPaymentBatch").Select(x => x.IdempotencyKey).Distinct().Count(),messages);
+			Assert.AreEqual(isTryAgain,claimPaymentNumOpened>0,messages);
+			Assert.AreEqual(!isTryAgain,messages.Contains("may be there already, marked as partial",StringComparison.Ordinal),messages);
+			if(!isTryAgain) {
+				Assert.AreEqual(1,countChecksListed,"It is in the claim's list of payments: "+messages);
+			}
+		}
 		#endregion A payment without an answer
+
+		#region The other two windows
+		///<summary>The payment window of an ERA stays open after No, with what was typed; Save again, and a window that is opened again, send the first one again.</summary>
+		[TestMethod]
+		[DataRow("Yes")]
+		[DataRow("No, and Save again")]
+		[DataRow("No, closed and opened again")]
+		public void EraPayment_AnswerLost_IsThereOnce(string what) {
+			Claim claim=Claims.GetClaim(_claimNum);
+			List<Procedure> listProcedures=Procedures.Refresh(_patient.PatNum).FindAll(x => x.ProcFee==1000);
+			string text=Era835Builder.Build(claim.ClaimIdentifier,_patient.LName,_patient.FName,listProcedures[0].ProcDate,
+				listProcedures.Select(x => new Era835Line(ProcedureCodes.GetProcCode(x.CodeNum).ProcCode,1000,500,x.ProcNum,("CO","45",500m))).ToList());
+			Etrans etrans=EtransT.Insert835Etrans(text,DateTime.Now);
+			X835 x835=EtransT.Construct835(etrans,text,new List<ODTuple<Patient,long>> { new ODTuple<Patient,long>(_patient,_claimNum) },out List<Etrans835Attach> _);
+			Family family=Patients.GetFamily(_patient.PatNum);
+			List<InsSub> listInsSubs=InsSubs.RefreshForFam(family);
+			bool isTryAgain=what=="Yes";
+			List<ClaimProc> listClaimProcsOpened=ClaimProcs.RefreshForClaim(_claimNum).FindAll(x => x.ClaimProcNum==_claimProcNumCrown);
+			listClaimProcsOpened.ForEach(x => {
+				x.Status=ClaimProcStatus.Received;
+				x.InsPayAmt=500;
+			});
+			void WorkWindow(int countSaves) {
+				using FormEtrans835ClaimPay formEtrans835ClaimPay=new FormEtrans835ClaimPay(x835,x835.ListClaimsPaid[0],claim,_patient,family,InsPlans.RefreshForSubList(listInsSubs),
+					PatPlans.Refresh(_patient.PatNum),listInsSubs,isSupplementalPay:false) { ListClaimProcs=listClaimProcsOpened.Select(x => x.Copy()).ToList(),
+					EraClaimPayRouted=new EraClaimPayRouted { EtransNum=etrans.EtransNum,ClpSegmentIndex=x835.ListClaimsPaid[0].ClpSegmentIndex,ClaimNum=_claimNum } };
+				Assert.AreNotEqual(IntPtr.Zero,formEtrans835ClaimPay.Handle);
+				Rig.Call(formEtrans835ClaimPay,"FormEtrans835ClaimPay_Load");
+				GridOD gridOD=Rig.Get<GridOD>(formEtrans835ClaimPay,"gridPayments");
+				int col=Rig.Get<int>(formEtrans835ClaimPay,"_idxInsPayEst");
+				gridOD.ListGridRows[0].Cells[col].Text="480.00";
+				for(int i=0;i<countSaves;i++) {
+					Rig.Call(formEtrans835ClaimPay,"butSave_Click");
+					Assert.AreEqual(_claimServer.CallsOf("receiveEraClaim").Count>2,formEtrans835ClaimPay.DialogResult==DialogResult.OK,"Open until the answer came.");
+					Assert.AreEqual("480.00",gridOD.ListGridRows[0].Cells[col].Text,"What was typed is there.");
+				}
+			}
+			_claimServer.CountToLose=2;
+			List<string> listMessages=Rig.Run(() => {
+				WorkWindow(what=="No, and Save again" ? 2 : 1);
+				if(what=="No, closed and opened again") {
+					WorkWindow(1);
+				}
+			},x => x.Contains(ASKED,StringComparison.Ordinal) ? isTryAgain ? DialogResult.Yes : DialogResult.No : (DialogResult?)null);
+			string messages=string.Join(" | ",listMessages);
+			List<FakeClaimsApi.Call> listCalls=_claimServer.CallsOf("receiveEraClaim");
+			Assert.AreEqual(3,listCalls.Count,messages);
+			Assert.AreEqual(1,listCalls.Select(x => x.IdempotencyKey+x.Body).Distinct().Count(),messages);
+			Assert.AreEqual(1,listMessages.Count(x => x.Contains(ASKED,StringComparison.Ordinal)),messages);
+			Assert.AreEqual(480d,PaidOf(_claimProcNumCrown),messages);
+		}
+
+		private static int CountChecks(string checkNum) => PIn.Int(DataCore.GetScalar("SELECT COUNT(*) FROM claimpayment WHERE CheckNum='"+POut.String(checkNum)+"'"));
+
+		///<summary>Edit Insurance Payment has its button still: pressed again, or closed after its question and entered again, the check is there once. Another amount in the open window is said to be another.</summary>
+		[TestMethod]
+		[DataRow("Pressed again")]
+		[DataRow("Closed and entered again")]
+		[DataRow("Another amount")]
+		public void InsurancePayment_AnswerLost_IsThereOnce(string what) {
+			string checkNum="C"+_patient.PatNum;
+			DefT.CreateDefinition(DefCat.InsurancePaymentType,"Check "+checkNum);
+			Cache.Refresh(InvalidType.Defs);
+			List<DialogResult> listResults=new List<DialogResult>();
+			void WorkWindow(params string[] arrayAmounts) {
+				FormClaimPayEdit formClaimPayEdit=new FormClaimPayEdit(new ClaimPayment { CheckDate=DateTime.Today,CarrierName="Example Carrier",CheckNum="",BankBranch="",Note="" }) { IsNew=true };
+				Rig.WithOpen(formClaimPayEdit,() => {
+					Rig.Get<Control>(formClaimPayEdit,"textCheckNum").Text=checkNum;
+					foreach(string amount in arrayAmounts) {
+						Rig.Get<Control>(formClaimPayEdit,"textAmount").Text=amount;
+						Rig.Call(formClaimPayEdit,"butSave_Click");
+						listResults.Add(formClaimPayEdit.DialogResult);
+						Assert.AreEqual(amount,Rig.Get<Control>(formClaimPayEdit,"textAmount").Text,"What was typed is there.");
+					}
+					if(formClaimPayEdit.DialogResult!=DialogResult.OK) {
+						Assert.IsTrue(formClaimPayEdit.IsMaybeSaved,"The list behind it is read again.");
+						formClaimPayEdit.Close();
+					}
+				});
+			}
+			_claimServer.CountToLose=2;
+			List<string> listMessages=Rig.Run(() => {
+				if(what=="Pressed again") {
+					WorkWindow("800.00","800.00");
+				}
+				else if(what=="Another amount") {
+					WorkWindow("800.00","750.00");
+				}
+				else {
+					WorkWindow("800.00");
+					WorkWindow("800.00");
+				}
+			},x => x.Contains("Close the window all the same?",StringComparison.Ordinal) ? DialogResult.Yes : (DialogResult?)null);
+			string messages=string.Join(" | ",listMessages);
+			StringAssert.Contains(messages,"Press the same button once more: nothing is saved twice.");
+			Assert.AreEqual(1,_claimServer.CallsOf("createClaimPayment").Select(x => x.IdempotencyKey).Distinct().Count(),messages);
+			Assert.AreEqual(1,CountChecks(checkNum),messages);
+			Assert.AreEqual(what!="Another amount",listResults.Last()==DialogResult.OK,messages);
+			Assert.AreEqual(what=="Another amount",messages.Contains("This was saved before",StringComparison.Ordinal),messages);
+			Assert.AreEqual(what!="Pressed again",messages.Contains("Close the window all the same?",StringComparison.Ordinal),messages);
+		}
+		#endregion The other two windows
 
 		#region Save
 		///<summary>The crown's payment arrives while the window shows it as waiting: from the window itself after its answer was lost, or from somebody else, also while the question is open. Mark All Received wrote

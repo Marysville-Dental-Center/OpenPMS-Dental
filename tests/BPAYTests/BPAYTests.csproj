@@ -23,6 +23,8 @@
     <Compile Include="..\VendorDirectTests\Shared\FakeHttpHandler.cs">
       <Link>FakeHttpHandler.cs</Link>
     </Compile>
+    <!-- A small synthetic ERA, for its payment window (ClaimWindowSavesTests). -->
+    <Compile Include="..\BERATests\Era835Builder.cs" Link="Shared\Era835Builder.cs" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" />

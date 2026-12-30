@@ -40,9 +40,6 @@ namespace OpenPmsDental {
 
 		private bool IsReadThroughApi => _claimEditScreen!=null;
 
-		///<summary>The claim's version as the rows on the screen were read, or as the window's own last save left it. "": read from the database.</summary>
-		private string _eTagRows="";
-
 		///<summary>The window is open and its claim has not come yet: there is nothing to save or to lose.</summary>
 		private bool IsReadsWaiting => _claimEditScreen!=null && !_isFilled;
 
@@ -117,7 +114,6 @@ namespace OpenPmsDental {
 			}
 			ClaimEditData claimEditData=_claimEditScreen.Shown;
 			_isFilled=true;
-			_eTagRows=claimEditData.ETag;
 			using(new DrawPause(PanelClient)) {
 				_listControlsWaiting.ForEach(x => x.Enabled=true);
 				_listControlsWaiting.Clear();
@@ -225,7 +221,6 @@ namespace OpenPmsDental {
 				_loadData.ListCustomStatusEntries=new List<OpenPmsDentalBusiness.ClaimTracking>();
 				return;
 			}
-			_eTagRows=claimEditData.ETag;
 			_listClaimProcs=claimEditData.LoadData.ListClaimProcs;
 			_claimRowsKnown.Read(GetClaimProcsShown());
 			_listProcedures=claimEditData.LoadData.ListProcs;

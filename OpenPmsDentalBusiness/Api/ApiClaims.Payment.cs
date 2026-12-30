@@ -7,21 +7,21 @@ using System;
 
 namespace OpenPmsDentalBusiness.Api {
 	public static partial class ApiClaims {
-		///<summary>receiveClaimPayment with the claim's ETag, read now (getClaim) unless eTagRead has the one of what the window shows: the entry's rows written as the payment windows write them, with
+		///<summary>receiveClaimPayment with the claim's ETag, read now (getClaim, or funcReadVersion of a window that reads the claim through the API): the entry's rows written as the payment windows write them, with
 		///ClaimPayEntry.SaveSideEffects; questions asked through funcAsk before anything is written. Null when a question was cancelled. Throws
 		///ApiException (422 with the program's words, 409 row_changed for a typed row another user changed). actionVersionRead runs when the ETag is read: what
-		///it reads of the claim is what the payment goes on, since a later change refuses the payment. saved: SaveMoney. eTagRead: for By Total, whose payment is a new row that nothing in the request tells from
-		///one that is there already: a claim changed since the window read it refuses it.</summary>
-		public static Claim? ReceiveClaimPayment(long claimNum,ClaimPaymentEntry claimPaymentEntry,Func<ApiQuestion,string?> funcAsk,Action? actionVersionRead=null,object? saved=null,string eTagRead="") {
+		///it reads of the claim is what the payment goes on, since a later change refuses the payment. saved: SaveMoney. It throws MoneySaves.MakeClaimChanged when the claim's rows
+		///are not as the window read them; a claim that is changed after that refuses the payment, which is said in the same words.</summary>
+		public static Claim? ReceiveClaimPayment(long claimNum,ClaimPaymentEntry claimPaymentEntry,Func<ApiQuestion,string?> funcAsk,Action? actionVersionRead=null,object? saved=null,Func<string>? funcReadVersion=null) {
 			ApiResponse<Claim>? apiResponse;
 			try {
 				apiResponse=SaveMoney<Claim>(saved??new object(),ApiOperations.ReceiveClaimPayment,PathClaim(claimNum),claimPaymentEntry,funcAsk,() => {
-					string eTag=eTagRead!="" ? eTagRead : GetClaimETag(claimNum);
+					string eTag=funcReadVersion!=null ? funcReadVersion() : GetClaimETag(claimNum);
 					actionVersionRead?.Invoke();
 					return eTag;
 				},isNew:true);
 			}
-			catch(ApiPreconditionFailedException ex) when(eTagRead!="" && ex.UserDetail=="") {
+			catch(ApiPreconditionFailedException ex) when(actionVersionRead!=null && ex.UserDetail=="" && ex.Code!=Ledger.MoneySaves.CodeClaimChanged) {
 				throw Ledger.MoneySaves.MakeClaimChanged(ex.RequestId);
 			}
 			return apiResponse==null ? null : apiResponse.Value??new Claim();

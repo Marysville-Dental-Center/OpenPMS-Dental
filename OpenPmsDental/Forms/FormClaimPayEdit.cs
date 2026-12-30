@@ -808,7 +808,7 @@ namespace OpenPmsDental{
 					ClaimPaymentsRouted.Insert(ClaimPaymentCur,autoDeposit,isMissingToldToApi);//error thrown if trying to change amount and already attached to a deposit.
 				}
 				catch(ApplicationException ex){
-					IsMaybeSaved=ex.InnerException is OpenPmsDentalBusiness.Api.ApiException apiException && OpenPmsDentalBusiness.Api.Ledger.MoneySaves.IsMaybeUnfinished(apiException);
+					IsMaybeSaved|=ex.InnerException is OpenPmsDentalBusiness.Api.ApiException apiException && OpenPmsDentalBusiness.Api.Ledger.MoneySaves.IsMaybeUnfinished(apiException);
 					MessageBox.Show(ex.Message);
 					return;
 				}

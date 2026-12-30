@@ -6,6 +6,8 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json.Nodes;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness.Api {
 	public static partial class ApiClaims {
@@ -57,17 +59,38 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>resendClaim with the claim's ETag read now (getClaim): Edit Claim's Resend, as a replacement or as the original again.
 		///CLAIMS-MOVE-13 (S14): the API then receives the claim as no payment when the practice does that, and asks the next insurance's question
-		///(409 question, before anything is written) through funcAsk, sent again with the Answers. Null when staff cancelled a question.</summary>
-		public static Claim? ResendClaim(long claimNum,bool isReplacement,Func<ApiQuestion,string?>? funcAsk=null) {
+		///(409 question, before anything is written) through funcAsk, sent again with the Answers. Null when staff cancelled a question. After a Resend that got no answer (until SettleResend), the next one is that one again, so that the
+		///claim goes once: actionWasEarlier is called when it was answered. Not when the claim was changed since and the first never arrived: then it is a new one.</summary>
+		public static Claim? ResendClaim(long claimNum,bool isReplacement,Func<ApiQuestion,string?>? funcAsk=null,Action? actionWasEarlier=null) {
 			Dictionary<string,long> dictPath=PathClaim(claimNum);
-			ApiResponse<Claim> apiResponseRead=Send<Claim>(new ApiCall(ApiOperations.GetClaim) { PathValues=dictPath });
-			Func<Dictionary<string,string>?,Claim> funcSend=dictAnswers => Send<Claim>(new ApiCall(ApiOperations.ResendClaim) { PathValues=dictPath,
-				IfMatch=apiResponseRead.ETag,Body=new ResendClaimRequest { AsReplacement=isReplacement ? (bool?)true : null,Answers=dictAnswers } }).Value
-				?? new Claim();
-			if(funcAsk==null) {
-				return funcSend(null);
+			JsonObject jsonObjectBody=MakeResendBody(isReplacement);
+			bool isEarlier=GetSession().KeptSaves.GetUnsettled(GetSignature(ApiOperations.ResendClaim,dictPath,jsonObjectBody))!=null;
+			ApiResponse<Claim>? SendOnce() => SaveMoney<Claim>(new object(),ApiOperations.ResendClaim,dictPath,jsonObjectBody,funcAsk,() => GetClaimETag(claimNum),isTellingEarlier:false);
+			ApiResponse<Claim>? apiResponse;
+			try {
+				apiResponse=SendOnce();
 			}
-			return SendAnswering(funcSend,funcAsk);
+			catch(ApiPreconditionFailedException) when(isEarlier) {//the answer that was lost would have come now, so there is none
+				isEarlier=false;
+				apiResponse=SendOnce();
+			}
+			if(apiResponse!=null && isEarlier) {
+				actionWasEarlier?.Invoke();
+			}
+			return apiResponse==null ? null : apiResponse.Value??new Claim();
+		}
+
+		private static JsonObject MakeResendBody(bool isReplacement) {
+			return Procs.ProcedureCalls.ToBody(new ResendClaimRequest { AsReplacement=isReplacement ? (bool?)true : null });
+		}
+
+		///<summary>What became of a Resend without an answer is known by now: the next one is a new one.</summary>
+		internal static void SettleResend(long claimNum,bool isReplacement) {
+			ApiKeptSaves apiKeptSaves=GetSession().KeptSaves;
+			ApiKeptSave? apiKeptSave=apiKeptSaves.GetUnsettled(GetSignature(ApiOperations.ResendClaim,PathClaim(claimNum),MakeResendBody(isReplacement)));
+			if(apiKeptSave!=null) {
+				apiKeptSaves.NoteMoney(apiKeptSave,isSettled:true);
+			}
 		}
 
 		///<summary>deleteClaimWithProcedures with the claim's ETag read now (getClaim): the program's claim delete (its procedures back to estimates or

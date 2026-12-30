@@ -38,9 +38,11 @@ namespace OpenPmsDentalBusiness {
 		///API's words when it refused (nothing made: no row to attach, Batch Insurance only, no received payment). source (CLAIMS-MOVE-11):
 		///ApiClaims.SourceUnfinalizedInsPay from Create Check, whose nothing to attach words name its own preference. listClaimProcsShown: the claim's
 		///rows as Edit Claim shows them, for an API that takes them (funcGetCapabilities, ApiConnection's when null), which says when somebody else
-		///changed one; Create Check reads them only at the click, so it sends none.</summary>
+		///changed one; Create Check reads them only at the click, so it sends none.
+		///funcAskAgain: MoneySaves.TryAgain: the button would find the claim changed and nothing to attach any more, so the same is sent again from its question; after No, errorText says where to look.</summary>
 		public static ClaimPayment? CreateFinalizePayment(long finalizeClaimNum,bool isThisClaimOnly,long? clinicNum,Func<long,ClaimPayment?> funcRead,
-			out string errorText,string? source=null,IReadOnlyList<ClaimProc>? listClaimProcsShown=null,Func<SystemCapabilities?>? funcGetCapabilities=null)
+			out string errorText,string? source=null,IReadOnlyList<ClaimProc>? listClaimProcsShown=null,Func<SystemCapabilities?>? funcGetCapabilities=null,
+			Func<string,bool>? funcAskAgain=null)
 		{
 			errorText="";
 			Api.ClaimPayment claimPaymentApi;
@@ -49,7 +51,14 @@ namespace OpenPmsDentalBusiness {
 				if(jsonArrayClaimProcs!=null && !IsBatchClaimProcsServed((funcGetCapabilities??ApiConnection.GetCapabilities)())) {
 					jsonArrayClaimProcs=null;
 				}
-				claimPaymentApi=ApiClaims.CreateClaimPaymentBatchFinalize(finalizeClaimNum,isThisClaimOnly,clinicNum,source,jsonArrayClaimProcs);
+				object saved=new object();
+				claimPaymentApi=Api.Ledger.MoneySaves.TryAgain(() => ApiClaims.CreateClaimPaymentBatchFinalize(finalizeClaimNum,isThisClaimOnly,clinicNum,source,jsonArrayClaimProcs,saved),funcAskAgain);
+			}
+			catch(ApiException ex) when(funcAskAgain!=null && Api.Ledger.MoneySaves.IsMaybeUnfinished(ex)) {
+				ApiLog.Write("CLAIMS-MOVE: createClaimPaymentBatch (finalize claim "+finalizeClaimNum.ToString(CultureInfo.InvariantCulture)+") may be done: "+ex.ToLogLine());
+				errorText=Lans.g("ClaimsPaymentRouted","The insurance payment may be there already, marked as partial, with the claims attached to it. Look in a minute, before you make another one: in the claim's list of insurance "
+					+"payments, or in Insurance Payments. Open it there to finish it.");
+				return null;
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("CLAIMS-MOVE: createClaimPaymentBatch (finalize claim "+finalizeClaimNum.ToString(CultureInfo.InvariantCulture)

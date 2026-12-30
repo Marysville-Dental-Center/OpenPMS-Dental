@@ -889,6 +889,45 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>A payment typed into the grid, and Save at once: the window has read the rows after its payment, and its screen is still the one before it. The save reads once more and goes.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void SaveRightAfterThePaymentOfTheWindow_IsNotTakenForSomebodyElses() {
+			WindowRig.Run(() => {
+				using ClaimRig claimRig=new ClaimRig(isApi:true);
+				claimRig.Kit!.Server.Claims=new FakeClaimsApi();
+				claimRig.Kit.Server.Claims.Answer("saveClaimEdit",call => FakeClaimsApi.Json(200,new OpenPmsDentalBusiness.Api.Claim { ClaimNum=_claimEditDb.ClaimNumSent }));
+				ApiClaims.FuncGetSessionOverride=OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride;
+				try {
+					claimRig.Show(_claimEditDb.ClaimNumSent);
+					ClaimEditFacts claimEditFacts=claimRig.FactsOf(_claimEditDb.ClaimNumSent);
+					claimEditFacts.ClaimProcs[0].InsPayAmt+=10;
+					claimEditFacts.ClaimProcs[0].SecDateTEdit=claimEditFacts.ClaimProcs[0].SecDateTEdit.AddMinutes(1);
+					claimEditFacts.ETag="\"after\"";
+					claimRig.Practice!.Change();
+					WindowRig.Call(claimRig.Window,"RefreshRows");//without a message handled since: the screen is not drawn anew
+					ClaimRowsKnown claimRowsKnown=WindowRig.Get<ClaimRowsKnown>(claimRig.Window,"_claimRowsKnown");
+					Assert.IsTrue(claimRowsKnown.IsChanged(claimRig.Screen.Shown!.LoadData.ListClaimProcs.FindAll(x => x.ClaimNum==_claimEditDb.ClaimNumSent)),"The screen is older than the rows.");
+					Claim claim=claimEditFacts.Claim.Copy();
+					bool isSaved;
+					string errorText;
+					using(claimRig.Screen.BeginSaves(isAsShown:true)) {
+						isSaved=ClaimsEditRouted.SaveClaim(claim,null,null,null,null,x => null,out errorText,out _,claimSeen:new ClaimSeen(claim),claimRowsKnown:claimRowsKnown);
+					}
+					Assert.IsTrue(isSaved,errorText);
+					Assert.AreEqual("\"after\"",claimRig.Kit.Server.Claims.Calls.Last(x => x.OperationId=="saveClaimEdit").IfMatch);
+					//Somebody else's change is still found.
+					claimEditFacts.ClaimProcs[0].SecDateTEdit=claimEditFacts.ClaimProcs[0].SecDateTEdit.AddMinutes(1);
+					using(claimRig.Screen.BeginSaves(isAsShown:true)) {
+						Assert.IsFalse(ClaimsEditRouted.SaveClaim(claim,null,null,null,null,x => null,out _,out _,claimSeen:new ClaimSeen(claim),claimRowsKnown:claimRowsKnown));
+					}
+				}
+				finally {
+					ApiClaims.FuncGetSessionOverride=null;
+				}
+			});
+		}
+
 		///<summary>CLICKS: Save closes the window. The claim before it is the one shown, with its version; nothing is asked until a save goes out.</summary>
 		[TestMethod]
 		[Timeout(180000)]

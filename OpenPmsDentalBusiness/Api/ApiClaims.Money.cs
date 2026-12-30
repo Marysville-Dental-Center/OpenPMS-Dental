@@ -10,18 +10,40 @@ using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness.Api {
 	public static partial class ApiClaims {
+		///<summary>What tells one save from another: the same operation on the same record with the same content.</summary>
+		private static string GetSignature(ApiOperation apiOperation,Dictionary<string,long>? dictPath,JsonObject body,IReadOnlyList<KeyValuePair<string,string>>? listQuery=null) {
+			return apiOperation.OperationId+" "+string.Join(",",(dictPath??new Dictionary<string,long>()).Select(x => Procs.ProcedureCalls.ToText(x.Value)))
+				+" "+string.Join("&",(listQuery??Array.Empty<KeyValuePair<string,string>>()).Select(x => x.Key+"="+x.Value))+" "+body.ToJsonString();
+		}
+
+		///<summary>Of the saves whose record shows what became of an earlier one, and whose unfinished ones keep the API from taking another: the claim, the insurance payment. "" for the rest: an ERA has many claims,
+		///and Resend comes after a save of its claim each time.</summary>
+		private static string GetRecord(ApiOperation apiOperation,Dictionary<string,long>? dictPath) {
+			return dictPath!=null && new[] { ApiOperations.ReceiveClaimPayment,ApiOperations.SplitClaim,ApiOperations.UpdateClaimPayment }.Any(x => x.OperationId==apiOperation.OperationId) ? GetRecord(dictPath) : "";
+		}
+
+		private static string GetRecord(Dictionary<string,long> dictPath) {
+			return string.Join(",",dictPath.Select(x => x.Key+"="+Procs.ProcedureCalls.ToText(x.Value)));
+		}
+
 		///<summary>One save of money. The same one sent again, after a try that got no answer, goes with that try's key, from whichever window (ApiKeptSaves.GetUnsettled): createClaimPayment has no other
 		///guard against a second insurance payment. saved: what the window saves, which stays the same when its button is pressed again; a bare new object() where it has none. body: without Answers. funcAsk: as for SendAnswering; null: none are asked. funcReadETag: called for a new save only: one that is sent
 		///again goes with the ETag it had. isNew: something is made; changed since a try that got no answer, it goes with that one's key, so that the API refuses it and never makes a second one.
-		///answersIn: the member of the body that has the Answers, "" for the body itself. Null when a question was cancelled. Throws ApiException.</summary>
+		///isTellingEarlier: staff are told when it went as an earlier one of another window (MoneySaves.GetTextOfEarlier). answersIn: the member of the body that has the Answers, "" for the body itself. Null when a question was cancelled. Throws ApiException.</summary>
 		private static ApiResponse<T>? SaveMoney<T>(object saved,ApiOperation apiOperation,Dictionary<string,long>? dictPath,object? body,Func<ApiQuestion,string?>? funcAsk=null,Func<string>? funcReadETag=null,
-			bool isNew=false,string answersIn="",IReadOnlyList<KeyValuePair<string,string>>? listQuery=null) where T:class
+			bool isNew=false,string answersIn="",IReadOnlyList<KeyValuePair<string,string>>? listQuery=null,bool isTellingEarlier=true) where T:class
 		{
 			ApiSession apiSession=GetSession();
 			JsonObject jsonObjectBody=body==null ? new JsonObject() : body as JsonObject??Procs.ProcedureCalls.ToBody(body);
-			string signature=apiOperation.OperationId+" "+string.Join(",",(dictPath??new Dictionary<string,long>()).Select(x => Procs.ProcedureCalls.ToText(x.Value)))
-				+" "+string.Join("&",(listQuery??Array.Empty<KeyValuePair<string,string>>()).Select(x => x.Key+"="+x.Value))+" "+jsonObjectBody.ToJsonString();
-			ApiKeptSave? apiKeptSaveFound=apiSession.KeptSaves.GetUnsettled(signature)??apiSession.KeptSaves.Get(saved);
+			string signature=GetSignature(apiOperation,dictPath,jsonObjectBody,listQuery);
+			string record=GetRecord(apiOperation,dictPath);
+			ApiKeptSave? apiKeptSaveOfWindow=apiSession.KeptSaves.Get(saved);
+			if(apiKeptSaveOfWindow!=null && apiSession.KeptSaves.IsSettledByRecord(apiKeptSaveOfWindow)) {
+				apiSession.KeptSaves.Forget(saved);
+				apiKeptSaveOfWindow=null;
+			}
+			ApiKeptSave? apiKeptSaveFound=apiSession.KeptSaves.GetUnsettled(signature)??apiKeptSaveOfWindow;
+			bool isEarlier=isTellingEarlier && apiKeptSaveFound!=null && apiKeptSaveOfWindow==null;
 			ApiKeptSave? apiKeptSaveOther=null;//sent before without an answer, and what is saved was changed since
 			ApiKeptSave apiKeptSave;
 			if(apiKeptSaveFound!=null && apiKeptSaveFound.Signature==signature) {
@@ -47,6 +69,10 @@ namespace OpenPmsDentalBusiness.Api {
 						IfMatch=apiKeptSave.ETag=="" ? null : apiKeptSave.ETag,Query=listQuery });
 					apiSession.KeptSaves.Forget(saved);
 					apiSession.KeptSaves.NoteMoney(apiKeptSave,isSettled:true);
+					apiSession.KeptSaves.SettleRecord(record);
+					if(isEarlier) {
+						Ledger.MoneySaves.ActionTellEarlier?.Invoke(Ledger.MoneySaves.GetTextOfEarlier());
+					}
 					return apiResponse;
 				}
 				catch(ApiException ex) when(ex.Code==Ledger.LedgerCalls.CodeIdempotencyMismatch && apiKeptSaveOther!=null) {
@@ -55,11 +81,14 @@ namespace OpenPmsDentalBusiness.Api {
 				}
 				catch(ApiException ex) when(isNew && Ledger.LedgerCalls.IsPartThere(ex)) {
 					apiSession.KeptSaves.Keep(saved,apiKeptSave);//part of it is there: a new key would make a second one
-					apiSession.KeptSaves.NoteMoney(apiKeptSave,isSettled:ex.Code==Ledger.LedgerCalls.CodeSaveClosed);//a person has settled it: another window may mean a new one
+					apiSession.KeptSaves.NoteMoney(apiKeptSave,isSettled:ex.Code==Ledger.LedgerCalls.CodeSaveClosed,record);//a person has settled it: another window may mean a new one
 					throw;
 				}
 				catch(ApiException ex) {
-					apiSession.KeptSaves.NoteMoney(apiKeptSave,isSettled:!Ledger.MoneySaves.IsMaybeUnfinished(ex) && !ex.IsRecordBusy && ex.Status!=401 && ex.Status!=429);
+					bool isMaybeUnfinished=Ledger.MoneySaves.IsMaybeUnfinishedSave(ex);
+					if(isMaybeUnfinished || (!ex.IsRecordBusy && ex.Status!=401 && ex.Status!=429)) {//those say nothing of an earlier try
+						apiSession.KeptSaves.NoteMoney(apiKeptSave,isSettled:!isMaybeUnfinished,record);
+					}
 					throw;
 				}
 			}

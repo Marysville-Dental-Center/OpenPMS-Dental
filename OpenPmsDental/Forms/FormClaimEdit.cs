@@ -2113,6 +2113,9 @@ namespace OpenPmsDental{
 						using FormClaimEdit formClaimEdit=new FormClaimEdit(claimBanding,_patient,_family,true);
 						formClaimEdit.ShowDialog();
 					}
+					if(isServed && ShowRowsWhenChanged("A payment of this claim arrived meanwhile, or somebody changed it, so nothing was set to 0.00. The window shows it as it is now.")) {
+						return;
+					}
 					//Zero out ortho auto claimprocs on this claim regardless of what happened above.
 					//We will simply assume they received the payment on the other claim correctly.
 					for(int i=0;i<listIntOrthoAutoGridRows.Count;i++) {
@@ -2597,10 +2600,13 @@ namespace OpenPmsDental{
 			if(isServed) {
 				string errorText="";
 				OwnRowsWrite(() => {
-					claimPayment=ClaimsPaymentRouted.CreateFinalizePayment(_claim.ClaimNum,isThisClaimOnly,null,ClaimPayments.GetOne,out errorText,listClaimProcsShown:GetClaimProcsShown());
+					claimPayment=ClaimsPaymentRouted.CreateFinalizePayment(_claim.ClaimNum,isThisClaimOnly,null,ClaimPayments.GetOne,out errorText,listClaimProcsShown:GetClaimProcsShown(),
+						funcAskAgain:text => ClaimL.AskSaveAgain(this,text));
 					return claimPayment!=null;
 				});
 				if(claimPayment==null) {
+					RefreshRows();//it may be there all the same: then it is in the list of the claim's payments
+					FillGrids();
 					MessageBox.Show(this,errorText);
 					return;
 				}

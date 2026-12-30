@@ -275,6 +275,11 @@ namespace OpenPmsDentalBusiness {
 					}
 					if(claimNow!=null) {//gone: the API says so
 						if(claimRowsKnown!=null && listClaimProcsNow!=null && claimRowsKnown.IsChanged(listClaimProcsNow)) {
+							if(isKept && !isReadAgain) {//what the screen shows can be older than the rows: it is drawn anew only after the window's own save has returned to it
+								Api.ClaimsArea.ClaimReads.ForgetKept();
+								return SaveClaimAsking(claim,listClaimValCodeLogs,claimCondCodeLog,listClaimProcs,dictImageTypes,funcAsk,out errorText,out eTagSaved,isNew,isRecalculate,context,claimSeen,claimToSendOfSave,
+									claimRowsKnown,isReadAgain:true);
+							}
 							errorText=RefuseChanged();
 							return false;
 						}

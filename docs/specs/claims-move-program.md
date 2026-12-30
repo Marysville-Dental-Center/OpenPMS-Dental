@@ -160,6 +160,7 @@ does the same, and Mark All Received after By Procedure and Pay in Place (`updat
 |---|---|
 | By Total, By Procedure, Supplemental, Pay in Place; Mark All Received after them | read again after each, also after No to a payment without an answer |
 | Its save (before Batch, Preview, Print, Send, Split, attachments, the seat buttons), Recalculate, Batch, the ortho rows set to 0.00 | the write's own change is taken over; a row that somebody else had changed before stays unknown |
+| An ortho auto procedure set to 0.00 after the banding's claim was open | compared before it is written |
 | Split, Edit Claim Procedure, Overpaid and Underpaid, the payment's window, Preview, the seat buttons, a preauthorization's rows set to Preauth | read again after each |
 | Status history, attachments, the narrative, Send Later, an adjustment | write no row |
 | A payment entered from the ERA that View ERA opens beside the window | somebody else's: the save says so once |

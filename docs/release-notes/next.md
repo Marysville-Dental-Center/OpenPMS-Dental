@@ -384,6 +384,9 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 
 - Edit Claim: OK no longer undoes what happened to the claim while the window was open, such as Sent, Received or the payer's claim number, and Mark All Received no longer sets a payment that arrived meanwhile back to 0.00: Edit Claim says so, shows the claim as it is
   now, and keeps what you typed. Edit Claim Procedure, Edit Insurance Payment and an insurance adjustment do the same for a change that somebody else saved meanwhile. When a claim could not be sent, nothing says it was.
+- **Entering a payment** on a claim that was changed since Edit Claim read it (a payment arrived, for example) shows the payments that are stored and what you typed. For By Total and Supplemental you say whether yours is another one. An ortho
+  auto procedure that was paid meanwhile is not set to 0.00.
+- Mark All Received leaves a Canadian lab that is received or supplemental as it is, with the date of its payment.
 - **Attachments** are added, cleared or commented without saving the whole claim. From the Account, Select Image lists the images of the claim's patient. When they can't be saved after the clearinghouse took them, the program says so.
 - **A filled-in PDF form** attached to a claim has what was typed or ticked in it. A text file is taken too, and a PDF that can't be attached says why.
 - **A claim is held, with the reason,** when a name, a procedure code or an address that the payer needs is missing, or a tooth range names no tooth. An old range such as "1-4" goes out with its teeth.

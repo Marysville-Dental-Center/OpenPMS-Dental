@@ -139,6 +139,15 @@ namespace OpenPmsApi.Tests {
 						claimPaymentDeposit.ClaimPaymentNum=isStored ? 90 : 0;
 						return "";
 					};
+				case "Insurance adjustment":
+					Serve("createInsuranceAdjustment",new ClaimProc { ClaimProcNum=705 });
+					B.ClaimProc claimProcAdj=new B.ClaimProc { PatNum=12,PlanNum=5,InsSubNum=6,ProcDate=new DateTime(2026,3,4),Status=B.ClaimProcStatus.Adjustment };
+					return amount => {
+						claimProcAdj.InsPayAmt=amount;
+						claimProcAdj.ClaimProcNum=0;
+						B.ClaimsLeftoversRouted.SaveInsAdjustment(claimProcAdj,isNew:true,out string errorText);
+						return errorText;
+					};
 				case "Batch of an ERA":
 					Serve("finalizeEraPayment",new FinalizeEraPaymentResponse { ClaimPaymentNum=90 });
 					return amount => {
@@ -186,9 +195,9 @@ namespace OpenPmsApi.Tests {
 			throw new ArgumentException(what);
 		}
 
-		private static string Receive(string mode,B.ClaimProc claimProc,object saved,B.ClaimProc? claimProcOld=null,string eTagRead="") {
+		private static string Receive(string mode,B.ClaimProc claimProc,object saved,B.ClaimProc? claimProcOld=null) {
 			B.ClaimsPaymentRouted.ReceiveClaimPayment(81,B.ClaimsPaymentRouted.MakePaymentEntry(mode,new List<B.ClaimProc> { claimProc },
-				listClaimProcsOld:claimProcOld==null ? null : new List<B.ClaimProc> { claimProcOld }),x => null,out string errorText,saved:saved,eTagRead:eTagRead);
+				listClaimProcsOld:claimProcOld==null ? null : new List<B.ClaimProc> { claimProcOld }),x => null,out string errorText,saved:saved);
 			return errorText;
 		}
 		#endregion The windows
@@ -242,6 +251,7 @@ namespace OpenPmsApi.Tests {
 		[DataRow("Edit Insurance Payment")]
 		[DataRow("Edit Insurance Payment, with its deposit")]
 		[DataRow("A stored payment, with its deposit")]
+		[DataRow("Insurance adjustment")]
 		public void AnswerLost_AmountChanged_IsSaid_AndNotDoubled(string what) {
 			Func<double,string> save=Open(what);
 			_countToLose=2;
@@ -275,10 +285,11 @@ namespace OpenPmsApi.Tests {
 		[DataRow("ERA")]
 		[DataRow("Edit Insurance Payment")]
 		[DataRow("Edit Insurance Payment, with its deposit")]
+		[DataRow("Insurance adjustment")]
 		public void WindowClosed_AndTheSameEnteredAgain_IsThereOnce(string what) {
 			_countToLose=2;
 			Open(what)(80);
-			Assert.AreEqual("",Open("Split")(0));
+			Assert.AreEqual("",Open("Batch")(0));
 			Assert.AreEqual(2,_countDone);
 			Assert.AreEqual("",Open(what)(80));
 			Assert.AreEqual(2,_countDone,what);
@@ -328,6 +339,18 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(new List<long> { 91 },listPrinted);
 		}
 
+		///<summary>An adjustment of the plan is no save of the ledger, so there is no list of unfinished ones to look in.</summary>
+		[TestMethod]
+		public void InsuranceAdjustment_AnswerLost_IsSaidInItsOwnWords_AndIsThereOnce() {
+			Func<double,string> save=Open("Insurance adjustment");
+			_countToLose=2;
+			string text=save(80);
+			StringAssert.Contains(text,"it is not saved twice");
+			Assert.IsFalse(text.Contains("Card Transactions",StringComparison.Ordinal),text);
+			Assert.AreEqual("",save(80));
+			Assert.AreEqual(1,_countDone);
+		}
+
 		///<summary>An ERA's claim that has a payment already is entered twice when its questions are answered so: sent again, it goes as it was answered, with the same key, and asks nothing.</summary>
 		[TestMethod]
 		public void EraClaim_AnswerLost_PressedAgain_GoesWithItsAnswers() {
@@ -357,31 +380,94 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("Yes",(string?)listCalls[0].BodyJson!["Payment"]!["Answers"]!["overpaid_procedures"]);
 		}
 
-		///<summary>By Total makes a new row, which nothing tells from one that is there: the claim goes as the window read it last, not as it is when the payment is sent, and one that was changed since is refused.</summary>
+		///<summary>By Total and Supplemental make new rows, which nothing tells from one that is there: a claim whose rows are not as the window read them, or that changed after that look, stops the payment, and the
+		///window gets the text for its question. Nothing is sent in the first case.</summary>
 		[TestMethod]
-		public void ByTotal_GoesWithTheClaimAsTheWindowShowsIt() {
-			string eTagStored="\"7\"";
+		public void TheClaimIsNotAsTheWindowReadIt_IsAsked_AndNotSent() {
+			string eTagStored="\"8\"";
 			Fake.Answer("receiveClaimPayment",call => call.IfMatch==eTagStored ? FakeClaimsApi.Json(200,new Claim { ClaimNum=81 }) : FakeClaimsApi.Problem(412,"precondition_failed","Changed",null));
 			B.ClaimProc claimProc=B.ClaimsPaymentRouted.TagNewRow(new B.ClaimProc { ClaimNum=81,Status=B.ClaimProcStatus.Received,InsPayAmt=80 },"total",B.ClaimsPaymentRouted.NewRowTotal);
-			Assert.AreEqual("",Receive(B.ClaimsPaymentRouted.ModeByTotal,claimProc,new object(),eTagRead:"\"7\""));
-			Assert.AreEqual(0,Fake.Calls.Count(x => x.OperationId=="getClaim"));
-			eTagStored="\"8\"";//another payment came meanwhile
-			string text=Receive(B.ClaimsPaymentRouted.ModeByTotal,claimProc,new object(),eTagRead:"\"7\"");
-			StringAssert.Contains(text,"nothing was saved now");
-			StringAssert.Contains(text,"it may be there already");
-			Assert.AreEqual("",Receive(B.ClaimsPaymentRouted.ModeByTotal,claimProc,new object(),eTagRead:"\"8\""),"After the window has shown it.");
+			string asked="";
+			bool Save(string eTag,bool isChanged) => B.ClaimsPaymentRouted.ReceiveClaimPayment(81,B.ClaimsPaymentRouted.MakePaymentEntry(B.ClaimsPaymentRouted.ModeByTotal,new List<B.ClaimProc> { claimProc }),
+				x => null,out string errorText,actionVersionRead:() => {
+					if(isChanged) {
+						throw MoneySaves.MakeClaimChanged();
+					}
+				},saved:new object(),funcReadVersion:() => eTag,actionClaimChanged:x => asked=x) && errorText=="";
+			Assert.IsFalse(Save("\"8\"",isChanged:true));
+			StringAssert.Contains(asked,"this one may be there already");
+			Assert.AreEqual(0,Fake.Calls.Count);
+			asked="";
+			Assert.IsFalse(Save("\"7\"",isChanged:false));
+			StringAssert.Contains(asked,"this one may be there already");
+			asked="";
+			Assert.IsTrue(Save("\"8\"",isChanged:false));
+			Assert.AreEqual("",asked);
 		}
 
-		///<summary>The same from a window that reads the database.</summary>
+		///<summary>What the question shows: the payments that are stored, with their dates and amounts, and what was typed.</summary>
 		[TestMethod]
-		public void ByTotal_ATotalRowThatTheWindowDoesNotShow_IsSaid() {
-			B.ClaimProc Row(long claimProcNum,long procNum) => new B.ClaimProc { ClaimProcNum=claimProcNum,ProcNum=procNum,ClaimNum=81 };
-			List<B.ClaimProc> listShown=new List<B.ClaimProc> { Row(701,501),Row(702,0) };
-			B.ClaimsPaymentRouted.CheckTotalRows(listShown,listShown);
-			B.ClaimsPaymentRouted.CheckTotalRows(listShown,new List<B.ClaimProc> { Row(701,501) });
-			B.ClaimsPaymentRouted.CheckTotalRows(listShown,new List<B.ClaimProc> { Row(701,501),Row(702,0),Row(703,502) });
-			ApiException apiException=Assert.Throws<ApiException>(() => B.ClaimsPaymentRouted.CheckTotalRows(listShown,new List<B.ClaimProc> { Row(701,501),Row(702,0),Row(703,0) }));
-			StringAssert.Contains(B.ClaimsAreaRouted.GetUserText(apiException),"nothing was saved now");
+		public void TheQuestion_HasWhatIsStored_AndWhatWasTyped() {
+			DateTime dateTime=new DateTime(2026,12,16);
+			string stored=B.ClaimsPaymentRouted.GetStoredText(new List<B.ClaimProc> { new B.ClaimProc { ProcNum=501,Status=B.ClaimProcStatus.Received,InsPayAmt=300,DateCP=dateTime },
+				new B.ClaimProc { ProcNum=501,Status=B.ClaimProcStatus.Supplemental,InsPayAmt=80,WriteOff=5,DateCP=dateTime },new B.ClaimProc { Status=B.ClaimProcStatus.Received,InsPayAmt=20,DateCP=dateTime },
+				new B.ClaimProc { ProcNum=502,Status=B.ClaimProcStatus.NotReceived } });
+			Assert.AreEqual(4,stored.Split('\n').Length,stored);
+			StringAssert.Contains(stored,dateTime.ToString("d")+", Supplemental: Ins Pay "+80.ToString("n")+", Write-off "+5.ToString("n"));
+			StringAssert.Contains(stored,"Total Payment: Ins Pay "+20.ToString("n"));
+			Assert.AreEqual("No payment is stored on this claim now.",B.ClaimsPaymentRouted.GetStoredText(new List<B.ClaimProc>()));
+			ClaimPaymentEntry claimPaymentEntry=new ClaimPaymentEntry { Mode="ByTotal",DateCP=new DateOnly(2026,12,17),Procedures=new List<ClaimPaymentEntryProceduresItem> {
+				new ClaimPaymentEntryProceduresItem { InsPayAmt=80,Remarks="EOB 1" },new ClaimPaymentEntryProceduresItem { InsPayAmt=20,DedApplied=10 } } };
+			string typed=B.ClaimsPaymentRouted.GetEntryText(claimPaymentEntry);
+			StringAssert.Contains(typed,"Ins Pay "+100.ToString("n")+", Deduct "+10.ToString("n"));
+			StringAssert.Contains(typed,new DateOnly(2026,12,17).ToString("d"));
+			StringAssert.Contains(typed,"EOB 1");
+		}
+
+		///<summary>The first one was lost and done, another amount was saved over it, and then the first amount is meant after all: with the first one's key the API would answer as the first time, and the other amount
+		///would stay stored. The claim's saves of money and its own save settle what came before them in the same way.</summary>
+		[TestMethod]
+		public void ALaterSaveOfTheSameRecord_TheFirstContentAgain_IsDone() {
+			Func<double,string> save=Open("A stored payment");
+			_countToLose=2;
+			save(100);
+			Assert.AreEqual("",save(200));
+			Assert.AreEqual("",save(100));
+			Assert.AreEqual(3,_countDone);
+			StringAssert.Contains(Fake.Calls.Last(x => x.OperationId=="updateClaimPayment").Body,"100");
+			foreach(bool isSameWindow in new[] { false,true }) {
+				_countDone=0;
+				save=Open("By Total");
+				_countToLose=2;
+				save(100);
+				Fake.AnswerJson("saveClaimEdit",new Claim { ClaimNum=81 });
+				Assert.IsTrue(B.ClaimsEditRouted.SaveClaim(new B.Claim { ClaimNum=81 },null,null,null,null,x => null,out string errorText),errorText);
+				Assert.AreEqual("",(isSameWindow ? save : Open("By Total"))(isSameWindow ? 90 : 100));
+				Assert.AreEqual(2,_countDone,"The claim was read and saved since: this one is meant.");
+			}
+		}
+
+		///<summary>A new window that sends what an earlier one had sent goes as that one, and staff are told: it may have been deleted since, or another one was meant. Entered once more, it is a new one.</summary>
+		[TestMethod]
+		[DataRow("By Total")]
+		[DataRow("Edit Insurance Payment")]
+		[DataRow("Auto Process")]
+		public void WentAsAnEarlierOne_IsSaid(string what) {
+			List<string> listTold=new List<string>();
+			MoneySaves.ActionTellEarlier=x => listTold.Add(x);
+			try {
+				_countToLose=2;
+				Open(what)(80);
+				Assert.AreEqual("",Open(what)(80));
+				StringAssert.Contains(listTold.Single(),"it is done once, not twice");
+				Assert.AreEqual(1,_countDone);
+				Assert.AreEqual("",Open(what)(80));
+				Assert.AreEqual(2,_countDone);
+				Assert.AreEqual(1,listTold.Count);
+			}
+			finally {
+				MoneySaves.ActionTellEarlier=null;
+			}
 		}
 
 		///<summary>The server is still at the first try, or holds the record for it: not "Nothing was saved".</summary>

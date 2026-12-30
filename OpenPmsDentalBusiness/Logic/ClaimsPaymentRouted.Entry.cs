@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using CodeBase;
 using OpenPmsDentalBusiness.Api;
 
 namespace OpenPmsDentalBusiness {
@@ -110,33 +111,68 @@ namespace OpenPmsDentalBusiness {
 			return new ClaimPaymentEntry { Mode=ModeByTotal,Procedures=new List<ClaimPaymentEntryProceduresItem>(),InsPayAmt=0,WriteOff=0,DedApplied=0 };
 		}
 
-		///<summary>By Total from a window that reads the database, and so has no ETag of what it shows: throws when there is a total row on the claim that it does not show. Called when the ETag was read,
-		///so that one which comes later is refused by the API.</summary>
-		public static void CheckTotalRows(IEnumerable<ClaimProc> listShown,IEnumerable<ClaimProc> listNow) {
-			HashSet<long> hashSetShown=new HashSet<long>(listShown.Select(x => x.ClaimProcNum));
-			if(listNow.Any(x => x.ProcNum==0 && !hashSetShown.Contains(x.ClaimProcNum))) {
-				throw Api.Ledger.MoneySaves.MakeClaimChanged();
+		///<summary>What staff typed in, for a message when its window is closed already.</summary>
+		public static string GetEntryText(ClaimPaymentEntry claimPaymentEntry) {
+			List<ClaimPaymentEntryProceduresItem> listRows=claimPaymentEntry.Procedures??new List<ClaimPaymentEntryProceduresItem>();
+			string Sum(Func<ClaimPaymentEntryProceduresItem,decimal?> funcAmount) => listRows.Sum(x => funcAmount(x)??0).ToString("n",CultureInfo.CurrentCulture);
+			string text=Lans.g("FormClaimEdit","You entered:")+" "+Lans.g("TableClaimProc","Ins Pay")+" "+Sum(x => x.InsPayAmt)+", "+Lans.g("TableClaimProc","Deduct")+" "+Sum(x => x.DedApplied)
+				+", "+Lans.g("TableClaimProc","Write-off")+" "+Sum(x => x.WriteOff);
+			if(claimPaymentEntry.DateCP!=null) {
+				text+=", "+claimPaymentEntry.DateCP.Value.ToString("d",CultureInfo.CurrentCulture);
 			}
+			string remarks=string.Join("; ",listRows.Select(x => x.Remarks).Where(x => !string.IsNullOrWhiteSpace(x)).Distinct());
+			return text+(remarks=="" ? "" : ", "+Lans.g("TableClaimProc","Remarks")+": "+remarks);
+		}
+
+		///<summary>After staff have seen the claim as it is now and said that this is another payment: the rows that the entry follows go with their times of now.</summary>
+		public static void TakeTimes(ClaimPaymentEntry claimPaymentEntry,ClaimRowsKnown claimRowsKnown) {
+			foreach(ClaimPaymentEntryProceduresItem item in claimPaymentEntry.Procedures??new List<ClaimPaymentEntryProceduresItem>()) {
+				DateTime? dateTime=claimRowsKnown.GetTime(item.FromClaimProcNum??0);
+				if(item.SecDateTEdit!=null && dateTime?.Year>1880) {
+					item.SecDateTEdit=PracticeClock.ToApiOrByThisComputer(dateTime.Value);
+				}
+			}
+		}
+
+		///<summary>The payments that are stored on the claim, for staff who are asked whether theirs is one of them.</summary>
+		public static string GetStoredText(IEnumerable<ClaimProc> listClaimProcs) {
+			const int COUNT_SHOWN=10;
+			List<ClaimProc> listPayments=listClaimProcs.Where(x => x.Status.In(ClaimProcStatus.Received,ClaimProcStatus.Supplemental,ClaimProcStatus.CapClaim) && (x.InsPayAmt!=0 || x.WriteOff!=0 || x.ProcNum==0)).ToList();
+			if(listPayments.Count==0) {
+				return Lans.g("FormClaimEdit","No payment is stored on this claim now.");
+			}
+			string text=Lans.g("FormClaimEdit","Stored on this claim now:");
+			foreach(ClaimProc claimProc in listPayments.Take(COUNT_SHOWN)) {
+				text+="\r\n- "+claimProc.DateCP.ToString("d",CultureInfo.CurrentCulture)+", "+(claimProc.ProcNum==0 ? Lans.g("FormClaimEdit","Total Payment") : claimProc.Status==ClaimProcStatus.Supplemental
+					? Lans.g("FormClaimEdit","Supplemental") : Lans.g("FormClaimEdit","By Procedure"))+": "+Lans.g("TableClaimProc","Ins Pay")+" "+claimProc.InsPayAmt.ToString("n",CultureInfo.CurrentCulture)+", "
+					+Lans.g("TableClaimProc","Write-off")+" "+claimProc.WriteOff.ToString("n",CultureInfo.CurrentCulture);
+			}
+			return text+(listPayments.Count>COUNT_SHOWN ? "\r\n- ..." : "");
 		}
 
 		///<summary>A payment window's save through receiveClaimPayment (with the claim's ETag): the rows, the claim's totals and status, the security
 		///log, ClaimPayEntry.SaveSideEffects, the supplemental transfers removed and the next insurance's claims (a Print answer's claims printed by
 		///the program), all the API's. False with errorText "" when a question was cancelled, with the API's words when refused: nothing written.
 		///actionVersionRead: ApiClaims.ReceiveClaimPayment. funcAskAgain: MoneySaves.TryAgain, for a save that may be unfinished, whose text it has shown: errorText is "" then. saved: the window's, the
-		///same for each of its payments (ApiClaims.SaveMoney). eTagRead: ApiClaims.ReceiveClaimPayment.</summary>
+		///same for each of its payments (ApiClaims.SaveMoney). funcReadVersion: ApiClaims.ReceiveClaimPayment.
+		///actionClaimChanged: gets the text when nothing was saved since the claim is not as the window read it, for a window that asks what to do with the entry; errorText is "" then.</summary>
 		public static bool ReceiveClaimPayment(long claimNum,ClaimPaymentEntry claimPaymentEntry,Func<ApiQuestion,string?> funcAsk,out string errorText,Action? actionVersionRead=null,
-			Func<string,bool>? funcAskAgain=null,object? saved=null,string eTagRead="")
+			Func<string,bool>? funcAskAgain=null,object? saved=null,Func<string>? funcReadVersion=null,Action<string>? actionClaimChanged=null)
 		{
 			errorText="";
 			object savedUsed=saved??new object();
 			try {
 				Api.Claim? claim=ClaimsNextInsurance.SendAsking(funcAskUsed => Api.Ledger.MoneySaves.TryAgain(
-					() => ApiClaims.ReceiveClaimPayment(claimNum,claimPaymentEntry,funcAskUsed,actionVersionRead,savedUsed,eTagRead),funcAskAgain),funcAsk);
+					() => ApiClaims.ReceiveClaimPayment(claimNum,claimPaymentEntry,funcAskUsed,actionVersionRead,savedUsed,funcReadVersion),funcAskAgain),funcAsk);
 				return claim!=null;
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("CLAIMS-MOVE: receiveClaimPayment ("+claimPaymentEntry.Mode+") for claim "+claimNum.ToString(CultureInfo.InvariantCulture)
 					+" refused: "+ex.ToLogLine());
+				if(ex.Code==Api.Ledger.MoneySaves.CodeClaimChanged && actionClaimChanged!=null) {
+					actionClaimChanged(ex.Message);
+					return false;
+				}
 				errorText=funcAskAgain!=null && Api.Ledger.MoneySaves.IsMaybeUnfinished(ex) ? "" : ClaimsAreaRouted.GetUserText(ex);
 				return false;
 			}

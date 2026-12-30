@@ -142,11 +142,17 @@ namespace OpenPmsDentalBusiness {
 					string? answer=Ask(x,funcAskUsed,claimLaunchReport,1);
 					stopwatch.Restart();
 					return answer;
-				}),funcAsk)!=null;
+				},() => actionShow(Lans.g("Eclaims","This was the same Resend as the one that got no answer before: the claim was sent again once, not twice.")+"\r\n"
+					+Lans.g("Eclaims","If you changed something on the claim since then, press Resend once more."))),funcAsk)!=null;
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("CLAIMS-MOVE: resendClaim for claim "+claimNum.ToString(CultureInfo.InvariantCulture)+" failed: "+ex.ToLogLine());
-				return IsTakenAnyway(ex,new List<long> { claimNum },stopwatch.Elapsed,actionShow,claimLaunchReport);
+				claimLaunchReport??=new ClaimLaunchReport();
+				bool isTaken=IsTakenAnyway(ex,new List<long> { claimNum },stopwatch.Elapsed,actionShow,claimLaunchReport,isResend:true);
+				if(!claimLaunchReport.IsUnconfirmed) {
+					ApiClaims.SettleResend(claimNum,isReplacement);
+				}
+				return isTaken;
 			}
 		}
 
@@ -195,7 +201,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>After a failed send of the claims, timeSpan ago: true when they went all the same (the send is all or nothing). A refusal is shown and
 		///false. When it cannot be known, that is shown, and claimLaunchReport says so.</summary>
 		private static bool IsTakenAnyway(ApiException apiException,List<long> listClaimNums,TimeSpan timeSpan,Action<string> actionShow,
-			ClaimLaunchReport? claimLaunchReport)
+			ClaimLaunchReport? claimLaunchReport,bool isResend=false)
 		{
 			if(!MayHaveBeenTaken(apiException)) {
 				if(claimLaunchReport!=null && apiException.Status==409 && apiException.Code==ApiClaims.CodeMayBeWithPayer) {
@@ -233,6 +239,11 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(claimLaunchReport!=null) {
 				claimLaunchReport.IsUnconfirmed=true;
+			}
+			if(isResend) {//it was Sent before, so Claim Status tells nothing
+				actionShow(Lans.g("Eclaims","It is not known whether this claim was sent.")+"\r\n"+ClaimsAreaRouted.GetUserText(apiException)+"\r\n\r\n"
+					+Lans.g("Eclaims","It may have been sent again. Look at the claim's history before you press Resend."));
+				return false;
 			}
 			actionShow((listClaimNums.Count==1 ? Lans.g("Eclaims","It is not known whether this claim was sent.")
 				: Lans.g("Eclaims","It is not known whether these claims were sent."))+"\r\n"+ClaimsAreaRouted.GetUserText(apiException)+"\r\n\r\n"

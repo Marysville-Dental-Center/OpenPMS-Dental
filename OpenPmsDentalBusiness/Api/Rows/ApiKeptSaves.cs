@@ -46,7 +46,9 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		private readonly Dictionary<string,string> _dictBusy=new Dictionary<string,string>(StringComparer.Ordinal);
 
 		///<summary>Saves of money that nobody knows the end of, by what was saved: also when the window was closed and the same is entered again, and whatever was saved in between.</summary>
-		private readonly Dictionary<string,(ApiKeptSave apiKeptSave,DateTimeOffset dateTime)> _dictUnsettled=new Dictionary<string,(ApiKeptSave apiKeptSave,DateTimeOffset dateTime)>(StringComparer.Ordinal);
+		private readonly Dictionary<string,(ApiKeptSave apiKeptSave,DateTimeOffset dateTime,string record)> _dictUnsettled=new Dictionary<string,(ApiKeptSave apiKeptSave,DateTimeOffset dateTime,string record)>(StringComparer.Ordinal);
+		///<summary>The keys of those that SettleRecord ended: a window that still has one takes a new key.</summary>
+		private readonly HashSet<string> _hashSetSettled=new HashSet<string>(StringComparer.Ordinal);
 		///<summary>The API keeps a key 24 hours.</summary>
 		private static readonly TimeSpan _timeUnsettled=TimeSpan.FromHours(23);
 
@@ -70,19 +72,38 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		///<summary>The save of money with this signature that got no answer, from any window; null for none. Sent again, it goes with its key, and is never there twice.</summary>
 		public ApiKeptSave? GetUnsettled(string signature) {
 			lock(_lock) {
-				return _dictUnsettled.TryGetValue(signature,out (ApiKeptSave apiKeptSave,DateTimeOffset dateTime) unsettled) && _timeProvider.GetUtcNow()-unsettled.dateTime<_timeUnsettled
+				return _dictUnsettled.TryGetValue(signature,out (ApiKeptSave apiKeptSave,DateTimeOffset dateTime,string record) unsettled) && _timeProvider.GetUtcNow()-unsettled.dateTime<_timeUnsettled
 					? unsettled.apiKeptSave : null;
 			}
 		}
 
-		///<summary>isSettled: the API answered it, or refused it. Else nobody knows whether it was done.</summary>
-		public void NoteMoney(ApiKeptSave apiKeptSave,bool isSettled) {
+		///<summary>After a later save of the same record went through (record: "ClaimNum=81"): the API lets none through while an earlier one is unfinished, so the earlier ones are over, and what became of them is
+		///what the record shows. The same content again is meant anew: with the old key it would be answered as the first time, and not be done.</summary>
+		public void SettleRecord(string record) {
+			lock(_lock) {
+				foreach(KeyValuePair<string,(ApiKeptSave apiKeptSave,DateTimeOffset dateTime,string record)> pair in new List<KeyValuePair<string,(ApiKeptSave apiKeptSave,DateTimeOffset dateTime,string record)>>(_dictUnsettled)) {
+					if(record!="" && pair.Value.record==record) {
+						_hashSetSettled.Add(pair.Value.apiKeptSave.IdempotencyKey);
+						_dictUnsettled.Remove(pair.Key);
+					}
+				}
+			}
+		}
+
+		public bool IsSettledByRecord(ApiKeptSave apiKeptSave) {
+			lock(_lock) {
+				return _hashSetSettled.Contains(apiKeptSave.IdempotencyKey);
+			}
+		}
+
+		///<summary>isSettled: the API answered it, or refused it. Else nobody knows whether it was done. record: SettleRecord; "": no later save says anything of it.</summary>
+		public void NoteMoney(ApiKeptSave apiKeptSave,bool isSettled,string record="") {
 			lock(_lock) {
 				if(isSettled) {
 					_dictUnsettled.Remove(apiKeptSave.Signature);
 				}
 				else {
-					_dictUnsettled[apiKeptSave.Signature]=(apiKeptSave,_timeProvider.GetUtcNow());
+					_dictUnsettled[apiKeptSave.Signature]=(apiKeptSave,_timeProvider.GetUtcNow(),record);
 				}
 			}
 		}

@@ -303,6 +303,11 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 			return ApiSaveScope.GetScreen<ClaimEditScreen>()?.GetKept(claimNum)!=null;
 		}
 
+		///<summary>The next Read asks: what was kept is older than what the window has read since.</summary>
+		internal static void ForgetKept() {
+			ApiSaveScope.GetScreen<ClaimEditScreen>()?.Forget();
+		}
+
 		///<summary>The claim with its attachments, a copy of the caller's own. Null: it does not exist any more.</summary>
 		public static DbClaim? ReadClaim(long claimNum) {
 			return Read(claimNum)?.Claim.Copy();

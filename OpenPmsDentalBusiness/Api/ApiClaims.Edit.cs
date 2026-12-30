@@ -37,7 +37,7 @@ namespace OpenPmsDentalBusiness.Api {
 			string? eTagRead=null,ApiNamedScreen? apiNamedScreen=null)
 		{
 			string eTag=eTagRead??GetClaimETag(claimNum);
-			return SendAnswering(dictAnswers => {
+			ApiResponse<Claim>? apiResponse=SendAnswering(dictAnswers => {
 				JsonObject jsonObjectBody=(JsonObject)jsonObjectSave.DeepClone();
 				if(dictAnswers!=null) {
 					JsonObject jsonObjectAnswers=new JsonObject();
@@ -49,6 +49,10 @@ namespace OpenPmsDentalBusiness.Api {
 				return Send<Claim>(new ApiCall(ApiOperations.SaveClaimEdit) { PathValues=PathClaim(claimNum),IfMatch=eTag,Body=jsonObjectBody,
 					Query=QueryContext(context),Screen=apiNamedScreen });
 			},funcAsk);
+			if(apiResponse!=null) {
+				GetSession().KeptSaves.SettleRecord(GetRecord(PathClaim(claimNum)));
+			}
+			return apiResponse;
 		}
 
 		///<summary>splitClaim: the procedures leave the claim for a new claim, as the program's InsertSplitClaim makes it. Throws ApiException (409 when
@@ -155,14 +159,16 @@ namespace OpenPmsDentalBusiness.Api {
 		///CheckAmt their paid total. clinicNum null: the claim's clinic. source (CLAIMS-MOVE-11): SourceUnfinalizedInsPay for Create Check, for its own
 		///nothing to attach words; null for Edit Claim's. jsonArrayClaimProcs: the claim's rows as the window shows them, only for an API that takes them.
 		///Throws ApiException (409 nothing_to_attach and the program's refusals in its words; 412 when one of those rows was changed since).</summary>
-		public static ClaimPayment CreateClaimPaymentBatchFinalize(long finalizeClaimNum,bool isThisClaimOnly,long? clinicNum,string? source=null,JsonArray? jsonArrayClaimProcs=null) {
+		public static ClaimPayment CreateClaimPaymentBatchFinalize(long finalizeClaimNum,bool isThisClaimOnly,long? clinicNum,string? source=null,JsonArray? jsonArrayClaimProcs=null,
+			object? saved=null)
+		{
 			JsonObject body=(JsonObject)JsonSerializer.SerializeToNode(new CreateClaimPaymentBatchRequest {
 				FinalizeClaimNum=finalizeClaimNum,ThisClaimOnly=isThisClaimOnly ? true : (bool?)null,ClinicNum=clinicNum,
 				Source=string.IsNullOrEmpty(source) ? null : source },ApiJson.Options)!;
 			if(jsonArrayClaimProcs!=null) {
 				body["ClaimProcs"]=jsonArrayClaimProcs;
 			}
-			return SaveMoney<ClaimPayment>(new object(),ApiOperations.CreateClaimPaymentBatch,null,body)!.Value ?? new ClaimPayment();
+			return SaveMoney<ClaimPayment>(saved??new object(),ApiOperations.CreateClaimPaymentBatch,null,body)!.Value ?? new ClaimPayment();
 		}
 
 		///<summary>setClaimPaymentRowOrder: each listed claim's rows on the payment get its row (ClaimProcs.SetPaymentRow); claims not listed keep

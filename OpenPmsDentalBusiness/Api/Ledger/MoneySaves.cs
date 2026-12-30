@@ -60,11 +60,23 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				+G("If it is neither done nor listed, nothing was saved.");
 		}
 
-		///<summary>A payment by total that was not sent, or refused, since the claim is not as the window showed it: the payment that is there now may be the same one. The window shows the claim again after it.</summary>
-		public static ApiException MakeClaimChanged(string requestId="") {
-			return ApiPreconditionFailedException.WithMessage(ApiOperations.ReceiveClaimPayment.OperationId,"precondition_failed",requestId,
-				G("The claim was changed after this window read it, so nothing was saved now. The window shows it as it is now. Look at its payments before you enter this one again: it may be there already."));
+		///<summary>Tells staff that a save was the same as an earlier one without an answer (GetTextOfEarlier). Set by the program; null in tests.</summary>
+		public static Action<string>? ActionTellEarlier { get; set; }
+
+		///<summary>A new window sent what an earlier one had sent without an answer: it went as that one, so it is there once. That may not be what was meant: it can have been deleted since, or a second one was.</summary>
+		public static string GetTextOfEarlier() {
+			return G("This was the same save as one that got no answer before, so it went as that one: it is done once, not twice.")+"\r\n\r\n"
+				+G("Look whether it is there. If somebody deleted or changed it since then, or if you meant another one, enter it once more.");
 		}
+
+		///<summary>A payment that was not sent, or refused, since the claim is not as the window showed it: the payment that is there now may be the same one. The window shows the claim again after it.</summary>
+		public static ApiException MakeClaimChanged(string requestId="") {
+			return ApiPreconditionFailedException.WithMessage(ApiOperations.ReceiveClaimPayment.OperationId,CodeClaimChanged,requestId,
+				G("The claim was changed after this window read it, so nothing was saved now. The window shows it as it is now. Look at its payments: this one may be there already."));
+		}
+
+		///<summary>The program's own, of MakeClaimChanged.</summary>
+		public const string CodeClaimChanged="claim_changed_since_read";
 
 		///<summary>For a window that has closed what was typed in by the time it is saved, and so has no button to press again: the same save is sent again as often as the user says so. funcSend sends it
 		///with what it was sent with before (its Idempotency-Key); funcAskAgain shows the text and returns whether to try again. Null: not asked.</summary>

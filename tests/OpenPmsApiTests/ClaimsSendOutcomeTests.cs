@@ -309,8 +309,55 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual(ClaimSendOutcome.NotKnown,Send(isResend,out claimStatus));
 				Assert.AreEqual("W",claimStatus);
 				StringAssert.StartsWith(_listShown.Single(),"It is not known whether this claim was sent.");
-				StringAssert.Contains(_listShown.Single(),"look at Claim Status");
+				StringAssert.Contains(_listShown.Single(),isResend ? "It may have been sent again. Look at the claim's history before you press Resend." : "look at Claim Status");
+				Assert.AreEqual(!isResend,_listShown.Single().Contains("Claim Status",StringComparison.Ordinal),"A claim that is sent again was Sent before.");
 			}
+		}
+
+		///<summary>Resend without an answer, of which nothing is known: pressed again, it is the same one, and staff read that the claim went once. After that, or once it is known, Resend is a new one.</summary>
+		[TestMethod]
+		public void Resend_AnswerLost_PressedAgain_GoesOnce() {
+			string eTag="\"5\"";
+			Fake.Answer("getClaim",call => FakeClaimsApi.Json(200,new Claim { ClaimNum=81 },eTag));
+			Dictionary<string,string> dictTaken=new Dictionary<string,string>();
+			bool isLost=true;
+			bool isArriving=true;
+			Fake.Answer("resendClaim",call => {
+				if(isArriving && !dictTaken.ContainsKey(call.IdempotencyKey)) {
+					if(call.IfMatch!=eTag) {
+						return FakeClaimsApi.Problem(412,"precondition_failed","Changed",null);
+					}
+					dictTaken[call.IdempotencyKey]=call.IfMatch;
+					eTag="\"6\"";//its dates are another now
+				}
+				return isLost ? new FakeAnswer { IsAbort=true } : FakeClaimsApi.Json(200,new Claim { ClaimNum=81 });
+			});
+			Assert.AreEqual(ClaimSendOutcome.NotKnown,Send(isResend:true,out _));
+			isLost=false;
+			Assert.AreEqual(ClaimSendOutcome.Sent,Send(isResend:true,out _));
+			Assert.AreEqual(1,dictTaken.Count);
+			StringAssert.Contains(_listShown.Single(),"the claim was sent again once, not twice");
+			Assert.AreEqual(ClaimSendOutcome.Sent,Send(isResend:true,out _));
+			Assert.AreEqual(2,dictTaken.Count,"On purpose.");
+			Assert.AreEqual(0,_listShown.Count);
+			//It never arrived, and the claim was changed since: a new one, without a word.
+			isLost=true;
+			isArriving=false;
+			Assert.AreEqual(ClaimSendOutcome.NotKnown,Send(isResend:true,out _));
+			isLost=false;
+			isArriving=true;
+			eTag="\"7\"";
+			Assert.AreEqual(ClaimSendOutcome.Sent,Send(isResend:true,out _));
+			Assert.AreEqual(3,dictTaken.Count);
+			Assert.AreEqual(0,_listShown.Count);
+			//Its transaction is there: that one is over, and the next is a new one.
+			isLost=true;
+			B.ClaimsSendRouted.FuncReadSentWithinOverride=(listClaimNums,seconds) => listClaimNums;
+			Assert.AreEqual(ClaimSendOutcome.Sent,Send(isResend:true,out _));
+			isLost=false;
+			Assert.AreEqual(ClaimSendOutcome.Sent,Send(isResend:true,out _));
+			Assert.AreEqual(5,dictTaken.Count);
+			Assert.AreEqual(0,_listShown.Count);
 		}
 
 		///<summary>The API hands the batch over before it marks the claims: an error of its own may come after that.</summary>

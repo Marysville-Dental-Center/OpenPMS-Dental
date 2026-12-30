@@ -102,17 +102,24 @@ have one home (`MoneySaves`):
 | `save_unfinished`, `split_unfinished`, `plan_unfinished`: another save has to end first | "An earlier save is not finished yet, so nothing was saved now. ... Look again then, before you enter anything: it may be the same entry." | nothing was written; the key is free |
 
 - **The same key, always.** A save of money is sent again with the key of the try that got no answer: from the same window, and also from a new one after the first was closed (`ApiKeptSaves`; `LedgerCalls.Save` for the ledger, `ApiClaims.SaveMoney`
-  for the claims area: `receiveClaimPayment`, `receiveEraClaim`, `splitClaim`, `splitEraClaim`, `autoProcessEra`, `finalizeEraPayment`, `createClaimPayment`, `createClaimPaymentBatch`, `updateClaimPayment`). Until 2026-12-30 the claims area took a new key for
+  for the claims area: `receiveClaimPayment`, `receiveEraClaim`, `splitClaim`, `splitEraClaim`, `autoProcessEra`, `finalizeEraPayment`, `createClaimPayment`, `createClaimPaymentBatch`, `updateClaimPayment`, `createInsuranceAdjustment`, `resendClaim`). Until 2026-12-30 the claims area took a new key for
   each press, so a payment whose answer was lost could be entered twice.
 - **What was changed since** goes with the old key too, in the window that is still open. If the first one arrived, the API refuses it, and staff read "This was saved before, but the OpenPMS API's answer did not arrive, and it was changed since. Close the window
   and open it again to see what was saved." If it never arrived, the changed one is saved.
 - **Edit Claim** has closed what was typed in (By Total, By Procedure, Supplemental) by the time it is saved, so there is no button to press again: it asks "Try it once more now? It is the same save: nothing is saved twice." So does the
   payment window of an ERA, whose answers to the API's questions go with it. Nothing is read anew before the same save is sent again; after No the claim is.
-- **A payment by total** is a new row, which nothing in the request tells from one that is there already. So it goes with the version of the claim that the window read last (`If-Match`), not with one read at the save: a claim that was
-  changed since refuses it, and staff read "Look at its payments before you enter this one again: it may be there already." A window that reads the database looks for a total row that it does not show, and says the same. By Procedure, Supplemental
-  and the payments typed into the grid send the times of their rows (`SecDateTEdit`) as the window read them.
+- **A payment on a claim that is not as the window read it** is not sent. By Total and Supplemental make new rows, which nothing in the request tells from ones that are there already, and the row that a supplemental payment follows
+  need not change with it. So the claim is read with its version (`If-Match`), and its rows are compared with those that the window read last (`ClaimRowsKnown`); a change after that look is refused by the API. Edit Claim then shows the
+  claim as it is now, and the message has the payments that are stored, with their dates and amounts, and what was typed. For By Total and Supplemental it asks "Enter it as another payment?"; By Procedure is entered again from the rows as
+  they are. Pay in Place compares the rows that were typed on.
+- **An old key is not used for something new.** Once a later save of the same claim or insurance payment went through, the earlier ones are over, and the window shows what became of them: the same content again is a new save. Where no record
+  tells that (a new check, an ERA's Auto Process, an insurance adjustment), a new window's save that went as an earlier one says so: "it is done once, not twice. Look whether it is there. If somebody deleted or changed it since then, or if you
+  meant another one, enter it once more."
+- **Batch and This Claim Only** (`createClaimPaymentBatch`) ask "Try it once more now?" too, as the button itself would find the claim's rows on the check already and nothing to attach. After No staff read where to look for the check.
 - **Edit Insurance Payment** asks before it closes after a Save without an answer, and the list of insurance payments behind it is read again. `createClaimPayment` has no guard of its own against a second one, nor against a second automatic deposit.
 - **The open windows are asked for again** 75 and 150 seconds after such a save, whether or not an event told of it (`ApiSaveScope`).
+- **Resend** of a claim says after a lost answer "It may have been sent again. Look at the claim's history before you press Resend." Pressed again it is the same Resend, and staff read that the claim went once; when the claim was
+  changed since and the first never arrived, it is a new one.
 - **A card that is run** has its own words ([card-transactions-window.md](card-transactions-window.md)): "press it again" is not for a card.
 
 Tests: `ClaimMoneySavesTests` (each save, its answer lost or an error of the server; pressed again, changed, closed and entered again), `LedgerPaymentTests`, `UnfinishedSaveTests`.

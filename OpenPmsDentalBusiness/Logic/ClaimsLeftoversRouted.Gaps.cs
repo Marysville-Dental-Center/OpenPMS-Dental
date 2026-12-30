@@ -77,7 +77,13 @@ namespace OpenPmsDentalBusiness {
 				try {
 					claimProcApi=ApiClaims.CreateInsuranceAdjustment(new CreateInsuranceAdjustmentRequest { PatNum=claimProc.PatNum,PlanNum=claimProc.PlanNum,
 						InsSubNum=claimProc.InsSubNum,ProcDate=dateProc,InsPayAmt=insPayAmt,DedApplied=dedApplied,
-						InsEditLog=IsInsAdjustmentLogged() ? true : (bool?)null });
+						InsEditLog=IsInsAdjustmentLogged() ? true : (bool?)null },claimProc);
+				}
+				catch(ApiException ex) when(Api.Ledger.MoneySaves.IsMaybeUnfinishedSave(ex)) {
+					Refused("createInsuranceAdjustment","plan "+Num(claimProc.PlanNum),ex,out _);
+					errorText=Lans.g("FormInsAdj","The OpenPMS API did not answer, so this adjustment may be saved already.")+"\r\n\r\n"
+						+Lans.g("FormInsAdj","Press Save again: it is not saved twice. Or close the window, and look in the list of adjustments first.");
+					return false;
 				}
 				catch(ApiException ex) {
 					return Refused("createInsuranceAdjustment","plan "+Num(claimProc.PlanNum),ex,out errorText);

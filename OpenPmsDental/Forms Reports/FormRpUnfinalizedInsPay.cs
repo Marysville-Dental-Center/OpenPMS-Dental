@@ -229,7 +229,7 @@ namespace OpenPmsDental {
 			if(isServed) {
 				//CLAIMS-MOVE-11: Source UnfinalizedInsPay, so nothing to attach is refused in Create Check's own words.
 				claimPayment=ClaimsPaymentRouted.CreateFinalizePayment(unfinalPay.ClaimCur.ClaimNum,false,unfinalPay.ClinicCur.ClinicNum,ReadMade,
-					out string errorText,OpenPmsDentalBusiness.Api.ApiClaims.SourceUnfinalizedInsPay);
+					out string errorText,OpenPmsDentalBusiness.Api.ApiClaims.SourceUnfinalizedInsPay,funcAskAgain:text => ClaimL.AskSaveAgain(this,text));
 				if(claimPayment==null) {
 					MessageBox.Show(this,errorText);
 					return;
