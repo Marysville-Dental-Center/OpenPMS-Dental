@@ -159,6 +159,8 @@ One exam, one problem, one reason why something was not done, one prescription, 
 Reconcile Allergies finds the practice's definition of each received allergy in the list that the window has; it asked for each row.
 
 **Procedures by their numbers**, with their newest notes, what claims and payments have of them, and the procedures that an auto note in a group note is filled for, are read through the API in the data methods: one call, two with the notes.
+**Open:** the lists of claims' and payments' rows are not for a user who has the Chart or the Appointments module alone, where the program asks no right before a completed appointment's provider is compared. For such a user that
+question ends in a refusal until the service or the program is changed.
 Edit several procedures asks nothing before its save: the save checks the appointments' days and the claims, and asks what is to be asked. From the database it asks for all their appointments at once.
 
 ## 10. The patient dashboard

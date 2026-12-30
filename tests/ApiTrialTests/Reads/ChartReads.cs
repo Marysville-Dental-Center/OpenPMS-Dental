@@ -45,10 +45,11 @@ namespace ApiTrialTests.Reads {
 			yield return new ReadTrial("Procedures by their numbers") { Covers=new[] { "Procedures.GetManyProc" },Operations=new[] { ApiRowTables.Get<DbProcedure>().List!,ApiRowTables.Get<ProcNote>().List! },
 				Rights=new[] { EnumPermType.ChartModule },
 				Cases=x => new[] { false,true }.Select(withNotes => new ReadCase(withNotes ? "with their notes" : "without notes",() => FamilyReads.MakeRows("Procedures",Procedures.GetManyProc(GetProcNumsThere(x),withNotes).OrderBy(y => y.ProcNum)))) };
-			yield return new ReadTrial("What claims and payments have of procedures") { Covers=new[] { "ClaimProcs.RefreshForProcs","PaySplits.GetPaySplitsFromProcs" },
-				Operations=new[] { ApiRowTables.Get<DbClaimProc>().List!,ApiRowTables.Get<PaySplit>().List! },Rights=new[] { EnumPermType.ChartModule },Cases=x => new[] {
-					new ReadCase("claims",() => FamilyReads.MakeRows("ClaimProcs",ClaimProcs.RefreshForProcs(GetProcNumsThere(x)).OrderBy(y => y.ClaimProcNum))),
-					new ReadCase("payments",() => FamilyReads.MakeRows("PaySplits",PaySplits.GetPaySplitsFromProcs(GetProcNumsThere(x)).OrderBy(y => y.SplitNum))) } };
+			yield return new ReadTrial("What claims have of procedures") { Covers=new[] { "ClaimProcs.RefreshForProcs" },Operations=new[] { ApiRowTables.Get<DbClaimProc>().List! },
+				Rights=new[] { EnumPermType.ClaimView,EnumPermType.AccountModule,EnumPermType.TPModule },
+				Cases=x => new[] { new ReadCase("the newest",() => FamilyReads.MakeRows("ClaimProcs",ClaimProcs.RefreshForProcs(GetProcNumsThere(x)).OrderBy(y => y.ClaimProcNum))) } };
+			yield return new ReadTrial("What payments have of procedures") { Covers=new[] { "PaySplits.GetPaySplitsFromProcs" },Operations=new[] { ApiRowTables.Get<PaySplit>().List! },Rights=new[] { EnumPermType.AccountModule },
+				Cases=x => new[] { new ReadCase("the newest",() => FamilyReads.MakeRows("PaySplits",PaySplits.GetPaySplitsFromProcs(GetProcNumsThere(x)).OrderBy(y => y.SplitNum))) } };
 			yield return new ReadTrial("What was charted on a visit's day") { Covers=new[] { "VisitChart.Read" },Operations=new[] { ApiOperations.ListProcedureGroupNotes,ApiRowTables.Get<DbProcedure>().List!,
 				ApiRowTables.Get<ProcNote>().List! },Rights=new[] { EnumPermType.ChartModule },//and listAppointments by AptNums, which the generated client does not have with ChartModule yet
 				Cases=x => GetGroupNums(x).Concat(GetProcNumsThere(x).Take(3)).Distinct().Select(procNum => new ReadCase("the day of ProcNum "+procNum,() => {
