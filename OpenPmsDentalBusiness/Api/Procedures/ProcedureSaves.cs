@@ -344,40 +344,40 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		#endregion Edit Procedure
 
 		#region Chart entry
+		///<summary>READS-TP: whether a new procedure goes with only what was typed or chosen, so that nobody reads the coverage and the fees for it: the provider, the clinic, the place of service, the site, the medical
+		///and diagnostic codes and the fee are then the API's to fill in, by the rule of ChartModules.SetFieldsForEntry. apiAreaRead: the area whose reading brings the screen that asks. NOT TO BE SWITCHED ON before the API
+		///gives what tests/BTPTests/ProcedureEntryCases.json expects (docs/port-notes/READS-TP.md, "The buttons").</summary>
+		public static bool IsLeftToApi(ApiArea apiAreaRead) {
+			return ProceduresArea.IsOn() && ApiRouting.IsReadInThisBuild(apiAreaRead);
+		}
+
+		///<summary>For Add and EnterClick: the columns that every entry has (code, tooth, surface, range, dates, priority, status), and those of arrayAlso, which the user chose or the window shows: a column not named is
+		///left out, so that a fee of 0 that was typed is still sent when ProcFee is named. Quantity is one of them only when named; the API takes 1.</summary>
+		public static string[] GetColumnsTyped(params string[] arrayAlso) {
+			return new[] { nameof(Procedure.CodeNum),nameof(Procedure.ToothNum),nameof(Procedure.Surf),nameof(Procedure.ToothRange),nameof(Procedure.DateTP),nameof(Procedure.ProcDate),nameof(Procedure.Priority),
+				nameof(Procedure.ProcStatus) }.Concat(arrayAlso).ToArray();
+		}
+
 		///<summary>Adds procedures as one click of the chart or of the Treatment Plan module's Add Procedures does. Each row holds what was entered and the
 		///program's defaults (its provider, fee, place of service, ...), its Note the first note; its ProcNum and columns are set to what is stored.
 		///listMultiVisitGroups: groups of places in listProcedures. source: who enters them (ProcedureSources), null for the chart.
 		///dateAppt: with ProcedureSources.Appointment, the day of the appointment. listTeethSelected: the chart's, which the Audit Trail names for a completed one; null for each
-		///procedure's own. listLingualClassV: those of listProcedures whose L is a Class V (L5).</summary>
+		///procedure's own. listLingualClassV: those of listProcedures whose L is a Class V (L5). arrayColumnsTyped (GetColumnsTyped): only these columns are sent, and the API fills in the
+		///others; null: every column of the row.</summary>
 		public static void Add(long patNum,List<Procedure> listProcedures,List<long>? listTreatPlanNums,List<List<int>>? listMultiVisitGroups,string? source,
-			Func<ApiQuestion,string?>? funcAsk,DateTime dateAppt=default(DateTime),List<string>? listTeethSelected=null,List<Procedure>? listLingualClassV=null)
-		{
-			Add(patNum,listProcedures,listTreatPlanNums,listMultiVisitGroups,source,funcAsk,dateAppt,listTeethSelected,listLingualClassV,ToEntry);
-		}
-
-		///<summary>READS-TP: as Add, of rows that have only what was entered (code, tooth, surface, range, dates, priority, status): no other column is sent, so the API fills it in.</summary>
-		public static void AddEntered(long patNum,List<Procedure> listProcedures,List<long>? listTreatPlanNums,string source,Func<ApiQuestion,string?>? funcAsk,List<Procedure> listLingualClassV) {
-			Add(patNum,listProcedures,listTreatPlanNums,null,source,funcAsk,default(DateTime),null,listLingualClassV,procedure => {
-				JsonObject jsonObject=ToEntry(procedure);
-				foreach(string column in jsonObject.Select(x => x.Key).Where(x => !_arrayColumnsEntered.Contains(x)).ToList()) {
-					jsonObject.Remove(column);
-				}
-				return jsonObject;
-			});
-		}
-
-		private static readonly string[] _arrayColumnsEntered=new[] { nameof(Procedure.CodeNum),nameof(Procedure.ToothNum),nameof(Procedure.Surf),nameof(Procedure.ToothRange),nameof(Procedure.DateTP),nameof(Procedure.ProcDate),nameof(Procedure.Priority),
-			nameof(Procedure.ProcStatus) };
-
-		private static void Add(long patNum,List<Procedure> listProcedures,List<long>? listTreatPlanNums,List<List<int>>? listMultiVisitGroups,string? source,Func<ApiQuestion,string?>? funcAsk,DateTime dateAppt,
-			List<string>? listTeethSelected,List<Procedure>? listLingualClassV,Func<Procedure,JsonObject> funcToEntry)
+			Func<ApiQuestion,string?>? funcAsk,DateTime dateAppt=default(DateTime),List<string>? listTeethSelected=null,List<Procedure>? listLingualClassV=null,string[]? arrayColumnsTyped=null)
 		{
 			if(listProcedures.Count==0) {
 				return;
 			}
 			JsonArray jsonArrayEntries=new JsonArray();
 			foreach(Procedure procedure in listProcedures) {
-				JsonObject jsonObjectEntry=funcToEntry(procedure);
+				JsonObject jsonObjectEntry=ToEntry(procedure);
+				if(arrayColumnsTyped!=null) {
+					foreach(string column in jsonObjectEntry.Select(x => x.Key).Except(arrayColumnsTyped).ToList()) {
+						jsonObjectEntry.Remove(column);
+					}
+				}
 				if(!string.IsNullOrEmpty(procedure.Note)) {
 					jsonObjectEntry["Note"]=procedure.Note;
 				}
@@ -413,9 +413,9 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		///<summary>The procedures of one click of the chart, as the program enters them: one that is refused does not keep the others out. They go in one request; refused as a
 		///whole, each goes alone, so that the refusal is of the right one. funcGetGroups: the multi-visit groups of the procedures given, null for none; groups go only with
 		///the one request. funcAsk: puts a question about a procedure to the user, null for the answer to stop: a declined auto code leaves that procedure out. Throws when
-		///the one request got no answer; when the API goes away later, those not entered yet are among the refused. listLingualClassV: as for Add.</summary>
+		///the one request got no answer; when the API goes away later, those not entered yet are among the refused. listLingualClassV, arrayColumnsTyped: as for Add.</summary>
 		public static ProceduresEntered EnterClick(long patNum,List<Procedure> listProcedures,List<long>? listTreatPlanNums,Func<List<Procedure>,List<List<int>>?> funcGetGroups,
-			Func<ApiQuestion,Procedure,string?> funcAsk,List<string>? listTeethSelected=null,List<Procedure>? listLingualClassV=null)
+			Func<ApiQuestion,Procedure,string?> funcAsk,List<string>? listTeethSelected=null,List<Procedure>? listLingualClassV=null,string[]? arrayColumnsTyped=null)
 		{
 			ProceduresEntered proceduresEntered=new ProceduresEntered();
 			List<Procedure> listLeft=listProcedures.ToList();
@@ -430,7 +430,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 							entryDeclined=entry;
 						}
 						return answer;
-					},listTeethSelected:listTeethSelected,listLingualClassV:listLingualClassV);
+					},listTeethSelected:listTeethSelected,listLingualClassV:listLingualClassV,arrayColumnsTyped:arrayColumnsTyped);
 					proceduresEntered.Entered.AddRange(listLeft);
 					proceduresEntered.IsGrouped=listGroups!=null && listGroups.Count>0;
 					return proceduresEntered;
@@ -450,7 +450,8 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			for(int i=0;i<listLeft.Count;i++) {
 				Procedure procedure=listLeft[i];
 				try {
-					Add(patNum,new List<Procedure> { procedure },listTreatPlanNums,null,null,x => funcAsk(x,procedure),listTeethSelected:listTeethSelected,listLingualClassV:listLingualClassV);
+					Add(patNum,new List<Procedure> { procedure },listTreatPlanNums,null,null,x => funcAsk(x,procedure),listTeethSelected:listTeethSelected,listLingualClassV:listLingualClassV,
+						arrayColumnsTyped:arrayColumnsTyped);
 					proceduresEntered.Entered.Add(procedure);
 				}
 				catch(SetupLists.ApiConfirmDeclinedException ex) {

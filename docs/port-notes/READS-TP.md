@@ -53,6 +53,10 @@ With reading on a button asks for what the module does not have, and for no more
 
 What makes the predeterminations, and the check before an attachment is added to a preauthorization, is of the claims and goes with them.
 
+**For every window that enters a procedure** (Chart, Edit Appointment, dictation) there is one way: `ProcedureSaves.IsLeftToApi` says whether to leave it to the service, `ProcedureSaves.GetColumnsTyped` names what is sent, with the columns that the window shows
+or that were chosen (Edit Appointment: `ProvNum` and `ClinicNum`; dictation: `ProvNum`; the Chart: the diagnosis and the prognosis), and `Add`, `EnterClick` and `AppointmentProcedures.Add` take that as `arrayColumnsTyped`. After the call the procedures have
+every column as it is stored. A new procedure that opens in Edit Procedure first needs its fee before it is stored: that is `lookupFee`, which the program's client does not have yet.
+
 ## Letters
 
 **What a letter says of a patient.** `LetterMergesQueries.GetLetterMergeInfo` asks `getLetterMergeData` for the letter's fields and makes the same table of it as from the database: the answer has facts (a date, a number, an enumeration by its name), and `FormQuery.MakeReadable` writes them as before. So Letter Merge and the chart letters

@@ -429,7 +429,7 @@ namespace OpenPmsDentalBusiness {
 			if(listErrors.Count>0) {
 				throw new ODException(string.Join("\r\n",listErrors));
 			}
-			if(ProceduresArea.IsOn() && Api.ApiRouting.IsReadInThisBuild(Api.ApiArea.TreatmentPlans)) {
+			if(ProcedureSaves.IsLeftToApi(Api.ApiArea.TreatmentPlans)) {
 				return AddEntries(patNum,treatPlanNum,listProcAddEntries,priorityNum,dateTP,toothNumberingNomenclature,funcAsk);
 			}
 			TreatPlan treatPlanActive=TreatPlans.GetActiveForPat(patNum);
@@ -529,7 +529,8 @@ namespace OpenPmsDentalBusiness {
 			}
 			try {
 				ProceduresArea.IsRouted();//throws when the API cannot be used
-				ProcedureSaves.AddEntered(patNum,procAddResult.ListProcedures,treatPlanNum==0 ? null : new List<long> { treatPlanNum },ProcedureSources.TreatmentPlan,funcAsk,listProceduresLingualClassV);
+				ProcedureSaves.Add(patNum,procAddResult.ListProcedures,treatPlanNum==0 ? null : new List<long> { treatPlanNum },null,ProcedureSources.TreatmentPlan,funcAsk,listLingualClassV:listProceduresLingualClassV,
+					arrayColumnsTyped:ProcedureSaves.GetColumnsTyped());
 			}
 			catch(Api.ApiException ex) {
 				throw new ODException(ProcedureCalls.GetPlainText(ex),ex);

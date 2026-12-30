@@ -317,6 +317,33 @@ namespace OpenPmsApi.Tests {
 			_kit.AssertRequests();
 		}
 
+		///<summary>READS-TP: what nobody typed is left out, whichever window enters it, and comes with the answer; what was typed goes, a fee of 0 too.</summary>
+		[TestMethod]
+		public void WithTheColumnsTyped_NothingElseIsSent_AndTheRowsHaveWhatIsStored() {
+			_kit.ServeCreate(call => {
+				foreach(JsonNode? jsonNode in call.Body["Entries"]!.AsArray()) {
+					jsonNode!["ProcFee"]??=88.5;//as the API works it out
+				}
+			});
+			B.Procedure Make() => MakeProcedure(0,x => { x.ProvNum=3; x.ClinicNum=2; x.ProcFee=0; x.SiteNum=6; x.Note="Words."; });
+			void AssertSent(string[] arrayAlso,B.Procedure procedure) {
+				string[] arraySent=_kit.GetBody()["Entries"]!.AsArray().Single()!.AsObject().Select(x => x.Key).ToArray();
+				CollectionAssert.IsSubsetOf(arraySent,ProcedureSaves.GetColumnsTyped(arrayAlso).Append("Note").ToArray());
+				CollectionAssert.IsSubsetOf(new[] { "CodeNum","ProcStatus","Note" }.Concat(arrayAlso).ToArray(),arraySent);
+				Assert.AreEqual(arrayAlso.Contains("ProcFee") ? 0 : 88.5,procedure.ProcFee);
+				Assert.IsTrue(procedure.ProcNum>0);
+			}
+			List<B.Procedure> listProcedures=new List<B.Procedure> { Make() };
+			ProcedureSaves.EnterClick(5,listProcedures,null,x => null,(x,procedure) => null,arrayColumnsTyped:ProcedureSaves.GetColumnsTyped());
+			AssertSent(new string[0],listProcedures[0]);
+			listProcedures=new List<B.Procedure> { Make() };
+			OpenPmsDentalBusiness.Api.AppointmentsArea.AppointmentProcedures.Add(5,listProcedures,DateTime.Today,ProcedureSaves.GetColumnsTyped("ProvNum","ClinicNum"));
+			AssertSent(new[] { "ProvNum","ClinicNum" },listProcedures[0]);
+			listProcedures=new List<B.Procedure> { Make() };
+			ProcedureSaves.Add(5,listProcedures,null,null,ProcedureSources.Dictation,null,arrayColumnsTyped:ProcedureSaves.GetColumnsTyped("ProvNum","ProcFee"));
+			AssertSent(new[] { "ProvNum","ProcFee" },listProcedures[0]);
+		}
+
 		///<summary>LINGUAL-V: the mark that an L is a Class V goes with the procedure, and the program writes its table no longer. Left out, it stays as it is.</summary>
 		[TestMethod]
 		public void ALingualClassV_GoesWithTheProcedure() {
