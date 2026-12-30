@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json.Serialization;
+using DbClaimProc=OpenPmsDentalBusiness.ClaimProc;
 
 namespace OpenPmsDentalBusiness.Api.Clinical {
 	///<summary>One trigger for one patient. Asks when the first automation with something to look at comes, and only then.</summary>
@@ -74,7 +75,7 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 					listQuery.Add(("HasControlledWithoutRx","true"));
 				}
 			}
-			else if(_triggerObj is List<ClaimProc> listClaimProcs && listClaimProcs.Any(x => x.ClaimNum>0)) {
+			else if(_triggerObj is List<DbClaimProc> listClaimProcs && listClaimProcs.Any(x => x.ClaimNum>0)) {
 				listQuery.Add(("ClaimNum",listClaimProcs.First(x => x.ClaimNum>0).ClaimNum.ToString(CultureInfo.InvariantCulture)));
 			}
 			_isSheetNew=false;

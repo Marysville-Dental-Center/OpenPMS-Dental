@@ -392,7 +392,7 @@ namespace OpenPmsDentalBusiness {
 			//if(!String.IsNullOrEmpty(clearinghouseClin.ISA05)) {
 			//	clearinghouseRetVal.ISA05=clearinghouseClin.ISA05;
 			//}
-			if(clearinghouseClin.IsKnown(nameof(SenderTIN)) && !String.IsNullOrEmpty(clearinghouseClin.SenderTIN)) {
+			if(clearinghouseClin.IsKnown(nameof(Clearinghouse.SenderTIN)) && !String.IsNullOrEmpty(clearinghouseClin.SenderTIN)) {
 				clearinghouseRetVal.SenderTIN=clearinghouseClin.SenderTIN;
 			}
 			//if(!String.IsNullOrEmpty(clearinghouseClin.ISA07)) {
@@ -404,7 +404,7 @@ namespace OpenPmsDentalBusiness {
 			//if(!String.IsNullOrEmpty(clearinghouseClin.ISA15)) {
 			//	clearinghouseRetVal.ISA15=clearinghouseClin.ISA15;
 			//}
-			if(clearinghouseClin.IsKnown(nameof(Password)) && !String.IsNullOrEmpty(clearinghouseClin.Password)) {
+			if(clearinghouseClin.IsKnown(nameof(Clearinghouse.Password)) && !String.IsNullOrEmpty(clearinghouseClin.Password)) {
 				clearinghouseRetVal.Password=clearinghouseClin.Password;
 			}
 			if(!String.IsNullOrEmpty(clearinghouseClin.ResponsePath)) {
@@ -413,14 +413,14 @@ namespace OpenPmsDentalBusiness {
 			//if(clearinghouseClin.CommBridge!=0 && clearinghouseClin.CommBridge!=null) {
 			//	clearinghouseRetVal.CommBridge=clearinghouseClin.CommBridge;
 			//}
-			if(clearinghouseClin.IsKnown(nameof(ClientProgram)) && !String.IsNullOrEmpty(clearinghouseClin.ClientProgram)) {
+			if(clearinghouseClin.IsKnown(nameof(Clearinghouse.ClientProgram)) && !String.IsNullOrEmpty(clearinghouseClin.ClientProgram)) {
 				clearinghouseRetVal.ClientProgram=clearinghouseClin.ClientProgram;
 			}
 			//clearinghouseRetVal.LastBatchNumber=;//Not editable is UI and should not be updated here.  See GetNextBatchNumber() above.
 			//if(clearinghouseClin.ModemPort!=0 && clearinghouseClin.ModemPort!=null) {
 			//	clearinghouseRetVal.ModemPort=clearinghouseClin.ModemPort;
 			//}
-			if(clearinghouseClin.IsKnown(nameof(LoginID)) && !String.IsNullOrEmpty(clearinghouseClin.LoginID)) {
+			if(clearinghouseClin.IsKnown(nameof(Clearinghouse.LoginID)) && !String.IsNullOrEmpty(clearinghouseClin.LoginID)) {
 				clearinghouseRetVal.LoginID=clearinghouseClin.LoginID;
 			}
 			if(!String.IsNullOrEmpty(clearinghouseClin.SenderName)) {
@@ -447,7 +447,7 @@ namespace OpenPmsDentalBusiness {
 			//if(!String.IsNullOrEmpty(clearinghouseClin.SeparatorSegment)) {
 			//	clearinghouseRetVal.SeparatorSegment=clearinghouseClin.SeparatorSegment;
 			//}
-			if(clearinghouseClin.IsKnown(nameof(LocationID)) && !String.IsNullOrEmpty(clearinghouseClin.LocationID)) {
+			if(clearinghouseClin.IsKnown(nameof(Clearinghouse.LocationID)) && !String.IsNullOrEmpty(clearinghouseClin.LocationID)) {
 				clearinghouseRetVal.LocationID=clearinghouseClin.LocationID;
 			}
 			clearinghouseRetVal.IsAttachmentSendAllowed=clearinghouseClin.IsAttachmentSendAllowed;
