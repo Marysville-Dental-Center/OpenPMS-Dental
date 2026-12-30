@@ -61,3 +61,4 @@ Perio readings of a patient, of an exam, and its skipped teeth	Missing	result.Me
 Perio readings of a patient, of an exam, and its skipped teeth	Missing	result.OfExams		*SkipTooth*		READS-G10 D
 Perio Chart	Missing	result.Measures		*SkipTooth*		READS-G10 D
 Perio readings of a patient, of an exam, and its skipped teeth	Value	result.Skipped	Teeth	3,3	3	READS-G10 D
+List Clearinghouses	Column	result	LocationID	there	not known	READS-G10 D

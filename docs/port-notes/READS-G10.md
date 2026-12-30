@@ -181,6 +181,7 @@ Found by ReadTrial, each allowed there by a line that names this section.
 | An amount with more than two decimals in an old row | as it is stored | rounded to the cent, and so may what is left of a procedure be a cent less (Select Procedure, `AmountLeft` and `InsPaid`). The comparison tells the first, and counts it as no difference |
 | A choice that no version has, in an old row (`TxtMsgOk`, `ShortCodeOptIn`, `GradeLevel`, `Position`) | the number | the choice without a value: Unknown, or Single |
 | A birth date before 1880 in an old row (`Birthdate`) | as it is stored | none: the program shows none before 1880 either |
+| The list of clearinghouses, a `LocationID` that is a key to sign in with (ClaimConnect) | in the list | only that there is one |
 | Edit Rx, a prescription with a clinic of -1 | -1 | 0, no clinic |
 | Perio Chart, a tooth marked as skipped by two rows (`Teeth`) | skipped twice | skipped once |
 | EHR Measure Events without a first day, an event without a date (seen, and no longer compared) | left out | listed |

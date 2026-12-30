@@ -161,7 +161,7 @@ namespace ApiTrialTests.Reads {
 			}
 			patientData.ListOrthoProcLinks.ForEach(x => listTies.Add(("ortho case",x.ProcNum,0)));
 			patientData.ListProcGroupItems.Where(x => hashSetProcNums.Contains(x.GroupNum)).ToList().ForEach(x => listTies.Add(("group note",x.ProcNum,x.GroupNum)));
-			patientData.ListProcMultiVisits.ForEach(x => listTies.Add(("several visits"+(x.IsInProcess ? ", in process" : ""),x.ProcNum,x.GroupProcMultiVisitNum)));
+			patientData.ListProcMultiVisits.ForEach(x => listTies.Add(("several visits"+(x.IsInProcess && x.ProcStatus==ProcStat.C ? ", in process" : ""),x.ProcNum,x.GroupProcMultiVisitNum)));
 			DataTable table=MakeTable("Ties","Kind","ProcNum","Group");
 			foreach((string kind,long procNum,long group) in listTies.Where(x => hashSetProcNums.Contains(x.procNum)).Distinct()) {
 				table.Rows.Add(kind,procNum,group);

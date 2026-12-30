@@ -4896,6 +4896,9 @@ namespace OpenPmsDentalBusiness {
 			string stringSSN=patSSN;
 			//Turn all but the last four characters into x's if the return value should be masked.
 			if(doMask) {
+				if(patSSN.StartsWith("xxx-xx-",StringComparison.Ordinal)) {
+					return patSSN;//READS-G10: the OpenPMS API masked it, with its dashes; they would become x's
+				}
 				stringSSN=stringSSN.Substring(stringSSN.Length-4,4).PadLeft(stringSSN.Length,'x');
 			}
 			//Apply the US SSN format of xxx-xx-xxxx when the culture is US, and only containted digits before masking.

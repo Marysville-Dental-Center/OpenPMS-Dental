@@ -249,6 +249,7 @@ namespace EFormTests {
 				Assert.IsTrue(Patients.IsSSNMasked(mask,ssn),mask);
 				Assert.IsFalse(Patients.IsSSNMasked(ssn,ssn),ssn);
 				Assert.IsFalse(Patients.IsSSNMasked(ssn),ssn);
+				Assert.AreEqual(mask,Patients.SSNFormatHelper(mask,true),"a mask stays as it is");
 			}
 			Assert.IsTrue(Patients.IsSSNMasked("\u2022\u2022\u2022 \u2022\u2022 1234"));
 			foreach(string ssn in new[] { "","1234","123-45-6789","x2345","X" }) {
