@@ -441,7 +441,9 @@ namespace OpenPmsDental{
 			}
 			_sheet=SheetUtil.CreateSheet(sheetDef,_patient.PatNum);
 			SheetParameter.SetParameter(_sheet,"RxNum",_rxPat.RxNum);
-			SheetFiller.FillFields(_sheet);
+			if(!FormOpenL.TryFill(_sheet)) {
+				return false;
+			}
 			SheetUtil.CalculateHeights(_sheet);
 			if(!SheetPrinting.PrintRx(_sheet,_rxPat)) {
 				return false;

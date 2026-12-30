@@ -2579,7 +2579,9 @@ namespace OpenPmsDental{
 				}
 			}
 			SheetUtilL.SetApptProcParamsForSheet(sheet,sheetDef,PatNumCur);
-			SheetFiller.FillFields(sheet);
+			if(!FormOpenL.TryFill(sheet)) {
+				return;
+			}
 			SheetUtil.CalculateHeights(sheet);
 			FormSheetFillEdit.ShowForm(sheet,FormSheetFillEdit_FormClosing);
 		}
@@ -2678,7 +2680,9 @@ namespace OpenPmsDental{
 					}
 				}
 				SheetUtilL.SetApptProcParamsForSheet(sheet,sheetDef,PatNumCur);
-				SheetFiller.FillFields(sheet);
+				if(!FormOpenL.TryFill(sheet)) {
+					return;
+				}
 				SheetUtil.CalculateHeights(sheet);
 				FormSheetFillEdit.ShowForm(sheet,FormSheetFillEdit_FormClosing);
 			}

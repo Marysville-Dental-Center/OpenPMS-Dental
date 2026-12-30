@@ -118,7 +118,9 @@ namespace OpenPmsDental {
 				sheetDef=SheetDefs.GetSheetsDefault(SheetTypeEnum.Rx,Clinics.ClinicNum);
 				sheet=SheetUtil.CreateSheet(sheetDef,_patient.PatNum);
 				SheetParameter.SetParameter(sheet,"RxNum",listRxPats[0].RxNum);
-				SheetFiller.FillFields(sheet);
+				if(!FormOpenL.TryFill(sheet)) {
+					return;
+				}
 				SheetUtil.CalculateHeights(sheet);
 				SheetPrinting.PrintRx(sheet,listRxPats[0]);
 				if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the status and the lines in the security log
@@ -136,7 +138,9 @@ namespace OpenPmsDental {
 			}
 			else { //multiple rx selected
 				//Print batch list of rx
-				SheetPrinting.PrintMultiRx(listRxPats);
+				if(!SheetPrinting.PrintMultiRx(listRxPats)) {
+					return;
+				}
 				if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
 					ClinicalL.TrySave(() => PrescriptionSaves.SavePrinted(listRxPats));
 					return;

@@ -30,7 +30,9 @@ namespace OpenPmsDental{
 			}
 			Sheet sheet=SheetUtil.CreateSheet(sheetDef);
 			SheetParameter.SetParameter(sheet,"PatNum",patNum);
-			SheetFiller.FillFields(sheet);
+			if(!FormOpenL.TryFill(sheet)) {
+				return;
+			}
 			try{
 				SheetPrinting.Print(sheet);
 			}
@@ -43,7 +45,9 @@ namespace OpenPmsDental{
 			SheetDefs.GetFieldsAndParameters(sheetDef);
 			Sheet sheet=SheetUtil.CreateSheet(sheetDef);
 			SheetParameter.SetParameter(sheet,"PatNum",patNum);
-			SheetFiller.FillFields(sheet);
+			if(!FormOpenL.TryFill(sheet)) {
+				return;
+			}
 			try {
 				SheetPrinting.Print(sheet);
 			}
@@ -56,7 +60,9 @@ namespace OpenPmsDental{
 			SheetDef sheetDef=SheetsInternal.GetSheetDef(SheetInternalType.LabelPatientLFAddress);
 			Sheet sheet=SheetUtil.CreateSheet(sheetDef);
 			SheetParameter.SetParameter(sheet,"PatNum",patNum);
-			SheetFiller.FillFields(sheet);
+			if(!FormOpenL.TryFill(sheet)) {
+				return;
+			}
 			try {
 				SheetPrinting.Print(sheet);
 			}
@@ -69,7 +75,9 @@ namespace OpenPmsDental{
 			SheetDef sheetDef=SheetsInternal.GetSheetDef(SheetInternalType.LabelPatientLFChartNumber);
 			Sheet sheet=SheetUtil.CreateSheet(sheetDef);
 			SheetParameter.SetParameter(sheet,"PatNum",patNum);
-			SheetFiller.FillFields(sheet);
+			if(!FormOpenL.TryFill(sheet)) {
+				return;
+			}
 			try {
 				SheetPrinting.Print(sheet);
 			}
@@ -82,7 +90,9 @@ namespace OpenPmsDental{
 			SheetDef sheetDef=SheetsInternal.GetSheetDef(SheetInternalType.LabelPatientLFPatNum);
 			Sheet sheet=SheetUtil.CreateSheet(sheetDef);
 			SheetParameter.SetParameter(sheet,"PatNum",patNum);
-			SheetFiller.FillFields(sheet);
+			if(!FormOpenL.TryFill(sheet)) {
+				return;
+			}
 			try {
 				SheetPrinting.Print(sheet);
 			}
@@ -95,7 +105,9 @@ namespace OpenPmsDental{
 			SheetDef sheetDef=SheetsInternal.GetSheetDef(SheetInternalType.LabelPatientRadiograph);
 			Sheet sheet=SheetUtil.CreateSheet(sheetDef);
 			SheetParameter.SetParameter(sheet,"PatNum",patNum);
-			SheetFiller.FillFields(sheet);
+			if(!FormOpenL.TryFill(sheet)) {
+				return;
+			}
 			try {
 				SheetPrinting.Print(sheet);
 			}
@@ -104,13 +116,16 @@ namespace OpenPmsDental{
 			}
 		}
 
-		public static void PrintText(long patNum,string text) {
+		///<param name="formsLeftOut">Of several labels in a row; name: whose this one is.</param>
+		public static void PrintText(long patNum,string text,FormsLeftOut formsLeftOut=null,string name="") {
 			SheetDef sheetDef=SheetsInternal.GetSheetDef(SheetInternalType.LabelText);
 			Sheet sheet=SheetUtil.CreateSheet(sheetDef);
 			SheetParameter.SetParameter(sheet,"PatNum",patNum);
 			sheet.Parameters.Add(new SheetParameter(false,"text"));
 			SheetParameter.SetParameter(sheet,"text",text);
-			SheetFiller.FillFields(sheet);
+			if(!FormOpenL.TryFill(sheet,formsLeftOut:formsLeftOut,name:name)) {
+				return;
+			}
 			try {
 				SheetPrinting.Print(sheet);
 			}
@@ -130,13 +145,18 @@ namespace OpenPmsDental{
 				sheetDef=customSheetDefs[0];
 				SheetDefs.GetFieldsAndParameters(sheetDef);
 			}
-			List<Sheet> sheetBatch=SheetUtil.CreateBatch(sheetDef,carrierNums);
+			FormsLeftOut formsLeftOut=new FormsLeftOut();
+			List<Sheet> sheetBatch=SheetUtil.CreateBatch(sheetDef,carrierNums,
+				(sheet,carrierNum) => FormOpenL.TryFill(sheet,formsLeftOut:formsLeftOut,name:Carriers.GetName(carrierNum)));
 			try{
-				SheetPrinting.PrintBatch(sheetBatch);
+				if(sheetBatch.Count>0) {
+					SheetPrinting.PrintBatch(sheetBatch);
+				}
 			}
 			catch(Exception ex){
 				MessageBox.Show(ex.Message);
 			}
+			formsLeftOut.Show();
 		}
 
 		///<summary></summary>
@@ -152,7 +172,9 @@ namespace OpenPmsDental{
 			}
 			Sheet sheet=SheetUtil.CreateSheet(sheetDef);
 			SheetParameter.SetParameter(sheet,"CarrierNum",carrierNum);
-			SheetFiller.FillFields(sheet);
+			if(!FormOpenL.TryFill(sheet)) {
+				return;
+			}
 			try {
 				SheetPrinting.Print(sheet);
 			}
@@ -174,7 +196,9 @@ namespace OpenPmsDental{
 			}
 			Sheet sheet=SheetUtil.CreateSheet(sheetDef);
 			SheetParameter.SetParameter(sheet,"ReferralNum",referralNum);
-			SheetFiller.FillFields(sheet);
+			if(!FormOpenL.TryFill(sheet)) {
+				return;
+			}
 			try {
 				SheetPrinting.Print(sheet);
 			}
@@ -196,7 +220,9 @@ namespace OpenPmsDental{
 			}
 			Sheet sheet=SheetUtil.CreateSheet(sheetDef);
 			SheetParameter.SetParameter(sheet,"AptNum",aptNum);
-			SheetFiller.FillFields(sheet);
+			if(!FormOpenL.TryFill(sheet)) {
+				return;
+			}
 			try {
 				SheetPrinting.Print(sheet);
 			}

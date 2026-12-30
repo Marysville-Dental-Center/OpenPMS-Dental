@@ -225,7 +225,8 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		///<summary>Supply a template sheet as well as a list of primary keys.  This method creates a new collection of sheets which each have a parameter of int.  It also fills the sheets with data from the database, so no need to run that separately.</summary>
-		public static List<Sheet> CreateBatch(SheetDef sheetDef,List<long> listPrimaryKeys) {
+		///<param name="funcFill">Fills one, for the key it is given: false leaves it out. Null: SheetFiller.FillFields.</param>
+		public static List<Sheet> CreateBatch(SheetDef sheetDef,List<long> listPrimaryKeys,Func<Sheet,long,bool> funcFill=null) {
 			//we'll assume for now that a batch sheet has only one parameter, so no need to check for values.
 			//foreach(SheetParameter param in sheet.Parameters){
 			//	if(param.IsRequired && param.ParamValue==null){
@@ -242,7 +243,12 @@ namespace OpenPmsDentalBusiness{
 				paramNew=new SheetParameter(sheetDef.Parameters[0].IsRequired,sheetDef.Parameters[0].ParamName);
 				paramNew.ParamValue=listPrimaryKeys[i];
 				newSheet.Parameters.Add(paramNew);
-				SheetFiller.FillFields(newSheet);
+				if(funcFill==null) {
+					SheetFiller.FillFields(newSheet);
+				}
+				else if(!funcFill(newSheet,listPrimaryKeys[i])) {
+					continue;
+				}
 				retVal.Add(newSheet);
 			}
 			return retVal;

@@ -159,7 +159,9 @@ namespace OpenPmsDental {
 			//One at a time: the sheet opens unsaved, so of several only the last one would be kept.
 			Sheet sheet=SheetUtil.CreateSheet(frmSheetPicker.ListSheetDefsSelected[0],PatNum);
 			SheetParameter.SetParameter(sheet,"PatNum",PatNum);
-			SheetFiller.FillFields(sheet);
+			if(!FormOpenL.TryFill(sheet)) {
+				return;
+			}
 			SheetUtil.CalculateHeights(sheet);
 			FormSheetFillEdit.ShowForm(sheet,FormSheetFillEdit_Add_FormClosing);
 		}

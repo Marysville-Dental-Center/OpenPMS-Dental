@@ -295,7 +295,9 @@ namespace OpenPmsDental{
 			Sheet sheet=SheetUtil.CreateSheet(sheetDef);
 			sheet.IsNew=true;
 			SheetParameter.SetParameter(sheet,"ScreenGroupNum",_screenGroup.ScreenGroupNum);
-			SheetFiller.FillFields(sheet);
+			if(!FormOpenL.TryFill(sheet)) {
+				return;
+			}
 			SheetUtil.CalculateHeights(sheet);
 			//Create a valid screen so that we can create a screening sheet with the corresponding ScreenNum.
 			OpenPmsDentalBusiness.Screen screen=new OpenPmsDentalBusiness.Screen();
@@ -437,7 +439,9 @@ namespace OpenPmsDental{
 				SheetParameter.SetParameter(sheet,"ScreenGroupNum",_screenGroup.ScreenGroupNum);//I think we may need this.
 				SheetParameter.SetParameter(sheet,"PatNum",screenPat.PatNum);
 				SheetParameter.SetParameter(sheet,"ProvNum",provNum);
-				SheetFiller.FillFields(sheet);
+				if(!FormOpenL.TryFill(sheet)) {
+					break;
+				}
 				SheetUtil.CalculateHeights(sheet);
 				//Create a valid screen so that we can create a screening sheet with the corresponding ScreenNum.
 				OpenPmsDentalBusiness.Screen screen=new OpenPmsDentalBusiness.Screen();

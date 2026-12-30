@@ -46,6 +46,9 @@ Each place that makes a sheet, and what it hands over:
 | Prescription, several prescriptions, instructions | Rx | `RxNums` |
 | Routing slips, treatment finder | slip, letter | `fillSheets` |
 
+Each of these places fills its sheet through `FormOpenL.TryFill`: under the progress window once it goes through the API, and when there is no answer or a refusal it says why, and nothing is opened, printed or
+marked as printed. Several in a row (letters, labels, carriers) go on without the one that failed and name those left out in one message at the end; prescriptions on one sheet are printed all or not at all.
+
 All of them fit. **What has to be compared before any window leaves the database:** both fillers side by side on made-up patients, each kind, field
 by field, and each of the words in brackets (`EnumStaticTextField`) one by one. The values are whole, not masked (READS-IMAGES, Q2).
 

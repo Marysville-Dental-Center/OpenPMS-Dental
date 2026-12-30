@@ -143,6 +143,18 @@ namespace OpenPmsDentalBusiness{
  			Db.NonQ(command);
 		}
 
+		///<summary>READS-FORMS: false when the OpenPMS API gave no answer or refused: why is shown, and the automation goes on without this sheet.</summary>
+		private static bool TryFill(Sheet sheet,Action<string> actionShowMsg) {
+			try {
+				SheetFiller.FillFields(sheet);
+				return true;
+			}
+			catch(Api.ApiException ex) {
+				actionShowMsg?.Invoke(Lans.g("FormOpenL","The form cannot be filled now.")+"\r\n"+ex.Message);
+				return false;
+			}
+		}
+
 		///<summary>Returns true if automation happened.</summary>
 		public static bool Trigger<T>(
 			EnumAutomationTrigger automationTrigger,
@@ -244,7 +256,10 @@ namespace OpenPmsDentalBusiness{
 						sheetDef=SheetDefs.GetSheetDef(listAutomations[i].SheetDefNum);
 						sheet=SheetUtil.CreateSheet(sheetDef,patNum);
 						SheetParameter.SetParameter(sheet,"PatNum",patNum);
-						SheetFiller.FillFields(sheet);
+						if(!TryFill(sheet,actionShowMsg)) {
+							didAutomationHappen=true;
+							continue;
+						}
 						SheetUtil.CalculateHeights(sheet);
 						actionShowSheetFillEdit.Invoke(sheet);
 						didAutomationHappen=true;
@@ -279,7 +294,10 @@ namespace OpenPmsDentalBusiness{
 								SheetParameter.SetParameter(sheet,"toothChartImg",funcCreateToothChartImage.Invoke(listProcs));
 							}
 						}
-						SheetFiller.FillFields(sheet);
+						if(!TryFill(sheet,actionShowMsg)) {
+							didAutomationHappen=true;
+							continue;
+						}
 						SheetUtil.CalculateHeights(sheet);
 						actionShowSheetFillEdit.Invoke(sheet);
 						didAutomationHappen=true;
@@ -376,7 +394,10 @@ namespace OpenPmsDentalBusiness{
 							sheetDef=SheetDefs.GetSheetDef(listAutomations[i].SheetDefNum);
 							sheet=SheetUtil.CreateSheet(sheetDef,patNum);
 							SheetParameter.SetParameter(sheet,"RxNum",listRxPatsWithNotes[j].RxNum);
-							SheetFiller.FillFields(sheet);
+							if(!TryFill(sheet,actionShowMsg)) {
+								didAutomationHappen=true;
+								continue;
+							}
 							SheetUtil.CalculateHeights(sheet);
 							actionShowSheetFillEdit.Invoke(sheet);
 							didAutomationHappen=true;

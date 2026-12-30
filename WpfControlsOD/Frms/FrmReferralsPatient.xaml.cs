@@ -436,7 +436,9 @@ namespace OpenPmsDental {
 			Sheet sheet=SheetUtil.CreateSheet(sheetDef,PatNum);
 			SheetParameter.SetParameter(sheet,"PatNum",PatNum);
 			SheetParameter.SetParameter(sheet,"ReferralNum",referral.ReferralNum);
-			SheetFiller.FillFields(sheet:sheet,refAttachProvNum:refAttach.ProvNum);//Attempt to pass in the selected referral's provider rather than defaulting to patient's provider.
+			if(!FormOpenL.TryFill(sheet,refAttachProvNum:refAttach.ProvNum)) {//Attempt to pass in the selected referral's provider rather than defaulting to patient's provider.
+				return;
+			}
 			SheetUtil.CalculateHeights(sheet);
 			FormLauncher formLauncherSheetFillEdit=new FormLauncher(EnumFormName.FormSheetFillEdit);
 			formLauncherSheetFillEdit.SetField("SheetCur",sheet);

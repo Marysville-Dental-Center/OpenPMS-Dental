@@ -113,9 +113,9 @@ namespace OpenPmsDental {
 			},documentWindowOptions => {
 				documentWindowOptions.PatientName=Patients.GetLim(refAttach.PatNum).GetNameFL();
 				documentWindowOptions.Where="Letter to "+nameReferral+(refAttach.RefDate.Year<1880 ? "" : ", referred "+refAttach.RefDate.ToString("d",CultureInfo.CurrentCulture));
-				documentWindowOptions.ListUses.Add(new DocumentUse("Open Letter",(text,form) => OpenLetter(refAttachCopy,text,form)));
-				documentWindowOptions.ListUses.Add(new DocumentUse("Save to Images",(text,form) => SaveToImages(MakeLetter(refAttachCopy,text),refAttachCopy.PatNum,
-					"Referral letter, "+nameReferral,form)));
+				documentWindowOptions.ListUses.Add(new DocumentUse("Open Letter",(text,form) => Filled(() => OpenLetter(refAttachCopy,text,form))));
+				documentWindowOptions.ListUses.Add(new DocumentUse("Save to Images",(text,form) => Filled(() => SaveToImages(MakeLetter(refAttachCopy,text),refAttachCopy.PatNum,
+					"Referral letter, "+nameReferral,form))));
 			});
 		}
 
@@ -145,10 +145,10 @@ namespace OpenPmsDental {
 				documentWindowOptions.PatientName=Patients.GetLim(patNum).GetNameFL();
 				documentWindowOptions.Where="What was done, what comes next and how to look after it, for the patient to take home";
 				documentWindowOptions.FuncMayKeepAftercare=() => Security.IsAuthorized(EnumPermType.Setup);
-				documentWindowOptions.ListUses.Add(new DocumentUse("Print",(text,form) => Print(MakeSummary(patNum,GetSummary(documentDraft!,text)))));
+				documentWindowOptions.ListUses.Add(new DocumentUse("Print",(text,form) => Filled(() => Print(MakeSummary(patNum,GetSummary(documentDraft!,text))))));
 				documentWindowOptions.ListUses.Add(new DocumentUse("E-mail",(text,form) => Email(patNum,GetSummary(documentDraft!,text),documentDraft!.DateVisit,form)));
-				documentWindowOptions.ListUses.Add(new DocumentUse("Save to Images",(text,form) => SaveToImages(MakeSummary(patNum,GetSummary(documentDraft!,text)),patNum,
-					"Visit summary, "+documentDraft!.DateVisit.ToString("d",CultureInfo.CurrentCulture),form)));
+				documentWindowOptions.ListUses.Add(new DocumentUse("Save to Images",(text,form) => Filled(() => SaveToImages(MakeSummary(patNum,GetSummary(documentDraft!,text)),patNum,
+					"Visit summary, "+documentDraft!.DateVisit.ToString("d",CultureInfo.CurrentCulture),form))));
 			});
 		}
 
@@ -203,13 +203,35 @@ namespace OpenPmsDental {
 			return sheetFieldType==SheetFieldType.StaticText && string.Equals((fieldValue??"").Trim(),_bodyOfLetter,StringComparison.OrdinalIgnoreCase);
 		}
 
+		///<summary>The letter could not be filled from the records.</summary>
+		private sealed class LetterNotFilledException:ApplicationException {
+			public LetterNotFilledException(string message):base(message) {
+			}
+		}
+
+		///<summary>For a button that makes a letter: the draft's window says why there is none, and still has the text.</summary>
+		private static DocumentUseResult Filled(Func<DocumentUseResult> func) {
+			try {
+				return func();
+			}
+			catch(LetterNotFilledException ex) {
+				return DocumentUseResult.NotUsed(ex.Message);
+			}
+		}
+
+		private static void Fill(Sheet sheet,long provNum=0) {
+			FormsLeftOut formsLeftOut=new FormsLeftOut();
+			if(!FormOpenL.TryFill(sheet,refAttachProvNum:provNum,formsLeftOut:formsLeftOut)) {
+				throw new LetterNotFilledException("The letter cannot be filled now. "+formsLeftOut.Reasons);
+			}
+		}
+
 		///<summary>Filled as every letter is; the text goes in last, so nothing in it is read as a field.</summary>
 		private static Sheet MakeSheet(SheetTypeEnum sheetType,long patNum,string text,Action<Sheet> actionFill) {
 			Sheet sheet=SheetUtil.CreateSheet(GetLetterDef(sheetType),patNum);
 			SheetParameter.SetParameter(sheet,"PatNum",patNum);
-			SheetField sheetFieldBody=sheet.SheetFields.First(x => IsBody(x.FieldType,x.FieldValue));
 			actionFill(sheet);
-			sheetFieldBody.FieldValue=text;
+			sheet.SheetFields.First(x => IsBody(x.FieldType,x.FieldValue)).FieldValue=text;//looked for now: filled through the API the sheet has new fields
 			SheetUtil.CalculateHeights(sheet);
 			return sheet;
 		}
@@ -217,12 +239,12 @@ namespace OpenPmsDental {
 		public static Sheet MakeLetter(RefAttach refAttach,string text) {
 			return MakeSheet(SheetTypeEnum.ReferralLetter,refAttach.PatNum,text,sheet => {
 				SheetParameter.SetParameter(sheet,"ReferralNum",refAttach.ReferralNum);
-				SheetFiller.FillFields(sheet:sheet,refAttachProvNum:refAttach.ProvNum);
+				Fill(sheet,refAttach.ProvNum);
 			});
 		}
 
 		public static Sheet MakeSummary(long patNum,string text) {
-			Sheet sheet=MakeSheet(SheetTypeEnum.PatientLetter,patNum,text,x => SheetFiller.FillFields(x));
+			Sheet sheet=MakeSheet(SheetTypeEnum.PatientLetter,patNum,text,x => Fill(x));
 			sheet.Description="Visit Summary";
 			return sheet;
 		}

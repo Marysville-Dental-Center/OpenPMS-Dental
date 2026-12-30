@@ -254,7 +254,10 @@ namespace OpenPmsDental{
 				_sheet=SheetUtil.CreateSheet(sheetDef,LabCaseCur.PatNum);
 				SheetParameter.SetParameter(_sheet,"PatNum",LabCaseCur.PatNum);
 				SheetParameter.SetParameter(_sheet,"LabCaseNum",LabCaseCur.LabCaseNum);
-				SheetFiller.FillFields(_sheet,staticTextData:StaticTextData.GetForChosenProcs(ListProcNums));
+				if(!FormOpenL.TryFill(_sheet,staticTextData:StaticTextData.GetForChosenProcs(ListProcNums))) {
+					_sheet=null;//there is none yet
+					return;
+				}
 				SheetUtil.CalculateHeights(_sheet);
 				using FormSheetFillEdit formSheetFillEdit=new FormSheetFillEdit();
 				formSheetFillEdit.SheetCur=_sheet;

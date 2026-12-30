@@ -237,6 +237,7 @@ namespace OpenPmsDental{
 			SheetDef sheetDef;
 			Sheet sheet=null;
 			List<Sheet> listSheets=new List<Sheet>(); //for saving
+			FormsLeftOut formsLeftOut=new FormsLeftOut();
 			for(int i=0;i<frmSheetPicker.ListSheetDefsSelected.Count;i++) {
 				PdfDocument document=new PdfDocument();
 				PdfPage page=new PdfPage();
@@ -249,7 +250,10 @@ namespace OpenPmsDental{
 					//Allen - 02/25/2021 14:01 via Job #26156:
 					//We do not need to consider any place that does automation or mass sheet creation at this time.
 					//We can just document that this is currently unsupported in the manual for these fields.
-					SheetFiller.FillFields(sheet);
+					DataRow dataRowPat=(DataRow)gridMain.SelectedGridRows[j].Tag;
+					if(!FormOpenL.TryFill(sheet,formsLeftOut:formsLeftOut,name:dataRowPat["LName"]+", "+dataRowPat["FName"])) {
+						continue;
+					}
 					sheet.SheetFields.Sort(SheetFields.SortDrawingOrderLayers);
 					SheetUtil.CalculateHeights(sheet);
 					//SheetPrinting.PagesPrinted=0;//Clear out the pages printed variable before printing all pages for this pdf.
@@ -261,10 +265,17 @@ namespace OpenPmsDental{
 					}
 					listSheets.Add(sheet);
 				}
+				if(document.PageCount==0) {
+					continue;//none was filled
+				}
 				filePathAndName=PrefC.GetRandomTempFile(".pdf");
 				document.Save(filePathAndName);
 				ODFileUtils.ShellOpen(filePathAndName);
 				DialogResult=DialogResult.OK;
+			}
+			formsLeftOut.Show();
+			if(listSheets.Count==0) {
+				return;
 			}
 			if(MsgBox.Show(this,MsgBoxButtons.YesNo,"Would you like to save the sheets for the selected patients?")) {
 					SetupListsL.TrySave(() => Sheets.SaveNewSheetList(listSheets));
@@ -278,6 +289,7 @@ namespace OpenPmsDental{
 		  }
 		  int patientsPrinted=0;
 		  string text;
+			FormsLeftOut formsLeftOut=new FormsLeftOut();
 			for(int i=0;i<gridMain.SelectedIndices.Length;i++) {
 				text="";
 				//print single label
@@ -285,9 +297,10 @@ namespace OpenPmsDental{
 		    text=curRow["FName"].ToString()+" "+curRow["LName"].ToString()+"\r\n";
 		    text+=curRow["address"].ToString()+"\r\n";
 		    text+=curRow["City"].ToString()+", "+curRow["State"].ToString()+" "+curRow["Zip"].ToString()+"\r\n";
-		    LabelSingle.PrintText(0,text);
+		    LabelSingle.PrintText(0,text,formsLeftOut,curRow["LName"]+", "+curRow["FName"]);
 		    patientsPrinted++;
 			}
+			formsLeftOut.Show();
 		}
 
 		private void butLabelPreview_Click(object sender,EventArgs e) {

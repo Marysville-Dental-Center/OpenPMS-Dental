@@ -1497,7 +1497,9 @@ namespace OpenPmsDental {
 			}
 			//Displays FormApptsOther if the user needs to select an appointment or procedures to show on this sheet.
 			SheetUtilL.SetApptProcParamsForSheet(sheet,sheetDef,Pd.PatNum);
-			SheetFiller.FillFields(sheet);
+			if(!FormOpenL.TryFill(sheet)) {
+				return;
+			}
 			SheetUtil.CalculateHeights(sheet);
 			FormSheetFillEdit.ShowForm(sheet,FormSheetFillEdit_FormClosing);
 		}
@@ -7711,7 +7713,9 @@ namespace OpenPmsDental {
 			SheetDef sheetDef=SheetsInternal.GetSheetDef(SheetInternalType.Consent);
 			Sheet sheet=SheetUtil.CreateSheet(sheetDef,Pd.PatNum);
 			SheetParameter.SetParameter(sheet,"PatNum",Pd.PatNum);
-			SheetFiller.FillFields(sheet);
+			if(!FormOpenL.TryFill(sheet)) {
+				return;
+			}
 			SheetUtil.CalculateHeights(sheet);
 			FormSheetFillEdit.ShowForm(sheet,FormSheetFillEdit_FormClosing);
 		}

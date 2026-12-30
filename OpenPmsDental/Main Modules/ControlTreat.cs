@@ -383,7 +383,9 @@ namespace OpenPmsDental{
 				}
 				staticTextData=StaticTextData.GetForChosenProcs(listProcNums);
 			}
-			SheetFiller.FillFields(sheet,staticTextData: staticTextData);
+			if(!FormOpenL.TryFill(sheet,staticTextData:staticTextData)) {
+				return;
+			}
 			SheetUtil.CalculateHeights(sheet);
 			FormSheetFillEdit.ShowForm(sheet,FormSheetFillEdit_FormClosing);
 		}
@@ -1567,7 +1569,9 @@ namespace OpenPmsDental{
 			if(listGridRowsProcs.Count()>0) {//loop through selected procedures	
 				staticTextData=StaticTextData.GetForChosenProcs(listGridRowsProcs.Select(x => ((ProcTP)x.Tag).ProcNumOrig).ToList());
 			}
-			SheetFiller.FillFields(sheet,staticTextData: staticTextData);
+			if(!FormOpenL.TryFill(sheet,staticTextData:staticTextData)) {
+				return;
+			}
 			SheetUtil.CalculateHeights(sheet);
 			FormSheetFillEdit.ShowForm(sheet,FormSheetFillEdit_FormClosing);
 		}

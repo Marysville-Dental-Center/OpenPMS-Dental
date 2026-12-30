@@ -368,7 +368,10 @@ namespace OpenPmsDental {
 			Cursor=Cursors.WaitCursor;
 			SheetDef sheetDef=SheetUtil.GetMedLabResultsSheetDef();
 			Sheet sheet=SheetUtil.CreateSheet(sheetDef,_medLab.PatNum);
-			SheetFiller.FillFields(sheet,null,null,_medLab);
+			if(!FormOpenL.TryFill(sheet,medLab:_medLab)) {
+				Cursor=Cursors.Default;
+				return;
+			}
 			//create the file in the temp folder location, then import so it works when storing images in the db
 			string tempPath=ODFileUtils.CombinePaths(PrefC.GetTempFolderPath(),_medLab.PatNum.ToString()+".pdf");
 			SheetPrinting.CreatePdf(sheet,tempPath,null,_medLab);

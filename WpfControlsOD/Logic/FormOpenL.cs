@@ -1,0 +1,92 @@
+// READS-FORMS (docs/port-notes/READS-FORMS.md): a sheet or label that a window makes: filled from the records, and why it is not when the OpenPMS API gives no answer or refuses.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using OpenPmsDental.UI;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ImagesArea;
+using MedLab=OpenPmsDentalBusiness.MedLab;
+
+namespace OpenPmsDental {
+	public static partial class FormOpenL {
+		///<summary>As SheetFiller.FillFields: for each new sheet and label that a window opens or prints. False when it is not filled: then nothing is opened or printed. Why was shown, or goes into formsLeftOut.
+		///Read from the database, it is always true.</summary>
+		///<param name="refAttachProvNum">Of a referral slip: the provider of the referral.</param>
+		///<param name="formsLeftOut">Of several in a row, whose reasons are shown together at the end (FormsLeftOut.Show).</param>
+		///<param name="name">With formsLeftOut: whose form it is, for staff.</param>
+		public static bool TryFill(Sheet sheet,MedLab? medLab=null,StaticTextData? staticTextData=null,long refAttachProvNum=0,FormsLeftOut? formsLeftOut=null,string name="") {
+			if(TryRead(() => SheetFiller.FillFields(sheet,medLab:medLab,staticTextData:staticTextData,refAttachProvNum:refAttachProvNum),out ApiException? apiException)) {
+				return true;
+			}
+			string text=apiException==null ? "" : SetupListsL.GetText(apiException);
+			if(formsLeftOut!=null) {
+				formsLeftOut.Add(name,text);
+			}
+			else if(text!="") {
+				SetupListsL.Tell(Lans.g("FormOpenL","The form cannot be filled now.")+"\r\n"+text);
+			}
+			return false;
+		}
+
+		///<summary>Through the API off the window's thread, under the progress window. False when there is no answer (apiException), or when it was cancelled (null).</summary>
+		private static bool TryRead(Action actionRead,out ApiException? apiException) {
+			apiException=null;
+			if(!ImageFiles.IsOn) {
+				actionRead();
+				return true;
+			}
+			ApiException? apiExceptionRead=null;
+			ProgressWin progressWin=new ProgressWin();
+			progressWin.ActionMain=() => {
+				try {
+					actionRead();
+				}
+				catch(ApiException ex) {
+					apiExceptionRead=ex;
+				}
+			};
+			progressWin.ShowDialog();
+			apiException=apiExceptionRead;
+			return apiException==null && !progressWin.IsCancelled;
+		}
+	}
+
+	///<summary>Those of several forms in a row that could not be filled.</summary>
+	public sealed class FormsLeftOut {
+		private const int COUNT_NAMED=10;
+		private readonly List<(string name,string text)> _listForms=new List<(string name,string text)>();
+
+		public int Count => _listForms.Count;
+		///<summary>Each once.</summary>
+		public string Reasons => string.Join("\r\n",_listForms.Select(x => x.text).Where(x => x!="").Distinct());
+
+		///<summary>text: why, translated; "" when it was cancelled.</summary>
+		public void Add(string name,string text) {
+			_listForms.Add((name,text));
+		}
+
+		///<summary>One message for all of them, with whose they are; none when each was filled.</summary>
+		public void Show() {
+			string text=GetText();
+			if(text!="") {
+				SetupListsL.Tell(text);
+			}
+		}
+
+		public string GetText() {
+			if(_listForms.Count==0) {
+				return "";
+			}
+			List<string> listNames=_listForms.Select(x => x.name).Where(x => x!="").Distinct().ToList();
+			List<string> listLines=new List<string> { Lans.g("FormOpenL","Could not be filled now, and left out:")+" "+_listForms.Count };
+			listLines.AddRange(listNames.Take(COUNT_NAMED));
+			if(listNames.Count>COUNT_NAMED) {
+				listLines.Add("... "+Lans.g("FormOpenL","and others:")+" "+(listNames.Count-COUNT_NAMED));
+			}
+			return string.Join("\r\n",listLines)+(Reasons=="" ? "" : "\r\n"+Reasons);
+		}
+	}
+}
