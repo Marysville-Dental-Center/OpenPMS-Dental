@@ -254,6 +254,10 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 	///<summary>For callers that wait for the answer. Throws ApiException.</summary>
 	public static class ClaimListReads {
 		private const int CLAIMS_OF_QUESTION=1000;
+		public static bool IsReadByNumbers() {
+			return ClaimReads.IsOn();
+		}
+
 		///<summary>These claims as Claims.GetQueueList has them, whatever their status, for whoever may see a claim.</summary>
 		public static List<ClaimSendQueueItem> ReadByNumbers(IEnumerable<long> enumerableClaimNums) {
 			List<ClaimSendQueueItem> listItems=new List<ClaimSendQueueItem>();

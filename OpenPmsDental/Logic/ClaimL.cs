@@ -1692,7 +1692,9 @@ namespace OpenPmsDental {
 					}
 				}
 				if(hasStatusChanged) {
-					InsBlueBooks.DeleteByClaimNums(listClaimProcsForClaim.Select(x => x.ClaimNum).ToArray());//We don't keep insbluebook entries for PreAuths.
+					if(!isServed || !OpenPmsDentalBusiness.Api.ClaimsArea.ClaimReads.IsOn()) {//else the API's, with the update of each row
+						InsBlueBooks.DeleteByClaimNums(listClaimProcsForClaim.Select(x => x.ClaimNum).ToArray());//We don't keep insbluebook entries for PreAuths.
+					}
 					MsgBox.Show("Claims","Status of procedures was changed back to preauth to match status of claim.");
 					return ClaimIsValidState.FalseClaimProcsChanged;
 				}

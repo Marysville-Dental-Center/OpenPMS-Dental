@@ -441,7 +441,7 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Called from claimsend window and from Claim edit window.  Use an empty listClaimNums to get all waiting claims.</summary>
 		public static ClaimSendQueueItem[] GetQueueList(List<long> listClaimNums,long clinicNum,long customTracking) {
-			if(listClaimNums.Count>0 && Api.ClaimsArea.ClaimReads.IsOn()) {//READS-RD6: of any status; one that is gone is not in the list
+			if(listClaimNums.Count>0 && Api.ClaimsArea.ClaimListReads.IsReadByNumbers()) {//READS-RD6: of any status; one that is gone is not in the list
 				return Api.ClaimsArea.ClaimListReads.ReadByNumbers(listClaimNums).Where(x => (clinicNum<=0 || x.ClinicNum==clinicNum) && (customTracking<=0 || x.CustomTracking==customTracking)).ToArray();
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
