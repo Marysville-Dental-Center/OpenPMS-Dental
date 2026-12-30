@@ -204,6 +204,7 @@ namespace OpenPmsApi.Tests {
 						row.ClaimAdjReasonCodes=codes;
 						row.MayEditWriteOff=true;
 					}
+					_server.Claims=new FakeClaimsApi();//else it gives the answers of the round before first
 					Fake.AnswerJson("previewEraClaim",eraClaimPreview);
 					B.EraClaimPayRouted eraClaimPayRouted=B.ClaimsPaymentRouted.PreviewEraClaim(41,7,MakeClaim(),MakeClaimProcs(),x => null,out _)!;
 					Assert.AreEqual(isRead,eraClaimPayRouted.Facts!=null);
