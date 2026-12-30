@@ -51,6 +51,8 @@ namespace ApiTrialTests.Windows {
 		public List<string> Times { get; set; }=new List<string>();
 		///<summary>Message boxes, and windows that only say something.</summary>
 		public List<string> Messages { get; set; }=new List<string>();
+		///<summary>Of the run without a database: who in the program asked one since the line before. Each was refused, also where the program said nothing about it.</summary>
+		public List<string> Database { get; set; }=new List<string>();
 		public List<string> Exceptions { get; set; }=new List<string>();
 	}
 

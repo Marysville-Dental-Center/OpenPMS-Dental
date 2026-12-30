@@ -165,7 +165,10 @@ namespace ApiTrialTests.Windows {
 
 		///<summary>A double click begins with a click, and some windows note the row there.</summary>
 		private static void DoubleClickRow(GridOD gridOD,int row) {
-			if(gridOD.SelectionMode!=OpenPmsDental.UI.GridSelectionMode.None) {
+			if(gridOD.SelectionMode==OpenPmsDental.UI.GridSelectionMode.OneCell) {
+				gridOD.SetSelected(new System.Drawing.Point(0,row));
+			}
+			else if(gridOD.SelectionMode!=OpenPmsDental.UI.GridSelectionMode.None) {
 				gridOD.SetAll(false);
 				gridOD.SetSelected(row,true);
 			}

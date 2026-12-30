@@ -10,6 +10,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
+using DataConnectionBase;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using WindowChecksTests.InProc;
@@ -65,9 +66,74 @@ namespace ApiTrialTests.Windows {
 			}
 		}
 
+		#region Without a database
+		private static DatabaseGuard.Scope? _databaseGuard;
+		private static ActivityListener? _activityListener;
+		private static int _countRefusalsTold;
+		private static readonly List<string> _listOpened=new List<string>();
+
+		///<summary>NoDatabaseWatch sees a question when it is carried out on a connection. Here none is ever opened, so the guard refuses before that, and keeps who asked even when the program hides the
+		///exception. What opens a connection past DataConnection is told by the driver.</summary>
+		private static void RefuseDatabase() {
+			_databaseGuard=DatabaseGuard.On();
+			_activityListener=new ActivityListener {
+				ShouldListenTo=x => x.Name=="MySqlConnector",
+				Sample=(ref ActivityCreationOptions<ActivityContext> x) => ActivitySamplingResult.AllData,
+				ActivityStarted=x => {
+					if(x.OperationName!="Open") {
+						return;
+					}
+					string way=string.Join(" < ",new StackTrace(false).GetFrames().Select(y => y.GetMethod()).Where(y => (y?.DeclaringType?.Namespace??"").StartsWith("OpenPmsDental",StringComparison.Ordinal))
+						.Take(4).Select(y => y!.DeclaringType!.Name+"."+y.Name));
+					lock(_listOpened) {
+						_listOpened.Add("a connection of its own: "+way);
+					}
+				},
+			};
+			ActivitySource.AddActivityListener(_activityListener);
+		}
+
+		///<summary>One question on purpose: "" when it was refused and noted, else why the run would prove nothing.</summary>
+		private static string CheckRefusal() {
+			int count=_databaseGuard!.Refusals.Length;
+			try {
+				MiscData.GetMySqlVersion();
+			}
+			catch(DatabaseGuardException) {
+			}
+			string[] arrayRefusals=_databaseGuard.Refusals;
+			int index=Array.FindIndex(arrayRefusals,count,x => x.Contains(nameof(MiscData)+"."+nameof(MiscData.GetMySqlVersion),StringComparison.Ordinal));
+			if(index<0) {
+				return "a question to the database was not refused, so this run would prove nothing";
+			}
+			_indexOfCheck=index;
+			return "";
+		}
+
+		private static int _indexOfCheck=-1;
+
+		///<summary>Who asked a database since the last time. Empty in a run with one: there NoDatabaseWatch tells.</summary>
+		internal static List<string> TakeDatabaseQuestions() {
+			if(_databaseGuard==null) {
+				return new List<string>();
+			}
+			string[] arrayRefusals=_databaseGuard.Refusals;
+			List<string> listQuestions=arrayRefusals.Select((x,i) => i==_indexOfCheck ? "" : Regex.Match(x,@" by (.+)\.$").Groups[1].Value).Skip(_countRefusalsTold).Where(x => x!="").ToList();
+			_countRefusalsTold=arrayRefusals.Length;
+			lock(_listOpened) {
+				listQuestions.AddRange(_listOpened);
+				_listOpened.Clear();
+			}
+			return listQuestions.Distinct().ToList();
+		}
+		#endregion Without a database
+
 		///<summary>"", or why the program did not start.</summary>
 		private static string Start() {
-			if(!_windowCrawlOrder.IsWithoutDatabase) {
+			if(_windowCrawlOrder.IsWithoutDatabase) {
+				RefuseDatabase();
+			}
+			else {
 				TrialGuard.CheckDatabase(_windowCrawlOrder.Database);
 			}
 			OwnDesktop.LeaveComputerAlone();
@@ -106,6 +172,9 @@ namespace ApiTrialTests.Windows {
 			_timestampStart=Stopwatch.GetTimestamp();
 			string problem=_programDriver.Start(listArgs.ToArray(),SECONDS_START);
 			_timestampShown=Stopwatch.GetTimestamp();
+			if(problem=="" && _windowCrawlOrder.IsWithoutDatabase) {
+				problem=CheckRefusal();
+			}
 			return problem=="" ? "" : problem+string.Concat(_programDriver.GetExceptionsFrom(0).Select(x => " | "+x))
 				+string.Concat((_requestRecorder?.GetRequests()??new List<string>()).Where(x => !x.Contains(" 200 ")).Take(10).Select(x => " | "+x));
 		}
@@ -141,7 +210,7 @@ namespace ApiTrialTests.Windows {
 		private static string Run() {
 			CrawlJournal crawlJournal=new CrawlJournal(_windowCrawlOrder.Folder);
 			CrawlLine crawlLine=new CrawlLine { Kind=CrawlLineKind.Process,Text=Environment.ProcessId.ToString(CultureInfo.InvariantCulture),Exceptions=_programDriver.GetExceptionsFrom(0),
-				Requests=_requestRecorder?.GetRequests()??new List<string>() };
+				Requests=_requestRecorder?.GetRequests()??new List<string>(),Database=TakeDatabaseQuestions() };
 			crawlJournal.Add(crawlLine);
 			try {
 				WindowCrawl windowCrawl=new WindowCrawl(_programDriver.UiCur,crawlJournal,_requestRecorder,NotPressed.ReadFile(_windowCrawlOrder.PathNotPressed),_windowCrawlOrder.Words,_windowCrawlOrder.Limit,

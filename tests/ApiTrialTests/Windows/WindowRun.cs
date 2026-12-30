@@ -288,7 +288,8 @@ namespace ApiTrialTests.Windows {
 				CrawlLine? crawlLineSave=listInside.FirstOrDefault(x => x.IsSave);
 				windowRow.Saved=crawlLineSave==null ? "" : GetErrors(crawlLineSave).Count>0 ? "error" : crawlLineSave.IsClosed ? "saved" : crawlLineSave.Messages.Count>0 ? "says: "+crawlLineSave.Messages[0]
 					: "stays open";
-				windowRow.Database=lookupDatabase[name].Select(x => x[2]+" ("+x[3]+")").Distinct().OrderBy(x => x,StringComparer.Ordinal).ToList();
+				windowRow.Database=lookupDatabase[name].Select(x => x[2]+" ("+x[3]+")").Concat(crawlJournal.Lines.Where(x => x.Kind==CrawlLineKind.Process ? name==WindowCrawl.MAIN
+					: x.Kind==CrawlLineKind.PressEnds && (x.Opened=="" ? x.Window : x.Opened)==name).SelectMany(x => x.Database)).Distinct().OrderBy(x => x,StringComparer.Ordinal).ToList();
 			}
 		}
 

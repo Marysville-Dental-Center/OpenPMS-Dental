@@ -22,8 +22,8 @@ Build `tests/ApiTrialTests` and `tools/NoDatabaseWatch`, then `tools/ApiTrial/Ru
 - A file `windows-stop` in the results folder ends the run after the press that is going on.
 - `OPMS_API_TRIAL_STACK` with the path of .NET's tool `dotnet-stack`: a window that doesn't answer is written down with where its thread stands.
 - `-User trial.frontdesk`: as another user of the start, instead of the administrator. `OPMS_API_TRIAL_PATIENT` with a patient's number: with that patient.
-- `-WithoutDatabase`: as the release that has no connection to a database. The program starts without one, somebody signs in with a made-up Windows account (the directory is a stand-in, `NoDirectory`), and the watch refuses whatever
-  still asks a database. So the run proves, for the state it is made with, that no workstation needs a database.
+- `-WithoutDatabase`: as the release that has no connection to a database. The program starts without one, somebody signs in with a made-up Windows account (the directory is a stand-in, `NoDirectory`), and the tests' guard (`DatabaseGuard`) refuses whatever
+  still asks a database, before a connection, and notes who asked, even where the program says nothing about it. One question is asked on purpose at the start: if it isn't refused, the run ends there. So the run proves, for the state it is made with, that no workstation needs a database.
 - `-Unserved <file>`: the operations that this service does not have yet, with a word about each. The table marks them, so that they aren't taken for faults.
 
 Without a service, `WindowRunTests` runs the same against a scratch database, for one window. `OPMS_API_TRIAL_WINDOWS` names others.
