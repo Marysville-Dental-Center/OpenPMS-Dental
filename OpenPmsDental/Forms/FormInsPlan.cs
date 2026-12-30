@@ -1111,6 +1111,7 @@ namespace OpenPmsDental {
 				}
 				else {
 					FillCarrier(_listCarriersSimilar[_listBoxCarriers.SelectedIndex].CarrierNum);
+					_listBoxCarriers.SelectedIndex=-1;//as in textCarrier_Leave
 					textCarrier.Focus();
 					textCarrier.SelectionStart=textCarrier.Text.Length;
 				}
@@ -1187,6 +1188,7 @@ namespace OpenPmsDental {
 			//or if user clicked on a different text box.
 			if(_listBoxCarriers.SelectedIndex!=-1) {
 				FillCarrier(_listCarriersSimilar[_listBoxCarriers.SelectedIndex].CarrierNum);
+				_listBoxCarriers.SelectedIndex=-1;//or leaving the box once more would put this carrier over an address or phone typed since
 			}
 			_listBoxCarriers.Visible=false;
 		}
@@ -1196,6 +1198,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			FillCarrier(_listCarriersSimilar[_listBoxCarriers.SelectedIndex].CarrierNum);
+			_listBoxCarriers.SelectedIndex=-1;//as in textCarrier_Leave
 			textCarrier.Focus();
 			textCarrier.SelectionStart=textCarrier.Text.Length;
 			_listBoxCarriers.Visible=false;

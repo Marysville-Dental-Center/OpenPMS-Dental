@@ -22,7 +22,10 @@ namespace OpenPmsDental {
 
 		private void FormInsBlueBookRules_Load(object sender,EventArgs e) {
 			//Get Data
-			_listInsBlueBookRules=InsBlueBookRules.GetAll().OrderBy(x => x.ItemOrder).ToList();
+			if(!InsuranceReadsL.TryRead(this,() => _listInsBlueBookRules=InsBlueBookRules.GetAll().OrderBy(x => x.ItemOrder).ToList())) {
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
 			//UCR Fee %
 			textUcrFeePercent.Text=PrefC.GetInt(PrefName.InsBlueBookUcrFeePercent).ToString();
 			//Check boxes

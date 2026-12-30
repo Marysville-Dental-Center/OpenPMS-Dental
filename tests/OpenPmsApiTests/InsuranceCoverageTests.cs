@@ -370,6 +370,39 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(_carrierNum,insPlanSelected.CarrierNum);
 		}
 
+		///<summary>The plan chosen stays chosen when the list comes in another order. It was the row's place that stayed, and OK took the plan that stood there now.</summary>
+		[TestMethod]
+		public void SelectInsurancePlan_KeepsThePlanChosen_NotItsPlace() {
+			using ListWindowRig rig=MakeRig(isApi:true);
+			bool isReversed=false;
+			rig.Practice.DictLists[PLANS]=dictQuery => {
+				JsonObject jsonObject=MakePlansShown(dictQuery);
+				if(isReversed) {
+					JsonArray jsonArray=(JsonArray)jsonObject["Items"]!;
+					JsonNode? jsonNode=jsonArray[0];
+					jsonArray.RemoveAt(0);
+					jsonArray.Add(jsonNode);
+				}
+				return jsonObject;
+			};
+			WindowRig.Run(() => {
+				FrmInsPlanSelect frmInsPlanSelect=new FrmInsPlanSelect();
+				WindowRig.Call(frmInsPlanSelect,"FrmInsPlanSelect_Load");
+				WpfControls.UI.Grid gridMain=WindowRig.Get<WpfControls.UI.Grid>(frmInsPlanSelect,"gridMain");
+				WaitUntil(() => gridMain.ListGridRows.Count==2,"the list");
+				Pump();
+				gridMain.SetSelected(0,true);
+				string planNum=(string)gridMain.ListGridRows[0].Tag;
+				isReversed=true;
+				WindowRig.Call(frmInsPlanSelect,"butRefresh_Click");
+				WaitUntil(() => gridMain.ListGridRows.Count==2 && (string)gridMain.ListGridRows[1].Tag==planNum,"the list in the other order");
+				Pump();
+				Assert.AreEqual("1",string.Join(",",gridMain.SelectedIndices));
+				WindowRig.Call(frmInsPlanSelect,"butOK_Click");
+				Assert.AreEqual(planNum,frmInsPlanSelect.InsPlanSelected.PlanNum.ToString());
+			});
+		}
+
 		[TestMethod]
 		public void SelectInsurancePlan_WithoutAnAnswer_SaysWhyInPlaceOfTheList() {
 			using ListWindowRig rig=MakeRig(isApi:true);

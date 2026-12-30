@@ -82,12 +82,9 @@ namespace OpenPmsDental {
 			Cursor=Cursors.Wait;
 			_table=(DataTable)objectData;
 			butBlank.IsEnabled=Security.IsAuthorized(EnumPermType.InsPlanEdit,true);
-			int selectedRow;//preserves the selected row.
+			string planNumSelected="";//the selected plan stays selected, wherever it is in the new list
 			if(gridMain.SelectedIndices.Length==1){
-				selectedRow=gridMain.SelectedIndices[0];
-			}
-			else{
-				selectedRow=-1;
+				planNumSelected=gridMain.ListGridRows[gridMain.SelectedIndices[0]].Tag as string??"";
 			}
 			//USA uses Group Num, Canada uses Plan Num
 			string groupNum="Group#";
@@ -155,10 +152,14 @@ namespace OpenPmsDental {
 				if(trojan){
 					row.Cells.Add(_table.Rows[i]["TrojanID"].ToString());
 				}
+				row.Tag=_table.Rows[i]["PlanNum"].ToString();
 				gridMain.ListGridRows.Add(row);
 			}
 			gridMain.EndUpdate();
-			gridMain.SetSelected(selectedRow,true);
+			int selectedRow=planNumSelected=="" ? -1 : gridMain.ListGridRows.FindIndex(x => (string)x.Tag==planNumSelected);
+			if(selectedRow>-1) {
+				gridMain.SetSelected(selectedRow,true);
+			}
 			Cursor=Cursors.Arrow;
 		}
 

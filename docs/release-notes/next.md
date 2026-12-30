@@ -604,6 +604,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - Insurance Remaining opens for every plan and lists every limit by a number of services. Insurance Plans with more than 200 plans shows the first 200 in the order chosen.
 - Edit Insurance Plan: a changed carrier keeps its tax ID and ERA settings, "last verified" can be set for the first time and is no longer that of the plan before, and a removed plan is said to be gone.
 - Edit Insurance Plan: when a save gets no answer, for example because a plan of many patients takes long, Save finishes it: nothing is saved twice.
+- A new carrier saved again after no answer came is there once. Pick from List for insurance plans keeps the plan you chose when the list changes. In Edit Insurance Plan, a carrier picked from the suggestions no longer replaces an address typed after it.
 - An insurance company needs a name. Two companies or categories at the same place keep their order. A deleted clearinghouse is no longer the one for eligibility checks.
 - Appointments show the right plan at once after a plan is changed, picked, imported, moved or dropped. Changing plan types in bulk removes their blue book data.
 - Insurance Verification List: "Assigned to" always names the user, and the hours available go by the right number of days.

@@ -84,7 +84,11 @@ namespace OpenPmsDental{
 			checkRealTimeEligibility.Checked=CarrierCur.TrustedEtransFlags.HasFlag(TrustedEtransTypes.RealTimeEligibility);
 			radioBenefitSendsPat.Checked=(!CarrierCur.IsCoinsuranceInverted);//Default behaviour.
 			radioBenefitSendsIns.Checked=(CarrierCur.IsCoinsuranceInverted);
-			List<string> listDependentPlans=Carriers.DependentPlans(CarrierCur);
+			List<string> listDependentPlans=null;
+			if(!InsuranceReadsL.TryRead(this,() => listDependentPlans=Carriers.DependentPlans(CarrierCur))) {//a window filled in part would save the rest as empty
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
 			textPlans.Text=listDependentPlans.Count.ToString();
 			comboPlans.Items.Clear();
 			for(int i=0;i<listDependentPlans.Count;i++){
@@ -333,7 +337,7 @@ namespace OpenPmsDental{
 					SecurityLogs.MakeLogEntry(EnumPermType.CarrierCreate,0,Lan.g(this,"Carrier ")+CarrierCur.CarrierName+Lan.g(this," manually created."));
 				}
 				catch(ApplicationException ex){
-					CarrierCur=carrierOld;//not saved: Save pressed again compares with what is stored
+					//CarrierCur stays the same object: a Save without an answer is known by it, or Save pressed again would make a second carrier.
 					MessageBox.Show(InsuranceCalls.GetUserText(ex));
 					return;
 				}

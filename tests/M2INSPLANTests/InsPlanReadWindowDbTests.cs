@@ -16,6 +16,7 @@ using OpenPmsDental;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
+using OpenPmsDentalTests;
 using ClaimProc=OpenPmsDentalBusiness.ClaimProc;
 
 namespace M2INSPLANTests {
@@ -257,6 +258,34 @@ namespace M2INSPLANTests {
 			});
 		}
 		#endregion Save again after no answer
+
+		///<summary>Edit Carrier for a new one: the first Save made it and its answer was lost, so the second goes with the same key. It made a second carrier.</summary>
+		[TestMethod]
+		public void NewCarrier_SavedAgainAfterALostAnswer_IsThereOnce() {
+			ApiTestKit.MakeCertificates();
+			try {
+				using InsuranceKit kit=new InsuranceKit();
+				BoxStop boxStop=BoxlessWindow.Run(() => {
+					using FormCarrierEdit formCarrierEdit=new FormCarrierEdit { IsNew=true,CarrierCur=InsuranceKit.Filled(new Carrier()) };
+					BoxlessWindow.Call(formCarrierEdit,"FormCarrierEdit_Load");
+					BoxlessWindow.Get<Control>(formCarrierEdit,"textCarrierName").Text="Synthetic Twice Dental";
+					kit.Rows.CountAnswersToLose=10;//the transport's own tries too
+					Assert.Throws<TargetInvocationException>(() => BoxlessWindow.Call(formCarrierEdit,"butSave_Click"));//at the message
+					Assert.AreEqual(DialogResult.None,formCarrierEdit.DialogResult);
+					kit.Rows.CountAnswersToLose=0;
+					BoxlessWindow.Call(formCarrierEdit,"butSave_Click");
+					Assert.AreEqual(DialogResult.OK,formCarrierEdit.DialogResult);
+					Assert.AreNotEqual(0,formCarrierEdit.CarrierCur.CarrierNum);
+				});
+				Assert.AreEqual(BoxStop.None,boxStop);
+				Assert.AreEqual(1,GetKeys(kit).Distinct().Count());
+			}
+			finally {
+				ApiTestKit.AssemblyCleanup();
+				UserGroupAttaches.RefreshCache();//the kit has filled them
+				GroupPermissions.RefreshCache();
+			}
+		}
 
 		///<summary>Label asked for a label of carrier 0.</summary>
 		[TestMethod]
