@@ -193,6 +193,9 @@ namespace OpenPmsDentalBusiness {
 			if(signalodArray==null || signalodArray.Length < 1) {
 				return 0;
 			}
+			if(Api.EventSignals.IsOn()) {//READS-SIGNALS: the OpenPMS API's events tell what it saved, and nobody asks for signals any more
+				return 0;
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				long signalNum=Meth.GetLong(MethodBase.GetCurrentMethod(),signalodArray);
 				//B-SERVER: a Middle Tier client sends no SQL, so Db never sees its writes. The signal that follows a save starts its read delay.
@@ -563,6 +566,9 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Insertion logic that doesn't use the cache. Has special cases for generating random PK's and handling Oracle insertions.</summary>
 		public static void SetInvalidNoCache(params InvalidType[] invalidTypeArray) {
+			if(Api.EventSignals.IsOn()) {//READS-SIGNALS
+				return;
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),invalidTypeArray);
 				return;

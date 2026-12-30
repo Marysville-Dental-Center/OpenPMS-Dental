@@ -51,7 +51,7 @@ OpenPMS API's `RecordReference.Kind` is not changed, and a reference from the AP
 | Statement | statement | the patient and the date ("the statement of Sampleton, 'Al' Alex J, 12/01/2026") | the Account module |
 | Sheet | sheet | its description and date ("Medical History, 12/01/2026") | the Family module |
 | eForm | eForm | its description and date | the Family module |
-| Clinic | clinic | its abbreviation | any user |
+| Clinic | clinic | its abbreviation, or its description when it has none | any user |
 
 Reads go into `RecordNameReader` (one query per kind, in batches of at most 500, each kind failing alone, as NAMES), with the clinic rule
 for the kinds that have a clinic (a payment plan's, an adjustment's, a statement's patient's clinic).

@@ -1,0 +1,57 @@
+# READS-SIGNALS: events in place of the refresh signals
+
+A refresh signal is a row in `signalod` that says what changed; every program asks for new ones every few seconds. With everything read through the OpenPMS API its events say the same at once, so the program asks for no signal and writes none. Built and **switched off:** it is on where the lists in memory are read through the API (`EventSignals.IsOn`), which no area is in this build. What each signal says and which event takes its place: [READS-TASKS, part 2](READS-TASKS.md#part-2-the-signals-without-a-row), and the lists in memory in [READS-L2 and L4](READS-L2-L4.md).
+
+## Where it is
+
+| Part | What it does |
+|---|---|
+| `Api/EventSignals.cs` | makes the signals that the windows know out of events; one for each sign-in |
+| `FormOpenDental.Signals.cs` | gives them to every window that listens (`ProcessSignalODs`), and draws the lights of the messages |
+| `Signalods.Insert`, `SetInvalidNoCache` | write nothing while it is on |
+| `FormOpenDental.SignalsTick` | asks for nothing while it is on; tasks and reminders go on with the timer as before |
+
+## What a window is told
+
+| Told by | As |
+|---|---|
+| a list in memory that came anew after its event | the signal of the list (`CacheLists`): the main window's title, menus, module buttons, tool bars, dashboards, message buttons; for `Security` the signed-in user's row |
+| `appointment.*` | `Appointment`, with the patient |
+| `schedule.*`, `scheduleop.*` | `Schedules` |
+| `emailmessage.*` | `EmailMessages`: an open Email Inbox |
+| `frontdesk.kiosk.*` | `Kiosk`: the kiosk and Kiosk Manager |
+| `sigmessage.*` | the message itself is read, the light goes on or off, its sound is played |
+
+- **What this program saved itself** is drawn by the window that saved it, as before, and not told a second time.
+- **A click on a light** acknowledges the messages up to the newest one that this computer has shown. With signals it was the time of the last one.
+- **Events lost:** every kind of row is told once, and all messages that are not acknowledged are read, without sounds.
+
+## While the event stream is away
+
+| What | Then |
+|---|---|
+| "Shutdown Workstations", one program closed | the heartbeat's answer tells it |
+| the lights of the messages | asked for once a minute, with the timer of the signals |
+| everything else | shows when the stream is back, from where it stopped. Until then the line under the menu bar says that changes of others don't show, with Refresh |
+
+## The main window otherwise
+
+| What | With reading on |
+|---|---|
+| a patient is chosen: the pop-ups that come up | `listFamilyPopups`, where no module brings them |
+| whether the patient is of a clinic that the user may not see | `listAppointments` of the patient, beside the patient |
+| another program names a patient by chart number or Social Security number | `listPatients`, `searchPatients`. A deleted chart is no longer found |
+| the program closes | nothing: the end of its session takes it from the list of open copies |
+
+## Corrected on the way
+
+A task or an alert whose patient or appointment is gone says so; going there ended in an error.
+
+## Still to come
+
+- `SigMessages` reads the messages from the database until the program's client has `listSigMessages`.
+- **The names of records** in refusals, alerts and texts ("claim #456"): `RecordNameReader` asks once for all names of a screen (`FuncAskApi`) as soon as the client has `getRecordNames`; what an answer names itself (alerts, runs, refusals, tasks) is used first. It is shown as it comes: a name that is withheld as "the claim", one that is gone as "a deleted claim". Until then its readers ask the database.
+
+## Tests
+
+`EventSignalsTests` in `tests/OpenPmsApiTests`, without the service and without a database.

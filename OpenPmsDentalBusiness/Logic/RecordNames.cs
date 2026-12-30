@@ -512,6 +512,11 @@ namespace OpenPmsDentalBusiness {
 						listParts.Remove(patientName);
 						listParts.Insert(0,patientName);
 					}
+					if(amount!=null) {//behind the date: "the payment plan of Sampleton, Alex, 12/01/2026, $1,200.00"
+						string textAmount=amount.Value.ToStringNetFx("c",CultureInfo.CurrentCulture);
+						listParts.Remove(textAmount);
+						listParts.Add(textAmount);
+					}
 					break;
 			}
 			string name=kind+" "+string.Join(", ",listParts);

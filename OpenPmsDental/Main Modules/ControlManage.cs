@@ -883,6 +883,13 @@ namespace OpenPmsDental{
 			_listSigMessages.Sort();
 			FillMessages();
 		}
+
+		///<summary>READS-SIGNALS: all messages that are shown are read again, after changes that were not told one by one.</summary>
+		public void RefreshMessages() {
+			if(_listSigMessages!=null) {//else nothing is shown yet
+				RefreshFullMessages();
+			}
+		}
 		#endregion Methods - Public - Messaging
 
 		#region Methods - Private

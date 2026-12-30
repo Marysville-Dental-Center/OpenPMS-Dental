@@ -245,6 +245,7 @@ namespace OpenPmsDental {
 				//READS-L5: this workstation, or this session (Key), is to close. With no stream open the heartbeat's answer tells it.
 				_listApiEventSubscriptions.Add(apiEventStream.Subscribe("workstation.shutdown",x => InvokeIfOpen(() => InitiateShutdown(doShutdownAll:x[0].Key==null))));
 			}
+			StartEventSignals(apiEventStream);
 			if(ApiStreamWatch.IsUsedInThisBuild) {
 				_apiStreamWatch=new ApiStreamWatch(apiEventStream,TimeProvider.System,ShowApiStreamLine);
 			}
@@ -351,6 +352,7 @@ namespace OpenPmsDental {
 			_listApiEventSubscriptions.Clear();
 			EndMyTasks();//READS-TASKS B2
 			EndMyAlerts();//B6
+			EndEventSignals();
 			_apiEventRefreshReports?.Dispose();
 			_apiEventRefreshReports=null;
 			_apiEventStream=null;

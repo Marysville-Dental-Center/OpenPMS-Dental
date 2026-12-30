@@ -169,6 +169,13 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			while(patientSearchRows.HasMore && rowsMax==0);
 			return MakeTable(patientSearchRows.Rows,patientSearchRows.HasMore);
 		}
+
+		///<summary>READS-MAIN: for another program that names a patient by the Social Security number. Of several the one with the lowest number; null for none. Throws ApiException.</summary>
+		public static Patient? FindBySsn(string ssn) {
+			PatientSearch patientSearch=new PatientSearch { SSN=ssn,AllClinics=true,IncludeArchived=true,IncludeInactive=true,Limit=ROWS_PAGE };
+			List<PatientSearchRow> listRows=SetupListCalls.Send<PatientSearchResult>(new ApiCall(ApiOperations.SearchPatients) { Body=patientSearch }).Value!.Items;
+			return listRows.Count==0 ? null : ApiRows.Get<Patient>(listRows.Min(x => x.PatNum));
+		}
 		#endregion Asking
 
 		#region The table

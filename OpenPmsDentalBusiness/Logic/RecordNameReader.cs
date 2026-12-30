@@ -12,10 +12,31 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The most records named on one screen; more are left with their numbers (an alert list is at most a few hundred rows).</summary>
 		public const int MaxRecords=500;
 
+		///<summary>READS-MAIN: asks the OpenPMS API for the names of all the records of a screen at once. It names each as this user may see it and says which names it withholds, so nothing is hidden here once
+		///more. Null, and the names are read here, until the program's client has the operation (docs/port-notes/READS-SIGNALS.md).</summary>
+		public static Func<IReadOnlyList<(RecordKind kind,long num)>,IEnumerable<Api.ApiRecordReference>>? FuncAskApi { get; set; }
+
+		private static RecordNameBook? ReadFromApi(IEnumerable<(RecordKind kind,long num)> enumerableRecords) {
+			if(FuncAskApi==null || !Api.ApiRouting.IsReadOn()) {
+				return null;
+			}
+			List<(RecordKind kind,long num)> listRecords=enumerableRecords.Where(x => x.num>0).Distinct().Take(MaxRecords).ToList();
+			if(listRecords.Count==0) {
+				return new RecordNameBook();
+			}
+			try {
+				return Api.TasksArea.TaskReferenceNames.GetBook(FuncAskApi(listRecords));
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {//as Try: the numbers stay
+				Logger.WriteLine("NAMES: the names could not be asked for: "+ex.GetType().Name,"RecordNames");
+				return new RecordNameBook();
+			}
+		}
+
 		///<summary>Reads the names of the records (a record not found is named gone, "a deleted claim"). A kind whose read fails is left out, so its
 		///texts keep their numbers; the failure is logged by kind only. Never throws.</summary>
 		public static RecordNameBook Read(IEnumerable<(RecordKind kind,long num)> enumerableRecords) {
-			return ReadCore(enumerableRecords,null);
+			return ReadFromApi(enumerableRecords)??ReadCore(enumerableRecords,null);
 		}
 
 		///<summary>Read; funcHide, when given, hides what the user may not see in the names of the records a task's text mentions (ReadAsSeen).</summary>
@@ -77,7 +98,7 @@ namespace OpenPmsDentalBusiness {
 				x => RecordNames.GetAppointmentName(x.AptNum,GetPatientName(x.PatNum),x.AptDateTime,x.PatNum).WithClinic(x.ClinicNum));
 			AddEach(recordNameBook,Nums(listRecords,RecordKind.Procedure),RecordKind.Procedure,listProcedures,x => x.ProcNum,
 				x => RecordNames.GetProcedureName(x.ProcNum,ProcedureCodes.GetStringProcCode(x.CodeNum,doThrowIfMissing:false),Tooth.Display(x.ToothNum),
-					Tooth.SurfTidyForDisplay(x.Surf,x.ToothNum),x.ProcDate,GetPatientName(x.PatNum),x.PatNum).WithClinic(x.ClinicNum));
+					GetSurface(x),x.ProcDate,GetPatientName(x.PatNum),x.PatNum).WithClinic(x.ClinicNum));
 			Dictionary<long,string> dictTaskTexts=NameTaskTexts(listTasks,funcHide);
 			AddEach(recordNameBook,Nums(listRecords,RecordKind.Task),RecordKind.Task,listTasks,x => x.TaskNum,
 				x => RecordNames.GetTaskName(x.TaskNum,dictTaskTexts.TryGetValue(x.TaskNum,out string? text) ? text : x.Descript,
@@ -117,11 +138,16 @@ namespace OpenPmsDentalBusiness {
 		///or (NAMES-WITHHELD) in a clinic the user is restricted from, named by its kind alone (RecordNames.HideUnseen), as the OpenPMS API
 		///withholds the name of such a record. The screens' reader.</summary>
 		public static RecordNameBook ReadAsSeen(IEnumerable<(RecordKind kind,long num)> enumerableRecords) {
+			List<(RecordKind kind,long num)> listRecords=enumerableRecords.ToList();
+			RecordNameBook? recordNameBookApi=ReadFromApi(listRecords);
+			if(recordNameBookApi!=null) {
+				return recordNameBookApi;
+			}
 			List<long>? listClinicNumsSeen=GetClinicNumsSeen(Security.CurUser);
 			RecordNameBook Hide(RecordNameBook recordNameBook) {
 				return RecordNames.HideUnseen(recordNameBook,x => Security.IsAuthorized(x,suppressMessage:true),listClinicNumsSeen);
 			}
-			return Hide(ReadCore(enumerableRecords,Hide));
+			return Hide(ReadCore(listRecords,Hide));
 		}
 
 		///<summary>NAMES-2: a task is named by its text's first line, and the records that line mentions in the stored form ("Call patient #2 about
@@ -155,7 +181,13 @@ namespace OpenPmsDentalBusiness {
 		public static string GetProcedureText(Procedure? procedure) {
 			return procedure==null ? Lans.g("RecordNames","a deleted procedure")
 				: RecordNames.GetProcedureWhat(ProcedureCodes.GetStringProcCode(procedure.CodeNum,doThrowIfMissing:false),Tooth.Display(procedure.ToothNum),
-					Tooth.SurfTidyForDisplay(procedure.Surf,procedure.ToothNum),procedure.ProcDate);
+					GetSurface(procedure),procedure.ProcDate);
+		}
+
+		///<summary>The surfaces of a tooth as staff write them; a quadrant (UL), an arch or a sextant as it is stored, which is no surface.</summary>
+		private static string GetSurface(Procedure procedure) {
+			TreatmentArea treatmentArea=ProcedureCodes.GetFirstOrDefault(x => x.CodeNum==procedure.CodeNum)?.TreatArea??TreatmentArea.Surf;
+			return treatmentArea==TreatmentArea.Quad || treatmentArea==TreatmentArea.Arch || treatmentArea==TreatmentArea.Sextant ? procedure.Surf : Tooth.SurfTidyForDisplay(procedure.Surf,procedure.ToothNum);
 		}
 
 		///<summary>NAMES-2 (record-names-2.md, section 6.1): procedures by what they are and their date ("D2391 #30 O, 06/30/2026"), for a window that
@@ -268,10 +300,15 @@ namespace OpenPmsDentalBusiness {
 					x => RecordNames.GetAccountName(RecordKind.Statement,x.StatementNum,"",null,x.DateSent,funcPatientName(x.PatNum),x.PatNum));
 			}
 			if(Nums(listRecords,RecordKind.PayPlan).Count>0) {
+				List<PayPlanCharge>? listPayPlanCharges=Try(RecordKind.PayPlan,() => PayPlanCharges.GetForPayPlans(Nums(listRecords,RecordKind.PayPlan)));
 				AddEach(recordNameBook,Nums(listRecords,RecordKind.PayPlan),RecordKind.PayPlan,listPayPlans,x => x.PayPlanNum,
-					x => RecordNames.GetAccountName(RecordKind.PayPlan,x.PayPlanNum,"",null,x.PayPlanDate,funcPatientName(x.PatNum),x.PatNum));
+					x => RecordNames.GetAccountName(RecordKind.PayPlan,x.PayPlanNum,"",
+						listPayPlanCharges?.Where(y => y.PayPlanNum==x.PayPlanNum && y.ChargeType==PayPlanChargeType.Debit).Sum(y => y.Principal+y.Interest),x.PayPlanDate,funcPatientName(x.PatNum),x.PatNum));
 			}
-			AddPlain(recordNameBook,listRecords,RecordKind.Clinic,x => Clinics.GetClinic(x)?.Abbr);
+			AddPlain(recordNameBook,listRecords,RecordKind.Clinic,x => {
+				Clinic? clinic=Clinics.GetClinic(x);
+				return string.IsNullOrWhiteSpace(clinic?.Abbr) ? clinic?.Description : clinic?.Abbr;
+			});
 		}
 
 		///<summary>NAMES-2: the rows of one kind, read only when the screen names one (an empty list when it names none); null when the read fails,

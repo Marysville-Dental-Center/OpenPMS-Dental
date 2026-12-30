@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Data;
+using System.Linq;
 using System.Reflection;
 using OpenPmsDentalBusiness.Api.Rows;
 using System.Linq;
@@ -17,6 +18,12 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(pat==null || pat.PatNum==0) {
 				return new List<Popup>();
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Patients)) {//READS-MAIN
+				DateTime dateTimeNow=Api.PracticeClock.FromApi(DateTimeOffset.Now);
+				Api.PatientsArea.FamilyPopupList familyPopupList=Api.PatientsArea.FamilyPopupList.Get(pat,withArchived:false);
+				return familyPopupList.ListPopups.FindAll(x => familyPopupList.PopupNumsForPatient.Contains(x.PopupNum) && (x.DateTimeDisabled.Year<1880 || x.DateTimeDisabled>dateTimeNow))
+					.OrderBy(x => x.PopupNum).ToList();
 			}
 			List<long> listFamPatNums=Patients.GetAllFamilyPatNumsForGuars(new List<long>() { pat.Guarantor }).FindAll(x => x!=pat.PatNum);
 			List<long> listSuperFamPatNums=Patients.GetAllFamilyPatNumsForSuperFam(new List<long>() { pat.SuperFamily }).FindAll(x => x!=pat.PatNum);

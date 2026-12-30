@@ -1608,6 +1608,9 @@ namespace OpenPmsDentalBusiness {
 			if(chartNumber=="") {
 				return null;
 			}
+			if(Api.ProgramLinks.BridgeReads.IsOn()) {//READS-MAIN
+				return Api.ProgramLinks.BridgeReads.GetPatientByChartNumber(chartNumber);
+			}
 			string command="SELECT * FROM patient WHERE ChartNumber='"+POut.String(chartNumber)+"'";
 			Patient pat=null;
 			try {
@@ -1639,6 +1642,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(ssn=="") {
 				return null;
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Patients)) {//READS-MAIN
+				return Api.PatientsArea.PatientSearches.FindBySsn(ssn);
 			}
 			string command="SELECT * FROM patient WHERE SSN='"+POut.String(ssn)+"'";
 			Patient pat=null;

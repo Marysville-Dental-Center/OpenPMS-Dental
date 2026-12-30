@@ -1645,7 +1645,7 @@ namespace OpenPmsDental{
 			if(arrayITypes==null || arrayITypes.Length==0) {
 				return;//Just in case.
 			}
-			Cache.Refresh(doRefreshServerCache,arrayITypes);
+			RefreshCaches(doRefreshServerCache,arrayITypes);
 			//This method manipulates UI controls.  Calling from a thread throws a cross-threaded exception.
 			this.InvokeIfRequired(() => RefreshLocalDataPostCleanup(arrayITypes));
 		}
@@ -3108,7 +3108,7 @@ namespace OpenPmsDental{
 				}
 				return;//All task signals should already be sent. Sending more Task signals here would cause unnecessary refreshes.
 			}
-			if(e.IsSignalSent) {//MA-ROUTE-2: the OpenPMS API signals what it saved.
+			if(e.IsSignalSent || OpenPmsDentalBusiness.Api.EventSignals.IsOn()) {//MA-ROUTE-2: the OpenPMS API signals what it saved.
 				return;
 			}
 			ODEvent.Fire(ODEventType.Cache,suffix+Lan.g(nameof(Cache),"Inserting Signals"));
@@ -3152,6 +3152,7 @@ namespace OpenPmsDental{
 			if(listSigMessages==null) {
 				return;//No new SigMessages to process.
 			}
+			_dateTimeSigMessageShown=listSigMessages.Select(x => x.MessageDateTime).Append(_dateTimeSigMessageShown).Max();
 			SigButDef sigButDef;
 			int row;
 			Color color;
@@ -3209,9 +3210,6 @@ namespace OpenPmsDental{
 			if(!DoFillSignalButtons()) {
 				return;
 			}
-			_arraySigButDefs=SigButDefs.GetByComputer(ODEnvironment.MachineName);
-			lightSignalGrid1.SetButtons(_arraySigButDefs);
-			lightSignalGrid1.Visible=(_arraySigButDefs.Length > 0);
 			List<SigMessage> listSigMessages;
 			try {
 				listSigMessages=SigMessages.RefreshCurrentButState();//Get the current SigMessages from the database.
@@ -3220,6 +3218,17 @@ namespace OpenPmsDental{
 				OpenPmsDentalBusiness.Api.ApiLog.Write("The lights could not be read: "+ex.ToLogLine());
 				return;
 			}
+			FillSignalButtonsAnew(listSigMessages);
+		}
+
+		///<summary>listSigMessages: all that are not acknowledged.</summary>
+		private void FillSignalButtonsAnew(List<SigMessage> listSigMessages) {
+			if(!DoFillSignalButtons()) {
+				return;
+			}
+			_arraySigButDefs=SigButDefs.GetByComputer(ODEnvironment.MachineName);
+			lightSignalGrid1.SetButtons(_arraySigButDefs);
+			lightSignalGrid1.Visible=(_arraySigButDefs.Length > 0);
 			FillSignalButtons(listSigMessages);
 		}
 
@@ -3287,7 +3296,7 @@ namespace OpenPmsDental{
 				//Only acknowledge sigmessages which have a MessageDateTime prior to the last time we processed signals in the singal timer.
 				//This is so that we don't accidentally acknowledge any sigmessages that we are currently unaware of.
 				if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
-					if(!SetupListsL.TrySave(() => SigMessages.AckButton(e.ButtonIndex+1,Signalods.DateTRegularPrioritySignalLastRefreshed))) {
+					if(!SetupListsL.TrySave(() => SigMessages.AckButton(e.ButtonIndex+1,GetDateTimeSigMessagesShown()))) {
 						return;
 					}
 				}
@@ -3411,6 +3420,10 @@ namespace OpenPmsDental{
 				PreprocessForTasks();
 			}
 			#endregion Task Preprocessing
+			if(OpenPmsDentalBusiness.Api.EventSignals.IsOn()) {//READS-SIGNALS: the events tell it, and nothing is asked of the database
+				_eventSignals?.Tick();
+				return;
+			}
 			//Signal Processing
 			timerSignals.Stop();
 			Action<bool> actionOnShutdown=(value) => this.Invoke(() => InitiateShutdown(value));
@@ -4567,6 +4580,9 @@ namespace OpenPmsDental{
 			}
 			List<long> listUserClinicNums=Clinics.GetForUserod(Security.CurUser,!Security.CurUser.ClinicIsRestricted).Select(x=>x.ClinicNum).ToList();
 			Patient patient = Patients.GetLim(patNum);
+			if(patient==null) {
+				return false;//who no longer exists: whoever goes there says so
+			}
 			if(listUserClinicNums.Contains(patient.ClinicNum) 
 				|| Appointments.GetAppointmentsForPat(patNum).Select(x => x.ClinicNum).Any(x => listUserClinicNums.Contains(x))) {
 				return false;
@@ -4584,8 +4600,12 @@ namespace OpenPmsDental{
 					"create an appointment in your clinic to avoid patient duplication.");
 					return;
 				}
+				Patient patient=Patients.GetPat(keyNum);
+				if(patient==null) {
+					MsgBox.Show(this,"The patient no longer exists.");
+					return;
+				}
 				PatNumCur=keyNum;
-				Patient patient=Patients.GetPat(PatNumCur);
 				RefreshCurrentModule();
 				FillPatientButton(patient);
 			}
@@ -6858,6 +6878,10 @@ namespace OpenPmsDental{
 					break;
 				case FormType.FormApptEdit:
 					Appointment appointment=Appointments.GetOneApt(alertItem.FKey);
+					if(appointment==null) {
+						MsgBox.Show(this,"Appointment has been deleted, so it's not available.");
+						return;
+					}
 					Patient patient=Patients.GetPat(appointment.PatNum);
 					GlobalFormOpenDental.PatientSelected(patient,false);
 					FormApptEdit formApptEdit=new FormApptEdit(appointment.AptNum);//Dispose below due to local variable.
@@ -6869,6 +6893,10 @@ namespace OpenPmsDental{
 						return;
 					}
 					patient=Patients.GetPat(alertItem.FKey);
+					if(patient==null) {
+						MsgBox.Show(this,"The patient no longer exists.");
+						return;
+					}
 					Family family=PatientEditReads.IsOn() ? null : Patients.GetFamily(patient.PatNum);
 					GlobalFormOpenDental.PatientSelected(patient,false);
 					using(FormPatientEdit formPatientEdit=new FormPatientEdit()) {
@@ -7730,11 +7758,13 @@ namespace OpenPmsDental{
 			OpenPmsDentalBusiness.Api.ApiConnection.EndSession();
 			ODException.SwallowAnyException(EndWorkflow);//API-2 (3.7.1)
 			try {
-				List<ActiveInstance> listActiveInstances=ActiveInstances.GetAllOldInstances();
-				if(ActiveInstances.GetActiveInstance()!=null) {
-					listActiveInstances.Add(ActiveInstances.GetActiveInstance());
+				if(!OpenPmsDentalBusiness.Api.ApiRouting.IsReadOn()) {//READS-MAIN: else the session that ended above was this program's row, and the API drops old ones itself
+					List<ActiveInstance> listActiveInstances=ActiveInstances.GetAllOldInstances();
+					if(ActiveInstances.GetActiveInstance()!=null) {
+						listActiveInstances.Add(ActiveInstances.GetActiveInstance());
+					}
+					ActiveInstances.DeleteMany(listActiveInstances);
 				}
-				ActiveInstances.DeleteMany(listActiveInstances);
 			}
 			catch { }
 			ODThread.QuitSyncAllOdThreads();
