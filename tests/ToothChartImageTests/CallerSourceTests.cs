@@ -143,8 +143,8 @@ namespace ToothChartImageTests {
 				GetProgramFilesMatching(@"\.ImageToothChartRequest\b"));
 			CollectionAssert.AreEquivalent(new[] { CONTROL_CHART },GetProgramFilesMatching(@"\.RequestBitmapInBackground\("));
 			string dash=SourceText.ReadCode(@"OpenPmsDental\User Controls\Dashboard\DashToothChart.cs");
-			SourceText.AssertInOrder(SourceText.GetMethod(dash,"public void RefreshData(Patient pat,SheetField sheetField) {"),"DashToothChart.RefreshData",
-				"_imgToothChart=GetToothChart(pat,treatPlan,listAppts:listAppts);");
+			SourceText.AssertInOrder(SourceText.GetMethod(dash,"public void RefreshData(DashboardFacts dashboardFacts,SheetField sheetField) {"),"DashToothChart.RefreshData",
+				"_imgToothChart=GetToothChart(dashboardFacts);");
 			StringAssert.Contains(SourceText.ReadCode(FORM_OPEN_DENTAL),
 				"return (!_formOpenDentalSingleton.splitContainer.Panel2Collapsed && _formOpenDentalSingleton.userControlDashboard.IsInitialized);");
 		}
