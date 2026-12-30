@@ -814,6 +814,54 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(1,areaKit.TakeRequests().Count);
 		}
 
+		///<summary>A patient who had the plan twice is one patient, as in the list of names; the database's way counted both.</summary>
+		[TestMethod]
+		public void DiscountPlan_CountsEachPatientOnce() {
+			ApiRouting.FuncIsReadRoutedOverride=x => false;
+			Assert.AreEqual(DataCore.GetScalar("SELECT COUNT(DISTINCT patient.PatNum) FROM discountplansub JOIN patient ON patient.PatNum=discountplansub.PatNum WHERE PatStatus NOT IN (4,5) AND discountplansub.DiscountPlanNum=901"),
+				DiscountPlans.GetPatCountForPlan(901).ToString());
+			Assert.AreEqual(DiscountPlans.GetPatCountForPlan(901),DiscountPlans.GetPatCountsForPlans(new List<long> { 901,902 }).Single(x => x.DiscountPlanNum==901).Count);
+			Assert.AreEqual(DiscountPlans.GetPatCountForPlan(901),DiscountPlans.GetPatNamesForPlan(901).Distinct().Count());
+		}
+
+		///<summary>Edit Repeating Charges, Multi, without a start date: every charge of the amount, also an old one that has no start date.</summary>
+		[TestMethod]
+		public void RepeatingChargesToChange_WithoutADate_AreAllOfTheAmount() {
+			ApiRouting.FuncIsReadRoutedOverride=x => false;
+			Assert.AreEqual("901,902,903,906",string.Join(",",RepeatCharges.GetRepeatChargesMulti(0,"S0001",12.35,DateTime.MinValue).Select(x => x.RepeatChargeNum).OrderBy(x => x)));
+			Assert.AreEqual("901,902,906",string.Join(",",RepeatCharges.GetRepeatChargesMulti(901,"S0001",12.35,DateTime.MinValue).Select(x => x.RepeatChargeNum).OrderBy(x => x)));
+			Assert.AreEqual("901,903",string.Join(",",RepeatCharges.GetRepeatChargesMulti(0,"S0001",12.35,new DateTime(2031,1,1)).Select(x => x.RepeatChargeNum).OrderBy(x => x)));
+		}
+
+		///<summary>A record that somebody else has deleted meanwhile: the window says so, in place of an empty list. Any other refusal is told as it is.</summary>
+		[TestMethod]
+		public void ARecordThatIsGone_IsSaid() {
+			AreaKit areaKit=MakeKit();
+			SwitchListsOn();
+			ApiRouting.FuncIsReadRoutedOverride=x => true;
+			(string what,Action action)[] arrayReads={
+				("discount plan",() => DiscountPlans.GetPatCountForPlan(999)),("discount plan",() => DiscountPlans.GetPatNamesForPlan(999)),("provider",() => Providers.CountUses(999)),
+				("provider",() => Claims.GetOutstandingClaimsByProvider(999,new DateTime(2031,1,1))),("procedure code",() => Fees.GetFeesForCode(999,null)),("procedure code",() => Fees.GetFeesForCodeNoOverrides(999)),
+			};
+			foreach((string what,Action action) in arrayReads) {
+				areaKit.Api.RefusalNextRead=new FakeSetupListsApi.Refusal(404,"not_found","Not found");
+				string text="";
+				OpenPmsDental.InsuranceL.ActionShowOverride=x => text=x;
+				try {
+					Assert.IsFalse(OpenPmsDental.InsuranceL.TrySave(action));
+				}
+				finally {
+					OpenPmsDental.InsuranceL.ActionShowOverride=null;
+				}
+				Assert.AreEqual("This "+what+" was deleted on another computer.",text);
+			}
+			areaKit.Server.FuncRaw=x => x.PathAndQuery.Contains("999",StringComparison.Ordinal) ? new FakeRawAnswer { Status=403,ContentType="application/problem+json",
+				Body=System.Text.Encoding.UTF8.GetBytes("{\"type\":\"about:blank\",\"title\":\"You may not see this.\",\"status\":403,\"code\":\"not_granted\"}") } : null;
+			foreach((_,Action action) in arrayReads) {
+				Assert.Throws<ApiForbiddenException>(action);
+			}
+		}
+
 		///<summary>One window, one call.</summary>
 		[TestMethod]
 		public void ProvidersAndDiscountPlans_AreOneCall_AndNoneWithoutTheNumbers() {
