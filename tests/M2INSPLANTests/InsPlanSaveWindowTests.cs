@@ -16,6 +16,7 @@ using ForkMigrationTests;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 using static M2INSPLANTests.InsTestData;
 
 namespace M2INSPLANTests {
@@ -164,6 +165,59 @@ namespace M2INSPLANTests {
 			});
 			Assert.IsFalse(isFilled);
 			StringAssert.Contains(listMessages.Single(),"Insurance plan has been combined or deleted since the window was opened.");
+		}
+
+		private static InsFilingCodeSubtype NewFilingCode() {
+			InsFilingCode insFilingCode=new InsFilingCode { Descript="Synthetic code "+Next(),EclaimCode="CI",ItemOrder=90 };
+			InsFilingCodes.Insert(insFilingCode);
+			InsFilingCodeSubtype insFilingCodeSubtype=new InsFilingCodeSubtype { InsFilingCodeNum=insFilingCode.InsFilingCodeNum,Descript="Synthetic subtype" };
+			InsFilingCodeSubtypes.Insert(insFilingCodeSubtype);
+			return insFilingCodeSubtype;
+		}
+
+		private static InsPlan NewPlanWithCodes(string rxBin,double fee) {
+			InsFilingCodeSubtype insFilingCodeSubtype=NewFilingCode();
+			string procCode="ZP"+Next();
+			long codeNum=ProcedureCodes.Insert(new ProcedureCode { ProcCode=procCode,Descript="Synthetic",AbbrDesc=procCode,ProcTime="/X/" });
+			return NewPlan(x => {
+				x.ClaimFormNum=PrefC.GetLong(PrefName.DefaultClaimForm);
+				(x.FilingCode,x.FilingCodeSubtype,x.RxBIN)=(insFilingCodeSubtype.InsFilingCodeNum,insFilingCodeSubtype.InsFilingCodeSubtypeNum,rxBin);
+				(x.OrthoType,x.OrthoAutoProcCodeNumOverride,x.OrthoAutoFeeBilled,x.OrthoAutoClaimDaysWait)=(OrthoClaimType.InitialPlusPeriodic,codeNum,fee,30);
+			});
+		}
+
+		private static string ToText(InsPlan insPlan) {
+			return string.Join("\n",typeof(InsPlan).GetFields().Where(x => x.Name!=nameof(InsPlan.SecDateTEdit)).Select(x => x.Name+"="+Convert.ToString(x.GetValue(insPlan),CultureInfo.InvariantCulture)));
+		}
+
+		///<summary>A patient who has a plan gets another one from the list: it is used as it is. The filing code and the orthodontic procedure of the plan before went to it, for everybody on it or into a needless
+		///plan of the patient's own; and what no box shows was emptied.</summary>
+		[TestMethod]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void APlanPicked_ForAPatientWhoHasOne_IsUsedAsItIs(bool isOrthoOn) {
+			bool isOrthoOnWas=PrefC.GetBool(PrefName.OrthoEnabled);
+			InsPlan planBefore=NewPlanWithCodes("610001",100);
+			InsPlan planPicked=NewPlanWithCodes("610002",200);
+			InsFilingCodes.RefreshCache();
+			InsFilingCodeSubtypes.RefreshCache();
+			ProcedureCodes.RefreshCache();
+			Covered covered=Cover(planBefore.PlanNum);
+			Cover(planPicked.PlanNum);
+			try {
+				Prefs.UpdateBool(PrefName.OrthoEnabled,isOrthoOn);
+				DialogResult dialogResult=EditAndSave(covered,x => {
+					InsPlanEditData insPlanEditData=InsPlanEditData.Read(new InsPlanEditKeys(planPicked.PlanNum,covered.InsSub.InsSubNum,covered.PatPlan.PatPlanNum));
+					typeof(FormInsPlan).GetMethod("ShowPicked",INSTANCE)!.Invoke(x,new object[] { insPlanEditData,false });
+				});
+				Assert.AreEqual(DialogResult.OK,dialogResult);
+			}
+			finally {
+				Prefs.UpdateBool(PrefName.OrthoEnabled,isOrthoOnWas);
+			}
+			Assert.AreEqual(planPicked.PlanNum,GetSub(covered.InsSub.InsSubNum).PlanNum,"No plan of the patient's own.");
+			Assert.AreEqual(ToText(planPicked),ToText(InsPlans.GetPlan(planPicked.PlanNum,new List<InsPlan>())));
+			Assert.AreEqual(ToText(planBefore),ToText(InsPlans.GetPlan(planBefore.PlanNum,new List<InsPlan>())));
 		}
 
 		[TestMethod]

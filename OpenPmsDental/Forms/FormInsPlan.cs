@@ -519,10 +519,8 @@ namespace OpenPmsDental {
 			_employerNameCur=textEmployer.Text;
 			textGroupName.Text=_insPlan.GroupName;
 			textGroupNum.Text=_insPlan.GroupNum;
-			if(PrefC.GetBool(PrefName.ShowFeatureEhr)) {
-				textBIN.Text=_insPlan.RxBIN;
-			}
-			else{
+			textBIN.Text=_insPlan.RxBIN;//also when it is hidden: it is saved with the plan
+			if(!PrefC.GetBool(PrefName.ShowFeatureEhr)) {
 				labelBIN.Visible=false;
 				textBIN.Visible=false;
 			}
@@ -610,7 +608,7 @@ namespace OpenPmsDental {
 			}
 			comboCobRule.SelectedIndex=(int)_insPlan.CobRule;			
 			long selectedFilingCodeNum=_insPlan.FilingCode;
-			if(comboFilingCode.GetSelected<InsFilingCode>()!=null) {
+			if(_isBlankPlan && comboFilingCode.GetSelected<InsFilingCode>()!=null) {//a plan picked has its own
 				selectedFilingCodeNum=comboFilingCode.GetSelected<InsFilingCode>().InsFilingCodeNum;
 			}
 			comboFilingCode.Items.Clear();
@@ -652,6 +650,7 @@ namespace OpenPmsDental {
 			ShowOtherSubscribers();
 			textPlanNote.Text=_insPlan.PlanNote;
 			textPlanFlag.Text=_insPlan.CanadianPlanFlag;
+			checkIsPMP.Checked=!string.IsNullOrEmpty(_insPlan.CanadianPlanFlag);
 			textCanadianDiagCode.Text=_insPlan.CanadianDiagnosticCode;
 			textCanadianInstCode.Text=_insPlan.CanadianInstitutionCode;
 			checkDontVerify.Checked=_insPlan.HideFromVerifyList;
@@ -963,6 +962,11 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,TEXT_GONE);
 				return;
 			}
+			ShowPicked(insPlanEditData,isBlankPlan);
+		}
+
+		///<summary>The plan picked, with everything that the window shows of it: whatever stayed from the plan before would be saved into this one, for everybody on it.</summary>
+		private void ShowPicked(InsPlanEditData insPlanEditData,bool isBlankPlan) {
 			_insPlanEditData=insPlanEditData;
 			_isBlankPlan=isBlankPlan;
 			if(_isBlankPlan) {//user clicked Blank
@@ -989,6 +993,7 @@ namespace OpenPmsDental {
 			_listSubstitutionLinksOld=null;
 			_insPlanOriginal=_insPlan.Copy();
 			BesideProgram_KeepPlanStamp(insPlanEditData.Plan.SecDateTEdit);//FB-2d-2: the picked plan's stamp
+			_procedureCodeOrthoAuto=_insPlan.OrthoAutoProcCodeNumOverride==0 ? null : ProcedureCodes.GetProcCode(_insPlan.OrthoAutoProcCodeNumOverride);
 			FillOrtho();
 			//PlanNumOriginal is NOT reset here.
 			//It's now similar to if we'd just opened a new form, except for SubCur still needs to be changed.
@@ -2799,25 +2804,26 @@ namespace OpenPmsDental {
 			_insPlan.PlanNote=textPlanNote.Text;
 			_insPlan.HideFromVerifyList=checkDontVerify.Checked;
 			//Ortho----------------------------------------------------------------------------------------------
-			OrthoClaimType[] OrthoClaimTypeArray=(OrthoClaimType[])Enum.GetValues(typeof(OrthoAutoProcFrequency));
-			_insPlan.OrthoType=0;
-			if(comboOrthoClaimType.SelectedIndex!=-1) {
-				_insPlan.OrthoType=(OrthoClaimType)OrthoClaimTypeArray.GetValue(comboOrthoClaimType.SelectedIndex);
+			if(PrefC.GetBool(PrefName.OrthoEnabled)) {//else FillOrtho fills none of these boxes, and the plan keeps what it has
+				OrthoClaimType[] OrthoClaimTypeArray=(OrthoClaimType[])Enum.GetValues(typeof(OrthoAutoProcFrequency));
+				_insPlan.OrthoType=0;
+				if(comboOrthoClaimType.SelectedIndex!=-1) {
+					_insPlan.OrthoType=(OrthoClaimType)OrthoClaimTypeArray.GetValue(comboOrthoClaimType.SelectedIndex);
+				}
+				_insPlan.OrthoAutoProcCodeNumOverride=0;//overridden by practice default.
+				if(_procedureCodeOrthoAuto!=null) {
+					_insPlan.OrthoAutoProcCodeNumOverride=_procedureCodeOrthoAuto.CodeNum;
+				}
+				_insPlan.OrthoAutoProcFreq=0;
+				if(comboOrthoAutoProcPeriod.SelectedIndex!=-1) {
+					_insPlan.OrthoAutoProcFreq=(OrthoAutoProcFrequency)OrthoClaimTypeArray.GetValue(comboOrthoAutoProcPeriod.SelectedIndex);
+				}
+				_insPlan.OrthoAutoClaimDaysWait=0;
+				if(checkOrthoWaitDays.Checked) {
+					_insPlan.OrthoAutoClaimDaysWait=30;
+				}
+				_insPlan.OrthoAutoFeeBilled=PIn.Double(textOrthoAutoFee.Text);
 			}
-			_insPlan.OrthoAutoProcCodeNumOverride=0;//overridden by practice default.
-			if(_procedureCodeOrthoAuto!=null) {
-				_insPlan.OrthoAutoProcCodeNumOverride=_procedureCodeOrthoAuto.CodeNum;
-			}
-			OrthoAutoProcFrequency[] orthoAutoProcFrequencyArray=(OrthoAutoProcFrequency[])Enum.GetValues(typeof(OrthoAutoProcFrequency));
-			_insPlan.OrthoAutoProcFreq=0;
-			if(comboOrthoAutoProcPeriod.SelectedIndex!=-1) {
-				_insPlan.OrthoAutoProcFreq=(OrthoAutoProcFrequency)OrthoClaimTypeArray.GetValue(comboOrthoAutoProcPeriod.SelectedIndex);
-			}
-			_insPlan.OrthoAutoClaimDaysWait=0;
-			if(checkOrthoWaitDays.Checked) {
-				_insPlan.OrthoAutoClaimDaysWait=30;
-			}
-			_insPlan.OrthoAutoFeeBilled=PIn.Double(textOrthoAutoFee.Text);
 			_insPlan.PerVisitPatAmount=PIn.Double(textPerVisitPatAmount.Text);
 			_insPlan.PerVisitInsAmount=PIn.Double(textPerVisitInsAmount.Text);
 			if(!FillCarrierOfPlan(isSaving)) {

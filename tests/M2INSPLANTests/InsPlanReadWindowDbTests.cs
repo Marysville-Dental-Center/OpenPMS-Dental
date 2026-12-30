@@ -209,6 +209,33 @@ namespace M2INSPLANTests {
 			},isNewPlan:true);
 		}
 
+		///<summary>Cancel in place of Save: it is taken back, as always, and staff read that it may have been stored. Not after a refusal: nothing was.</summary>
+		[TestMethod]
+		public void Cancel_OfNewInsurance_AfterALostAnswer_IsSaid() {
+			foreach(bool isUnanswered in new[] { true,false }) {
+				RunWindow(kit => {
+					ServeSave(kit,_carrierNum);
+					kit.Serve(ApiOperations.CancelNewInsPlanEdit);
+				},(kit,formInsPlan,listShown) => {
+					Get<Control>(formInsPlan,"textGroupNum").Text="200";
+					if(isUnanswered) {
+						kit.Lists.CountAnswersToLose=10;
+					}
+					else {
+						kit.Lists.RefusalNext=InsuranceKit.Refused(422,"validation_failed","The group number is wrong.");
+					}
+					PressSave(formInsPlan);
+					kit.Lists.CountAnswersToLose=0;
+					kit.TakeRequests();
+					formInsPlan.DialogResult=DialogResult.Cancel;
+					typeof(FormInsPlan).GetMethod("FormInsPlan_Closing",INSTANCE)!.Invoke(formInsPlan,new object[] { formInsPlan,new System.ComponentModel.CancelEventArgs() });
+					Assert.AreEqual(isUnanswered,listShown.Last().StartsWith("The last save got no answer"),listShown.Last());
+					Assert.AreEqual(isUnanswered ? 2 : 1,listShown.Count);
+					Assert.AreEqual(1,kit.TakeRequests().Count(x => x.StartsWith("POST ") && x.Contains("9000009")),"Taken back.");
+				},isNewPlan:true);
+			}
+		}
+
 		///<summary>save_stopped, after its first write: the plan looks changed by somebody else, and only the same request finishes the rest.</summary>
 		[TestMethod]
 		public void SaveAgain_AfterItStoppedPartWay_FinishesIt() {

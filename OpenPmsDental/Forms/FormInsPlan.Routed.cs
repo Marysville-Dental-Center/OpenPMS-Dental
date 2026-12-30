@@ -140,6 +140,9 @@ namespace OpenPmsDental {
 			if(_patPlan==null || (!IsNewPlan && !IsNewPatPlan)) {
 				return;
 			}
+			if(_insPlanUnanswered!=null) {
+				TaskSideWindows.Tell(this,Lan.g(this,"The last save got no answer: this insurance may have been stored. Look at the Family module."));
+			}
 			try {
 				InsPlanEditCalls.CancelNew(_patPlan.PatPlanNum,IsNewPlan);
 			}
