@@ -198,8 +198,8 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void DemandForce_TheFileHasEveryPage_AndIsWrittenAsBefore() {
 			string text=MakeDemandForceFile(x => Answer(200,x=="" ? MakeDemandForcePage("c1",5) : x=="?Cursor=c1" ? MakeDemandForcePage(null,6) : throw new InvalidOperationException(x)));
-			string date=new DateTime(2026,9,1,10,0,0).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fff")+"Z";
-			string birthday=new DateTime(1980,2,10).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fff")+"Z";
+			const string date="2026-09-01T17:00:00.000Z";//10:00 of the practice, whatever this computer's zone is
+			const string birthday="1980-02-10T08:00:00.000Z";
 			string lastVisit=DateTime.MinValue.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fff")+"Z";
 			Assert.AreEqual("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\r\n<DemandForce licenseKey=\"synthetic\" scope=\"full\">\r\n   <Business>\r\n"
 				+"      <Extract extractDateTime=\"2026-09-01T00:00:00.000Z\" managementSystemName=\"Open Dental\" managementSystemVersion=\"26.2\" />\r\n"

@@ -44,7 +44,7 @@ namespace OpenPmsDentalBusiness.Api.ProgramLinks {
 		}
 
 		private static IEnumerable<DemandForcePatient> Read(DateTime dateTimeNow) {
-			return BridgeReads.IsOn() ? ReadPages() : ReadDatabase(dateTimeNow.ToLocalTime().Date);
+			return BridgeReads.IsOn() ? ReadPages() : ReadDatabase(dateTimeNow.Date);
 		}
 
 		///<summary>dateToday: the day here. By the day of Greenwich, as it was, the file had no appointment of today from the afternoon on.</summary>
@@ -93,7 +93,7 @@ namespace OpenPmsDentalBusiness.Api.ProgramLinks {
 				xmlWriter.WriteAttributeString("scope","full");
 				xmlWriter.WriteStartElement("Business");
 				xmlWriter.WriteStartElement("Extract");
-				xmlWriter.WriteAttributeString("extractDateTime",ToText(dateTimeNow));
+				xmlWriter.WriteAttributeString("extractDateTime",dateTimeNow.ToUniversalTime().ToString(FORMAT_TIME,CultureInfo.InvariantCulture));//this computer's now
 				xmlWriter.WriteAttributeString("managementSystemName","Open Dental");
 				xmlWriter.WriteAttributeString("managementSystemVersion",version);
 				xmlWriter.WriteEndElement();//Extract
@@ -145,8 +145,10 @@ namespace OpenPmsDentalBusiness.Api.ProgramLinks {
 			xmlWriter.WriteEndElement();//Customer
 		}
 
+		///<summary>In UTC. A time of the practice's records is on the practice's clock, whatever zone this computer stands in; no date stays as it was written.</summary>
 		private static string ToText(DateTime dateTime) {
-			return dateTime.ToUniversalTime().ToString(FORMAT_TIME,CultureInfo.InvariantCulture);
+			DateTime dateTimeUtc=dateTime.Year<1880 ? dateTime.ToUniversalTime() : PracticeClock.ToMoment(dateTime,PracticeClock.GetTimeZone()).UtcDateTime;
+			return dateTimeUtc.ToString(FORMAT_TIME,CultureInfo.InvariantCulture);
 		}
 	}
 }

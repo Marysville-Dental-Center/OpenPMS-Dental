@@ -137,7 +137,8 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("Sample & \"Sons\" <Élan>",listCustomers[0].Element("Demographics")!.Attribute("lastName")!.Value);
 			Assert.AreEqual("1 1 0 1",string.Join(" ",listCustomers[0].Elements("Appointment").Select(x => x.Attribute("confirmed")!.Value)));
 			Assert.AreEqual("Z0002, Z0001",listCustomers[0].Elements("Appointment").ElementAt(2).Attribute("code")!.Value,"By the numbers of the procedures, without the one whose code is gone.");
-			string ToText(DateTime dateTime) => dateTime.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffK",CultureInfo.InvariantCulture);
+			//The practice's zone is UTC here, and this computer's is another one mostly: the practice's counts.
+			string ToText(DateTime dateTime) => (dateTime.Year<1880 ? dateTime.ToUniversalTime() : DateTime.SpecifyKind(dateTime,DateTimeKind.Utc)).ToString("yyyy-MM-ddTHH:mm:ss.fffK",CultureInfo.InvariantCulture);
 			Assert.AreEqual(string.Join("|",new[] { DateTime.Today.AddHours(23),DateTime.MinValue,DateTime.Today.AddHours(11),DateTime.MinValue }.Select(ToText)),string.Join("|",listCustomers.Select(x => x.Attribute("lastVisit")!.Value)),
 				"The last visit: the latest of today, also a broken one, and none.");
 			Assert.IsNull(listCustomers[1].Element("Demographics")!.Attribute("birthday"));

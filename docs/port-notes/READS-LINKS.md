@@ -39,6 +39,7 @@ A program link starts another program with the patient, or reads what that progr
 | DemandForce wrote its file under the name that is read, so a stop left half a file there. It is written under another name and put in place at the end | |
 | DemandForce said "Export complete" and started the other program also after the file could not be made | |
 | DemandForce went by the day of Greenwich, so from the late afternoon on the file had no appointment of the same day. It goes by the day here. A patient's appointments and an appointment's codes had no fixed order, and one procedure whose code is gone stopped the whole file | `DemandForceFileTests` |
+| DemandForce made the UTC times of the file with this computer's zone. They are made with the practice's (`PracticeClock`), and with this computer's only while the API has not named it | `DemandForceFileTests`, `ProgramLinkPatientTests` |
 
 ## Tests
 
