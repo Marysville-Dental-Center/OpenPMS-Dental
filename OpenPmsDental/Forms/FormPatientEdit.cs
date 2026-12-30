@@ -2756,7 +2756,8 @@ End of Checklist================================================================
 					clinicNum=Patient.ClinicNum;
 				}
 				//Create a temporary patient to set important information to give to DoseSpot in case a patient is needed to be created in DoseSpot.
-				Patient patientForDoseSpot=PatientRows.WithHiddenValues(Patient,HiddenValuesFor.Prescription).Copy();
+				//When the server tells DoseSpot, nothing that this user may not see is needed here.
+				Patient patientForDoseSpot=(ErxServer.IsByServer() ? Patient : PatientRows.WithHiddenValues(Patient,HiddenValuesFor.Prescription)).Copy();
 				patientForDoseSpot.HmPhone=textHmPhone.Text;
 				patientForDoseSpot.WkPhone=textWkPhone.Text;
 				patientForDoseSpot.WirelessPhone=textWirelessPhone.Text;
@@ -2771,7 +2772,9 @@ End of Checklist================================================================
 				try {
 					_isConsentToShare=ErxServer.IsByServer();//the server tells DoseSpot of the patient as they are stored: after the save (FinishSave)
 					if(_isConsentToShare) {
-						DoseSpot.ValidatePatientData(patientForDoseSpot);
+						if(patientForDoseSpot.IsBirthdateTold) {//else the server looks alone
+							DoseSpot.ValidatePatientData(patientForDoseSpot);
+						}
 					}
 					else {
 						//Straight to DoseSpot with the office's own credentials (API v2). Throws if DoseSpot is not configured.
