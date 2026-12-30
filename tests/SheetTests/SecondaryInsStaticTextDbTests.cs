@@ -95,6 +95,19 @@ namespace SheetTests {
 			Assert.AreEqual("Side: Left, , , .",FillLetter(patient,"Side: [ExamSheet:Example exam;Selected], [ExamSheet:Example exam;Cleared], [ExamSheet:Example exam;OnlyOptions], [ExamSheet:Example exam;Empty]."));
 		}
 
+		///<summary>A combo box that a letter names by its field name put all its options into the letter; and of two exam sheets with the same time the later added counts.</summary>
+		[TestMethod]
+		public void PatientLetter_AComboBoxByItsFieldName_IsWhatIsSelected_AndOfTwoSheetsTheLaterAdded() {
+			Patient patient=PatientT.CreatePatient(Guid.NewGuid().ToString("N").Substring(0,6),birthDate:new DateTime(1980,4,12));
+			foreach((string side,string reportable) in new[] { ("Left",""),("Right","OtherName") }) {
+				long sheetNum=Sheets.Insert(new Sheet { PatNum=patient.PatNum,DateTimeSheet=new DateTime(2026,3,2,9,0,0),SheetType=SheetTypeEnum.ExamSheet,Description="Example exam",FontName="Arial",FontSize=9,
+					Width=850,Height=1100,InternalNote="" });
+				SheetFields.Insert(new SheetField { SheetNum=sheetNum,FieldType=SheetFieldType.ComboBox,FieldName="Side",FieldValue=side+";Left|Right",ReportableName=reportable,FontName="Arial",FontSize=9,
+					RadioButtonGroup="",RadioButtonValue="",UiLabelMobile="",UiLabelMobileRadioButton="" });
+				Assert.AreEqual("Side: "+side+".",FillLetter(patient,"Side: [ExamSheet:Example exam;Side]."));
+			}
+		}
+
 		///<summary>The completed procedures of a referral letter looked for a provider with the number of the procedure: the column was empty, or named somebody else.</summary>
 		[TestMethod]
 		public void ReferralLetter_CompletedProcedures_NameTheirOwnProvider() {

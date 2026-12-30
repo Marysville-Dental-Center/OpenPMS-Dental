@@ -84,7 +84,7 @@ namespace OpenPmsDentalBusiness{
 			}
 			string command="SELECT * FROM sheetfield WHERE SheetNum="
 				+POut.Long(sheet.SheetNum)+" "
-				+"AND (RadioButtonGroup='"+POut.String(fieldName)+"' OR ReportableName='"+POut.String(fieldName)+"' OR FieldName='"+POut.String(fieldName)+"')";
+				+"AND (RadioButtonGroup='"+POut.String(fieldName)+"' OR ReportableName='"+POut.String(fieldName)+"' OR FieldName='"+POut.String(fieldName)+"') ORDER BY SheetFieldNum";
 			return Crud.SheetFieldCrud.SelectMany(command);
 		}
 

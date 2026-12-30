@@ -1296,16 +1296,11 @@ namespace OpenPmsDentalBusiness {
 							}
 						}
 						else if(examFields[0].ReportableName!="") {//not a radio button, so either user defined single misc check boxes, combobox, or misc input field with reportable name
-							if(examFields[0].FieldType==SheetFieldType.ComboBox && match.Value.Contains(examFields[0].ReportableName)) {
-								fieldValue=ReplaceTags.ReplaceExactTag(fieldValue,match.Value,GetSelectedOption(examFields[0].FieldValue));
-							}
-							else {
-								fieldValue=ReplaceTags.ReplaceExactTag(fieldValue,match.Value,examFields[0].FieldValue);//checkboxes from exam sheets will show as X or blank on letter.
-							}
+							fieldValue=ReplaceTags.ReplaceExactTag(fieldValue,match.Value,GetExamValue(examFields[0]));//checkboxes from exam sheets will show as X or blank on letter.
 						}
 						else if(examFields[0].FieldName!="" && examFields[0].FieldName!="misc") {//internally defined
 							if(examFields[0].RadioButtonValue=="") {//internally defined field, not part of a radio button group
-								fieldValue=ReplaceTags.ReplaceExactTag(fieldValue,match.Value,examFields[0].FieldValue);//checkbox or input
+								fieldValue=ReplaceTags.ReplaceExactTag(fieldValue,match.Value,GetExamValue(examFields[0]));//checkbox or input
 							}
 							else {//internally defined radio button, look for one selected
 								for(int i=0;i<examFields.Count;i++) {
@@ -1329,6 +1324,11 @@ namespace OpenPmsDentalBusiness {
 			}
 			object[] parameters={patient,sheet,listStaticTextReplacements};
 			Plugins.HookAddCode(null,"SheetFiller.ReplaceStaticTextFieldsInSheet_End",parameters);
+		}
+
+		///<summary>Of one field of an exam sheet, for a letter: of a combo box what is selected, never its options.</summary>
+		private static string GetExamValue(SheetField sheetField) {
+			return sheetField.FieldType==SheetFieldType.ComboBox ? GetSelectedOption(sheetField.FieldValue) : sheetField.FieldValue;
 		}
 
 		///<summary>What is selected in a combo box: its value is "Left;Left|Right". Blank when it holds only the options, as a combo box has them until somebody selects one (SheetComboBox reads it the same way).</summary>

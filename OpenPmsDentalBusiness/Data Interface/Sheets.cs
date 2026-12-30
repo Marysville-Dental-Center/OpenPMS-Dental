@@ -347,7 +347,7 @@ namespace OpenPmsDentalBusiness{
 				+"AND PatNum="+POut.Long(patNum)+" "
 				+"AND Description='"+POut.String(examDescript)+"' "
 				+"AND IsDeleted=0 "
-				+"LIMIT 1";
+				+"ORDER BY SheetNum DESC LIMIT 1";//of two with the same time the later added
 			return Crud.SheetCrud.SelectOne(command);
 		}
 
