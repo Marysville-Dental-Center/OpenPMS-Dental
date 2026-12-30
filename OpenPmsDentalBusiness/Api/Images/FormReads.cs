@@ -109,7 +109,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		}
 
 		///<summary>By the name of their field. Left out when the sheet has none.</summary>
-		private static Dictionary<string,List<SheetGridRowsItem>> ReadGrids(ApiOperation apiOperation,JsonNode? jsonNode) {
+		internal static Dictionary<string,List<SheetGridRowsItem>> ReadGrids(ApiOperation apiOperation,JsonNode? jsonNode) {
 			try {
 				return (jsonNode?.Deserialize<List<SheetGrid>>(ApiJson.Options)??new List<SheetGrid>()).GroupBy(x => x.FieldName).ToDictionary(x => x.Key,x => x.First().Rows);
 			}

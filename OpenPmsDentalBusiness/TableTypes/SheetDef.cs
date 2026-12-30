@@ -61,6 +61,10 @@ namespace OpenPmsDentalBusiness{
 		[XmlIgnore]
 		public List<SheetFieldDef> SheetFieldDefs;
 
+		///<summary>READS-FORMS: the built-in layout that this is, by the name that the OpenPMS API knows it by; null for one of the practice's own.</summary>
+		[XmlIgnore]
+		public SheetInternalType? InternalType { get; set; }
+
 		///<summary>Vertical height per page taking into account the IsLandscape flag.</summary>
 		public int HeightPage {
 			get {

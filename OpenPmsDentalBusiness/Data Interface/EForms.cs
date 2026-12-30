@@ -175,6 +175,7 @@ namespace OpenPmsDentalBusiness{
 			eForm.SaveImageCategory=eFormDef.SaveImageCategory;
 			eForm.ListEFormFields=EFormFields.FromListDefs(eFormDef.ListEFormFieldDefs);
 			eForm.EFormDefNum=eFormDef.EFormDefNum;
+			eForm.InternalType=eFormDef.InternalType;
 			eForm.Status=status;
 			return eForm;
 		}

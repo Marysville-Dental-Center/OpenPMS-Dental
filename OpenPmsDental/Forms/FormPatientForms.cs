@@ -498,7 +498,9 @@ namespace OpenPmsDental {
 			//fields already attached
 			EForm eForm=EForms.CreateEFormFromEFormDef(eFormDef,PatNum,EnumEFormStatus.None);//sets IsNew=true
 			eForm.DateTimeShown=DateTime.Now;
-			EFormFiller.TranslateAndFill(eForm,_patient?.Language??"");
+			if(!FormOpenL.TryFill(eForm,_patient?.Language??"")) {
+				return;
+			}
 			FrmEFormFillEdit frmEFormFillEdit=new FrmEFormFillEdit();
 			frmEFormFillEdit.EFormCur=eForm;
 			frmEFormFillEdit.ShowDialog();
@@ -564,7 +566,9 @@ namespace OpenPmsDental {
 				sheetDefOriginal=frmSheetPicker.ListSheetDefsSelected.First();
 				sheet.SheetDefNum=sheetDefOriginal.SheetDefNum;
 			}
-			Sheet sheetNew=Sheets.PreFillSheetFromPreviousAndDatabase(sheetDefOriginal,sheet);
+			if(!FormOpenL.TryPreFill(sheetDefOriginal,sheet,out Sheet sheetNew)) {
+				return;
+			}
 			sheetNew.IsNew=true;
 			SheetUtil.CalculateHeights(sheetNew);
 			using FormSheetFillEdit formSheetFillEdit=new FormSheetFillEdit();

@@ -218,6 +218,9 @@ namespace OpenPmsApi.Tests {
 			},call => PathSheet(long.Parse(call.Values[0])));
 		}
 
+		///<summary>A save's answer has the rows of a grid of procedures too.</summary>
+		public bool IsGridInAnswers { get; set; }
+
 		private JsonObject SaveSheet(JsonObject body) {
 			bool isNew=body["SheetNum"]==null;
 			long sheetNum=isNew ? Api.NextKey() : (long)body["SheetNum"]!;
@@ -282,7 +285,12 @@ namespace OpenPmsApi.Tests {
 			}
 			whole=MakeWholeSheet(sheet,listFields);
 			Api.Documents[PathSheet(sheetNum)]=whole;
-			return whole.DeepClone().AsObject();
+			whole=whole.DeepClone().AsObject();
+			if(IsGridInAnswers) {
+				whole["Grids"]=new JsonArray(new JsonObject { ["FieldName"]="ProcsNoFee",
+					["Rows"]=new JsonArray(new JsonObject { ["ProcNum"]=3,["ProcDate"]="2026-03-02",["ProcCode"]="D9998",["Descript"]="Sample work",["ToothNum"]="3",["Surf"]="MOD" }) });
+			}
+			return whole;
 		}
 
 		private static void CheckSigned(JsonObject body,List<JsonObject> listSigned,bool isTouched) {

@@ -27,6 +27,12 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		public static EFormDef GetEFormDef(EnumEFormInternalType eformInternalType) {
+			EFormDef eFormDef=ReadEFormDef(eformInternalType);
+			eFormDef.InternalType=eformInternalType;
+			return eFormDef;
+		}
+
+		private static EFormDef ReadEFormDef(EnumEFormInternalType eformInternalType) {
 			switch(eformInternalType) {
 				case EnumEFormInternalType.Demo:
 					return GetEFormFromResource(Properties.Resources.EFormDemo);

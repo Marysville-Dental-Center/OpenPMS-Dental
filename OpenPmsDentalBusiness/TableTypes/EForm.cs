@@ -48,6 +48,10 @@ namespace OpenPmsDentalBusiness {
 		[CrudColumn(IsNotDbColumn=true)]
 		public List<EFormField> ListEFormFields;
 
+		///<summary>READS-FORMS: of a new one, the built-in layout it is made from, by the name that the OpenPMS API knows it by; null for one of the practice's own.</summary>
+		[System.Xml.Serialization.XmlIgnore]
+		public EnumEFormInternalType? InternalType { get; set; }
+
 	}
 
 	///<summary>Different types of EForms that can be used.</summary>

@@ -15,6 +15,7 @@
 # Added on purpose since (READS-ORTHO): read through the OpenPMS API, FormOrthoAutoClaims asks once for all rows chosen what earlier tries left before it makes their claims, FormOrthoCase asks for the payment plan when its button is pressed, and FormOrthoPat for the patient that Edit Insurance Plan hands it and for a completed banding when a day for the next claim is saved; all under the progress window. The reads from the database beside them go with the switch.
 # Added on purpose since (READS-PAYMENTS): a few reads of the payment windows have a new name (PaymentEditData.Read, PayPlanEditData.Read, SQL in ReadData, GetPatientLim, Reads_Load, GetProceduresOfSplits, GetProcNumsDynamicPayPlan and LedgerLists.GetTransfers; the last and Reads_Load read in the background). PayPlanL asks in TryGetToOpen what the Account asked itself before it opened a plan. With the lists read through the OpenPMS API, Online Payments, the card approval, Edit Payment and the dynamic payment plan read a record whole when a window or a card call works with it, and no longer with every list.
 # Added on purpose since (READS-PAYMENTS, piece P3): FormCreditCardEdit reads the card's own row before a card company is told of a change or a deletion, because the OpenPMS API never gives a token.
+# Added on purpose since (READS-FORMS): the automations (AutomationL, Automations.Trigger) fill their sheet through the OpenPMS API on the window's thread, for 10 seconds at most (FormFills.TimeoutOnWindow), and then say why there is none; to go with the automations as a whole. It is a call, not a read of the database, so no line here counts it. FormOpenL reads the stored sheet or eForm that Account, Chart, Patient Forms and the kiosk manager open; each of them asked for it itself before.
 AccountChargeRunL	2
 AiDental	1
 Allocator	2
@@ -42,11 +43,11 @@ ComboBoxClinicPicker	1
 ComboClinic	1
 CommlogL	2
 ContrPerio	6
-ControlAccount	67
+ControlAccount	66
 ControlAppt	45
 ControlApptPanel	10
 ControlCameraSession	5
-ControlChart	79
+ControlChart	78
 ControlFamily	43
 ControlFamilyEcw	1
 ControlImageDisplay	37
@@ -371,6 +372,7 @@ FormMultiVisitGroup	1
 FormOIDRegistryInternal	2
 FormOnlinePayments	5
 FormOpenDental	56
+FormOpenL	2
 FormOperatories	3
 FormOperatoryEdit	5
 FormOrthoAutoClaims	10
@@ -384,7 +386,7 @@ FormPatListResultsEHR2014	2
 FormPath	5
 FormPatientEdit	17
 FormPatientEmailShared	2
-FormPatientForms	8
+FormPatientForms	7
 FormPatientListDiscount	1
 FormPatientMerge	4
 FormPatientStatusTool	4
@@ -603,7 +605,7 @@ FormTaskSearch	3
 FormTaskSubscribers	1
 FormTasks	2
 FormTasksForAppt	2
-FormTerminal	4
+FormTerminal	3
 FormTerminalManager	4
 FormTestLatency	2
 FormTimeAdjustEdit	1

@@ -14,6 +14,10 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>For a new eForm: its labels in the patient's language, then FillFields. In this order, because the words in square brackets of a translated label are filled in too. langIso3 is empty for a patient without a language.</summary>
 		public static void TranslateAndFill(EForm eForm,string langIso3){
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Images)) {//READS-FORMS
+				Api.ImagesArea.FormFills.Fill(eForm);
+				return;
+			}
 			EForms.TranslateFields(eForm,langIso3);
 			FillFields(eForm);
 		}

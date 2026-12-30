@@ -85,6 +85,11 @@ namespace OpenPmsDentalBusiness{
 		[XmlIgnore]
 		public List<SheetField> SheetFields;
 
+		///<summary>READS-FORMS: of a new one, the built-in layout it is made from, by the name that the OpenPMS API knows it by; null for one of the practice's own.</summary>
+		[XmlIgnore]
+		[JsonIgnore]
+		public SheetInternalType? InternalType { get; set; }
+
 		///<summary>READS-FORMS: the rows of its grids of procedures as the OpenPMS API gave them with the sheet, by the grid's name. Null: they are read from the database when they are drawn.</summary>
 		[XmlIgnore]
 		[JsonIgnore]

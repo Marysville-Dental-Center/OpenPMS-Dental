@@ -112,6 +112,10 @@ Our 11.5 default WPF font is quite a bit smaller than the 12 point font used in 
 		///<Summary>This is needed for serialization/deserialization of internal EForms. We also leave this list attached to internal EForms for a while for convenience.</Summary>
 		[CrudColumn(IsNotDbColumn=true)]
 		public List<EFormFieldDef> ListEFormFieldDefs;
+
+		///<summary>READS-FORMS: the built-in layout that this is, by the name that the OpenPMS API knows it by; null for one of the practice's own.</summary>
+		[XmlIgnore]
+		public EnumEFormInternalType? InternalType { get; set; }
 		///<summary>Not a db field.</summary>
 		[CrudColumn(IsNotDbColumn=true)]
 		public bool IsDeleted;

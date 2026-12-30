@@ -32,6 +32,8 @@ namespace OpenPmsDentalBusiness {
 		public List<Procedure> ListProceduresPat;
 		public List<Appointment> ListPlannedAppts;
 		public List<Procedure> ListSelectedTpProcs;
+		///<summary>Of GetForChosenProcs: as they were given.</summary>
+		public List<long> ListTpProcNumsChosen;
 		///<summary>Dictionary linking static text field names to the data fields in StaticTextData that are required to determine the value for
 		///the static text field in a Sheet.</summary>
 		private static readonly Dictionary<EnumStaticTextField,StaticTextFieldDependency> _dictDependencies
@@ -270,6 +272,10 @@ namespace OpenPmsDentalBusiness {
 		public static StaticTextData GetForChosenProcs(List<long> listProcNums) {
 			Meth.NoCheckMiddleTierRole();
 			StaticTextData staticTextData=new StaticTextData();
+			staticTextData.ListTpProcNumsChosen=listProcNums;
+			if(Api.ImagesArea.ImageFiles.IsOn) {//READS-FORMS: the API is told their numbers
+				return staticTextData;
+			}
 			List<Procedure> listProcedures=Procedures.GetManyProc(listProcNums,false).FindAll(x => x.ProcStatus!=ProcStat.D);
 			if(listProcedures.Count>0) {
 				staticTextData.ListSelectedTpProcs=listProcedures;

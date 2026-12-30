@@ -146,7 +146,12 @@ namespace OpenPmsDentalBusiness{
 		///<summary>READS-FORMS: false when the OpenPMS API gave no answer or refused: why is shown, and the automation goes on without this sheet.</summary>
 		private static bool TryFill(Sheet sheet,Action<string> actionShowMsg) {
 			try {
-				SheetFiller.FillFields(sheet);
+				if(Api.ImagesArea.FormFills.IsOfApi(sheet.SheetType)) {//on the window's thread
+					Api.ImagesArea.FormFills.Fill(sheet,Api.ImagesArea.FormFills.MakeQuestion(sheet),Api.ImagesArea.FormFills.TimeoutOnWindow);
+				}
+				else {
+					SheetFiller.FillFields(sheet);
+				}
 				return true;
 			}
 			catch(Api.ApiException ex) {

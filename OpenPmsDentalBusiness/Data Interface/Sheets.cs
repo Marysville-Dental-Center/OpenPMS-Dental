@@ -366,6 +366,10 @@ namespace OpenPmsDentalBusiness{
 					SheetParameter.SetParameter(sheetNew,"ListProcNums",sheetParameter.ParamValue);
 				}
 			}
+			if(FormFills.IsOfApi(sheetNew.SheetType)) {//READS-FORMS: by the same rules
+				FormFills.Fill(sheetNew,FormFills.MakeQuestion(sheetNew,sheetNumFrom:sheet.SheetNum));
+				return sheetNew;
+			}
 			//Fill the fields with the most recent values from the non-sheet related tables in database.
 			SheetFiller.FillFields(sheetNew);
 			if(sheet.SheetFields.IsNullOrEmpty()) {
@@ -469,7 +473,8 @@ namespace OpenPmsDentalBusiness{
 				}
 				return listSheetFields;
 			}
-			string language=(patNum==0?"":Patients.GetPat(patNum).Language);//Blank string will use 'Default' translation.
+			//Blank string will use 'Default' translation. READS-FORMS: filled through the OpenPMS API, the fields come in the patient's language.
+			string language=patNum==0 || FormFills.IsOfApi(sheetDef.SheetType) ? "" : Patients.GetPat(patNum).Language;
 			Sheet sheet=new Sheet();
 			sheet.IsNew=true;
 			sheet.DateTimeSheet=DateTime.Now;
@@ -485,6 +490,7 @@ namespace OpenPmsDentalBusiness{
 			sheet.SheetFields=CreateFieldList(sheetDef.SheetFieldDefs,language);//Blank fields with no values. Values filled later from SheetFiller.FillFields()
 			sheet.Parameters=sheetDef.Parameters;
 			sheet.SheetDefNum=sheetDef.SheetDefNum;
+			sheet.InternalType=sheetDef.InternalType;
 			sheet.HasMobileLayout=sheetDef.HasMobileLayout;
 			sheet.RevID=sheetDef.RevID;
 			return sheet;

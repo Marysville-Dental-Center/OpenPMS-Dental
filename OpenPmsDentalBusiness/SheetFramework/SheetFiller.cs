@@ -25,6 +25,10 @@ namespace OpenPmsDentalBusiness {
 					throw new ApplicationException(Lans.g("Sheet","Parameter not specified for sheet")+": "+param.ParamName);
 				}
 			}
+			if(Api.ImagesArea.FormFills.IsOfApi(sheet.SheetType) && Api.ApiRouting.IsReadRouted(Api.ApiArea.Images)) {//READS-FORMS
+				Api.ImagesArea.FormFills.Fill(sheet,Api.ImagesArea.FormFills.MakeQuestion(sheet,medLab,staticTextData?.ListTpProcNumsChosen,refAttachProvNum));
+				return "";
+			}
 			Provider provider=null;
 			Referral refer=null;
 			Deposit deposit=null;

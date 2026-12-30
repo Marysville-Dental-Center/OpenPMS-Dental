@@ -30,9 +30,57 @@ namespace ApiTrialTests.Reads {
 				Cases=x => MakeSheets(x,"SheetType IN ("+types+") AND IsDeleted=0") };
 			yield return new ReadTrial("A whole sheet that is deleted, or a prescription") { Operations=new[] { ApiOperations.GetSheetWhole },Rights=new[] { EnumPermType.FamilyModule,EnumPermType.ChartModule },
 				Cases=x => MakeSheets(x,"ShowInTerminal=0 AND (IsDeleted=1 OR SheetType="+(int)SheetTypeEnum.Rx+")") };
+			yield return new ReadTrial("A new sheet, filled") { Covers=new[] { "SheetFiller.FillFields" },Operations=new[] { ApiOperations.FillSheet },Rights=_arrayRights,Cases=MakeFilled };
+			yield return new ReadTrial("A new eForm, filled") { Covers=new[] { "EFormFiller.TranslateAndFill" },Operations=new[] { ApiOperations.FillEForm },Rights=_arrayRights,Cases=MakeFilledEForms };
 			yield return new ReadTrial("A whole eForm") { Covers=new[] { "EForms.GetEForm" },Operations=new[] { ApiOperations.GetEFormWhole },Rights=_arrayRights,
 				Cases=x => x.GetNums("SELECT EFormNum FROM eformfield GROUP BY EFormNum ORDER BY COUNT(*) DESC,EFormNum LIMIT 5").Concat(x.GetNums("SELECT EFormNum FROM eform ORDER BY EFormNum DESC LIMIT 5")).Append(NONE).Distinct()
 					.Select(eFormNum => new ReadCase("EFormNum "+eFormNum,() => ShowEForm(EForms.GetEForm(eFormNum))) { Rules=new ReadRules { Keys={ [TABLE+"Fields"]="EFormFieldNum" } } }) };
+		}
+
+		///<summary>A few patients, each with the built-in layouts that need no other record and with the practice's own of those kinds.</summary>
+		private static IEnumerable<ReadCase> MakeFilled(ReadData readData) {
+			SheetInternalType[] arrayBuiltIn=new[] { SheetInternalType.LabelPatientMail,SheetInternalType.PatientLetter,SheetInternalType.Consent,SheetInternalType.PatientRegistration,SheetInternalType.MedicalHist,SheetInternalType.ExamSheet };
+			List<SheetDef> listSheetDefs=new[] { SheetTypeEnum.PatientLetter,SheetTypeEnum.Consent,SheetTypeEnum.PatientForm,SheetTypeEnum.MedicalHistory }.SelectMany(x => SheetDefs.GetCustomForType(x).OrderBy(y => y.SheetDefNum).Take(3)).ToList();
+			foreach(long patNum in GetPatNumsToFill(readData)) {
+				foreach(SheetInternalType sheetInternalType in arrayBuiltIn) {
+					yield return new ReadCase("PatNum "+patNum+", "+sheetInternalType,() => ShowFilled(SheetsInternal.GetSheetDef(sheetInternalType),patNum));
+				}
+				foreach(SheetDef sheetDef in listSheetDefs) {
+					yield return new ReadCase("PatNum "+patNum+", SheetDefNum "+sheetDef.SheetDefNum,() => ShowFilled(SheetDefs.GetSheetDef(sheetDef.SheetDefNum),patNum));
+				}
+			}
+		}
+
+		private static DataSet ShowFilled(SheetDef sheetDef,long patNum) {
+			Sheet sheet=SheetUtil.CreateSheet(sheetDef,sheetDef.SheetType==SheetTypeEnum.LabelPatient ? 0 : patNum);
+			SheetParameter.SetParameter(sheet,"PatNum",patNum);
+			SheetFiller.FillFields(sheet);
+			return new DataSet { Tables={ ImagesReads.MakeRows("Fields",sheet.SheetFields) } };//the sheet itself has the time at which it was made
+		}
+
+		private static IEnumerable<ReadCase> MakeFilledEForms(ReadData readData) {
+			List<EFormDef> listEFormDefs=new[] { EnumEFormInternalType.PatientRegistration,EnumEFormInternalType.MedicalHist }.Select(EFormInternal.GetEFormDef).ToList();
+			foreach(EFormDef eFormDef in EFormDefs.GetDeepCopy().OrderBy(x => x.EFormDefNum).Take(3)) {
+				eFormDef.ListEFormFieldDefs=EFormFieldDefs.GetDeepCopy().FindAll(x => x.EFormDefNum==eFormDef.EFormDefNum);
+				listEFormDefs.Add(eFormDef);
+			}
+			foreach(long patNum in GetPatNumsToFill(readData)) {
+				foreach(EFormDef eFormDef in listEFormDefs) {
+					yield return new ReadCase("PatNum "+patNum+", "+(eFormDef.InternalType?.ToString()??"EFormDefNum "+eFormDef.EFormDefNum),() => {
+						EForm eForm=EForms.CreateEFormFromEFormDef(eFormDef,patNum,EnumEFormStatus.None);
+						EFormFiller.TranslateAndFill(eForm,Patients.GetPat(patNum).Language);
+						return new DataSet { Tables={ ImagesReads.MakeRows("Fields",eForm.ListEFormFields) } };
+					});
+				}
+			}
+		}
+
+		///<summary>Those to fill a new form for. The program gives a patient without a row of notes one when it fills a form (PatientNotes.Refresh), and it is not the filling that is compared then.</summary>
+		private static IEnumerable<long> GetPatNumsToFill(ReadData readData) {
+			List<long> listPatNumsWithNotes=readData.GetNums("SELECT patient.PatNum FROM patient WHERE PatStatus=0 AND EXISTS(SELECT * FROM patientnote WHERE patientnote.PatNum=patient.PatNum) "
+				+"AND EXISTS(SELECT * FROM patientnote WHERE patientnote.PatNum=patient.Guarantor) ORDER BY patient.PatNum").ToList();
+			HashSet<long> hashSetWithNotes=new HashSet<long>(listPatNumsWithNotes);
+			return GetPatNums(readData).Where(hashSetWithNotes.Contains).Concat(listPatNumsWithNotes).Distinct().Take(6);
 		}
 
 		///<summary>With the most forms, with one of each kind, and with none.</summary>

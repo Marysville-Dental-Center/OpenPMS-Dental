@@ -60,14 +60,36 @@ namespace OpenPmsDental {
 			if(TryRead(() => SheetFiller.FillFields(sheet,medLab:medLab,staticTextData:staticTextData,refAttachProvNum:refAttachProvNum),out ApiException? apiException)) {
 				return true;
 			}
-			string text=apiException==null ? "" : SetupListsL.GetText(apiException);
 			if(formsLeftOut!=null) {
-				formsLeftOut.Add(name,text);
+				formsLeftOut.Add(name,apiException==null ? "" : SetupListsL.GetText(apiException));
 			}
-			else if(text!="") {
-				SetupListsL.Tell(Lans.g("FormOpenL","The form cannot be filled now.")+"\r\n"+text);
+			else {
+				TellNotFilled(apiException);
 			}
 			return false;
+		}
+
+		///<summary>A new sheet with the answers of an earlier one, as Sheets.PreFillSheetFromPreviousAndDatabase. False, having said why, when it is not filled.</summary>
+		public static bool TryPreFill(SheetDef sheetDef,Sheet sheetFrom,[NotNullWhen(true)] out Sheet? sheet) {
+			Sheet? sheetFilled=null;
+			bool isFilled=TryRead(() => sheetFilled=Sheets.PreFillSheetFromPreviousAndDatabase(sheetDef,sheetFrom),out ApiException? apiException);
+			sheet=sheetFilled;
+			TellNotFilled(apiException);
+			return isFilled && sheet!=null;
+		}
+
+		///<summary>A new eForm, as EFormFiller.TranslateAndFill. False, having said why, when it is not filled: then nothing is opened.</summary>
+		///<param name="langIso3">The patient's language; the API knows it itself.</param>
+		public static bool TryFill(EForm eForm,string langIso3) {
+			bool isFilled=TryRead(() => EFormFiller.TranslateAndFill(eForm,langIso3),out ApiException? apiException);
+			TellNotFilled(apiException);
+			return isFilled;
+		}
+
+		private static void TellNotFilled(ApiException? apiException) {
+			if(apiException!=null) {
+				SetupListsL.Tell(Lans.g("FormOpenL","The form cannot be filled now.")+"\r\n"+SetupListsL.GetText(apiException));
+			}
 		}
 
 		///<summary>Through the API off the window's thread, under the progress window. False when there is no answer (apiException), or when it was cancelled (null).</summary>

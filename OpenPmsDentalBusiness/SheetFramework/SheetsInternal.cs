@@ -14,6 +14,12 @@ namespace OpenPmsDentalBusiness{
 	public class SheetsInternal {
 
 		public static SheetDef GetSheetDef(SheetInternalType sheetInternalType){
+			SheetDef sheetDef=ReadSheetDef(sheetInternalType);
+			sheetDef.InternalType=sheetInternalType;
+			return sheetDef;
+		}
+
+		private static SheetDef ReadSheetDef(SheetInternalType sheetInternalType){
 			switch(sheetInternalType){
 				case SheetInternalType.LabelPatientMail:
 					return GetSheetFromResource(Properties.Resources.LabelPatientMail);
