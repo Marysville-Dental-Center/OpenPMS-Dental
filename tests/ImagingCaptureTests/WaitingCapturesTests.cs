@@ -200,7 +200,7 @@ namespace ImagingCapture.Tests {
 			harness.Expose();
 			StringAssert.Contains(harness.Controller.RedStripText,"patient_deleted");
 			Assert.AreEqual(1,harness.Twain.ListQuarantined.Count);
-			Assert.IsFalse(harness.Twain.ListQuarantined[0].Image.SidecarFields.Any(x => x.Key==CaptureSidecarKeys.Waiting && x.Value=="1"));
+			Assert.AreEqual("0",harness.Twain.ListQuarantined[0].Image.SidecarFields.Single(x => x.Key==CaptureSidecarKeys.Waiting).Value,"Counted with the images that are not in the charts.");
 		}
 
 		///<summary>Another computer filled the slot: the image is beside it, unmounted, and the next one goes on to the next slot.</summary>
@@ -315,6 +315,67 @@ namespace ImagingCapture.Tests {
 				CaptureFileEntry entry=harness.Files.Store.ListQuarantine().Single();
 				Assert.IsFalse(entry.IsWaiting);
 				StringAssert.Contains(entry.Reason,"category_invalid");
+			}
+		}
+
+		private static List<ImageNotInChart> ListNotInChart(RecoveryHarness harness) {
+			return ImageNotInChart.List(harness.Files.Store,Path.Combine(harness.Files.Folder,"Photos"));
+		}
+
+		///<summary>Who signs out hears of their own images that wait; who signs in, of all of them.</summary>
+		[TestMethod]
+		public void WhoSignsOutOrIn_HearsOfTheImagesThatAreNotInTheCharts() {
+			using(RecoveryHarness harness=Kept(new FilingStore { CodeRefused="patient_deleted" })) {
+				ImagesNotInChartText Text(long userNum) => new ImagesNotInChartText(ListNotInChart(harness),userNum);
+				harness.Files.Quarantine(RecoveryFiles.SessionFields(captureId:"cap-other"),new DateTime(2026,10,31,9,0,0));//an unassigned capture for another reason
+				Assert.AreEqual("",Text(_userNum).GetSignOut()+Text(_userNum).GetSignIn());
+				Keep(harness,1,slot:1);
+				StringAssert.StartsWith(Text(_userNum).GetSignOut(),"1 image that you took on this computer is not in the patient's chart yet");
+				Assert.AreEqual("",Text(10).GetSignOut(),"Another user's are not theirs to wait for.");
+				Keep(harness,2,slot:2);
+				Keep(harness,3,takenByUserNum:10,slot:3);
+				StringAssert.StartsWith(Text(_userNum).GetSignOut(),"2 images that you took");
+				string text=Text(_userNum).GetSignIn();
+				StringAssert.StartsWith(text,"3 images that were taken on this computer are not in the patients' charts.");
+				StringAssert.Contains(text,"while you stay signed in here: 2");
+				StringAssert.Contains(text,"Camera, Unsaved photos: 1");
+				Assert.IsFalse(text.Contains("Doe"),"No patient's name.");
+				Send(harness);//the first is refused, the second is filed
+				text=Text(_userNum).GetSignIn();
+				StringAssert.StartsWith(text,"2 images that were taken");
+				Assert.IsFalse(text.Contains("while you stay"));
+				Assert.AreEqual("",Text(_userNum).GetSignOut());
+			}
+		}
+
+		///<summary>On a remote desktop each program knows only its own user, and all of them have the same folders: what waits counts once it waited at the heartbeat before, and what was refused at once.</summary>
+		[TestMethod]
+		public void TheHeartbeat_CountsWhatWasRefused_AndWhatNobodySends() {
+			using(RecoveryHarness harness=Kept(new FilingStore { CodeRefused="patient_deleted" })) {
+				ImagesNotTakenCounter imagesNotTakenCounter=new ImagesNotTakenCounter { IsServed=true };
+				string Beat(bool isAnswered=true) {
+					string text=imagesNotTakenCounter.Make(ListNotInChart(harness))?.ToJsonString()??"";
+					if(isAnswered) {
+						imagesNotTakenCounter.Answered();
+					}
+					return text;
+				}
+				const string NONE="{\"Count\":0,\"PatNums\":[],\"Oldest\":null}";
+				Assert.AreEqual(NONE,Beat(isAnswered:false));
+				Assert.AreEqual(NONE,Beat(),"Again, as nobody answered.");
+				Assert.AreEqual("",Beat(),"Said once.");
+				Keep(harness,1,slot:1);
+				Assert.AreEqual("",Beat(isAnswered:false));
+				Assert.AreEqual("",Beat(),"The server was away until now: whoever took it sends it.");
+				string text=Beat();
+				Assert.IsTrue(text.StartsWith("{\"Count\":1,\"PatNums\":[42],\"Oldest\":\"2026-10-31T"),text);
+				Keep(harness,2,slot:2);
+				Assert.IsTrue(Beat().StartsWith("{\"Count\":1,"),"It waits for the first time.");
+				Send(harness);//the first is refused, the second is filed
+				Assert.IsTrue(Beat().StartsWith("{\"Count\":1,\"PatNums\":[42],"));
+				harness.Filer.Assign(harness.Files.Store.ListQuarantine().Single(),0,0);
+				Assert.AreEqual(NONE,Beat(),"The alert ends.");
+				Assert.AreEqual("",Beat());
 			}
 		}
 

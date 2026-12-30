@@ -60,6 +60,11 @@ DI/ is `OpenPmsDentalBusiness/Data Interface/`, B/ `OpenPmsDentalBusiness/`, MM/
   and the user is told, and asked to stay signed in (owner, 2026-12-22). `WaitingCaptures` files what waits every 30 seconds, the oldest first, also after the program was started again, while who took it is signed in there.
 - **After a sign-off** it is an unassigned capture like every other: no image is filed in the name of a person who is not signed in. Who files it is in the log with who took it (`Recovery`).
 - **A refusal with a reason** ends the waiting: the image stays where it is, the reason beside it, and staff are told.
+- **Nobody is left waiting without a word** (`ImagesNotInChart`, `ImagesWaitingL`). Whoever signs out or closes the program while images of theirs wait is told how many, and asked. Whoever signs in on that computer next is
+  told how many images taken there are not in the charts, and where to file them. An unassigned capture for another reason isn't counted.
+- **The computer's heartbeat tells the server** (`recordComputerHeartbeat`, `ImagesNotTaken` with the number, the patients and the oldest), which keeps one workflow alert for whoever may create images, until the number is 0.
+  What was refused counts at once; what waits counts when it waited at the last answered heartbeat too, so that all programs on a remote desktop, which share the folders and know only their own user, say the same.
+  Said only to a server that lists the feature `ImagesNotTaken` at `/computers`; 0 is said once.
 - **A 16-bit X-ray** that could only be filed as its 8-bit copy by then waits for a person, who sees that first, as always.
 - **A new mount** whose save got no answer has the same key when it is asked for again within two minutes, so there is one. When that mount was deleted since, or the key is another mount's, it gets a new key.
 - **A slot that was filled meanwhile** keeps its image; the new one is beside it, unmounted.

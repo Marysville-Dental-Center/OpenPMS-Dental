@@ -53,8 +53,8 @@ namespace ImagingDeviceManager.Capture {
 				if(captureUnsaved.TakenByUserNum!=0) {
 					record.ListCaptureFields.Add(new SidecarField(CaptureSidecarKeys.TakenByUserNum,ToText(captureUnsaved.TakenByUserNum)));
 				}
-				if(captureUnsaved.IsWaiting) {
-					record.ListCaptureFields.Add(new SidecarField(CaptureSidecarKeys.Waiting,"1"));
+				if(captureUnsaved.IsWaiting || captureUnsaved.CaptureKey!=Guid.Empty) {//with a key it was sent to the server
+					record.ListCaptureFields.Add(new SidecarField(CaptureSidecarKeys.Waiting,captureUnsaved.IsWaiting ? "1" : "0"));
 				}
 				return new QuarantineWriter(folders).WriteSessionCapture(file,record,Guid.NewGuid(),captureUnsaved.PatNum,captureUnsaved.PatientName,
 					captureUnsaved.Slot,"The save to the patient's images failed: "+captureUnsaved.Reason,null,out error);

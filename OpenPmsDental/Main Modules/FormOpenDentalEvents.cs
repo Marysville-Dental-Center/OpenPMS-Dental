@@ -109,10 +109,13 @@ namespace OpenPmsDental {
 				}
 			});
 			string computerName=CodeBase.ODEnvironment.MachineName;
-			_workstationHeartbeat=new WorkstationHeartbeat(() => OpenPmsDentalBusiness.Api.SetupLists.ApiWorkstations.SendHeartbeat(computerName,Environment.MachineName),
+			ImagingCapture.Recovery.ImagesNotTakenCounter imagesNotTakenCounter=new ImagingCapture.Recovery.ImagesNotTakenCounter();
+			_workstationHeartbeat=new WorkstationHeartbeat(() => OpenPmsDentalBusiness.Api.SetupLists.ApiWorkstations.SendHeartbeat(computerName,Environment.MachineName,
+				imagesNotTaken:ImagesWaitingL.GetForHeartbeat(imagesNotTakenCounter)),
 				ApiConnection.IsSessionOfThisProgram,isAll => InvokeIfOpen(() => InitiateShutdown(isAll)),
 				//LEGACY-SEND: what became of a claim's send that this computer could not tell the OpenPMS API: it stopped, or the API was away
 				() => {
+					imagesNotTakenCounter.Answered();
 					if(Security.IsUserLoggedIn) {
 						CodeBase.ODException.SwallowAnyException(LegacySendRecovery.RunInBackground);
 					}

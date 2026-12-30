@@ -6,6 +6,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 using CodeBase;
 using OpenPmsDentalBusiness.Api.Rows;
@@ -28,8 +29,9 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			SendHeartbeat(computerName,hostName,isStopping);
 		}
 
-		///<summary>READS-L5: RecordHeartbeat with its answer: whether the programs of this workstation were told to close.</summary>
-		public static ApiResponse<ComputerHeartbeat> SendHeartbeat(string computerName,string hostName,bool isStopping=false) {
+		///<summary>READS-L5: RecordHeartbeat with its answer: whether the programs of this workstation were told to close. imagesNotTaken: the images on this computer that are not in the charts (ImagesNotTaken); null:
+		///nothing is said of them.</summary>
+		public static ApiResponse<ComputerHeartbeat> SendHeartbeat(string computerName,string hostName,bool isStopping=false,JsonObject? imagesNotTaken=null) {
 			RecordComputerHeartbeatRequest recordComputerHeartbeatRequest=new RecordComputerHeartbeatRequest { CompName=computerName };
 			if(isStopping) {
 				recordComputerHeartbeatRequest.Stopping=true;
@@ -42,8 +44,23 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 				recordComputerHeartbeatRequest.ProgramVersion=ApiTransport.CleanText(ForkVersions.GetReleaseVersion(),50);//the most the specification takes
 			}
 			ApiTransport apiTransport=ApiRows.FuncGetSessionOverride!=null ? ApiRows.FuncGetSessionOverride().Transport : ApiConnection.GetTransport();
-			return apiTransport.Send<ComputerHeartbeat>(new ApiCall(_apiOperationHeartbeat) { Body=recordComputerHeartbeatRequest,IsBackground=true,
+			return apiTransport.Send<ComputerHeartbeat>(new ApiCall(_apiOperationHeartbeat) { Body=AddImages(recordComputerHeartbeatRequest,imagesNotTaken),IsBackground=true,
 				Timeout=isStopping ? TimeoutClosing : (TimeSpan?)null });
+		}
+
+		///<summary>Whether recordComputerHeartbeat takes ImagesNotTaken: a server that doesn't would refuse the whole heartbeat.</summary>
+		public static bool IsImagesNotTakenServed(SystemCapabilities systemCapabilities) {
+			return ApiRouting.IsFeatureServed(systemCapabilities,"/computers","ImagesNotTaken");
+		}
+
+		///<summary>FALLBACK until recordComputerHeartbeat.ImagesNotTaken: the client's request has no such member yet.</summary>
+		internal static object AddImages(RecordComputerHeartbeatRequest recordComputerHeartbeatRequest,JsonObject? imagesNotTaken) {
+			if(imagesNotTaken==null) {
+				return recordComputerHeartbeatRequest;
+			}
+			JsonObject jsonObject=JsonSerializer.SerializeToNode(recordComputerHeartbeatRequest,ApiJson.Options)!.AsObject();
+			jsonObject["ImagesNotTaken"]=imagesNotTaken;
+			return jsonObject;
 		}
 
 		///<summary>Tells the other workstations to close and clears their heartbeats; logged.</summary>

@@ -852,6 +852,7 @@ namespace OpenPmsDental{
 			Signalods.DateTRegularPrioritySignalLastRefreshed=MiscData.GetNowDateTime();
 			Signalods.DateTApptSignalLastRefreshed=Signalods.DateTRegularPrioritySignalLastRefreshed;
 			SetTimersAndThreads(true);//Safe to start timers since this method call is on the main thread.
+			ImagesWaitingL.TellAtSignIn(this);
 			StartCrm();//CRM-1: whether the CRM is there for this user, decided on a background thread (sign-in never waits for the API)
 			StartDictation();//SCRIBE-1c: the same for dictation
 			_=CheckIndexesInBackground();
@@ -4641,6 +4642,9 @@ namespace OpenPmsDental{
 
 		///<summary>First checks if users have a message prompt turned off for logging off/closing the program. If they don't, then a message is passed in that corresponds with intent (ie logging off vs closing the program). userNum: Used to check if user has "Close/Log off" message preference turned off under File->User Settings.  message: Used for passing in message that lets User know what is being done</summary>
 		private bool AreYouSurePrompt(long userNum,string message) {
+			if(!ImagesWaitingL.MaySignOut()) {
+				return false;
+			}
 			UserOdPref userOdPrefLogOffMessage=UserOdPrefs.GetByUserAndFkeyType(userNum,UserOdFkeyType.SuppressLogOffMessage).FirstOrDefault();
 			if(userOdPrefLogOffMessage==null) {//Doesn't exist in the database
 				InputBoxParam inputBoxParam=new InputBoxParam();
@@ -7555,6 +7559,7 @@ namespace OpenPmsDental{
 			}
 			BeginODDashboardStarterThread();
 			SetTimersAndThreads(true);//Safe to start timers since this method was invoked on the main thread if required.
+			ImagesWaitingL.TellAtSignIn(this);
 			StartCrm();//CRM-1: the next user's CRM, decided on a background thread
 			StartDictation();//SCRIBE-1c
 			BeginInvoke((Action)ModuleWindows_Restore);//FB-2c (5.8): the user's module windows open again

@@ -242,6 +242,14 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(_kit.Server.GetRequests().All(x => x.GetHeader("Authorization")==""),"The computer's certificate alone: also at the log-on window.");
 		}
 
+		///<summary>The images on this computer that the server did not take. Only to a server that lists the feature.</summary>
+		[TestMethod]
+		public void Heartbeat_CanSayWhichImagesWereNotTaken() {
+			object body=typeof(ApiWorkstations).GetMethod("AddImages",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic)!.Invoke(null,new object[] {
+				new RecordComputerHeartbeatRequest { CompName=COMPUTER,CopyPrintersFrom="APPSERVER-1" },new JsonObject { ["Count"]=2,["PatNums"]=new JsonArray(10,11),["Oldest"]="2026-03-04T10:15:00-08:00" } })!;
+			Assert.AreEqual("{\"CompName\":\"WORKSTATION-1\",\"CopyPrintersFrom\":\"APPSERVER-1\",\"ImagesNotTaken\":{\"Count\":2,\"PatNums\":[10,11],\"Oldest\":\"2026-03-04T10:15:00-08:00\"}}",((JsonObject)body).ToJsonString());
+		}
+
 		///<summary>LEGACY-SEND, slice LS-4 (docs/specs/legacy-claims-sending.md, section 12, 6): a computer that says no version is taken for one that still writes claims itself, and closes the
 		///claims area. Until the setting's second row is there nothing is said, as before.</summary>
 		[TestMethod]

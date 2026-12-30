@@ -74,7 +74,7 @@ namespace ImagingDeviceManager.Capture {
 		///<summary>MA-ROUTE-IMAGES: the user (UserNum) who took the image; absent when the session did not know.</summary>
 		public const string TakenByUserNum="TakenByUserNum";
 		///<summary>MA-ROUTE-IMAGES: "1": the OpenPMS API could not be reached, and nobody has to decide anything: the image is filed by itself while who took it is signed in
-		///(WaitingCaptures). Else, or once it was refused, it is an unassigned capture like every other.</summary>
+		///(WaitingCaptures). "0": it was refused. Then, and without it, it is an unassigned capture like every other.</summary>
 		public const string Waiting="Waiting";
 		///<summary>MA-ROUTE-IMAGES: the key an image without a capture session is filed by, once for good.</summary>
 		public const string CaptureKey="CaptureKey";
@@ -205,6 +205,8 @@ namespace ImagingDeviceManager.Capture {
 		///<summary>0 when it is not recorded.</summary>
 		public long TakenByUserNum => GetLong(CaptureSidecarKeys.TakenByUserNum);
 		public bool IsWaiting => Kind==CaptureFileKind.Quarantine && !IsResolved && Get(CaptureSidecarKeys.Waiting)=="1";
+		///<summary>The server did not take its save: it waits, or it was refused.</summary>
+		public bool WasNotTaken => Kind==CaptureFileKind.Quarantine && !IsResolved && Get(CaptureSidecarKeys.Waiting)!="";
 		///<summary>The source's ProductName.</summary>
 		public string Source => Get("Source");
 		public string Computer => Get("Computer");

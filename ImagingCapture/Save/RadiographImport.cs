@@ -62,6 +62,8 @@ namespace ImagingCapture.Save {
 		///<summary>MA-ROUTE-IMAGES: not saved, because the OpenPMS API could not be reached: the caller keeps the image, and it is saved by itself later (WaitingCaptures).
 		///</summary>
 		public bool IsWaiting { get; set; }
+		///<summary>MA-ROUTE-IMAGES: not saved, because the OpenPMS API refused it: somebody has to file it.</summary>
+		public bool IsRefused { get; set; }
 		///<summary>MA-ROUTE-IMAGES: the slot had an image by then: this one is a new unmounted item of the mount.</summary>
 		public bool IsSlotTaken { get; set; }
 		///<summary>MA-ROUTE-IMAGES: the OpenPMS API wrote every line in the security log, also a Recovery's.</summary>
@@ -223,6 +225,7 @@ namespace ImagingCapture.Save {
 			catch(ApiException ex) {
 				result.Error=ex.Message;
 				result.IsWaiting=CaptureSaves.IsToWait(ex);
+				result.IsRefused=!result.IsWaiting;
 				return result;
 			}
 			result.IsSaved=true;

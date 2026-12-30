@@ -1417,6 +1417,9 @@ namespace ImagingCapture.Session {
 				//Design 7.12: the red strip, the image to the quarantine, and the session pauses: the next enable needs the deliberate start.
 				RedStripText=CaptureSessionText.CouldNotSavePrefix+error;
 				_isPausedBySaveFailure=true;
+				if(result.IsRefused) {
+					SetImageSidecarField(image,CaptureSidecarKeys.Waiting,"0");//counted with those that are not in the charts (ImageNotInChart)
+				}
 				QuarantineImage(_session,image,record,CaptureSessionText.CouldNotSavePrefix+error,false);
 				if(_enableRunning==record && Phase==CaptureSessionPhase.Enabled && !record.IsRedelivery && record.IsContinuous) {
 					//A continuous enable stays enabled after an image (design 7.4): the pause disables it in the safe order, but only with safe
