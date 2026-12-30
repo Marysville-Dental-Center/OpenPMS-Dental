@@ -621,7 +621,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(new[] { "tabMedical","tabProblems","tabMedications","tabAllergies","tabTobaccoUse" }.Contains(gridPtInfo.ListGridRows[e.Row].Tag.ToString())) {
-				using FormMedical formMedical=new FormMedical(Pd.PatientNote,GetPatientWhole(),gridPtInfo.ListGridRows[e.Row].Tag.ToString());
+				using FormMedical formMedical=new FormMedical(Pd.PatientNote,Pd.Patient,gridPtInfo.ListGridRows[e.Row].Tag.ToString());
 				formMedical.ShowDialog();
 				ModuleSelected(Pd.PatNum);
 				return;
@@ -1305,7 +1305,7 @@ namespace OpenPmsDental {
 
 		private void menuItemRxManage_Click(object sender,EventArgs e) {
 			using ApiSaveScope apiSaveScope=SavesOfChart();//READS-CHART
-			using FormRxManage formRxManage=new FormRxManage(GetPatientWhole());
+			using FormRxManage formRxManage=new FormRxManage(Pd.Patient);
 			formRxManage.ShowDialog();
 			ModuleSelected(Pd.PatNum);
 		}
@@ -2297,12 +2297,12 @@ namespace OpenPmsDental {
 						MsgBox.Show(this,"This is an access log for a prescription drug management program and cannot be edited or deleted.");
 						return;
 					}
-					RxPat rxPat=RxPats.GetRx(rowPk);
+					RxPat rxPat=FormRxEdit.GetToOpen(rowPk,Pd.PatNum);
 					if(rxPat==null) {
 						MsgBox.Show(this,"This prescription has been deleted by another user.");
 					}
 					else {
-						using FormRxEdit formRxEdit=new FormRxEdit(GetPatientWhole(),rxPat);
+						using FormRxEdit formRxEdit=new FormRxEdit(Pd.Patient,rxPat);
 						formRxEdit.ShowDialog();
 						if(formRxEdit.DialogResult!=DialogResult.OK) {
 							return;
@@ -8391,7 +8391,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,BridgeNotAvailable.EcwRx);
 				return;
 			}
-			using FormRxSelect formRxSelect=new FormRxSelect(GetPatientWhole());
+			using FormRxSelect formRxSelect=new FormRxSelect(Pd.Patient);
 			formRxSelect.ShowDialog();
 			if(formRxSelect.DialogResult!=DialogResult.OK) {
 				return;

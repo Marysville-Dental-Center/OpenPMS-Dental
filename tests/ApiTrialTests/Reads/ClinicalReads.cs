@@ -1,11 +1,12 @@
 // READS-G10: the small clinical windows (docs/port-notes/READS-CLINICAL.md): a patient's problems, allergies, medications, prescriptions, interventions, encounters and family health, the pop-ups of a family, and the
-// radiology orders of the user.
+// radiology orders of the user; what Medical shows, a prescription and its alerts, and the rules for clinical decisions.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
 using System.Collections.Generic;
 using System.Data;
 using System.Linq;
+using System.Text.Json.Nodes;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Clinical;
@@ -33,7 +34,192 @@ namespace ApiTrialTests.Reads {
 			yield return new ReadTrial(NAME+"radiology orders of the user") { Covers=new[] { "RadiologyOrderList.Get" },Operations=new[] { ApiOperations.ListRadiologyOrders },
 				Cases=_ => new[] { new ReadCase("the user's",() => ShowOrders(RadiologyOrderList.Get(Security.CurUser.ProvNum))) { Rules=new ReadRules { Keys={ [ReadResult.NAME]="ProcNum" },
 					OrderColumns={ [ReadResult.NAME]="AptDateTime" } } } } };
+			yield return MakeCoded("interventions with the names of their codes","intervention","CodedRows.GetInterventions",ApiRowTables.Get<Intervention>().List!,x => ShowCoded(CodedRows.GetInterventions(x),y => y.InterventionNum));
+			yield return MakeCoded("encounters with the names of their codes","encounter","CodedRows.GetEncounters",ApiRowTables.Get<Encounter>().List!,x => ShowCoded(CodedRows.GetEncounters(x),y => y.EncounterNum));
+			yield return new ReadTrial(NAME+"Medical, a patient as the window shows them") { Operations=new[] { ApiOperations.GetMedicalHistory },Rights=new[] { EnumPermType.ChartModule },Writes=new[] { EnumPermType.MedicalInfoViewed },
+				IsLineEachTime=true,IsReread=true,Cases=x => GetPatNumsMedical(x).Select(patNum => new ReadCase("PatNum "+patNum,() => ShowMedicalDirect(patNum),() => ShowMedicalRouted(patNum)) { Rules=new ReadRules {
+					Keys={ [TABLE+"Medications"]="MedicationPatNum",[TABLE+"Problems"]="DiseaseNum",[TABLE+"Allergies"]="AllergyNum",[TABLE+"AllergyNames"]="AllergyNum",[TABLE+"Vitalsigns"]="VitalsignNum",
+						[TABLE+"FamilyHealths"]="FamilyHealthNum",[TABLE+"Assessments"]="EhrMeasureEventNum",[TABLE+"Interventions"]="InterventionNum",[TABLE+"CodedNames"]="Kind,RowNum",[TABLE+"Codes"]="Kind,Code",
+						[TABLE+"Facts"]="Fact" },
+					TablesWithoutOrder=new[] { "Medications","Problems","Allergies","AllergyNames","Vitalsigns","FamilyHealths","Assessments","Interventions","CodedNames","Codes" }.Select(y => TABLE+y).ToArray() } }) };//by day where the window sorts, else by number
+			yield return new ReadTrial(NAME+"Edit Rx") { Operations=new[] { ApiOperations.GetRxPatEdit,ApiOperations.GetNewRxPatEdit },Rights=new[] { EnumPermType.ChartModule },
+				Cases=x => GetRxNums(x).Select(rxNum => MakeRx("RxNum "+rxNum,() => RxPats.GetRx(rxNum),rxNum)).Concat(x.GetNums("SELECT PatNum FROM procedurelog WHERE ProcStatus IN (1,2) GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT 2")
+					.Select(patNum => MakeRx("a new one, PatNum "+patNum,() => new RxPat { PatNum=patNum,RxDate=DateTime.Today },0))) };
+			yield return new ReadTrial(NAME+"alerts of a prescription") { Covers=new[] { "RxAlertOfPatient.Get" },Operations=new[] { ApiOperations.ListRxAlertMatches },Rights=new[] { EnumPermType.ChartModule },
+				Cases=x => GetRxDefNums(x).SelectMany(rxDefNum => GetPatNumsMedical(x).Select(patNum => new ReadCase("RxDefNum "+rxDefNum+", PatNum "+patNum,() => ShowAlerts(RxAlertOfPatient.Get(patNum,rxDefNum))) {
+					Rules=new ReadRules { TablesWithoutOrder=new[] { ReadResult.NAME } } })) };
+			yield return new ReadTrial(NAME+"rules for clinical decisions") { Covers=new[] { "EhrTriggers.TriggerMatch","EhrTriggers.TriggerMatchEach" },Operations=new[] { ApiOperations.MatchEhrTriggers },Rights=new[] { EnumPermType.ChartModule },
+				Cases=x => GetPatNumsMedical(x).SelectMany(patNum => new[] {
+					new ReadCase("all definitions, PatNum "+patNum,() => ShowRules(EhrTriggers.TriggerMatchEach(GetDefinitions(x),Patients.GetPat(patNum)))),
+					new ReadCase("a new medication, PatNum "+patNum,() => ShowRules(GetDefinitions(x).OfType<Medication>().Take(3).Select(y => EhrTriggers.TriggerMatch(y,Patients.GetPat(patNum),isNew:true)).ToList())) }) };
 		}
+
+		private const string TABLE=ReadResult.NAME+".";
+
+		private static JsonObject Send(ApiCall apiCall) {
+			return ClinicalCalls.GetSession().Send<JsonObject>(apiCall).Value!;
+		}
+
+		private static DataTable MakeTable(string name,params string[] arrayColumns) {
+			DataTable table=new DataTable(name);
+			arrayColumns.ToList().ForEach(x => table.Columns.Add(x,typeof(object)));
+			return table;
+		}
+
+		#region Rows with the names of their codes
+		private static ReadTrial MakeCoded(string name,string table,string covers,ApiOperation apiOperation,Func<long,DataTable> func) {
+			return new ReadTrial(NAME+name) { Covers=new[] { covers },Operations=new[] { apiOperation },
+				Rights=(apiOperation.Permission??"").Split(new[] { ',','|',' ' },StringSplitOptions.RemoveEmptyEntries).Select(x => Enum.Parse<EnumPermType>(x)).ToArray(),
+				Cases=x => x.GetNums("SELECT PatNum FROM "+table+" WHERE PatNum>0 GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT 3").Select(patNum => new ReadCase("PatNum "+patNum,() => func(patNum)) {
+					Rules=new ReadRules { Keys={ [ReadResult.NAME]="RowNum" },TablesWithoutOrder=new[] { ReadResult.NAME } } }) };
+		}
+
+		private static DataTable ShowCoded<T>(List<CodedRow<T>> listCodedRows,Func<T,long> funcGetKey) where T:TableBase {
+			DataTable table=new DataTable { Columns={ "RowNum","Name" } };
+			listCodedRows.ForEach(x => table.Rows.Add(funcGetKey(x.Row),x.Name??""));
+			return table;
+		}
+		#endregion Rows with the names of their codes
+
+		#region Medical
+		private static List<long> GetPatNumsMedical(ReadData readData) {
+			List<long> listPatNums=new[] { "medicationpat","disease","allergy","vitalsign","familyhealth","ehrmeasureevent","intervention" }
+				.SelectMany(x => readData.GetNums("SELECT PatNum FROM "+x+" WHERE PatNum>0 GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT 2"))
+				.Concat(readData.GetNums("SELECT PatNum FROM patient WHERE SmokingSnoMed!='' ORDER BY PatNum LIMIT 1")).Concat(readData.GetNums("SELECT PatNum FROM patient WHERE PatStatus=0 ORDER BY PatNum LIMIT 1")).Distinct().ToList();
+			HashSet<long> hashSetThere=readData.GetNums("SELECT PatNum FROM patient WHERE PatStatus!="+(int)PatientStatus.Deleted
+				+(Security.IsAuthorized(EnumPermType.ArchivedPatientSelect,true) ? "" : " AND PatStatus!="+(int)PatientStatus.Archived)).ToHashSet();
+			return listPatNums.FindAll(hashSetThere.Contains);
+		}
+
+		private static DataSet ShowMedicalDirect(long patNum) {
+			SecurityLogs.MakeLogEntry(EnumPermType.MedicalInfoViewed,patNum,"");
+			Patient patient=Patients.GetPat(patNum);
+			PatientNote patientNote=PatientNotes.Refresh(patNum,patient.Guarantor);
+			(EhrMeasureEvent? ehrMeasureEvent,long ehrNotPerformedNum)=MedicalHistoryDirect.GetDocumentedToday(patNum);
+			MedicalTobacco medicalTobacco=MedicalHistoryDirect.GetTobaccoCodes();
+			medicalTobacco.ListAssessments=MedicalHistoryDirect.GetAssessments(patNum);
+			medicalTobacco.ListInterventions=MedicalHistoryDirect.GetInterventions(patNum);
+			medicalTobacco.ListMedicationPats=MedicalHistoryDirect.GetCessationMedicationPats(patNum);
+			if(patient.SmokingSnoMed!="") {
+				medicalTobacco.DictSmokingStatuses[patient.SmokingSnoMed]=Snomeds.GetByCode(patient.SmokingSnoMed)?.Description;
+			}
+			List<Allergy> listAllergies=Allergies.GetAll(patNum,showInactive:true);
+			return ShowMedical(MedicationPats.Refresh(patNum,includeDiscontinued:true),Diseases.GetPatientDiseases(patNum,includeInactive:true),listAllergies,x => AllergyDefs.GetOne(x.AllergyDefNum)?.Description,Vitalsigns.Refresh(patNum),
+				FamilyHealths.GetFamilyHealthForPat(patNum),medicalTobacco,("premedication",patient.Premed),("urgent",patient.MedUrgNote),("smoking",patient.SmokingSnoMed),("medical",patientNote.Medical),
+				("medical, whole",patientNote.MedicalComp),("service",patientNote.Service),("documented",ehrMeasureEvent?.EhrMeasureEventNum??0),("not documented",ehrNotPerformedNum));
+		}
+
+		private static DataSet ShowMedicalRouted(long patNum) {
+			MedicalHistoryQuestion medicalHistoryQuestion=new MedicalHistoryQuestion(patNum,isEhr:true);
+			MedicalHistoryData medicalHistoryData=new MedicalHistoryData(medicalHistoryQuestion,Send(medicalHistoryQuestion.MakeCall()));
+			return ShowMedical(medicalHistoryData.MakeMedicationPats(true),medicalHistoryData.MakeDiseases(true),medicalHistoryData.MakeAllergies(true),x => medicalHistoryData.GetAllergyName(x.AllergyNum),medicalHistoryData.MakeVitalsigns(),
+				medicalHistoryData.MakeFamilyHealths(),medicalHistoryData.Tobacco!,("premedication",medicalHistoryData.Premed),("urgent",medicalHistoryData.MedUrgNote),("smoking",medicalHistoryData.SmokingSnoMed),
+				("medical",medicalHistoryData.NoteMedical),("medical, whole",medicalHistoryData.NoteMedicalComp),("service",medicalHistoryData.NoteService),("documented",medicalHistoryData.EhrMeasureEventNumToday),
+				("not documented",medicalHistoryData.EhrNotPerformedNumToday));
+		}
+
+		private static DataSet ShowMedical(List<MedicationPat> listMedicationPats,List<Disease> listDiseases,List<Allergy> listAllergies,Func<Allergy,string?> funcGetName,List<Vitalsign> listVitalsigns,List<FamilyHealth> listFamilyHealths,
+			MedicalTobacco medicalTobacco,params (string fact,object? value)[] arrayFacts)
+		{
+			DataSet dataSet=new DataSet();
+			dataSet.Tables.Add(FamilyReads.MakeRows("Medications",listMedicationPats));
+			dataSet.Tables.Add(FamilyReads.MakeRows("Problems",listDiseases));
+			dataSet.Tables.Add(FamilyReads.MakeRows("Allergies",listAllergies));
+			dataSet.Tables.Add(FamilyReads.MakeRows("Vitalsigns",listVitalsigns));
+			dataSet.Tables.Add(FamilyReads.MakeRows("FamilyHealths",listFamilyHealths));
+			dataSet.Tables.Add(FamilyReads.MakeRows("Assessments",medicalTobacco.ListAssessments.Select(x => x.Row)));
+			dataSet.Tables.Add(FamilyReads.MakeRows("Interventions",medicalTobacco.ListInterventions.Select(x => x.Row)));
+			DataTable tableNames=MakeTable("AllergyNames","AllergyNum","Name");
+			listAllergies.ForEach(x => tableNames.Rows.Add(x.AllergyNum,funcGetName(x)??"none"));
+			dataSet.Tables.Add(tableNames);
+			DataTable tableCoded=MakeTable("CodedNames","Kind","RowNum","Name");
+			medicalTobacco.ListAssessments.ForEach(x => tableCoded.Rows.Add("assessment",x.Row.EhrMeasureEventNum,(x.Name??"none")+" | "+(x.NameResult??"none")));
+			medicalTobacco.ListInterventions.ForEach(x => tableCoded.Rows.Add("intervention",x.Row.InterventionNum,x.Name??"none"));
+			medicalTobacco.ListMedicationPats.ForEach(x => tableCoded.Rows.Add("medication",x.Row.MedicationPatNum,x.Name??"none"));
+			dataSet.Tables.Add(tableCoded);
+			DataTable tableCodes=MakeTable("Codes","Kind","Code","Name");
+			foreach(KeyValuePair<string,string?> keyValuePair in medicalTobacco.DictSmokingStatuses) {
+				tableCodes.Rows.Add("smoking",keyValuePair.Key,keyValuePair.Value??"none");
+			}
+			if(medicalTobacco.ListCodesAssessment.Count>0) {//else the tab is off, and the program does not read the others
+				foreach((string kind,List<EhrCode> listEhrCodes) in new[] { ("assessment",medicalTobacco.ListCodesAssessment),("user",medicalTobacco.ListCodesUser),("non-user",medicalTobacco.ListCodesNonUser),
+					("status used",medicalTobacco.ListCodesStatusUsed),("counseling",medicalTobacco.ListCodesCounseling),("medication",medicalTobacco.ListCodesMedication),("intervention used",medicalTobacco.ListCodesInterventionUsed) })
+				{
+					listEhrCodes.ForEach(x => tableCodes.Rows.Add(kind,x.CodeValue,x.Description));
+				}
+			}
+			dataSet.Tables.Add(tableCodes);
+			DataTable tableFacts=MakeTable("Facts","Fact","Value");
+			arrayFacts.ToList().ForEach(x => tableFacts.Rows.Add(x.fact,ReadResult.ToText(x.value)));
+			dataSet.Tables.Add(tableFacts);
+			return dataSet;
+		}
+		#endregion Medical
+
+		#region Prescriptions
+		private static List<long> GetRxNums(ReadData readData) {
+			string there=" FROM rxpat INNER JOIN patient ON patient.PatNum=rxpat.PatNum AND patient.PatStatus NOT IN ("+(int)PatientStatus.Deleted+","+(int)PatientStatus.Archived+") WHERE rxpat.RxType=0";
+			return readData.GetNums("SELECT rxpat.RxNum"+there+" ORDER BY rxpat.RxNum DESC LIMIT 5").Concat(readData.GetNums("SELECT rxpat.RxNum"+there+" AND rxpat.ProcNum>0 ORDER BY rxpat.RxNum LIMIT 3"))
+				.Concat(readData.GetNums("SELECT rxpat.RxNum"+there+" AND rxpat.RxNum IN (SELECT sheetfield.FieldValue FROM sheetfield INNER JOIN sheet ON sheet.SheetNum=sheetfield.SheetNum AND sheet.SheetType="+(int)SheetTypeEnum.Rx
+					+" WHERE sheetfield.FieldName='RxNum') ORDER BY rxpat.RxNum LIMIT 3")).Distinct().ToList();
+		}
+
+		private static ReadCase MakeRx(string name,Func<RxPat> funcGetRx,long rxNum) {
+			return new ReadCase(name,() => {
+				RxPat rxPat=funcGetRx();
+				List<Procedure> listProcedures=RxPatEditData.GetProceduresDirect(rxPat,rxPat.RxDate.Year<1880 ? DateTime.Today : rxPat.RxDate);
+				return ShowRx(rxNum==0 ? null : rxPat,rxNum==0 ? 0 : Sheets.GetRx(rxPat.PatNum,rxPat.RxNum)?.SheetNum??0,listProcedures,x => ProcMultiVisits.IsProcInProcess(x.ProcNum));
+			},() => {
+				RxPatEditQuestion rxPatEditQuestion=new RxPatEditQuestion(rxNum,funcGetRx().PatNum);
+				RxPatEditData rxPatEditData=new RxPatEditData(rxPatEditQuestion,Send(rxPatEditQuestion.MakeCall()));
+				return ShowRx(rxPatEditData.RxPat,rxPatEditData.SheetNum,rxPatEditData.ListProcedures,x => rxPatEditData.ProcNumsInProcess.Contains(x.ProcNum));
+			}) { Rules=new ReadRules { Keys={ [TABLE+"Rx"]="RxNum",[TABLE+"Procedures"]="ProcNum",[TABLE+"Facts"]="Fact" } } };
+		}
+
+		private static DataSet ShowRx(RxPat? rxPat,long sheetNum,List<Procedure> listProcedures,Func<Procedure,bool> funcIsInProcess) {
+			DataSet dataSet=new DataSet();
+			dataSet.Tables.Add(FamilyReads.MakeRows("Rx",new[] { rxPat }));
+			DataTable tableProcedures=MakeTable("Procedures","ProcNum","CodeNum","ProcStatus","DateTP","DateComplete","ToothNum","Surf","IsInProcess");
+			listProcedures.ForEach(x => tableProcedures.Rows.Add(x.ProcNum,x.CodeNum,x.ProcStatus,ReadResult.ToText(x.DateTP),ReadResult.ToText(x.DateComplete),x.ToothNum,x.Surf,funcIsInProcess(x)));
+			dataSet.Tables.Add(tableProcedures);
+			DataTable tableFacts=MakeTable("Facts","Fact","Value");
+			tableFacts.Rows.Add("sheet",ReadResult.ToText(sheetNum));
+			dataSet.Tables.Add(tableFacts);
+			return dataSet;
+		}
+
+		private static List<long> GetRxDefNums(ReadData readData) {
+			return readData.GetNums("SELECT RxDefNum FROM rxalert WHERE RxDefNum IN (SELECT RxDefNum FROM rxdef) GROUP BY RxDefNum ORDER BY COUNT(*) DESC,RxDefNum LIMIT 3");
+		}
+
+		private static DataTable ShowAlerts(List<RxAlertOfPatient> listRxAlertOfPatients) {
+			DataTable table=new DataTable { Columns={ "Kind","Name","Message","IsHighSignificance" } };
+			listRxAlertOfPatients.ForEach(x => table.Rows.Add(x.Kind,x.Name,x.Message,x.IsHighSignificance));
+			return table;
+		}
+		#endregion Prescriptions
+
+		#region Rules
+		///<summary>A few of each kind that a rule can name, those that patients have most first; and one whose definition is gone.</summary>
+		private static List<object?> GetDefinitions(ReadData readData) {
+			List<object?> listDefinitions=new List<object?> { null };
+			listDefinitions.AddRange(readData.GetNums("SELECT DiseaseDefNum FROM disease GROUP BY DiseaseDefNum ORDER BY COUNT(*) DESC,DiseaseDefNum LIMIT 10").Select(x => DiseaseDefs.GetItem(x)));
+			listDefinitions.AddRange(readData.GetNums("SELECT MedicationNum FROM medicationpat WHERE MedicationNum>0 GROUP BY MedicationNum ORDER BY COUNT(*) DESC,MedicationNum LIMIT 10").Select(x => Medications.GetMedication(x)));
+			listDefinitions.AddRange(readData.GetNums("SELECT AllergyDefNum FROM allergy GROUP BY AllergyDefNum ORDER BY COUNT(*) DESC,AllergyDefNum LIMIT 10").Select(x => AllergyDefs.GetOne(x)));
+			return listDefinitions;
+		}
+
+		private static DataTable ShowRules(IReadOnlyList<List<CDSIntervention>> listInterventions) {
+			DataTable table=new DataTable { Columns={ "Place","Rule","Text","References","Instructions","Bibliography" } };
+			for(int i=0;i<listInterventions.Count;i++) {
+				foreach(CDSIntervention cdsIntervention in listInterventions[i]??new List<CDSIntervention>()) {
+					table.Rows.Add(i,cdsIntervention.EhrTrigger.EhrTriggerNum,cdsIntervention.InterventionMessage,string.Join(" | ",cdsIntervention.TriggerObjects.Select(x => x.Type+" "+x.Code+" "+x.CodeSystem+" "+x.Description)),
+						cdsIntervention.EhrTrigger.Instructions,cdsIntervention.EhrTrigger.Bibliography);
+				}
+			}
+			return table;
+		}
+		#endregion Rules
 
 		///<summary>The three patients with the most of them, and one without any. The question names no order but that of the encounters.</summary>
 		private static ReadTrial MakeOfPatient<T>(string name,string table,string[] arrayCovers,params (string name,Func<long,List<T>> func)[] arrayQuestions) where T:TableBase {

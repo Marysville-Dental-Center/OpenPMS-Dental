@@ -40,6 +40,8 @@ namespace OpenPmsDental {
 		private EhrMeasureEvent _ehrMeasureEventMedsDocumented;
 		private long _EhrNotPerfNum;
 		private List<Vitalsign> _listVitalSigns;
+		///<summary>As gridAssessments shows them.</summary>
+		private List<CodedRow<EhrMeasureEvent>> _listAssessments;
 		///<summary>A copy of the original patient object, as it was when this form was first opened.</summary>
 		private Patient _patOld;
 		///<summary>List of tobacco use screening type codes.  Currently only 3 allowed SNOMED codes as of 2014.</summary>
@@ -88,14 +90,21 @@ namespace OpenPmsDental {
 		}
 
 		private void FormMedical_Load(object sender, EventArgs e){
+			if(Reads_Open()) {
+				return;//the OpenPMS API enters the view in the security log
+			}
 			SecurityLogs.MakeLogEntry(EnumPermType.MedicalInfoViewed,_patient.PatNum,"Patient medical information viewed");
+			Medications.RefreshCache();//once; later changes to the list come with the signal
+			LoadHistory();
+		}
+
+		private void LoadHistory() {
 			_patOld=_patient.Copy();
 			checkPremed.Checked=_patient.Premed;
 			textMedUrgNote.Text=_patient.MedUrgNote;
 			textMedical.Text=_patientNote.Medical;
 			textMedicalComp.Text=_patientNote.MedicalComp;
 			textService.Text=_patientNote.Service;
-			Medications.RefreshCache();//once; later changes to the list come with the signal
 			FillMeds();
 			FillProblems();
 			FillAllergies();
@@ -110,32 +119,7 @@ namespace OpenPmsDental {
 				tabControlFormMedical.TabPages.Remove(tabFamHealthHist);
 				tabControlFormMedical.TabPages.Remove(tabTobaccoUse);
 			}
-			List<EhrMeasureEvent> listEhrMeasureEventsDocumentedMeds=EhrMeasureEvents.RefreshByType(_patient.PatNum,EhrMeasureEventType.CurrentMedsDocumented);
-			_EhrMeasureEventNum=0;
-			for(int i=0;i<listEhrMeasureEventsDocumentedMeds.Count;i++) {
-				if(listEhrMeasureEventsDocumentedMeds[i].DateTEvent.Date==DateTime.Today) {
-					radioMedsDocumentedYes.Checked=true;
-					_EhrMeasureEventNum=listEhrMeasureEventsDocumentedMeds[i].EhrMeasureEventNum;
-					_ehrMeasureEventMedsDocumented=listEhrMeasureEventsDocumentedMeds[i];
-					break;
-				}
-			}
-			_EhrNotPerfNum=0;
-			List<EhrNotPerformed> listEhrNotPerformeds=EhrNotPerformeds.Refresh(_patient.PatNum);
-			//The only allowed code for Current Meds Documented procedure: CMS68's direct reference code from the office's import (EHR-7), or none.
-			EhrCode ehrCodeMedsDocumented=CqmDataEntry.GetDirectCode(CqmCatalog.ROLE_CMS68_MEDS_DOCUMENTED);
-			for(int i=0;i<listEhrNotPerformeds.Count;i++) {
-				if(ehrCodeMedsDocumented==null || listEhrNotPerformeds[i].CodeValue!=ehrCodeMedsDocumented.CodeValue
-					|| listEhrNotPerformeds[i].CodeSystem!=ehrCodeMedsDocumented.CodeSystem)
-				{
-					continue;
-				}
-				if(listEhrNotPerformeds[i].DateEntry.Date==DateTime.Today) {
-					radioMedsDocumentedNo.Checked=!radioMedsDocumentedYes.Checked;//only check the No radio button if the Yes radio button is not already set
-					_EhrNotPerfNum=listEhrNotPerformeds[i].EhrNotPerformedNum;
-					break;
-				}
-			}
+			ShowDocumentedToday();
 			//_selectedTab is set and tab wasn't removed from TabPages, i.e. EHR show feature enabled
 			if(_selectedTab!="" && tabControlFormMedical.TabExists(_selectedTab)) {
 				//If tab is disabled, i.e. tabTobaccoUse disabled due to LOINC table missing, tabControlFormMedical_Selecting event handler will cancel
@@ -151,12 +135,11 @@ namespace OpenPmsDental {
 			if(isForPrinting) {
 				gridToFill=gridMedsPrint;
 			}
-			_listMedicationPats=MedicationPats.Refresh(_patient.PatNum,checkDiscontinued.Checked);
+			_listMedicationPats=GetMedicationPats();
 			gridToFill.BeginUpdate();
 			gridToFill.Columns.Clear();
 			GridColumn col;
-			bool showInfobutton=CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowInfobutton && !isForPrinting;
-			if(showInfobutton) {//Security.IsAuthorized(Permissions.EhrInfoButton,true)) {
+			if(_lazyCDSPermission.Value.ShowInfobutton && !isForPrinting) {//Security.IsAuthorized(Permissions.EhrInfoButton,true)) {
 				col=new GridColumn("",18);//infoButton
 				col.ImageListFactory=GetImageListInfoButton;
 				gridToFill.Columns.Add(col);
@@ -179,7 +162,7 @@ namespace OpenPmsDental {
 			GridRow row;
 			for(int i=0;i<_listMedicationPats.Count;i++) {
 				row=new GridRow();
-				if(showInfobutton) {//Security.IsAuthorized(Permissions.EhrInfoButton,true)) {
+				if(_lazyCDSPermission.Value.ShowInfobutton && !isForPrinting) {//Security.IsAuthorized(Permissions.EhrInfoButton,true)) {
 					row.Cells.Add("0");//index of infobutton
 				}
 				if(_listMedicationPats[i].MedicationNum==0) {
@@ -219,7 +202,7 @@ namespace OpenPmsDental {
 		}
 
 		private void gridMeds_CellClick(object sender,ODGridClickEventArgs e) {
-			if(!CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowInfobutton) {//Security.IsAuthorized(Permissions.EhrInfoButton,true)) {
+			if(!_lazyCDSPermission.Value.ShowInfobutton) {//Security.IsAuthorized(Permissions.EhrInfoButton,true)) {
 				return;
 			}
 			if(e.Col!=0) {
@@ -240,20 +223,21 @@ namespace OpenPmsDental {
 				listKnowledgeRequests=EhrTriggers.ConvertToKnowledgeRequests(_listMedicationPats[e.Row]);				
 			}
 			using FormInfobutton formInfoButton=new FormInfobutton(listKnowledgeRequests);
-			formInfoButton.PatientCur=_patient;
+			formInfoButton.PatientCur=GetPatientWhole();
 			//FormInfoButton allows MedicationCur to be null, so this will still work for medication orders returned from NewCrop (because MedicationNum will be 0).
 			formInfoButton.ShowDialog();
 			//Nothing to do with Dialog Result yet.
 		}
 
 		private void gridMeds_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			using IDisposable scope=Reads_Saves();
 			using FormMedPat formMedPat=new FormMedPat();
 			formMedPat.MedicationPatCur=_listMedicationPats[e.Row];
 			formMedPat.ShowDialog();
 			if(formMedPat.DialogResult==DialogResult.OK 
 				&& formMedPat.MedicationPatCur!=null //Can get be null if the user removed the medication from the patient.
-				&& CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowCDS 
-				&& CDSPermissions.GetForUser(Security.CurUser.UserNum).MedicationCDS) 
+				&& _lazyCDSPermission.Value.ShowCDS 
+				&& _lazyCDSPermission.Value.MedicationCDS) 
 			{
 				using FormCDSIntervention formCDSIntervention=new FormCDSIntervention();
 				if(formMedPat.MedicationPatCur.MedicationNum > 0) {//0 indicats the med is from NewCrop.
@@ -271,10 +255,11 @@ namespace OpenPmsDental {
 					}
 				}
 			}
-			FillMeds();
+			ShowChanged(() => FillMeds());
 		}
 
 		private void butAdd_Click(object sender, System.EventArgs e) {
+			using IDisposable scope=Reads_Saves();
 			if(!Security.IsAuthorized(EnumPermType.PatMedicationListEdit)) {
 				return;
 			}
@@ -286,7 +271,7 @@ namespace OpenPmsDental {
 			if(formMedications.DialogResult!=DialogResult.OK){
 				return;
 			} 
-			if(CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowCDS && CDSPermissions.GetForUser(Security.CurUser.UserNum).MedicationCDS) {
+			if(_lazyCDSPermission.Value.ShowCDS && _lazyCDSPermission.Value.MedicationCDS) {
 				using FormCDSIntervention formCDSIntervention=new FormCDSIntervention();
 				formCDSIntervention.ListCDSInterventions=EhrTriggers.TriggerMatch(Medications.GetMedication(formMedications.SelectedMedicationNum),_patient,isNew:true);
 				if(formCDSIntervention.ListCDSInterventions!=null && formCDSIntervention.ListCDSInterventions.Count>0) {
@@ -308,7 +293,7 @@ namespace OpenPmsDental {
 			if(formMedPat.DialogResult!=DialogResult.OK){
 				return;
 			}
-			FillMeds();
+			ShowChanged(() => FillMeds());
 		}
 
 		private void butPrint_Click(object sender,EventArgs e) {
@@ -446,7 +431,7 @@ namespace OpenPmsDental {
 
 		#region Family Health History Tab
 		private void FillFamilyHealth() {
-			_listFamilyHealths=FamilyHealths.GetFamilyHealthForPat(_patient.PatNum);
+			_listFamilyHealths=GetFamilyHealths();
 			gridFamilyHealth.BeginUpdate();
 			gridFamilyHealth.Columns.Clear();
 			GridColumn col=new GridColumn(Lan.g("TableFamilyHealth","Relationship"),150,HorizontalAlignment.Center);
@@ -468,13 +453,15 @@ namespace OpenPmsDental {
 		}
 
 		private void gridFamilyHealth_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			using IDisposable scope=Reads_Saves();
 			using FormFamilyHealthEdit formFamilyHealthEdit=new FormFamilyHealthEdit();
 			formFamilyHealthEdit.FamilyHealthCur=_listFamilyHealths[e.Row];
 			formFamilyHealthEdit.ShowDialog();
-			FillFamilyHealth();
+			ShowChanged(FillFamilyHealth);
 		}
 
 		private void butAddFamilyHistory_Click(object sender,EventArgs e) {
+			using IDisposable scope=Reads_Saves();
 			using FormFamilyHealthEdit formFamilyHealthEdit=new FormFamilyHealthEdit();
 			FamilyHealth familyHealth=new FamilyHealth();
 			familyHealth.PatNum=_patient.PatNum;
@@ -484,18 +471,17 @@ namespace OpenPmsDental {
 			if(formFamilyHealthEdit.DialogResult!=DialogResult.OK) {
 				return;
 			}
-			FillFamilyHealth();
+			ShowChanged(FillFamilyHealth);
 		}
 		#endregion Family Health History Tab
 
 		#region Problems Tab
 		private void FillProblems(){
-			_listDiseases=Diseases.GetPatientDiseases(_patient.PatNum,checkShowInactiveProblems.Checked);
+			_listDiseases=GetDiseases();
 			gridDiseases.BeginUpdate();
 			gridDiseases.Columns.Clear();
 			GridColumn col;
-			bool showInfobutton=CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowInfobutton;
-			if(showInfobutton) {//Security.IsAuthorized(Permissions.EhrInfoButton,true)) {
+			if(_lazyCDSPermission.Value.ShowInfobutton) {//Security.IsAuthorized(Permissions.EhrInfoButton,true)) {
 				col=new GridColumn("",18);//infoButton
 				col.ImageListFactory=GetImageListInfoButton;
 				gridDiseases.Columns.Add(col);
@@ -510,7 +496,7 @@ namespace OpenPmsDental {
 			GridRow row;
 			for(int i=0;i<_listDiseases.Count;i++){
 				row=new GridRow();
-				if(showInfobutton) {//Security.IsAuthorized(Permissions.EhrInfoButton,true)) {
+				if(_lazyCDSPermission.Value.ShowInfobutton) {//Security.IsAuthorized(Permissions.EhrInfoButton,true)) {
 					row.Cells.Add("0");//index of infobutton
 				}
 				if(_listDiseases[i].DiseaseDefNum!=0) {
@@ -527,6 +513,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butAddProblem_Click(object sender,EventArgs e) {
+			using IDisposable scope=Reads_Saves();
 			if(!Security.IsAuthorized(EnumPermType.PatProblemListEdit)) {
 				return;
 			}
@@ -541,7 +528,6 @@ namespace OpenPmsDental {
 			if(formDiseaseDefs.DialogResult!=DialogResult.OK) {
 				return;
 			}
-			CDSPermission cDSPermission=CDSPermissions.GetForUser(Security.CurUser.UserNum);
 			for(int i=0;i<formDiseaseDefs.ListDiseaseDefsSelected.Count;i++) {
 				Disease disease=new Disease();
 				disease.PatNum=_patient.PatNum;
@@ -549,7 +535,7 @@ namespace OpenPmsDental {
 				if(!ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: through the API it is added below, once the user has gone on, with its line in the security log
 					Diseases.Insert(disease);
 				}
-				if(cDSPermission.ShowCDS && cDSPermission.ProblemCDS){
+				if(_lazyCDSPermission.Value.ShowCDS && _lazyCDSPermission.Value.ProblemCDS){
 					using FormCDSIntervention formCDSIntervention=new FormCDSIntervention();
 					formCDSIntervention.ListCDSInterventions=EhrTriggers.TriggerMatch(formDiseaseDefs.ListDiseaseDefsSelected[i],_patient,isNew:true);
 					if(formCDSIntervention.ListCDSInterventions!=null && formCDSIntervention.ListCDSInterventions.Count>0) {
@@ -570,7 +556,7 @@ namespace OpenPmsDental {
 				}
 				SecurityLogs.MakeLogEntry(EnumPermType.PatProblemListEdit,_patient.PatNum,formDiseaseDefs.ListDiseaseDefsSelected[i].DiseaseName+" added"); //Audit log made outside form because the form is just a list of problems and is called from many places.
 			}
-			FillProblems();
+			ShowChanged(FillProblems);
 		}
 
 		/*private void butIcd9_Click(object sender,EventArgs e) {
@@ -588,7 +574,7 @@ namespace OpenPmsDental {
 		}*/
 
 		private void gridDiseases_CellClick(object sender,ODGridClickEventArgs e) {
-			if(!CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowInfobutton) {//Security.IsAuthorized(Permissions.EhrInfoButton,true)) {
+			if(!_lazyCDSPermission.Value.ShowInfobutton) {//Security.IsAuthorized(Permissions.EhrInfoButton,true)) {
 				return;
 			}
 			if(e.Col!=0) {
@@ -596,28 +582,30 @@ namespace OpenPmsDental {
 			}
 			List<KnowledgeRequest> listKnowledgeRequests=EhrTriggers.ConvertToKnowledgeRequests(DiseaseDefs.GetItem(_listDiseases[e.Row].DiseaseDefNum));
 			using FormInfobutton formInfoButton=new FormInfobutton(listKnowledgeRequests);
-			formInfoButton.PatientCur=_patient;
+			formInfoButton.PatientCur=GetPatientWhole();
 			formInfoButton.ShowDialog();
 			//Nothing to do with Dialog Result yet.
 		}
 
 		private void gridDiseases_CellDoubleClick(object sender,ODGridClickEventArgs e) {
-			if(DiseaseDefs.GetItem(_listDiseases[e.Row].DiseaseDefNum)==null) {
+			using IDisposable scope=Reads_Saves();
+			Disease disease=_listDiseases[e.Row];
+			if(DiseaseDefs.GetItem(disease.DiseaseDefNum)==null) {
 				MessageBox.Show(Lan.g(this,"Invalid disease.  Please run database maintenance method")+" "
 					+nameof(DatabaseMaintenances.DiseaseWithInvalidDiseaseDef));
 				return;
 			}
-			FrmDiseaseEdit frmDiseaseEdit=new FrmDiseaseEdit(_listDiseases[e.Row]);
+			FrmDiseaseEdit frmDiseaseEdit=new FrmDiseaseEdit(disease);
 			frmDiseaseEdit.ShowDialog();
 			if(frmDiseaseEdit.IsDialogOK 
-				&& CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowCDS 
-				&& CDSPermissions.GetForUser(Security.CurUser.UserNum).ProblemCDS) 
+				&& _lazyCDSPermission.Value.ShowCDS 
+				&& _lazyCDSPermission.Value.ProblemCDS) 
 			{
 				using FormCDSIntervention formCDSIntervention=new FormCDSIntervention();
-				formCDSIntervention.ListCDSInterventions=EhrTriggers.TriggerMatch(DiseaseDefs.GetItem(_listDiseases[e.Row].DiseaseDefNum),_patient);
+				formCDSIntervention.ListCDSInterventions=EhrTriggers.TriggerMatch(DiseaseDefs.GetItem(disease.DiseaseDefNum),_patient);
 				formCDSIntervention.ShowIfRequired();
 			}
-			FillProblems();
+			ShowChanged(FillProblems);
 		}
 
 		private void checkShowInactiveProblems_CheckedChanged(object sender,EventArgs e) {
@@ -627,13 +615,12 @@ namespace OpenPmsDental {
 
 		#region Allergies Tab
 		private void FillAllergies() {
-			_listAllergies=Allergies.GetAll(_patient.PatNum,checkShowInactiveAllergies.Checked);
-			List<AllergyDef> listAllergyDefs=AllergyDefs.GetMultAllergyDefs(_listAllergies.ConvertAll(x => x.AllergyDefNum));
+			_listAllergies=GetAllergies();
+			List<AllergyDef> listAllergyDefs=GetAllergyDefs();
 			gridAllergies.BeginUpdate();
 			gridAllergies.Columns.Clear();
 			GridColumn col;
-			bool showInfobutton=CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowInfobutton;
-			if(showInfobutton) {//Security.IsAuthorized(Permissions.EhrInfoButton,true)) {
+			if(_lazyCDSPermission.Value.ShowInfobutton) {//Security.IsAuthorized(Permissions.EhrInfoButton,true)) {
 				col=new GridColumn("",18);//infoButton
 				col.ImageListFactory=GetImageListInfoButton;
 				gridAllergies.Columns.Add(col);
@@ -648,15 +635,10 @@ namespace OpenPmsDental {
 			GridRow row;
 			for(int i=0;i<_listAllergies.Count;i++){
 				row=new GridRow();
-				if(showInfobutton) {//Security.IsAuthorized(Permissions.EhrInfoButton,true)) {
+				if(_lazyCDSPermission.Value.ShowInfobutton) {//Security.IsAuthorized(Permissions.EhrInfoButton,true)) {
 					row.Cells.Add("0");//index of infobutton
 				}
-				AllergyDef allergyDef=listAllergyDefs.Find(x => x.AllergyDefNum==_listAllergies[i].AllergyDefNum);
-				string strAllergyDescription = "MISSING ALLERGY";
-				if(allergyDef!=null) {
-					strAllergyDescription = allergyDef.Description;
-				}
-				row.Cells.Add(strAllergyDescription);
+				row.Cells.Add(GetAllergyName(_listAllergies[i],listAllergyDefs)??"MISSING ALLERGY");
 				if(_listAllergies[i].DateAdverseReaction<DateTime.Parse("1-1-1800")) {
 					row.Cells.Add(_listAllergies[i].Reaction);
 				}
@@ -675,7 +657,7 @@ namespace OpenPmsDental {
 		}
 
 		private void gridAllergies_CellClick(object sender,ODGridClickEventArgs e) {
-			if(!CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowInfobutton) {//Security.IsAuthorized(Permissions.EhrInfoButton,true)) {
+			if(!_lazyCDSPermission.Value.ShowInfobutton) {//Security.IsAuthorized(Permissions.EhrInfoButton,true)) {
 				return;
 			}
 			if(e.Col!=0) {
@@ -683,24 +665,25 @@ namespace OpenPmsDental {
 			}
 			List<KnowledgeRequest> listKnowledgeRequests=EhrTriggers.ConvertToKnowledgeRequests(AllergyDefs.GetOne(_listAllergies[e.Row].AllergyDefNum));
 			using FormInfobutton formInfoButton=new FormInfobutton(listKnowledgeRequests);
-			formInfoButton.PatientCur=_patient;
+			formInfoButton.PatientCur=GetPatientWhole();
 			formInfoButton.ShowDialog();
 			//Nothing to do with Dialog Result yet.
 		}
 
 		private void gridAllergies_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			using IDisposable scope=Reads_Saves();
 			using FormAllergyEdit formAllergyEdit=new FormAllergyEdit();
 			formAllergyEdit.AllergyCur=_listAllergies[gridAllergies.GetSelectedIndex()];
 			formAllergyEdit.ShowDialog();
 			if(formAllergyEdit.DialogResult==DialogResult.OK 
-				&& CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowCDS 
-				&& CDSPermissions.GetForUser(Security.CurUser.UserNum).AllergyCDS) 
+				&& _lazyCDSPermission.Value.ShowCDS 
+				&& _lazyCDSPermission.Value.AllergyCDS) 
 			{
 				using FormCDSIntervention formCDSIntervetion=new FormCDSIntervention();
 				formCDSIntervetion.ListCDSInterventions=EhrTriggers.TriggerMatch(AllergyDefs.GetOne(formAllergyEdit.AllergyCur.AllergyDefNum),_patient);
 				formCDSIntervetion.ShowIfRequired();
 			}
-			FillAllergies();
+			ShowChanged(FillAllergies);
 		}
 		
 		private void checkShowInactiveAllergies_CheckedChanged(object sender,EventArgs e) {
@@ -708,6 +691,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butAddAllergy_Click(object sender,EventArgs e) {
+			using IDisposable scope=Reads_Saves();
 			if(!Security.IsAuthorized(EnumPermType.PatAllergyListEdit)) {
 				return;
 			}
@@ -720,12 +704,12 @@ namespace OpenPmsDental {
 			if(formAllergyEdit.DialogResult!=DialogResult.OK) {
 				return;
 			}
-			if(CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowCDS && CDSPermissions.GetForUser(Security.CurUser.UserNum).AllergyCDS) {
+			if(_lazyCDSPermission.Value.ShowCDS && _lazyCDSPermission.Value.AllergyCDS) {
 				using FormCDSIntervention formCDSIntervention=new FormCDSIntervention();
 				formCDSIntervention.ListCDSInterventions=EhrTriggers.TriggerMatch(AllergyDefs.GetOne(formAllergyEdit.AllergyCur.AllergyDefNum),_patient);
 				formCDSIntervention.ShowIfRequired();
 			}
-			FillAllergies();
+			ShowChanged(FillAllergies);
 		}
 		#endregion Allergies Tab
 
@@ -769,22 +753,24 @@ namespace OpenPmsDental {
 		}
 
 		private void menuItemConvertOtherAllergy_Click(object sender,EventArgs e) {
+			using IDisposable scope=Reads_Saves();
 			Allergy allergy=GetAllergySelected();
 			if(allergy==null) {
 				return;
 			}
 			if(OtherEntryConvertL.ConvertOtherAllergy(allergy.Copy(),allergy.Reaction,keepTextAsReaction:null)) {
-				FillAllergies();
+				ShowChanged(FillAllergies);
 			}
 		}
 
 		private void menuItemConvertOtherProblem_Click(object sender,EventArgs e) {
+			using IDisposable scope=Reads_Saves();
 			Disease disease=GetDiseaseSelected();
 			if(disease==null) {
 				return;
 			}
 			if(OtherEntryConvertL.ConvertOtherProblem(disease.Copy(),disease.PatNote,keepTextAsNote:null)) {
-				FillProblems();
+				ShowChanged(FillProblems);
 			}
 		}
 		#endregion Convert "Other" allergies and problems (Open Dental 25.2)
@@ -807,7 +793,7 @@ namespace OpenPmsDental {
 			gridVitalSigns.Columns.Add(col);
 			col=new GridColumn("Notes",150);//vitalsign.Documentation, edited in the Notes box of Edit Vital Sign (Open Dental 25.3)
 			gridVitalSigns.Columns.Add(col);
-			_listVitalSigns=Vitalsigns.Refresh(_patient.PatNum);
+			_listVitalSigns=GetVitalsigns();
 			gridVitalSigns.ListGridRows.Clear();
 			GridRow row;
 			for(int i=0;i<_listVitalSigns.Count;i++) {
@@ -836,20 +822,22 @@ namespace OpenPmsDental {
 		}
 
 		private void butAddVitalSign_Click(object sender,EventArgs e) {
+			using IDisposable scope=Reads_Saves();
 			using FormVitalsignEdit2014 formVitalSignEdit2014=new FormVitalsignEdit2014();
 			formVitalSignEdit2014.VitalsignCur=new Vitalsign();
 			formVitalSignEdit2014.VitalsignCur.PatNum=_patient.PatNum;
 			formVitalSignEdit2014.VitalsignCur.DateTaken=DateTime.Today;
 			formVitalSignEdit2014.VitalsignCur.IsNew=true;
 			formVitalSignEdit2014.ShowDialog();
-			FillVitalSigns();
+			ShowChanged(FillVitalSigns);
 		}
 
 		private void gridVitalSigns_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			using IDisposable scope=Reads_Saves();
 			using FormVitalsignEdit2014 formVitalSignEdit2014=new FormVitalsignEdit2014();
 			formVitalSignEdit2014.VitalsignCur=_listVitalSigns[e.Row];
 			formVitalSignEdit2014.ShowDialog();
-			FillVitalSigns();
+			ShowChanged(FillVitalSigns);
 		}
 
 		private void butGrowthChart_Click(object sender,EventArgs e) {
@@ -863,15 +851,16 @@ namespace OpenPmsDental {
 		private void TobaccoUseTabLoad() {
 			textDateAssessed.Text=DateTime.Now.ToString();
 			textDateIntervention.Text=DateTime.Now.ToString();
+			MedicalTobacco medicalTobacco=GetTobaccoCodes();
 			#region ComboSmokeStatus
 			comboSmokeStatus.Items.Add("None");//First and default index
 			//Smoking statuses add in the same order as they appear in the SmokingSnoMed enum (Starting at comboSmokeStatus index 1).
 			//Changes to the enum order will change the order added so they will always match
 			for(int i=0;i<Enum.GetNames(typeof(SmokingSnoMed)).Length;i++) {
 				//if snomed code exists in the snomed table, use the snomed description for the combo box, otherwise use the original abbreviated description
-				Snomed snomedSmoke=Snomeds.GetByCode(((SmokingSnoMed)i).ToString().Substring(1));
-				if(snomedSmoke!=null) {
-					comboSmokeStatus.Items.Add(snomedSmoke.Description);
+				medicalTobacco.DictSmokingStatuses.TryGetValue(((SmokingSnoMed)i).ToString().Substring(1),out string description);
+				if(description!=null) {
+					comboSmokeStatus.Items.Add(description);
 				}
 				else {
 					switch((SmokingSnoMed)i) {
@@ -902,7 +891,7 @@ namespace OpenPmsDental {
 					}
 				}
 			}
-			SmokingStatusBox.SelectStored(comboSmokeStatus,_patient.SmokingSnoMed);
+			SelectSmokingStatus();
 			#endregion
 			//This takes a while the first time the window loads due to Code Systems.
 			Cursor=Cursors.WaitCursor;
@@ -910,7 +899,7 @@ namespace OpenPmsDental {
 			FillGridInterventions();
 			Cursor=Cursors.Default;
 			#region ComboAssessmentType
-			_listEhrCodesAssessments=EhrCodes.GetForValueSetOIDs(new List<string> { CqmCatalog.OID_TOBACCO_SCREENING },true);//'Tobacco Use Screening' value set
+			_listEhrCodesAssessments=medicalTobacco.ListCodesAssessment;//'Tobacco Use Screening' value set
 			//Happens until the office imports the value sets (Setup, Chart, EHR, Code System Importer), or while the code system's table of these codes is not loaded
 			if(_listEhrCodesAssessments.Count==0) {
 				//disable the tobacco use tab, message box will show if the user tries to select it
@@ -930,35 +919,22 @@ namespace OpenPmsDental {
 			#endregion ComboAssessmentType
 			#region ComboTobaccoStatus
 			//list is filled with the EhrCodes for all tobacco user statuses using the CQM value set
-			_listEhrCodesUser=EhrCodes.GetForValueSetOIDs(new List<string> { CqmCatalog.OID_TOBACCO_USER },true).OrderBy(x => x.Description).ToList();
+			_listEhrCodesUser=medicalTobacco.ListCodesUser;
 			//list is filled with the EhrCodes for all tobacco non-user statuses using the CQM value set
-			_listEhrCodesNonUser=EhrCodes.GetForValueSetOIDs(new List<string> { CqmCatalog.OID_TOBACCO_NON_USER },true).OrderBy(x => x.Description).ToList();
-			_listEhrCodesRecentTobacco=EhrCodes.GetForEventTypeByUse(EhrMeasureEventType.TobaccoUseAssessed);
+			_listEhrCodesNonUser=medicalTobacco.ListCodesNonUser;
+			_listEhrCodesRecentTobacco=medicalTobacco.ListCodesStatusUsed;
 			//list is filled with any SNOMEDCT codes that are attached to EhrMeasureEvents for the patient that are not in the User and NonUser lists
 			_listEhrCodesCustomTobacco=new List<EhrCode>();
 			//codeValues is an array of all user and non-user tobacco codes
 			string[] stringArrayCodeValues=_listEhrCodesUser.Concat(_listEhrCodesNonUser).Concat(_listEhrCodesRecentTobacco).Select(x => x.CodeValue).ToArray();
-			//listEventCodes will contain all unique tobacco codes that are not in the user and non-user lists
-			List<string> listEventCodes=new List<string>();
-			for(int i=0;i<gridAssessments.ListGridRows.Count;i++) {
-				if(stringArrayCodeValues.Contains(((EhrMeasureEvent)gridAssessments.ListGridRows[i].Tag).CodeValueResult) 
-					|| listEventCodes.Contains(((EhrMeasureEvent)gridAssessments.ListGridRows[i].Tag).CodeValueResult)) 
+			for(int i=0;i<_listAssessments.Count;i++) {
+				string code=_listAssessments[i].Row.CodeValueResult;
+				if(_listAssessments[i].NameResult==null//don't add invalid SNOMEDCT codes
+					|| stringArrayCodeValues.Contains(code) || _listEhrCodesCustomTobacco.Any(x => x.CodeValue==code))
 				{
 					continue;
 				}
-				listEventCodes.Add(((EhrMeasureEvent)gridAssessments.ListGridRows[i].Tag).CodeValueResult);
-			}
-			Snomed snomed;
-			List<string> listEventCodesOrderBy=listEventCodes.OrderBy(x => x).ToList();
-			for(int i=0;i<listEventCodesOrderBy.Count;i++) {
-				snomed=Snomeds.GetByCode(listEventCodesOrderBy[i]);
-				if(snomed==null) {//don't add invalid SNOMEDCT codes
-					continue;
-				}
-				EhrCode ehrCode = new EhrCode();
-				ehrCode.CodeValue=snomed.SnomedCode;
-				ehrCode.Description=snomed.Description;
-				_listEhrCodesCustomTobacco.Add(ehrCode);
+				_listEhrCodesCustomTobacco.Add(new EhrCode { CodeValue=code,Description=_listAssessments[i].NameResult });
 			}
 			_listEhrCodesCustomTobacco=_listEhrCodesCustomTobacco.OrderBy(x => x.Description).ToList();
 			//list will contain all of the tobacco status EhrCodes currently in comboTobaccoStatus
@@ -968,10 +944,10 @@ namespace OpenPmsDental {
 			#endregion ComboTobaccoStatus
 			#region ComboInterventionType and ComboInterventionCode
 			//list is filled with EhrCodes for counseling interventions using the CQM value set
-			_listEhrCodesCounselInterventions=EhrCodes.GetForValueSetOIDs(new List<string> { CqmCatalog.OID_TOBACCO_COUNSELING },true).OrderBy(x => x.Description).ToList();
+			_listEhrCodesCounselInterventions=medicalTobacco.ListCodesCounseling;
 			//list is filled with EhrCodes for medication interventions using the CQM value set
-			_listEhrCodesMedInterventions=EhrCodes.GetForValueSetOIDs(new List<string> { CqmCatalog.OID_TOBACCO_PHARMACOTHERAPY },true).OrderBy(x => x.Description).ToList();
-			_listEhrCodesRecentIntvs=EhrCodes.GetForIntervAndMedByUse(InterventionCodeSet.TobaccoCessation,new List<string> { CqmCatalog.OID_TOBACCO_PHARMACOTHERAPY });
+			_listEhrCodesMedInterventions=medicalTobacco.ListCodesMedication;
+			_listEhrCodesRecentIntvs=medicalTobacco.ListCodesInterventionUsed;
 			_listEhrCodesInterventions=new List<EhrCode>();
 			//default to all interventions (couseling and medication) in the intervention dropdown box
 			radioRecentInterventions.Checked=true;//causes combo box and _listInterventionCodes to be filled with all intervention codes
@@ -995,18 +971,15 @@ namespace OpenPmsDental {
 			gridAssessments.Columns.Add(col);
 			gridAssessments.ListGridRows.Clear();
 			GridRow row;
-			Loinc loinc;
-			Snomed snomed;
-			List<EhrMeasureEvent> listEhrMeasureEvents=EhrMeasureEvents.RefreshByType(_patient.PatNum,EhrMeasureEventType.TobaccoUseAssessed);
-			for(int i=0;i<listEhrMeasureEvents.Count;i++) {
+			_listAssessments=GetAssessments();
+			for(int i=0;i<_listAssessments.Count;i++) {
+				EhrMeasureEvent ehrMeasureEvent=_listAssessments[i].Row;
 				row=new GridRow();
-				row.Cells.Add(listEhrMeasureEvents[i].DateTEvent.ToShortDateString());
-				loinc=Loincs.GetByCode(listEhrMeasureEvents[i].CodeValueEvent);//TobaccoUseAssessed events can be one of three types, all LOINC codes
-				row.Cells.Add(loinc!=null?loinc.NameLongCommon:listEhrMeasureEvents[i].EventType.ToString());
-				snomed=Snomeds.GetByCode(listEhrMeasureEvents[i].CodeValueResult);
-				row.Cells.Add(snomed!=null?snomed.Description:"");
-				row.Cells.Add(listEhrMeasureEvents[i].MoreInfo);
-				row.Tag=listEhrMeasureEvents[i];
+				row.Cells.Add(ehrMeasureEvent.DateTEvent.ToShortDateString());
+				row.Cells.Add(_listAssessments[i].Name??ehrMeasureEvent.EventType.ToString());//TobaccoUseAssessed events can be one of three types, all LOINC codes
+				row.Cells.Add(_listAssessments[i].NameResult??"");
+				row.Cells.Add(ehrMeasureEvent.MoreInfo);
+				row.Tag=ehrMeasureEvent;
 				gridAssessments.ListGridRows.Add(row);
 			}
 			gridAssessments.EndUpdate();
@@ -1031,67 +1004,39 @@ namespace OpenPmsDental {
 			List<GridRow> listRows=new List<GridRow>();
 			GridRow row;
 			#region CessationInterventions
-			Cpt cpt;
-			Snomed snomed;
-			RxNorm rxNorm;
-			string type;
-			string descript;
-			List<Intervention> listInterventions=Interventions.Refresh(_patient.PatNum,InterventionCodeSet.TobaccoCessation);
-			for(int i=0;i<listInterventions.Count;i++) {
+			foreach(CodedRow<Intervention> codedRow in GetInterventions()) {
+				Intervention intervention=codedRow.Row;
 				row=new GridRow();
-				row.Cells.Add(listInterventions[i].DateEntry.ToShortDateString());
-				type=InterventionCodeSet.TobaccoCessation.ToString()+" Counseling";
-				descript="";
-				switch(listInterventions[i].CodeSystem) {
-					case "CPT":
-						cpt=Cpts.GetByCode(listInterventions[i].CodeValue);
-						descript=cpt!=null?cpt.Description:"";
-						break;
-					case "SNOMEDCT":
-						snomed=Snomeds.GetByCode(listInterventions[i].CodeValue);
-						descript=snomed!=null?snomed.Description:"";
-						break;
-					case "RXNORM":
-						//if the user checks the "Patient Declined" checkbox, we enter the tobacco cessation medication as an intervention that was declined
-						type=InterventionCodeSet.TobaccoCessation.ToString()+" Medication";
-						rxNorm=RxNorms.GetByRxCUI(listInterventions[i].CodeValue);
-						descript=rxNorm!=null?rxNorm.Description:"";
-						break;
-				}
-				row.Cells.Add(type);
-				row.Cells.Add(descript);
-				row.Cells.Add(listInterventions[i].IsPatDeclined?"X":"");
-				row.Cells.Add(listInterventions[i].Note);
-				row.Tag=listInterventions[i];
+				row.Cells.Add(intervention.DateEntry.ToShortDateString());
+				//if the user checks the "Patient Declined" checkbox, we enter the tobacco cessation medication as an intervention that was declined
+				row.Cells.Add(InterventionCodeSet.TobaccoCessation.ToString()+(intervention.CodeSystem=="RXNORM" ? " Medication" : " Counseling"));
+				row.Cells.Add(codedRow.Name??"");
+				row.Cells.Add(intervention.IsPatDeclined?"X":"");
+				row.Cells.Add(intervention.Note);
+				row.Tag=intervention;
 				listRows.Add(row);
 			}
 			#endregion
 			#region CessationMedications
-			List<string> listValueSetOIDsRxCuis=new List<string>();
-			listValueSetOIDsRxCuis.Add(CqmCatalog.OID_TOBACCO_PHARMACOTHERAPY);
-			//Tobacco Use Cessation Pharmacotherapy Value Set
-			string[] stringArrayRxCuis=EhrCodes.GetForValueSetOIDs(listValueSetOIDsRxCuis,true)
-				.Select(x => x.CodeValue).ToArray();
-			//arrayRxCuiStrings will contain 41 RxCui strings for tobacco cessation medications if those exist in the rxnorm table
-			List<MedicationPat> listMedicationPats=MedicationPats.Refresh(_patient.PatNum,true).FindAll(x => stringArrayRxCuis.Contains(x.RxCui.ToString()));
-			for(int i = 0;i<listMedicationPats.Count;i++) {
+			foreach(CodedRow<MedicationPat> codedRow in GetCessationMedicationPats()) {
+				MedicationPat medicationPat=codedRow.Row;
 				row=new GridRow();
 				List<string> listMedDates=new List<string>();
-				if(listMedicationPats[i].DateStart.Year>1880) {
-					listMedDates.Add(listMedicationPats[i].DateStart.ToShortDateString());
+				if(medicationPat.DateStart.Year>1880) {
+					listMedDates.Add(medicationPat.DateStart.ToShortDateString());
 				}
-				if(listMedicationPats[i].DateStop.Year>1880) {
-					listMedDates.Add(listMedicationPats[i].DateStop.ToShortDateString());
+				if(medicationPat.DateStop.Year>1880) {
+					listMedDates.Add(medicationPat.DateStop.ToShortDateString());
 				}
 				if(listMedDates.Count==0) {
-					listMedDates.Add(listMedicationPats[i].DateTStamp.ToShortDateString());
+					listMedDates.Add(medicationPat.DateTStamp.ToShortDateString());
 				}
 				row.Cells.Add(listMedDates.Count==0?"":string.Join(" - ",listMedDates));
 				row.Cells.Add(InterventionCodeSet.TobaccoCessation.ToString()+" Medication");
-				row.Cells.Add(RxNorms.GetDescByRxCui(listMedicationPats[i].RxCui.ToString()));
+				row.Cells.Add(codedRow.Name??"");
 				row.Cells.Add("");//a medication in the list was not declined
-				row.Cells.Add(listMedicationPats[i].PatNote);
-				row.Tag=listMedicationPats[i];
+				row.Cells.Add(medicationPat.PatNote);
+				row.Tag=medicationPat;
 				listRows.Add(row);
 			}
 			#endregion
@@ -1106,13 +1051,15 @@ namespace OpenPmsDental {
 		}
 
 		private void gridAssessments_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			using IDisposable scope=Reads_Saves();
 			//we will allow them to change the DateTEvent, but not the status or more info box
 			using FormEhrMeasureEventEdit formEhrMeasureEventEdit=new FormEhrMeasureEventEdit((EhrMeasureEvent)gridAssessments.ListGridRows[e.Row].Tag);
 			formEhrMeasureEventEdit.ShowDialog();
-			FillGridAssessments();
+			ShowChanged(FillGridAssessments);
 		}
 
 		private void gridInterventions_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			using IDisposable scope=Reads_Saves();
 			Object objCur=gridInterventions.ListGridRows[e.Row].Tag;
 			//the intervention grid will be filled with Interventions and MedicationPats, load form accordingly
 			if(objCur is Intervention) {
@@ -1129,10 +1076,11 @@ namespace OpenPmsDental {
 				formMedPat.IsNew=false;
 				formMedPat.ShowDialog();
 			}
-			FillGridInterventions();
+			ShowChanged(FillGridInterventions);
 		}
 
 		private void comboSmokeStatus_SelectionChangeCommitted(object sender,EventArgs e) {
+			using IDisposable scope=Reads_Saves();
 			if(!SmokingStatusBox.IsOneOfTheEight(comboSmokeStatus.SelectedIndex)) {//None, or the patient's own other code: do not create an event
 				return;
 			}
@@ -1161,7 +1109,7 @@ namespace OpenPmsDental {
 			ehrMeasureEvent.CodeSystemResult="SNOMEDCT";//only allow SNOMEDCT codes for now.
 			ehrMeasureEvent.MoreInfo="";
 			ClinicalL.TrySave(() => EhrMeasureEvents.Insert(ehrMeasureEvent));
-			FillGridAssessments();
+			ShowChanged(FillGridAssessments);
 		}
 
 		private void comboTobaccoStatus_SelectionChangeCommitted(object sender,EventArgs e) {
@@ -1290,6 +1238,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butAssessed_Click(object sender,EventArgs e) {
+			using IDisposable scope=Reads_Saves();
 			if(comboTobaccoStatus.SelectedIndex<0 || comboTobaccoStatus.SelectedIndex>=_listEhrCodesTobaccoStatuses.Count) {
 				MsgBox.Show(this,"You must select a tobacco status.");
 				return;
@@ -1310,10 +1259,11 @@ namespace OpenPmsDental {
 			ehrMeasureEvent.MoreInfo="";
 			ClinicalL.TrySave(() => EhrMeasureEvents.Insert(ehrMeasureEvent));
 			comboTobaccoStatus.SelectedIndex=-1;
-			FillGridAssessments();
+			ShowChanged(FillGridAssessments);
 		}
 
 		private void butIntervention_Click(object sender,EventArgs e) {
+			using IDisposable scope=Reads_Saves();
 			if(comboInterventionCode.SelectedIndex<0) {
 				MsgBox.Show(this,"You must select an intervention code.");
 				return;
@@ -1362,12 +1312,14 @@ namespace OpenPmsDental {
 				}
 			}
 			comboInterventionCode.SelectedIndex=-1;
-			FillGridInterventions();
+			ShowChanged(FillGridInterventions);
 		}
 		#endregion Tobacco Use Tab
 
 		private void FormMedical_ResizeEnd(object sender,EventArgs e) {
-			FillMeds();
+			if(!IsReadsWaiting) {
+				FillMeds();
+			}
 		}
 
 		///<summary>MA-ROUTE-CHART: what the window saves beside its lists, in one save through the OpenPMS API. False when it was refused: the window stays open.</summary>

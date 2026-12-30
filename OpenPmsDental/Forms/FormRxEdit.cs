@@ -48,6 +48,12 @@ namespace OpenPmsDental{
 		}
 
 		private void FormRxEdit_Load(object sender, System.EventArgs e) {
+			if(!Reads_Open()) {
+				LoadRx();
+			}
+		}
+
+		private void LoadRx() {
 			_rxPat.IsNew=IsNew;
 			_rxPatOld=_rxPat.Copy();
 			if(IsNew){
@@ -69,7 +75,7 @@ namespace OpenPmsDental{
 				}
 			}
 			else {
-				_sheet=Sheets.GetRx(_rxPat.PatNum,_rxPat.RxNum);
+				_sheet=GetSheet();
 				comboClinic.SelectClinicOfRow(_rxPat.ClinicNum);
 				if(_sheet==null){
 					butView.Visible=false;
@@ -113,17 +119,11 @@ namespace OpenPmsDental{
 				if(dateRx.Year < 1880) {
 					dateRx=DateTime.Today;
 				}
-				_listProceduresInUse=Procedures.Refresh(_rxPat.PatNum)
-					.FindAll(x => x.ProcNum==_rxPat.ProcNum
-						|| (x.ProcStatus==ProcStat.C && x.DateComplete <= dateRx && x.DateComplete >= dateRx.AddYears(-1))
-						|| x.ProcStatus==ProcStat.TP)
-					.OrderBy(x => x.ProcStatus.ToString())
-					.ThenBy(x => (x.ProcStatus==ProcStat.C)?x.DateComplete:x.DateTP)
-					.ToList();
+				_listProceduresInUse=GetProcedures(dateRx);
 				for(int i=0;i<_listProceduresInUse.Count;i++) {
 					ProcedureCode procedureCode = ProcedureCodes.GetProcCode(_listProceduresInUse[i].CodeNum,listProcedureCodes);
 					string itemText=Lan.g("enumProcStat",_listProceduresInUse[i].ProcStatus.ToString());
-					if(ProcMultiVisits.IsProcInProcess(_listProceduresInUse[i].ProcNum)) {
+					if(IsInProcess(_listProceduresInUse[i])) {
 						itemText=Lan.g("enumProcStat",ProcStatExt.InProcess);
 					}
 					if(_listProceduresInUse[i].ProcStatus==ProcStat.C) {
@@ -357,7 +357,7 @@ namespace OpenPmsDental{
 				}
 			}
 			//The next save and its log line start from what is saved now.
-			RxPat rxPatSaved=RxPats.GetRx(_rxPat.RxNum);
+			RxPat rxPatSaved=OpenPmsDentalBusiness.Api.ApiRouting.IsReadInThisBuild(OpenPmsDentalBusiness.Api.ApiArea.Clinical) ? null : RxPats.GetRx(_rxPat.RxNum);//only the log line of a save without the API has the time
 			if(rxPatSaved!=null) {
 				_rxPat.DateTStamp=rxPatSaved.DateTStamp;
 			}
@@ -453,6 +453,14 @@ namespace OpenPmsDental{
 			//only visible if there is already a sheet.
 			if(!SaveRx()){
 				return;
+			}
+			if(_rxPatEditData!=null) {
+				Sheet sheet=Sheets.GetOne(_sheet.SheetNum);
+				if(sheet==null) {
+					MsgBox.Show(this,"The printed prescription has been deleted.");
+					return;
+				}
+				_sheet=sheet;
 			}
 			SheetFields.GetFieldsAndParameters(_sheet);
 			FormSheetFillEdit.ShowForm(_sheet,FormSheetFillEdit_FormClosing);

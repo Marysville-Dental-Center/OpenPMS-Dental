@@ -87,7 +87,7 @@ namespace OpenPmsDental {
 					}
 				}
 			}
-			SmokingStatusBox.SelectStored(comboSmokeStatus,PatCur.SmokingSnoMed);
+			SmokingStatusBox.SelectStored(comboSmokeStatus,PatCur.SmokingSnoMed,x => Snomeds.GetByCode(x)?.Description);
 			#endregion
 			//This takes a while the first time the window loads due to Code Systems.
 			Cursor=Cursors.WaitCursor;

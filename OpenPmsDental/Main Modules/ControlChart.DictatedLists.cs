@@ -319,7 +319,7 @@ namespace OpenPmsDental {
 		private void Observations_OpenMedical(OrderItem orderItem,long patNum,Action actionDone) {
 			using ApiSaveScope? apiSaveScope=SavesOfChart();//READS-CHART
 			Pd.FillIfNeeded(EnumPdTable.PatientNote);
-			using FormMedical formMedical=new FormMedical(Pd.PatientNote,GetPatientWhole(),FormMedical.GetTabName(orderItem.Draft.Kind)) { ListOrdersDictated=new List<OrderItem> { orderItem } };
+			using FormMedical formMedical=new FormMedical(Pd.PatientNote,Pd.Patient,FormMedical.GetTabName(orderItem.Draft.Kind)) { ListOrdersDictated=new List<OrderItem> { orderItem } };
 			bool isSaved=ShowOrderWindow(formMedical)==DialogResult.OK;
 			if(isSaved) {
 				actionDone();

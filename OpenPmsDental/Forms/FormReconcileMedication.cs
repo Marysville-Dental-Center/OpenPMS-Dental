@@ -424,23 +424,23 @@ namespace OpenPmsDental {
 
 		private void ShowInterventions() {
 			CDSPermission cDSPermission=CDSPermissions.GetForUser(Security.CurUser.UserNum);
+			if(!cDSPermission.ShowCDS || !cDSPermission.MedicationCDS) {
+				return;
+			}
+			List<Medication> listMedications=new List<Medication>();
 			for(int i=0;i<_listMedicationPatsReconcile.Count;i++) {
-				if(cDSPermission.ShowCDS && cDSPermission.MedicationCDS) {
-					Medication medicationInter=null;
-					if(_listMedicationPatsReconcile[i].MedicationNum!=0) {
-						medicationInter=Medications.GetMedicationFromDb(_listMedicationPatsReconcile[i].MedicationNum);
-					}
-					if(medicationInter==null && _listMedicationPatsReconcile[i].RxCui>0) {//without a code, the search would find any medication without one
-						medicationInter=Medications.GetMedicationFromDbByRxCui(_listMedicationPatsReconcile[i].RxCui);
-					}
-					if(medicationInter==null) {
-						continue;
-					}
-					using FormCDSIntervention FormCDSI=new FormCDSIntervention();
-					FormCDSI.ListCDSInterventions=EhrTriggers.TriggerMatch(medicationInter,_patient);
-					FormCDSI.ShowIfRequired();
+				Medication medicationInter=null;
+				if(_listMedicationPatsReconcile[i].MedicationNum!=0) {//one made just now may not be in the list in memory yet
+					medicationInter=Medications.GetMedication(_listMedicationPatsReconcile[i].MedicationNum)??Medications.GetMedicationFromDb(_listMedicationPatsReconcile[i].MedicationNum);
+				}
+				if(medicationInter==null && _listMedicationPatsReconcile[i].RxCui>0) {//without a code, the search would find any medication without one
+					medicationInter=Medications.GetMedicationFromDbByRxCui(_listMedicationPatsReconcile[i].RxCui);
+				}
+				if(medicationInter!=null) {
+					listMedications.Add(medicationInter);
 				}
 			}
+			FormCDSIntervention.ShowForEach(listMedications,_patient);
 		}
 
 	}

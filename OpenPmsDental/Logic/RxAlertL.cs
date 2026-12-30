@@ -3,77 +3,21 @@ using System.Collections.Generic;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 
 namespace OpenPmsDental {
 	public class RxAlertL {
 		///<summary>Returns false if user does not wish to continue after seeing alert.</summary>
 		public static bool DisplayAlerts(long patNum,long rxDefNum){
-			List<RxAlert> listRxAlerts=null;
-			//if(rxDefNum==0){
-			//	alertList=RxAlerts.RefreshByRxCui(rxCui);//for CPOE
-			//}
-			//else{
-			listRxAlerts=RxAlerts.Refresh(rxDefNum);//for Rx
-			//}
-			List<Disease> listDiseases=Diseases.Refresh(patNum);
-			List<Allergy> listAllergies=Allergies.Refresh(patNum);
-			List<AllergyDef> listAllergyDefs=AllergyDefs.GetMultAllergyDefs(listRxAlerts.ConvertAll(x => x.AllergyDefNum));
-			List<MedicationPat> listMedicationPats=MedicationPats.Refresh(patNum,includeDiscontinued:false);//Exclude discontinued, only active meds.
-			List<string> listDiseaseMatches=new List<string>();
-			List<string> listAllergiesMatches=new List<string>();
-			List<string> listMedicationsMatches=new List<string>();
-			List<string> listCustomMessages=new List<string>();
 			bool showHighSigOnly=PrefC.GetBool(PrefName.EhrRxAlertHighSeverity);
-			for(int i=0;i<listRxAlerts.Count;i++){
-				for(int j=0;j<listDiseases.Count;j++){
-					//This does not look for matches with icd9s.
-					if(listRxAlerts[i].DiseaseDefNum==listDiseases[j].DiseaseDefNum && listDiseases[j].ProbStatus==0){//ProbStatus is active.
-						if(listRxAlerts[i].NotificationMsg=="") {
-							listDiseaseMatches.Add(DiseaseDefs.GetName(listDiseases[j].DiseaseDefNum));
-						}
-						else {
-							listCustomMessages.Add(listRxAlerts[i].NotificationMsg);
-						}
-					}
-				}
-				for(int j=0;j<listAllergies.Count;j++) {
-					if(listRxAlerts[i].AllergyDefNum==listAllergies[j].AllergyDefNum && listAllergies[j].StatusIsActive) {
-						if(listRxAlerts[i].NotificationMsg=="") {
-							string allergyName=AllergyDefs.GetDescription(listRxAlerts[i].AllergyDefNum,listAllergyDefs);
-							listAllergiesMatches.Add(allergyName=="" ? Lan.g("Sheets","(an allergy without a name in the list)") : allergyName);//never left out
-						}
-						else {
-							listCustomMessages.Add(listRxAlerts[i].NotificationMsg);
-						}
-					}
-				}
-				for(int j=0;j<listMedicationPats.Count;j++) {
-					bool isMedInteraction=false;
-					Medication medForAlert=Medications.GetMedication(listRxAlerts[i].MedicationNum);
-					if(medForAlert==null) {
-						continue;//MedicationNum will be 0 for all other alerts that are not medication alerts.
-					}
-					if(listMedicationPats[j].MedicationNum!=0 && listRxAlerts[i].MedicationNum==listMedicationPats[j].MedicationNum) {//Medication from medication list.
-						isMedInteraction=true;
-					}
-					else if(listMedicationPats[j].MedicationNum==0 && medForAlert.RxCui!=0 && listMedicationPats[j].RxCui==medForAlert.RxCui) {//Medication from NewCrop. Unfortunately, neither of these RxCuis are required.
-						isMedInteraction=true;
-					}
-					if(!isMedInteraction) {
-						continue;//No known interaction.
-					}
-					//Medication interaction.
-					if(showHighSigOnly && !listRxAlerts[i].IsHighSignificance) {//if set to only show high significance alerts and this is not a high significance interaction, do not show alert
-						continue;//Low significance alert.
-					}
-					if(listRxAlerts[i].NotificationMsg=="") {
-						listMedicationsMatches.Add(Medications.GetMedicationOrDeleted(listRxAlerts[i].MedicationNum).MedName);
-					}
-					else {
-						listCustomMessages.Add(listRxAlerts[i].NotificationMsg);
-					}
-				}
-			}
+			//Of the medications' alerts only those of high significance, when the practice wants no others
+			List<RxAlertOfPatient> listRxAlertOfPatients=RxAlertOfPatient.Get(patNum,rxDefNum).FindAll(x => !showHighSigOnly || x.Kind!=RxAlertKind.Medication || x.IsHighSignificance);
+			List<string> GetNames(RxAlertKind rxAlertKind) => listRxAlertOfPatients.FindAll(x => x.Kind==rxAlertKind && x.Message=="")
+				.ConvertAll(x => x.Kind==RxAlertKind.Allergy && x.Name=="" ? Lan.g("Sheets","(an allergy without a name in the list)") : x.Name);//never left out
+			List<string> listDiseaseMatches=GetNames(RxAlertKind.Problem);
+			List<string> listAllergiesMatches=GetNames(RxAlertKind.Allergy);
+			List<string> listMedicationsMatches=GetNames(RxAlertKind.Medication);
+			List<string> listCustomMessages=listRxAlertOfPatients.FindAll(x => x.Message!="").ConvertAll(x => x.Message);
 			//these matches do not include ones that have custom messages.
 			if(listDiseaseMatches.Count==0
 				&& listAllergiesMatches.Count==0

@@ -6,6 +6,7 @@ using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDental.UI;
 
 namespace OpenPmsDental {
@@ -35,7 +36,8 @@ namespace OpenPmsDental {
 			gridMain.Columns.Add(col);
 			col=new GridColumn("Note",100);
 			gridMain.Columns.Add(col);
-			_listEncounters=Encounters.Refresh(PatientCur.PatNum);
+			List<CodedRow<Encounter>> listCodedRows=CodedRows.GetEncounters(PatientCur.PatNum);
+			_listEncounters=listCodedRows.ConvertAll(x => x.Row);
 			gridMain.ListGridRows.Clear();
 			GridRow row;
 			for(int i=0;i<_listEncounters.Count;i++) {
@@ -43,32 +45,7 @@ namespace OpenPmsDental {
 				row.Cells.Add(_listEncounters[i].DateEncounter.ToShortDateString());
 				row.Cells.Add(Providers.GetAbbr(_listEncounters[i].ProvNum));
 				row.Cells.Add(_listEncounters[i].CodeValue);
-				string descript="";
-				//to get description, first determine which table the code is from.  Encounter is only allowed to be a CDT, CPT, HCPCS, and SNOMEDCT.
-				switch(_listEncounters[i].CodeSystem) {
-					case "CDT":
-						descript=ProcedureCodes.GetProcCode(_listEncounters[i].CodeValue).Descript;
-						break;
-					case "CPT":
-						Cpt cpt=Cpts.GetByCode(_listEncounters[i].CodeValue);
-						if(cpt!=null) {
-							descript=cpt.Description;
-						}
-						break;
-					case "HCPCS":
-						Hcpcs hcpcs=Hcpcses.GetByCode(_listEncounters[i].CodeValue);
-						if(hcpcs!=null) {
-							descript=hcpcs.DescriptionShort;
-						}
-						break;
-					case "SNOMEDCT":
-						Snomed snomed=Snomeds.GetByCode(_listEncounters[i].CodeValue);
-						if(snomed!=null) {
-							descript=snomed.Description;
-						}
-						break;
-				}
-				row.Cells.Add(descript);
+				row.Cells.Add(listCodedRows[i].Name??"");//Encounter is only allowed to be a CDT, CPT, HCPCS, and SNOMEDCT.
 				row.Cells.Add(_listEncounters[i].Note);
 				gridMain.ListGridRows.Add(row);
 			}

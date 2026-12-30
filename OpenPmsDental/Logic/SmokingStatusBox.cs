@@ -12,8 +12,11 @@ namespace OpenPmsDental {
 		private const string CODE_OF_NOTHING="2";
 		private static readonly int _countStatuses=Enum.GetValues(typeof(SmokingSnoMed)).Length;
 
-		///<summary>comboBox has None and the eight already. Another code gets an item of its own, with its description, or the code when its list was not imported.</summary>
-		public static void SelectStored(ComboBox comboBox,string? smokingSnoMed) {
+		///<summary>comboBox has None and the eight already. Another code gets an item of its own, with its description, or the code when its list was not imported (funcGetDescription gives null).</summary>
+		public static void SelectStored(ComboBox comboBox,string? smokingSnoMed,Func<string,string?> funcGetDescription) {
+			while(comboBox.Items.Count>_countStatuses+1) {
+				comboBox.Items.RemoveAt(_countStatuses+1);//another code of before
+			}
 			if(string.IsNullOrEmpty(smokingSnoMed) || smokingSnoMed==CODE_OF_NOTHING) {
 				comboBox.SelectedIndex=0;//None
 				return;
@@ -22,7 +25,7 @@ namespace OpenPmsDental {
 				comboBox.SelectedIndex=(int)smokingStatus+1;
 				return;
 			}
-			comboBox.SelectedIndex=comboBox.Items.Add(Snomeds.GetByCode(smokingSnoMed)?.Description??smokingSnoMed+" ("+Lan.g("SmokingStatusBox","unknown code")+")");
+			comboBox.SelectedIndex=comboBox.Items.Add(funcGetDescription(smokingSnoMed)??smokingSnoMed+" ("+Lan.g("SmokingStatusBox","unknown code")+")");
 		}
 
 		///<summary>One of the eight, not None and not the patient's own other code.</summary>

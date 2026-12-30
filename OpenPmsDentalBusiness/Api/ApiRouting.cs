@@ -250,7 +250,8 @@ namespace OpenPmsDentalBusiness.Api {
 						"getGradingScaleItem","listGradingScaleItems","getHieClinic","listHieClinics","listOIDInternals","listReminderRules","getReqNeeded","listReqNeededs",
 						"getReqStudent","listReqStudents","listRecordUses","listMedicationsInUse","countCodeSystemCodes","listCodeSystems","listSnomeds","listLoincs",
 						"listRxNorms","listIcd10s","listCpts","listHcpcses","listMedicationPats","listClassRequirements","getEvaluation","listEvaluations","getEvaluationWhole","getGradingScaleWhole",
-						"listAllergies","listRxPats","listInterventions","listEncounters","listFamilyHealths","listRadiologyOrders" };
+						"listAllergies","listRxPats","listInterventions","listEncounters","listFamilyHealths","listRadiologyOrders","getMedicalHistory","listRxAlertMatches","matchEhrTriggers",
+						"getRxPatEdit","getNewRxPatEdit" };
 					break;
 				case ApiArea.Procedures://READS-CHART
 					arrayOperationIds=new[] { "getProcedureEditData","getProcedureGroupNote" };

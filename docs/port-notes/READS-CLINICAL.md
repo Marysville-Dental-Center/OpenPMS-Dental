@@ -33,7 +33,7 @@ The tab Tobacco Use is filled for every patient although few open it.
 - `Vitalsigns`, whole.
 - `DocumentedToday`: the number of today's event for "current medications documented", or of the reason why not; null for none.
 - `Parts=FamilyHealth`; `Parts=Tobacco`: the assessments, the counselling and the medications to stop, each with the name of its code, and with the code itself when the name is not known; the names of the smoking statuses; the codes used in the last year with their names, in the order of the
-  program's weight. The program asks for the second only when the tab is opened.
+  program's weight. Built with the opening instead (section 7).
 - **It is an opening:** the line `MedicalInfoViewed` in the audit trail, once, as `getChartModule` has it for the Chart.
 - Changed by `medicationpat.*`, `disease.*`, `allergy.*`, `vitalsign.*`, `familyhealth.*`, `ehrmeasureevent.*`, `intervention.*`, `ehrnotperformed.*`, `patientnote.*`, the patient, and the saves of this window, which name it.
 
@@ -126,9 +126,19 @@ A lab result, an allergy and a reconciled list are stored before their rules are
 | | What | State |
 |---|---|---|
 | 1 | What needs nothing more: a patient's allergies, problems, medications, prescriptions, interventions, encounters and family health, each by one call from the method that every window asks (so the reconcile windows, All Prescriptions and the lists); Popups of the family; Radiology Orders; whether a procedure is on a claim in Edit several procedures; the links in Append to a note | built, switched off: `ApiRows` in the data methods, `FamilyPopupList.cs`, `RadiologyOrderList.cs`; `ClinicalReadsTests` |
-| 2 | Medical | waits for CL1 |
-| 3 | A prescription and its alerts; the rules; the names of codes in Interventions and Encounters | waits for CL2 to CL6 |
+| 2 | Medical | built, switched off: `FormMedical.Reads.cs`, `MedicalHistoryReads.cs`; `MedicalWindowTests` |
+| 3 | A prescription and its alerts; the rules; the names of codes in Interventions, Encounters and one rule | built, switched off: `FormRxEdit.Reads.cs`, `RxPatEditReads.cs`, `RxAlertsOfPatient.cs`, `RuleMatches.cs`, `CodedRows.cs`; `MedicalWindowTests`, `ClinicalReadsTests` |
 
-**What differs when it is switched on:** the popups of a patient who is gone are not listed. Nothing else is known.
+
+**Medical.** Everything comes with the opening, also the tab Tobacco Use, for a practice that shows the EHR features: the specification has it so, and the names come by the row, so the tab costs no more questions. The check boxes and another
+size only draw again. What the user is shown of rules and references (`cdspermission`) is a second small read beside the opening; the program asked for it twice for each row of three lists. An edit in one of the lists brings the window with the answer of its save. A later answer never goes over what is typed, chosen or ticked and not saved yet. The window works with the patient as the Chart has it; the
+whole patient is read when the reference window (Infobutton) opens, which shows the birth date. What a row's window saves is still compared with the row as it is stored then, by one read before the save.
+
+**A prescription.** A new one asks only when the practice names procedures on prescriptions; else there is nothing to read. The printed one is read when the user views it.
+
+**The rules.** What is entered together, as a reconciled list, is one question.
+
+**What differs when it is switched on:** the popups of a patient who is gone are not listed. The name of a vaccine code (CVX) in an old rule comes from the database until the client has that list; no window enters such a rule any more. Nothing else
+is known.
 
 Popups and Radiology Orders ask the database less already: the names come by one question, not one for each row.

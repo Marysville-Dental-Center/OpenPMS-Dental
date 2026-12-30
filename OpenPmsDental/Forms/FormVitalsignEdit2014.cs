@@ -901,7 +901,8 @@ Do you want to remove the pregnancy diagnosis?"))
 		private void ShowInterventions() {
 			if(CDSPermissions.GetForUser(Security.CurUser.UserNum).ShowCDS && CDSPermissions.GetForUser(Security.CurUser.UserNum).VitalCDS) {
 				using FormCDSIntervention formCDSIntervention=new FormCDSIntervention();
-				formCDSIntervention.ListCDSInterventions=EhrTriggers.TriggerMatch(VitalsignCur,Patients.GetPat(VitalsignCur.PatNum));
+				formCDSIntervention.ListCDSInterventions=EhrTriggers.TriggerMatch(VitalsignCur,
+					OpenPmsDentalBusiness.Api.ApiRouting.IsReadInThisBuild(OpenPmsDentalBusiness.Api.ApiArea.Clinical) ? new Patient { PatNum=VitalsignCur.PatNum } : Patients.GetPat(VitalsignCur.PatNum));
 				formCDSIntervention.ShowIfRequired();
 			}
 		}

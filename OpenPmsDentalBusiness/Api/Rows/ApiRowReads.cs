@@ -38,6 +38,14 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			return ReaderFor<T>().List(apiRowFilter,rowsMax);
 		}
 
+		///<summary>READS-CLINICAL: as List, each row with a text that the answer has beside the table's columns, as the name of its code; null as the answer has it.</summary>
+		public static List<(T row,string? text)> ListWithText<T>(ApiRowFilter<T> apiRowFilter,string member) where T:TableBase {
+			Dictionary<T,string?> dictTexts=new Dictionary<T,string?>(ReferenceEqualityComparer.Instance);
+			ApiRowReader<T> apiRowReader=ReaderFor<T>();
+			apiRowReader.ActionRead=(row,jsonObject) => dictTexts[row]=jsonObject[member]?.GetValue<string>();
+			return apiRowReader.List(apiRowFilter).ConvertAll(x => (x,dictTexts[x]));
+		}
+
 		///<summary>READS-SETUP: whether the filter lets any row through. One row is asked for.</summary>
 		public static bool Any<T>(ApiRowFilter<T> apiRowFilter) where T:TableBase {
 			return ReaderFor<T>().Any(apiRowFilter);
@@ -196,6 +204,8 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 		private const int ROWS_BACK=100;
 		private readonly ApiRowTable _apiRowTable;
 		private readonly Func<ApiSession> _funcGetSession;
+		///<summary>Gets each row of a list with what the answer has of it.</summary>
+		public Action<T,JsonObject>? ActionRead { get; set; }
 
 		public ApiRowReader(ApiRowTable apiRowTable,Func<ApiSession> funcGetSession) {
 			if(apiRowTable.TypeRow!=typeof(T)) {
@@ -290,6 +300,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 				if(isJoined) {
 					foreach((long key,JsonObject jsonObjectRow) in listPage) {
 						T row=(T)ApiRowValues.FromRead(_apiRowTable,jsonObjectRow,apiOperation.OperationId);
+						ActionRead?.Invoke(row,jsonObjectRow);
 						if(dictPlaces.TryGetValue(key,out int place)) {
 							listRows[place]=row;
 							continue;

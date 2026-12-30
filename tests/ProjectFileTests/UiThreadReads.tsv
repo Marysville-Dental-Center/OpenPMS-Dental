@@ -34,6 +34,7 @@ ClaimAttachDicomL	4
 ClaimL	34
 ClaimsApiQuestionL	1
 ClassConvertDatabase	6
+ClinicalL	1
 ComboBoxClinicPicker	1
 ComboClinic	1
 CommlogL	2
@@ -118,7 +119,7 @@ FormBillingTypeMerge	1
 FormBlockoutCutCopyPaste	2
 FormCCDPrint	16
 FormCDSILabResult	1
-FormCDSIntervention	1
+FormCDSIntervention	2
 FormCDSSetup	1
 FormCameraSettings	1
 FormCanadaOutstandingTransactions	1
@@ -130,7 +131,7 @@ FormCareCreditSetup	1
 FormCareCreditTransactions	8
 FormCarrierEdit	2
 FormCarriers	2
-FormCdsTriggerEdit	7
+FormCdsTriggerEdit	5
 FormCdsTriggers	3
 FormCertificationEdit	2
 FormCertificationSetup	2
@@ -255,7 +256,7 @@ FormEmailTemplateEdit	4
 FormEmployers	2
 FormEncounterEdit	4
 FormEncounterTool	2
-FormEncounters	4
+FormEncounters	1
 FormEquipment	2
 FormEquipmentEdit	3
 FormErxSetup	1
@@ -330,7 +331,7 @@ FormInsPlansOverrides	1
 FormInsRemain	3
 FormInsVerificationList	10
 FormInterventionEdit	5
-FormInterventions	7
+FormInterventions	3
 FormInventorySetup	2
 FormInvoiceItemSelect	1
 FormJournal	2
@@ -358,7 +359,7 @@ FormMedLabPatSelect	2
 FormMedLabResultHist	2
 FormMedLabs	5
 FormMedPat	2
-FormMedical	22
+FormMedical	19
 FormMedicationEdit	3
 FormMedicationMerge	1
 FormMedicationReconcile	8
@@ -408,7 +409,7 @@ FormPharmacies	1
 FormPharmacyEdit	1
 FormPlansForFamily	2
 FormPopupDisplay	2
-FormPopupsForFam	4
+FormPopupsForFam	1
 FormPredeterminationSetup	3
 FormPreferences	1
 FormProcBandingSelect	1
@@ -443,16 +444,16 @@ FormQueryParser	1
 FormQuestionDefs	1
 FormQuickBooksOnlineSetup	2
 FormQuickBooksSetup	1
-FormRadOrderList	5
+FormRadOrderList	2
 FormReactivationEdit	2
 FormRecallList	20
 FormRecallListUndo	2
 FormRecallTypeEdit	4
 FormRecallsPat	1
-FormReconcileAllergy	8
+FormReconcileAllergy	6
 FormReconcileEdit	4
-FormReconcileMedication	4
-FormReconcileProblem	3
+FormReconcileMedication	3
+FormReconcileProblem	2
 FormReconciles	2
 FormRecurringChargesHistory	6
 FormRedundantIndexes	2
@@ -532,7 +533,7 @@ FormRpUnfinalizedInsPay	11
 FormRpWriteoffSheet	2
 FormRxAlertEdit	1
 FormRxDefEdit	2
-FormRxEdit	8
+FormRxEdit	9
 FormRxManage	3
 FormRxNorms	2
 FormRxSelect	3
@@ -612,7 +613,7 @@ FormTranslation	1
 FormTranslationCat	1
 FormTransworldSetup	1
 FormTreatPlanAddProcs	2
-FormTreatPlanCurEdit	6
+FormTreatPlanCurEdit	7
 FormTreatPlanEdit	6
 FormTreatmentPlanDiscount	1
 FormTsiHistory	7
@@ -766,7 +767,7 @@ RadiographProvider	1
 Report1_GuarantorAllocation	4
 ReportSimpleGrid	3
 RiskyStepL	1
-RxAlertL	6
+RxAlertL	1
 ScheduleSetup	1
 SettingsWindowL	2
 Shared	3

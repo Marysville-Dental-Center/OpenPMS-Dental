@@ -553,12 +553,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			List<AllergyDef> listAllergyDefs=AllergyDefs.GetMultAllergyDefs(_listAllergiesReconcile.ConvertAll(x => x.AllergyDefNum));
-			for(int i=0;i<_listAllergiesReconcile.Count;i++) {
-				AllergyDef allergyDefInter=listAllergyDefs.Find(x => x.AllergyDefNum==_listAllergiesReconcile[i].AllergyDefNum);
-				using FormCDSIntervention formCDSIntervention=new FormCDSIntervention();
-				formCDSIntervention.ListCDSInterventions=EhrTriggers.TriggerMatch(allergyDefInter,_patient);
-				formCDSIntervention.ShowIfRequired();
-			}
+			FormCDSIntervention.ShowForEach(_listAllergiesReconcile.ConvertAll(x => listAllergyDefs.Find(y => y.AllergyDefNum==x.AllergyDefNum)),_patient);
 		}
 
 	}

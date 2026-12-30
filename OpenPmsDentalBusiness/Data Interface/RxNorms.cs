@@ -100,6 +100,21 @@ namespace OpenPmsDentalBusiness{
 			return Crud.RxNormCrud.SelectOne(command);
 		}
 
+		///<summary>READS-CLINICAL: those with one of these codes, in one question. Never multums, as GetByRxCUI.</summary>
+		public static List<RxNorm> GetByRxCuis(List<string> listRxCuis) {
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
+				return Meth.GetObject<List<RxNorm>>(MethodBase.GetCurrentMethod(),listRxCuis);
+			}
+			if(listRxCuis.Count==0) {
+				return new List<RxNorm>();
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {
+				return CodeSystemReads.GetByCodes<RxNorm>(listRxCuis,x => new RxNormFilter { RxCuis=x }).FindAll(x => x.MmslCode=="");
+			}
+			string command="SELECT * FROM rxnorm WHERE RxCui IN ("+string.Join(",",listRxCuis.Select(x => "'"+POut.String(x)+"'"))+") AND MmslCode='' ORDER BY RxNormNum";
+			return Crud.RxNormCrud.SelectMany(command);
+		}
+
 		///<summary>Never returns multums, only used for displaying after a search.</summary>
 		public static List<RxNorm> GetListByCodeOrDesc(string codeOrDesc,bool isExact,bool ignoreNumbers) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){

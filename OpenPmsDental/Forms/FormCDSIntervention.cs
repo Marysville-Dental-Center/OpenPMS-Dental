@@ -81,6 +81,14 @@ namespace OpenPmsDental {
 			formInfobutton.ShowDialog();
 		}
 
+		///<summary>For several that were entered together (DiseaseDef, Medication or AllergyDef), one after the other, those that a rule concerns.</summary>
+		public static void ShowForEach(IReadOnlyList<object> listEntered,Patient patient) {
+			foreach(List<CDSIntervention> listCDSInterventions in EhrTriggers.TriggerMatchEach(listEntered,patient)) {
+				using FormCDSIntervention formCDSIntervention=new FormCDSIntervention { ListCDSInterventions=listCDSInterventions };
+				formCDSIntervention.ShowIfRequired();
+			}
+		}
+
 		///<summary>Run after assigning value to DictEhrTriggerResults.  FormCDSIntervention will display if needed, otherwise Dialogresult will be null.</summary>
 		public void ShowIfRequired() {
 			if(ListCDSInterventions.IsNullOrEmpty()) {

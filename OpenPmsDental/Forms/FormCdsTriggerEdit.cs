@@ -112,22 +112,24 @@ namespace OpenPmsDental {
 			}
 			//EhrTriggerCur.ProblemIcd10List;
 			arrayString=EhrTriggerCur.ProblemIcd10List.Split(new string[] { " " },StringSplitOptions.RemoveEmptyEntries);
+			Dictionary<string,string> dictProblemIcd10=CodedRows.GetNames("ICD10CM",arrayString);
 			for(int i=0;i<arrayString.Length;i++) {
 				row=new GridRow();
 				row.Cells.Add("Problem");
 				row.Cells.Add(arrayString[i]);
 				row.Cells.Add("ICD10 CM");
-				row.Cells.Add(Icd10s.GetByCode(arrayString[i])?.Description??"");
+				row.Cells.Add(dictProblemIcd10.GetValueOrDefault(arrayString[i],""));
 				gridMain.ListGridRows.Add(row);
 			}
 			//EhrTriggerCur.ProblemSnomedList;
 			arrayString=EhrTriggerCur.ProblemSnomedList.Split(new string[] { " " },StringSplitOptions.RemoveEmptyEntries);
+			Dictionary<string,string> dictProblemSnomed=CodedRows.GetNames("SNOMEDCT",arrayString);
 			for(int i=0;i<arrayString.Length;i++) {
 				row=new GridRow();
 				row.Cells.Add("Problem");
 				row.Cells.Add(arrayString[i]);
 				row.Cells.Add("SNOMED CT");
-				row.Cells.Add(Snomeds.GetByCode(arrayString[i])?.Description??"");
+				row.Cells.Add(dictProblemSnomed.GetValueOrDefault(arrayString[i],""));
 				gridMain.ListGridRows.Add(row);
 			}
 			//EhrTriggerCur.MedicationNumList
@@ -142,12 +144,13 @@ namespace OpenPmsDental {
 			}
 			//EhrTriggerCur.RxCuiList
 			arrayString=EhrTriggerCur.RxCuiList.Split(new string[] { " " },StringSplitOptions.RemoveEmptyEntries);
+			Dictionary<string,string> dictRxCui=CodedRows.GetNames("RXNORM",arrayString);
 			for(int i=0;i<arrayString.Length;i++) {
 				row=new GridRow();
 				row.Cells.Add("Medication");
 				row.Cells.Add(arrayString[i]);
 				row.Cells.Add("RxCui");
-				row.Cells.Add(RxNorms.GetByRxCUI(arrayString[i])?.Description??"");
+				row.Cells.Add(dictRxCui.GetValueOrDefault(arrayString[i],""));
 				gridMain.ListGridRows.Add(row);
 			}
 			//EhrTriggerCur.CvxList
@@ -198,9 +201,10 @@ namespace OpenPmsDental {
 			}
 			//EhrTriggerCur.LabLoincList
 			arrayString=EhrTriggerCur.LabLoincList.Split(new string[] { " " },StringSplitOptions.RemoveEmptyEntries);
+			List<Loinc> listLoincs=arrayString.Length==0 ? new List<Loinc>() : Loincs.GetForCodeList(string.Join(",",arrayString));
 			for(int i=0;i<arrayString.Length;i++) {
 				row=new GridRow();
-				Loinc loincTemp=Loincs.GetByCode(arrayString[i]);//.Split(new string[] { ";" },StringSplitOptions.None)[0]);
+				Loinc loincTemp=listLoincs.Find(x => x.LoincCode.Equals(arrayString[i],StringComparison.OrdinalIgnoreCase));//.Split(new string[] { ";" },StringSplitOptions.None)[0]);
 				if(loincTemp==null) {
 					continue;
 				}

@@ -130,7 +130,8 @@ namespace ApiTrialTests.Reads {
 			yield return MakeRows<Loinc>("Loincs",new[] { "Loincs.GetBySearchString","Loincs.GetForCodeList","Loincs.GetByCode","Loincs.CodeExists" },"",x => new[] { Ask("a word",() => Loincs.GetBySearchString("glucose")),
 				Ask("codes",() => Loincs.GetForCodeList(string.Join(",",GetTexts("SELECT LoincCode FROM loinc ORDER BY LoincNum")))),Ask("a code that is not there",() => Loincs.CodeExists("1")) }
 				.Concat(EachText("SELECT LoincCode FROM loinc ORDER BY LoincNum",y => Loincs.GetByCode(y))));
-			yield return MakeRows<RxNorm>("RxNorms",new[] { "RxNorms.GetListByCodeOrDesc","RxNorms.GetByRxCUI","RxNorms.GetMmslCodeByRxCui","RxNorms.GetDescByRxCui" },"",x => new[] { Ask("words",() => RxNorms.GetListByCodeOrDesc("oral tablet",false,false)),
+			yield return MakeRows<RxNorm>("RxNorms",new[] { "RxNorms.GetListByCodeOrDesc","RxNorms.GetByRxCUI","RxNorms.GetMmslCodeByRxCui","RxNorms.GetDescByRxCui","RxNorms.GetByRxCuis" },"",x => new[] { Ask("codes",() => RxNorms.GetByRxCuis(GetTexts("SELECT RxCui FROM rxnorm ORDER BY RxNormNum"))),
+				Ask("words",() => RxNorms.GetListByCodeOrDesc("oral tablet",false,false)),
 				Ask("words, without numbers",() => RxNorms.GetListByCodeOrDesc("oral",false,true)),Ask("a code that is not there",() => RxNorms.GetListByCodeOrDesc("1",true,false)) }
 				.Concat(EachText("SELECT RxCui FROM rxnorm ORDER BY RxNormNum",y => RxNorms.GetByRxCUI(y))).Concat(EachText("SELECT RxCui FROM rxnorm ORDER BY RxNormNum",y => RxNorms.GetDescByRxCui(y),"text"))
 				.Concat(EachText("SELECT RxCui FROM rxnorm ORDER BY RxNormNum",y => RxNorms.GetMmslCodeByRxCui(y),"other code")));

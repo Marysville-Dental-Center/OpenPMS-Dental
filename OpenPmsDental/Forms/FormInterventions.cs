@@ -3,9 +3,11 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
 using System.Drawing;
+using System.Linq;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDental.UI;
 using OpenPmsDental;
 
@@ -44,7 +46,8 @@ namespace OpenPmsDental {
 			gridMain.ListGridRows.Clear();
 			GridRow row;
 			#region Interventions
-			_listInterventions=Interventions.Refresh(PatientCur.PatNum);
+			List<CodedRow<Intervention>> listCodedRows=CodedRows.GetInterventions(PatientCur.PatNum);
+			_listInterventions=listCodedRows.ConvertAll(x => x.Row);
 			for(int i=0;i<_listInterventions.Count;i++) {
 				row=new GridRow();
 				row.Cells.Add(_listInterventions[i].DateEntry.ToShortDateString());
@@ -52,42 +55,7 @@ namespace OpenPmsDental {
 				row.Cells.Add(_listInterventions[i].CodeSet.ToString());
 				row.Cells.Add(_listInterventions[i].CodeValue);
 				row.Cells.Add(_listInterventions[i].CodeSystem);
-				//Description of Intervention---------------------------------------------
-				//to get description, first determine which table the code is from.  Interventions are allowed to be SNOMEDCT, ICD9, ICD10, HCPCS, or CPT.
-				string descript="";
-				switch(_listInterventions[i].CodeSystem) {
-					case "SNOMEDCT":
-						Snomed snomed=Snomeds.GetByCode(_listInterventions[i].CodeValue);
-						if(snomed!=null) {
-							descript=snomed.Description;
-						}
-						break;
-					case "ICD9CM":
-						ICD9 iCD9=ICD9s.GetByCode(_listInterventions[i].CodeValue);
-						if(iCD9!=null) {
-							descript=iCD9.Description;
-						}
-						break;
-					case "ICD10CM":
-						Icd10 icd10=Icd10s.GetByCode(_listInterventions[i].CodeValue);
-						if(icd10!=null) {
-							descript=icd10.Description;
-						}
-						break;
-					case "HCPCS":
-						Hcpcs hcpcs=Hcpcses.GetByCode(_listInterventions[i].CodeValue);
-						if(hcpcs!=null) {
-							descript=hcpcs.DescriptionShort;
-						}
-						break;
-					case "CPT":
-						Cpt cpt=Cpts.GetByCode(_listInterventions[i].CodeValue);
-						if(cpt!=null) {
-							descript=cpt.Description;
-						}
-						break;
-				}
-				row.Cells.Add(descript);
+				row.Cells.Add(listCodedRows[i].Name??"");//SNOMEDCT, ICD9, ICD10, HCPCS, or CPT
 				row.Cells.Add(_listInterventions[i].Note);
 				row.Tag=_listInterventions[i];
 				gridMain.ListGridRows.Add(row);
@@ -114,6 +82,8 @@ namespace OpenPmsDental {
 				}
 			}
 			List<EhrCode> listEhrCodesAll=EhrCodes.Listt;//Read once for every row
+			//Medications that are used as interventions are all RxNorm codes, get description from that table
+			Dictionary<string,string> dictNames=CodedRows.GetNames("RXNORM",_listMedicationPats.Select(x => x.RxCui.ToString()));
 			for(int i=0;i<_listMedicationPats.Count;i++) {
 				row=new GridRow();
 				row.Cells.Add(_listMedicationPats[i].DateStart.ToShortDateString());
@@ -123,9 +93,7 @@ namespace OpenPmsDental {
 				row.Cells.Add(interventionCodeSetMed.ToString()+" Medication");
 				row.Cells.Add(_listMedicationPats[i].RxCui.ToString());
 				row.Cells.Add("RXNORM");
-				//Medications that are used as interventions are all RxNorm codes, get description from that table
-				string descript=RxNorms.GetDescByRxCui(_listMedicationPats[i].RxCui.ToString());
-				row.Cells.Add(descript);
+				row.Cells.Add(dictNames.GetValueOrDefault(_listMedicationPats[i].RxCui.ToString(),""));
 				row.Cells.Add(_listMedicationPats[i].PatNote);
 				row.Tag=_listMedicationPats[i];
 				gridMain.ListGridRows.Add(row);

@@ -140,7 +140,7 @@ ehrnotperformed	2	1
 ehrpatient	4	4
 ehrprovkey	4	15
 ehrsummaryccd	4	3
-ehrtrigger	7	17
+ehrtrigger	4	4
 electid	1	1
 emailaddress	2	2
 emailattach	5	6
@@ -341,7 +341,7 @@ reseller	4	7
 resellerservice	3	4
 rxalert	1	4
 rxdef	2	1
-rxnorm	6	8
+rxnorm	7	9
 rxpat	7	16
 schedule	8	48
 scheduledprocess	3	2

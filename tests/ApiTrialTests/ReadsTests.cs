@@ -189,6 +189,13 @@ INSERT INTO perioexam (PerioExamNum,PatNum,ExamDate,ProvNum,DateTMeasureEdit,Not
 INSERT INTO periomeasure (PerioExamNum,SequenceType,IntTooth,ToothValue,MBvalue,Bvalue,DBvalue,MLvalue,Lvalue,DLvalue) VALUES (8000001,4,3,-1,3,2,3,4,3,4),(8000002,4,3,-1,3,3,3,5,3,4),(8000002,0,3,1,-1,-1,-1,-1,-1,-1),
   (8000002,5,1,1,-1,-1,-1,-1,-1,-1);
 INSERT INTO toothinitial (ToothInitialNum,PatNum,ToothNum,InitialType,Movement,DrawingSegment,DrawText) VALUES (8000001,8000031,'1',0,0,'','');
+INSERT INTO cpt (CptCode,Description) VALUES ('99906','Sample counseling');
+INSERT INTO intervention (InterventionNum,PatNum,ProvNum,CodeValue,CodeSystem,Note,DateEntry,CodeSet) VALUES (8000001,8000031,1,'99906','CPT','Sample note',@month,0),(8000002,8000031,1,'99907','CPT','Not in the list',@month,0);
+INSERT INTO encounter (EncounterNum,PatNum,ProvNum,CodeValue,CodeSystem,Note,DateEncounter) VALUES (8000001,8000031,1,'99906','CPT','',@month),(8000002,8000031,1,'99907','CPT','',@month - INTERVAL 1 DAY);
+INSERT INTO allergydef (AllergyDefNum,Description,SnomedType,MedicationNum,UniiCode) VALUES (8000001,'Sample pollen',0,0,'');
+INSERT INTO allergy (AllergyNum,AllergyDefNum,PatNum,Reaction,StatusIsActive) VALUES (8000001,8000001,8000031,'Sample reaction',1),(8000002,8000001,8000031,'',1);
+INSERT INTO ehrtrigger (EhrTriggerNum,Description,ProblemSnomedList,ProblemIcd9List,ProblemIcd10List,ProblemDefNumList,MedicationNumList,RxCuiList,CvxList,AllergyDefNumList,DemographicsList,LabLoincList,VitalLoincList,Instructions,Bibliography,Cardinality)
+  VALUES (8000001,'Sample rule','','','','','','','',' 8000001 ','','','','Sample instructions','Sample source',0),(8000002,'Sample rule of two','','','','','','','',' 8000001 ','age,>=1','','','','',2);
 INSERT INTO documentadjust (DocumentAdjustNum,DocNum,Gamma,Sharpen,Smooth,IsAutoContrast,IsInverted,TrimStartMs,TrimEndMs) VALUES (8000001,8000001,1.2,10,0,1,0,0,0);
 INSERT INTO imagedraw (ImageDrawNum,DocNum,MountNum,ColorDraw,ColorBack,DrawingSegment,DrawText,FontSize,DrawType,ImageAnnotVendor,Details,PearlLayer,BetterDiagLayer) VALUES
   (8000001,8000001,0,-65536,0,'','10,10;Sample text',12,0,0,'',0,0),(8000002,0,8000001,-65536,0,'10,10;50,50','',0,1,0,'',0,0);

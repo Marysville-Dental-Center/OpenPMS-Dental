@@ -541,14 +541,8 @@ namespace OpenPmsDental {
 
 		private void ShowInterventions() {
 			CDSPermission cDSPermission=CDSPermissions.GetForUser(Security.CurUser.UserNum);
-			for(int i=0;i<_listDiseasesReconcile.Count;i++) {
-				if(!cDSPermission.ShowCDS || !cDSPermission.ProblemCDS) {
-					continue;
-				}
-				DiseaseDef diseaseDefInter=DiseaseDefs.GetItem(_listDiseasesReconcile[i].DiseaseDefNum);
-				using FormCDSIntervention FormCDSI=new FormCDSIntervention();
-				FormCDSI.ListCDSInterventions=EhrTriggers.TriggerMatch(diseaseDefInter,_patient);
-				FormCDSI.ShowIfRequired();
+			if(cDSPermission.ShowCDS && cDSPermission.ProblemCDS) {
+				FormCDSIntervention.ShowForEach(_listDiseasesReconcile.ConvertAll(x => DiseaseDefs.GetItem(x.DiseaseDefNum)),_patient);
 			}
 		}
 

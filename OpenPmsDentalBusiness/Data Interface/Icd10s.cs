@@ -162,7 +162,7 @@ namespace OpenPmsDentalBusiness{
 			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
 				return CodeSystemReads.GetByCodes<Icd10>(listIcd10Codes,x => new Icd10Filter { Icd10Codes=x }).OrderBy(x => x.Icd10Code,DatabaseText.Comparer).ToList();
 			}
-			string command="SELECT * FROM icd10 WHERE Icd10Code IN('"+string.Join("','",listIcd10Codes)+"')";
+			string command="SELECT * FROM icd10 WHERE Icd10Code IN("+string.Join(",",listIcd10Codes.Select(x => "'"+POut.String(x)+"'"))+")";
 			return Crud.Icd10Crud.SelectMany(command);
 		}
 

@@ -196,6 +196,9 @@ namespace OpenPmsDentalBusiness{
 		///be stored yet.</summary>
 		private static List<CDSIntervention> TriggerMatch(object triggerObject,Patient patCur,bool isNew) {
 			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-CLINICAL
+				return RuleMatches.Get(patCur.PatNum,new[] { triggerObject },isNew)[0];
+			}
 			List<EhrTrigger> listEhrTriggers=GetAll();
 			if(triggerObject==null || listEhrTriggers.Count==0) {
 				return null;
@@ -206,6 +209,16 @@ namespace OpenPmsDentalBusiness{
 				return null;
 			}
 			return listEhrTriggerMatches.Select(x => new CDSIntervention { EhrTrigger=x.EhrTrigger,InterventionMessage=x.Message,TriggerObjects=ConvertListToKnowledgeRequests(x.ListObjects) }).ToList();
+		}
+
+		///<summary>The same for several that are entered together, as when a list is reconciled: for each, in the same order, the rules that hold, null when none does. Each is a DiseaseDef, Medication or AllergyDef; null for one
+		///whose definition is gone.</summary>
+		public static List<List<CDSIntervention>> TriggerMatchEach(IReadOnlyList<object> listTriggerObjects,Patient patCur) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-CLINICAL
+				return RuleMatches.Get(patCur.PatNum,listTriggerObjects,isNew:false);
+			}
+			return listTriggerObjects.Select(x => TriggerMatch(x,patCur,isNew:false)).ToList();
 		}
 		#endregion
 

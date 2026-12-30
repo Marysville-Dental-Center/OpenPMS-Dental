@@ -54,6 +54,7 @@ namespace OpenPmsApi.Tests {
 				"INSERT INTO intervention (InterventionNum,PatNum,ProvNum,CodeValue,CodeSystem,Note,DateEntry,CodeSet) VALUES (901,901,1,'C1','CPT','Weight','2026-03-04',"+(int)InterventionCodeSet.AboveNormalWeight
 					+"),(902,901,1,'C2','CPT','Tobacco','2026-03-05',"+(int)InterventionCodeSet.TobaccoCessation+")",
 				"INSERT INTO encounter (EncounterNum,PatNum,ProvNum,CodeValue,CodeSystem,Note,DateEncounter) VALUES (901,901,1,'E2','CPT','Later','2026-04-05'),(902,901,1,'E1','CPT','Earlier','2026-03-04')",
+				"INSERT INTO cpt (CptCode,Description) VALUES ('C1','Name of C1'),('E1','Name of E1')",
 				"INSERT INTO familyhealth (FamilyHealthNum,PatNum,Relationship,DiseaseDefNum,PersonName) VALUES (901,901,0,1,'Pat Sampleton')",
 				"INSERT INTO popup (PopupNum,PatNum,Description,PopupLevel,DateTimeEntry,IsArchived,PopupNumArchive,DateTimeDisabled) VALUES (901,901,'For Ann',0,'2026-03-04 10:00:00',0,0,'0001-01-01'),"
 					+"(902,902,'For the family',1,'2026-03-04 10:00:00',0,0,'0001-01-01'),(903,902,'For Ben',0,'2026-03-04 10:00:00',0,0,'0001-01-01'),(904,903,'For the other family',1,'2026-03-04 10:00:00',0,0,'0001-01-01'),"
@@ -101,16 +102,22 @@ namespace OpenPmsApi.Tests {
 		private AreaKit MakeKit() {
 			AreaKit areaKit=new AreaKit(ApiArea.Clinical);
 			_areaKit=areaKit;
-			void Store<T>(List<T> listRows) where T:TableBase {
+			void Store<T>(List<T> listRows,Func<T,string>? funcGetCode=null) where T:TableBase {
 				ApiRowTable apiRowTable=ApiRowTables.Get<T>();
-				listRows.ForEach(x => areaKit.Rows.AddStored(apiRowTable,ClinicalKit.ToJson(x)));
+				listRows.ForEach(x => {
+					JsonObject jsonObject=ClinicalKit.ToJson(x);
+					if(funcGetCode!=null) {
+						jsonObject["CodeDescription"]=funcGetCode(x) is string code && code.EndsWith('1') ? "Name of "+code : null;
+					}
+					areaKit.Rows.AddStored(apiRowTable,jsonObject);
+				});
 			}
 			Store(Crud.AllergyCrud.SelectMany("SELECT * FROM allergy"));
 			Store(Crud.DiseaseCrud.SelectMany("SELECT * FROM disease"));
 			Store(Crud.MedicationPatCrud.SelectMany("SELECT * FROM medicationpat"));
 			Store(Crud.RxPatCrud.SelectMany("SELECT * FROM rxpat"));
-			Store(Crud.InterventionCrud.SelectMany("SELECT * FROM intervention"));
-			Store(Crud.EncounterCrud.SelectMany("SELECT * FROM encounter"));
+			Store(Crud.InterventionCrud.SelectMany("SELECT * FROM intervention"),x => x.CodeValue);
+			Store(Crud.EncounterCrud.SelectMany("SELECT * FROM encounter"),x => x.CodeValue);
 			Store(Crud.FamilyHealthCrud.SelectMany("SELECT * FROM familyhealth"));
 			return areaKit;
 		}
@@ -118,7 +125,7 @@ namespace OpenPmsApi.Tests {
 		///<summary>By the words of the specification, for Ann (901): her family is 901 and 902, her super family has 903 and 904 too.</summary>
 		private static JsonObject MakePopups(bool withArchived) {
 			List<Popup> listPopups=Crud.PopupCrud.SelectMany("SELECT * FROM popup WHERE PopupNumArchive=0"+(withArchived ? "" : " AND IsArchived=0"));
-			return new JsonObject { ["Covers"]=new JsonObject(),["PatNum"]=901,["ServerDateTime"]="2026-12-29T10:00:00Z",["Items"]=new JsonArray(listPopups.Select(x => {
+			return new JsonObject { ["Covers"]=new JsonObject { ["PatNums"]=new JsonArray(901L) },["PatNum"]=901,["ServerDateTime"]="2026-12-29T10:00:00Z",["Items"]=new JsonArray(listPopups.Select(x => {
 				Patient patient=Patients.GetPat(x.PatNum);
 				return (JsonNode)new JsonObject { ["PopupNum"]=x.PopupNum,["PatNum"]=x.PatNum,["Description"]=x.Description,["PopupLevel"]=x.PopupLevel.ToString(),["IsArchived"]=x.IsArchived,["PopupNumArchive"]=null,
 					["DateTimeEntry"]=PracticeClock.ToApiText(x.DateTimeEntry),["DateTimeDisabled"]=PracticeClock.ToApiText(x.DateTimeDisabled),["UserNum"]=null,["ETag"]="\"1\"",["IsOver"]=x.DateTimeDisabled.Year>1880,
@@ -127,7 +134,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		private static JsonObject MakeOrders() {
-			return new JsonObject { ["Covers"]=new JsonObject(),["ProvNum"]=1,["ServerDateTime"]="2026-12-29T10:00:00Z",["Items"]=new JsonArray(new[] { (902L,902L,902L),(901L,901L,901L) }.Select(x => {
+			return new JsonObject { ["Covers"]=new JsonObject { ["PatNums"]=new JsonArray(901L) },["ProvNum"]=1,["ServerDateTime"]="2026-12-29T10:00:00Z",["Items"]=new JsonArray(new[] { (902L,902L,902L),(901L,901L,901L) }.Select(x => {
 				Patient patient=Patients.GetPat(x.Item2);
 				return (JsonNode)new JsonObject { ["ProcNum"]=x.Item1,["PatNum"]=x.Item2,["AptNum"]=x.Item3,["AptDateTime"]=PracticeClock.ToApiText(Appointments.GetOneApt(x.Item3).AptDateTime),
 					["CodeNum"]=ProcedureCodes.GetCodeNum("D0274"),["ETag"]="\"1\"",["LName"]=patient.LName,["FName"]=patient.FName,["MiddleI"]=patient.MiddleI,["Preferred"]=patient.Preferred };
@@ -154,6 +161,8 @@ namespace OpenPmsApi.Tests {
 			("interventions",2,() => Show(Interventions.Refresh(901))),
 			("interventions, tobacco",1,() => Show(Interventions.Refresh(901,InterventionCodeSet.TobaccoCessation))),
 			("encounters",2,() => Show(Encounters.Refresh(901))),
+			("interventions with the names of their codes",2,() => string.Join("\n",CodedRows.GetInterventions(901).Select(x => x.Row.InterventionNum+" "+(x.Name??"no name")))),
+			("encounters with the names of their codes",2,() => string.Join("\n",CodedRows.GetEncounters(901).Select(x => x.Row.EncounterNum+" "+(x.Name??"no name")))),
 			("family health",1,() => Show(FamilyHealths.GetFamilyHealthForPat(901))),
 		};
 
