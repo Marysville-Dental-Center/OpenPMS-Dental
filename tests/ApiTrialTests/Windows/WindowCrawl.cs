@@ -378,7 +378,8 @@ namespace ApiTrialTests.Windows {
 			crawlLine.Requests=_requestRecorder?.GetRequests()??new List<string>();
 			crawlLine.Exceptions=_ui.GetExceptionsFrom(countExceptions).Select(Shorten).ToList();
 			if(posted.Exception!=null) {
-				crawlLine.Exceptions.Add(Shorten(posted.Exception.GetType().Name+": "+posted.Exception.Message+" "+Ui.Frames(posted.Exception)));
+				Exception exception=posted.Exception is System.Reflection.TargetInvocationException ? posted.Exception.GetBaseException() : posted.Exception;
+				crawlLine.Exceptions.Add(Shorten(exception.GetType().Name+": "+exception.Message+" "+Ui.Frames(exception)));
 			}
 			return hwndOpened;
 		}

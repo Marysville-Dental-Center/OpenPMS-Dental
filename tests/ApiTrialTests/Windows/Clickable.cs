@@ -156,6 +156,16 @@ namespace ApiTrialTests.Windows {
 			return isChosen;
 		}
 
+		///<summary>A double click begins with a click, and some windows note the row there.</summary>
+		private static void DoubleClickRow(GridOD gridOD,int row) {
+			if(gridOD.SelectionMode!=OpenPmsDental.UI.GridSelectionMode.None) {
+				gridOD.SetAll(false);
+				gridOD.SetSelected(row,true);
+			}
+			(Ui.GetField(gridOD,"CellClick") as Delegate)?.DynamicInvoke(gridOD,new ODGridClickEventArgs(0,row,MouseButtons.Left));
+			InProcChecks.DoubleClickRowOnThread(gridOD,row);
+		}
+
 		#region Windows Forms
 		private static void Walk(Control control,string prefix,List<Clickable> listClickables) {
 			foreach(Control child in control.Controls.Cast<Control>().ToList()) {
@@ -181,11 +191,11 @@ namespace ApiTrialTests.Windows {
 							for(int i=0;i<Math.Min(gridOD.ListGridRows.Count,MAX_ROWS);i++) {
 								int row=i;
 								Add(listClickables,prefix,name+":row "+Clean(gridOD.ListGridRows[i].Cells.Select(x => x.Text).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))),"",ClickKind.Row,
-									() => InProcChecks.DoubleClickRowOnThread(gridOD,row));
+									() => DoubleClickRow(gridOD,row));
 							}
 						}
 						else if(gridOD.Enabled && gridOD.ListGridRows.Count>0 && Ui.GetField(gridOD,"CellDoubleClick")!=null) {
-							Add(listClickables,prefix,name+":first row","",ClickKind.Row,() => InProcChecks.DoubleClickRowOnThread(gridOD,0));
+							Add(listClickables,prefix,name+":first row","",ClickKind.Row,() => DoubleClickRow(gridOD,0));
 						}
 						continue;
 					case OpenPmsDental.UI.ListBox listBox when listBox.Enabled && IsEveryRow(Join(prefix,name)):
