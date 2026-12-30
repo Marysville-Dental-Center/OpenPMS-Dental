@@ -297,3 +297,4 @@ supplycount	DateTimeClosed	Time			now, when a stock count is posted or discarded
 payplanperiodskipped	PayPlanNum	Reference		payplan	PayPlanPeriodsSkipped.cs
 payplanperiodskipped	SecDateTEntry	Time			PayPlanPeriodsSkipped.cs: the time of the insert
 etransmessagetext	MessageText	X12		patient,claim,procedurelog,insplan	a claim file names the claim (CLM01), the procedure and the plan (REF*6R), and has the time it was made
+insbluebook	CarrierNum	Reference		carrier	the class doesn't say whose number it is
