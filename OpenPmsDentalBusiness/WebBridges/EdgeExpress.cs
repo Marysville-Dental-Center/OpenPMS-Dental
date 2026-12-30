@@ -53,7 +53,14 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Reads the clinic's credentials (the Auth Key decrypted) and checks that a request may be sent. Throws ODException.</summary>
 		private static WebPaymentProperties GetCredsForRequest(long clinicNum,bool isWebPayment,double amount) {
-			ProgramProperties.GetXWebCreds(clinicNum,out WebPaymentProperties xwebProperties);
+			WebPaymentProperties xwebProperties;
+			Api.ProgramLinkCredentials programLinkCredentials=Api.Ledger.CardLogins.GetInUse(ProgramName.EdgeExpress);
+			if(programLinkCredentials==null) {
+				ProgramProperties.GetXWebCreds(clinicNum,out xwebProperties);
+			}
+			else {//READS-PAYMENTS P11: for one transaction at the terminal
+				xwebProperties=new WebPaymentProperties { XWebID=programLinkCredentials.XWebId,AuthKey=programLinkCredentials.AuthKey,TerminalID=programLinkCredentials.TerminalId };
+			}
 			Program progEdge=Programs.GetCur(ProgramName.EdgeExpress);
 			Program progXWeb=Programs.GetCur(ProgramName.Xcharge);
 			if((progEdge==null || !progEdge.Enabled) && (progXWeb==null || !progXWeb.Enabled)) {
@@ -62,7 +69,8 @@ namespace OpenPmsDentalBusiness {
 			if(isWebPayment && !xwebProperties.IsPaymentsAllowed) {
 				throw new ODException("Clinic or Practice has online payments disabled",ODException.ErrorCodes.XWebProgramProperties);
 			}
-			ODException.SwallowAnyException(() => Logger.LogVerbose(GetRequestLogText(xwebProperties,amount),subDirectory:"EdgeExpress"));
+			WebPaymentProperties xwebPropertiesToLog=programLinkCredentials==null ? xwebProperties : new WebPaymentProperties { TerminalID=xwebProperties.TerminalID };//nothing of a login that was asked for
+			ODException.SwallowAnyException(() => Logger.LogVerbose(GetRequestLogText(xwebPropertiesToLog,amount),subDirectory:"EdgeExpress"));
 			return xwebProperties;
 		}
 

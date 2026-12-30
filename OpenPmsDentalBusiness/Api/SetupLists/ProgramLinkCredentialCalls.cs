@@ -10,13 +10,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 	public static class ProgramLinkCredentialCalls {
 		///<summary>The links with calls that only the server may make and has no operation for yet: this computer gets no credentials for them. While there is one, the lists with the program links'
 		///settings (ApiArea.ReferenceData) are not read through the API, unless the owner decides otherwise (ProgramLinkCredentialTests holds it, and the table of READS-L1.md to this list).</summary>
-		public static IReadOnlyList<string> NotServed { get; }=new[] {
-			"X-Web",//a sale, saving and removing a card
-			"EdgeExpress's web page",
-			"PayConnect at the desk, its payment form and its terminals",
-			"PaySimple at the desk",//a sale on a saved card or bank account, removing one
-			"Global Payments V2 at the desk, and the test in its setup",//a sale, a refund at the terminal, saving and removing a card
-		};
+		public static IReadOnlyList<string> NotServed { get; }=Array.Empty<string>();
 
 		///<summary>Why the program links can't be read through the API with these areas; "" when they can, or are not.</summary>
 		public static string GetReasonNotToRead(IReadOnlyList<ApiArea> listAreasRead,IReadOnlyList<string> listNotServed) {

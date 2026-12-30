@@ -115,6 +115,11 @@ namespace OpenPmsDentalBusiness {
 			if(program==null) {
 				return new PaySimpleCredentials();
 			}
+			Api.ProgramLinkCredentials programLinkCredentials=Api.Ledger.CardLogins.GetInUse(ProgramName.PaySimple);
+			if(programLinkCredentials!=null) {//READS-PAYMENTS P11: for one transaction with a number that was typed
+				return new PaySimpleCredentials(programLinkCredentials.UserName,programLinkCredentials.ApiKey,
+					ProgramProperties.GetValOrDefault(program.ProgramNum,PropertyDescs.PaySimpleEnvironment,clinicNum));
+			}
 			string apiUserName=ProgramProperties.GetValOrDefault(program.ProgramNum,PropertyDescs.PaySimpleApiUserName,clinicNum);
 			SecretReadResult apiKey=VendorCredentials.ReadSecret(program.ProgramNum,PropertyDescs.PaySimpleApiKey,clinicNum,LegacyPolicy.AcceptPlaintext);
 			string environment=ProgramProperties.GetValOrDefault(program.ProgramNum,PropertyDescs.PaySimpleEnvironment,clinicNum);

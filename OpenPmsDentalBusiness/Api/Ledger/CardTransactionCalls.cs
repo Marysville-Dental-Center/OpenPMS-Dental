@@ -123,6 +123,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public CardTransaction? Started { get; internal set; }
 		///<summary>The saved card's token for the company, when the program sends the transaction; null for none. Only here and only for this run: never stored or logged.</summary>
 		public CardTransactionStartedCard? Card { get; internal set; }
+		///<summary>The card company's login for this transaction alone (CardLogins); null when the settings have it. As Card, gone with the result.</summary>
+		public ProgramLinkCredentials? Login { get; set; }
 		///<summary>The server asks the card company, and the program must not.</summary>
 		public bool IsByServer => Started?.RunBy==CardServerCalls.RunByServer;
 		///<summary>Whether the program reports the result. For one of the server's only a card that was stored on PayConnect's page, whose token the page tells nobody else.</summary>
@@ -258,6 +260,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///start. False when the API does not have it yet; exception is then why. cardRun.Outcome is set in every case. The note and the receipt lose their card data before the first try: every later
 		///one sends the same values.</summary>
 		public static bool TryRecord(CardRun cardRun,CardOutcome cardOutcome,out ApiException? exception) {
+			cardRun.Card=null;
+			cardRun.Login=null;
 			if(!cardRun.IsRecordedHere(cardOutcome)) {//the server has its answer from the card company
 				exception=null;
 				return true;

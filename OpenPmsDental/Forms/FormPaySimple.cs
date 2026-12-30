@@ -57,6 +57,8 @@ namespace OpenPmsDental {
 		public string NumberOriginal => textRefNumber.Text;
 		///<summary>With FuncStartCard, called after it: what came of it when the server asked PaySimple, null when this window asks. What staff have to know of it has been shown.</summary>
 		public Func<CardServerEnd> FuncRunByServer;
+		///<summary>With FuncStartCard, called after it, for a call that this window makes itself: PaySimple's login of this transaction, until it is disposed. Null when the settings have it.</summary>
+		public Func<IDisposable> FuncUseLogin;
 		///<summary>What is about to be started needs nothing that was typed here but the payment's number: a void, a return, or a sale on a card or account that PaySimple holds. The server can ask then.</summary>
 		public bool CanServerRun {
 			get {
@@ -479,6 +481,7 @@ namespace OpenPmsDental {
 			}
 			_wasSent=true;
 			try {
+				using IDisposable login=FuncUseLogin?.Invoke();
 				if(_isAddingCard) {
 					apiResponseRetVal=PaySimple.AddACHAccount(_patient,textRoutingNumber.Text,textCheckSaveNumber.Text,textBankName.Text,radioCheckings.Checked,_clinicNum);
 				}
@@ -747,8 +750,10 @@ namespace OpenPmsDental {
 						_wasSent=true;
 						//If _patCur is null or the PatNum is 0, we will make a one time payment for an UNKNOWN patient.  
 						//This is currently only intended for prepaid insurance cards.
-						apiResponseRetVal=PaySimple.MakePayment((_patient==null ? 0 : _patient.PatNum),_creditCard,PIn.Decimal(textAmount.Text),textCardNumber.Text
-							,new DateTime(expYear,expMonth,1),checkOneTimePayment.Checked,textZipCode.Text,textSecurityCode.Text,_clinicNum,_carrierName,FuncGetReference?.Invoke()??"");
+						using(FuncUseLogin?.Invoke()) {
+							apiResponseRetVal=PaySimple.MakePayment((_patient==null ? 0 : _patient.PatNum),_creditCard,PIn.Decimal(textAmount.Text),textCardNumber.Text
+								,new DateTime(expYear,expMonth,1),checkOneTimePayment.Checked,textZipCode.Text,textSecurityCode.Text,_clinicNum,_carrierName,FuncGetReference?.Invoke()??"");
+						}
 						break;
 					case PaySimple.TransType.AUTH:
 						if(!StartCard(_isAddingCard ? CardKinds.SaveCard : CardKinds.Authorize,isAch:false)) {
@@ -757,15 +762,17 @@ namespace OpenPmsDental {
 						_wasSent=true;
 						//Will retreive a new customer id from PaySimple if the patient doesn't exist already.
 						//An insurance payment has no patient: a new customer id every time.
-						long paySimpleCustomerId=PaySimple.GetCustomerIdForPat(_patient?.PatNum??0,_patient?.FName??"",_patient?.LName??"",_clinicNum);
-						if(paySimpleCustomerId==0) {
-							throw new ODException(Lan.g(this,"Invalid PaySimple Customer Id found."));
-						}
-						try {
-							apiResponseRetVal=PaySimple.AddCreditCard(paySimpleCustomerId,textCardNumber.Text,new DateTime(expYear,expMonth,1),textZipCode.Text,_clinicNum);
-						}
-						catch(PaySimpleException ex) {
-							PaySimple.HandlePaySimpleException(ex,paySimpleCustomerId);
+						using(FuncUseLogin?.Invoke()) {
+							long paySimpleCustomerId=PaySimple.GetCustomerIdForPat(_patient?.PatNum??0,_patient?.FName??"",_patient?.LName??"",_clinicNum);
+							if(paySimpleCustomerId==0) {
+								throw new ODException(Lan.g(this,"Invalid PaySimple Customer Id found."));
+							}
+							try {
+								apiResponseRetVal=PaySimple.AddCreditCard(paySimpleCustomerId,textCardNumber.Text,new DateTime(expYear,expMonth,1),textZipCode.Text,_clinicNum);
+							}
+							catch(PaySimpleException ex) {
+								PaySimple.HandlePaySimpleException(ex,paySimpleCustomerId);
+							}
 						}
 						break;
 					case PaySimple.TransType.RETURN:

@@ -291,6 +291,7 @@ namespace OpenPmsDental {
 				Cursor=Cursors.WaitCursor;
 				try {
 					if(doUseRCM) {
+						using IDisposable login=CardLogins.Use(cardRun);
 						EdgeExpress.RcmResponse rcmResponse=EdgeExpress.RCM.CreateAlias(_patient,Clinics.ClinicNum,isWebPayment:false);
 						Cursor=Cursors.Default;
 						if(rcmResponse.ALIAS.IsNullOrEmpty()) {
@@ -343,7 +344,7 @@ namespace OpenPmsDental {
 				Program program=Programs.GetCur(ProgramName.Xcharge);
 				string path=Programs.GetProgramPath(program);
 				string xUsername=ProgramProperties.GetPropVal(program.ProgramNum,"Username",Clinics.ClinicNum).Trim();
-				string xPassword=ProgramProperties.GetPropVal(program.ProgramNum,"Password",Clinics.ClinicNum).Trim();
+				string xPassword=CardLogins.GetXChargePassword(program.ProgramNum,Clinics.ClinicNum).Trim();
 				//Force user to retry entering information until it's correct or they press cancel
 				while(!File.Exists(path) || string.IsNullOrEmpty(xPassword) || string.IsNullOrEmpty(xUsername)) {
 					MsgBox.Show(this,"The Path, Username, and/or Password for X-Charge have not been set or are invalid.");
@@ -358,9 +359,8 @@ namespace OpenPmsDental {
 					program=Programs.GetCur(ProgramName.Xcharge);//refresh local variable prog to reflect any changes made in setup window
 					path=Programs.GetProgramPath(program);
 					xUsername=ProgramProperties.GetPropVal(program.ProgramNum,"Username",Clinics.ClinicNum).Trim();
-					xPassword=ProgramProperties.GetPropVal(program.ProgramNum,"Password",Clinics.ClinicNum).Trim();
+					xPassword=CardLogins.GetXChargePassword(program.ProgramNum,Clinics.ClinicNum).Trim();
 				}
-				xPassword=CodeBase.MiscUtils.Decrypt(xPassword);
 				ProcessStartInfo processStartInfo=new ProcessStartInfo(path);
 				processStartInfo.UseShellExecute=true;//Through the shell, the .NET Framework default (the .NET default is false).
 				string resultFile=PrefC.GetRandomTempFile("txt");
@@ -388,6 +388,7 @@ namespace OpenPmsDental {
 				if(!StartSaveCard(CreditCardSource.XServer,ref cardRun)) {
 					return;
 				}
+				processStartInfo.Arguments=CardLogins.Fill(processStartInfo.Arguments,cardRun);
 				Cursor=Cursors.WaitCursor;
 				Process process=new Process();
 				process.StartInfo=processStartInfo;
@@ -538,6 +539,7 @@ namespace OpenPmsDental {
 				CardRun cardRun=null;
 				if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER
 					formPaySimple.FuncStartCard=(kind,amount,isAch) => StartSaveCard(isAch ? CreditCardSource.PaySimpleACH : CreditCardSource.PaySimple,ref cardRun);
+					formPaySimple.FuncUseLogin=() => CardLogins.Use(cardRun);
 				}
 				formPaySimple.ShowDialog();
 				EndSaveCard(ref cardRun,formPaySimple.CreditCardToSave!=null ? CardOutcome.Approved : formPaySimple.WasPaymentAttempted ? CardOutcome.Declined : CardOutcome.NotSent,

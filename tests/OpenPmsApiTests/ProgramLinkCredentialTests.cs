@@ -107,6 +107,62 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(JsonNode.DeepEquals(JsonNode.Parse("{\"ClinicNum\":5,\"CreditCardNum\":41}"),_kit.GetBody()));
 		}
 
+		private static CardRun MakeRun(B.CreditCardSource creditCardSource) {
+			return new CardRun(new CardStart(CardKinds.Sale,creditCardSource,0,5),77,"OP77","");
+		}
+
+		///<summary>READS-PAYMENTS P11: X-Charge's command line is made ready before the start. The password comes with the login of this one transaction.</summary>
+		[TestMethod]
+		public void ACardRunAtXCharge_GetsItsPasswordAfterTheStart() {
+			_kit.Api.Serve(ApiOperations.ShowProgramLinkCredentials,call => MakeAnswer("Xcharge"));
+			B.Program program=AddLink(B.ProgramName.Xcharge,"Password",("Username","shared"));
+			CardRun cardRun=MakeRun(B.CreditCardSource.XServer);
+			Assert.AreEqual(program.ProgramNum,CardLogins.GetLinkToAsk(cardRun)?.ProgramNum);
+			string arguments="/PASSWORD:"+CardLogins.GetXChargePassword(program.ProgramNum,0)+" /AUTOCLOSE ";
+			Assert.AreEqual("/PASSWORD: /AUTOCLOSE ",CardLogins.Fill(arguments,cardRun),"Without a login nothing is made up.");
+			cardRun.Login=ProgramLinkCredentialsL.ShowForRun(program,0,cardRun.CardTransactionNum);
+			Assert.IsTrue(JsonNode.DeepEquals(JsonNode.Parse("{\"ClinicNum\":0,\"CardTransactionNum\":77}"),_kit.GetBody()));
+			Assert.AreEqual("/PASSWORD:"+SECRET+" /AUTOCLOSE ",CardLogins.Fill(arguments,cardRun));
+			Assert.IsNull(CardLogins.GetLinkToAsk(MakeRun(B.CreditCardSource.PayConnect)),"Its calls are the server's.");
+		}
+
+		///<summary>Global Payments V1's terminal and PaySimple take the login only while it is in use, and each its own.</summary>
+		[TestMethod]
+		public void TheLoginOfACardRun_IsUsedForItsOwnCallsOnly() {
+			_kit.Api.Serve(ApiOperations.ShowProgramLinkCredentials,call => call.Values[0]=="1"
+				? new JsonObject { ["ProgName"]="EdgeExpress",["ClinicNum"]=0,["XWebId"]="800000000001",["TerminalId"]="80000001",["AuthKey"]=SECRET }
+				: new JsonObject { ["ProgName"]="PaySimple",["ClinicNum"]=0,["UserName"]="shared",["ApiKey"]=SECRET });
+			B.Program programEdgeExpress=AddLink(B.ProgramName.EdgeExpress,B.ProgramProperties.PropertyDescs.EdgeExpress.AuthKey);
+			B.Program programPaySimple=AddLink(B.ProgramName.PaySimple,B.PaySimple.PropertyDescs.PaySimpleApiKey,(B.PaySimple.PropertyDescs.PaySimpleApiUserName,"stored"));
+			CardRun cardRunTerminal=MakeRun(B.CreditCardSource.EdgeExpressRCM);
+			CardRun cardRunPaySimple=MakeRun(B.CreditCardSource.PaySimpleACH);
+			foreach((CardRun cardRun,B.Program program) in new[] { (cardRunTerminal,programEdgeExpress),(cardRunPaySimple,programPaySimple) }) {
+				Assert.AreEqual(program.ProgramNum,CardLogins.GetLinkToAsk(cardRun)?.ProgramNum);
+				Assert.IsNull(CardLogins.Use(cardRun),"Not asked for yet.");
+				cardRun.Login=ProgramLinkCredentialsL.ShowForRun(program,0,cardRun.CardTransactionNum);
+			}
+			string asked="";
+			B.EdgeExpress.RCM.FuncDownloadForTests=x => {
+				asked=x;
+				return "{\"Description\":\"OK\",\"IsSuccessful\":true,\"RcmResponse\":\"{\\\"RESPONSE\\\":{\\\"RESULT\\\":\\\"0\\\"}}\"}";
+			};
+			try {
+				using(CardLogins.Use(cardRunTerminal)) {
+					Assert.IsTrue(B.EdgeExpress.RCM.VoidTransaction(new B.Patient { PatNum=5,LName="Example",FName="Pat" },0,"T-1",isWebPayment:false).IsSuccess);
+					Assert.AreEqual("stored",B.PaySimple.GetCredentials(0).ApiUserName,"Another company's login is none for PaySimple.");
+				}
+			}
+			finally {
+				B.EdgeExpress.RCM.FuncDownloadForTests=null;
+			}
+			StringAssert.Contains(asked,"<XWEBID>800000000001</XWEBID><XWEBTERMINALID>80000001</XWEBTERMINALID><XWEBAUTHKEY>"+SECRET+"</XWEBAUTHKEY>");
+			using(CardLogins.Use(cardRunPaySimple)) {
+				Assert.AreEqual("shared "+SECRET,B.PaySimple.GetCredentials(0).ApiUserName+" "+B.PaySimple.GetCredentials(0).ApiKey);
+			}
+			Assert.AreEqual("stored",B.PaySimple.GetCredentials(0).ApiUserName);
+			Assert.Throws<B.ColumnNotKnownException>(() => { _=B.PaySimple.GetCredentials(0).ApiKey; });
+		}
+
 		[TestMethod]
 		public void ALinkWhosePasswordIsKnownHere_AsksNobody() {
 			B.Program program=AddLink(B.ProgramName.DentalStudio,"Other",("UserPassword","typed"));

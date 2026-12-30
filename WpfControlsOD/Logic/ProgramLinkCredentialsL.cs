@@ -9,7 +9,7 @@ using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
 	public static class ProgramLinkCredentialsL {
-		///<summary>Tests only: in place of the call behind its progress window, and of the message. While it is set, ShowForCard asks without the progress window too.</summary>
+		///<summary>Tests only: in place of the call behind its progress window, and of the message. While it is set, ShowForCard and ShowForRun ask without the progress window too.</summary>
 		public static Func<Program,long,ProgramLinkCredentials>? FuncShowOverride;
 		public static Action<string>? ActionMessageOverride;
 
@@ -22,6 +22,11 @@ namespace OpenPmsDental {
 		///<summary>As Show, for one start of X-Charge with a saved card: with the card's token (CardToken). Null with isNotHeld: X-Charge doesn't hold the card, which is not told.</summary>
 		public static ProgramLinkCredentials? ShowForCard(Program program,long clinicNum,long creditCardNum,out bool isNotHeld) {
 			return Show(program,() => ProgramLinkCredentialCalls.Show(program.ProgramNum,clinicNum,creditCardNum:creditCardNum),ProgramLinkCredentialCalls.IsCardNotHeld,out isNotHeld);
+		}
+
+		///<summary>As Show, for a card transaction that was started and that this computer sends.</summary>
+		public static ProgramLinkCredentials? ShowForRun(Program program,long clinicNum,long cardTransactionNum) {
+			return Show(program,() => ProgramLinkCredentialCalls.Show(program.ProgramNum,clinicNum,cardTransactionNum:cardTransactionNum),null,out _);
 		}
 
 		///<summary>funcIsExpected: a refusal that the caller goes by, and nobody is told; null for none.</summary>

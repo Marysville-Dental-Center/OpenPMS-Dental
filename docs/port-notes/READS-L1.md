@@ -88,28 +88,28 @@ server for the credentials with `showProgramLinkCredentials`: for each call anew
 | PreXion, Dental Studio, Clerri | nothing | whoever may click the link's button: the right is the button's, not one of its own |
 
 Each answer is a line in the Audit Trail. When it is refused, the user reads why and the other program is not started. PreXion, Dental Studio, Clerri and the X-Charge Token Tool ask in this way (`ProgramLinkCredentialsL`, `FormXchargeTokenTool`) as soon as the list
-doesn't tell the credential, so there is no switch of its own. Clerri asks only when the address of its dashboard has `[ClientKey]`. The card windows follow with the ledger's reading.
+doesn't tell the credential, so there is no switch of its own. Clerri asks only when the address of its dashboard has `[ClientKey]`. The card windows ask just after the start of a transaction that this computer sends (`CardLogins`), and Edit Credit Card for each card.
 
 No computer gets the password of the SFTP server for images: files go through the API, and Data Paths says only that one is saved.
 
 **The other links.** The last column names the server's operation, or says that there is no operation yet. "Program" is work here, with operations that exist.
 
 **The rule for switching on:** the program links are read through the API only once each of these calls is served, or the owner has decided otherwise: a workstation gets no credentials for them, so their windows would stop with the setting's name. The server's own switches for these calls have to be on by then, too: while one is off (409 `not_by_server`), the program makes the call itself, which it can only with the stored credentials. The calls without an operation
-are listed once in the code, `ProgramLinkCredentialCalls.NotServed`; while that list isn't empty, a test fails as soon as `ApiRouting.AreasReadInThisBuild` has the lists (`ReferenceData`). A row goes from the list and from this table together, when its call is served and the window
+are listed once in the code, `ProgramLinkCredentialCalls.NotServed` (none is left); while that list isn't empty, a test fails as soon as `ApiRouting.AreasReadInThisBuild` has the lists (`ReferenceData`). A row goes from the list and from this table together, when its call is served and the window
 uses it.
 
 | Stops when the list is switched on | Credential | What it does with it | At the server |
 |---|---|---|---|
 | X-Charge setup, EdgeExpress setup | `Password`, `AuthKey` | fills its boxes; clinics that have the practice's follow a change; the check that a clinic is complete | `getProgramWhole` (`IsSet`, `IsSameAsPractice`). Program: "saved" in place of the value |
-| X-Charge at the desk: Payment, Insurance Payment, Edit Credit Card, Manage Credit Cards, recurring charges run from the window | `Password` | starts the X-Charge program with it | `showProgramLinkCredentials`. Program: the card windows |
-| EdgeExpress's terminal | `AuthKey` | every request | `showProgramLinkCredentials`. Program: the card windows |
-| X-Web | `AuthKey` | every request | `startCardTransaction` and `runCardTransaction` for a void and a refund. **No operation yet:** a sale, saving and removing a card |
-| EdgeExpress's web page | `AuthKey` | every request | **No operation yet:** all its card transactions, saving and removing a card |
+| X-Charge at the desk: Payment, Insurance Payment, Edit Credit Card, Manage Credit Cards, recurring charges run from the window | `Password` | starts the X-Charge program with it | `showProgramLinkCredentials`, with the card transaction or the saved card |
+| EdgeExpress's terminal | `AuthKey` | every request | `showProgramLinkCredentials`, with the card transaction. A saved card is changed and removed by the server |
+| X-Web | `AuthKey` | every request | `startCardTransaction` and `runCardTransaction` for a void and a refund; `updateCreditCard` and `deleteCreditCard` with `AtProcessor`. The program makes no sale with it and saves no card |
+| EdgeExpress's web page | `AuthKey` | every request | `runCardTransaction` with `CanWait` for all its card transactions and for saving a card; `updateCreditCard` and `deleteCreditCard` with `AtProcessor` |
 | PayConnect setup | `API Key`, `API Secret` | fills its boxes; the check that a clinic with a Secret has a payment type; Test connection | `getProgramWhole`, `testSystemProgramLink`. Program: "saved" in place of the value |
-| PayConnect at the desk, its payment form and its terminals | `API Key`, `API Secret` | every request | **No operation yet:** all its card transactions, saving and removing a card |
+| PayConnect at the desk, its payment form and its terminals | `API Key`, `API Secret` | every request | `runCardTransaction`, at a terminal and on its page with `CanWait`, also for saving a card. Nobody asks PayConnect when a card is removed |
 | PaySimple setup | `PaySimple API Key` | fills its box; clinics follow the practice; Test connection | `getProgramWhole`, `testSystemProgramLink`. Program: "saved" in place of the value |
-| PaySimple at the desk | `PaySimple API Key` | every request | a typed number: `showProgramLinkCredentials`; a void and a refund: `runCardTransaction`. **No operation yet:** a sale on a saved card or bank account, removing one |
-| Global Payments V2 at the desk, and the test in its setup | `AppKey` | every request | a void, and a refund on a saved card: `runCardTransaction`; the test: `testSystemProgramLink`. **No operation yet:** a sale, at the terminal or on a saved card, a refund at the terminal, saving and removing a card |
+| PaySimple at the desk | `PaySimple API Key` | every request | a typed number: `showProgramLinkCredentials`; a void, a refund and a sale on a saved card or bank account: `runCardTransaction`; removing one: `deleteCreditCard` with `AtProcessor` |
+| Global Payments V2 at the desk, and the test in its setup | `AppKey` | every request | `runCardTransaction`, at a terminal with `CanWait`, also for saving a card; the test: `testSystemProgramLink`. Nobody asks Global Payments V2 when a card is removed |
 | eRx setup | DoseSpot subscription and clinic keys, NewCrop password | fills its boxes; tests a clinic | `testErxClinic`. Program: "saved" in place of the value |
 | eRx: the prescribing page, its notices, the medication history | the same | signs the user in at the service | `openErxPage` and `refreshErx` for DoseSpot, `showErxCredentials` for NewCrop |
 | Transworld setup, and its placements | `SftpPassword` | compares it to write the log line; a clinic's first own settings copy it; the transfer | `saveProgramLink` logs the change, `testSystemProgramLink`, `sendTransworldPlacements`. Program: the setup |

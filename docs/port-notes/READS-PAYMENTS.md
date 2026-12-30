@@ -74,7 +74,7 @@ Switched off, with [LedgerListsTests.Cards](../../tests/OpenPmsApiTests/LedgerLi
 - **The present payment plan** of a card is always in the box, closed or not (YB1).
 - **A token** comes from the API only with the start of a card transaction (P10). Nobody here needs it for a change or a deletion (P10).
 - **Approved cards that are on no payment** were read from `listOpenCardApprovals` already, before a card is run. The payment that may be such an approval is named by its day and amount from `listPayments`; when it does not come, the question is asked without them. The Settle window opened from that question takes its names from the API too.
-- **Still read from the database:** that row, whether another card has the same token, and the card after X-Charge refused a change.
+- **Still read from the database:** nothing, with the saves through the API too (P10).
 - **Missing in the specification:** nothing.
 
 ### P4, built
@@ -200,6 +200,16 @@ Built, switched off, with five tests in [LedgerListsTests.Cards](../../tests/Ope
 - **X-Charge itself** is asked by this computer, as before. Its login and the token of this one card are one answer of `showProgramLinkCredentials` (`CardToken`), asked for each start and kept nowhere. The API's client doesn't have `CardToken` yet: until then the window says that the card stays as it was. A card that X-Charge doesn't hold (`no_token`, `other_source`) is changed or deleted here.
 - **A payment of the patient portal that is given back** (X-Web): the server finds the card by the payment, so the window shows the card as the list has it, and nothing is looked up.
 - **Not part of it:** a card saved on Global Payments V1's page that the program runs itself looks in the database whether the token is there already. Where only the reads go through the API, as in their trial, nothing is started there, and the rows are read.
+
+### P11: the login of a card transaction that this computer sends
+
+Built, switched off, with [ProgramLinkCredentialTests](../../tests/OpenPmsApiTests/ProgramLinkCredentialTests.cs). Once the settings of the program links come through the API ([READS-L1](READS-L1.md)), they don't have the passwords. Three calls are this computer's own: X-Charge's program, Global Payments V1's terminal, and PaySimple with a number that staff typed.
+
+- **Asked for just after the start,** for this transaction alone (`showProgramLinkCredentials` with `CardTransactionNum`), at the one place where every window starts one (`CardRunL.Start`). Settings that still have the password are used as before, and nobody asks.
+- **Refused:** staff read why, nothing is sent, and the transaction ends as not sent.
+- **It belongs to the run** (`CardRun.Login`) and is gone with its result, as the card's token is. The calls to the company take it only while they are made (`CardLogins.Use`). It is in no log.
+- **X-Charge's command line** is made ready before the start and gets the password after it (`CardLogins.Fill`).
+- **The void when a new payment is cancelled** goes the same way at X-Charge and at the terminal. Everything else that needs a login is the server's call.
 
 ## Published since
 

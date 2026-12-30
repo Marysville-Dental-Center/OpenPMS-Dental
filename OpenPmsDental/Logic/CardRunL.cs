@@ -34,7 +34,7 @@ namespace OpenPmsDental {
 				Cursor.Current=Cursors.WaitCursor;
 				SendKept(owner);
 				CardRun cardRun=CardTransactionCalls.Start(cardStart,Ask);
-				return IsRunAllowed(owner,cardRun) ? cardRun : null;
+				return IsRunAllowed(owner,cardRun) && TryAskLogin(owner,cardRun) ? cardRun : null;
 			}
 			catch(ApiException ex) {
 				if(ex is ApiConfirmDeclinedException) {
@@ -53,6 +53,20 @@ namespace OpenPmsDental {
 			finally {
 				Cursor.Current=Cursors.Default;
 			}
+		}
+
+		///<summary>READS-PAYMENTS P11: the card company's login, when this computer sends the transaction and the settings don't have it. False: nothing was sent, which the API knows and the user was told.</summary>
+		private static bool TryAskLogin(IWin32Window? owner,CardRun cardRun) {
+			Program? program=CardLogins.GetLinkToAsk(cardRun);
+			if(program==null) {
+				return true;
+			}
+			cardRun.Login=ProgramLinkCredentialsL.ShowForRun(program,cardRun.Start.ClinicNum,cardRun.CardTransactionNum);
+			if(cardRun.Login!=null) {
+				return true;
+			}
+			Record(owner,cardRun,new CardOutcome(CardOutcome.NotSent));
+			return false;
 		}
 
 		///<summary>cardTransactionNum: the one to show, 0 for none.</summary>

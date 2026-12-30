@@ -2643,6 +2643,7 @@ namespace OpenPmsDental {
 			}
 			AddNumberOriginal(transactionId);
 			try {
+				using IDisposable login=CardLogins.Use(_cardRun);
 				rcmResponse=EdgeExpress.RCM.SendEdgeExpressRequest(_patient,_payment.ClinicNum,edgeExpressTransType,false,amt,
 					_doPromptSignature,doCreateToken,aliasToken,transactionId,cashBackAmt,invoiceNo:GetReferenceOfRun());
 			}
@@ -3580,6 +3581,7 @@ namespace OpenPmsDental {
 			if(EdgeExpress.RCM.IsRCMRunning) {
 				EdgeExpress.RcmResponse rcmResponse=null;
 				try {
+					using IDisposable login=CardLogins.Use(_cardRun);
 					rcmResponse=EdgeExpress.RCM.VoidTransaction(_patient,_payment.ClinicNum,transactionId,false,GetReferenceOfRun());
 				}
 				catch(Exception ex) {
@@ -3806,7 +3808,7 @@ namespace OpenPmsDental {
 			processStartInfo.Arguments+="\"/CLERK:"+Security.CurUser.UserName+"\" /LOCKCLERK ";
 			processStartInfo.Arguments+="/RESULTFILE:\""+resultfile+"\" ";
 			processStartInfo.Arguments+="/USERID:"+ProgramProperties.GetPropVal(_programX.ProgramNum,"Username",_payment.ClinicNum)+" ";
-			processStartInfo.Arguments+="/PASSWORD:"+CodeBase.MiscUtils.Decrypt(ProgramProperties.GetPropVal(_programX.ProgramNum,"Password",_payment.ClinicNum))+" ";
+			processStartInfo.Arguments+="/PASSWORD:"+CardLogins.GetXChargePassword(_programX.ProgramNum,_payment.ClinicNum)+" ";
 			processStartInfo.Arguments+="/AUTOCLOSE ";
 			processStartInfo.Arguments+="/HIDEMAINWINDOW /SMALLWINDOW ";
 			if(!isDebit) {
@@ -3818,6 +3820,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			AddNumberOriginal(transID);
+			processStartInfo.Arguments=CardLogins.Fill(processStartInfo.Arguments,_cardRun);
 			Cursor=Cursors.WaitCursor;
 			Process process=new Process();
 			process.StartInfo=processStartInfo;
@@ -4286,6 +4289,7 @@ namespace OpenPmsDental {
 				formPaySimple.FuncStartCard=(kind,amountRun,isAch) => StartCard(kind,isAch ? CreditCardSource.PaySimpleACH : CreditCardSource.PaySimple,amountRun,"",creditCard,formPaySimple.NumberOriginal,
 					numberForServer:formPaySimple.CanServerRun ? kind==CardKinds.Sale ? "" : formPaySimple.NumberOriginal : null);
 				formPaySimple.FuncGetReference=GetReferenceOfRun;
+				formPaySimple.FuncUseLogin=() => CardLogins.Use(_cardRun);
 				formPaySimple.FuncRunByServer=() => RunCardByServer(formPaySimple);
 			}
 			formPaySimple.ShowDialog();
@@ -4623,7 +4627,7 @@ namespace OpenPmsDental {
 			processStartInfo.Arguments+="\"/CLERK:"+Security.CurUser.UserName+"\" /LOCKCLERK ";
 			processStartInfo.Arguments+="/RESULTFILE:\""+resultfile+"\" ";
 			processStartInfo.Arguments+="/USERID:"+ProgramProperties.GetPropVal(_programX.ProgramNum,"Username",_payment.ClinicNum)+" ";
-			processStartInfo.Arguments+="/PASSWORD:"+CodeBase.MiscUtils.Decrypt(ProgramProperties.GetPropVal(_programX.ProgramNum,"Password",_payment.ClinicNum))+" ";
+			processStartInfo.Arguments+="/PASSWORD:"+CardLogins.GetXChargePassword(_programX.ProgramNum,_payment.ClinicNum)+" ";
 			processStartInfo.Arguments+="/PARTIALAPPROVALSUPPORT:T ";
 			processStartInfo.Arguments+="/AUTOCLOSE ";
 			processStartInfo.Arguments+="/HIDEMAINWINDOW ";
@@ -4636,6 +4640,7 @@ namespace OpenPmsDental {
 			if(hasXToken) {
 				processStartInfo.Arguments=CardTokens.Fill(processStartInfo.Arguments,creditCard.XChargeToken);
 			}
+			processStartInfo.Arguments=CardLogins.Fill(processStartInfo.Arguments,_cardRun);
 			XchargeMilestone="X-Charge Launch";
 			Cursor=Cursors.WaitCursor;
 			Process process=new Process();
