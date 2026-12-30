@@ -19,17 +19,19 @@ namespace OpenPmsDental {
 	public partial class FormPatientEmailShared:FormODBase {
 		private readonly List<PatientEmailShared> _listShared;
 		private readonly bool _isUpgrade;
+		private readonly bool _isAdoption;
 		private int _pagesPrinted;
 		private bool _isHeadingPrinted;
 		private int _heightHeading;
 
-		public FormPatientEmailShared(List<PatientEmailShared> listShared,bool isUpgrade) {
+		public FormPatientEmailShared(List<PatientEmailShared> listShared,bool isUpgrade,bool isAdoption=false) {
 			InitializeComponent();
 			InitializeLayoutManager();
 			PatientFieldView.AddToGrid(gridMain);
 			Lan.F(this);
 			_listShared=listShared;
 			_isUpgrade=isUpgrade;
+			_isAdoption=isAdoption;
 		}
 
 		///<summary>For the Reports menu. Null when it is read through the OpenPMS API (RD-8) and the user cancelled or was told why not.</summary>
@@ -64,7 +66,8 @@ namespace OpenPmsDental {
 		}
 
 		private void FormPatientEmailShared_Load(object sender,EventArgs e) {
-			labelIntro.Text=PatientEmailSharedText.GetIntro(_isUpgrade,PatientEmailRule.Group(_listShared).Count,_listShared.Count);
+			int countAddresses=PatientEmailRule.Group(_listShared).Count;
+			labelIntro.Text=_isAdoption ? PatientEmailSharedText.GetIntroAdoption(countAddresses,_listShared.Count) : PatientEmailSharedText.GetIntro(_isUpgrade,countAddresses,_listShared.Count);
 			FillGrid();
 		}
 

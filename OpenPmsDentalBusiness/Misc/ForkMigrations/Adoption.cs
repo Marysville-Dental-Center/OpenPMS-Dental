@@ -28,6 +28,8 @@ namespace OpenPmsDentalBusiness {
 		public bool IsSchemaCheckPending;
 		///<summary>The schema differences that refused a Labels pair. Empty otherwise.</summary>
 		public List<string> ListSchemaProblems=new List<string>();
+		///<summary>The patients who share an e-mail address, which refused the adoption: fork step 2026120501 would stop it half-way. Empty otherwise.</summary>
+		public List<PatientEmailShared> ListEmailsShared=new List<PatientEmailShared>();
 		public string Message="";
 	}
 
@@ -159,6 +161,14 @@ namespace OpenPmsDentalBusiness {
 				adoptionPreflight.CanAdopt=false;
 				adoptionPreflight.Message="An update is marked in progress on '"+updateComputer+"'. Restore a copy taken while no update was running.";
 				return adoptionPreflight;
+			}
+			if(!adoptionPreflight.IsResume) {//one that was begun can only be finished
+				adoptionPreflight.ListEmailsShared=PatientEmailRule.GetShared();
+				if(adoptionPreflight.ListEmailsShared.Count>0) {
+					adoptionPreflight.CanAdopt=false;
+					adoptionPreflight.Message=adoptionPreflight.ListEmailsShared.Count+" patients have an e-mail address that another patient has too. In this program each patient has a different one, or none. "
+						+"Correct them in Open Dental, in the database that this copy was made from, and restore a new copy.";
+				}
 			}
 			return adoptionPreflight;
 		}

@@ -46,6 +46,13 @@ namespace OpenPmsDentalBusiness {
 			}
 			return counts+" "+Lans.g("Patients","Each patient must have a different e-mail address, or none: change them in Edit Patient.");
 		}
+
+		///<summary>For Adopt Database, before anything is changed.</summary>
+		public static string GetIntroAdoption(int countAddresses,int countPatients) {
+			return Lans.g("Patients","The database cannot be adopted yet:")+" "+countPatients.ToString(CultureInfo.InvariantCulture)+" "+Lans.g("Patients","patients share")+" "
+				+countAddresses.ToString(CultureInfo.InvariantCulture)+" "+Lans.g("Patients","e-mail address(es).")+" "+Lans.g("Patients","Each patient needs a different one, or none. "
+				+"Nothing was changed. Print or export this list, correct these patients in Open Dental, then restore a new copy and adopt that.");
+		}
 	}
 
 	public static class PatientEmailRule {

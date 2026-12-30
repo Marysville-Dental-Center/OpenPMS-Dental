@@ -559,6 +559,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 
 ([port note](../port-notes/BUGS-SETUP.md))
 
+- **Adopt Database looks for patients who share an e-mail address before it begins,** and lists them with Print and Export. The adoption stopped half-way before, with a copy that could not be used. Correct them in Open Dental, then restore a new copy
+  ([runbook, step 0.2.1](../admin/adoption-runbook.md#0-preparation-the-week-before)).
 - **Hiding a fee schedule** now also says so when insurance plans use it as their out of network or manual blue book fee schedule. Before, such a fee schedule was hidden without a word.
 - **Merge Referrals** counts each patient once, also one who was referred several times.
 - The lock by days goes by the server's date on every computer.

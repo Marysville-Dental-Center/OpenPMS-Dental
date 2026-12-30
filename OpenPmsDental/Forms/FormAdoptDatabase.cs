@@ -30,6 +30,16 @@ namespace OpenPmsDental {
 			RefreshPreflight();
 		}
 
+		///<summary>Who shares an e-mail address, with Print and Export: they are corrected in Open Dental, before this copy is of any use.</summary>
+		protected override void OnShown(EventArgs e) {
+			base.OnShown(e);
+			if(_adoptionPreflight==null || _adoptionPreflight.ListEmailsShared.Count==0) {
+				return;
+			}
+			using FormPatientEmailShared formPatientEmailShared=new FormPatientEmailShared(_adoptionPreflight.ListEmailsShared,isUpgrade:false,isAdoption:true);
+			formPatientEmailShared.ShowDialog(this);
+		}
+
 		private void RefreshPreflight() {
 			try {
 				_adoptionPreflight=Adoption.Preflight();

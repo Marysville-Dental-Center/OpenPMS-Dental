@@ -19,6 +19,8 @@ Your version is in Open Dental under Help > About, and in the `DataBaseVersion` 
 ## Look at these first
 
 - **Messages with other programs (HL7):** the setup installs no HL7 service, so messages with a medical record system or a laboratory stop. A practice that depends on them waits until the OpenPMS API exchanges them ([design](../specs/api-hl7.md)).
+- **Patients who share an e-mail address:** in Open PMS each patient has a different one, or none. Families often share one: leave it with one member and take it off the others, in Open Dental, before the day
+  ([runbook, step 0.2.1](../admin/adoption-runbook.md#0-preparation-the-week-before)).
 - **Programs that read the database themselves,** such as reporting tools or portals: list them now. They go on after the move, when they are pointed at the new database.
 
 > **Planned:** with the next large release, more of a practice's day changes. Everybody signs in with a Windows account, so the practice needs a Windows domain and [a linked account for each person](link-users-to-windows-accounts.md).

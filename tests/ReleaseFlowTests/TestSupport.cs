@@ -150,14 +150,14 @@ namespace ReleaseFlowTests {
 			else if(is253) {
 				//The columns the tests use, plus the patient portal's generated column and unique index exactly as the office's schema-only dump has them.
 				Exec(dbName,"CREATE TABLE patient (PatNum bigint(20) NOT NULL AUTO_INCREMENT,LName varchar(100) NOT NULL DEFAULT '',"
-					+"FName varchar(100) NOT NULL DEFAULT '',PatStatus tinyint(4) NOT NULL DEFAULT 0,Email varchar(100) NOT NULL DEFAULT '',"
+					+"FName varchar(100) NOT NULL DEFAULT '',PatStatus tinyint(4) NOT NULL DEFAULT 0,Birthdate date NOT NULL DEFAULT '0001-01-01',Email varchar(100) NOT NULL DEFAULT '',"
 					+"_portal_active_email varchar(100) GENERATED ALWAYS AS (case when PatStatus = 0 and Email <> '' then Email else NULL end) VIRTUAL,"
 					+"PRIMARY KEY (PatNum),UNIQUE KEY portal_active_email_uniq (_portal_active_email),KEY indexLName (LName(10))) "
 					+"ENGINE=MyISAM DEFAULT CHARSET=utf8mb3");
 			}
 			else {
 				Exec(dbName,"CREATE TABLE patient (PatNum bigint(20) NOT NULL AUTO_INCREMENT,LName varchar(100) NOT NULL DEFAULT '',"
-					+"FName varchar(100) NOT NULL DEFAULT '',PatStatus tinyint(4) NOT NULL DEFAULT 0,Email varchar(100) NOT NULL DEFAULT '',"
+					+"FName varchar(100) NOT NULL DEFAULT '',PatStatus tinyint(4) NOT NULL DEFAULT 0,Birthdate date NOT NULL DEFAULT '0001-01-01',Email varchar(100) NOT NULL DEFAULT '',"
 					+"PRIMARY KEY (PatNum),KEY indexLName (LName(10))) ENGINE=MyISAM DEFAULT CHARSET=utf8mb3");
 			}
 			new DataConnection().SetDb("127.0.0.1",dbName,"root","","root","",DatabaseType.MySql,true,DevDbTls.GetSslCa("127.0.0.1"));
