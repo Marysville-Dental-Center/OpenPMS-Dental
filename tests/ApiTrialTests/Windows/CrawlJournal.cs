@@ -31,6 +31,8 @@ namespace ApiTrialTests.Windows {
 		Lost,
 		///<summary>The window would not close, or asked something first: Messages. Why says whether it had to be forced.</summary>
 		Closes,
+		///<summary>After a Save the window was opened again. Key: the text that had been changed before it. Why: CrawlJournal.KEPT, or what it shows instead.</summary>
+		SaveChecked,
 	}
 
 	public sealed class CrawlLine {
@@ -63,6 +65,7 @@ namespace ApiTrialTests.Windows {
 
 	public sealed class CrawlJournal {
 		public const string FILE="windows-journal.jsonl";
+		public const string KEPT="kept";
 		///<summary>Whoever puts a file of this name beside the journal ends the run after the press that is going on. The next run goes on after it.</summary>
 		public const string FILE_STOP="windows-stop";
 		private readonly string _path;

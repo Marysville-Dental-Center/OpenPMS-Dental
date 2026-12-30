@@ -163,6 +163,106 @@ namespace ApiTrialTests.Windows {
 			return isChosen;
 		}
 
+		#region The text that is changed before a Save
+		///<summary>What nothing else depends on, the most harmless first. No key, number, address of a server or name that somebody signs in with.</summary>
+		private static readonly Regex[] _arrayRegexText=new[] { "Notes?$|^text(Box)?Note","Comment","Memo|Remark|Instruct","Descri|Descript","Address2|Title|Abbr","^text(Name|Carrier|CarrierName)$" }
+			.Select(x => new Regex(x,RegexOptions.CultureInvariant)).ToArray();
+		private static readonly Regex _regexNotText=new Regex("Url|Path|Key|Code|User|Password|Phone|Email|Num|Date|Server|Host|Port|Query|Xml|Html",RegexOptions.CultureInvariant);
+		private const string ADDED=" run";
+
+		///<summary>The boxes in which somebody can type now, by their names: what they have, and how it is replaced.</summary>
+		private static List<(string name,Func<string> get,Action<string> set,int maxLength)> FindTexts(Control root) {
+			List<(string name,Func<string> get,Action<string> set,int maxLength)> listTexts=new List<(string name,Func<string> get,Action<string> set,int maxLength)>();
+			foreach(Control control in Ui.AllControls(root).Where(x => x.Visible).ToList()) {
+				if(control is TextBoxBase textBoxBase && textBoxBase.Enabled && !textBoxBase.ReadOnly && !(control is TextBox textBox && textBox.UseSystemPasswordChar)) {
+					listTexts.Add((control.Name,() => textBoxBase.Text,x => {
+						textBoxBase.Focus();
+						textBoxBase.Text=x;
+						textBoxBase.Modified=true;
+					},textBoxBase.MaxLength));
+				}
+				else if(control is ElementHost elementHost && elementHost.Child!=null) {
+					FindTextsWpf(elementHost.Child,listTexts);
+				}
+			}
+			return listTexts;
+		}
+
+		private static void FindTextsWpf(System.Windows.DependencyObject dependencyObject,List<(string name,Func<string> get,Action<string> set,int maxLength)> listTexts) {
+			if(dependencyObject is System.Windows.UIElement uIElement && (!uIElement.IsVisible || !uIElement.IsEnabled)) {
+				return;
+			}
+			if(dependencyObject is WpfControls.UI.TextBox textBox) {
+				if(!textBox.ReadOnly) {
+					listTexts.Add((textBox.Name,() => textBox.Text,x => textBox.Text=x,textBox.MaxLength));
+				}
+				return;
+			}
+			if(dependencyObject is WpfControls.UI.TextRich textRich) {
+				if(!textRich.ReadOnly) {
+					listTexts.Add((textRich.Name,() => textRich.Text,x => textRich.Text=x,0));
+				}
+				return;
+			}
+			for(int i=0;i<System.Windows.Media.VisualTreeHelper.GetChildrenCount(dependencyObject);i++) {
+				FindTextsWpf(System.Windows.Media.VisualTreeHelper.GetChild(dependencyObject,i),listTexts);
+			}
+		}
+
+		///<summary>As the window stands when it opens: what a record is called is there.</summary>
+		private static void ShowFirstTabs(Control root) {
+			foreach(OpenPmsDental.UI.TabControl tabControl in Ui.AllControls(root).OfType<OpenPmsDental.UI.TabControl>().Where(x => x.Visible && x.TabPages.Count>0 && x.SelectedIndex>0).ToList()) {
+				tabControl.SelectedIndex=0;
+			}
+		}
+
+		///<summary>Adds a word to one harmless text, as somebody would who corrects a record. "" as the name when the window has none.</summary>
+		public static (string name,string before,string after) ChangeText(Control root) {
+			ShowFirstTabs(root);
+			List<(string name,Func<string> get,Action<string> set,int maxLength)> listTexts=FindTexts(root).Where(x => x.name!="" && !_regexNotText.IsMatch(x.name)).ToList();
+			foreach(Regex regex in _arrayRegexText) {
+				foreach((string name,Func<string> get,Action<string> set,int maxLength) in listTexts.Where(x => regex.IsMatch(x.name))) {
+					string before=get()??"";
+					string after=before.TrimEnd()+ADDED;
+					if(maxLength>0 && after.Length>maxLength) {
+						continue;
+					}
+					set(after);
+					if(CleanText(get())==CleanText(after)) {
+						return (name,CleanText(before),CleanText(after));
+					}
+					set(before);
+				}
+			}
+			return ("","","");
+		}
+
+		private static readonly Regex _regexName=new Regex("^text(Box)?(User|Carrier|Clinic|Item|Employer|Contact|Supplier|Lab|Pharm|Store|School|Site|County|Zip)?(Name|LName|FName|Desc|Descr|Descript|Description|Title|Abbr|Carrier|City|State|Subject|Drug|Manufacturer|Category|Emp|MedName|GenericName|County|Site)$",
+			RegexOptions.CultureInvariant|RegexOptions.IgnoreCase);
+
+		///<summary>What a new record is asked for first: its name. Each empty box for one gets a made-up word. False when there is none.</summary>
+		public static bool FillNames(Control root) {
+			bool isFilled=false;
+			ShowFirstTabs(root);
+			foreach((string name,Func<string> get,Action<string> set,int maxLength) in FindTexts(root).Where(x => _regexName.IsMatch(x.name) && string.IsNullOrWhiteSpace(x.get()))) {
+				string text="Trial"+DateTime.Now.ToString("HHmmss",System.Globalization.CultureInfo.InvariantCulture);//none is there twice
+				set(maxLength>0 && text.Length>maxLength ? text.Substring(text.Length-maxLength) : text);
+				isFilled=true;
+			}
+			return isFilled;
+		}
+
+		///<summary>Null when the window does not have it.</summary>
+		public static string? ReadText(Control root,string name) {
+			(string name,Func<string> get,Action<string> set,int maxLength) found=FindTexts(root).FirstOrDefault(x => x.name==name);
+			return found.get==null ? null : CleanText(found.get());
+		}
+
+		private static string CleanText(string? text) {
+			return Regex.Replace(text??"",@"\s+"," ").Trim();
+		}
+		#endregion The text that is changed before a Save
+
 		///<summary>A double click begins with a click, and some windows note the row there.</summary>
 		private static void DoubleClickRow(GridOD gridOD,int row) {
 			if(gridOD.SelectionMode==OpenPmsDental.UI.GridSelectionMode.OneCell) {

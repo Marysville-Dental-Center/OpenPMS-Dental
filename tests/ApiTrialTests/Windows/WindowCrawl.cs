@@ -47,8 +47,8 @@ namespace ApiTrialTests.Windows {
 		private readonly HashSet<string> _hashSetDone;
 		private readonly HashSet<string> _hashSetBegun;
 		private readonly Dictionary<string,int> _dictForms=new Dictionary<string,int>(StringComparer.Ordinal);
-		///<summary>A Save that the window only turned down with words, as with a new record that has nothing in it yet: pressed again when the window comes with another.</summary>
-		private readonly HashSet<string> _hashSetSavesTurnedDown=new HashSet<string>(StringComparer.Ordinal);
+		///<summary>A Save that the window only turned down with words, or that made a new record: pressed again when the window comes with another.</summary>
+		private readonly HashSet<string> _hashSetSavesAgain=new HashSet<string>(StringComparer.Ordinal);
 		///<summary>Of the main window: only what has one of these words. Empty for all.</summary>
 		private readonly string[] _arrayWords;
 		private readonly DateTime _dateTimeLimit;
@@ -274,10 +274,36 @@ namespace ApiTrialTests.Windows {
 			_hashSetDone.Add(CrawlJournal.GetName(window,clickable.Key));
 			_crawlJournal.Add(new CrawlLine { Kind=CrawlLineKind.PressBegins,Window=window,Key=clickable.Key,Text=clickable.Text,Way=listWay });
 			CrawlLine crawlLine=new CrawlLine { Kind=CrawlLineKind.PressEnds,Window=window,Key=clickable.Key,Text=clickable.Text,IsSave=clickable.Kind==ClickKind.Save };
+			(string name,string before,string after) changed=("","","");
+			if(crawlLine.IsSave && window!=MAIN) {
+				changed=Ask(() => ChangeText(hwnd,crawlLine));
+			}
 			IntPtr hwndOpened=PressChosen(hwnd,window,clickable,crawlLine);
+			bool isNamed=false;
+			if(hwndOpened==IntPtr.Zero && window!=MAIN && IsTurnedDown(crawlLine) && Ask(() => FillNames(hwnd,crawlLine))) {
+				isNamed=true;
+				Clickable? clickableAgain=FindIn(hwnd).FirstOrDefault(x => x.Key==clickable.Key);
+				if(clickableAgain!=null) {//the first words stay in the line, before what it says now
+					CrawlLine crawlLineFilled=new CrawlLine { IsSave=true };
+					hwndOpened=PressChosen(hwnd,window,clickableAgain,crawlLineFilled);
+					crawlLineFilled.Messages.InsertRange(0,crawlLine.Messages);
+					crawlLineFilled.Window=window;
+					crawlLineFilled.Key=clickable.Key;
+					crawlLineFilled.Text=clickable.Text;
+					crawlLineFilled.Kind=CrawlLineKind.PressEnds;
+					crawlLineFilled.Database.InsertRange(0,crawlLine.Database);
+					crawlLine=crawlLineFilled;
+				}
+			}
+			//A new record is not what the same button opens again: that is another new one.
+			bool isNew=(listWay.Count>0 && (_regexOpensNew.IsMatch(listWay[^1].Key) || listWay[^1].Window.EndsWith("Picker",StringComparison.Ordinal))) || crawlLine.Requests.Any(x => x.StartsWith("create",StringComparison.Ordinal));
+			bool isSent=crawlLine.Requests.Any(x => !IsQuestion(x));
+			if(changed.name!="" && crawlLine.IsClosed && crawlLine.Exceptions.Count==0 && !isNew && isSent && !isNamed) {//with another name it may stand elsewhere in its list
+				_saveToCheck=(window,changed.name,changed.before,changed.after);
+			}
 			hwndOpened=PressAgainWhenSlow(hwnd,window,clickable,crawlLine,hwndOpened,listKeep);
-			if(crawlLine.IsSave && !crawlLine.IsClosed && crawlLine.Messages.Count>0 && crawlLine.Requests.Count==0 && crawlLine.Exceptions.Count==0) {
-				_hashSetSavesTurnedDown.Add(CrawlJournal.GetName(window,clickable.Key));
+			if(IsTurnedDown(crawlLine) || (crawlLine.IsSave && isNew)) {
+				_hashSetSavesAgain.Add(CrawlJournal.GetName(window,clickable.Key));
 			}
 			_crawlJournal.Add(crawlLine);
 			List<CrawlStep> listWayOpened=listWay.Append(new CrawlStep { Window=window,Key=clickable.Key }).ToList();
@@ -303,6 +329,62 @@ namespace ApiTrialTests.Windows {
 				}
 				hwndOpened=PressChosen(hwnd,window,clickableAgain,new CrawlLine());
 			}
+			CloseBut(listKeep);
+			if(_saveToCheck.window!="" && _saveToCheck.window==crawlLine.Opened) {
+				CheckSave(hwnd,window,clickable,listKeep);
+			}
+		}
+
+		///<summary>A window whose Save closed it with a changed text, until whatever opened it has opened it again.</summary>
+		private (string window,string name,string before,string after) _saveToCheck=("","","","");
+
+		///<summary>A Save that only said something: nothing was sent but questions, and the window is open as before.</summary>
+		private static bool IsTurnedDown(CrawlLine crawlLine) {
+			return crawlLine.IsSave && !crawlLine.IsClosed && crawlLine.Opened=="" && crawlLine.Messages.Count>0 && crawlLine.Exceptions.Count==0
+				&& crawlLine.Requests.All(IsQuestion);
+		}
+
+		private static readonly Regex _regexOpensNew=new Regex(@"(^|/|but|:)(Add|New|Blank)",RegexOptions.CultureInvariant);
+
+		///<summary>Of a request as the journal has it: it changes nothing.</summary>
+		private static bool IsQuestion(string request) {
+			return request.StartsWith("get",StringComparison.OrdinalIgnoreCase) || request.StartsWith("list",StringComparison.Ordinal) || request.StartsWith("logAuditLines",StringComparison.Ordinal)
+				|| request.StartsWith("search",StringComparison.Ordinal);
+		}
+
+		private static bool FillNames(IntPtr hwnd,CrawlLine crawlLine) {
+			try {
+				return Control.FromHandle(hwnd) is Control control && Clickables.FillNames(control);
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				crawlLine.Exceptions.Add(Shorten("Filling in a name: "+ex.GetType().Name+": "+ex.Message+" "+Ui.Frames(ex)));
+				return false;
+			}
+		}
+
+		private static (string name,string before,string after) ChangeText(IntPtr hwnd,CrawlLine crawlLine) {
+			try {
+				return Control.FromHandle(hwnd) is Control control ? Clickables.ChangeText(control) : ("","","");
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				crawlLine.Exceptions.Add(Shorten("Changing a text: "+ex.GetType().Name+": "+ex.Message+" "+Ui.Frames(ex)));
+				return ("","","");
+			}
+		}
+
+		///<summary>Opens the window that was saved once more, in the same way, and compares. A list may stand in another order then, or have the record no longer: neither the old text nor the new one is
+		///there, and that says nothing about the Save.</summary>
+		private void CheckSave(IntPtr hwnd,string window,Clickable clickable,List<IntPtr> listKeep) {
+			(string saved,string name,string before,string after)=_saveToCheck;
+			_saveToCheck=("","","","");
+			Clickable? clickableAgain=IsTimeUp || !Native.IsWindowVisible(hwnd) || window==DirectOpen.WINDOW ? null : FindAgain(hwnd,window,clickable.Key);
+			if(clickableAgain==null) {
+				return;
+			}
+			IntPtr hwndOpened=PressChosen(hwnd,window,clickableAgain,new CrawlLine());
+			string? shown=hwndOpened==IntPtr.Zero || GetTypeName(hwndOpened)!=saved ? null : Ask(() => Control.FromHandle(hwndOpened) is Control control ? Clickables.ReadText(control,name) : null);
+			_crawlJournal.Add(new CrawlLine { Kind=CrawlLineKind.SaveChecked,Window=saved,Key=name,Text=after,
+				Why=shown==after ? CrawlJournal.KEPT : shown==null ? "did not open again" : shown==before ? "NOT KEPT, it shows what was there before" : "another text, so perhaps another record: "+Shorten(shown) });
 			CloseBut(listKeep);
 		}
 
@@ -343,7 +425,7 @@ namespace ApiTrialTests.Windows {
 			}
 			List<Clickable> listClickables=FindIn(hwnd);
 			if(isFirst) {
-				foreach(string name in listClickables.Select(x => CrawlJournal.GetName(window,x.Key)).Where(_hashSetSavesTurnedDown.Remove).ToList()) {
+				foreach(string name in listClickables.Select(x => CrawlJournal.GetName(window,x.Key)).Where(_hashSetSavesAgain.Remove).ToList()) {
 					_hashSetDone.Remove(name);
 				}
 			}

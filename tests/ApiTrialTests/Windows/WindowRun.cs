@@ -312,6 +312,7 @@ namespace ApiTrialTests.Windows {
 					.Select(x => "when it closes"+(x.Why=="" ? "" : " ("+x.Why+")")+": "+string.Join(" / ",x.Messages))).Distinct().ToList();
 				windowRow.ErrorsInside=listInside.SelectMany(x => GetErrors(x).Select(y => x.Key+": "+y)).Concat(listLost.Where(x => x.Window==name).Select(x => x.Key+": "+x.Why))
 					.Concat(crawlJournal.Lines.Where(x => x.Kind==CrawlLineKind.Closes && x.Window==name).SelectMany(x => x.Exceptions).Select(x => "when it closes: "+x)).Distinct().ToList();
+				windowRow.SaveKept=string.Join("; ",crawlJournal.Lines.Where(x => x.Kind==CrawlLineKind.SaveChecked && x.Window==name).Select(x => x.Key+": "+x.Why));
 				CrawlLine? crawlLineSave=listInside.Where(x => x.IsSave).OrderByDescending(x => x.IsClosed).FirstOrDefault();
 				windowRow.Saved=crawlLineSave==null ? "" : GetErrors(crawlLineSave).Count>0 ? "error" : crawlLineSave.IsClosed ? "saved" : crawlLineSave.Messages.Count>0 ? "says: "+crawlLineSave.Messages[0]
 					: "stays open";
@@ -324,9 +325,9 @@ namespace ApiTrialTests.Windows {
 		public string Write() {
 			string Field(object value) => Regex.Replace(Convert.ToString(value,CultureInfo.InvariantCulture)??"",@"[\t\r\n]+"," ");
 			string path=Path.Combine(_folder,"Windows.tsv");
-			StringBuilder stringBuilder=new StringBuilder("Verdict\tWindow\tms shown\tms filled\tRequests\tOpened\tSaved\tPressed\tNot pressed\tErrors opening\tSays\tErrors of presses\tAsks the database\tFrom\r\n");
+			StringBuilder stringBuilder=new StringBuilder("Verdict\tWindow\tms shown\tms filled\tRequests\tOpened\tSaved\tText after Save\tPressed\tNot pressed\tErrors opening\tSays\tErrors of presses\tAsks the database\tFrom\r\n");
 			foreach(WindowRow windowRow in Rows.OrderBy(x => x.Verdict).ThenBy(x => x.Name,StringComparer.Ordinal)) {
-				stringBuilder.Append(string.Join("\t",new object[] { windowRow.VerdictText,windowRow.Name,windowRow.MsShown,windowRow.MsQuiet,windowRow.CountRequests,windowRow.CountOpened,windowRow.Saved,
+				stringBuilder.Append(string.Join("\t",new object[] { windowRow.VerdictText,windowRow.Name,windowRow.MsShown,windowRow.MsQuiet,windowRow.CountRequests,windowRow.CountOpened,windowRow.Saved,windowRow.SaveKept,
 					windowRow.CountPressed,windowRow.CountNotPressed,string.Join(" || ",windowRow.ErrorsOpening),string.Join(" || ",windowRow.Messages),string.Join(" || ",windowRow.ErrorsInside),
 					string.Join("; ",windowRow.Database),windowRow.From }.Select(Field))+"\r\n");
 			}
@@ -370,6 +371,8 @@ namespace ApiTrialTests.Windows {
 		public int CountPressed;
 		public int CountNotPressed;
 		public string Saved="";
+		///<summary>What was changed before the Save, and whether the window shows it when it is opened again.</summary>
+		public string SaveKept="";
 		public List<string> ErrorsOpening=new List<string>();
 		public List<string> ErrorsInside=new List<string>();
 		public List<string> Messages=new List<string>();
