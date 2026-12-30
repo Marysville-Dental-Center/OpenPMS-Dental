@@ -59,6 +59,15 @@ namespace ApiTrialTests {
 			CollectionAssert.AreEqual(new[] { "Delete" },allowedList.GetNotSeen(new[] { "Delete" },isPart:true).Select(x => x.Action).ToArray(),"a run of single actions: perhaps another action has it");
 		}
 
+		///<summary>The script gives the service's commit and the command that stops and starts it to the harness by two names: with one, the commit was run as a program.</summary>
+		[TestMethod]
+		public void TheCommitAndTheCommandOfTheService_HaveNamesOfTheirOwn() {
+			string script=System.IO.File.ReadAllText(RepoFile.Find("tools","ApiTrial","Run-ApiTrial.ps1"));
+			StringAssert.Contains(script,"$env:"+TrialSettings.VARIABLE_BUILD+" = $Service\r\n".Replace("\r\n",script.Contains("\r\n",StringComparison.Ordinal) ? "\r\n" : "\n"));
+			StringAssert.Contains(script,"$env:"+ServiceSwitch.VARIABLE+" = $ServiceCommand");
+			Assert.AreNotEqual(TrialSettings.VARIABLE_BUILD,ServiceSwitch.VARIABLE);
+		}
+
 		///<summary>Which part of the program sends a save: the names of the body's members and never a value, and a lambda under the name of its method.</summary>
 		[TestMethod]
 		public void WhoSends_HasNamesOnly() {

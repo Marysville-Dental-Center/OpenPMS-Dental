@@ -56,7 +56,7 @@ namespace ApiTrialTests {
 			}
 			using KitPair kitPair=new KitPair(TrialSettings.ReadFromVariable()!);
 			using ReadRun readRun=new ReadRun(kitPair.AddressB,isRouted:true,ReadsTests.FolderAllowed+"|"+ReadsTests.FolderAllowedService,
-				Path.Combine(RepoFile.Find("tests","ApiTrialTests","KnownFaults"),"Reads",(Environment.GetEnvironmentVariable(TrialSettings.VARIABLE_SERVICE)??"no build")+".tsv"));
+				Path.Combine(RepoFile.Find("tests","ApiTrialTests","KnownFaults"),"Reads",(Environment.GetEnvironmentVariable(TrialSettings.VARIABLE_BUILD)??"no build")+".tsv"));
 			readRun.Words=words=="all" ? "" : words;
 			readRun.IsWithoutClinics=Environment.GetEnvironmentVariable(VARIABLE_WITHOUT_CLINICS)=="1";
 			readRun.UserAsked=Environment.GetEnvironmentVariable(RoutedTests.VARIABLE_USER)??"";

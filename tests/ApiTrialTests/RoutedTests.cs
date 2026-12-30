@@ -42,7 +42,7 @@ namespace ApiTrialTests {
 			}
 			Stopwatch stopwatch=Stopwatch.StartNew();
 			using KitPair kitPair=new KitPair(TrialSettings.ReadFromVariable()!);
-			KnownFaults knownFaults=KnownFaults.Read(Environment.GetEnvironmentVariable(TrialSettings.VARIABLE_SERVICE)??"",Environment.GetEnvironmentVariable(KnownFaults.VARIABLE_PRIVATE)??"");
+			KnownFaults knownFaults=KnownFaults.Read(Environment.GetEnvironmentVariable(TrialSettings.VARIABLE_BUILD)??"",Environment.GetEnvironmentVariable(KnownFaults.VARIABLE_PRIVATE)??"");
 			DateTime dateTimeLimit=DateTime.Now.AddMinutes(int.TryParse(Environment.GetEnvironmentVariable(VARIABLE_MINUTES),out int minutes) ? minutes : 60);
 			if(Environment.GetEnvironmentVariable(VARIABLE_REFUSALS)=="1") {
 				RunRefusals(kitPair,area,knownFaults,dateTimeLimit);

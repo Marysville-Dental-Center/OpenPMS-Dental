@@ -16,7 +16,7 @@ namespace ApiTrialTests {
 		///<summary>The command that puts the kit back to its start, run by cmd.exe; it returns 0 when the service answers again.</summary>
 		public const string VARIABLE_RESET="OPMS_API_TRIAL_RESET";
 		///<summary>The commit of the service, which names its KnownFaults/(commit).tsv.</summary>
-		public const string VARIABLE_SERVICE="OPMS_API_TRIAL_SERVICE";
+		public const string VARIABLE_BUILD="OPMS_API_TRIAL_BUILD";
 		private readonly Dictionary<string,string> _dictValues=new Dictionary<string,string>(StringComparer.Ordinal);
 		private readonly string _fileName;
 		public ApiAddress Address { get; }

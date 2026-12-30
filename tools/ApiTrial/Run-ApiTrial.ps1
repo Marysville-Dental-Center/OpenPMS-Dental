@@ -23,6 +23,10 @@ The command line that puts the kit back to its start.
 .PARAMETER Service
 The commit of the service, for its list of known faults.
 
+.PARAMETER ServiceCommand
+A program or .cmd file that stops the kit's service with the argument stop, starts it with start, and comes back when that is done (0 when it worked). Without it the actions
+that need the service away for a moment are not in the lists.
+
 .PARAMETER Areas
 The areas, comma-separated. Reads: what the program reads, both ways compared (tests\ApiTrialTests\README.md, "Reads").
 
@@ -59,6 +63,7 @@ param(
 	[Parameter(Mandatory = $true)][string]$Settings,
 	[Parameter(Mandatory = $true)][string]$Reset,
 	[Parameter(Mandatory = $true)][string]$Service,
+	[string]$ServiceCommand = '',
 	[string]$Areas = 'Procedures,Patients,Appointments',
 	[string]$Action = '',
 	[string]$User = '',
@@ -71,6 +76,7 @@ param(
 	[string]$Results = ''
 )
 $ErrorActionPreference = 'Stop'
+if ($ServiceCommand -and -not (Test-Path -LiteralPath $ServiceCommand -PathType Leaf)) { throw "-ServiceCommand: there is no file $ServiceCommand." }
 if ($WithoutClinics -and $Areas -ne 'Reads') { throw '-WithoutClinics is only for -Areas Reads.' }
 if (($Refusals -or $Together) -and ($Areas -split ',') -contains 'Reads') { throw 'Reads takes neither -Refusals nor -Together: it changes nothing.' }
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
@@ -107,7 +113,8 @@ try {
 	Copy-Item -LiteralPath $built -Destination $copy -Recurse
 	$env:OPMS_API_TRIAL = $Settings
 	$env:OPMS_API_TRIAL_RESET = $Reset
-	$env:OPMS_API_TRIAL_SERVICE = $Service
+	$env:OPMS_API_TRIAL_BUILD = $Service
+	$env:OPMS_API_TRIAL_SERVICE_COMMAND = $ServiceCommand
 	$env:OPMS_API_TRIAL_ACTION = $Action
 	if ($Refusals -and -not $User) { $User = 'trial.allbutnamed' }
 	$env:OPMS_API_TRIAL_USER = $User

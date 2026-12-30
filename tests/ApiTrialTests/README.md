@@ -22,7 +22,7 @@ long. The result of each area is in the test's output and in `%TEMP%\opms-api-tr
 ```
 
 `-Settings` is the kit's settings file (addresses, marks, certificates; never print it, never commit it), `-Reset` any command line that resets the kit and ends with 0 when the service answers again, `-Service` the service's commit, for
-`KnownFaults/<commit>.tsv`. `-Action 'Set Complete'` runs only the actions with these words, to look at one again (one old row by its whole name, `'The city of an old row is changed [null-text 7000201'`); that never counts as a pass. Several are separated by `;;`. `-User trial.dayslimit` lets one user of
+`KnownFaults/<commit>.tsv`. `-ServiceCommand` is a program or .cmd file that stops the service with `stop` and starts it with `start`: without it the actions that need the service away for a moment are left out. `-Action 'Set Complete'` runs only the actions with these words, to look at one again (one old row by its whole name, `'The city of an old row is changed [null-text 7000201'`); that never counts as a pass. Several are separated by `;;`. `-User trial.dayslimit` lets one user of
 the start do everything, into a result of its own: what the program does not let that user begin is refused on both sides, and all else must be the same. The script runs one area after the other from a copy of the built test folder, each area with a time limit. A computer can have more
 than one kit: one run at a time for each kit, and two at a time on the computer; the script waits for its turn. An ordinary test run leaves these tests out.
 

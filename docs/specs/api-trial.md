@@ -146,7 +146,7 @@ one is still at it.
 Some gaps are too small for chance: what a window has read, and the version its save goes with a moment later. For these a pair names the second person's request before which the first one's save must be answered (`SavedBefore`,
 `TimesAsked`, `Trial/SaveBetweenTwo.cs`): the second person's program waits at exactly that request, so every round meets the gap, a single run too. When the two do not meet there, the pair fails and says why.
 
-An action can also stop the service and start it again while a window is open (`OPMS_API_TRIAL_SERVICE`, a command that takes `stop` or `start`; without it such an action is not in the lists): the window says that nothing was saved, shows what is stored, and the same
+An action can also stop the service and start it again while a window is open (`-ServiceCommand` of `Run-ApiTrial.ps1`, a command that takes `stop` or `start`; without it such an action is not in the lists): the window says that nothing was saved, shows what is stored, and the same
 click works when the service is there again.
 
 Beside the result, `handles-*.tsv` has a line for each action that kept drawing handles (GDI) or window handles (USER) of its process: before, after, and after a full collection. A process may have 10,000, so the two sides start again

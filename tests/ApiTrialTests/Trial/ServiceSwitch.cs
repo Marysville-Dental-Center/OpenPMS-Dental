@@ -8,7 +8,7 @@ using OpenPmsDentalBusiness.Api;
 namespace ApiTrialTests {
 	public static class ServiceSwitch {
 		///<summary>A command that takes "stop" or "start" and comes back when that is done. Without it the actions that need it are not in the lists.</summary>
-		public const string VARIABLE="OPMS_API_TRIAL_SERVICE";
+		public const string VARIABLE="OPMS_API_TRIAL_SERVICE_COMMAND";
 
 		public static bool IsThere => !string.IsNullOrEmpty(Environment.GetEnvironmentVariable(VARIABLE));
 
