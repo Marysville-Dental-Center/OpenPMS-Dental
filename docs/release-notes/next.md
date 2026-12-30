@@ -181,6 +181,9 @@ the program sends, and when, in the [privacy statement](../privacy.md).
   between buildings: opening Edit Appointment waited for 78 trips, now for 39 ([SPEED](../specs/speed.md)).
 - **Reports open faster:** a printer is asked for its paper and its settings once, not four times for each report. That saves the better part of a second for every report after the first, more with a slow printer. It is asked
   again to print, when the default printer is another one and after Printer Setup ([SPEED](../port-notes/SPEED.md)).
+- **Print Preview opens at once** (labels, postcards, prescriptions, claims and all others): it waited three seconds and more for the printer. The printer is asked now while the window is open, so a network printer that takes
+  long doesn't hold the program. The pages are the same. Reports and printing ask the printer less too ([SPEED](../port-notes/SPEED.md#print-preview-shows-first-built)).
+- **Graphic Reports opens faster** for a user who has not saved tabs: the default ones are built and read once, not up to three times.
 - **Edit Appointment opens and closes faster:** closed without saving, it no longer loads the whole schedule again when nothing was changed; changes of other computers show in the
   schedule at once, also behind the open window. The program also starts with fewer questions, and another patient in Images reads the list of images once, not twice.
 - **X-rays load in the background,** several at once: a mount or a large image opens at once, its pictures appear in their places as they are ready, and another patient or image can be

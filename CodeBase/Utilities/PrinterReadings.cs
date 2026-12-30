@@ -89,14 +89,14 @@ namespace CodeBase {
 
 		public static IPrinterReader Reader { get; set; }=new PrinterReader();
 
-		///<summary>isAskedAgain: for printing. Otherwise what the printer answered before is good enough.</summary>
-		public static PrintoutErrorCode Get(PrinterSettings printerSettings,bool isAskedAgain,out PrinterReading? reading) {
+		///<summary>isAskedAgain: for printing. Otherwise what the printer answered before is good enough. name: the printer's, when it is known; .NET takes a tenth of a second to say it.</summary>
+		public static PrintoutErrorCode Get(PrinterSettings printerSettings,bool isAskedAgain,out PrinterReading? reading,string? name=null) {
 			reading=null;
 			PrintoutErrorCode printoutErrorCode=Reader.CheckWindows();
 			if(printoutErrorCode!=PrintoutErrorCode.Success) {
 				return printoutErrorCode;
 			}
-			string name=printerSettings.IsDefaultPrinter ? Reader.GetNameOfDefault()??"" : printerSettings.PrinterName;
+			name??=printerSettings.IsDefaultPrinter ? Reader.GetNameOfDefault()??"" : printerSettings.PrinterName;
 			if(!isAskedAgain) {
 				lock(_lock) {
 					if(_dictReadings.TryGetValue(name,out reading)) {

@@ -42,6 +42,8 @@ namespace CodeBase {
 		private PrinterReading _printerReading;
 		///<summary>The document has a paper of its own, not the printer's.</summary>
 		private bool _isPaperNamed;
+		///<summary>Windows' default printer, when it was named in the document (NameDefaultPrinter).</summary>
+		private string _nameOfDefault;
 
 		///<summary>Returns true if printer can be validated: for printing, so the printer is asked again.
 		///If false then SettingsErrorCode will contain more detailed information.</summary>
@@ -52,7 +54,11 @@ namespace CodeBase {
 		///<summary>isAskedAgain false: what the printer answered before is good enough (PrinterReadings).</summary>
 		private bool HasValidSettings(bool isAskedAgain) {
 			try {
-				SettingsErrorCode=PrinterReadings.Get(_printDoc.PrinterSettings,isAskedAgain,out _printerReading);
+				NameDefaultPrinter();
+				SettingsErrorCode=PrinterReadings.Get(_printDoc.PrinterSettings,isAskedAgain,out _printerReading,_nameOfDefault==null ? null : _printDoc.PrinterSettings.PrinterName);
+				if(!_isPaperNamed && _printerReading!=null) {
+					SizePaper=_printerReading.SizePaper;
+				}
 			}
 			catch(InvalidPrinterException ex) {//No printers installed.
 				SettingsErrorCode=PrintoutErrorCode.InvalidPrinterSettings;
@@ -63,6 +69,19 @@ namespace CodeBase {
 				ErrorEx=wex;
 			}
 			return SettingsErrorCode==PrintoutErrorCode.Success;
+		}
+
+		///<summary>.NET asks Windows for the default printer each time anything of a document is asked that names no printer, a tenth of a second each, which was 4 tenths of the time of a page view: so the
+		///document names it. Nothing else changes, and a default printer that is changed before printing is followed. A printer that was chosen stays.</summary>
+		private void NameDefaultPrinter() {
+			if(_nameOfDefault!=null && _printDoc.PrinterSettings.PrinterName!=_nameOfDefault) {
+				return;
+			}
+			string name=PrinterReadings.Reader.GetNameOfDefault();
+			if(!string.IsNullOrEmpty(name)) {
+				_nameOfDefault=name;
+				_printDoc.PrinterSettings.PrinterName=name;
+			}
 		}
 
 		///<summary>The size of the paper, not turned: that of the printout, or the printer's own. For the zoom of a page view.</summary>
@@ -82,6 +101,16 @@ namespace CodeBase {
 					e.PageSettings.PaperSize=paperSize;
 				}
 			};
+		}
+
+		///<summary>For a page view: whether the paper that the printer answered before is still the one it has, by the number that Windows has for it now (PaperSize.RawKind). False for a paper without
+		///a number that says its size, so it is asked again. True for a printout with a paper of its own.</summary>
+		public bool IsPaperStill(int rawKind) {
+			if(_isPaperNamed) {
+				return true;
+			}
+			PaperSize paperSize=_printerReading?.Paper;
+			return paperSize!=null && paperSize.Kind!=PaperKind.Custom && paperSize.RawKind==rawKind;
 		}
 
 		///<summary></summary>
@@ -148,7 +177,6 @@ namespace CodeBase {
 				_printDoc.OriginAtMargins=(printoutOrigin==PrintoutOrigin.AtMargin)?true:false;
 			}
 			_printDoc.DefaultPageSettings.Margins=(margins??new Margins(25,25,40,40));
-			SizePaper=_printerReading.SizePaper;
 			if(paperSize==null) {
 				//This prevents a bug caused by some printer drivers not reporting their papersize.
 				//But remember that other countries use A4 paper instead of 8 1/2 x 11.

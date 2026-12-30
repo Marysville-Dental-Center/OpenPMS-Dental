@@ -159,8 +159,8 @@ Design section 13 ([fb4-revisions.md](../specs/fb4-revisions.md#13-fb-4j-a-print
   `LOGPIXELSY` above 0, an `EmfPlusOnly` metafile on the information context as `PreviewPrintController` makes each page);
   `TryUsePrinterThatDraws` (the printer's own `PaperSize` within 2 hundredths of an inch of a custom one, then Windows' default printer and
   the installed printers, the note for the title); `GetNoPrinterDrawsText`.
-- `PrinterL.PreviewClassic` and `RpPreview` call it before the preview window; `ControlChart.Tool_Print_Click` before its page count.
-  `MakeMarginsFitWithinHardMargins` catches `DivideByZeroException`, `Win32Exception` and `InvalidPrinterException` and keeps the margins.
+- `RpPreview` calls it before the preview window; `ControlChart.Tool_Print_Click` before its page count. Print Preview asks the same while its window is open (`PrinterL.AskForPreview`,
+  [SPEED](SPEED.md#print-preview-shows-first-built)), and takes the hard margins from the same answer, so .NET's `HardMarginX`, which divided by zero, is not read any more.
 - `ProgramEntry.IsPrinterFailure`: `DivideByZeroException` among the printer's kinds (still only when thrown in `System.Drawing` under
   `System.Drawing.Printing`).
 

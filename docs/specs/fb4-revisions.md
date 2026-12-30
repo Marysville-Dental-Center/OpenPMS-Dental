@@ -311,7 +311,8 @@ resolution, and a page picture is made, as the preview does. When it cannot:
    the printer is chosen, as before;
 3. when none can, a message names the printer, what failed and what to check (Microsoft Print to PDF draws on any computer), and no preview.
 
-Each step is logged without the printout's content. The hard margins are read safely: when .NET cannot read them, the margins stay as set.
+Each step is logged without the printout's content. The hard margins are read from the device that was checked. Print Preview shows its window first and asks beside it
+([SPEED](../port-notes/SPEED.md#print-preview-shows-first-built)).
 A `DivideByZeroException` thrown in .NET's printing code also counts as a printer's failure for the last-resort handler (FB-4f), so a
 printout outside the previews keeps the program running with FB-4f's message. A division by zero in the program's own page drawing still
 ends it.

@@ -72,6 +72,32 @@ Until the pages of a report are there, on a computer whose default printer makes
 
 The settings' part is now there for the first page view after the start alone. The drawing is as before.
 
+## Print Preview shows first: built
+
+- What took the time, by a profile: nothing but questions to the printer's driver, 98% of 3 seconds; drawing the pages takes milliseconds. Before the window showed, the printer was asked whether it can be used, for its
+  printable area, its paper (up to eight times for the zoom), its two hard margins, and whether it can draw (FB-4j). 43% was .NET looking for Windows' default printer again at each of these.
+- `ODprintout` names the default printer in its document (`NameDefaultPrinter`), so .NET doesn't look for it. That helps every report and everything that is printed too. One that is changed before printing is followed.
+- `PrinterL.AskForPreview` asks everything in one round (`AskPrinter`: can it draw, the hard margins, the number of its paper), on another thread, while Print Preview is open already. A network printer that takes long
+  doesn't hold the program, and the window can be closed. The document is given to the window after the answer; until then only the area around the pages is drawn (`ODPrintPreviewControl.IsWaiting`).
+- The paper that the printer answered before is good only while Windows has the same paper for it; when it was changed, the printer is asked again.
+- What was said in a message before the window is said over it now: a printer that can't be used, and no printer that can draw. The window closes then.
+- The pages, margins, zoom and the print are as before.
+- Tests: `FB2Tests/PreviewOpeningTests.cs`: how often the printer is asked for its sizes, the window that shows while a printer takes long, and margins and paper as .NET says them. `OPMS_PREVIEW_MEASURE` names a file
+  for the times.
+
+With Microsoft Print to PDF, the median of six, in milliseconds:
+
+| Print Preview | Window, before | Pages, before | Window | Pages |
+|---|---|---|---|---|
+| 1 page | 3,530 | 3,480 | 59 | 586 |
+| 1 page with a paper of its own | 2,740 | 2,640 | 60 | 536 |
+| 5 pages | 6,160 | 6,100 | 69 | 995 |
+
+## Graphic Reports without tabs of their own: built
+
+The default tabs were added one after the other. Each built all those before it again, and the ones by provider and by clinic read all the data again. `DashboardTabCtrl.AddDefaultTabs` builds and reads them once. Tabs that
+were saved were always read once. Test: `BPROCTests` `GraphicReports_TheDefaultTabsAreBuiltOnce`; three tabs took 2,890 milliseconds there, now 980.
+
 ## Before
 
 `PerfTests` ([testing.md](../develop/testing.md)) with synthetic data: a practice of ordinary size, the program (Debug build) and the database on one computer, a relay

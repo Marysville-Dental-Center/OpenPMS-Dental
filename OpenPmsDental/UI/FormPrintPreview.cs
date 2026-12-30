@@ -1,5 +1,7 @@
 using System;
+using System.Drawing;
 using System.Drawing.Printing;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using CodeBase;
 
@@ -9,6 +11,10 @@ namespace OpenPmsDental.UI{
 		///<summary>The pictures of the window's toolbar ImageList by index (UI-9b-4, docs/port-notes/UI-9b.md, section 5): the purposes of today's ImageIndex pictures in their order, as icons (ToolBarOD.SetImageListIcons), so a plug-in's button set by ImageIndex still shows the same purpose.</summary>
 		public static readonly EnumIcons[] ArrayIconsImageList=new EnumIcons[] { EnumIcons.Print,EnumIcons.ArrowLeft,EnumIcons.ArrowRight };
 		private ODprintout _printout;
+		///<summary>The printer is being asked (PrinterL.AskForPreview); the document is not to be touched until it answered.</summary>
+		private bool _isAskingPrinter;
+		///<summary>Print was pressed while the printer was asked: done when it answered.</summary>
+		private bool _isPrintPressed;
 
 		///<summary>Uses the following ODprintout fields: Situation, TotalPages, PrintedItem.</summary>
 		public FormPrintPreview(ODprintout printout) {
@@ -19,37 +25,58 @@ namespace OpenPmsDental.UI{
 			_printout.PrintDoc.EndPrint+=(sender,e)=>SetPageNumText();
 		}
 
-		private void FormPrintPreview_Load(object sender, System.EventArgs e) {
+		private async void FormPrintPreview_Load(object sender, System.EventArgs e) {
 			LayoutToolBar();
 			if(_printout.SettingsErrorCode!=PrintoutErrorCode.Success) {
 				PrinterL.ShowError(_printout);
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
-			LoadPrintDocument(_printout.PrintDoc);
+			//The window shows first: a printer takes a second to answer, one of the network longer
+			_isAskingPrinter=true;
+			printPreviewControl2.IsWaiting=true;
+			PrinterL.PreviewPrinter previewPrinter;
+			try {
+				previewPrinter=await Task.Run(() => PrinterL.AskForPreview(_printout));
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				Logger.WriteLine("The printer could not be asked for a preview: "+ex.GetType().Name,"Printing");
+				previewPrinter=new PrinterL.PreviewPrinter { Refusal=PrinterL.GetNoPrinterDrawsText("",ex.GetType().Name) };
+			}
+			if(IsDisposed) {//closed meanwhile
+				return;
+			}
+			if(previewPrinter.Refusal!="") {
+				MessageBox.Show(this,previewPrinter.Refusal);
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
+			_isAskingPrinter=false;
+			if(previewPrinter.Note!="") {
+				Text+=" - "+previewPrinter.Note;
+			}
+			LoadPrintDocument(_printout.PrintDoc,previewPrinter.SizePaper);
+			if(_isPrintPressed) {
+				OnPrint_Click();
+			}
 		}
 
-		private void LoadPrintDocument(PrintDocument printdoc) {
+		///<summary>sizePaper: that of the document. Asking the document for it asks the printer each time.</summary>
+		private void LoadPrintDocument(PrintDocument printdoc,Size sizePaper) {
 			//if document fits within window, then don't zoom it bigger; leave it at 100%
-			if(printdoc.DefaultPageSettings.PaperSize.Height<printPreviewControl2.ClientSize.Height
-				&& printdoc.DefaultPageSettings.PaperSize.Width<printPreviewControl2.ClientSize.Width)
-			{
+			if(sizePaper.Height<printPreviewControl2.ClientSize.Height && sizePaper.Width<printPreviewControl2.ClientSize.Width) {
 				printPreviewControl2.Zoom=1;
 			}
 			//if document ratio is taller than screen ratio, shrink by height.
-			else if(printdoc.DefaultPageSettings.PaperSize.Height
-				/printdoc.DefaultPageSettings.PaperSize.Width
-				> printPreviewControl2.ClientSize.Height / printPreviewControl2.ClientSize.Width)
-			{
-				printPreviewControl2.Zoom=((double)printPreviewControl2.ClientSize.Height
-					/(double)printdoc.DefaultPageSettings.PaperSize.Height);
+			else if(sizePaper.Height/sizePaper.Width > printPreviewControl2.ClientSize.Height/printPreviewControl2.ClientSize.Width) {
+				printPreviewControl2.Zoom=(double)printPreviewControl2.ClientSize.Height/sizePaper.Height;
 			}
 			//otherwise, shrink by width
 			else{
-				printPreviewControl2.Zoom=((double)printPreviewControl2.ClientSize.Width
-					/(double)printdoc.DefaultPageSettings.PaperSize.Width);
+				printPreviewControl2.Zoom=(double)printPreviewControl2.ClientSize.Width/sizePaper.Width;
 			}
 			printPreviewControl2.Document=printdoc;
+			printPreviewControl2.IsWaiting=false;
 		}
 
 		///<summary>Causes the toolbar to be laid out again.</summary>
@@ -91,6 +118,10 @@ namespace OpenPmsDental.UI{
 		}
 
 		private void OnPrint_Click() {
+			if(_isAskingPrinter) {
+				_isPrintPressed=true;
+				return;
+			}
 			if(_printout.PrintDoc.OriginAtMargins) {
 				//In the sheets framework,we had to set margins to 20 because of a bug in their preview control.
 				//We now need to set it back to 0 for the actual printing.
@@ -108,7 +139,7 @@ namespace OpenPmsDental.UI{
 		}
 
 		private void OnBack_Click(){
-			if(printPreviewControl2.StartPage==0) return;
+			if(_isAskingPrinter || printPreviewControl2.StartPage==0) return;
 			printPreviewControl2.StartPage--;
 			SetPageNumText();
 			ToolBarMain.Invalidate();
@@ -116,6 +147,7 @@ namespace OpenPmsDental.UI{
 
 		private void OnFwd_Click(){
 			//if(printPreviewControl2.StartPage==totalPages-1) return;
+			if(_isAskingPrinter) return;
 			printPreviewControl2.StartPage++;
 			SetPageNumText();
 			ToolBarMain.Invalidate();
