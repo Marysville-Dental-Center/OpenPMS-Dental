@@ -32,6 +32,7 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 				: throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,nameof(PerioExam.PerioExamNum));
 			perioExam.DateTMeasureEdit=ToTime(perioExamWhole);
 			perioExam.ProvNum=perioExamWhole.ProvNum??0;
+			perioExam.Note=perioExamWhole.Note??"";//the window lists the exam at once, without reading it again
 			return perioExamWhole.Measures.Select(x => ToMeasure(x,perioExam.PerioExamNum)).ToList();
 		}
 

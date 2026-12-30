@@ -155,8 +155,10 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void CopyPrevious_NamesTheExam_AndSkippedTeethAreOneSave() {
 			_kit.Api.Serve(ApiOperations.CreatePerioExam,call => MakeWhole(MakeExam()));
-			PerioSaves.Create(new object(),new B.PerioExam { PatNum=5,ExamDate=new DateTime(2026,3,4) },PerioSaves.KindCopy,new List<int>(),perioExamNumCopied:30);
+			B.PerioExam perioExamNew=new B.PerioExam { PatNum=5,ExamDate=new DateTime(2026,3,4) };
+			PerioSaves.Create(new object(),perioExamNew,PerioSaves.KindCopy,new List<int>(),perioExamNumCopied:30);
 			Assert.AreEqual(30,(long)_kit.GetBody()["CopyFrom"]!);
+			Assert.AreEqual(MakeExam().Note??"",perioExamNew.Note,"The window lists it at once: without a text Add ended with an error.");
 			Assert.IsFalse(_kit.GetBody().ContainsKey("Measures"));
 			_kit.Store(MakeExam());
 			_kit.Api.Serve(ApiOperations.SetPerioExamSkippedTeeth,call => MakeWhole(MakeExam()),call => "/perioexams/31");
