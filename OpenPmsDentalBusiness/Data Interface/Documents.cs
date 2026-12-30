@@ -85,7 +85,8 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Document>(MethodBase.GetCurrentMethod(),docNum,doReturnNullIfNotFound);
 			}
-			Document document=Crud.DocumentCrud.SelectOne(docNum);
+			//PLAIN-READS: getDocumentView, which every module may ask. The image itself in the row, for images kept in the database, is not told: a file is asked for (ImageFiles).
+			Document document=Api.ImagesArea.ImageFiles.IsOn ? Api.ImagesArea.ImageRecords.GetDocument(docNum,0) : Crud.DocumentCrud.SelectOne(docNum);
 			if(document==null && !doReturnNullIfNotFound) {
 				return new Document();
 			}

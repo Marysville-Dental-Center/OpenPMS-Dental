@@ -104,7 +104,7 @@ Some places read rows for a yes or no that the program or the save has already. 
 | Edit Procedures, for several at once | the patient's claim procedures | those of the chosen procedures, and on Save only when the provider changes |
 | Edit Appointment, quick add; the insurance history of an eligibility answer | the claim procedures | nothing: the API works out the estimates and moves the history rows |
 
-## The ledger, and a patient's note
+## The ledger, a patient's note and one image
 
 | Reader | Asks | |
 |---|---|---|
@@ -113,6 +113,7 @@ Some places read rows for a yes or no that the program or the save has already. 
 | `PayPlans.GetForPats` | `listPayPlans` by patients, and by guarantor | a plan that is both, once |
 | `Adjustments.GetForProcs`, `Refresh`, `GetPatientData` | `listAdjustments` by procedures, by patient | by date |
 | `PatientNotes.Refresh` | `getPatientNote` for the patient and for the guarantor | |
+| `Documents.GetByNum` | `getDocumentView`, which every module may ask | what somebody wrote about an image is not known to who opens it only to choose it, and the image itself is never in the row: it is asked for as a file |
 
 The number 0 is what a row has that belongs to none. It is never asked for.
 

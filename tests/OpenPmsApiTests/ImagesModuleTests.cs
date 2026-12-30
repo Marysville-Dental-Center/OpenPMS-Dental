@@ -346,8 +346,11 @@ namespace OpenPmsApi.Tests {
 			string ToText(DataTable table) => string.Join("\n",table.Rows.Cast<DataRow>().Select(x => string.Join(" | ",arrayColumns.Select(y => x[y].ToString()))));
 			Assert.AreEqual(ToText(tableDb),ToText(tableApi));
 			ImageViewData imageViewData=ImageViewReads.Get(_imagesDb.Photo.DocNum,0,_imagesDb.Anna.PatNum)!;
-			AssertSame(Documents.GetByNum(_imagesDb.Photo.DocNum),imageViewData.Document!);
-			AssertSame(Documents.GetByNum(_imagesDb.Signed.DocNum),ImageRecords.GetDocument(_imagesDb.Signed.DocNum,_imagesDb.Anna.PatNum)!);
+			AssertSame(OpenPmsDentalBusiness.Crud.DocumentCrud.SelectOne(_imagesDb.Photo.DocNum),imageViewData.Document!);
+			AssertSame(OpenPmsDentalBusiness.Crud.DocumentCrud.SelectOne(_imagesDb.Signed.DocNum),Documents.GetByNum(_imagesDb.Signed.DocNum));
+			Assert.IsNull(Documents.GetByNum(999999,doReturnNullIfNotFound:true));
+			Assert.AreEqual(0,Documents.GetByNum(999999).DocNum);
+			AssertSame(OpenPmsDentalBusiness.Crud.DocumentCrud.SelectOne(_imagesDb.Signed.DocNum),ImageRecords.GetDocument(_imagesDb.Signed.DocNum,_imagesDb.Anna.PatNum)!);
 			AssertSame(DocumentAdjusts.GetForDoc(_imagesDb.Photo.DocNum),imageViewData.GetAdjust(_imagesDb.Photo.DocNum)!);
 			AssertSameRows(DrawingsOfDb.RefreshForDoc(_imagesDb.Photo.DocNum),imageViewData.ListImageDraws);
 			Assert.IsNull(imageViewData.Place);
