@@ -79,7 +79,7 @@ namespace OpenPmsDental {
 			}
 			List<Patient> listPatients=Patients.GetPatsToChangeStatus(_patientStatusFrom,odDatePickerSince.GetDateTime()
 				,includeTPProc,includeCompletedProc,includeAppointments,listClinicNums);
-			List<PatientLink> listPatientLinks=PatientLinks.GetLinks(listPatients.Select(x => x.PatNum).ToList(),PatientLinkType.Merge);
+			List<PatientLink> listPatientLinks=PatientLinks.GetMergeLinks(listPatients.Select(x => x.PatNum).ToList());
 			for(int i=listPatients.Count-1;i>=0;i--) {
 				if(PatientLinks.WasPatientMerged(listPatients[i].PatNum,listPatientLinks)) {
 					listPatients.RemoveAt(i);

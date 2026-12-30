@@ -383,7 +383,7 @@ namespace OpenPmsDental{
 
 		///<summary>Checks to see if patient was previously merged. If so, prompts asking if you'd like to switch and returns the switched patient, otherwise returns null.</summary>
 		public static Patient GetPatientMergePrompt(long patNum) {
-			List<PatientLink> listPatientLinks=PatientLinks.GetLinks(patNum,PatientLinkType.Merge);
+			List<PatientLink> listPatientLinks=PatientLinks.GetMergeLinks(new List<long> { patNum });
 			if(!PatientLinks.WasPatientMerged(patNum,listPatientLinks)) {
 				return null;
 			}

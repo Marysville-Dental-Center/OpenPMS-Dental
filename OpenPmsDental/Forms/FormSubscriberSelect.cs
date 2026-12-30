@@ -29,7 +29,7 @@ namespace OpenPmsDental{
 		}
 
 		private void FormSubscriberSelect_Load(object sender, System.EventArgs e) {
-			_listPatientLinksMerge=PatientLinks.GetLinks(_family.ListPats.Select(x => x.PatNum).ToList(),PatientLinkType.Merge);
+			_listPatientLinksMerge=PatientLinks.GetMergeLinks(_family.ListPats.Select(x => x.PatNum).ToList());
 			FillList();
 		}
 

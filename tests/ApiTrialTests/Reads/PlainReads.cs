@@ -70,7 +70,7 @@ namespace ApiTrialTests.Reads {
 
 		///<summary>What the switch to the chart that was kept goes by: whether, and to whom.</summary>
 		private static string ShowMerges(long patNum) {
-			List<PatientLink> listPatientLinks=PatientLinks.GetLinks(patNum,PatientLinkType.Merge);
+			List<PatientLink> listPatientLinks=PatientLinks.GetMergeLinks(new List<long> { patNum });
 			if(!PatientLinks.WasPatientMerged(patNum,listPatientLinks)) {
 				return "not merged";
 			}

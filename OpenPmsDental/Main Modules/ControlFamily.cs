@@ -1511,7 +1511,7 @@ namespace OpenPmsDental{
 						if(_family.ListPats[i].PatNum==_patient.PatNum) {
 							continue;
 						}
-						List<PatientLink> listPatientLinks=IsReadThroughApi ? _loadData.ListMergeLinks : PatientLinks.GetLinks(_family.ListPats[i].PatNum,PatientLinkType.Merge);//If there is another family member, make sure it is merged.  
+						List<PatientLink> listPatientLinks=IsReadThroughApi ? _loadData.ListMergeLinks : PatientLinks.GetMergeLinks(new List<long> { _family.ListPats[i].PatNum });//If there is another family member, make sure it is merged.  
 						if(listPatientLinks.Count==0 || !listPatientLinks.Exists(x => x.PatNumFrom==_family.ListPats[i].PatNum)) {//If it's not merged, user can't move guarantor.
 							MessageBox.Show(Lan.g(this,"You cannot move the guarantor.  If you wish to move the guarantor, you must make another family member the guarantor first."));
 							return;

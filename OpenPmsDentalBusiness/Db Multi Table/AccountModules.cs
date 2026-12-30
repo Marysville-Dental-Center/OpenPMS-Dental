@@ -121,8 +121,8 @@ namespace OpenPmsDentalBusiness {
 			//The super family's too: its list leaves out who was merged into another patient.
 			Action getMergeLinks=new Action(() => {
 				Logger.LogAction("PatientLinks.GetLinks",LogPath.AccountModule,() => 
-					retVal.ListMergeLinks=PatientLinks.GetLinks(fam.GetPatNums()
-						.Union((retVal.SuperFamilyMembers??new List<Patient>()).Select(x => x.PatNum)).ToList(),PatientLinkType.Merge));
+					retVal.ListMergeLinks=PatientLinks.GetMergeLinks(fam.GetPatNums()
+						.Union((retVal.SuperFamilyMembers??new List<Patient>()).Select(x => x.PatNum)).ToList()));
 			});
 			Action getPrePayForFam=new Action(() => {
 				Logger.LogAction("PaySplits.GetPrepayForFam",LogPath.AccountModule,() => 

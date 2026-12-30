@@ -127,7 +127,7 @@ namespace OpenPmsDental {
 			_listRecalls=_patientAppointments?.ListRecalls??Recalls.GetList(_family.ListPats.ToList());
 			//Appointment[] aptsOnePat;
 			List<PatientLink> listPatientLinks=_patientAppointments!=null ? new List<PatientLink>()//the API leaves those who were merged out
-				: PatientLinks.GetLinks(_family.ListPats.Select(x => x.PatNum).ToList(),PatientLinkType.Merge);
+				: PatientLinks.GetMergeLinks(_family.ListPats.Select(x => x.PatNum).ToList());
 			listViewFamily.Items.Clear();
 			ListViewItem listViewItem;
 			DateTime dateDue;

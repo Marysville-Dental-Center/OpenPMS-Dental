@@ -65,11 +65,11 @@ namespace OpenPmsDentalBusiness {
 				data.DiscountPlan=DiscountPlans.GetPlan(data.DiscountPlanSub.DiscountPlanNum);
 			}
 			//always check immediate family for patientlinks, regardless of if they are in the super family or not.
-			data.ListMergeLinks=PatientLinks.GetLinks(data.Fam.ListPats.Select(x => x.PatNum).ToList(),PatientLinkType.Merge);
+			data.ListMergeLinks=PatientLinks.GetMergeLinks(data.Fam.ListPats.Select(x => x.PatNum).ToList());
 			//If there is a super family, include those patientlink records as well.
 			if(data.SuperFamilyMembers!=null && data.SuperFamilyMembers.Count>0) {
 				//Need to include super family merge links to identify patients that were merged.
-				data.ListMergeLinks.AddRange(PatientLinks.GetLinks(data.SuperFamilyMembers.Select(x => x.PatNum).ToList(),PatientLinkType.Merge));
+				data.ListMergeLinks.AddRange(PatientLinks.GetMergeLinks(data.SuperFamilyMembers.Select(x => x.PatNum).ToList()));
 			}
 			if(doCreateSecLog) {
 				SecurityLogs.MakeLogEntry(EnumPermType.FamilyModule,patNum,"");

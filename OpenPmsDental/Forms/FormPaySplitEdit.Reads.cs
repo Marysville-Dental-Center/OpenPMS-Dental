@@ -20,7 +20,7 @@ namespace OpenPmsDental {
 			if(Facts!=null) {
 				return _family.ListPats.Where(x => !Facts.IsMerged(x.PatNum)).ToList();
 			}
-			List<PatientLink> listPatientLinks=PatientLinks.GetLinks(_family.ListPats.Select(x => x.PatNum).ToList(),PatientLinkType.Merge);
+			List<PatientLink> listPatientLinks=PatientLinks.GetMergeLinks(_family.ListPats.Select(x => x.PatNum).ToList());
 			return _family.ListPats.Where(x => !PatientLinks.WasPatientMerged(x.PatNum,listPatientLinks)).ToList();
 		}
 

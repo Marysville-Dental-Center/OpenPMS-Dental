@@ -148,7 +148,7 @@ namespace ApiTrialTests.Reads {
 
 		private static DataSet ShowOtherDirect(long patNum) {
 			Family family=Patients.GetFamily(patNum);
-			List<PatientLink> listPatientLinks=PatientLinks.GetLinks(family.ListPats.Select(x => x.PatNum).ToList(),PatientLinkType.Merge);
+			List<PatientLink> listPatientLinks=PatientLinks.GetMergeLinks(family.ListPats.Select(x => x.PatNum).ToList());
 			List<OpenPmsDentalBusiness.Recall> listRecalls=Recalls.GetList(family.ListPats.ToList()).FindAll(x => x.RecallTypeNum==RecallTypes.PerioType || x.RecallTypeNum==RecallTypes.ProphyType);
 			return ShowOther(family.GetPatient(patNum),family.ListPats[0].FamFinUrgNote,family.ListPats.Where(x => !PatientLinks.WasPatientMerged(x.PatNum,listPatientLinks)),listRecalls,Appointments.GetApptOthersForPat(patNum),
 				Appointments.GetUnschedApptsForPat(patNum),Appointments.HasOutstandingAppts(patNum));

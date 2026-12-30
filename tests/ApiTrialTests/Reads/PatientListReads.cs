@@ -277,7 +277,7 @@ namespace ApiTrialTests.Reads {
 					yield return new ReadCase(patientStatus+", without"+(isWithoutPlanned ? " treatment planned" : "")+(isWithoutCompleted ? " completed" : "")+(isWithoutAppointments ? " appointments" : "")+" since "+ToDay(dateSince)+", "
 						+DescribeClinic(clinicNum),() => {
 							List<Patient> listPatients=Patients.GetPatsToChangeStatus(patientStatus,dateSince,isWithoutPlanned,isWithoutCompleted,isWithoutAppointments,listClinicNums);
-							List<PatientLink> listPatientLinks=PatientLinks.GetLinks(listPatients.Select(x => x.PatNum).ToList(),PatientLinkType.Merge);
+							List<PatientLink> listPatientLinks=PatientLinks.GetMergeLinks(listPatients.Select(x => x.PatNum).ToList());
 							return ShowStatus(listPatients.FindAll(x => !PatientLinks.WasPatientMerged(x.PatNum,listPatientLinks)),isRouted:false);
 						},() => ShowStatus(PatientListCalls.GetPatientsForStatus(patientStatus,dateSince,isWithoutPlanned,isWithoutCompleted,isWithoutAppointments,listClinicNums),isRouted:true)) {
 						Rules=new ReadRules { Keys={ [ReadResult.NAME]="PatNum" } } };

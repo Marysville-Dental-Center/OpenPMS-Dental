@@ -73,14 +73,20 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PatientLink>>(MethodBase.GetCurrentMethod(),listPatNums,patLinkType);
 			}
-			if(patLinkType==PatientLinkType.Merge && Api.PatientsArea.FamilyRows.IsOn()) {//PLAIN-READS
-				return Api.PatientsArea.FamilyRows.GetMergeLinks(listPatNums);
-			}
 			string command="SELECT * FROM patientlink "
 				+"WHERE (PatNumTo IN("+string.Join(",",listPatNums.Select(x => POut.Long(x)))+") "
 					+"OR PatNumFrom IN("+string.Join(",",listPatNums.Select(x => POut.Long(x)))+")) "
 				+"AND LinkType="+POut.Int((int)patLinkType);
 			return Crud.PatientLinkCrud.SelectMany(command);
+		}
+
+		///<summary>The merges of these patients, for WasPatientMerged. Through the OpenPMS API (PLAIN-READS) only those from them, which is what WasPatientMerged looks for.</summary>
+		public static List<PatientLink> GetMergeLinks(List<long> listPatNums) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.PatientsArea.FamilyRows.IsOn()) {
+				return Api.PatientsArea.FamilyRows.GetMergeLinks(listPatNums);
+			}
+			return GetLinks(listPatNums,PatientLinkType.Merge);
 		}
 
 		///<summary>Gets all the PatNums that are linked to this PatNum and all the PatNums that are linked to those PatNums, etc. Always returns a list
@@ -262,7 +268,7 @@ namespace OpenPmsDentalBusiness{
 		///original merge.</summary>
 		public static bool WasPatientMerged(long patNum,List<PatientLink> listMergeLinks=null) {
 			Meth.NoCheckMiddleTierRole();
-			listMergeLinks=listMergeLinks??GetLinks(patNum,PatientLinkType.Merge);
+			listMergeLinks=listMergeLinks??GetMergeLinks(new List<long> { patNum });
 			PatientLink mergeLink=listMergeLinks.OrderBy(x => x.DateTimeLink).LastOrDefault(x => x.PatNumFrom==patNum);
 			if(mergeLink==null) {
 				return false;//This patient has never been merged into another patient.
@@ -292,7 +298,7 @@ namespace OpenPmsDentalBusiness{
 					isCircle=true;
 					break;
 				}
-				List<PatientLink> listMergeLinks=GetLinks(patNumFrom,PatientLinkType.Merge);
+				List<PatientLink> listMergeLinks=GetMergeLinks(new List<long> { patNumFrom });
 				if(!WasPatientMerged(patNumFrom,listMergeLinks)) {
 					break;
 				}
