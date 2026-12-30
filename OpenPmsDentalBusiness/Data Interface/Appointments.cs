@@ -370,6 +370,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Appointment>>(MethodBase.GetCurrentMethod(),patNumArray);
 			}
+			if(Api.AppointmentsArea.AppointmentCalls.IsPlainReadOn()) {//PLAIN-READS
+				return Api.AppointmentsArea.AppointmentRows.GetOfPatients(patNumArray);
+			}
 			string command="SELECT * FROM appointment WHERE PatNum IN("+string.Join(",",patNumArray.Select(x => POut.Long(x)))+") ORDER BY AptDateTime";
 			return Crud.AppointmentCrud.TableToList(Db.GetTable(command));
 		}
@@ -451,6 +454,9 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(listProcedures.Count < 1) {
 				return new List<Appointment>();
+			}
+			if(Api.AppointmentsArea.AppointmentCalls.IsPlainReadOn()) {//PLAIN-READS
+				return Api.AppointmentsArea.AppointmentRows.GetMany(listProcedures.SelectMany(x => new[] { x.AptNum,x.PlannedAptNum }));
 			}
 			string command="SELECT * FROM appointment "
 				+"WHERE AptNum IN("+string.Join(",",listProcedures.Select(x => x.AptNum).Distinct().ToList())+") "
@@ -2417,8 +2423,7 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Returns all appointments for the given patient, ordered from earliest to latest. Used in statements, appt cards, OtherAppts window, etc.</summary>
 		public static Appointment[] GetForPat(long patNum) {
 			if(Api.AppointmentsArea.AppointmentCalls.IsPlainReadOn()) {//PLAIN-READS
-				return patNum<=0 ? new Appointment[0] : Api.Rows.ApiRows.List(new Api.Rows.AppointmentFilter { PatNum=patNum })
-					.FindAll(x => x.AptDateTime.Year>=1880 || x.AptStatus!=ApptStatus.UnschedList).OrderBy(x => x.AptDateTime).ThenBy(x => x.AptNum).ToArray();
+				return Api.AppointmentsArea.AppointmentRows.GetOfPatient(patNum).ToArray();
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Appointment[]>(MethodBase.GetCurrentMethod(),patNum);
@@ -2435,6 +2440,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<Appointment> GetPatientData(long patNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Appointment>>(MethodBase.GetCurrentMethod(),patNum);
+			}
+			if(Api.AppointmentsArea.AppointmentCalls.IsPlainReadOn()) {//PLAIN-READS
+				return Api.AppointmentsArea.AppointmentRows.GetOfPatient(patNum);
 			}
 			string command=
 				"SELECT * FROM appointment "
@@ -2509,10 +2517,8 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Appointment>>(MethodBase.GetCurrentMethod(),listPatNums);
 			}
-			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Appointments)) {//READS-APPT-LISTS
-				DateTime dateTimeNow=Api.PracticeClock.FromApi(DateTimeOffset.Now);
-				return Api.Rows.ApiRows.List(new Api.Rows.AppointmentFilter { PatNums=listPatNums,AptStatus=ApptStatus.Scheduled,DateStart=dateTimeNow })
-					.Where(x => x.AptDateTime>dateTimeNow).OrderBy(x => x.AptDateTime).ToList();
+			if(Api.AppointmentsArea.AppointmentCalls.IsPlainReadOn()) {//PLAIN-READS
+				return Api.AppointmentsArea.AppointmentRows.GetFuture(listPatNums);
 			}
 			string command="SELECT * FROM appointment "
 				+"WHERE PatNum IN ("+string.Join(",",listPatNums.Select(x => POut.Long(x)))+") "
@@ -2526,6 +2532,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<Appointment> GetFutureSchedApts() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Appointment>>(MethodBase.GetCurrentMethod());
+			}
+			if(Api.AppointmentsArea.AppointmentCalls.IsPlainReadOn()) {//PLAIN-READS
+				return Api.AppointmentsArea.AppointmentRows.GetFuture(null);
 			}
 			string command="SELECT * FROM appointment "
 				+"WHERE AptDateTime > "+DbHelper.Now()+" "
@@ -2677,6 +2686,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<Appointment> GetTodaysApptsForPat(long patNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Appointment>>(MethodBase.GetCurrentMethod(),patNum);
+			}
+			if(Api.AppointmentsArea.AppointmentCalls.IsPlainReadOn()) {//PLAIN-READS
+				return Api.AppointmentsArea.AppointmentRows.GetOfDay(patNum,DateTime.Today);
 			}
 			List<Appointment> listAppointments=new List<Appointment>();
 			string command=$"SELECT * FROM appointment WHERE PatNum={POut.Long(patNum)} " +
@@ -2999,6 +3011,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<Appointment> GetUnschedApptsForPat(long patNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Appointment>>(MethodBase.GetCurrentMethod(),patNum);
+			}
+			if(Api.AppointmentsArea.AppointmentCalls.IsPlainReadOn()) {//PLAIN-READS
+				return Api.AppointmentsArea.AppointmentRows.GetOfPatients(new[] { patNum },ApptStatus.UnschedList);
 			}
 			string command=$"SELECT * FROM appointment WHERE AptStatus={POut.Int((int)ApptStatus.UnschedList)} AND PatNum={POut.Long(patNum)} ORDER BY AptDateTime";
 			return Crud.AppointmentCrud.SelectMany(command);
@@ -5037,6 +5052,9 @@ namespace OpenPmsDentalBusiness{
 		public static bool HasOutstandingAppts(long patNum,bool excludePlannedAppts=false) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),patNum,excludePlannedAppts);
+			}
+			if(Api.AppointmentsArea.AppointmentCalls.IsPlainReadOn()) {//PLAIN-READS
+				return Api.AppointmentsArea.AppointmentRows.HasOutstanding(patNum,excludePlannedAppts);
 			}
 			string command="SELECT COUNT(*) FROM appointment "
 				+"WHERE PatNum='"+POut.Long(patNum)+"' "

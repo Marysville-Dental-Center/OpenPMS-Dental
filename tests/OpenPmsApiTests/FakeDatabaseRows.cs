@@ -85,7 +85,7 @@ namespace OpenPmsApi.Tests {
 		///<summary>By the filters that the reads use: a column, or many values of one (PatNums). The patients' list has no deleted ones unless they are asked for by their status.</summary>
 		private static JsonObject MakeList(MySqlConnection mySqlConnection,ApiRowTable apiRowTable,Dictionary<string,string> dictQuery,Func<string,bool> funcHasRight) {
 			string where=string.Concat(dictQuery.Where(x => x.Key!="Limit" && x.Key!="Offset").Select(x => " AND "+(FindDayColumn(apiRowTable,x.Key) is ApiRowColumn apiRowColumn
-				? "DATE("+apiRowColumn.Name+")"+(x.Key.EndsWith("From",StringComparison.Ordinal) ? ">=" : "<=")+"'"+DateTime.Parse(x.Value,CultureInfo.InvariantCulture).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)+"'"
+				? "DATE("+apiRowColumn.Name+")"+(IsFrom(x.Key) ? ">=" : "<=")+"'"+DateTime.Parse(x.Value,CultureInfo.InvariantCulture).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)+"'"
 				: GetColumn(apiRowTable,x.Key)+" IN ("+string.Join(",",x.Value.Split(',').Select(y => ToNumber(apiRowTable,x.Key,y)))+")")));
 			if(apiRowTable==_tablePatient && !dictQuery.ContainsKey(nameof(DbPatient.PatStatus))) {
 				where+=" AND PatStatus!="+(int)PatientStatus.Deleted;
@@ -97,10 +97,18 @@ namespace OpenPmsApi.Tests {
 				["Next"]=listRows.Count>limit ? "/api/v1"+apiRowTable.Collection+"?Offset="+(offset+limit).ToString(CultureInfo.InvariantCulture) : null,["ServerDateTime"]="2026-12-01T00:00:00Z" };
 		}
 
-		///<summary>ProcDateFrom and ProcDateTo: from a day on and up to one, both with it. Null for another filter.</summary>
+		///<summary>ProcDateFrom and ProcDateTo, an appointment's DateStart and DateEnd: from a day on and up to one, both with it. Null for another filter.</summary>
 		internal static ApiRowColumn? FindDayColumn(ApiRowTable apiRowTable,string filter) {
+			if(apiRowTable.TypeRow==typeof(OpenPmsDentalBusiness.Appointment) && (filter=="DateStart" || filter=="DateEnd")) {
+				return apiRowTable.Columns.First(x => x.Name=="AptDateTime");
+			}
 			string column=filter.EndsWith("From",StringComparison.Ordinal) ? filter.Substring(0,filter.Length-4) : filter.EndsWith("To",StringComparison.Ordinal) ? filter.Substring(0,filter.Length-2) : "";
 			return apiRowTable.Columns.FirstOrDefault(x => x.Name==column && (x.Kind==ApiRowKind.Date || x.Kind==ApiRowKind.DateTime));
+		}
+
+		///<summary>Of the two filters of a day column.</summary>
+		internal static bool IsFrom(string filter) {
+			return filter=="DateStart" || filter.EndsWith("From",StringComparison.Ordinal);
 		}
 
 		///<summary>PatNum and PatNums are the same column, as are Status and Statuses.</summary>

@@ -347,6 +347,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Claim>>(MethodBase.GetCurrentMethod(),listClaimNums);
 			}
+			if(Api.ClaimsArea.ClaimProcRows.IsOn()) {//PLAIN-READS
+				return Api.ClaimsArea.ClaimRows.GetMany(listClaimNums);
+			}
 			string command=$"SELECT * FROM claim WHERE ClaimNum IN ({string.Join(",",listClaimNums)})";
 			return ClaimCrud.SelectMany(command);
 		}
@@ -358,6 +361,9 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Claim>>(MethodBase.GetCurrentMethod(),patNum);
+			}
+			if(Api.ClaimsArea.ClaimProcRows.IsOn()) {//PLAIN-READS
+				return Api.ClaimsArea.ClaimRows.GetOfPatient(patNum);
 			}
 			string command=
 				"SELECT * FROM claim"

@@ -351,7 +351,7 @@ namespace OpenPmsApi.Tests {
 				ApiRowColumn? apiRowColumnDay=FakeDatabaseRows.FindDayColumn(apiRowTable,name);
 				if(apiRowColumnDay!=null) {
 					enumerableRows=enumerableRows.Where(x => x[apiRowColumnDay.Name]!=null
-						&& string.CompareOrdinal(x[apiRowColumnDay.Name]!.GetValue<string>().Substring(0,10),value.Substring(0,10))*(name.EndsWith("From",StringComparison.Ordinal) ? 1 : -1)>=0);
+						&& string.CompareOrdinal(x[apiRowColumnDay.Name]!.GetValue<string>().Substring(0,10),value.Substring(0,10))*(FakeDatabaseRows.IsFrom(name) ? 1 : -1)>=0);
 					continue;
 				}
 				ApiRowColumn apiRowColumn=apiRowTable.Columns.FirstOrDefault(x => x.Name==name)??throw new Refusal(501,"not_implemented","The stand-in does not know this filter.",name);

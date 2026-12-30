@@ -143,6 +143,9 @@ namespace OpenPmsDentalBusiness{
 			if(listEtransNums.Length==0) {
 				return new List<Etrans>();
 			}
+			if(Api.ClaimsArea.ClaimProcRows.IsOn()) {//PLAIN-READS
+				return Api.ClaimsArea.ClaimRows.GetEtranss(listEtransNums);
+			}
 			string command="SELECT * FROM etrans WHERE EtransNum IN ("+String.Join(",",listEtransNums.Select(x => POut.Long(x)))+")";
 			return Crud.EtransCrud.SelectMany(command);
 		}

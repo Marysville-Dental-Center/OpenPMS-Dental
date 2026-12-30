@@ -11,6 +11,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using Appointment=OpenPmsDentalBusiness.Appointment;
+using Claim=OpenPmsDentalBusiness.Claim;
 using ClaimProc=OpenPmsDentalBusiness.ClaimProc;
 using ProcNote=OpenPmsDentalBusiness.ProcNote;
 using Procedure=OpenPmsDentalBusiness.Procedure;
@@ -149,6 +150,19 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,ClaimProcs.RefreshForProcs(new List<long>()).Count);
 			Assert.AreEqual(0,_kit.TakeRequests().Count);
 		}
+
+		[TestMethod]
+		public void Claims_ByNumber_AndOfAPatient() {
+			long Add(string? dateService) => _kit.Add<Claim>(new JsonObject { ["PatNum"]=PATIENT,["DateService"]=dateService });
+			long late=Add("2026-11-20");
+			long early=Add("2026-11-02");
+			_kit.TakeRequests();
+			CollectionAssert.AreEqual(new[] { late,early },Claims.GetClaimsFromClaimNums(new List<long> { early,late,0 }).Select(x => x.ClaimNum).ToList());
+			CollectionAssert.AreEqual(new[] { early,late },Claims.Refresh(PATIENT).Select(x => x.ClaimNum).ToList());
+			Assert.AreEqual(2,_kit.TakeRequests().Count);
+			Assert.AreEqual(0,Claims.GetClaimsFromClaimNums(new List<long> { 0 }).Count+Claims.Refresh(0).Count);
+			Assert.AreEqual(0,_kit.TakeRequests().Count);
+		}
 		#endregion Claim procedures
 
 		#region Appointments
@@ -171,6 +185,41 @@ namespace OpenPmsApi.Tests {
 			using(AppointmentCalls.KeepDirect()) {
 				Assert.IsFalse(AppointmentCalls.IsPlainReadOn());
 			}
+		}
+
+		///<summary>The next ones, today's, the unscheduled ones and those of procedures, each in one question.</summary>
+		[TestMethod]
+		public void Appointments_OfSomeKind() {
+			DateTime dateTimeNow=DateTime.Now;
+			long Add(DateTime? dateTime,string status,long nextAptNum=0) => _kit.Add<Appointment>(new JsonObject { ["PatNum"]=PATIENT,["AptStatus"]=status,["NextAptNum"]=ToKey(nextAptNum),
+				["AptDateTime"]=dateTime==null ? null : new DateTimeOffset(dateTime.Value).ToString("yyyy-MM-ddTHH:mm:sszzz",System.Globalization.CultureInfo.InvariantCulture) });
+			long past=Add(dateTimeNow.AddDays(-3),"Scheduled");
+			long next=Add(dateTimeNow.AddDays(3),"Scheduled");
+			long today=Add(dateTimeNow.Date.AddHours(1),"Complete");
+			long unscheduled=Add(dateTimeNow.AddDays(-9),"UnschedList");
+			_kit.TakeRequests();
+			CollectionAssert.AreEqual(new[] { next },Appointments.GetFutureSchedApts(PATIENT).Select(x => x.AptNum).ToList());
+			CollectionAssert.AreEqual(new[] { today },Appointments.GetTodaysApptsForPat(PATIENT).Select(x => x.AptNum).ToList());
+			CollectionAssert.AreEqual(new[] { unscheduled },Appointments.GetUnschedApptsForPat(PATIENT).Select(x => x.AptNum).ToList());
+			CollectionAssert.AreEqual(new[] { past,next },Appointments.GetAppointmentsForProcs(new List<Procedure> { new Procedure { AptNum=next,PlannedAptNum=past },new Procedure() }).Select(x => x.AptNum).ToList());
+			CollectionAssert.AreEqual(new[] { unscheduled,past,today,next },Appointments.GetAppointmentsForPat(PATIENT).Select(x => x.AptNum).ToList());
+			Assert.AreEqual(5,_kit.TakeRequests().Count);
+		}
+
+		///<summary>One that is broken, unscheduled or still to come; a planned one only while it is not on the schedule.</summary>
+		[TestMethod]
+		public void OutstandingAppointments() {
+			long Add(string status,string dateTime,long nextAptNum=0) => _kit.Add<Appointment>(new JsonObject { ["PatNum"]=PATIENT,["AptStatus"]=status,["AptDateTime"]=dateTime,["NextAptNum"]=ToKey(nextAptNum) });
+			Add("Complete","2026-01-05T09:00:00-08:00");
+			Add("Scheduled","2026-01-06T09:00:00-08:00");
+			Assert.IsFalse(Appointments.HasOutstandingAppts(PATIENT));
+			long planned=_kit.Add<Appointment>(new JsonObject { ["PatNum"]=PATIENT,["AptStatus"]="Planned" });
+			Assert.IsTrue(Appointments.HasOutstandingAppts(PATIENT));
+			Assert.IsFalse(Appointments.HasOutstandingAppts(PATIENT,excludePlannedAppts:true));
+			Add("Complete","2026-01-07T09:00:00-08:00",planned);
+			Assert.IsFalse(Appointments.HasOutstandingAppts(PATIENT));
+			Add("Broken","2026-01-08T09:00:00-08:00");
+			Assert.IsTrue(Appointments.HasOutstandingAppts(PATIENT,excludePlannedAppts:true));
 		}
 		#endregion Appointments
 	}
