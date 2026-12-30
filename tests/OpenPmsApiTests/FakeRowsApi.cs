@@ -77,6 +77,13 @@ namespace OpenPmsApi.Tests {
 			return _dictTables.ContainsKey("/"+path.Trim('/').Split('/')[0]);
 		}
 
+		///<summary>Whether a test gave this path's table any rows, or an answer of its own for every read.</summary>
+		public bool HasRowsAt(string path) {
+			lock(_lock) {
+				return ReadAnswerOverride!=null || _dictRows.TryGetValue("/"+path.Trim('/').Split('/')[0],out SortedDictionary<long,JsonObject>? dictRows) && dictRows.Count>0;
+			}
+		}
+
 		#region What the tests do on the server's side
 		///<summary>Adds a row as the database would hold it: the given columns, the others empty. Returns its key.</summary>
 		public long Add(ApiRowTable apiRowTable,JsonObject jsonObject) {
@@ -339,6 +346,12 @@ namespace OpenPmsApi.Tests {
 				}
 				if(apiRowTable.TypeRow==typeof(OpenPmsDentalBusiness.HL7Msg) && (name=="DateStart" || name=="DateEnd")) {//by the day of DateTStamp
 					enumerableRows=enumerableRows.Where(x => string.CompareOrdinal(x["DateTStamp"]?.GetValue<string>().Substring(0,10)??"",value)*(name=="DateStart" ? 1 : -1)>=0);
+					continue;
+				}
+				ApiRowColumn? apiRowColumnDay=FakeDatabaseRows.FindDayColumn(apiRowTable,name);
+				if(apiRowColumnDay!=null) {
+					enumerableRows=enumerableRows.Where(x => x[apiRowColumnDay.Name]!=null
+						&& string.CompareOrdinal(x[apiRowColumnDay.Name]!.GetValue<string>().Substring(0,10),value.Substring(0,10))*(name.EndsWith("From",StringComparison.Ordinal) ? 1 : -1)>=0);
 					continue;
 				}
 				ApiRowColumn apiRowColumn=apiRowTable.Columns.FirstOrDefault(x => x.Name==name)??throw new Refusal(501,"not_implemented","The stand-in does not know this filter.",name);

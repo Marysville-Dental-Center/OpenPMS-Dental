@@ -500,6 +500,15 @@ namespace OpenPmsApi.Tests {
 			if(ReferenceLists!=null && path=="/referencedata" && method=="GET") {
 				return ReferenceLists.Answer(recordedRequest);
 			}
+			//PLAIN-READS: a table of which the test gave no rows is answered from the scratch database that the program is connected to (FakeDatabaseRows).
+			if(method=="GET" && Rows?.HasRowsAt(path)!=true) {
+				System.Text.Json.Nodes.JsonObject? jsonObjectOfDatabase=FakeDatabaseRows.AnswerFromProgramDatabase(path,recordedRequest.PathAndQuery.Split('?').Skip(1).SelectMany(x => x.Split('&'))
+					.Select(x => x.Split('=')).Where(x => x.Length==2).ToDictionary(x => Uri.UnescapeDataString(x[0]),x => Uri.UnescapeDataString(x[1]),StringComparer.Ordinal));
+				if(jsonObjectOfDatabase!=null) {
+					bool isGone=jsonObjectOfDatabase["code"]!=null;
+					return (isGone ? 404 : 200,jsonObjectOfDatabase.ToJsonString(),"",isGone ? "application/problem+json" : "application/json",false,false);
+				}
+			}
 			//API-ROWS: the plain resources, when a test gave the server some (FakeRowsApi).
 			if(Rows!=null && Rows.IsPath(path)) {
 				return Rows.Answer(recordedRequest,method,path);
