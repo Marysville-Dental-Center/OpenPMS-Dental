@@ -217,6 +217,28 @@ namespace OpenPmsDentalGraph {
 			//get current layouts
 			List<DashboardLayout> layoutsCur;
 			GetDashboardLayout(out layoutsCur);			
+			layoutsCur.Add(MakeDefaultsPractice(layoutsCur.Count));
+			//set dashboard tab control layouts
+			SetDashboardLayout(layoutsCur,false);
+			_hasUnsavedChanges=_hasUnsavedChanges||hasPrompt;
+		}
+
+		///<summary>For a user without tabs: the tab of the practice and one for each grouping, built and read once together. One after the other, each built all those before it again and read all
+		///their data again.</summary>
+		public void AddDefaultTabs(params GroupingOptionsCtrl.Grouping[] groupings) {
+			List<DashboardLayout> layouts=new List<DashboardLayout>() { MakeDefaultsPractice(0) };
+			foreach(GroupingOptionsCtrl.Grouping grouping in groupings) {
+				layouts.Add(MakeDefaultsByGrouping(grouping,layouts.Count));
+			}
+			SetDashboardLayout(layouts,true);
+		}
+
+		private static string GetNameOfDefaults(GroupingOptionsCtrl.Grouping grouping) {
+			string strGrouping=grouping.ToString();
+			return char.ToUpper(strGrouping[0])+strGrouping.Substring(1)+" Defaults";
+		}
+
+		private static DashboardLayout MakeDefaultsPractice(int tabOrder) {
 			//create layout
 			DashboardLayout layout = new DashboardLayout() {
 				DashboardColumns=3,
@@ -224,7 +246,7 @@ namespace OpenPmsDentalGraph {
 				DashboardGroupName="Default",
 				DashboardTabName="Practice Defaults",
 				//assigned default layout to first tab.
-				DashboardTabOrder=layoutsCur.Count,
+				DashboardTabOrder=tabOrder,
 				UserGroupNum=0,
 				UserNum=0,
 				IsNew=true,
@@ -346,31 +368,34 @@ namespace OpenPmsDentalGraph {
 					layout.Cells.Add(cell);
 				}
 			}
-			layoutsCur.Add(layout);
-			//set dashboard tab control layouts
-			SetDashboardLayout(layoutsCur,false);
-			_hasUnsavedChanges=_hasUnsavedChanges||hasPrompt;
+			return layout;
 		}
 
 		///<summary>Will add the pre-defined default clinics tab. 
 		///Only one default clinics tab can exist at a time, but the user may rename it to add multiple.
 		///This method does NOT save the tab to the database. The user will still have to save changes and will have the option of discarding this tab.</summary>
 		public void AddDefaultsTabByGrouping(bool hasPrompt,GroupingOptionsCtrl.Grouping grouping) {
-			string strGrouping=char.ToUpper(grouping.ToString()[0])+grouping.ToString().Substring(1);
-			if(!ValidateTabName(strGrouping+" Defaults")) {
+			if(!ValidateTabName(GetNameOfDefaults(grouping))) {
 				return;
 			}
 			//get current layouts
 			List<DashboardLayout> layoutsCur;
 			GetDashboardLayout(out layoutsCur);
+			layoutsCur.Add(MakeDefaultsByGrouping(grouping,layoutsCur.Count));
+			//set dashboard tab control layouts
+			SetDashboardLayout(layoutsCur,true);
+			_hasUnsavedChanges=_hasUnsavedChanges||hasPrompt;
+		}
+
+		private static DashboardLayout MakeDefaultsByGrouping(GroupingOptionsCtrl.Grouping grouping,int tabOrder) {
 			//create layout
 			DashboardLayout layout = new DashboardLayout() {
 				DashboardColumns=3,
 				DashboardRows=2,
 				DashboardGroupName="Default",
-				DashboardTabName=strGrouping+" Defaults",
+				DashboardTabName=GetNameOfDefaults(grouping),
 				//assigned default layout to first tab.
-				DashboardTabOrder=layoutsCur.Count,
+				DashboardTabOrder=tabOrder,
 				UserGroupNum=0,
 				UserNum=0,
 				IsNew=true,
@@ -507,10 +532,7 @@ namespace OpenPmsDentalGraph {
 					layout.Cells.Add(cell);
 				}
 			}
-			layoutsCur.Add(layout);
-			//set dashboard tab control layouts
-			SetDashboardLayout(layoutsCur,true);
-			_hasUnsavedChanges=_hasUnsavedChanges||hasPrompt;
+			return layout;
 		}
 
 		#endregion

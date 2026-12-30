@@ -483,6 +483,42 @@ namespace BPROCTests {
 				DashboardCache.ListClinicNums=listClinicNumsWas;
 			}
 		}
+
+		///<summary>A user without tabs of their own: each default tab is built once, and is the same as when they are added one after the other, which built the first three times and read everything again.</summary>
+		[TestMethod]
+		public void GraphicReports_TheDefaultTabsAreBuiltOnce() {
+			List<long> listClinicNumsWas=DashboardCache.ListClinicNums;
+			try {
+				WindowRig.Run(() => {
+					using FormDashboardEditTab formDashboardEditTab=new FormDashboardEditTab(0,false) { IsEditMode=false };
+					DashboardTabCtrl dashboardTabCtrl=WindowRig.Get<DashboardTabCtrl>(formDashboardEditTab,"dashboardTabControl");
+					System.Windows.Forms.TabControl tabControl=WindowRig.Get<System.Windows.Forms.TabControl>(dashboardTabCtrl,"tabControl");
+					int countAdded=0;
+					tabControl.ControlAdded+=(sender,e) => countAdded++;
+					string AddTabs(Action action) {
+						while(tabControl.TabCount>0) {
+							tabControl.TabPages.RemoveAt(0);
+						}
+						countAdded=0;
+						action();
+						dashboardTabCtrl.GetDashboardLayout(out List<DashboardLayout> listDashboardLayouts);
+						return string.Join("\r\n",listDashboardLayouts.Select(x => x.DashboardTabName+" "+x.DashboardTabOrder+" "+x.DashboardRows+" "+x.DashboardColumns+": "
+							+string.Join("; ",x.Cells.OrderBy(y => y.CellRow).ThenBy(y => y.CellColumn).Select(y => y.CellRow+" "+y.CellColumn+" "+y.CellType+" "+y.CellSettings))));
+					}
+					string tabs=AddTabs(() => dashboardTabCtrl.AddDefaultTabs(GroupingOptionsCtrl.Grouping.clinic,GroupingOptionsCtrl.Grouping.provider));
+					Assert.AreEqual(3,countAdded);
+					Assert.IsFalse(dashboardTabCtrl.HasUnsavedChanges);
+					Assert.AreEqual(AddTabs(() => {
+						dashboardTabCtrl.AddDefaultsTabPractice(false);
+						dashboardTabCtrl.AddDefaultsTabByGrouping(false,GroupingOptionsCtrl.Grouping.clinic);
+						dashboardTabCtrl.AddDefaultsTabByGrouping(false,GroupingOptionsCtrl.Grouping.provider);
+					}),tabs);
+				});
+			}
+			finally {
+				DashboardCache.ListClinicNums=listClinicNumsWas;
+			}
+		}
 		#endregion
 	}
 }

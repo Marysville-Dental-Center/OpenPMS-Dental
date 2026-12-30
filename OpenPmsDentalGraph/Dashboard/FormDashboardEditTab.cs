@@ -146,11 +146,12 @@ Double-click tab header to rename tab.";
 		///<summary>Adds default tabs if no tabs are found.</summary>
 		private void AddDefaultTabs() {
 			if(dashboardTabControl.TabPageCount==0) {
-				dashboardTabControl.AddDefaultsTabPractice(false);
 				if(PrefC.HasClinicsEnabled) {
-					dashboardTabControl.AddDefaultsTabByGrouping(false,GroupingOptionsCtrl.Grouping.clinic);
+					dashboardTabControl.AddDefaultTabs(GroupingOptionsCtrl.Grouping.clinic,GroupingOptionsCtrl.Grouping.provider);
 				}
-				dashboardTabControl.AddDefaultsTabByGrouping(false,GroupingOptionsCtrl.Grouping.provider);
+				else {
+					dashboardTabControl.AddDefaultTabs(GroupingOptionsCtrl.Grouping.provider);
+				}
 			}
 		}
 
