@@ -1,0 +1,119 @@
+// PLAIN-READS (docs/port-notes/PLAIN-READS.md): what the Family module's windows ask beside the module's own answer, through the OpenPMS API: guardians, a super family, who was merged into whom, and what a refused
+// delete or a taken e-mail address says. No database exists in this suite: a reader that asks it fails. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+using CodeBase;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Rows;
+using Guardian=OpenPmsDentalBusiness.Guardian;
+using GuardianRelationship=OpenPmsDentalBusiness.GuardianRelationship;
+using Patient=OpenPmsDentalBusiness.Patient;
+using PatientStatus=OpenPmsDentalBusiness.PatientStatus;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class FamilyRowsTests {
+		private static JsonObject MakePatient(string fName) {
+			return new JsonObject { ["LName"]="Sampleton",["FName"]=fName,["PatStatus"]="Patient" };
+		}
+
+		private static long Add(PlainRowsKit plainRowsKit,string fName,string patStatus="Patient",long superFamily=0,long guarantor=0) {
+			long patNum=plainRowsKit.Add<Patient>(MakePatient(fName));
+			ApiRowTable apiRowTable=ApiRowTables.Get<Patient>();
+			plainRowsKit.Rows.ChangeElsewhere(apiRowTable,patNum,"PatStatus",patStatus);
+			plainRowsKit.Rows.ChangeElsewhere(apiRowTable,patNum,"Guarantor",guarantor==0 ? patNum : guarantor);
+			plainRowsKit.Rows.ChangeElsewhere(apiRowTable,patNum,"SuperFamily",superFamily==0 ? null : (JsonNode?)superFamily);
+			return patNum;
+		}
+
+		[TestMethod]
+		public void Guardians_ComeByTheirRelationship_InOneQuestion() {
+			using PlainRowsKit plainRowsKit=new PlainRowsKit(ApiArea.Patients);
+			foreach((long patNumChild,long patNumGuardian,GuardianRelationship guardianRelationship) in new[] { (7L,1L,GuardianRelationship.Stepfather),(7L,2L,GuardianRelationship.Father),(8L,3L,GuardianRelationship.Mother) }) {
+				plainRowsKit.Add<Guardian>(new JsonObject { ["PatNumChild"]=patNumChild,["PatNumGuardian"]=patNumGuardian,["Relationship"]=guardianRelationship.ToString(),["IsGuardian"]=true });
+			}
+			plainRowsKit.TakeRequests();
+			CollectionAssert.AreEqual(new[] { GuardianRelationship.Father,GuardianRelationship.Stepfather }.OrderBy(x => x).ToList(),Guardians.Refresh(7).Select(x => x.Relationship).ToList());
+			CollectionAssert.AreEqual(new[] { "GET /guardians?PatNumChild=7" },plainRowsKit.TakeRequests());
+			Assert.AreEqual(0,Guardians.Refresh(0).Count);
+			Assert.AreEqual(0,plainRowsKit.TakeRequests().Count,"nothing is asked for nobody");
+		}
+
+		[TestMethod]
+		public void ASuperFamily_IsWithoutDeletedOnes_AndItsGuarantorsAreOfIt() {
+			using PlainRowsKit plainRowsKit=new PlainRowsKit(ApiArea.Patients);
+			long patNumHead=Add(plainRowsKit,"Hope",superFamily:40),patNumChild=Add(plainRowsKit,"Cal",superFamily:40,guarantor:patNumHead);
+			Add(plainRowsKit,"Dee","Deleted",superFamily:40);
+			Add(plainRowsKit,"Olga");
+			CollectionAssert.AreEqual(new[] { patNumHead,patNumChild },Patients.GetBySuperFamily(40).Select(x => x.PatNum).ToList());
+			CollectionAssert.AreEqual(new[] { patNumHead },Patients.GetSuperFamilyGuarantors(40).Select(x => x.PatNum).ToList());
+			plainRowsKit.TakeRequests();
+			Assert.AreEqual(0,Patients.GetBySuperFamily(0).Count);
+			Assert.AreEqual(0,plainRowsKit.TakeRequests().Count);
+		}
+
+		///<summary>A merge archives the chart it is made from: of a family only those are asked for, one by one, since the API has the answer for one patient.</summary>
+		[TestMethod]
+		public void WhoWasMerged_IsAskedForTheArchivedOnesOfAFamily() {
+			using PlainRowsKit plainRowsKit=new PlainRowsKit(ApiArea.Patients);
+			long patNumKept=Add(plainRowsKit,"Anna"),patNumMerged=Add(plainRowsKit,"Anne","Archived"),patNumArchived=Add(plainRowsKit,"Arno","Archived");
+			FakeSetupListsApi fakeSetupListsApi=new FakeSetupListsApi();
+			plainRowsKit.Server.SetupLists=fakeSetupListsApi;
+			foreach(long patNum in new[] { patNumKept,patNumMerged,patNumArchived }) {
+				bool isMerged=patNum==patNumMerged;
+				fakeSetupListsApi.Documents["/patients/"+patNum+"/MergedInto"]=new JsonObject { ["PatNum"]=patNum,["IsMerged"]=isMerged,["Into"]=isMerged ? new JsonArray(
+					new JsonObject { ["PatNum"]=patNumKept,["LName"]="Sampleton",["FName"]="Anna",["MiddleI"]="",["Preferred"]="" }) : new JsonArray() };
+			}
+			plainRowsKit.TakeRequests();
+			List<long> listPatNums=new List<long> { patNumKept,patNumMerged,patNumArchived };
+			List<OpenPmsDentalBusiness.PatientLink> listPatientLinks=PatientLinks.GetLinks(listPatNums,PatientLinkType.Merge);
+			CollectionAssert.AreEqual(new[] { patNumMerged },listPatNums.FindAll(x => PatientLinks.WasPatientMerged(x,listPatientLinks)));
+			CollectionAssert.AreEqual(new[] { patNumKept },listPatientLinks.Select(x => x.PatNumTo).ToList());
+			CollectionAssert.AreEqual(new[] { "GET /patients/"+patNumMerged+"/MergedInto","GET /patients/"+patNumArchived+"/MergedInto" },
+				plainRowsKit.TakeRequests().Where(x => x.EndsWith("/MergedInto")).ToList());
+			Assert.AreEqual(patNumKept,PatientLinks.GetPatNumMergedInto(patNumMerged));
+			Assert.IsFalse(PatientLinks.WasPatientMerged(patNumKept),"one patient is asked for whatever the status");
+		}
+
+		///<summary>The lines are the program's, in the API's order; the count stands with the two kinds that always had it; a kind that this program doesn't know is shown as it comes.</summary>
+		[TestMethod]
+		public void WhatStopsADelete_HasTheProgramsWords() {
+			using PatientsKit patientsKit=new PatientsKit();
+			patientsKit.AddDocument(ApiRowTables.Get<Patient>(),ApiRowTables.Get<Patient>().Update!,new Patient { PatNum=10,LName="Sampleton",FName="Alex",Guarantor=10,PatStatus=PatientStatus.Patient });
+			patientsKit.Lists.Serve(ApiOperations.DeletePatient,call => throw new FakeSetupListsApi.Refusal(409,"in_use","You cannot delete this patient without first deleting the following data:",x => {
+				x["Kinds"]=new JsonArray(new[] { ("Procedures",3),("Payment plans",1),("eForms",2),("Images",4),("Attached Clones",1),("Something newer",1) }
+					.Select(y => (JsonNode?)new JsonObject { ["Kind"]=y.Item1,["Count"]=y.Item2 }).ToArray());
+			}),call => "/patients/10");
+			ApiInUseException apiInUseException=Assert.ThrowsExactly<ApiInUseException>(() => Patients.DeleteFromFamily(new Patient { PatNum=10,LName="Sampleton",FName="Alex",Guarantor=10 }));
+			CollectionAssert.AreEqual(new[] { "Procedures","Payment plans","eForms: 2","Images: 4","Attached Clones","Something newer" },Patients.GetDeleteBlockers(apiInUseException));
+		}
+
+		///<summary>Read through the API nobody is looked up in the database: the refusal names the other patient, or the message stays general.</summary>
+		[TestMethod]
+		public void ATakenEMailAddress_NamesWhomTheApiNames() {
+			using PatientsKit patientsKit=new PatientsKit();
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Patients;
+			try {
+				foreach(bool isNamed in new[] { true,false }) {
+					patientsKit.Lists.RefusalNext=new FakeSetupListsApi.Refusal(409,"email_taken","Another chart already holds this email",x => {
+						if(isNamed) {
+							x["references"]=new JsonArray(new JsonObject { ["kind"]="Patient",["num"]=12,["text"]="Another chart",["name"]="Example, Dora" });
+						}
+					});
+					patientsKit.Lists.Serve(ApiOperations.SyncPatientClones,call => new JsonObject());
+					string message=Assert.ThrowsExactly<ODException>(() => OpenPmsDentalBusiness.Api.PatientsArea.FamilySaves.SyncClones(10)).Message;
+					StringAssert.StartsWith(message,"This e-mail address is already on another patient's chart");
+					Assert.AreEqual(isNamed,message.Contains("Example, Dora"),message);
+				}
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
+		}
+	}
+}

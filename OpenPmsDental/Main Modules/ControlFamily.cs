@@ -1424,9 +1424,10 @@ namespace OpenPmsDental{
 			//this doesn't actually delete the patient, just changes their status
 			//and they will never show again in the patient selection list.
 			//check for plans, appointments, procedures, etc.
-			List<string> listDeleteBlockers=Patients.GetDeleteBlockers(_patient,_family);
+			//Through the OpenPMS API the delete itself says what stands in its way.
+			List<string> listDeleteBlockers=IsReadThroughApi ? new List<string>() : Patients.GetDeleteBlockers(_patient,_family);
 			if(listDeleteBlockers.Count>0) {
-				MessageBox.Show(Lan.g(this,"You cannot delete this patient without first deleting the following data:")+"\r"+string.Join("\r",listDeleteBlockers)+"\r");
+				ShowDeleteBlockers(listDeleteBlockers);
 				return;
 			}
 			bool isGuarantor=_patient.PatNum==_patient.Guarantor;
@@ -1442,7 +1443,11 @@ namespace OpenPmsDental{
 			try {
 				isDeleted=Patients.DeleteFromFamily(_patient);//does not delete notes, etc.
 			}
-			catch(OpenPmsDentalBusiness.Api.ApiInUseException ex) {//Something was added on another computer since the check above.
+			catch(OpenPmsDentalBusiness.Api.ApiInUseException ex) when(IsReadThroughApi && ex.UsedByKinds.Count>0) {
+				ShowDeleteBlockers(Patients.GetDeleteBlockers(ex));
+				return;
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiInUseException ex) when(!IsReadThroughApi) {//Something was added on another computer since the check above.
 				MessageBox.Show(ex.Message+"\r"+string.Join("\r",Patients.GetDeleteBlockers(_patient,_family))+"\r");
 				return;
 			}
@@ -1461,6 +1466,10 @@ namespace OpenPmsDental{
 				SelectPatientHere(patientOld.Guarantor);
 			}
 			PatientL.RemoveFromMenu(patientOld.PatNum);//Always remove deleted patients from the dropdown menu.
+		}
+
+		private void ShowDeleteBlockers(List<string> listDeleteBlockers) {
+			MessageBox.Show(Lan.g(this,"You cannot delete this patient without first deleting the following data:")+"\r"+string.Join("\r",listDeleteBlockers)+"\r");
 		}
 
 		private void ToolButGuarantor_Click() {
@@ -1498,7 +1507,7 @@ namespace OpenPmsDental{
 						if(_family.ListPats[i].PatNum==_patient.PatNum) {
 							continue;
 						}
-						List<PatientLink> listPatientLinks=PatientLinks.GetLinks(_family.ListPats[i].PatNum,PatientLinkType.Merge);//If there is another family member, make sure it is merged.  
+						List<PatientLink> listPatientLinks=IsReadThroughApi ? _loadData.ListMergeLinks : PatientLinks.GetLinks(_family.ListPats[i].PatNum,PatientLinkType.Merge);//If there is another family member, make sure it is merged.  
 						if(listPatientLinks.Count==0 || !listPatientLinks.Exists(x => x.PatNumFrom==_family.ListPats[i].PatNum)) {//If it's not merged, user can't move guarantor.
 							MessageBox.Show(Lan.g(this,"You cannot move the guarantor.  If you wish to move the guarantor, you must make another family member the guarantor first."));
 							return;
@@ -1525,7 +1534,7 @@ namespace OpenPmsDental{
 					return;
 				case DialogResult.Yes://new family (split)
 					bool isMoved=false;
-					SetupListsL.TrySave(() => isMoved=Patients.MoveToNewFamily(_patient,_isMoveWithTsiConfirmed));//keeps the current superfamily
+					TryMove(x => isMoved=Patients.MoveToNewFamily(_patient,x));//keeps the current superfamily
 					if(!isMoved) {
 						return;
 					}
@@ -1545,7 +1554,7 @@ namespace OpenPmsDental{
 					}
 					Patient patientInNewFam=Patients.GetPat(frmPatientSelect.PatNumSelected);
 					bool isMovedToFamily=false;
-					SetupListsL.TrySave(() => isMovedToFamily=Patients.MoveToFamily(_patient,patientInNewFam,_isMoveWithTsiConfirmed));
+					TryMove(x => isMovedToFamily=Patients.MoveToFamily(_patient,patientInNewFam,x));
 					if(!isMovedToFamily) {
 						return;// Patient is already a part of the family.
 					}
@@ -2863,18 +2872,18 @@ namespace OpenPmsDental{
 			}
 			FormCloneAdd formCloneAdd;
 			//Check to see if the currently selected patient is a clone instead of the original or master patient.
-			if(PatientLinks.IsPatientAClone(_patient.PatNum)) {
-				long patNumMaster=PatientLinks.GetOriginalPatNumFromClone(_patient.PatNum);
+			if(IsShownPatientAClone()) {
+				long patNumMaster=IsReadThroughApi ? _loadData.ListPatientsClones[0].PatNum : PatientLinks.GetOriginalPatNumFromClone(_patient.PatNum);
 				Patient patientMaster=Patients.GetPat(patNumMaster);
 				//Double check that the original or master patient was found.
 				if(patientMaster==null) {
 					MsgBox.Show(this,"The original patient cannot be found in order to create additional clones.  Please call support.");
 					return;
 				}
-				formCloneAdd=new FormCloneAdd(patientMaster);
+				formCloneAdd=new FormCloneAdd(patientMaster) { ListPatNumsClones=GetPatNumsClones() };
 			}
 			else {//The currently selected patient is the original or master patient.
-				formCloneAdd=IsReadThroughApi ? new FormCloneAdd(GetPatientWhole()) : new FormCloneAdd(_patient,_family,_listInsPlans,_listInsSubs,_listBenefits);
+				formCloneAdd=IsReadThroughApi ? new FormCloneAdd(GetPatientWhole()) { ListPatNumsClones=GetPatNumsClones() } : new FormCloneAdd(_patient,_family,_listInsPlans,_listInsSubs,_listBenefits);
 			}
 			formCloneAdd.ShowDialog();
 			//At this point we know that we have all information regarding the original or master patient.
@@ -2895,7 +2904,7 @@ namespace OpenPmsDental{
 			if(!IsValidForCloneAction()) {
 				return;
 			}
-			if(PatientLinks.IsPatientAClone(_patient.PatNum)) {
+			if(IsShownPatientAClone()) {
 				if(!MsgBox.Show(this,MsgBoxButtons.YesNo,"Break the currently selected clone from the current clone group?")) {
 					return;
 				}
@@ -2925,7 +2934,8 @@ namespace OpenPmsDental{
 			}
 			string strDataUpdated;
 			try {
-				Patients.SynchronizeClones(GetPatientWhole(),GetFamilyWhole(),_listInsPlans,_listInsSubs,_listBenefits,_listPatPlans,out strDataUpdated);
+				Patients.SynchronizeClones(GetPatientWhole(),GetFamilyWhole(),_listInsPlans,_listInsSubs,_listBenefits,_listPatPlans,out strDataUpdated,
+					IsReadThroughApi ? _loadData.ListPatientsClones.Select(x => x.PatNum).ToList() : null);
 			}
 			catch(ODException ex) {//UNIQUE-EMAIL: a clone's own e-mail address is on another patient's chart, and the copied status brings the clone under the rule
 				ModuleSelected(_patient.PatNum);
@@ -2984,13 +2994,17 @@ namespace OpenPmsDental{
 		///<summary>Shows warning if the patient's guarantor has been sent to TSI. Returns true if the patient has been sent to TSI and the user wants to cancel the move. Otherwise, returns false.</summary>
 		private bool IsGuarantorTSI() {
 			_isMoveWithTsiConfirmed=false;
-			if(!TsiTransLogs.HasGuarBeenSentToTSI(_family.Guarantor)) {
+			if(IsReadThroughApi || !TsiTransLogs.HasGuarBeenSentToTSI(_family.Guarantor)) {//through the OpenPMS API the move itself says it: TryMove
 				return false;
 			}
-			_isMoveWithTsiConfirmed=MsgBox.Show(this,MsgBoxButtons.OKCancel,"The guarantor of this family has been sent to TSI for a past due balance. "
+			_isMoveWithTsiConfirmed=AskMoveWithTsi();
+			return !_isMoveWithTsiConfirmed;
+		}
+
+		private bool AskMoveWithTsi() {
+			return MsgBox.Show(this,MsgBoxButtons.OKCancel,"The guarantor of this family has been sent to TSI for a past due balance. "
 				+"Moving a family member could change the balance and result in a charge by TSI. "
 				+"We recommend canceling TSI professional collection before moving a family member.\r\nContinue with the move?");
-			return !_isMoveWithTsiConfirmed;
 		}
 
 		///<summary>Moves the guarantor, with any merged members of the family, to another family. False when it was cancelled or is the same family.</summary>
@@ -3014,7 +3028,7 @@ namespace OpenPmsDental{
 			//The family has only the guarantor and any merged pats at this point: those are moved silently.
 			List<Patient> listPatientsMerged=_family.ListPats.ToList().FindAll(x => x.PatNum!=_patient.PatNum);
 			bool isMoved=false;
-			SetupListsL.TrySave(() => isMoved=Patients.MoveGuarantorToFamily(_patient,listPatientsMerged,patientInNewFam,_isMoveWithTsiConfirmed));
+			TryMove(x => isMoved=Patients.MoveGuarantorToFamily(_patient,listPatientsMerged,patientInNewFam,x));
 			return isMoved;//false: already a part of the family, or refused
 		}
 

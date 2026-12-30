@@ -24,6 +24,8 @@ namespace OpenPmsDental {
 		private List<SpecialtyClinics> _listSpecialtyClinics;
 		///<summary>Will be set to the PatNum of the new clone that was created if the user actually created one.</summary>
 		public long PatNumClone;
+		///<summary>The clones that there are, when whoever opens the window has them (the Family module read through the OpenPMS API): the patient is the original then. Null: the window asks for them.</summary>
+		public List<long> ListPatNumsClones;
 
 		///<summary>Patient must be the original or master patient that will have a clone made from them.</summary>
 		public FormCloneAdd(Patient patientMaster,Family family=null,List<InsPlan> listInsPlans=null,List<InsSub> listInsSubs=null
@@ -42,7 +44,7 @@ namespace OpenPmsDental {
 		private void FormCloneAdd_Load(object sender,EventArgs e) {
 			//Make sure that this patient is not already a clone of another patient.  We don't allow clones of clones.
 			//PatientLink.PatNumFrom is the master and PatientLink.PatNumTo is the actual clone.  We care if this patient has ever been a "PatNumTo".
-			if(PatientLinks.IsPatientAClone(_patientMaster.PatNum)) {
+			if(ListPatNumsClones==null && PatientLinks.IsPatientAClone(_patientMaster.PatNum)) {
 				MsgBox.Show(this,"Cannot create a clone of a clone.  Please select the original patient in order to create another clone.");
 				return;
 			}
@@ -92,7 +94,7 @@ namespace OpenPmsDental {
 			//Make a deep copy of the list of clinics so that we can filter down to the clinics that have no specialty specified if all are hidden.
 			List<Clinic> listClinicsNoSpecialties=listClinicsForUsers.Select(x => x.Copy()).ToList();
 			//Fill the list of defLinks used by clones of this patient.
-			List<long> listClonePatNums=PatientLinks.GetPatNumsLinkedFrom(_patientMaster.PatNum,PatientLinkType.Clone);
+			List<long> listClonePatNums=ListPatNumsClones??PatientLinks.GetPatNumsLinkedFrom(_patientMaster.PatNum,PatientLinkType.Clone);
 			List<DefLink> listDefLinksPatsCur=DefLinks.GetListByFKeys(listClonePatNums,DefLinkType.Patient);
 			//Fill the list of clinics defLink
 			List<DefLink> listDefLinksClinics=DefLinks.GetDefLinksByType(DefLinkType.ClinicSpecialty);
@@ -162,7 +164,7 @@ namespace OpenPmsDental {
 			//Get all non-hidden specialties
 			List<Def> listDefsSpecialties=Defs.GetDefsForCategory(DefCat.ClinicSpecialty,true);
 			//Fill the list of defLinks used by clones of this patient.
-			List<long> listClonePatNums=PatientLinks.GetPatNumsLinkedFrom(_patientMaster.PatNum,PatientLinkType.Clone);
+			List<long> listClonePatNums=ListPatNumsClones??PatientLinks.GetPatNumsLinkedFrom(_patientMaster.PatNum,PatientLinkType.Clone);
 			List<DefLink> listDefLinksPatsCur=DefLinks.GetListByFKeys(listClonePatNums,DefLinkType.Patient);
 			//Filter out any specialties that are currently in use by clones of this patient.
 			if(listDefLinksPatsCur.Count>0) {

@@ -124,6 +124,22 @@ How it behaves:
 Tests: `OpenPmsApiTests/FamilyModuleTests` (the module itself: the same lists, colors, toolbar and picture both ways, to the pixel; every row column by column; no question to the database; what works while a patient is on the way; D2, D3,
 D5), `FamilyScreenTests` (calls, openings, events, saves, no answer, another user, masks, a part that is missing), and "Family, change of patient" of `ReadBudgets.tsv` in `FamilyScreens`.
 
+### The module's commands
+
+What the buttons asked of the database besides the module's answer (`ControlFamily.Reads.cs`, `FamilyRows`):
+
+| Button | Read through the API |
+|---|---|
+| Delete Patient | nothing is asked before it. `deletePatient` refuses with every kind of record that stands in the way (409 `in_use`, `Kinds`), and the window lists them in the same words and order |
+| Move Patient | who was merged comes with the module. That the family is with a collection agency is `movePatient`'s refusal (409 `sent_to_collections`): then the question is asked, and with Yes the move is sent again |
+| Add Clone, Break Clone, Synchronize Clones | the group and its original come with the module (`Clones`, the original first), so Add Clone starts from the original and Break Clone knows what to ask |
+| Add to Super Family | the members of the other super family are `listPatients` |
+
+**Two deviations,** both only read through the API:
+
+- "Delete Patient?" is asked first, and then the list of what has to be deleted before. The database is asked first, so there the list comes without the question.
+- The question about the collection agency comes after the family to move to was chosen, not before.
+
 ## F. The measure
 
 What [api-reads.md, 15.4](../specs/api-reads.md#154-the-measure) asks for, as [for the day of the schedule](READS-S2.md#g-the-measure) and with the same limits: the stand-in answers at once, and drawing is not in the times.

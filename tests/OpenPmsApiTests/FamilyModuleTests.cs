@@ -22,6 +22,7 @@ using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.PatientsArea;
+using OpenPmsDentalBusiness.Api.Rows;
 using DiscountPlan=OpenPmsDentalBusiness.DiscountPlan;
 using DiscountPlanSub=OpenPmsDentalBusiness.DiscountPlanSub;
 using Interval=OpenPmsDentalBusiness.Interval;
@@ -378,6 +379,89 @@ namespace OpenPmsApi.Tests {
 			return listCommands;
 		}
 		#endregion Both ways
+
+		#region Its commands
+		private static Action<Form> Press(string text) {
+			return form => {
+				Control? control=form.Controls.OfType<IButtonControl>().Cast<Control>().FirstOrDefault(x => x.Text.Replace("&","")==text);
+				control?.BeginInvoke(new Action(() => ((IButtonControl)control).PerformClick()));
+			};
+		}
+
+		///<summary>Which of the clones is the original comes with the module, and the question before Break says it.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void BreakClone_KnowsWhoIsTheOriginal_BothWays() {
+			foreach(bool isApi in new[] { false,true }) {
+				List<string> listMessages=WindowRig.Run(() => {
+					using ModuleRig moduleRig=new ModuleRig(isApi);
+					foreach(Patient patient in new[] { _familyDb.Clone,_familyDb.Anna }) {
+						moduleRig.Show(patient);
+						WindowRig.Call(moduleRig.Module,"ToolButBreakClone_Click");
+					}
+				},form => {
+					Press("No")(form);
+					return true;
+				});
+				Assert.AreEqual(2,listMessages.Count,string.Join(" | ",listMessages));
+				StringAssert.Contains(listMessages[0],"Break the currently selected clone");
+				StringAssert.Contains(listMessages[1],"The original patient clone is currently selected");
+			}
+		}
+
+		///<summary>With a collection agency: the API's refusal brings the question, and Yes the same move again.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AMove_AsksWhenTheApiSaysThatTheFamilyIsWithACollectionAgency() {
+			foreach(string answer in new[] { "OK","Cancel" }) {
+				List<bool> listMoves=new List<bool>();
+				List<string> listMessages=WindowRig.Run(() => {
+					using ModuleRig moduleRig=new ModuleRig(isApi:true);
+					moduleRig.Show(_familyDb.Ben);
+					WindowRig.CallThis(moduleRig.Module,"TryMove",new Action<bool>(x => {
+						listMoves.Add(x);
+						if(!x) {
+							throw new ApiException("movePatient",409,"sent_to_collections","","The family is with a collection agency.");
+						}
+					}));
+				},form => {
+					Press(answer)(form);
+					return true;
+				});
+				StringAssert.Contains(listMessages.Single(),"has been sent to TSI");
+				CollectionAssert.AreEqual(answer=="OK" ? new[] { false,true } : new[] { false },listMoves);
+			}
+		}
+
+		///<summary>Nothing is asked before the delete: the question comes first, and then what stands in the way.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void Delete_SaysWhatStandsInTheWay_AfterTheQuestion() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				moduleRig.Show(_familyDb.Ben);
+				ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Patients;
+				moduleRig.Kit!.Lists.Documents["/patients/"+_familyDb.Ben.PatNum]=ApiRowValues.ToJson(ApiRowTables.Get<Patient>(),_familyDb.Ben);
+				moduleRig.Kit.Lists.Serve(ApiOperations.DeletePatient,call => throw new FakeSetupListsApi.Refusal(409,"in_use","In use.",x => x["Kinds"]=new System.Text.Json.Nodes.JsonArray(
+					new System.Text.Json.Nodes.JsonObject { ["Kind"]="Appointments",["Count"]=2 },new System.Text.Json.Nodes.JsonObject { ["Kind"]="Images",["Count"]=3 })),call => "/patients/"+_familyDb.Ben.PatNum);
+				try {
+					WindowRig.Call(moduleRig.Module,"ToolButDelete_Click");
+				}
+				finally {
+					ApiRouting.FuncIsRoutedOverride=x => false;
+				}
+				Assert.AreEqual(_familyDb.Ben.PatNum,moduleRig.Shown!.PatNum);
+			},form => {
+				Press("OK")(form);
+				return true;
+			});
+			Assert.AreEqual(2,listMessages.Count,string.Join(" | ",listMessages));
+			StringAssert.Contains(listMessages[0],"Delete Patient?");
+			StringAssert.Contains(listMessages[1],"You cannot delete this patient without first deleting the following data:");
+			StringAssert.Contains(listMessages[1],"Appointments");
+			StringAssert.Contains(listMessages[1],"Images: 3");
+		}
+		#endregion Its commands
 
 		#region Merge Patients (READS-SETUP)
 		private static string ShowForMerge(long patNum) {

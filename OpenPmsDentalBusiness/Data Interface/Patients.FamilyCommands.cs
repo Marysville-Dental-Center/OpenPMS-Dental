@@ -264,7 +264,7 @@ namespace OpenPmsDentalBusiness {
 		///for staff ("" when nothing did). Each chart changed has its own Audit Trail line. Surround with try/catch (ODException: the e-mail rule).
 		///</summary>
 		public static bool SynchronizeClones(Patient patient,Family family,List<InsPlan> listInsPlans,List<InsSub> listInsSubs,List<Benefit> listBenefits,
-			List<PatPlan> listPatPlans,out string result)
+			List<PatPlan> listPatPlans,out string result,List<long>? listPatNumsGroup=null)
 		{
 			Meth.NoCheckMiddleTierRole();
 			result="";
@@ -272,7 +272,7 @@ namespace OpenPmsDentalBusiness {
 				return false;
 			}
 			if(PatientCalls.IsRouted()) {//MA-ROUTE-PAT
-				result=SynchClonesRouted(patient);
+				result=SynchClonesRouted(patient,listPatNumsGroup);
 				return true;
 			}
 			result=SynchClonesWithPatient(patient,family,listInsPlans,listInsSubs,listBenefits,listPatPlans);
@@ -281,9 +281,12 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>The API copies the demographics and the coverage to every chart of the clone group. What changed is worded as when the program copied them: from the
 		///charts as they were before, and the coverage's lines as the API gives them.</summary>
-		private static string SynchClonesRouted(Patient patient) {
-			long patNumOriginal=PatientLinks.IsPatientAClone(patient.PatNum) ? PatientLinks.GetOriginalPatNumFromClone(patient.PatNum) : patient.PatNum;
-			List<long> listPatNums=PatientLinks.GetPatNumsLinkedFromRecursive(patNumOriginal,PatientLinkType.Clone).FindAll(x => x!=patient.PatNum);
+		private static string SynchClonesRouted(Patient patient,List<long>? listPatNumsGroup) {
+			if(listPatNumsGroup==null) {
+				long patNumOriginal=PatientLinks.IsPatientAClone(patient.PatNum) ? PatientLinks.GetOriginalPatNumFromClone(patient.PatNum) : patient.PatNum;
+				listPatNumsGroup=PatientLinks.GetPatNumsLinkedFromRecursive(patNumOriginal,PatientLinkType.Clone);
+			}
+			List<long> listPatNums=listPatNumsGroup.FindAll(x => x!=patient.PatNum);
 			Patient[] arrayPatients=GetMultPats(listPatNums);
 			List<PatientCloneSyncPatientsItem> listItems=FamilySaves.SyncClones(patient.PatNum);
 			System.Text.StringBuilder stringBuilder=new System.Text.StringBuilder();
@@ -301,6 +304,12 @@ namespace OpenPmsDentalBusiness {
 		#endregion Clones
 
 		#region Delete
+		///<summary>What stops a patient's delete, as the OpenPMS API answers it: the lines of GetDeleteBlockers, in their order. One that this program doesn't know is shown as it comes.</summary>
+		public static List<string> GetDeleteBlockers(Api.ApiInUseException apiInUseException) {
+			Meth.NoCheckMiddleTierRole();
+			return apiInUseException.UsedByKinds.Select(x => Lans.g("ControlFamily",x.kind)+(x.kind=="eForms" || x.kind=="Images" ? ": "+x.count.ToString(CultureInfo.CurrentCulture) : "")).ToList();
+		}
+
 		///<summary>What stops a patient's delete, a line of the message for each kind. Empty: the patient may be deleted. Images (a mount counts as
 		///one) and eForms are named with their number. Pending insurance does not stop it: it is deleted with the patient.</summary>
 		public static List<string> GetDeleteBlockers(Patient patient,Family family) {

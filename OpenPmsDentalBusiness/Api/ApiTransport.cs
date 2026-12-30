@@ -1195,6 +1195,9 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>Problem.UsedBy, bounded: the kinds of record that use the row, with how many.</summary>
 		internal static IReadOnlyList<(string kind,int count)> GetUsedByKinds(Problem? problem) {
+			if(problem?.UsedBy==null && problem?.Kinds!=null) {//deletePatient: the words that the program has for each, in its order
+				return problem.Kinds.Take(RecordNameText.ApiReferencesMax).Where(x => x!=null && x.Count>0).Select(x => (CleanText(x.Kind,60),x.Count)).Where(x => x.Item1!="").ToList();
+			}
 			return (problem?.UsedBy??new List<ProblemUsedByItem>()).Take(RecordNameText.ApiReferencesMax).Where(x => x!=null && IsKind(x.Kind??"") && x.Count>0)
 				.Select(x => (x.Kind,x.Count)).ToList();
 		}

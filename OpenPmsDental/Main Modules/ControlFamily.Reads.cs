@@ -280,6 +280,41 @@ namespace OpenPmsDental {
 		}
 		#endregion Showing
 
+		#region Commands
+		///<summary>A move of the patient. Through the OpenPMS API the refusal says that the family is with a collection agency; then staff are asked, and the move is made when they go on.</summary>
+		private void TryMove(Action<bool> actionMove) {
+			if(!IsReadThroughApi) {
+				SetupListsL.TrySave(() => actionMove(_isMoveWithTsiConfirmed));
+				return;
+			}
+			bool isAsked=false;
+			SetupListsL.TrySave(() => {
+				try {
+					actionMove(false);
+				}
+				catch(ApiException ex) when(ex.Status==409 && ex.Code=="sent_to_collections") {
+					isAsked=true;
+				}
+			});
+			if(isAsked && AskMoveWithTsi()) {
+				SetupListsL.TrySave(() => actionMove(true));
+			}
+		}
+
+		///<summary>The clones come with the module, the original first.</summary>
+		private bool IsShownPatientAClone() {
+			if(!IsReadThroughApi) {
+				return PatientLinks.IsPatientAClone(_patient.PatNum);
+			}
+			return _loadData.ListPatientsClones.Count>1 && _loadData.ListPatientsClones[0].PatNum!=_patient.PatNum;
+		}
+
+		///<summary>Null while the module is read from the database: the window asks for them.</summary>
+		private List<long>? GetPatNumsClones() {
+			return IsReadThroughApi ? _loadData.ListPatientsClones.Skip(1).Select(x => x.PatNum).ToList() : null;
+		}
+		#endregion Commands
+
 		#region For the main window
 		///<summary>Whether the pop-ups of the patient come with this module, which is on the screen: the main window then need not ask for them.</summary>
 		public bool IsBringingPopups(long patNum) {
