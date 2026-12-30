@@ -162,7 +162,8 @@ The calculation of the measures has no operation yet; it comes later. Nothing is
 
 **The patient list** (`FormPatListResultsEHR2014`, `EhrPatListElements.GetListOrderBy2014`) looks through all patients by any criteria, which no list of one table can answer. It becomes a report of `runReport`, `EhrPatientList`, with the criteria as its conditions; the
 window follows when the specification has it. On the way a fault was found and corrected: the days asked for of a lab result were compared as texts of two forms (`20260621…` with `2026-06-21`), so that only the years counted and the last year's results were left out
-(`ReportBugsDbTests`). Both days belong to every range now, and a row without a day to none; a patient without a birth date has no age.
+(`ReportBugsDbTests`). Both days belong to every range now, and a row without a day to none; a patient without a birth date has no age. A medication without an entry in the list (`MedicationNum` 0, or an entry that is gone) goes by its `MedDescript`; it was looked for with
+an entry of the number 0, and never found.
 
 # Part 8. The plain rows
 

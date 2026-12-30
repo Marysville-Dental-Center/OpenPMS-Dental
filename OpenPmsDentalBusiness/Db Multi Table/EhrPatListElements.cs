@@ -110,11 +110,11 @@ namespace OpenPmsDentalBusiness {
 						break;
 					case EhrRestrictionType.Medication://--------------------------------------------------------------------------------------------------------------------------
 						select+=",medicationpat"+i+".DateStart";//Name of medication will be in column title.
-						from+=",medication AS medication"+i+", medicationpat AS medicationpat"+i;
+						//One that came by an electronic prescription can have no entry in the practice's list: then its own description is its name.
+						from+=",medicationpat AS medicationpat"+i+" LEFT JOIN medication AS medication"+i+" ON medication"+i+".MedicationNum=medicationpat"+i+".MedicationNum";
 						where+="AND medicationpat"+i+".PatNum=patient.PatNum ";//join
-						//This is unusual.  Part of the join logic is in the code below because medicationPat.MedicationNum might be 0 if it came from newcrop.
-						where+="AND ((medication"+i+".MedicationNum=medicationpat"+i+".MedicationNum AND medication"+i+".MedName LIKE '%"+POut.String(elementList[i].CompareString)+"%') "
-						      +"  OR (medication"+i+".MedicationNum=0 AND medicationpat"+i+".MedDescript LIKE '%"+POut.String(elementList[i].CompareString)+"%')) ";
+						where+="AND IF(medication"+i+".MedicationNum IS NULL,medicationpat"+i+".MedDescript,medication"+i+".MedName) LIKE '%"+POut.String(elementList[i].CompareString)+"%' "
+							+"AND (medication"+i+".MedicationNum IS NOT NULL OR medicationpat"+i+".MedDescript!='') ";
 						where+=GetAndInRange("medicationpat"+i+".DateStart",elementList[i].StartDate,elementList[i].EndDate,isTextOfLab:false);
 						break;
 					case EhrRestrictionType.Problem://-----------------------------------------------------------------------------------------------------------------------------

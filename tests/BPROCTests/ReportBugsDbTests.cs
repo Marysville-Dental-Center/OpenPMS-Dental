@@ -118,6 +118,31 @@ namespace BPROCTests {
 				new EhrPatListElement2014 { Restriction=EhrRestrictionType.Birthdate,CompareString="18",Operand=EhrOperand.GreaterThan } }).Rows.Count);
 		}
 
+		///<summary>READS-EHR, part 7: a medication of an electronic prescription without an entry in the practice's list was looked for with an entry of the number 0, which nobody has. One that has an entry goes by the entry's name alone.</summary>
+		[TestMethod]
+		public void PatientLists_AMedicationWithoutAnEntryInTheList_GoesByItsDescription() {
+			string name=Unique("Sample medication ");
+			Medication medication=new Medication { MedName=name };
+			medication.MedicationNum=Medications.Insert(medication);
+			Patient patient=PatientT.CreatePatient();
+			void Add(long medicationNum,string descript) {
+				long medicationPatNum=MedicationPats.Insert(new MedicationPat { PatNum=patient.PatNum,MedicationNum=medicationNum,MedDescript=descript });
+				DataCore.NonQ("UPDATE medicationpat SET MedicationNum="+POut.Long(medicationNum)+",MedDescript='"+POut.String(descript)+"' WHERE MedicationPatNum="+POut.Long(medicationPatNum));
+			}
+			int Count(string text) => EhrPatListElements.GetListOrderBy2014(new List<EhrPatListElement2014> { new EhrPatListElement2014 { Restriction=EhrRestrictionType.Medication,CompareString=text } })
+				.Select("PatNum="+patient.PatNum).Length;
+			Add(medication.MedicationNum,name+" other words");
+			Assert.AreEqual(1,Count(name.ToUpperInvariant()));
+			Assert.AreEqual(0,Count(name+" other"),"It has an entry, and the entry's name is another.");
+			Add(0,name+" 10 mg tablet");
+			Assert.AreEqual(2,Count(name));
+			Assert.AreEqual(1,Count(name+" 10 mg"));
+			Add(999999999,name+" 20 mg tablet");//its entry is gone
+			Assert.AreEqual(1,Count(name+" 20 mg"));
+			Add(0,"");
+			Assert.AreEqual(3,Count(""),"What has no name is found by nothing.");
+		}
+
 		///<summary>READS-EHR, part 7: both days belong to the range. The day of a lab result is a text, "20260621093000-0500", and was compared with "2026-06-21": then only the years counted, and none of the last year's results was found.</summary>
 		[TestMethod]
 		public void PatientLists_ARangeOfDays_HasItsFirstAndItsLastDay() {

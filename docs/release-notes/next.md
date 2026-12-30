@@ -1437,6 +1437,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Patients - Raw:** several conditions on the first or last visit all count, not only the last one added, and a deleted one no longer does. A recall's status together with a condition on a visit gives a row for each recall, as without that condition; the same for referrals.
 - **Patients - Raw:** a patient without a birth date meets no condition on the birth date or birthday. "Month of January" listed all of them. A procedure without a date is not a first or last visit.
   A birth date before 1880 counts as none, in the condition on the age too.
+- **EHR Patient List, medications:** one that came by an electronic prescription and is not in your list of medications is found by its description. It was never found.
 - **EHR Patient List, a range of dates:** the first and the last day belong to it, for medications, problems, allergies and lab results. For lab results only the years were compared, and those of the last year were left out. What has no date is in no
   range, and a patient without a birth date has no age: they were taken for about 2,000 years old.
 - **The Recall List's report** shows an interval of one year as 12 months, not 256, and works in other languages than English.
