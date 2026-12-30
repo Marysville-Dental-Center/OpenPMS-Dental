@@ -106,3 +106,34 @@ The older windows of lab panels (`FormEhrLabPanels`, `FormEhrLabPanelEdit`, `For
   when the window compares the message's patient with the chart's. A segment that cannot be taken apart for certain is left out.
 - `getMedLabMessage` leaves a message out in the same case (`IsLeftOut`): the window says "The message isn't shown: it holds details that you have no permission to see."
 - `saveEhrLab` gets the segment back as it was read; that changes nothing.
+
+# Part 6. Medical labs: the design
+
+Compared again at `d7f1bb712`, whose client has `listMedLabOrders`, `getMedLabReport`, `getMedLabResultHistory` and `getMedLabMessage`. Switched off (`ApiArea.Clinical`), as every read; the direct way stays as it is but for MD3.
+
+| Window | Calls | |
+|---|---|---|
+| Medical Labs (`FormMedLabs`) | `listMedLabOrders`: 1 for each filter, more for more than 1000 rows | `ApiListWindow`; the key of a row is `MedLabNum` |
+| Before the list, once for each practice | `listMedLabs` with `Unmatched=Only`: the count alone | reports, as today, not rows of the list |
+| Medical Lab Edit (`FormMedLabEdit`) | `getMedLabReport`: 1 | also from an alert (`FormOpenDental`), which has the number of a report |
+| Result history (`FormMedLabResultHist`) | `getMedLabResultHistory`: 1 | |
+| HL7 message (`FormMedLabHL7MsgText`) | `getMedLabMessage`: 1 for each message that is chosen | the image folder is not read then |
+| Choose the patient (`FormMedLabPatSelect`) | `getPatient`: 1, when another is chosen | the rest it is handed |
+
+**The list.**
+
+- "All" leaves `ClinicNums` out, "Unassigned" is 0, a clinic is its number. One difference to today: with "All", the direct way leaves out the labs of a clinic that is hidden, as it names the account numbers of those it offers; the API shows them.
+  Nobody could find these labs in the list, so the answer of the API is the better one, and the direct way goes.
+- The row is opened by its `MedLabNum`, so MD4 is gone with the switch. A row without a status is blank, a preliminary one says so by `IsPreliminary`: one question in place of one for each row.
+- The list is asked again after Medical Lab Edit, through `Saves`, whatever was done there.
+
+**The report.** `MedLabReportData` makes of the answer what the window works with today: the `MedLab` rows of the specimen, the latest first, each with its results set, so that nothing is read when `ListMedLabResults` is used, and the laboratories.
+
+- `MedLabFacilities.GetFacilityList` is taken in two: which results are shown and which number a laboratory gets, from what it is handed, for both ways; and the reading, for the direct way. **MD1 and MD2 stay as they are in both** until the owner answers.
+- The report of each result comes from the rows at hand, also in the direct way: 1 question less for each result, and the same text.
+- The patient of the answer has names, birth date, gender and what is shown of the social security number, not the whole row. Saving a PDF and moving the lab need the whole patient, and read it (`getPatient`) when their button is pressed. No save is ever made from the patient of the answer.
+- A field that the user may not see is empty and is no difference to the message (part 5).
+
+**Open:** the printed report asks for the same reports again, up to three times (`SheetFiller`, `SheetDataTableUtil`). These are the forms' files: told to their owner, not changed here.
+
+**MD3, corrected in the direct way:** the account numbers stand in quotes. Before, one with a letter gave an error in place of the list, and one that begins with 0 found the same number without it.
