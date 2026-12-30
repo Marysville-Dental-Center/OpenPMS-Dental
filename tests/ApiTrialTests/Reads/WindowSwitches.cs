@@ -19,6 +19,9 @@ namespace ApiTrialTests.Reads {
 			["ApiListWindow.IsReadThroughApi"]="Unscheduled List",//and the other lists of appointments, each by its own name
 			["AccountingReads.IsOn"]="Chart of Accounts",//and the others of AccountingAreaReads, each by its own name
 			["SupplyReads.IsOn"]="Supplies, the list",//and the others of SupplyAreaReads, each by its own name
+			["FormTreatPlanEdit.IsReadThroughApi"]=TreatPlanReads.SAVED,
+			["FormTreatPlanCurEdit.IsReadThroughApi"]=TreatPlanReads.CURRENT,
+			["FormDiscountPlanSubEdit.IsReadThroughApi"]=TreatPlanReads.DISCOUNT_PLAN,
 			["OrthoAutoClaimReads.IsOn"]=OrthoReads.CLAIMS,
 			["OrthoCaseReads.IsOn"]=OrthoReads.CASE,
 			["OrthoChartReads.IsOn"]=OrthoReads.CHART,
@@ -73,9 +76,6 @@ namespace ApiTrialTests.Reads {
 			["LedgerL.IsReadThroughApi"]=OPEN+"the windows of payments, payment plans and cards (READS-PAYMENTS)",
 			["MedLabReads.IsOn"]=OPEN+"the list of Medical Labs",
 			["ControlAccount.IsReadThroughApi"]=OPEN+"getAccountModule is timed only (TimeReads)",
-			["FormTreatPlanEdit.IsReadThroughApi"]=OPEN+"getTreatPlan",
-			["FormTreatPlanCurEdit.IsReadThroughApi"]=OPEN+"getTreatPlanEdit",
-			["FormDiscountPlanSubEdit.IsReadThroughApi"]=OPEN+"the patient's discount plan",
 			["FormOrthoPat.IsReadThroughApi"]=OPEN+"the patient's name and their completed procedures (getPatient, listProcedures)",
 			["FormRecallList.IsReadThroughApi"]=OPEN+"listRecallList, listReactivationList, listRecallReminders",
 			["FormRecallListUndo.odDatePicker_DateTextChanged"]=OPEN+"getRecallUndoCount",

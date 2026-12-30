@@ -8,14 +8,24 @@ using System.Globalization;
 using System.Linq;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
+using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.TreatPlansArea;
+using DbAppointment=OpenPmsDentalBusiness.Appointment;
 using DbClaim=OpenPmsDentalBusiness.Claim;
 using DbClaimProc=OpenPmsDentalBusiness.ClaimProc;
+using DbDiscountPlan=OpenPmsDentalBusiness.DiscountPlan;
+using DbDiscountPlanSub=OpenPmsDentalBusiness.DiscountPlanSub;
+using DbProcedure=OpenPmsDentalBusiness.Procedure;
 using DbTreatPlan=OpenPmsDentalBusiness.TreatPlan;
+using DbTreatPlanAttach=OpenPmsDentalBusiness.TreatPlanAttach;
 
 namespace ApiTrialTests.Reads {
 	public static class TreatPlanReads {
 		private const string TABLE=ReadResult.NAME+".";
+		public const string SAVED="Edit Treatment Plan, a saved one";
+		public const string CURRENT="Edit Treatment Plan, an active or inactive one";
+		public const string DISCOUNT_PLAN="A patient's discount plan";
 
 		public static IEnumerable<ReadTrial> Get() {
 			yield return new ReadTrial("Treatment Plan, a patient as the module shows them") { Covers=new[] { "TreatmentPlanModules.GetModuleData" },Operations=new[] { ApiOperations.GetTreatPlanModule },
@@ -24,6 +34,23 @@ namespace ApiTrialTests.Reads {
 					Keys={ [TABLE+"Plans"]="TreatPlanNum",[TABLE+"Coverages"]="PatPlanNum",[TABLE+"PreAuths"]="ClaimNum",[TABLE+"Facts"]="Fact" } } }) };//the rows of a plan are compared by their place
 			yield return new ReadTrial("ClaimProcs.RefreshForTP") { Covers=new[] { "ClaimProcs.RefreshForTP" },Operations=new[] { ApiOperations.ListClaimProcs },Rights=new[] { EnumPermType.ClaimView,EnumPermType.AccountModule,EnumPermType.TPModule },
 				Cases=x => GetPatNums(x).Select(y => new ReadCase("PatNum "+y,() => ClaimProcs.RefreshForTP(y)) { Rules=new ReadRules { TablesWithoutOrder=new[] { ReadResult.NAME } } }) };
+			yield return new ReadTrial(SAVED) { Operations=new[] { ApiOperations.GetTreatPlan },Rights=new[] { EnumPermType.TPModule,EnumPermType.ChartModule },
+				Cases=x => GetPlanNums(x,TreatPlanStatus.Saved).Select(y => new ReadCase("TreatPlanNum "+y,() => ShowSaved(y),() => {
+					TreatPlanEditData treatPlanEditData=TreatPlanEditData.Read(y);
+					return ShowSaved(treatPlanEditData.TreatPlan,treatPlanEditData.ResponsPartyName,treatPlanEditData.Document?.Description);
+				})) };
+			yield return new ReadTrial(CURRENT) { Operations=new[] { ApiOperations.GetTreatPlanEdit },Rights=new[] { EnumPermType.TPModule,EnumPermType.ChartModule },
+				Cases=x => GetPlanNums(x,TreatPlanStatus.Active,TreatPlanStatus.Inactive).Select(y => new ReadCase("TreatPlanNum "+y,() => ShowCurrent(GetPatNumOfPlan(x,y),y,isRouted:false),() => ShowCurrent(GetPatNumOfPlan(x,y),y,isRouted:true)) {
+					Rules=new ReadRules { TablesWithoutOrder=new[] { TABLE+"Procedures" } } }) };//the window sorts them
+			yield return new ReadTrial(DISCOUNT_PLAN) { Operations=new[] { ApiRowTables.Get<DbDiscountPlanSub>().Get! },Rights=new[] { EnumPermType.FamilyModule,EnumPermType.TPModule },
+				Cases=x => x.GetNums("SELECT DiscountSubNum FROM discountplansub INNER JOIN patient ON patient.PatNum=discountplansub.PatNum INNER JOIN discountplan ON discountplan.DiscountPlanNum=discountplansub.DiscountPlanNum "
+						+"WHERE PatStatus NOT IN("+(int)PatientStatus.Archived+","+(int)PatientStatus.Deleted+") ORDER BY DiscountSubNum DESC LIMIT 12").Select(y => new ReadCase("DiscountSubNum "+y,() => {
+					DbDiscountPlanSub discountPlanSub=DiscountPlanSubs.GetOne(y);
+					return ShowDiscountPlan(discountPlanSub,DiscountPlans.GetPlan(discountPlanSub.DiscountPlanNum),Patients.GetLim(discountPlanSub.PatNum).GetNameLF());
+				},() => {
+					DiscountPlanSubWhole discountPlanSubWhole=DiscountPlanSubReads.Get(y);
+					return ShowDiscountPlan(discountPlanSubWhole.DiscountPlanSub,discountPlanSubWhole.DiscountPlan,discountPlanSubWhole.PatientName);
+				})) };
 			yield return new ReadTrial("Insurance Remaining") { Operations=new[] { ApiOperations.GetPatientInsuranceSummary },Rights=new[] { EnumPermType.FamilyModule,EnumPermType.TPModule,EnumPermType.ClaimView,EnumPermType.AccountModule },
 				Cases=x => GetPatNumsInsured(x).Select(y => new ReadCase("PatNum "+y,() => ShowRemaining(Benefits.GetCoveragesLeft(y),Benefits.GetServiceLimitsLeft(y)),() => {
 					InsuranceLeftData insuranceLeftData=InsuranceLeftData.Read(y);
@@ -57,6 +84,88 @@ namespace ApiTrialTests.Reads {
 			}
 			return dataSet;
 		}
+
+		#region The windows
+		///<summary>The newest, and those with a responsible party, a document, a signature, and the inactive ones.</summary>
+		private static List<long> GetPlanNums(ReadData readData,params TreatPlanStatus[] arrayTreatPlanStatuses) {
+			string from="SELECT TreatPlanNum FROM treatplan INNER JOIN patient ON patient.PatNum=treatplan.PatNum WHERE PatStatus NOT IN("+(int)PatientStatus.Archived+","+(int)PatientStatus.Deleted+") AND TPStatus IN("
+				+string.Join(",",arrayTreatPlanStatuses.Select(x => (int)x))+") ";
+			List<long> listTreatPlanNums=new List<long>();
+			foreach(string which in new[] { "","AND treatplan.ResponsParty>0 ","AND treatplan.DocNum>0 ","AND treatplan.Signature!='' ","AND TPStatus="+(int)TreatPlanStatus.Inactive+" " }) {
+				listTreatPlanNums.AddRange(readData.GetNums(from+which+"ORDER BY TreatPlanNum DESC LIMIT 5"));
+			}
+			return listTreatPlanNums.Distinct().ToList();
+		}
+
+		///<summary>The module knows it.</summary>
+		private static long GetPatNumOfPlan(ReadData readData,long treatPlanNum) {
+			return readData.GetNums("SELECT PatNum FROM treatplan WHERE TreatPlanNum="+treatPlanNum.ToString(CultureInfo.InvariantCulture)).Single();
+		}
+
+		private static DataTable ShowSaved(long treatPlanNum) {
+			DbTreatPlan treatPlan=TreatPlans.GetOne(treatPlanNum);
+			return ShowSaved(treatPlan,treatPlan.ResponsParty==0 ? "" : Patients.GetLim(treatPlan.ResponsParty).GetNameLF(),treatPlan.DocNum==0 ? null : Documents.GetByNum(treatPlan.DocNum,doReturnNullIfNotFound:true)?.Description);
+		}
+
+		///<summary>As Edit Treatment Plan shows it.</summary>
+		private static DataTable ShowSaved(DbTreatPlan treatPlan,string responsPartyName,string? descriptionDocument) {
+			DataTable table=MakeFacts();
+			AddPlan(table,treatPlan);
+			table.Rows.Add("responsible party",responsPartyName);
+			table.Rows.Add("document",treatPlan.DocNum+" "+(descriptionDocument??"none"));
+			table.Rows.Add("signature",treatPlan.Signature+"|"+treatPlan.SigIsTopaz+"|"+treatPlan.SignatureText+"|"+ReadResult.ToText(treatPlan.DateTSigned));
+			table.Rows.Add("signature of the practice",treatPlan.SignaturePractice+"|"+treatPlan.SignaturePracticeText+"|"+ReadResult.ToText(treatPlan.DateTPracticeSigned));
+			return table;
+		}
+
+		private static DataTable MakeFacts() {
+			DataTable table=new DataTable("Plan");
+			table.Columns.Add("Fact",typeof(object));
+			table.Columns.Add("Value",typeof(object));
+			return table;
+		}
+
+		private static void AddPlan(DataTable table,DbTreatPlan treatPlan) {
+			foreach((string fact,object value) in new (string,object)[] { ("plan",treatPlan.TreatPlanNum),("patient",treatPlan.PatNum),("status",treatPlan.TPStatus),("type",treatPlan.TPType),("heading",treatPlan.Heading),("note",treatPlan.Note),
+				("date",treatPlan.DateTP),("presenter",treatPlan.UserNumPresenter),("entered by",treatPlan.SecUserNumEntry) }) {
+				table.Rows.Add(fact,ReadResult.ToText(value));
+			}
+		}
+
+		///<summary>The plan, and the patient's planned procedures with the plans they are on and the status of their appointments.</summary>
+		private static DataSet ShowCurrent(long patNum,long treatPlanNum,bool isRouted) {
+			TreatPlanCurEditData? treatPlanCurEditData=isRouted ? TreatPlanCurEditData.Read(patNum,treatPlanNum) : null;
+			List<DbProcedure> listProcedures=treatPlanCurEditData?.ListProcedures??Procedures.GetProcsByStatusForPat(patNum,new[] { ProcStat.TP,ProcStat.TPi });
+			List<DbTreatPlanAttach> listTreatPlanAttaches=treatPlanCurEditData?.ListTreatPlanAttaches??TreatPlanAttaches.GetAllForPatNum(patNum);
+			List<DbAppointment> listAppointments=treatPlanCurEditData?.ListAppointments
+				??Appointments.GetMultApts(listProcedures.SelectMany(x => new[] { x.AptNum,x.PlannedAptNum }).Distinct().Where(x => x>0).ToList());
+			DataSet dataSet=new DataSet();
+			DataTable tablePlan=MakeFacts();
+			AddPlan(tablePlan,treatPlanCurEditData==null ? TreatPlans.GetOne(treatPlanNum) : treatPlanCurEditData.TreatPlan!);
+			tablePlan.Rows.Add("plan of the unassigned",treatPlanCurEditData==null ? TreatPlans.GetUnassigned(patNum)?.TreatPlanNum??0 : treatPlanCurEditData.TreatPlanNumUnassigned);
+			tablePlan.Rows.Add("has a discount plan",treatPlanCurEditData?.HasDiscountPlan??DiscountPlanSubs.HasDiscountPlan(patNum));
+			dataSet.Tables.Add(tablePlan);
+			DataTable table=dataSet.Tables.Add("Procedures");
+			foreach(string column in new[] { "ProcNum","ProcStatus","Priority","CodeNum","ToothNum","ToothRange","Surf","ProcNumLab","ProcDate","AptStatus","PlannedAptStatus","Plans" }) {
+				table.Columns.Add(column,typeof(object));
+			}
+			string GetStatus(long aptNum) => listAppointments.Find(x => x.AptNum==aptNum)?.AptStatus.ToString()??"";
+			foreach(DbProcedure procedure in listProcedures) {
+				table.Rows.Add(procedure.ProcNum,procedure.ProcStatus,procedure.Priority,procedure.CodeNum,procedure.ToothNum,procedure.ToothRange,procedure.Surf,procedure.ProcNumLab,procedure.ProcDate,GetStatus(procedure.AptNum),
+					GetStatus(procedure.PlannedAptNum),string.Join(",",listTreatPlanAttaches.Where(x => x.ProcNum==procedure.ProcNum).Select(x => x.TreatPlanNum).Distinct().OrderBy(x => x)));
+			}
+			return dataSet;
+		}
+
+		private static DataTable ShowDiscountPlan(DbDiscountPlanSub discountPlanSub,DbDiscountPlan? discountPlan,string patientName) {
+			DataTable table=MakeFacts();
+			foreach((string fact,object value) in new (string,object)[] { ("subscription",discountPlanSub.DiscountSubNum),("patient",patientName),("from",discountPlanSub.DateEffective),("to",discountPlanSub.DateTerm),("note",discountPlanSub.SubNote),
+				("plan",discountPlan?.Description??"gone"),("plan's note",discountPlan?.PlanNote??""),("fee schedule",discountPlan?.FeeSchedNum??0),("adjustment type",discountPlan?.DefNum??0) }) {
+				table.Rows.Add(fact,ReadResult.ToText(value));
+			}
+			return table;
+		}
+		#endregion The windows
 
 		///<summary>With the most procedures planned, the most saved plans, insurance, a discount plan, a preauthorization, a declined plan, and one without anything.</summary>
 		private static List<long> GetPatNums(ReadData readData) {

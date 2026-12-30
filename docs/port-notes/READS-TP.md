@@ -59,7 +59,8 @@ What makes the predeterminations, and the check before an attachment is added to
 **For every window that enters a procedure** (Chart, Edit Appointment, dictation) there is one way: `ProcedureSaves.IsLeftToApi` says whether to leave it to the service, `ProcedureSaves.GetColumnsTyped` names what is sent, with the columns that the window shows
 or that were chosen (Edit Appointment: `ProvNum` and `ClinicNum`; dictation: `ProvNum`; the Chart: the diagnosis and the prognosis), and `Add`, `EnterClick` and `AppointmentProcedures.Add` take that as `arrayColumnsTyped`. After the call the procedures have
 every column as it is stored. A new procedure that opens in Edit Procedure first needs its fee before it is stored: that is `lookupFee`, which comes with the next
-client. It has to follow the same rule, and is switched on together with `createProcedures`.
+client. It has to follow the same rule, and is switched on together with `createProcedures`. It is asked with the provider, the clinic and the teeth that the procedure gets (a plan can exclude a code for some teeth only), and for a completed one with its
+date as `AsOf`; the teeth may come one client later.
 
 ## Letters
 
