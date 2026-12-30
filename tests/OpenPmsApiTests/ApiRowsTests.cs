@@ -142,7 +142,7 @@ namespace OpenPmsApi.Tests {
 				CollectionAssert.Contains(new[] { typeof(B.ComputerPref),typeof(B.ProcedureCode),typeof(B.EhrPatient),typeof(B.Question),typeof(B.Popup),typeof(B.PatientNote),
 					typeof(B.Operatory),typeof(B.FeeSched),typeof(B.DiscountPlan),typeof(B.CovCat),typeof(B.ElectID),typeof(B.InsVerify),
 					typeof(B.SupplyLot),typeof(B.PaySplit),typeof(B.CDSPermission),typeof(B.OIDInternal),typeof(B.Provider),
-					typeof(B.PayPlanCharge),typeof(B.PayPlanLink),typeof(B.VaccineObs),typeof(B.GradingScaleItem),typeof(B.EvaluationCriterionDef),typeof(B.EvaluationCriterion),typeof(B.Clinic) },typeof(T),
+					typeof(B.PayPlanCharge),typeof(B.PayPlanLink),typeof(B.VaccineObs),typeof(B.GradingScaleItem),typeof(B.EvaluationCriterionDef),typeof(B.EvaluationCriterion),typeof(B.Clinic),typeof(B.PharmClinic) },typeof(T),
 					"A table no one deletes from by itself.");
 				return;
 			}

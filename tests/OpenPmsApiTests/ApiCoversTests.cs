@@ -49,7 +49,8 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void AScreenWithoutCovers_HasItsPatientInThePath() {
 			List<ApiOperation> listWithout=ApiOperations.All.Where(x => x.ChangedBy!=null && x.ChangedBy.ListEvents.Any(y => y.By==ApiChangedByMember.PatNum) && x.TypeResponse?.GetProperty("Covers")==null).ToList();
-			Assert.AreEqual("",string.Join(",",listWithout.Where(x => !ApiCovers.IsOfPatientInPath(x)).Select(x => x.OperationId)));
+			//The reminders of a patient are asked for once by a plain reader (ReminderRules.GetRemindersForPatient): no window follows them, and their answer names no patient
+			Assert.AreEqual("",string.Join(",",listWithout.Where(x => !ApiCovers.IsOfPatientInPath(x) && x!=ApiOperations.ListReminderRulesForPatient).Select(x => x.OperationId)));
 			CollectionAssert.Contains(listWithout,ApiOperations.GetOrthoChartWindow);
 			Assert.IsFalse(ApiCovers.IsOfPatientInPath(ApiOperations.GetAccountModule),"Its answer names all patients of the account.");
 		}
