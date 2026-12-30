@@ -1267,9 +1267,9 @@ namespace OpenPmsDental {
 				return listClaimSendQueueItemsRetVal;
 			}
 			if(PrefC.HasClinicsEnabled) {//Clinics is in use
-				long clinicNum0=Claims.GetClaim(listClaimSendQueueItems[0].ClaimNum).ClinicNum;
+				long clinicNum0=GetClinicAndMedType(listClaimSendQueueItems[0]).clinicNum;
 				for(int i=1;i<listClaimSendQueueItems.Count;i++) {
-					long clinicNum=Claims.GetClaim(listClaimSendQueueItems[i].ClaimNum).ClinicNum;
+					long clinicNum=GetClinicAndMedType(listClaimSendQueueItems[i]).clinicNum;
 					if(clinicNum0!=clinicNum) {
 						MsgBox.Show("ContrAccount","All claims must be for the same clinic.  You can use the combobox at the top to filter.");//TODO: Wording.
 						return listClaimSendQueueItemsRetVal;
@@ -1277,14 +1277,14 @@ namespace OpenPmsDental {
 				}
 			}
 			long clearinghouseNum0=listClaimSendQueueItems[0].ClearinghouseNum;
-			EnumClaimMedType claimMedType0=Claims.GetClaim(listClaimSendQueueItems[0].ClaimNum).MedType;
+			EnumClaimMedType claimMedType0=GetClinicAndMedType(listClaimSendQueueItems[0]).medType;
 			for(int i=0;i<listClaimSendQueueItems.Count;i++){//we start with 0 so that we can check medtype match on the first claim
 				long clearinghouseNumI=listClaimSendQueueItems[i].ClearinghouseNum;
 				if(clearinghouseNum0!=clearinghouseNumI) {
 					MsgBox.Show("ContrAccount","All claims must be for the same clearinghouse.");
 					return listClaimSendQueueItemsRetVal;
 				}
-				EnumClaimMedType claimMedTypeI=Claims.GetClaim(listClaimSendQueueItems[i].ClaimNum).MedType;
+				EnumClaimMedType claimMedTypeI=GetClinicAndMedType(listClaimSendQueueItems[i]).medType;
 				if(claimMedType0!=claimMedTypeI) {
 					MsgBox.Show("ContrAccount","All claims must have the same MedType.");
 					return listClaimSendQueueItemsRetVal;
@@ -1349,14 +1349,13 @@ namespace OpenPmsDental {
 				listClaimSendQueueItemsToSend.Add(claimSendQueueitem);
 			}
 			listClaimSendQueueItemsRetVal.AddRange(listClaimSendQueueItemsToSend);
-			Claim claim=Claims.GetClaim(listClaimSendQueueItems[0].ClaimNum);
+			(long clinicNumOfBatch,EnumClaimMedType medType)=GetClinicAndMedType(listClaimSendQueueItems[0]);
 			long claimClinicNum=0;
 			if(PrefC.HasClinicsEnabled) {
-				claimClinicNum=claim.ClinicNum;//All claims for the queueItems have same clinic, due to validation above.
+				claimClinicNum=clinicNumOfBatch;//All claims for the queueItems have same clinic, due to validation above.
 			}
 			Clearinghouse clearinghouseHq=ClearinghouseL.GetClearinghouseHq(listClaimSendQueueItemsToSend[0].ClearinghouseNum);
 			Clearinghouse clearinghouseClinic=Clearinghouses.OverrideFields(clearinghouseHq,claimClinicNum);
-			EnumClaimMedType medType=claim.MedType;
 			//Already validated that all claims are for the same clearinghouse, clinic, and medType.
 			//Validated that medtype matches clearinghouse e-format
 			using FormClaimFormItemEdit formClaimFormItemEdit=new FormClaimFormItemEdit();
@@ -1368,6 +1367,15 @@ namespace OpenPmsDental {
 				FormClaimPrint.FillRenaissance,claimLaunchReport);//this also calls SetClaimSentOrPrinted which creates the etrans entry.
 			listClaimNumsNotConfirmed?.AddRange(claimLaunchReport.ListClaimNumsNotConfirmed.Concat(claimLaunchReport.ListClaimNumsNotWaiting));
 			return listClaimSendQueueItemsRetVal;
+		}
+
+		///<summary>What makes a batch. Read through the OpenPMS API, the queue item is of just now and has both, and the API looks at them again as it begins the send: no call for each claim.</summary>
+		private static (long clinicNum,EnumClaimMedType medType) GetClinicAndMedType(ClaimSendQueueItem claimSendQueueItem) {
+			if(OpenPmsDentalBusiness.Api.ClaimsArea.ClaimReads.IsOn()) {
+				return (claimSendQueueItem.ClinicNum,claimSendQueueItem.MedType);
+			}
+			Claim claim=Claims.GetClaim(claimSendQueueItem.ClaimNum);
+			return (claim.ClinicNum,claim.MedType);
 		}
 
 		#region XConnect claim validation (Open Dental 25.2)

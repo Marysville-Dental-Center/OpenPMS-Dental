@@ -25,8 +25,9 @@ namespace OpenPmsDentalBusiness.Eclaims{
 		///<summary>Called from Eclaims and includes multiple claims.</summary>
 		///LEGACY-SEND: "" (nothing marked sent) when a claim's file could not be saved, with the reason in errorMessage; that used to show a message and count as sent. The
 		///batch's files already saved are removed; one that Renaissance's program took meanwhile makes it unknown what went (claimLaunchReport, also by claim).
+		///listLegacyClaimFiles: the files as the OpenPMS API made them; null: made here.
 		public static string SendBatch(Clearinghouse clearinghouseClin,List<ClaimSendQueueItem> queueItems,int batchNum,IFormClaimFormItemEdit formCFI,
-			FillRenaissanceDelegate fillRenaissance,ClaimLaunchReport claimLaunchReport,out string errorMessage) 
+			FillRenaissanceDelegate fillRenaissance,ClaimLaunchReport claimLaunchReport,out string errorMessage,List<Api.LegacyClaimFile> listLegacyClaimFiles=null) 
 		{
 			errorMessage="";
 			List<ClaimFiles> listClaimFiles=new List<ClaimFiles>();
@@ -34,7 +35,9 @@ namespace OpenPmsDentalBusiness.Eclaims{
 				_clearinghouseClin=clearinghouseClin;
 				ClaimFiles claimFiles=new ClaimFiles(queueItems[i].ClaimNum,claimLaunchReport);
 				listClaimFiles.Add(claimFiles);
-				if(!CreateClaim(queueItems[i].PatNum,queueItems[i].ClaimNum,batchNum,formCFI,fillRenaissance,claimFiles,out errorMessage)) {
+				bool isSaved=listLegacyClaimFiles==null ? CreateClaim(queueItems[i].PatNum,queueItems[i].ClaimNum,batchNum,formCFI,fillRenaissance,claimFiles,out errorMessage)
+					: SaveFiles(batchNum,LegacyClaimFiles.GetTexts(listLegacyClaimFiles,queueItems[i].ClaimNum),claimFiles,out errorMessage);
+				if(!isSaved) {
 					ClaimFiles.TakeBack(listClaimFiles,claimLaunchReport);
 					return "";
 				}
@@ -301,7 +304,7 @@ namespace OpenPmsDentalBusiness.Eclaims{
 			Fill(239,"TreatingDentistST");//State Where Procedure Performed - Will accept any text string
 			Fill(240,"TreatingDentistZip");//Zip Code Where Procedure Performed - Expecting 5 digit
 			DisplayStrings=fillRenaissance(claimNum,patNum,items.ToList());
-			return SaveFile(batchNum,claimFiles,out errorMessage);
+			return SaveFiles(batchNum,DisplayStrings.Select(GetText).ToList(),claimFiles,out errorMessage);
 		}
 
 		private static void Fill(int index,string fieldName,string formatString){
@@ -325,11 +328,19 @@ namespace OpenPmsDentalBusiness.Eclaims{
 			Fill(index,fieldName,"");
 		}
 
-		private static bool SaveFile(int batchNum,ClaimFiles claimFiles,out string errorMessage){
+		private static string GetText(string[] arrayValues) {
+			StringBuilder stringBuilder=new StringBuilder();
+			for(int i=1;i<arrayValues.Length;i++) {
+				stringBuilder.AppendLine(i.ToString().PadLeft(3,'0')+":"+arrayValues[i]);
+			}
+			return stringBuilder.ToString();
+		}
+
+		private static bool SaveFiles(int batchNum,List<string> listTexts,ClaimFiles claimFiles,out string errorMessage){
 			errorMessage="";
 			//this actually gets the current batch number since it was already incremented
 			//int batchNum=PIn.PInt(((Pref)PrefC.HList["RenaissanceLastBatchNumber"]).ValueString);
-			for(int i=0;i<DisplayStrings.GetLength(0);i++){//usually 1, but sometimes 2 or 3
+			for(int i=0;i<listTexts.Count;i++){//usually 1, but sometimes 2 or 3
 				string uploadPath=_clearinghouseClin.ExportPath;//@"C:\Program Files\Renaissance\dotr\upload\";
 				if(!Directory.Exists(uploadPath)){
 					errorMessage="Error. "+uploadPath+" is invalid. Go to Setup, Family / Insurance, Clearinghouses, and double-click the desired clearinghouse to update the path.";
@@ -344,14 +355,10 @@ namespace OpenPmsDentalBusiness.Eclaims{
 						fileEnd++;
 					}
 					while(File.Exists(uploadPath+fileName));//Since this is a windows program, no need to use ODFileUtils.CombinePaths()
-					StringBuilder stringBuilder=new StringBuilder();
-					for(int ii=1;ii<DisplayStrings[i].Length;ii++){
-						stringBuilder.AppendLine(ii.ToString().PadLeft(3,'0')+":"+DisplayStrings[i][ii]);
-					}
-					if(!claimFiles.IsInTime(uploadPath+fileName,stringBuilder.ToString())) {
+					if(!claimFiles.IsInTime(uploadPath+fileName,listTexts[i])) {
 						return false;
 					}
-					File.WriteAllText(uploadPath+fileName,stringBuilder.ToString());
+					File.WriteAllText(uploadPath+fileName,listTexts[i]);
 					claimFiles.ListPaths.Add(uploadPath+fileName);
 				}
 				catch (Exception ex) {

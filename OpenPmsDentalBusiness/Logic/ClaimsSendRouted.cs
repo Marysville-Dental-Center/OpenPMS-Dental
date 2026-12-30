@@ -293,6 +293,38 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
+		///<summary>What validateClaims says of a provider's term date. Only Insurance Claims holds a claim for it: a claim that is sent again may have a provider who has left since.</summary>
+		private static readonly string[] _arrayTextsTermDate=new[] { "Billing Provider invalid Term Date","Treating Provider invalid Term Date","Ordering Provider Override invalid Term Date" };
+		///<summary>Nothing of such a claim can be saved (ClaimSendQueueItem.ErrorsPreventingSave).</summary>
+		private const string TEXT_PLAN_GONE="Claim insurance plan record missing.  Please recreate claim.";
+		public const string TextNotChecked="The claim could not be checked.";
+
+		///<summary>Eclaims.GetMissingData for one claim, in every window but Insurance Claims' list: validateClaims' findings, without those that only that list holds a claim for (a provider's term
+		///date, a procedure's attachments that its provider has not completed; the API looks at both again when the claim is sent).
+		///False: the program checks the claim itself (ApiClaims.IsCheckingTheClaims).</summary>
+		public static bool CheckOne(ClaimSendQueueItem claimSendQueueItem) {
+			ClaimValidation? claimValidation;
+			try {
+				if(!ApiClaims.IsCheckingTheClaims()) {
+					return false;
+				}
+				claimValidation=ApiClaims.ValidateClaims(new List<long> { claimSendQueueItem.ClaimNum }).FirstOrDefault(x => x.ClaimNum==claimSendQueueItem.ClaimNum);
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("LEGACY-SEND: validateClaims for claim "+claimSendQueueItem.ClaimNum.ToString(CultureInfo.InvariantCulture)+" refused: "+ex.ToLogLine());
+				claimSendQueueItem.MissingData=Lans.g("Eclaims",TextNotChecked)+" "+ClaimsAreaRouted.GetUserText(ex);
+				return true;
+			}
+			if(claimValidation==null) {
+				claimSendQueueItem.MissingData=Lans.g("Eclaims",TextNotChecked);
+				return true;
+			}
+			claimSendQueueItem.MissingData=string.Join(", ",claimValidation.MissingData.Where(x => !string.IsNullOrWhiteSpace(x) && !_arrayTextsTermDate.Contains(x)));
+			claimSendQueueItem.Warnings=string.Join(", ",claimValidation.Warnings.Where(x => !string.IsNullOrWhiteSpace(x)));
+			claimSendQueueItem.ErrorsPreventingSave=claimValidation.MissingData.Contains(TEXT_PLAN_GONE) ? TEXT_PLAN_GONE : "";
+			return true;
+		}
+
 		///<summary>Claims to Send's retry: retryClaim sends the failed parts again and marks the claim sent as the send marks it, with its security log.
 		///False with the API's words when it did not take it.</summary>
 		public static bool Retry(long claimNum,string? channel,out string message,string? idempotencyKey=null,long deliveryNum=0) {

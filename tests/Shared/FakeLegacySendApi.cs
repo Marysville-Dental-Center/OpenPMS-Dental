@@ -61,6 +61,8 @@ namespace Shared.Tests {
 		public Action<string>? ActionAfter;
 		public List<long> ListNextInsuranceClaimNums=new List<long>();
 		public int CountCalls;
+		///<summary>The files that a begin with WithFiles is answered with.</summary>
+		public Func<BeginLegacyClaimSendRequest,List<LegacyClaimFile>?>? FuncMakeFiles;
 
 		public FakeLegacySendApi(TimeProvider timeProvider) {
 			_timeProvider=timeProvider;
@@ -128,7 +130,8 @@ namespace Shared.Tests {
 				send.Answer=new LegacyClaimSend { LegacySendNum=ListSends.Count+1001,State="Sending",BatchNumber=++BatchNumLast,ClearinghouseNum=beginLegacyClaimSendRequest.ClearinghouseNum,
 					ComputerName=beginLegacyClaimSendRequest.ComputerName,Context=beginLegacyClaimSendRequest.Context,UserNum=UserNum,DateTimeBegun=_timeProvider.GetUtcNow(),
 					DateTimeExpected=_timeProvider.GetUtcNow()+TimeSpanExpected,IsResend=beginLegacyClaimSendRequest.IsResend==true,
-					Claims=beginLegacyClaimSendRequest.ClaimNums.Select(x => new LegacyClaimSendClaimsItem { ClaimNum=x,State="Sending" }).ToList() };
+					Claims=beginLegacyClaimSendRequest.ClaimNums.Select(x => new LegacyClaimSendClaimsItem { ClaimNum=x,State="Sending" }).ToList(),
+					Files=beginLegacyClaimSendRequest.WithFiles==true ? FuncMakeFiles?.Invoke(beginLegacyClaimSendRequest) : null };
 				ListSends.Add(send);
 				return send.Answer;
 			});

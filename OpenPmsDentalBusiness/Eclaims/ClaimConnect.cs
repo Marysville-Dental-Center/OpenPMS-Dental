@@ -392,10 +392,11 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			//number, as in Eclaims.SendBatch and X270.GenerateMessageText.
 			X12Sender.GetSender(clearingHouse,claim.ClinicNum);
 			//LEGACY-SEND: while the OpenPMS API keeps the claims, the number is the API's to give, and the answer's row its to write.
-			Api.LegacyRequest legacyRequest=LegacyRequests.IsUsed() ? LegacyRequests.BeginValidation(clearingHouse.HqClearinghouseNum,claim.ClaimNum,isNumberNeeded:true) : null;
+			bool isFileOfApi=LegacyRequests.IsFileOfApi();
+			Api.LegacyRequest legacyRequest=LegacyRequests.IsUsed() ? LegacyRequests.BeginValidation(clearingHouse.HqClearinghouseNum,claim.ClaimNum,isNumberNeeded:true,isWithFile:isFileOfApi) : null;
 			int batchNum=legacyRequest==null ? Clearinghouses.GetNextBatchNumber(clearingHouse) : legacyRequest.BatchNumber??0;
-			List<ClaimSendQueueItem> listQueueItems=Claims.GetQueueList(claim.ClaimNum,claim.ClinicNum,0).ToList();
-			textRequest.Content=x837Controller.GenerateBatch(clearingHouse,listQueueItems,batchNum,claim.MedType);
+			textRequest.Content=isFileOfApi ? legacyRequest.Files[0].Text
+				: x837Controller.GenerateBatch(clearingHouse,Claims.GetQueueList(claim.ClaimNum,claim.ClinicNum,0).ToList(),batchNum,claim.MedType);
 			service.Url=Introspection.GetOverride(Introspection.IntrospectionEntity.DentalXChangeDwsURL,"https://webservices.dentalxchange.com/dws/DwsService");
 			if(ODBuild.IsDebug()) {
 				service.Url="https://prelive2.dentalxchange.com/dws/DwsService";

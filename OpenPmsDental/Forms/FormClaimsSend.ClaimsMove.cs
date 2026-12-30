@@ -14,14 +14,20 @@ using Claim=OpenPmsDentalBusiness.Claim;
 namespace OpenPmsDental {
 	public partial class FormClaimsSend {
 		///<summary>With the claims sent by the API, validateClaims' findings on the queue items (ClaimsSendRouted.ApplyValidations); true then, and the
-		///program's own checks are skipped. False when the program sends (LEGACY-SEND: also while the API keeps the claims, for it checks only the format it makes). A refusal is shown and
-		///leaves the items unvalidated.</summary>
-		private bool ValidateClaimsRouted(List<ClaimSendQueueItem> listClaimSendQueueItems) {
+		///program's own checks are skipped. False when the program sends (LEGACY-SEND: also while the API keeps the claims, unless it makes the files that the program sends). A refusal is shown and
+		///leaves the items unvalidated. isOnlineCheckLeft: the program sends, and the online check of its connection (XConnect) is still to be made.</summary>
+		private bool ValidateClaimsRouted(List<ClaimSendQueueItem> listClaimSendQueueItems,out bool isOnlineCheckLeft) {
+			isOnlineCheckLeft=false;
 			try {
+				bool isSentByProgram=false;
 				if(!ApiClaims.IsSendingTheApis()) {
-					return false;
+					isSentByProgram=true;
+					if(!ApiClaims.IsMakingTheFiles()) {
+						return false;
+					}
 				}
 				ClaimsSendRouted.ApplyValidations(listClaimSendQueueItems,ApiClaims.ValidateClaims(listClaimSendQueueItems.Select(x => x.ClaimNum).ToList()));
+				isOnlineCheckLeft=isSentByProgram;
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("CLAIMS-MOVE: validateClaims refused: "+ex.ToLogLine());

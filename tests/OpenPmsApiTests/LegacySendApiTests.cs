@@ -42,6 +42,8 @@ namespace OpenPmsApi.Tests {
 			B.ClaimsNextInsurance.ActionSendProgram=null;
 			B.ClaimsNextInsurance.ActionPrintProgram=null;
 			ApiClaims.FuncIsSendingTheApisOverride=null;
+			ApiClaims.FuncIsLegacyFilesServedOverride=null;
+			ApiRouting.FuncIsReadRoutedOverride=null;
 			ApiClaims.FuncGetSessionOverride=null;
 			ApiRouting.FuncIsRoutedOverride=null;
 			_transport.Dispose();
@@ -204,6 +206,64 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(LegacyRequests.IsUsed());
 			_isSendingTheApis=true;
 			Assert.IsFalse(LegacyRequests.IsUsed());
+		}
+
+		///<summary>READS-RD6, section 18: the program's own road (read, check and write the claims) stays for an API without the feature, and in a build that does not read the claims through it.</summary>
+		[TestMethod]
+		public void TheFiles_AreTheApis_OnlyWithTheFeature() {
+			Assert.IsFalse(ApiClaims.IsLegacyFilesServed(null));
+			Assert.IsFalse(ApiClaims.IsLegacyFilesServed(Capabilities(new[] { ApiClaims.FeatureClaimsArea,ApiClaims.FeatureLegacySending })));
+			Assert.IsTrue(ApiClaims.IsLegacyFilesServed(Capabilities(new[] { ApiClaims.FeatureClaimsArea,ApiClaims.FeatureLegacySending,ApiClaims.FeatureLegacyFiles })));
+			bool isServed=true;
+			ApiClaims.FuncIsLegacyFilesServedOverride=() => isServed;
+			Assert.IsFalse(ApiClaims.IsMakingTheFiles() || ApiClaims.IsCheckingTheClaims() || LegacyRequests.IsFileOfApi(),"This build does not read the claims through the API.");
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Claims;
+			Assert.IsTrue(ApiClaims.IsMakingTheFiles() && ApiClaims.IsCheckingTheClaims() && LegacyRequests.IsFileOfApi());
+			_isSendingTheApis=true;
+			Assert.IsFalse(ApiClaims.IsMakingTheFiles() || LegacyRequests.IsFileOfApi());
+			Assert.IsTrue(ApiClaims.IsCheckingTheClaims(),"What the API sends it checks.");
+			_isSendingTheApis=false;
+			isServed=false;
+			Assert.IsFalse(ApiClaims.IsMakingTheFiles() || ApiClaims.IsCheckingTheClaims() || LegacyRequests.IsFileOfApi());
+		}
+
+		[TestMethod]
+		public void AValidation_GetsItsFile_OrIsNotMade() {
+			object Answer(object? files) => new { LegacyRequestNum=5,Kind="ClaimValidation",State="Waiting",DateTimeExpected="2026-12-25T18:15:00Z",BatchNumber=42,Files=files };
+			FakeAnswer answer=FakeClaimsApi.Json(200,Answer(new[] { new { ClaimNum=81,Text="ISA*SYNTHETIC~\r\n" } }));
+			Fake.Answer("beginLegacyRequest",x => answer);
+			Assert.AreEqual("ISA*SYNTHETIC~\r\n",LegacyRequests.BeginValidation(3,81,isNumberNeeded:true,isWithFile:true).Files!.Single().Text);
+			Assert.AreEqual(true,(bool)Fake.Calls.Single().BodyJson!["WithFiles"]!);
+			answer=FakeClaimsApi.Json(200,Answer(null));
+			Assert.AreEqual(LegacyRequests.TextNoFile,Assert.ThrowsExactly<CodeBase.ODException>(() => LegacyRequests.BeginValidation(3,81,isNumberNeeded:true,isWithFile:true)).Message);
+			answer=FakeClaimsApi.Problem(422,ApiClaims.CodeFormatNotMade,"The OpenPMS API does not make files in this format",null);
+			StringAssert.Contains(Assert.ThrowsExactly<CodeBase.ODException>(() => LegacyRequests.BeginValidation(3,81,isNumberNeeded:true,isWithFile:true)).Message,"does not make files in this format");
+		}
+
+		///<summary>The check of one claim, as every window but Insurance Claims asks for it: the API's words, without a provider's term date, which holds no claim there.</summary>
+		[TestMethod]
+		public void OneClaim_IsCheckedByTheApi_WithoutTheDatabase() {
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Claims;
+			ApiClaims.FuncIsLegacyFilesServedOverride=() => true;
+			FakeAnswer fakeAnswer=null!;
+			Fake.Answer("validateClaims",x => fakeAnswer);
+			B.ClaimSendQueueItem Check(object answer) {
+				fakeAnswer=FakeClaimsApi.Json(200,new { Items=new[] { answer } });
+				B.ClaimSendQueueItem claimSendQueueItem=new B.ClaimSendQueueItem { ClaimNum=81,MissingData="old",Warnings="old" };
+				return Eclaims.GetMissingData(new B.Clearinghouse(),claimSendQueueItem);
+			}
+			B.ClaimSendQueueItem item=Check(new { ClaimNum=81,CanSend=false,MissingData=new[] { "SubscriberID","Treating Provider invalid Term Date","Patient City" },Warnings=new[] { "Attachments set to Mail","x" } });
+			Assert.AreEqual(("SubscriberID, Patient City","Attachments set to Mail, x",""),(item.MissingData,item.Warnings,item.ErrorsPreventingSave));
+			item=Check(new { ClaimNum=81,CanSend=false,MissingData=new[] { "Billing Provider invalid Term Date" },Warnings=Array.Empty<string>() });
+			Assert.AreEqual(("",""),(item.MissingData,item.Warnings));
+			item=Check(new { ClaimNum=81,CanSend=false,MissingData=new[] { "Claim insurance plan record missing.  Please recreate claim." },Warnings=Array.Empty<string>() });
+			Assert.AreEqual(item.MissingData,item.ErrorsPreventingSave);
+			Assert.AreNotEqual("",item.ErrorsPreventingSave);
+			item=Check(new { ClaimNum=82,CanSend=true,MissingData=Array.Empty<string>(),Warnings=Array.Empty<string>() });
+			Assert.AreEqual(B.ClaimsSendRouted.TextNotChecked,item.MissingData,"Another claim's answer checks nothing.");
+			fakeAnswer=FakeClaimsApi.Problem(403,"clinic_restricted","You cannot see this claim",null);
+			item=Eclaims.GetMissingData(new B.Clearinghouse(),new B.ClaimSendQueueItem { ClaimNum=81 });
+			StringAssert.StartsWith(item.MissingData,B.ClaimsSendRouted.TextNotChecked+" You cannot see this claim");
 		}
 
 		///<summary>The API's refusal says which claims, since when, by whom and on which computer: that is what staff read. It never reaches the log.</summary>

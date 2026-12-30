@@ -40,6 +40,10 @@ it builds: its validation refuses any clearinghouse that is not the OpenPMS API 
 `missing_data`). So the checks of a connection's own format stay in the program and run before Begin, as today (`Eclaims.GetMissingData`, Eclaims.cs:284-363; XConnect;
 EDS); Begin checks everything that does not depend on the connection (section 6.2).
 
+**With the feature `ClaimsLegacyFiles`** (owner, 2026-12-28: one maker of the files) the API makes the formats of the program's own connections too, checks their data (`validateClaims`), and
+answers Begin with the finished files (`WithFiles`). The program then reads, checks and writes no claim: it names the files, saves or uploads them, and says what became of them. It asks for this
+once the claims are read through the API; until then, and with an API without the feature, the paragraph above holds ([READS-RD6](../port-notes/READS-RD6.md#18-insurance-claims-as-built)).
+
 ## 2. How a claim is sent today with the setting on
 
 ### 2.1 The paths
@@ -169,7 +173,7 @@ Canada's outstanding transactions are fetched one at a time, and each item leave
 | Making, editing, deleting, splitting, paying, tracking claims; estimates | those of [claims-move-program.md](claims-move-program.md), section 4 | `409 claims_owned_by_program` today; to be answered |
 | Attachment ID, flags, narrative, attachments (section 2.3) | **saveClaimEdit** (`ClaimUpdate` has `AttachedFlags`, `AttachmentID`, `Narrative`; `claimattach` with `ImageReferenceId`) | send only these fields, with If-Match, never the whole claim. A failure after the vendor took the files must show the attachment ID |
 | Batch number, `etrans`, message text, claim sent | **sendClaims**, **resendClaim** | the API's own sending: stays refused, with a new code `claims_sent_by_program` |
-| The checks | **validateClaims** | answers "the program sends it" for every other connection; the program keeps its own checks |
+| The checks | **validateClaims** | answers "the program sends it" for every other connection; the program keeps its own checks (with the feature `ClaimsLegacyFiles` it checks these too) |
 | Marked sent outside | **markClaimSent** | no batch number and no text; not used for this |
 | Undo, print | **undoClaimSends**, **markClaimsPrinted** | to be answered |
 | Eligibility | **requestEligibility** | sends only through the API's own clearinghouse, whatever the practice's default for eligibility is |
@@ -353,7 +357,7 @@ the program does (section 2.4). `Kind`:
 |---|---|---|
 | `ClaimReversal` (with `ClaimNum`) | `ClaimSend`; today none is checked (bug 17) | accepted: `CanadaTransRefNum` cleared, a log line |
 | `ClaimAttachments` (with `ClaimNum`) | `ClaimSend` (FormClaimEdit.cs:3176) | the log line of FormClaimEdit.cs:3208 |
-| `ClaimValidation` (with `ClaimNum`) | any signed-in user, as today | ClaimConnect: one row; XConnect: two |
+| `ClaimValidation` (with `ClaimNum`; for ClaimConnect `WithFiles` answers the claim's file) | any signed-in user, as today | ClaimConnect: one row; XConnect: two |
 | `Eligibility270`, `EligibilityCanada` | any signed-in user, as today | the 270's note as `ProcessResponse` writes it (x270Controller.cs:104-275); a failed 270 removed. Sent through the practice's own connection (section 11, 3) |
 | `OutstandingTransactions` | any signed-in user (section 11, 2) | the answer matched by its sequence number, then as section 7 |
 | `PaymentReconciliation`, `SummaryReconciliation` | `ClaimSend`, as the window that opens them | nothing |

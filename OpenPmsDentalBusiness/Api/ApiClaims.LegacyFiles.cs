@@ -1,0 +1,32 @@
+// LEGACY-SEND with the claims read through the OpenPMS API (docs/port-notes/READS-RD6.md, section 18): the feature ClaimsLegacyFiles on /claims. The API checks the claims for the program's own
+// connections as well (validateClaims) and makes the files that these hand over (beginLegacyClaimSend and beginLegacyRequest, WithFiles), so the program reads no claim for either.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+
+namespace OpenPmsDentalBusiness.Api {
+	public static partial class ApiClaims {
+		public const string FeatureLegacyFiles="ClaimsLegacyFiles";
+		///<summary>beginLegacyClaimSend and beginLegacyRequest, 422: the API does not make this connection's format. Nothing was written.</summary>
+		public const string CodeFormatNotMade="format_not_made";
+
+		///<summary>Tests only: whether the API has the feature.</summary>
+		public static Func<bool>? FuncIsLegacyFilesServedOverride { get; set; }
+
+		///<summary>False for null (the capabilities could not be read).</summary>
+		public static bool IsLegacyFilesServed(SystemCapabilities? systemCapabilities) {
+			return systemCapabilities!=null && ApiRouting.IsApiVersionSupported(systemCapabilities.ApiVersion) && ApiRouting.IsFeatureServed(systemCapabilities,ResourcePath,FeatureLegacyFiles);
+		}
+
+		///<summary>The program sends claims that the API keeps, this build reads the claims through the API, and the API makes the files. Otherwise the program reads, checks and writes them itself.
+		///Throws ApiException when the API cannot be asked: the program does not read the claims from the database then.</summary>
+		public static bool IsMakingTheFiles() {
+			return ClaimsArea.ClaimReads.IsOn() && IsProgramSendingForApi() && (FuncIsLegacyFilesServedOverride?.Invoke()??IsLegacyFilesServed(ApiConnection.GetCapabilitiesOpening()));
+		}
+
+		///<summary>Whether validateClaims checks the claims that go out here, whoever sends them, in place of the program's own checks. Throws ApiException.</summary>
+		public static bool IsCheckingTheClaims() {
+			return ClaimsArea.ClaimReads.IsOn() && (IsSendingTheApis() || IsMakingTheFiles());
+		}
+	}
+}

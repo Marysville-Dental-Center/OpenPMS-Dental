@@ -118,9 +118,10 @@ namespace OpenPmsDentalBusiness.Eclaims
 
 		///<summary>Called from Eclaims and includes multiple claims.  Returns the string that was sent.  
 		///The string needs to be parsed to determine the transaction numbers used for each claim.</summary>
-		///LEGACY-SEND: actionShow gets the messages of a failure instead of a message box; claimLaunchReport is told the file's path before it is written.
+		///LEGACY-SEND: actionShow gets the messages of a failure instead of a message box; claimLaunchReport is told the file's path before it is written. textMade: the batch as the
+		///OpenPMS API made it; null: made here.
 		public static string SendBatch(Clearinghouse clearinghouseClin,List<ClaimSendQueueItem> queueItems,int batchNum,EnumClaimMedType medType,
-			bool isAutomatic,ClaimLaunchReport claimLaunchReport=null,Action<string> actionShow=null) 
+			bool isAutomatic,ClaimLaunchReport claimLaunchReport=null,Action<string> actionShow=null,string textMade=null) 
 		{
 			void ShowMessage(string text,string title) {
 				if(actionShow!=null) {
@@ -145,7 +146,7 @@ namespace OpenPmsDentalBusiness.Eclaims
 			}
 			string messageText;
 			try{
-				messageText=GenerateBatch(clearinghouseClin,queueItems,batchNum,medType);
+				messageText=textMade??GenerateBatch(clearinghouseClin,queueItems,batchNum,medType);
 			}
 			catch(ODException odex) {
 				ShowMessage(odex.Message,"x837");

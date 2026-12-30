@@ -15,6 +15,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public const string TypeXConnect="XConnect";
 		public const string ResultAnswered="Answered";
 		public const string ResultFailed="Failed";
+		public const string TextNoFile="The OpenPMS API did not give the claim's file, so the claim could not be checked. Try again.";
 
 		///<summary>Whether the requests are recorded through the API: the program sends and the API keeps the claims. Then the program writes no row of them. Throws ODException when that could
 		///not be read.</summary>
@@ -27,16 +28,33 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 		}
 
-		///<summary>Before a claim's validation goes to its clearinghouse. Throws ODException with the API's words: without it there is no number, and the claim could not be sent either.</summary>
-		public static LegacyRequest BeginValidation(long hqClearinghouseNum,long claimNum,bool isNumberNeeded) {
+		///<summary>Whether the API makes the claim's file for its validation. Throws ODException as IsUsed does.</summary>
+		public static bool IsFileOfApi() {
 			try {
-				return LegacySender.MakeApi(isBackground:false).BeginRequest(new BeginLegacyRequestRequest { Kind=KindClaimValidation,ClearinghouseNum=hqClearinghouseNum,ComputerName=ODEnvironment.MachineName,
-					ClaimNum=claimNum,NeedsBatchNumber=isNumberNeeded ? (bool?)null : false });
+				return IsUsed() && ApiClaims.IsMakingTheFiles();
+			}
+			catch(ApiException ex) {
+				throw new ODException(ex.Message,ex);
+			}
+		}
+
+		///<summary>Before a claim's validation goes to its clearinghouse. Throws ODException with the API's words: without it there is no number, and the claim could not be sent either.
+		///isWithFile: the answer has the claim's file as the API makes it (ApiClaims.IsMakingTheFiles).</summary>
+		public static LegacyRequest BeginValidation(long hqClearinghouseNum,long claimNum,bool isNumberNeeded,bool isWithFile=false) {
+			LegacyRequest legacyRequest;
+			try {
+				legacyRequest=LegacySender.MakeApi(isBackground:false).BeginRequest(new BeginLegacyRequestRequest { Kind=KindClaimValidation,ClearinghouseNum=hqClearinghouseNum,
+					ComputerName=ODEnvironment.MachineName,ClaimNum=claimNum,NeedsBatchNumber=isNumberNeeded ? (bool?)null : false,WithFiles=isWithFile ? (bool?)true : null });
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("LEGACY-SEND: beginLegacyRequest for claim "+claimNum.ToString(System.Globalization.CultureInfo.InvariantCulture)+" failed: "+ex.ToLogLine());
 				throw new ODException(ClaimsAreaRouted.GetPlainText(ex),ex);
 			}
+			if(isWithFile && (legacyRequest.Files==null || legacyRequest.Files.Count!=1 || string.IsNullOrWhiteSpace(legacyRequest.Files[0].Text))) {
+				ApiLog.Write("LEGACY-SEND: request "+legacyRequest.LegacyRequestNum.ToString(System.Globalization.CultureInfo.InvariantCulture)+" came without the claim's file.");
+				throw new ODException(Lans.g("Eclaims",TextNoFile));
+			}
+			return legacyRequest;
 		}
 
 		///<summary>The validation's answer, or that none came (response null). requestText: what was asked, for a type that keeps it (XConnect); null else. Never throws ApiException: a failure to

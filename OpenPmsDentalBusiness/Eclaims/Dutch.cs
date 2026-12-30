@@ -14,14 +14,19 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///the db.  If this returns an empty result, then claims won't be marked as sent.  The problem is that we create multiple files here.</summary>
 		///LEGACY-SEND, bug 39: when a claim's file could not be saved (errorMessage), the files of the batch's claims before it stayed for whoever takes them, and all its claims waited
 		///to be sent again. They are taken back; one that is gone already makes it unknown what went (claimLaunchReport, also by claim).
-		public static string SendBatch(Clearinghouse clearinghouseClin,List<ClaimSendQueueItem> queueItems,int batchNum,ClaimLaunchReport claimLaunchReport,out string errorMessage) {
+		///listLegacyClaimFiles: the files as the OpenPMS API made them; null: made here.
+		public static string SendBatch(Clearinghouse clearinghouseClin,List<ClaimSendQueueItem> queueItems,int batchNum,ClaimLaunchReport claimLaunchReport,out string errorMessage,
+			List<Api.LegacyClaimFile> listLegacyClaimFiles=null)
+		{
 			errorMessage="";
 			List<ClaimFiles> listClaimFiles=new List<ClaimFiles>();
 			//We assume for now one file per claim.
 			for(int i=0;i<queueItems.Count;i++) {
 				ClaimFiles claimFiles=new ClaimFiles(queueItems[i].ClaimNum,claimLaunchReport);
 				listClaimFiles.Add(claimFiles);
-				if(!CreateClaim(clearinghouseClin,queueItems[i],batchNum,claimFiles,out errorMessage)) {
+				bool isSaved=listLegacyClaimFiles==null ? CreateClaim(clearinghouseClin,queueItems[i],batchNum,claimFiles,out errorMessage)
+					: SaveFile(clearinghouseClin,queueItems[i].ClaimNum,string.Concat(LegacyClaimFiles.GetTexts(listLegacyClaimFiles,queueItems[i].ClaimNum)),claimFiles,out errorMessage);
+				if(!isSaved) {
 					ClaimFiles.TakeBack(listClaimFiles,claimLaunchReport);
 					return "";
 				}
@@ -111,18 +116,23 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				strb.Append(t);
 				strb.Append("\r\n");
 			}
+			return SaveFile(clearinghouseClin,claim.ClaimNum,strb.ToString(),claimFiles,out errorMessage);
+		}
+
+		private static bool SaveFile(Clearinghouse clearinghouseClin,long claimNum,string text,ClaimFiles claimFiles,out string errorMessage) {
+			errorMessage="";
 			string saveFolder=clearinghouseClin.ExportPath;
 			if(!Directory.Exists(saveFolder)) {
 				errorMessage=saveFolder+" "+Lans.g("Dutch","not found. Go to Setup, Family / Insurance, Clearinghouses, and double-click the desired clearinghouse to update the path.");
 				return false;
 			}
-			string saveFile=ODFileUtils.CombinePaths(saveFolder,"claims"+claim.ClaimNum.ToString()+".txt");
-			if(!claimFiles.IsInTime(saveFile,strb.ToString())) {
+			string saveFile=ODFileUtils.CombinePaths(saveFolder,"claims"+claimNum.ToString()+".txt");
+			if(!claimFiles.IsInTime(saveFile,text)) {
 				return false;
 			}
 			bool isEarlier=File.Exists(saveFile);
 			try {
-				File.WriteAllText(saveFile,strb.ToString());
+				File.WriteAllText(saveFile,text);
 				claimFiles.ListPaths.Add(saveFile);
 			}
 			catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {

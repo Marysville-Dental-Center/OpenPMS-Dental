@@ -14,6 +14,7 @@ using OpenPmsDentalBusiness.Eclaims;
 using Shared.Tests;
 using ApiException=OpenPmsDentalBusiness.Api.ApiException;
 using ApiQuestion=OpenPmsDentalBusiness.Api.ApiQuestion;
+using LegacyClaimFile=OpenPmsDentalBusiness.Api.LegacyClaimFile;
 using FinishLegacyClaimSendRequest=OpenPmsDentalBusiness.Api.FinishLegacyClaimSendRequest;
 using ProblemMayBeWithPayerItem=OpenPmsDentalBusiness.Api.ProblemMayBeWithPayerItem;
 
@@ -64,17 +65,19 @@ namespace BCLAIMTests {
 			public Func<ClaimLaunchResult> FuncResult=() => ClaimLaunchResult.Sent(ClaimHandedOver.Answered,textDone:"Upload successful.");
 			public int CountReceived;
 			public string Path_="";
+			public List<LegacyClaimFile>? ListFilesOfApi;
 
 			public StandInBatch(LegacySendKit legacySendKit,EclaimsCommBridge eclaimsCommBridge) {
 				_kit=legacySendKit;
 				_eclaimsCommBridge=eclaimsCommBridge;
 			}
 
-			public string MakeFile(int batchNum,ClaimLaunchReport claimLaunchReport,Action<string> actionMessage,out string error) {
+			public string MakeFile(int batchNum,List<LegacyClaimFile>? listLegacyClaimFiles,ClaimLaunchReport claimLaunchReport,Action<string> actionMessage,out string error) {
 				error="";
 				ActionAt?.Invoke("make");
+				ListFilesOfApi=listLegacyClaimFiles;
 				Path_=Path.Combine(_kit.ExportPath,"claims"+batchNum+".txt");
-				string text="ISA*SYNTHETIC "+batchNum+"~";
+				string text=listLegacyClaimFiles?[0].Text??"ISA*SYNTHETIC "+batchNum+"~";
 				if(!claimLaunchReport.FuncBeforeFile!(Path_,Encoding.ASCII.GetBytes(text))) {
 					return "";
 				}
@@ -112,11 +115,17 @@ namespace BCLAIMTests {
 		}
 
 		private bool Send(StandInBatch standInBatch,ClaimLaunchReport? claimLaunchReport=null,EclaimsCommBridge eclaimsCommBridge=EclaimsCommBridge.ClaimConnect,params long[] arrayClaimNums) {
+			return Send(standInBatch,claimLaunchReport,eclaimsCommBridge,null,arrayClaimNums);
+		}
+
+		///<summary>formatWithFiles: the API makes the files, in this format; null: the program makes them.</summary>
+		private bool Send(StandInBatch standInBatch,ClaimLaunchReport? claimLaunchReport,EclaimsCommBridge eclaimsCommBridge,ElectronicClaimFormat? formatWithFiles,params long[] arrayClaimNums) {
 			Clearinghouse clearinghouse=_kit.NewClearinghouse(eclaimsCommBridge);
+			clearinghouse.Eformat=formatWithFiles??clearinghouse.Eformat;
 			clearinghouse.HqClearinghouseNum=3;
 			List<ClaimSendQueueItem> listItems=(arrayClaimNums.Length==0 ? new[] { CLAIM } : arrayClaimNums)
 				.Select(x => new ClaimSendQueueItem { ClaimNum=x,ClaimStatus="W",PatName="Sample, Pat",Carrier="Synthetic Dental",DateService=new DateTime(2026,12,1) }).ToList();
-			bool isSent=new LegacySender(_api,MakeJournal(),standInBatch,_clock,clearinghouse,listItems,claimLaunchReport??new ClaimLaunchReport(),_listShown.Add,COMPUTER,_api.UserNum).Run();
+			bool isSent=new LegacySender(_api,MakeJournal(),standInBatch,_clock,clearinghouse,listItems,claimLaunchReport??new ClaimLaunchReport(),_listShown.Add,COMPUTER,_api.UserNum,formatWithFiles!=null).Run();
 			Assert.IsTrue(listItems.All(x => x.ClaimStatus==(isSent ? "S" : "W")));
 			return isSent;
 		}
@@ -167,6 +176,54 @@ namespace BCLAIMTests {
 			Assert.AreEqual(("SendClaims",(bool?)null,(bool?)null),(_api.ListSends[1].Request.Context,_api.ListSends[1].Request.IsResend,_api.ListSends[1].Request.AsReplacement));
 			Assert.IsTrue(Send(MakeBatch(),new ClaimLaunchReport { IsResendReplacement=false },arrayClaimNums:502));
 			Assert.AreEqual((true,(bool?)null),(_api.ListSends[2].Request.IsResend,_api.ListSends[2].Request.AsReplacement));
+		}
+
+		private static LegacyClaimFile File_(long? claimNum,string text="ISA*OF THE API~\r\n") {
+			return new LegacyClaimFile { ClaimNum=claimNum,Text=text };
+		}
+
+		///<summary>READS-RD6, section 18: the API makes the files; the connection gets them as they came, and they are in no note on this computer.</summary>
+		[TestMethod]
+		public void TheFilesOfTheApi_GoOutAsTheyCame() {
+			_api.FuncMakeFiles=x => new List<LegacyClaimFile> { File_(null) };
+			StandInBatch standInBatch=MakeBatch();
+			Assert.IsTrue(Send(standInBatch,null,EclaimsCommBridge.ClaimConnect,ElectronicClaimFormat.x837D_5010_dental,501,502));
+			Assert.AreEqual((bool?)true,_api.ListSends.Single().Request.WithFiles);
+			Assert.AreEqual("ISA*OF THE API~\r\n",standInBatch.ListFilesOfApi!.Single().Text);
+			Assert.AreEqual("ISA*OF THE API~\r\n",_api.ListSends.Single().ListFinishes.Single().MessageText);
+			//Without the feature the program makes them, and does not ask.
+			standInBatch=MakeBatch();
+			Assert.IsTrue(Send(standInBatch,arrayClaimNums:503));
+			Assert.IsNull(_api.ListSends[1].Request.WithFiles);
+			Assert.IsNull(standInBatch.ListFilesOfApi);
+			//The program stops: its note says what was asked, for the same key, and has nothing of the files.
+			standInBatch=MakeBatch();
+			StopAt(standInBatch,"hand-over");
+			Assert.ThrowsExactly<ProgramStopsException>(() => Send(standInBatch,null,EclaimsCommBridge.ClaimConnect,ElectronicClaimFormat.x837D_5010_dental,504));
+			string note=File.ReadAllText(Path.Combine(JournalPath,GetNotes().Single()));
+			StringAssert.Contains(note,"WithFiles");
+			Assert.IsFalse(note.Contains("OF THE API"));
+		}
+
+		///<summary>An answer without the files of every claim of the batch, or with another claim's: nothing is made or handed over, and the program does not make them itself.</summary>
+		[TestMethod]
+		public void WithoutAllItsFiles_NothingGoes() {
+			foreach((ElectronicClaimFormat format,List<LegacyClaimFile>? listFiles) in new (ElectronicClaimFormat,List<LegacyClaimFile>?)[] {
+				(ElectronicClaimFormat.x837D_5010_dental,null),(ElectronicClaimFormat.x837D_5010_dental,new List<LegacyClaimFile>()),
+				(ElectronicClaimFormat.x837D_5010_dental,new List<LegacyClaimFile> { File_(null," ") }),(ElectronicClaimFormat.x837D_5010_dental,new List<LegacyClaimFile> { File_(null),File_(null) }),
+				(ElectronicClaimFormat.x837D_5010_dental,new List<LegacyClaimFile> { File_(501) }),(ElectronicClaimFormat.Renaissance,new List<LegacyClaimFile> { File_(501) }),
+				(ElectronicClaimFormat.Renaissance,new List<LegacyClaimFile> { File_(501),File_(502),File_(503) }),(ElectronicClaimFormat.Dutch,new List<LegacyClaimFile> { File_(null) }) })
+			{
+				_api.FuncMakeFiles=x => listFiles;
+				_listShown.Clear();
+				StandInBatch standInBatch=MakeBatch();
+				standInBatch.ActionAt=x => Assert.Fail(format+": "+x);
+				Assert.IsFalse(Send(standInBatch,null,EclaimsCommBridge.ClaimConnect,format,501,502));
+				Assert.AreEqual("NotSent",_api.ListSends.Last().ListFinishes.Single().Result);
+				CollectionAssert.AreEqual(new[] { "Error sending.\r\n"+LegacyClaimFiles.TextNotGiven },_listShown);
+			}
+			_api.FuncMakeFiles=x => new List<LegacyClaimFile> { File_(501),File_(501),File_(502) };//a claim may have several
+			Assert.IsTrue(Send(MakeBatch(),null,EclaimsCommBridge.ClaimConnect,ElectronicClaimFormat.Renaissance,501,502));
 		}
 
 		[TestMethod]

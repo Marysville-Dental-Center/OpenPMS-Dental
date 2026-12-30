@@ -17,8 +17,9 @@ using OpenPmsDentalBusiness.Api;
 namespace OpenPmsDentalBusiness.Eclaims {
 	///<summary>The part of a send that knows the connection: makes the batch's file and hands it over.</summary>
 	public interface ILegacyBatch {
-		///<summary>The text of what goes out; "" when it could not be made, with the reason in error or among the messages.</summary>
-		string MakeFile(int batchNum,ClaimLaunchReport claimLaunchReport,Action<string> actionMessage,out string error);
+		///<summary>The text of what goes out; "" when it could not be made, with the reason in error or among the messages. listLegacyClaimFiles: the files as the API made them, to be
+		///written as they are (LegacyClaimFiles.AreWhole); null: the program makes them.</summary>
+		string MakeFile(int batchNum,List<LegacyClaimFile>? listLegacyClaimFiles,ClaimLaunchReport claimLaunchReport,Action<string> actionMessage,out string error);
 		ClaimLaunchResult HandOver(int batchNum,string messageText,ClaimLaunchReport claimLaunchReport,Action<string> actionMessage);
 	}
 
@@ -42,9 +43,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			_isAutomatic=isAutomatic;
 		}
 
-		public string MakeFile(int batchNum,ClaimLaunchReport claimLaunchReport,Action<string> actionMessage,out string error) {
+		public string MakeFile(int batchNum,List<LegacyClaimFile>? listLegacyClaimFiles,ClaimLaunchReport claimLaunchReport,Action<string> actionMessage,out string error) {
 			return Eclaims.MakeFile(_clearinghouseClin,_listClaimSendQueueItems,batchNum,_enumClaimMedType,_formClaimFormItemEdit!,_fillRenaissance!,_isAutomatic,claimLaunchReport,
-				actionMessage,out error);
+				actionMessage,out error,listLegacyClaimFiles);
 		}
 
 		public ClaimLaunchResult HandOver(int batchNum,string messageText,ClaimLaunchReport claimLaunchReport,Action<string> actionMessage) {
@@ -131,14 +132,16 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		private readonly Action<string> _actionShow;
 		private readonly string _computerName;
 		private readonly long _userNum;
+		private readonly bool _isWithFiles;
 		///<summary>When the begin that was answered was asked, by both clocks: the wall clock may be set meanwhile.</summary>
 		private DateTimeOffset _dateTimeAsked;
 		private long _timestampAsked;
 		private string? _answerNextInsurance;
 		private IReadOnlyList<long> _listClaimNumsNextInsurance=Array.Empty<long>();
 
+		///<summary>isWithFiles: the API makes the files (ApiClaims.IsMakingTheFiles).</summary>
 		public LegacySender(ILegacySendApi legacySendApi,LegacySendJournal legacySendJournal,ILegacyBatch legacyBatch,TimeProvider timeProvider,Clearinghouse clearinghouseClin,
-			List<ClaimSendQueueItem> listClaimSendQueueItems,ClaimLaunchReport claimLaunchReport,Action<string> actionShow,string computerName,long userNum)
+			List<ClaimSendQueueItem> listClaimSendQueueItems,ClaimLaunchReport claimLaunchReport,Action<string> actionShow,string computerName,long userNum,bool isWithFiles=false)
 		{
 			_legacySendApi=legacySendApi;
 			_legacySendJournal=legacySendJournal;
@@ -150,6 +153,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			_actionShow=actionShow;
 			_computerName=computerName;
 			_userNum=userNum;
+			_isWithFiles=isWithFiles;
 		}
 
 		#region The program's sends
@@ -205,9 +209,18 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			if(!isAutomatic) {
 				LegacySendRecovery.ShowLeft(legacySendJournal,actionShow);
 			}
+			bool isWithFiles;
+			try {
+				isWithFiles=ApiClaims.IsMakingTheFiles();
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("LEGACY-SEND: whether the API makes the files is not known; nothing was sent: "+ex.ToLogLine());
+				actionShow(ex.Message);
+				return false;
+			}
 			LegacySender legacySender=new LegacySender(legacySendApi,legacySendJournal,
 				new LegacyConnectionBatch(clearinghouseClin,listClaimSendQueueItems,enumClaimMedType,formClaimFormItemEdit,fillRenaissance,isAutomatic),TimeProvider.System,clearinghouseClin,
-				listClaimSendQueueItems,claimLaunchReport,actionShow,ODEnvironment.MachineName,Security.CurUser.UserNum);
+				listClaimSendQueueItems,claimLaunchReport,actionShow,ODEnvironment.MachineName,Security.CurUser.UserNum,isWithFiles);
 			return legacySender.Run();
 		}
 
@@ -311,6 +324,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					IsResend=_claimLaunchReport.IsResendReplacement!=null ? (bool?)true : null,AsReplacement=_claimLaunchReport.IsResendReplacement==true ? (bool?)true : null,
 					Answers=dictAnswers.Count==0 ? null : new Dictionary<string,string>(dictAnswers,StringComparer.Ordinal),
 					SendAnyway=listSendAnyway.Count==0 ? null : listSendAnyway.ToList(),
+					WithFiles=_isWithFiles ? (bool?)true : null,
 				};
 				string idempotencyKey=Guid.NewGuid().ToString("N");//another request than the one before it, which began nothing
 				if(!_legacySendJournal.AddAsking(legacySendNote,_userNum,_computerName,beginLegacyClaimSendRequest,idempotencyKey)) {
@@ -457,6 +471,11 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			if(legacyClaimSend.State!=LegacyFinish.StateSending) {//begun by this very request, so its time is over already
 				return ClaimLaunchResult.NotSent(Lans.g("Eclaims",TextTooLate));
 			}
+			List<LegacyClaimFile>? listLegacyClaimFiles=_isWithFiles ? legacyClaimSend.Files : null;
+			if(_isWithFiles && !LegacyClaimFiles.AreWhole(_clearinghouseClin.Eformat,listLegacyClaimFiles,_listClaimSendQueueItems.ConvertAll(x => x.ClaimNum))) {
+				ApiLog.Write("LEGACY-SEND: send "+legacyClaimSend.LegacySendNum.ToString(CultureInfo.InvariantCulture)+" came without the files of all its claims.");
+				return ClaimLaunchResult.NotSent(Lans.g("Eclaims",LegacyClaimFiles.TextNotGiven));
+			}
 			LegacySendStep legacySendStepFile=LegacyBatchFiles.IsHandedOverByFile(_clearinghouseClin.CommBridge) ? LegacySendStep.HandingOver : LegacySendStep.FileNamed;
 			bool isHandingOver=false;
 			string errorStop="";
@@ -483,7 +502,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			ClaimLaunchResult claimLaunchResult;
 			string error="";
 			try {
-				messageText=_legacyBatch.MakeFile(legacyClaimSend.BatchNumber,_claimLaunchReport,listMessages.Add,out error);
+				messageText=_legacyBatch.MakeFile(legacyClaimSend.BatchNumber,listLegacyClaimFiles,_claimLaunchReport,listMessages.Add,out error);
 			}
 			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
 				ApiLog.Write("LEGACY-SEND: the file of send "+legacyClaimSend.LegacySendNum.ToString(CultureInfo.InvariantCulture)+" could not be made: "+ex.GetType().Name);

@@ -371,22 +371,21 @@ What staff will see differently once it is switched on: the lists come a moment 
 
 Still read from the database: the carriers of the labels (`getClaimsToSend` has no carrier's number yet) and what follows.
 
-**The checks before sending through the program's own connections.** They stay the program's, as the files do that these connections send, which read the same rows. Once the area is read through the API they may not ask the database. For a selection of claims:
+**The program's own connections** (Legacy Open Dental claims on). The API has the one maker of the claims' files and checks the claims for it (owner, 2026-12-28), with the feature `ClaimsLegacyFiles`. The program then
+reads no claim to check it or to write its file ([legacy-claims-sending.md](../specs/legacy-claims-sending.md)). Built and switched off; an API without the feature gets the program's own road: read, check and write, as today.
 
-| What | Read by | Operation that has it |
+| Step | With the feature | Where |
 |---|---|---|
-| The claims, with their attachments | `Claims.GetClaim`, `GetClaimsFromClaimNums`, `GetX12TransactionInfo`, `GetQueueList` | `listClaims` with `ClaimNums`, `listClaimAttaches` with `ClaimNums`; `GetClaim` is routed |
-| Their claim procedures; those of the other insurance's claims for the same procedures | `ClaimProcs.RefreshForClaim`, `Refresh` | `listClaimProcs` with `ClaimNums`, with `ProcNums` |
-| Their procedures | `Procedures.GetProcsFromClaimProcs`, `GetManyProc`, `Refresh` | `listProcedures` with `ProcNums`; no permission of it fits a user who only sends claims |
-| Patients and subscribers | `Patients.GetPat`, `GetMultPats`, `GetLim`, `GetGuarantorsForPatNums` | `listPatients` with `PatNums`; the same |
-| Coverages, subscriptions, plans | `PatPlans.Refresh`, `InsSubs.GetSub`, `GetMany`, `InsPlans.GetPlan`, `GetPlans` | `listPatPlans`, `listInsSubs`, `listInsPlans`, each with the numbers |
-| Missing teeth | `ToothInitials.GetPatientData` | `listToothInitials`, for one patient at a time |
-| Whether a procedure of several visits is still in process | `ProcMultiVisits.IsProcInProcess` | `listProcMultiVisits`, for one procedure at a time, with the permission for the Chart |
-| Whether another claim has the claim identifier | `Claims.IsClaimIdentifierInUse` | `listClaims` with `ClaimIdentifier`, for one at a time |
-| Whether the patient and the subscriber are clones of each other | `Patients.ArePatientsClonesOfEachOther` | `listPatientLinks`, with the permission for the Family module |
+| The checks of Insurance Claims | one `validateClaims` for the selection | `FormClaimsSend.ValidateClaimsRouted` |
+| The check of one claim, in every other window (Edit Claim, the Account, the Treatment Plan module, predeterminations) | `validateClaims`; a provider's term date holds no claim there, as today, for a claim may be sent again after its provider left | `ClaimsSendRouted.CheckOne`, from `Eclaims.GetMissingData` |
+| The batch | `beginLegacyClaimSend` with `WithFiles` answers the number and the finished files; a format that the API does not make, or a claim that lacks something, is refused in its words | `LegacySender`, `LegacyClaimFiles` |
+| Saving and uploading | the program's: folder, names, a connection that takes no line ends, the upload. An answer without the files of every claim of the batch is not sent | `Eclaims.MakeFile` |
+| ClaimConnect's validation of a claim | `beginLegacyRequest` with `WithFiles` | `ClaimConnect.ValidateClaim` |
 
-Providers, clinics, carriers, employers, sites, referrals, procedure codes and the settings are in memory. Read one by one this is seven calls for a selection and up to four more for each claim, and a user with the permission to
-send claims and no other could not make them all. One operation for the claims of a selection, with the permission to send claims, would serve the checks and the files.
+The files are in no log and not in the note that this computer keeps of a send. The recorded files of [CLAIM-GOLDEN](CLAIM-GOLDEN.md) are what the API's are compared with.
+
+What stays the program's to ask: whether to send without the ICD-9 codes, TesiaLink not started, Use Claim Export Path off, and the online checks of XConnect and EDS. **Still read from the database:** what XConnect's online
+check is told about a claim, what EDS's validation window lists, the attachments of a batch through the connection to the OpenPMS API, and the program's own note of sends whose end is not known from before the API kept the claims.
 
 The window does not use the lists of [READS-APPT](READS-APPT.md) that only say that something changed: today it already fills itself when an open send is settled, and what it does with claims goes by the claim and reads them again first.
 

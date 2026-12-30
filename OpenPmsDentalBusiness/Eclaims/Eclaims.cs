@@ -236,25 +236,25 @@ namespace OpenPmsDentalBusiness.Eclaims
 
 		///<summary>Creates the claim file of the batch (for Renaissance and Dutch, the claims' files). Returns its text, "Sent" for those two; "" when it could not be made, with the reason
 		///in error, or "" there when it was shown. claimLaunchReport.IsUnconfirmed: one of the files was taken all the same. actionShowX12: gets an X12 batch's messages; null: a
-		///message box.</summary>
+		///message box. listLegacyClaimFiles: the files as the OpenPMS API made them (LegacyClaimFiles), saved as they are; null: made here.</summary>
 		internal static string MakeFile(Clearinghouse clearinghouseClin,List<ClaimSendQueueItem> queueItems,int batchNum,EnumClaimMedType medType,
 			IFormClaimFormItemEdit formClaimFormItemEdit,Renaissance.FillRenaissanceDelegate fillRenaissance,bool isAutomatic,ClaimLaunchReport claimLaunchReport,Action<string> actionShowX12,
-			out string error)
+			out string error,List<Api.LegacyClaimFile> listLegacyClaimFiles=null)
 		{
 			error="";
-			if(clearinghouseClin.Eformat.In(ElectronicClaimFormat.Renaissance,ElectronicClaimFormat.Dutch)) {//X12's writer looks at it itself
+			if(listLegacyClaimFiles==null && clearinghouseClin.Eformat.In(ElectronicClaimFormat.Renaissance,ElectronicClaimFormat.Dutch)) {//X12's writer looks at it itself
 				error=GetReasonNotToMake(queueItems);
 				if(error!="") {
 					return "";
 				}
 			}
 			if(clearinghouseClin.Eformat==ElectronicClaimFormat.Renaissance) {
-				return Renaissance.SendBatch(clearinghouseClin,queueItems,batchNum,formClaimFormItemEdit,fillRenaissance,claimLaunchReport,out error);
+				return Renaissance.SendBatch(clearinghouseClin,queueItems,batchNum,formClaimFormItemEdit,fillRenaissance,claimLaunchReport,out error,listLegacyClaimFiles);
 			}
 			if(clearinghouseClin.Eformat==ElectronicClaimFormat.Dutch) {
-				return Dutch.SendBatch(clearinghouseClin,queueItems,batchNum,claimLaunchReport,out error);
+				return Dutch.SendBatch(clearinghouseClin,queueItems,batchNum,claimLaunchReport,out error,listLegacyClaimFiles);
 			}
-			string messageText=x837Controller.SendBatch(clearinghouseClin,queueItems,batchNum,medType,isAutomatic,claimLaunchReport,actionShowX12);
+			string messageText=x837Controller.SendBatch(clearinghouseClin,queueItems,batchNum,medType,isAutomatic,claimLaunchReport,actionShowX12,listLegacyClaimFiles?[0].Text);
 			error=claimLaunchReport.ReasonNoFile;
 			return messageText;
 		}
@@ -436,6 +436,9 @@ namespace OpenPmsDentalBusiness.Eclaims
 			queueItem.Warnings="";
 			queueItem.MissingData="";
 			queueItem.ErrorsPreventingSave="";
+			if(!isNewClaim && !skipUB04 && ClaimsSendRouted.CheckOne(queueItem)) {//READS-RD6, section 18; a new claim is checked by the API as it makes it
+				return queueItem;
+			}
 			//this is usually just the default clearinghouse or the clearinghouse for the PayorID.
 			if(clearinghouseClin==null) {
 				if(queueItem.MedType==EnumClaimMedType.Dental) {

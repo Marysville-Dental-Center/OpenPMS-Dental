@@ -1023,15 +1023,20 @@ namespace OpenPmsDental{
 			//Loop through and validate all claims.
 			Clearinghouse clearinghouseHq=ClearinghouseL.GetClearinghouseHq(listClaimSendQueueItemsToValidate[0].ClearinghouseNum);
 			Clearinghouse clearinghouseClin=Clearinghouses.OverrideFields(clearinghouseHq,Clinics.ClinicNum);
+			bool isValidatedByApi=ValidateClaimsRouted(listClaimSendQueueItemsToValidate,out bool isOnlineCheckLeft);
 			//Grabs list of claims here to prevent multiple database calls. Needed to extract provnums
-			List<Claim> listClaims=Claims.GetClaimsFromClaimNums(listClaimSendQueueItemsToValidate.Select(x => x.ClaimNum).ToList());
-			bool isValidatedByApi=ValidateClaimsRouted(listClaimSendQueueItemsToValidate);
-			for(int i=0;i<listClaimSendQueueItemsToValidate.Count && !isValidatedByApi;i++) {
-				listClaimSendQueueItemsToValidate[i]=Eclaims.GetMissingData(clearinghouseClin,listClaimSendQueueItemsToValidate[i]);
-				//Checked here instead of Eclaims.GetMissingData as we do not want it check within the FormClaimEdit.
-				//Claims with providers who have expired terms should still be able to be resent. Job F4401
-				//Because of this, we implement FromClaimEdit and FormClaimSend checks for term dates separately.
-				listClaimSendQueueItemsToValidate[i]=ValidateProvidersTerms(listClaimSendQueueItemsToValidate[i],listClaims);
+			List<Claim> listClaims=new List<Claim>();
+			if(!isValidatedByApi || XConnect.IsEnabled(clearinghouseClin) || OpenPmsApiClaimAttachments.IsApiConnection(clearinghouseClin)) {
+				listClaims=Claims.GetClaimsFromClaimNums(listClaimSendQueueItemsToValidate.Select(x => x.ClaimNum).ToList());
+			}
+			for(int i=0;i<listClaimSendQueueItemsToValidate.Count && (!isValidatedByApi || isOnlineCheckLeft);i++) {
+				if(!isValidatedByApi) {
+					listClaimSendQueueItemsToValidate[i]=Eclaims.GetMissingData(clearinghouseClin,listClaimSendQueueItemsToValidate[i]);
+					//Checked here instead of Eclaims.GetMissingData as we do not want it check within the FormClaimEdit.
+					//Claims with providers who have expired terms should still be able to be resent. Job F4401
+					//Because of this, we implement FromClaimEdit and FormClaimSend checks for term dates separately.
+					listClaimSendQueueItemsToValidate[i]=ValidateProvidersTerms(listClaimSendQueueItemsToValidate[i],listClaims);
+				}
 				_dictXConnectMissingData.Remove(listClaimSendQueueItemsToValidate[i].ClaimNum);
 				if(listClaimSendQueueItemsToValidate[i].MissingData=="" && XConnect.IsEnabled(clearinghouseClin)) {
 					//Open Dental 25.2: errors and failed calls keep the claim unsent (Missing Info); warnings can be sent after confirming.
@@ -1050,11 +1055,9 @@ namespace OpenPmsDental{
 						}
 					}
 				}
-				if(listClaimSendQueueItemsToValidate[i].MissingData=="") {
-					listClaimSendQueueItemsToValidate[i].IsValid=true;
-				}
+				listClaimSendQueueItemsToValidate[i].IsValid=listClaimSendQueueItemsToValidate[i].MissingData=="";
 			}
-			if(!isValidatedByApi) {
+			if(!isValidatedByApi || isOnlineCheckLeft) {
 				UnconfirmedSends.AddWarnings(listClaimSendQueueItemsToValidate);//LEGACY-SEND: the checks above began each claim's warnings anew
 			}
 			//CH-ATTACH (docs/specs/clearinghouse-followups.md, section 9): for the OpenPMS API, the report types each payer requires for the claim's codes

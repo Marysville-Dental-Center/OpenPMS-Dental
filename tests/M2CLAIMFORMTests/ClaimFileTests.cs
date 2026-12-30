@@ -16,6 +16,7 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Eclaims;
+using LegacyClaimFile=OpenPmsDentalBusiness.Api.LegacyClaimFile;
 
 namespace M2CLAIMFORMTests {
 	///<summary>One file or, for Renaissance and the Dutch claims, the files of one batch.</summary>
@@ -647,6 +648,48 @@ namespace M2CLAIMFORMTests {
 			error=errorMade;
 			countFiles=count;
 			return sent;
+		}
+
+		///<summary>READS-RD6, section 18: the texts of the OpenPMS API become the same files, under the same names and byte for byte, as the program's own.</summary>
+		[TestMethod]
+		public void TheFilesOfTheApi_AreSavedAsTheProgramsOwn() {
+			foreach((ElectronicClaimFormat electronicClaimFormat,EclaimsCommBridge eclaimsCommBridge) in new[] { (ElectronicClaimFormat.x837D_5010_dental,EclaimsCommBridge.None),
+				(ElectronicClaimFormat.x837D_5010_dental,EclaimsCommBridge.PostnTrack),(ElectronicClaimFormat.Renaissance,EclaimsCommBridge.Renaissance),(ElectronicClaimFormat.Dutch,EclaimsCommBridge.None) })
+			{
+				string[] arrayClaims={ "Eleven","A" };
+				Dictionary<string,byte[]> Make(string[] arrayOfBatch,List<LegacyClaimFile>? listLegacyClaimFiles) {
+					Dictionary<string,byte[]> dictFiles=new Dictionary<string,byte[]>();
+					InFolder(folder => {
+						Clearinghouse clearinghouse=MakeReceiver("RECEIVER1",x => { x.Eformat=electronicClaimFormat;x.CommBridge=eclaimsCommBridge;x.ExportPath=folder+Path.DirectorySeparatorChar;
+							x.IsClaimExportAllowed=true; });
+						using FormClaimFormItemEdit formClaimFormItemEdit=new FormClaimFormItemEdit();
+						Assert.AreNotEqual("",Eclaims.MakeFile(clearinghouse,GetQueue(arrayOfBatch),BATCH_NUM,EnumClaimMedType.Dental,formClaimFormItemEdit,FormClaimPrint.FillRenaissance,true,
+							new ClaimLaunchReport(),x => { },out string error,listLegacyClaimFiles),error);
+						dictFiles=Directory.GetFiles(folder).OrderBy(x => x,StringComparer.Ordinal).ToDictionary(x => Path.GetFileName(x),File.ReadAllBytes);
+					});
+					return dictFiles;
+				}
+				Dictionary<string,byte[]> dictOwn=Make(arrayClaims,null);
+				List<LegacyClaimFile> listFiles;
+				if(electronicClaimFormat==ElectronicClaimFormat.x837D_5010_dental) {
+					listFiles=new List<LegacyClaimFile> { new LegacyClaimFile { ClaimNum=null,Text=x837Controller.GenerateBatch(MakeReceiver("RECEIVER1"),GetQueue(arrayClaims),BATCH_NUM,EnumClaimMedType.Dental) } };
+				}
+				else {
+					listFiles=arrayClaims.SelectMany(x => Make(new[] { x },null).Values.Select(y => new LegacyClaimFile { ClaimNum=Num(x),Text=Encoding.UTF8.GetString(y) })).ToList();
+				}
+				Assert.IsTrue(LegacyClaimFiles.AreWhole(electronicClaimFormat,listFiles,arrayClaims.Select(Num).ToList()));
+				Dictionary<string,byte[]> dictOfApi=Make(arrayClaims,listFiles);
+				Assert.AreEqual(electronicClaimFormat==ElectronicClaimFormat.Renaissance ? 3 : electronicClaimFormat==ElectronicClaimFormat.Dutch ? 2 : 1,dictOwn.Count);
+				CollectionAssert.AreEqual(dictOwn.Keys,dictOfApi.Keys);
+				foreach(string name in dictOwn.Keys) {
+					CollectionAssert.AreEqual(WithoutTimes(dictOwn[name]),WithoutTimes(dictOfApi[name]),electronicClaimFormat+" "+eclaimsCommBridge+" "+name);
+				}
+			}
+		}
+
+		///<summary>An X12 batch has the time at which it was made.</summary>
+		private static byte[] WithoutTimes(byte[] arrayBytes) {
+			return Encoding.UTF8.GetBytes(System.Text.RegularExpressions.Regex.Replace(Encoding.UTF8.GetString(arrayBytes),@"(?<=\*)[0-9]{4,8}\*[0-9]{4,8}(?=\*)","TIME"));
 		}
 
 		///<summary>Such a claim made no file, or one with a heading or an empty line, and was marked sent all the same.</summary>
