@@ -223,13 +223,13 @@ namespace ApiTrialTests.Reads {
 				where+=" AND AdjType IN ("+Join(listAdjTypes)+")";
 			}
 			ReportStandInTable reportStandInTable=new ReportStandInTable("Adjustments","","Date:Date","Patient:Text","ProvNum:Provider","ClinicNum:Clinic","AdjType:Definition","AdjNote:Text","Amount:Money:Sum");
-			DataTable table=GetTable(mySqlConnection,"SELECT AdjDate,LName,FName,MiddleI,adjustment.ProvNum,adjustment.ClinicNum,AdjType,AdjNote,AdjAmt FROM adjustment INNER JOIN definition ON DefNum=AdjType "
-				+"INNER JOIN patient ON patient.PatNum=adjustment.PatNum WHERE AdjDate BETWEEN '"+reportRunRequest.DateFrom?.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)+"' AND '"
+			DataTable table=GetTable(mySqlConnection,"SELECT AdjDate,LName,FName,MiddleI,adjustment.ProvNum,adjustment.ClinicNum,AdjType,AdjNote,AdjAmt FROM adjustment "
+				+"LEFT JOIN patient ON patient.PatNum=adjustment.PatNum WHERE AdjDate BETWEEN '"+reportRunRequest.DateFrom?.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)+"' AND '"
 				+reportRunRequest.DateTo?.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)+"'"+where+" ORDER BY AdjDate,AdjNum");
 			foreach(DataRow dataRow in table.Rows) {
 				object? OrNull(string column) => Convert.ToInt64(dataRow[column],CultureInfo.InvariantCulture)<=0 ? null : dataRow[column];
 				string note=dataRow["AdjNote"].ToString()!;
-				reportStandInTable.Add(dataRow["AdjDate"],(dataRow["LName"]+", "+dataRow["FName"]+" "+dataRow["MiddleI"]).TrimEnd(),OrNull("ProvNum"),OrNull("ClinicNum"),dataRow["AdjType"],note=="" ? null : note,
+				reportStandInTable.Add(dataRow["AdjDate"],dataRow["LName"]==DBNull.Value ? null : (dataRow["LName"]+", "+dataRow["FName"]+" "+dataRow["MiddleI"]).TrimEnd(),OrNull("ProvNum"),OrNull("ClinicNum"),dataRow["AdjType"],note=="" ? null : note,
 					Convert.ToDecimal(dataRow["AdjAmt"],CultureInfo.InvariantCulture));
 			}
 			return ReportStandIn.MakeRun("Adjustments",new[] { reportStandInTable });
