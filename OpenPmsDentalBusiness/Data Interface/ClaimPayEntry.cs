@@ -378,6 +378,12 @@ namespace OpenPmsDentalBusiness {
 			});
 		}
 
+		///<summary>Whether the row's allowed amount goes into the plan's allowed fee schedule: one of a procedure, that somebody typed or an ERA told. Not that of a transfer (a total payment spread over
+		///the procedures: its 0.00 is nobody's amount) nor one below 0 (an ERA takes a payment back). -1 is none.</summary>
+		public static bool IsAllowedFeeToSave(ClaimProc claimProc) {
+			return claimProc.ProcNum!=0 && !claimProc.IsTransfer && claimProc.AllowedOverride>=0;
+		}
+
 		///<summary>By Procedure's Save, after the checks and before the caller writes the claim procedures: allowed fees saved to the plan's allowed
 		///fee schedule (not with Blue Book; actionSaveAllowedFees is the window's FeeL.SaveAllowedFeesFromClaimPayment, which asks first), the claim
 		///snapshot, the claim tracking "received" entry and one audit entry per changed payment or write-off.</summary>

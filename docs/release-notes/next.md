@@ -1921,5 +1921,7 @@ too long at Save (an auto note, for example), the window names the box and stays
   is left out above it. A text with the family's next appointments keeps the whole family when a module is opened, and texts and tooth chart follow a changed appointment. It asks the database for each thing once
   ([READS-CLINICAL](../port-notes/READS-CLINICAL.md#10-the-patient-dashboard)).
 - **Program Links, Hide for Clinics** on a link that is only being added: the chosen clinics are saved with the link. Before, they were stored for no link at all, so its button showed in every clinic.
+- **Allowed fees saved with an insurance payment** (ERA payment window, Edit Claim): only what was allowed for a procedure goes into the plan's allowed fee schedule. A total payment that was spread over the procedures put $0.00 there, and an ERA that
+  takes a payment back put amounts below zero. When nothing is to be saved, the program no longer asks.
 - **Label for a carrier** (Edit Insurance Plan, Edit Claim, Send Claims, the main toolbar) of a plan that has no carrier says so. It printed an empty label.
 - **Setup, eForms:** Add in the medication list of a layout that has a signature too adds a row. It ended with an error.

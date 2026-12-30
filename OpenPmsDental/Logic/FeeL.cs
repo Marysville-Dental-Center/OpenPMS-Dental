@@ -143,7 +143,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			//if no allowed fees entered, then nothing to do 
-			bool allowedFeesEntered=listClaimProcs.Any(x=> x.AllowedOverride!=-1);
+			bool allowedFeesEntered=listClaimProcs.Any(x => ClaimPayEntry.IsAllowedFeeToSave(x));
 			if(!allowedFeesEntered) {
 				return;
 			}
@@ -158,7 +158,7 @@ namespace OpenPmsDental {
 			}
 			List<Procedure> listProcedures=Procedures.GetProcsFromClaimProcs(listClaimProcs);
 			for(int i=0;i<listClaimProcs.Count;i++) {
-				if(listClaimProcs[i].AllowedOverride==-1) {
+				if(!ClaimPayEntry.IsAllowedFeeToSave(listClaimProcs[i])) {
 					continue;
 				}
 				Procedure procedure=Procedures.GetProcFromList(listProcedures,listClaimProcs[i].ProcNum);

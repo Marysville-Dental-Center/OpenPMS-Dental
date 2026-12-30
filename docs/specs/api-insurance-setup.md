@@ -1037,6 +1037,9 @@ Found by the trial on old rows ([port note](../port-notes/BUGS-INSURANCE-5.md)):
 74. **An adjustment from the payer's answer takes off again what is counted already** (`InsVerifies.CreateInsuranceAdjustmentIfNeeded`): it is the maximum less the payer's remaining amount, whatever was paid or adjusted before, and one more
     with every check. With a maximum without a category beside one on General it takes the lower one, without the patient's history. Only tests call it. **To be fixed in the API**, when it makes these adjustments: the rule and its cases are
     in section 3.12.
+75. **Allowed fees saved with an insurance payment** (`FeeL.SaveAllowedFeesFromClaimPayment`): every row with an allowed amount other than -1 was saved to the plan's allowed fee schedule, also the 0.00 of a transfer (a total payment spread over the
+    procedures) and the negative amounts of an ERA that takes a payment back. **Fixed**: a row of a procedure, no transfer, with an amount of 0.00 or more (`ClaimPayEntry.IsAllowedFeeToSave`), and the question is asked only when there is such a row.
+    **To be fixed in the API**: the same in `receiveClaimPayment` and `receiveEraClaim`. The 0.00 of a denied procedure is saved as before.
 
 ## 10. Questions for the owner
 
