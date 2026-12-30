@@ -159,6 +159,7 @@ namespace OpenPmsApi.Tests {
 				["Api/PracticeClock.cs"]="the place itself",
 				["Api/ApiConnection.cs"]="when this computer was used last: a moment",
 				["Api/ApiFrontDesk.cs"]="ApiPracticeTime, which it uses",
+				["Api/Clinical/PdmpCalls.cs"]="the start and the end of a certificate",
 				["Api/Comm/CommFormat.cs"]="the CRM's zone when the practice's is not known",
 				["Api/Comm/CrmSession.cs"]="the CRM's zone until its capabilities are read",
 				["Api/Email/EmailCertificateWindow.cs"]="the end of a certificate",
