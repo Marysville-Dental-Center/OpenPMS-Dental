@@ -148,7 +148,7 @@ namespace OpenPmsDental{
 			contrPerio.Invalidate();
 			contrPerio.Focus();//this still doesn't seem to work to enable first arrow click to move
 			if(_perioExam!=null) {
-				textExamNotes.Text=_perioExam.Note;
+				FillNote();
 			}
 			FormPerio_ChangeTitle();
 		}
@@ -600,12 +600,11 @@ namespace OpenPmsDental{
 				return;
 			}
 			//There is no OK vs Cancel. It just always saves.
-			SaveNote();//When no Exam is selected or ExamList is empty we don't want to save ExamNotes.
-			if(gridODExam.GetSelectedIndex()!=-1){
-				if(!ClinicalL.TrySave(SaveExamShown) && !ClinicalL.IsClosedUnsaved()) {//MA-ROUTE-CHART: refused, or the API is away: the readings stay on the screen
-					e.Cancel=true;
-					return;
-				}
+			bool isNoteSaved=TrySaveNote(out _);//When no Exam is selected or ExamList is empty we don't want to save ExamNotes.
+			bool areReadingsSaved=gridODExam.GetSelectedIndex()==-1 || ClinicalL.TrySave(SaveExamShown);
+			if((!isNoteSaved || !areReadingsSaved) && !ClinicalL.IsClosedUnsaved()) {//MA-ROUTE-CHART: refused, or the API is away: the note and the readings stay on the screen
+				e.Cancel=true;
+				return;
 			}
 			_voiceController?.Dispose();
 			if(_isLocalDefsChanged){
@@ -984,6 +983,9 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.PerioEdit,MiscData.GetNowDateTime())){
 				return;
 			}
+			if(!TrySaveNote(out _)) {
+				return;
+			}
 			ClinicalL.TrySave(AddExam);
 		}
 
@@ -1120,6 +1122,9 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Please select an existing exam first.");
 				return;
 			}
+			if(!TrySaveNote(out _)) {
+				return;
+			}
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"A copy will be made of the previous exam.  Continue?")){
 				return;
 			}
@@ -1161,6 +1166,9 @@ namespace OpenPmsDental{
 			string prefProbeDepths=PrefC.GetString(PrefName.PerioDefaultProbeDepths);
 			if(prefProbeDepths.Length!=192) {
 				MsgBox.Show(this,"You have not set up a default exam. Please click Setup to set up a default exam.");
+				return;
+			}
+			if(!TrySaveNote(out _)) {
 				return;
 			}
 			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the exam and its depths are one save
@@ -1611,8 +1619,8 @@ namespace OpenPmsDental{
 				return;
 			}
 			//Only continues if clicked on other than current exam
-			if(!ClinicalL.TrySave(SaveExamShown)) {
-				gridODExam.SetSelected(contrPerio.IdxExamSelected,true);//its readings are still on the screen
+			if(!TrySaveNote(out _) || !ClinicalL.TrySave(SaveExamShown)) {
+				gridODExam.SetSelected(contrPerio.IdxExamSelected,true);//its note or its readings are still on the screen
 				return;
 			}
 			//no need to RefreshListExams because it has not changed, or SaveExamShown did
@@ -1674,7 +1682,7 @@ namespace OpenPmsDental{
 
 		#region Methods - Event Handlers text
 		private void textExamNotes_Leave(object sender,EventArgs e) {
-			if(SaveNote()) {
+			if(TrySaveNote(out bool isChanged) && isChanged) {
 				int selectionOld=gridODExam.GetSelectedIndex();
 				RefreshListExams(skipRefreshMeasures:true);
 				gridODExam.SetSelected(selectionOld);

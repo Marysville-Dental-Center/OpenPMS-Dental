@@ -51,6 +51,8 @@ namespace OpenPmsDental {
 			public bool IsDiscountShown;
 			///<summary>Null: nothing typed that is not saved.</summary>
 			public string? NoteTyped;
+			///<summary>TYPED-TEXT: the plan's note as it was when the typing began: the save still asks about what somebody else has entered since.</summary>
+			public string NoteBegun="";
 			public int NoteSelectionStart;
 		}
 
@@ -269,6 +271,7 @@ namespace OpenPmsDental {
 			}
 			if(HasNoteChanged && !textNote.ReadOnly) {
 				treatView.NoteTyped=textNote.Text;
+				treatView.NoteBegun=_listTreatPlans?.Find(x => x.TreatPlanNum==treatView.TreatPlanNum)?.Note??"";
 				treatView.NoteSelectionStart=textNote.SelectionStart;
 			}
 			return treatView;
@@ -292,12 +295,13 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(gridPlans.SelectedIndices.Length>0 && _listTreatPlans[gridPlans.SelectedIndices[0]].TreatPlanNum==treatView.TreatPlanNum && !textNote.ReadOnly) {
+				_listTreatPlans[gridPlans.SelectedIndices[0]].Note=treatView.NoteBegun;
 				textNote.Text=treatView.NoteTyped;
 				textNote.SelectionStart=Math.Min(treatView.NoteSelectionStart,textNote.TextLength);
 				HasNoteChanged=true;
 				return;
 			}
-			TreatInvoke(() => MessageBox.Show(this,Lan.g(this,"The treatment plan was signed or deleted by someone else, so this note was not saved:")+"\r\n"+treatView.NoteTyped));
+			TreatInvoke(() => PatientNoteL.Tell(Lan.g(this,"The treatment plan was signed or deleted by someone else, so this note was not saved:")+"\r\n"+treatView.NoteTyped));
 		}
 
 		private (HashSet<long> hashSetProcNums,HashSet<long> hashSetProcTPNums,int scrollValue) GetRowsSelected() {

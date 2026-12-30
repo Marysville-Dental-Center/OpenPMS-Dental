@@ -3059,18 +3059,21 @@ namespace OpenPmsDental{
 			using ApiSaveScope apiSaveScope=SavesOfTreat();
 			try {
 				messageProblem="";
-				if(!ChangedElsewhereL.TrySave(this,() => messageProblem=TreatPlans.UpdateNote(treatPlan,note),entered:note)) {//somebody else's note stays, and is shown
+				if(PatientNoteL.IsLogOffForced) {//nobody is there to be asked
+					messageProblem=TreatPlans.UpdateNote(treatPlan,note);
+				}
+				else if(!ChangedElsewhereL.TrySave(this,() => messageProblem=TreatPlans.UpdateNote(treatPlan,note),entered:note)) {//somebody else's note stays, and is shown
 					ShowStoredNote(treatPlan,note);
 					return;
 				}
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//MA-ROUTE-TP: the text stays in the box, and leaving it tries again; shown too, since another patient empties the box
-				MessageBox.Show(this,TreatPlanCalls.GetUserText(ex)+"\r\n\r\n"+(ex.IsMaybeSaved ? Lan.g(this,"The note:") : Lan.g(this,"The note was not saved:"))+"\r\n"+note);
+				PatientNoteL.Tell(TreatPlanCalls.GetUserText(ex)+"\r\n\r\n"+(ex.IsMaybeSaved ? Lan.g(this,"The note:") : Lan.g(this,"The note was not saved:"))+"\r\n"+note);
 				HasNoteChanged=true;
 				return;
 			}
 			if(messageProblem!="") {
-				MessageBox.Show(this,messageProblem);
+				PatientNoteL.Tell(messageProblem+"\r\n\r\n"+Lan.g(this,"The note was not saved:")+"\r\n"+note);
 				return;
 			}
 			treatPlan.Note=note;

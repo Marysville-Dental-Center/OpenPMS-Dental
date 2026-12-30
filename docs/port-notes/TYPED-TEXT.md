@@ -11,5 +11,8 @@ these a typed text could be lost, or a colleague's text written over without a w
 | The same, when the program is closed | The note open in its row was not saved, and nobody was told | It is saved, or shown to be copied (`ControlChart.ProgramCloses`) |
 | Chart, the treatment note | After a refused save the next drawing of the same patient put the stored text back into the box | A typed text stays in every drawing of the same patient (`ControlChart.TreatmentNote.cs`) |
 | The same, saved by a colleague meanwhile | Drawn meanwhile, the save took the colleague's text for the one it began from, and wrote over it | The question of `ChangedElsewhereL`, with both texts. No: the colleague's text takes the place of the typed one |
+| Treatment Plan, the note under the plan | The question of [LOST-CHANGES](LOST-CHANGES.md) did not come when the colleague's note was drawn already while somebody typed | The plan keeps the note from when the typing began (`TreatView.NoteBegun`). What cannot be saved is shown to be copied |
+| Perio Chart, the exam's note | The refusal was shown, and then the window closed, or another exam's note took the box | The window asks before it closes, and another exam, Add, Copy Previous and Default wait until the note is saved. Every other drawing of the same exam keeps the typed text (`FormPerio.FillNote`) |
+| The same, saved by a colleague meanwhile | It was written over | The question of `ChangedElsewhereL` (`PerioExams.UpdateNote`) |
 
-Tests: `ChartTypedTextTests` (a part of `ChartModuleTests`), in `tests/OpenPmsApiTests`.
+Tests: `ChartTypedTextTests` (a part of `ChartModuleTests`), `PerioWindowTests` and `TreatModuleTests`, in `tests/OpenPmsApiTests`.

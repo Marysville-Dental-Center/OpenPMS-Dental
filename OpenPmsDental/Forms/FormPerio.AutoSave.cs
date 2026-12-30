@@ -6,6 +6,9 @@ using System;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Api.SetupLists;
+using PerioExam=OpenPmsDentalBusiness.PerioExam;
 
 namespace OpenPmsDental {
 	public partial class FormPerio {
@@ -82,6 +85,9 @@ namespace OpenPmsDental {
 		}
 
 		private void ReplaceExamNumForVoice(long perioExamNumBefore) {
+			if(_perioExamNumNote==perioExamNumBefore) {
+				_perioExamNumNote=_perioExam.PerioExamNum;//what is typed in the box goes with the readings
+			}
 			if(_perioExamNumAccepted==perioExamNumBefore) {
 				_perioExamNumAccepted=_perioExam.PerioExamNum;//SCRIBE-5b: the same readings
 			}
@@ -113,23 +119,70 @@ namespace OpenPmsDental {
 			return idx==-1 ? contrPerio.ListPerioExams.Count-1 : idx;
 		}
 
-		///<summary>Saves the exam's note when it was changed. The box is read only with the chart. True when it changed.</summary>
-		private bool SaveNote() {
+		#region The exam's note
+		///<summary>The exam whose note the box shows, and the note as it was put there: its save goes on from that one (TYPED-TEXT).</summary>
+		private long _perioExamNumNote;
+		private string _noteFilled="";
+
+		private bool IsNoteTyped() {
+			return !textExamNotes.ReadOnly && textExamNotes.Text.Replace("\r","")!=_noteFilled.Replace("\r","");
+		}
+
+		///<summary>The note of the exam that is shown now. One that is typed for the same exam and not saved yet stays.</summary>
+		private void FillNote() {
+			if(_perioExam!.PerioExamNum==_perioExamNumNote && IsNoteTyped()) {
+				return;
+			}
+			_perioExamNumNote=_perioExam.PerioExamNum;
+			_noteFilled=_perioExam.Note??"";
+			textExamNotes.Text=_noteFilled;
+		}
+
+		///<summary>Saves the exam's note when it was changed. The box is read only with the chart. False when it is typed and not saved: it is too long, or the save was refused, which was said; it stays in its box, and
+		///the caller neither closes the window nor shows another exam. isChanged: the exam has another note now.</summary>
+		private bool TrySaveNote(out bool isChanged) {
+			isChanged=false;
+			if(_perioExam==null || gridODExam.GetSelectedIndex()==-1 || textExamNotes.ReadOnly) {//no exam selected: the last one was deleted, and _perioExam is still that one
+				return true;
+			}
+			if(!IsNoteTyped()) {
+				return true;
+			}
 			if(_textLimits.IsTooLong()) {
 				return false;
 			}
-			if(_perioExam==null || gridODExam.GetSelectedIndex()==-1 || textExamNotes.ReadOnly) {//no exam selected: the last one was deleted, and _perioExam is still that one
-				return false;
-			}
 			PerioExam perioExamOld=_perioExam.Copy();
-			_perioExam.Note=textExamNotes.Text;
-			bool isChanged=false;
+			perioExamOld.Note=_noteFilled;
+			PerioExam perioExam=_perioExam.Copy();
+			perioExam.Note=textExamNotes.Text;
+			bool isSaved=false;
 			using IDisposable? scope=Reads_Saves();
-			if(!ClinicalL.TrySave(() => isChanged=PerioExams.Update(_perioExam,perioExamOld),_perioExam,perioExamOld) || !isChanged) {//MA-ROUTE-CHART: refused, the note stays in its box
+			try {
+				ChangedElsewhereL.Save(this,() => isSaved=PerioExams.UpdateNote(perioExam,perioExamOld),entered:perioExam.Note);
+			}
+			catch(ApiConfirmDeclinedException ex) when(ex.InnerException is ApiFieldsChangedException) {//the colleague's note stays, and takes the place of the typed one, which the question has shown
+				((ApiFieldsChangedException)ex.InnerException).Accept();
+				TakeNote(perioExamOld.Note);
+				textExamNotes.Text=_noteFilled;
+				isChanged=true;
+				return true;
+			}
+			catch(ApiException ex) {//MA-ROUTE-CHART
+				SetupListsL.ShowRefusal(ex);
 				return false;
 			}
-			Reads_Saved();
+			if(isSaved) {
+				TakeNote(perioExam.Note);
+				Reads_Saved();
+				isChanged=true;
+			}
 			return true;
 		}
+
+		private void TakeNote(string note) {
+			_perioExam!.Note=note;
+			_noteFilled=note;
+		}
+		#endregion The exam's note
 	}
 }

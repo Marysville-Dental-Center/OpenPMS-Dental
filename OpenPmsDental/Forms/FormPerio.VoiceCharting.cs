@@ -198,6 +198,10 @@ namespace OpenPmsDental {
 					return false;//asked again: Add can have been pressed since
 				}
 				_isAddingExam=true;
+				if(IsNoteTyped() && !TrySaveNote(out _)) {//no box was left: they spoke
+					_voiceExamText=PerioVoiceTexts.ExamNotAdded;
+					return false;
+				}
 				if(!HasExamOfToday()) {
 					AddExam();
 					_voiceExamText=PerioVoiceTexts.ExamAdded;

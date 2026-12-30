@@ -578,6 +578,50 @@ namespace OpenPmsApi.Tests {
 			},AnswerNo);
 		}
 
+		///<summary>TYPED-TEXT: a colleague's note of the plan comes while another one is typed: before, the save took it for the text that it began from, and wrote over it without the question.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void ANoteThatAColleagueSavedToo_IsAskedAbout_AlsoWhenItIsDrawnAlready(bool isReplaced) {
+			List<string> listQuestions=new List<string>();
+			ChangedElsewhereL.FuncAskOverride=x => {
+				listQuestions.Add(x);
+				return isReplaced;
+			};
+			try {
+				WindowRig.Run(() => {
+					using ModuleRig moduleRig=new ModuleRig(isApi:true);
+					moduleRig.SwitchSavesOn();
+					moduleRig.Show(_treatDb.Tina);
+					moduleRig.ClickPlan(_treatDb.TreatPlanNumInactive);
+					JsonObject jsonObjectStored=moduleRig.Kit!.AddDocument(ApiRowTables.Get<TreatPlan>(),ApiOperations.UpdateTreatPlan,
+						moduleRig.Plans.First(x => x.TreatPlanNum==_treatDb.TreatPlanNumInactive));
+					moduleRig.Note.Text="Half a sentence";
+					moduleRig.Module.HasNoteChanged=true;
+					jsonObjectStored["Note"]="Saved by a colleague.";
+					JsonNode jsonNodePlan=moduleRig.DictAnswers[(_treatDb.Tina.PatNum,DateTime.Today)]["TreatPlans"]!.AsArray().First(x => (long)x!["TreatPlanNum"]! ==_treatDb.TreatPlanNumInactive)!;
+					jsonNodePlan["Note"]="Saved by a colleague.";
+					jsonNodePlan["Heading"]="Option C";
+					moduleRig.Practice!.Change();
+					ApiScreen<TreatPlanModuleQuestion,TreatPlanModuleData> apiScreen=(ApiScreen<TreatPlanModuleQuestion,TreatPlanModuleData>)moduleRig.GetField("_apiScreenTreat")!;
+					apiScreen.Ask(apiScreen.Question!,isAnew:true);
+					moduleRig.WaitUntil(() => moduleRig.GetText().Contains("Option C",StringComparison.Ordinal),"the colleague's save");
+					moduleRig.WaitShown();
+					Assert.AreEqual("Half a sentence",moduleRig.Note.Text);
+					moduleRig.Module.UpdateTPNoteIfNeeded();
+					Assert.AreEqual(isReplaced ? "Half a sentence" : "Saved by a colleague.",moduleRig.Note.Text);
+					Assert.AreEqual(isReplaced ? "Half a sentence" : "Saved by a colleague.",(string?)jsonObjectStored["Note"]);
+					Assert.IsFalse(moduleRig.Module.HasNoteChanged);
+				},AnswerNo);
+			}
+			finally {
+				ChangedElsewhereL.FuncAskOverride=null;
+			}
+			StringAssert.Contains(listQuestions.Single(),"Half a sentence");
+			StringAssert.Contains(listQuestions.Single(),"Saved by a colleague.");
+		}
+
 		[TestMethod]
 		[Timeout(180000)]
 		public void ThePopUps_ComeWithThePatient() {

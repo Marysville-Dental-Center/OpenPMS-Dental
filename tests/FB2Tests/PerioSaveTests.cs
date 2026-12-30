@@ -579,7 +579,11 @@ namespace FB2Tests {
 				chart.AddExam(30,1);
 				chart.AddExam(0,1);
 				chart.Open();
-				bool SaveNote() => (bool)typeof(FormPerio).GetMethod("SaveNote",FLAGS)!.Invoke(chart.Window,null)!;
+				bool SaveNote() {//whether the exam has another note now
+					object?[] arrayArgs=new object?[] { false };
+					Assert.IsTrue((bool)typeof(FormPerio).GetMethod("TrySaveNote",FLAGS)!.Invoke(chart.Window,arrayArgs)!);
+					return (bool)arrayArgs[0]!;
+				}
 				TextBoxBase textExamNotes=WindowRig.Get<TextBoxBase>(chart.Window,"textExamNotes");
 				WindowRig.Call(chart.Window,"butDelete_Click");
 				Assert.AreEqual("Ours",textExamNotes.Text);

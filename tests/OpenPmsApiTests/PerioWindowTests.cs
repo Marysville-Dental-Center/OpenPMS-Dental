@@ -19,6 +19,7 @@ using OpenPmsDental;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Clinical;
+using OpenPmsDentalBusiness.Api.Rows;
 using B=OpenPmsDentalBusiness;
 using Crud=OpenPmsDentalBusiness.Crud;
 
@@ -180,6 +181,7 @@ namespace OpenPmsApi.Tests {
 				Pump(50);
 			}
 
+			public PatientsKit Kit => _kit!;
 			public ContrPerio Grid => WindowRig.Get<ContrPerio>(Window,"contrPerio");
 			public GridOD Exams => WindowRig.Get<GridOD>(Window,"gridODExam");
 			public TextBoxBase Note => WindowRig.Get<TextBoxBase>(Window,"textExamNotes");
@@ -364,6 +366,73 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual("Being typed.",rig.Note.Text);
 				Assert.AreEqual("Changed elsewhere.",rig.Exams.ListGridRows[0].Cells[2].Text);
 			});
+		}
+
+		private static B.PerioExam GetExamNew() => Crud.PerioExamCrud.SelectOne(_perioExamNumNew);
+
+		///<summary>TYPED-TEXT: the exam's note is typed and its save is refused: before, the window closed without a word more, and another exam or a new one took its place in the box.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ANoteThatIsRefused_StaysInItsBox_AndTheWindowOpen() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using Rig rig=new Rig(isApi:true);
+				rig.Kit.AddDocument(ApiRowTables.Get<B.PerioExam>(),ApiRowTables.Get<B.PerioExam>().Update!,GetExamNew());
+				Func<RecordedRequest,FakeRawAnswer?>? funcRaw=rig.Kit.Server.FuncRaw;
+				rig.Kit.Server.FuncRaw=x => !x.PathAndQuery.EndsWith("/perioexams/"+_perioExamNumNew,StringComparison.Ordinal) ? funcRaw?.Invoke(x) : new FakeRawAnswer { Status=503,
+					ContentType="application/problem+json",Body=System.Text.Encoding.UTF8.GetBytes("{\"type\":\"about:blank\",\"title\":\"The database cannot be reached\",\"status\":503}") };
+				rig.Note.Text="Typed while the server was away.";
+				rig.TakeCalls();
+				rig.ClickExam(0);
+				Assert.AreEqual(1,rig.Exams.GetSelectedIndex());
+				Assert.AreEqual("Typed while the server was away.",rig.Note.Text);
+				WindowRig.Call(rig.Window,"butAdd_Click");
+				WindowRig.Call(rig.Window,"butCopyPrevious_Click");
+				Assert.IsFalse(rig.TakeCalls().Any(x => x.StartsWith("POST ",StringComparison.Ordinal)),"No new exam.");
+				WindowRig.CallThis(rig.Window,"FillGrid",true);//as after a box of the window
+				Assert.AreEqual("Typed while the server was away.",rig.Note.Text);
+				rig.Window.Close();
+				Assert.IsTrue(rig.Window.Visible,"The question whether it closes all the same was answered with No.");
+				rig.Kit.Server.FuncRaw=funcRaw;
+				rig.TakeCalls();
+				rig.Window.Close();
+				Assert.IsFalse(rig.Window.Visible);
+				Assert.AreEqual("Typed while the server was away.",(string?)rig.Kit.Lists.Documents["/perioexams/"+_perioExamNumNew]["Note"]);
+			});
+			Assert.AreEqual(5,listMessages.Count,"Four refusals and one question: "+string.Join(" | ",listMessages));
+		}
+
+		///<summary>TYPED-TEXT: a colleague saved another note of the same exam while this one was typed: before, it was written over.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void ANoteThatAColleagueSavedToo_IsAskedAbout(bool isReplaced) {
+			List<string> listQuestions=new List<string>();
+			ChangedElsewhereL.FuncAskOverride=x => {
+				listQuestions.Add(x);
+				return isReplaced;
+			};
+			try {
+				WindowRig.Run(() => {
+					using Rig rig=new Rig(isApi:true);
+					JsonObject jsonObject=rig.Kit.AddDocument(ApiRowTables.Get<B.PerioExam>(),ApiRowTables.Get<B.PerioExam>().Update!,GetExamNew());
+					rig.Note.Text="Typed here.";
+					jsonObject["Note"]="Saved by a colleague.";
+					rig.Practice!.GetExam(_perioExamNumNew)["Note"]="Saved by a colleague.";
+					rig.TakeCalls();
+					rig.Happens();
+					Rig.WaitUntil(() => rig.TakeCalls().Count>0,"the question");
+					Rig.Pump(300);
+					WindowRig.Call(rig.Window,"textExamNotes_Leave");
+					Assert.AreEqual(isReplaced ? "Typed here." : "Saved by a colleague.",rig.Note.Text);
+					Assert.AreEqual(isReplaced ? "Typed here." : "Saved by a colleague.",(string?)jsonObject["Note"]);
+				});
+			}
+			finally {
+				ChangedElsewhereL.FuncAskOverride=null;
+			}
+			StringAssert.Contains(listQuestions.Single(),"Typed here.");
+			StringAssert.Contains(listQuestions.Single(),"Saved by a colleague.");
 		}
 
 		[TestMethod]

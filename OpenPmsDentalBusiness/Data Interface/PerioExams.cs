@@ -74,6 +74,13 @@ namespace OpenPmsDentalBusiness{
 			return Crud.PerioExamCrud.Update(perioExam,perioExamOld);
 		}
 
+		///<summary>The exam's note alone, which the Perio Chart saves when its box is left. Through the OpenPMS API another note that somebody else has saved since perioExamOld is never written over: then
+		///ApiFieldsChangedException, whose Accept takes it into perioExamOld. False when nothing changed.</summary>
+		public static bool UpdateNote(PerioExam perioExam,PerioExam perioExamOld) {
+			Meth.NoCheckMiddleTierRole();
+			return ClinicalCalls.IsRouted() ? Api.Rows.ChangedFields.SaveRow(perioExam,perioExamOld,"perio exam")!=null : Update(perioExam,perioExamOld);
+		}
+
 		///<summary></summary>
 		public static long Insert(PerioExam Cur) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
