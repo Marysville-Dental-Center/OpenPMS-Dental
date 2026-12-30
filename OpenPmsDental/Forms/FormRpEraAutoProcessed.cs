@@ -6,6 +6,7 @@ using System.Text;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ClaimsArea;
 using System.Linq;
 using CodeBase;
 
@@ -92,8 +93,67 @@ namespace OpenPmsDental {
 			gridClaims.DoAddGridItemsToContextMenuStrip=true;
 		}
 
-		///<summary>Fill the ERAs grid. Gets data from the DB every time it is called.</summary>
+		///<summary>Fill the ERAs grid. Asks for the data every time it is called.</summary>
 		private void FillGridEras() {
+			#region Get data
+			DateTime dateFrom=dateRangePicker.GetDateTimeFrom();
+			DateTime dateTo=dateRangePicker.GetDateTimeTo(true);
+			bool showStatusAndClinics=PrefC.GetBool(PrefName.EraShowStatusAndClinic);
+			List<long> listClinicNumsSelected=GetSelectedClinicNums();
+			string carrierName=textCarrier.Text;
+			string checkTraceNum=textCheckTrace.Text;
+			List<X835AutoProcessed> listX835AutoProcessedsSelected=listAutoProcessStatuses.GetListSelected<X835AutoProcessed>();
+			bool doIncludeAcknowledged=checkShowAcknowledged.Checked;
+			bool areAllClinicsSelected=comboClinics.IsAllSelected;
+			//M2-ERA (25.4): hide ERAs whose claims are all PreAuths, or whose payment is $0, when unchecked. Remembered for this user.
+			bool doShowPreAuths=checkShowPreAuths.Checked;
+			bool doShowZeroPayments=checkShowZeroPayments.Checked;
+			if(InsurancePaymentReads.IsOn()) {
+				EraAutoProcessedReportFilters.SetForUser(GetUserNumCur(),doShowPreAuths,doShowZeroPayments);
+				Reads_Ask(new EraListFilter { DateFrom=dateFrom,DateTo=dateTo,CarrierName=carrierName,TransRefNum=checkTraceNum,ListAutoProcessed=listX835AutoProcessedsSelected,
+					HasAcknowledged=doIncludeAcknowledged,HasPreauths=doShowPreAuths,HasZeroPayments=doShowZeroPayments,
+					ListClinicNums=PrefC.HasClinicsEnabled && showStatusAndClinics && !areAllClinicsSelected ? listClinicNumsSelected : null });
+				return;
+			}
+			DrawGridEras(null);
+			ProgressWin progressOD=new ProgressWin();
+			progressOD.ActionMain=() => {
+				EtransL.AddMissingEtrans835s(dateFrom,dateTo);
+			};
+			progressOD.ShowDialog();
+			if(progressOD.IsCancelled) {
+				MsgBox.Show(this,"Cancel was clicked before the ERA table could finish loading. Click Refresh to load ERAs.");
+				return;
+			}
+			EraAutoProcessedReportFilters.SetForUser(GetUserNumCur(),doShowPreAuths,doShowZeroPayments);
+			EraData eraData=new EraData();
+			progressOD=new ProgressWin();
+			progressOD.ActionMain=() => {
+				eraData=EtransL.GetEraDataFiltered(showStatusAndClinics,_listX835Statuses,listClinicNumsSelected,
+					amountMin:"",amountMax:"",dateFrom,dateTo,carrierName,checkTraceNum,controlId:"",includeAutomatableCarriersOnly:false,
+					areAllClinicsSelected,listX835AutoProcessedsSelected,doIncludeAcknowledged,doShowPreAuths,doShowZeroPayments);
+				List<Hx835_ShortClaimProc> listHx835_ShortClaimProcs=Hx835_ShortClaimProc.RefreshForClaims(eraData.ListAttached.Select(x => x.ClaimNum).ToList());
+				eraData.ListSums=eraData.ListEtrans835s.Select(x => {
+					List<long> listClaimNumsForRow=eraData.ListAttached.FindAll(y => y.EtransNum==x.EtransNum).Select(y => y.ClaimNum).ToList();
+					return MakeSums(listHx835_ShortClaimProcs.FindAll(y => listClaimNumsForRow.Contains(y.ClaimNum)));
+				}).ToList();
+			};
+			progressOD.ShowDialog();
+			if(progressOD.IsCancelled) {
+				MsgBox.Show(this,"Cancel was clicked before the ERA table could finish loading. Click Refresh to load ERAs.");
+				return;
+			}
+			#endregion Get data
+			DrawGridEras(eraData);
+		}
+
+		private EraDataSums MakeSums(List<Hx835_ShortClaimProc> listHx835_ShortClaimProcs) {
+			return new EraDataSums { InsPayEst=listHx835_ShortClaimProcs.Sum(x => x.InsPayEst),InsPayAmt=listHx835_ShortClaimProcs.Sum(x => x.InsPayAmt),
+				WriteOffEst=CalcWriteOffEstSumForRow(listHx835_ShortClaimProcs),WriteOff=listHx835_ShortClaimProcs.Sum(x => x.WriteOff) };
+		}
+
+		///<summary>Null: empty, with its columns.</summary>
+		private void DrawGridEras(EraData eraData) {
 			bool showStatusAndClinics=PrefC.GetBool(PrefName.EraShowStatusAndClinic);
 			gridEras.BeginUpdate();
 			gridEras.Columns.Clear();
@@ -116,56 +176,14 @@ namespace OpenPmsDental {
 			gridEras.Columns.Add(new GridColumn(Lan.g("TableEtrans835s","Writeoff"),63,HorizontalAlignment.Right,GridSortingStrategy.AmountParse));
 			gridEras.Columns.Add(new GridColumn(Lan.g("TableEtrans835s","W/O Var"),63,HorizontalAlignment.Right,GridSortingStrategy.AmountParse));
 			#endregion Initilize columns
-			#region Get data
-			DateTime dateFrom=dateRangePicker.GetDateTimeFrom();
-			DateTime dateTo=dateRangePicker.GetDateTimeTo(true);
-			ProgressWin progressOD=new ProgressWin();
-			progressOD.ActionMain=() => {
-				EtransL.AddMissingEtrans835s(dateFrom,dateTo);
-			};
-			progressOD.ShowDialog();
-			if(progressOD.IsCancelled) {
-				gridEras.EndUpdate();
-				MsgBox.Show(this,"Cancel was clicked before the ERA table could finish loading. Click Refresh to load ERAs.");
-				return;
-			}
-			List<long> listClinicNumsSelected=GetSelectedClinicNums();
-			string carrierName=textCarrier.Text;
-			string checkTraceNum=textCheckTrace.Text;
-			List<X835AutoProcessed> listX835AutoProcessedsSelected=listAutoProcessStatuses.GetListSelected<X835AutoProcessed>();
-			bool doIncludeAcknowledged=checkShowAcknowledged.Checked;
-			bool areAllClinicsSelected=comboClinics.IsAllSelected;
-			//M2-ERA (25.4): hide ERAs whose claims are all PreAuths, or whose payment is $0, when unchecked. Remembered for this user.
-			bool doShowPreAuths=checkShowPreAuths.Checked;
-			bool doShowZeroPayments=checkShowZeroPayments.Checked;
-			EraAutoProcessedReportFilters.SetForUser(GetUserNumCur(),doShowPreAuths,doShowZeroPayments);
-			EraData eraData=new EraData();
-			List<Hx835_ShortClaimProc> listHx835_ShortClaimProcs=new List<Hx835_ShortClaimProc>();
-			progressOD=new ProgressWin();
-			progressOD.ActionMain=() => {
-				eraData=EtransL.GetEraDataFiltered(showStatusAndClinics,_listX835Statuses,listClinicNumsSelected,
-					amountMin:"",amountMax:"",dateFrom,dateTo,carrierName,checkTraceNum,controlId:"",includeAutomatableCarriersOnly:false,
-					areAllClinicsSelected,listX835AutoProcessedsSelected,doIncludeAcknowledged,doShowPreAuths,doShowZeroPayments);
-				List<long> listClaimNums=eraData.ListAttached.Select(x => x.ClaimNum).ToList();
-				listHx835_ShortClaimProcs=Hx835_ShortClaimProc.RefreshForClaims(listClaimNums);
-			};
-			progressOD.ShowDialog();
-			if(progressOD.IsCancelled) {
-				gridEras.EndUpdate();
-				MsgBox.Show(this,"Cancel was clicked before the ERA table could finish loading. Click Refresh to load ERAs.");
-				return;
-			}
-			#endregion Get data
 			#region Fill rows
-			for(int i=0;i<eraData.ListEtrans.Count;i++) {
+			for(int i=0;i<(eraData?.ListEtrans.Count??0);i++) {
 				Etrans835 etrans835=eraData.ListEtrans835s[i];
 				List<Etrans835Attach> listEtrans835Attaches=eraData.ListAttached.FindAll(x => x.EtransNum==etrans835.EtransNum);
-				List<long> listClaimNumsForRow=listEtrans835Attaches.Select(x => x.ClaimNum).ToList();
-				List<Hx835_ShortClaimProc> listHx835_ShortClaimProcsRow=listHx835_ShortClaimProcs.FindAll(x => listClaimNumsForRow.Contains(x.ClaimNum));
-				double insEstSum=listHx835_ShortClaimProcsRow.Sum(x => x.InsPayEst);
-				double insPaidSum=listHx835_ShortClaimProcsRow.Sum(x => x.InsPayAmt);
-				double writeOffSum=listHx835_ShortClaimProcsRow.Sum(x => x.WriteOff);
-				double writeOffEstSum=CalcWriteOffEstSumForRow(listHx835_ShortClaimProcsRow);
+				double insEstSum=eraData.ListSums[i].InsPayEst;
+				double insPaidSum=eraData.ListSums[i].InsPayAmt;
+				double writeOffSum=eraData.ListSums[i].WriteOff;
+				double writeOffEstSum=eraData.ListSums[i].WriteOffEst;
 				GridRow row=new GridRow();
 				row.Cells.Add(Hx835_Name.GetTextShown(etrans835.PatientName));
 				row.Cells.Add(etrans835.PayerName);
@@ -177,7 +195,7 @@ namespace OpenPmsDental {
 					string clinicAbbr=GetClinicAbbrForEraGridRow(listEtrans835Attaches,eraData.ListEtrans[i]);
 					row.Cells.Add(clinicAbbr);
 				}
-				row.Cells.Add(etrans835.InsPaid.ToStringNetFx("f"));
+				row.Cells.Add(eraData.HashSetInsPaidNotRead.Contains(etrans835.EtransNum) ? "" : etrans835.InsPaid.ToStringNetFx("f"));
 				row.Cells.Add(insEstSum.ToStringNetFx("f"));
 				row.Cells.Add(insPaidSum.ToStringNetFx("f"));
 				row.Cells.Add((insEstSum-insPaidSum).ToStringNetFx("f"));
@@ -350,10 +368,11 @@ namespace OpenPmsDental {
 			//B-ERA (25.2): for a claim that is not received, the entries of "Don't auto-process claims w/ these CARCs" it carries, e.g. "CO-97 on procedure Z0220".
 			gridClaims.Columns.Add(new GridColumn(Lan.g("TableEtrans835Claims","CARC Hold"),100));//Last column: the grid widens it to fill the rest.
 			#endregion Init columns
-			if(eraRowData==null) {
+			if(eraRowData==null || EraL.IsReadThroughApi) {
 				gridClaims.EndUpdate();
 				FillGridClaimProcedureAdjustments(null);
 				Cursor=Cursors.Default;
+				Reads_AskClaims(eraRowData?.EtransForRow.EtransNum??0);
 				return;
 			}
 			#region Get ERA data 
@@ -374,12 +393,22 @@ namespace OpenPmsDental {
 			List<Hx835_ShortClaim> listHx835_ShortClaims=Hx835_ShortClaim.GetClaimsFromClaimNums(listClaimNums);
 			List<long> listProcNumsOnClaims=listShortClaimProcs.Select(x => x.ProcNum).Where(x => x!=0).ToList();
 			List<Hx835_ShortClaimProc> listHx835_ShortClaimProcsForUnsentClaimsAll=Hx835_ShortClaimProc.GetUnsentForProcNums(listProcNumsOnClaims);
-			List<EraCarcRule> listEraCarcRules=EraCarcRules.GetRulesFromPref();//B-ERA
 			#endregion Get ERA data
+			AddRowsClaims(x835,listHx835_ShortClaims,listShortClaimProcs,listEtrans835Attaches,listHx835_ShortClaimProcsForUnsentClaimsAll);
+			gridClaims.EndUpdate();
+			Cursor=Cursors.Default;
+		}
+
+		///<summary>Read through the OpenPMS API, the lists are empty and each claim has what they are for (Hx835_Claim.StateOfApi).</summary>
+		private void AddRowsClaims(X835 x835,List<Hx835_ShortClaim> listHx835_ShortClaims,List<Hx835_ShortClaimProc> listShortClaimProcs,List<Etrans835Attach> listEtrans835Attaches,
+			List<Hx835_ShortClaimProc> listHx835_ShortClaimProcsForUnsentClaimsAll)
+		{
+			List<EraCarcRule> listEraCarcRules=EraCarcRules.GetRulesFromPref();//B-ERA
 			#region Fill rows
 			for(int i=0;i<x835.ListClaimsPaid.Count;i++) {
 				Hx835_Claim hx835_Claim=x835.ListClaimsPaid[i];
-				Hx835_ShortClaim shortClaim=listHx835_ShortClaims.FirstOrDefault(x => x.ClaimNum==hx835_Claim.ClaimNum);//Will be null if no claim is attached.
+				Claim claimOfApi=hx835_Claim.StateOfApi?.Claim;
+				Hx835_ShortClaim shortClaim=claimOfApi!=null ? new Hx835_ShortClaim(claimOfApi) : listHx835_ShortClaims.FirstOrDefault(x => x.ClaimNum==hx835_Claim.ClaimNum);//Will be null if no claim is attached.
 				string claimStatus="";
 				bool isClaimPaidProcessed=false;
 				if(hx835_Claim.IsProcessed(listShortClaimProcs,listEtrans835Attaches)) {
@@ -409,10 +438,11 @@ namespace OpenPmsDental {
 					if(stringClinic.IsNullOrEmpty()) {
 						stringClinic=Lan.g("TableEtrans835Claims","Unassigned");
 					}
-					double insPaySum=listHx835_ShortClaimProcsForClaim.Sum(x => x.InsPayAmt);
-					double insEstSum=listHx835_ShortClaimProcsForClaim.Sum(x => x.InsPayEst);
-					double writeOffSum=listHx835_ShortClaimProcsForClaim.Sum(x => x.WriteOff);
-					double writeOffEstSum=CalcWriteOffEstSumForRow(listHx835_ShortClaimProcsForClaim);
+					EraDataSums eraDataSums=hx835_Claim.StateOfApi?.Sums??MakeSums(listHx835_ShortClaimProcsForClaim);
+					double insPaySum=eraDataSums.InsPayAmt;
+					double insEstSum=eraDataSums.InsPayEst;
+					double writeOffSum=eraDataSums.WriteOff;
+					double writeOffEstSum=eraDataSums.WriteOffEst;
 					stringInsEst=insEstSum.ToStringNetFx("f");
 					stringInsPaid=insPaySum.ToStringNetFx("f");
 					stringInsEstVar=(insEstSum-insPaySum).ToStringNetFx("f");
@@ -420,7 +450,7 @@ namespace OpenPmsDental {
 					stringWriteoffEst=writeOffEstSum.ToStringNetFx("f");
 					stringWriteOffVar=(writeOffEstSum-writeOffSum).ToStringNetFx("f");
 					listHx835_ShortClaimProcsForUnsentClaims=FilterClaimProcsForUnsentClaims(listHx835_ShortClaimProcsForUnsentClaimsAll,listHx835_ShortClaimProcsForClaim);
-					if(listHx835_ShortClaimProcsForUnsentClaims.Count>0) {
+					if(listHx835_ShortClaimProcsForUnsentClaims.Count>0 || hx835_Claim.StateOfApi?.HasUnsentClaims==true) {
 						stringOtherUnsentClaims="X";
 					}
 				}
@@ -462,8 +492,6 @@ namespace OpenPmsDental {
 				gridClaims.ListGridRows.Add(row);
 			}
 			#endregion Fill rows
-			gridClaims.EndUpdate();
-			Cursor=Cursors.Default;
 		}
 
 		///<summary>Takes a list of Hx835_ShortClaimProcs for unsent claims that share one or more procedures with any claim on the selected ERA,
@@ -522,14 +550,16 @@ namespace OpenPmsDental {
 				return;
 			}
 			List<Hx835_ShortClaimProc> listHx835_ShortClaimProcsForUnsentClaims=claimRowDataSelected.ListHx835_ShortClaimProcsForUnsentClaims;
-			if(listHx835_ShortClaimProcsForUnsentClaims.IsNullOrEmpty()) {
+			bool isReadThroughApi=claimRowDataSelected.Hx835_Claim_.StateOfApi!=null;
+			if(isReadThroughApi ? !claimRowDataSelected.Hx835_Claim_.StateOfApi.HasUnsentClaims : listHx835_ShortClaimProcsForUnsentClaims.IsNullOrEmpty()) {
 				MsgBox.Show(this,"There are no unsent claims for the procedures on the selected claim.");
 				return;
 			}
 			Hx835_ShortClaim hx835_ShortClaim=claimRowDataSelected.Hx835_ShortClaim_;
-			List<ClaimProc> listClaimProcsForClaim=ClaimProcs.RefreshForClaim(hx835_ShortClaim.ClaimNum);
+			List<ClaimProc> listClaimProcsForClaim=isReadThroughApi ? new List<ClaimProc>() : ClaimProcs.RefreshForClaim(hx835_ShortClaim.ClaimNum);
 			//Open Dental 26.1 (M2-CLAIMRCV): the claims of the next insurance after the selected claim, of any ordinal, as the prompt finds them.
-			if(Claims.GetNextOrdinalClaimsNotReceived(listClaimProcsForClaim,includeHoldForInProcess:true).Count==0) {
+			//Read through the OpenPMS API, applyNextInsuranceClaims below says it.
+			if(!isReadThroughApi && Claims.GetNextOrdinalClaimsNotReceived(listClaimProcsForClaim,includeHoldForInProcess:true).Count==0) {
 				MsgBox.Show(this,"There are unsent claim(s) for one or more procedures on the selected claim, "
 					+"but none of them are for the next insurance with a status of 'Unsent', 'Hold Until Prior Received', or 'Hold for In Process'. "
 					+"Please go to the account to send them.");
@@ -565,17 +595,15 @@ namespace OpenPmsDental {
 		///<summary>Opens the Edit Claim window for the claim if one is attached to the Hx835_Claim for the row.</summary>
 		private void gridClaims_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			Hx835_Claim hx835_Claim=gridClaims.SelectedTag<ClaimRowData>().Hx835_Claim_;
-			Claim claim=hx835_Claim.GetClaimFromDb();
-			if(claim==null) {
+			if(hx835_Claim.ClaimNum==0) {
 				MsgBox.Show(this,"The selected claim payment is not attached to a claim.");
 				return;
 			}
-			else if(Security.IsAuthorized(EnumPermType.ClaimView)) {
-				Patient patient=Patients.GetPat(claim.PatNum);
-				Family family=Patients.GetFamily(claim.PatNum);
-				using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,patient,family);
-				formClaimEdit.ShowDialog();//Modal, because the user could edit information in this window.
+			if(!Security.IsAuthorized(EnumPermType.ClaimView)) {
+				return;
 			}
+			using FormClaimEdit formClaimEdit=ClaimEditL.TryMake(this,hx835_Claim.ClaimNum);
+			formClaimEdit?.ShowDialog();//Modal, because the user could edit information in this window.
 		}
 
 		///<summary>Only refreshes the Claim Procedure Adjustments grid if the new claim selected is different from the previous one.</summary>

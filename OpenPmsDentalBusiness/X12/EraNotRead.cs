@@ -43,6 +43,8 @@ namespace OpenPmsDentalBusiness {
 		public string ProcCode="";
 		///<summary>As it stands in the ERA, shortened. For an amount and a date.</summary>
 		public string Text="";
+		///<summary>The sentence as the OpenPMS API gives it, when it read the ERA. Else empty.</summary>
+		public string WordsOfApi="";
 
 		public EnumEraNotReadLeaves Leaves {
 			get {
@@ -55,6 +57,9 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>For staff. The API's answers have the same sentences.</summary>
 		public string GetWords() {
+			if(WordsOfApi!="") {
+				return WordsOfApi;
+			}
 			if(Kind==EnumEraNotReadKind.Code) {
 				return string.Format(Lans.g("X835","{0} stands without its code type; it was read as the procedure code."),ProcCode);
 			}

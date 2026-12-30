@@ -16,6 +16,8 @@ namespace OpenPmsDental {
 		private readonly Dictionary<long,long> _dictPatNums=new Dictionary<long,long>();
 		#region Printing variables
 		private int _pageNumber;
+		///<summary>With the number whole: read through the OpenPMS API, the window has it masked.</summary>
+		private Hx835_Name _hx835_NameForPaper;
 		private int _yPos;
 		private EraProcPrintingProgress _eraProcPrintingProgress;
 		#endregion
@@ -165,7 +167,7 @@ namespace OpenPmsDental {
 
 		///<summary>NAMES-2: the ERA's procedure by what it is and its date ("D2391 #30 O, 06/30/2026"); its reference when it cannot be read.</summary>
 		private string GetProcedureText() {
-			Dictionary<long,string> dictProcTexts=RecordNameReader.ReadProcedureTexts(new[] { _hx835_Proc.ProcNum },_dictPatNums);
+			Dictionary<long,string> dictProcTexts=Hx835_Proc.GetProcedureTexts(new[] { _hx835_Proc },_dictPatNums);
 			if(dictProcTexts!=null && dictProcTexts.TryGetValue(_hx835_Proc.ProcNum,out string procText)) {
 				return procText;
 			}
@@ -173,6 +175,10 @@ namespace OpenPmsDental {
 		}
 
 		private void butPrint_Click(object sender,EventArgs e) {
+			_hx835_NameForPaper=EraL.GetForPaper(_hx835_Proc.ClaimPaid)?.PatientName;
+			if(_hx835_NameForPaper==null) {
+				return;
+			}
 			_pageNumber=0;
 			_eraProcPrintingProgress=EraProcPrintingProgress.DocumentHeader;
 			string procText=_hx835_Proc.ProcNum==0 ? "" : GetProcedureText();
@@ -195,7 +201,7 @@ namespace OpenPmsDental {
 				text=Lan.g(this,"835 Procedure:")+((_hx835_Proc.ProcNum==0) ? "" : " "+GetProcedureText());
 				g.DrawString(text,fontLarge,Brushes.Black,midX-g.MeasureString(text,fontLarge).Width/2,yPos);
 				yPos+=25;
-				text=Lan.g(this,"Patient:")+" "+_hx835_Proc.ClaimPaid.PatientName;
+				text=Lan.g(this,"Patient:")+" "+_hx835_NameForPaper;
 				g.DrawString(text,fontLarge,Brushes.Black,midX-g.MeasureString(text,fontLarge).Width/2,yPos);
 				yPos+=25;
 				using Font fontSmall=new Font("Arial",9,FontStyle.Bold);

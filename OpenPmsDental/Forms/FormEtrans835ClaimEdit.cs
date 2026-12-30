@@ -120,7 +120,7 @@ namespace OpenPmsDental {
 			gridProcedureBreakdown.Columns.Add(new GridColumn("Writeoff",70,HorizontalAlignment.Right));
 			gridProcedureBreakdown.ListGridRows.Clear();
 			//NAMES-2 (record-names-2.md, section 6.1): each procedure by what it is and its date, not its number.
-			Dictionary<long,string> dictProcTexts=RecordNameReader.ReadProcedureTexts(_hx835_Claim.ListProcs.Select(x => x.ProcNum))??new Dictionary<long,string>();
+			Dictionary<long,string> dictProcTexts=Hx835_Proc.GetProcedureTexts(_hx835_Claim.ListProcs)??new Dictionary<long,string>();
 			for(int i=0;i<_hx835_Claim.ListProcs.Count;i++) {
 				//Logic mimics SheetUtil.getTable_EraClaimsPaid(...)
 				Hx835_Proc hx835_Proc=_hx835_Claim.ListProcs[i];
@@ -223,10 +223,14 @@ namespace OpenPmsDental {
 		}
 		
 		private void butPrint_Click(object sender,EventArgs e) {
+			Hx835_Claim hx835_Claim=EraL.GetForPaper(_hx835_Claim);
+			if(hx835_Claim==null) {
+				return;
+			}
 			Sheet sheet=SheetUtil.CreateSheet(SheetDefs.GetInternalOrCustom(SheetInternalType.ERA));
-			X835 x835=_x835.Copy();
+			X835 x835=(_x835.QuestionOfApi==null ? _x835 : hx835_Claim.Era).Copy();
 			x835.ListClaimsPaid=new List<Hx835_Claim>();
-			x835.ListClaimsPaid.Add(_hx835_Claim); //Only print the current claim.
+			x835.ListClaimsPaid.Add(hx835_Claim); //Only print the current claim.
 			SheetParameter.GetParamByName(sheet.Parameters,"ERA").ParamValue=x835;//Required param
 			SheetParameter.GetParamByName(sheet.Parameters,"IsSingleClaimPaid").ParamValue=true;//Value is null if not set
 			SheetFiller.FillFields(sheet);

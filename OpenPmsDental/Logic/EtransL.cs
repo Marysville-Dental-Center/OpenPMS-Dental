@@ -16,8 +16,11 @@ namespace OpenPmsDental {
 		///<summary>Shows a print preview of the given x835.
 		///Provide the a valid claimNum to preview a single claim from the x835.</summary>
 		public static void PrintPreview835(X835 x835, long claimNum=0) {
+			X835 x835Copy=EraL.GetForPaper(x835)?.Copy();
+			if(x835Copy==null) {
+				return;
+			}
 			Sheet sheet=SheetUtil.CreateSheet(SheetDefs.GetInternalOrCustom(SheetInternalType.ERA));
-			X835 x835Copy=x835.Copy();
 			if(claimNum!=0 && x835Copy.ListClaimsPaid.Any(x => x.ClaimNum==claimNum)) {
 				x835Copy.ListClaimsPaid.RemoveAll(x => x.ClaimNum!=claimNum);
 			}
@@ -30,13 +33,27 @@ namespace OpenPmsDental {
 		///<summary>Either shows a single ERA if all claimNums share a single ERA.
 		///Otherwise shows FormEtrans835PickEra to get user selection and show an ERA.</summary>
 		public static void ViewEra(List<long> listClaimNums) {
+			if(EraL.IsReadThroughApi) {
+				List<Etrans> listEtranssOfClaims=EraL.GetErasOfClaims(listClaimNums,isMatchedOnly:true);
+				if(listEtranssOfClaims!=null) {
+					ViewEra(listEtranssOfClaims);
+				}
+				return;
+			}
 			List<Etrans835Attach> listEtrans835Attaches=Etrans835Attaches.GetForClaimNums(listClaimNums.ToArray());
 			List<Etrans> listEtranss=Etranss.GetMany(listEtrans835Attaches.Select(x => x.EtransNum).ToArray());
-			ViewEra(listEtranss,listEtrans835Attaches);
+			ViewEra(listEtranss);
 		}
 		
 		///<summary>Print previews a specific claim on an ERA.</summary>
 		public static void ViewEra(Claim claim) {
+			if(EraL.IsReadThroughApi) {
+				List<Etrans> listEtranssOfClaim=EraL.GetErasOfClaims(new List<long> { claim.ClaimNum },isMatchedOnly:false);
+				if(listEtranssOfClaim!=null) {
+					ViewEra(listEtranssOfClaim,claim.ClaimNum);
+				}
+				return;
+			}
 			List<Etrans835Attach> listAttaches=Etrans835Attaches.GetForClaimNums(claim.ClaimNum);
 			List<Etrans> listEtranss=new List<Etrans>();
 			if(listAttaches.Count==0) {
@@ -45,11 +62,11 @@ namespace OpenPmsDental {
 			else {
 				listEtranss=Etranss.GetMany(listAttaches.Select(x => x.EtransNum).ToArray());
 			}
-			ViewEra(listEtranss,listAttaches,claim.ClaimNum);
+			ViewEra(listEtranss,claim.ClaimNum);
 		}
 		
 		///<summary></summary>
-		private static void ViewEra(List<Etrans> listEtrans,List<Etrans835Attach> listEtrans835Attaches,long claimNumSpecific=0) {
+		private static void ViewEra(List<Etrans> listEtrans,long claimNumSpecific=0) {
 			if(listEtrans.Count==0) {
 				MsgBox.Show("X835","No matching ERAs could be located based on the claim identifier.");
 				return;
@@ -67,6 +84,13 @@ namespace OpenPmsDental {
 		///Anywhere we pull etrans from Etranss.RefreshHistory(...) will need to pull full object using an additional query.
 		///Eventually we should enhance Etranss.RefreshHistory(...) to return full objects.</summary>
 		public static void ViewFormForEra(Etrans etrans,Form formParent=null,long specificClaimNum=0) {
+			if(EraL.IsReadThroughApi) {//only its number counts: the window reads the rest, and asks which payment it is when there are several
+				FormEtrans835Edit formEtrans835EditOfApi=new FormEtrans835Edit(specificClaimNum);
+				formEtrans835EditOfApi.EtransCur=new Etrans { EtransNum=etrans.EtransNum };
+				formEtrans835EditOfApi.TranSetId835="";
+				formEtrans835EditOfApi.Show(formParent);
+				return;
+			}
 			string messageText835=EtransMessageTexts.GetMessageText(etrans.EtransMessageTextNum);
 			X12object x12Object835=new X12object(messageText835);
 			List<string> listTranSetIds=x12Object835.GetTranSetIds();
@@ -167,7 +191,7 @@ namespace OpenPmsDental {
 		///<summary>Try to navigate to the account of the patient on an Hx835_Claim.</summary>
 		public static void GoToAccountForHx835_Claim(Hx835_Claim hx835_ClaimPaid) {
 			if(hx835_ClaimPaid.ClaimNum!=0) {
-				Claim claim=Claims.GetClaim(hx835_ClaimPaid.ClaimNum);
+				Claim claim=hx835_ClaimPaid.StateOfApi?.Claim??Claims.GetClaim(hx835_ClaimPaid.ClaimNum);
 				if(claim!=null) {
 					GlobalFormOpenDental.GoToModule(EnumModuleType.Account,patNum:claim.PatNum);
 					return;
@@ -192,20 +216,17 @@ namespace OpenPmsDental {
 		///Prompts user in either case.</summary>
 		public static bool TryDeleteEra(X835 x835,List<Hx835_ShortClaim> listHx835_ShortClaims,List<Hx835_ShortClaimProc> listHx835_ShortClaimProcs, List<Etrans835Attach> listEtrans835Attaches) {
 			X835Status x835Status=x835.GetStatusForDelete(x835.GetClaimDataList(listHx835_ShortClaims),listHx835_ShortClaimProcs,listEtrans835Attaches);
-			switch(x835Status) {
-				case X835Status.FinalizedAllDetached:
-				case X835Status.Unprocessed:
-					if(!MsgBox.Show("X835",MsgBoxButtons.YesNo,"You are about to delete this ERA.\r\nContinue?")) {
-						return false;
-					}
-					break;
-				default://Includes X835Status.None, although this None should never happen.
-				case X835Status.Partial:
-				case X835Status.NotFinalized:
-				case X835Status.FinalizedSomeDetached:
-				case X835Status.Finalized:
-					MsgBox.Show("X835","You cannot delete an ERA with received claims attached.  Manually change status of attached claims before trying again.");
-					return false;
+			return TryDeleteEra(x835,x835Status.In(X835Status.FinalizedAllDetached,X835Status.Unprocessed));
+		}
+
+		///<summary>canDelete: none of its claims is received, as far as anybody can tell.</summary>
+		public static bool TryDeleteEra(X835 x835,bool canDelete) {
+			if(!canDelete) {
+				MsgBox.Show("X835","You cannot delete an ERA with received claims attached.  Manually change status of attached claims before trying again.");
+				return false;
+			}
+			if(!MsgBox.Show("X835",MsgBoxButtons.YesNo,"You are about to delete this ERA.\r\nContinue?")) {
+				return false;
 			}
 			try {
 				if(OpenPmsDentalBusiness.Api.ApiClaims.IsClaimsAreaServed()) {//CLAIMS-MOVE-6: through deleteEra, which checks the same again.

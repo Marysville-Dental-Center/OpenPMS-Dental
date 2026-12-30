@@ -12,7 +12,7 @@ using Newtonsoft.Json;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>X12 835 Health Care Claim Payment/Advice. This transaction type is a response to an 837 claim submission. The 835 will always come after a 277 is received and a 277 will always come after a 999. Neither the 277 nor the 999 are required, so it is possible that an 835 will be received directly after the 837. The 835 is not required either, so it is possible that none of the 997, 999, 277 or 835 reports will be returned from the carrier.</summary>
-	public class X835:X12object {
+	public partial class X835:X12object {
 		
 		///<summary>This is the Etrans entry which the X12 for this X835 came from.</summary>
 		public Etrans EtransSource;
@@ -3650,6 +3650,9 @@ namespace OpenPmsDentalBusiness {
 		public bool IsDateServiceNotRead;
 		///<summary>CLP04 as it stands in the ERA when it cannot be read, else empty. InsPaid is 0 then.</summary>
 		public string InsPaidNotRead="";
+		///<summary>READS-DEPOSITS: read through the OpenPMS API, what it says of the claim, in place of the rows of the database. Null: from the database.</summary>
+		[XmlIgnore,JsonIgnore]
+		public EraClaimState StateOfApi;
 		///<summary>When IsSplitClaim is true, this list contains all other Hx835_Claims that are associated to this split claim.</summary>
 		internal List<Hx835_Claim> ListOtherSplitClaims=new List<Hx835_Claim>();
 
@@ -3669,6 +3672,9 @@ namespace OpenPmsDentalBusiness {
 		///We identify if a payment is supplemental based on if listAttaches contains an entry from a previous etrans/ERA for this.ClaimNum.
 		///Also attempts to match a by totals payment if a Hx835_Proc could not be matched.</summary>
 		public bool IsProcessed(List<Hx835_ShortClaimProc> listEraClaimProcs,List<Etrans835Attach> listAttaches) {
+			if(StateOfApi!=null) {
+				return StateOfApi.IsEntered;
+			}
 			if(!HasMatchingRows(listEraClaimProcs,listAttaches,listAttaches,out bool hasRowOfThisEra)) {
 				return false;
 			}
@@ -3682,6 +3688,9 @@ namespace OpenPmsDentalBusiness {
 		///<summary>True when IsProcessed is, and also when rows that name no ERA match the procedures but show another payment (EraUnlinkedPayments): this one may be in them or not. For what the
 		///payments in the claim forbid or allow whichever ERA they are from: deleting the ERA, posting it by itself, going on with the next insurance.</summary>
 		public bool MayBeProcessed(List<Hx835_ShortClaimProc> listEraClaimProcs,List<Etrans835Attach> listAttaches) {
+			if(StateOfApi!=null) {
+				return StateOfApi.IsEntered || StateOfApi.MayBeEntered || StateOfApi.Missing.IsOpen;
+			}
 			if(HasMatchingRows(listEraClaimProcs,listAttaches,listAttaches,out _)) {
 				return true;
 			}
@@ -3824,6 +3833,9 @@ namespace OpenPmsDentalBusiness {
 			else if(this.IsReversal) {
 				return true;//Reversals by definitaion must be supplemental.
 			}
+			if(StateOfApi!=null) {
+				return StateOfApi.IsSupplemental;
+			}
 			if(HasPreviousSupplemental(listEraClaimProcs)) {
 				return true;
 			}
@@ -3863,6 +3875,13 @@ namespace OpenPmsDentalBusiness {
 			return this.ListOtherSplitClaims.Where(x =>
 				x.ClaimNum!=0 || !x.IsAttachedToClaim//Not manually detached.
 			).ToList();
+		}
+
+		///<summary>The match and the state, as the OpenPMS API answers them.</summary>
+		internal void SetState(Api.EraClaim eraClaim,EraClaimState eraClaimState) {
+			StateOfApi=eraClaimState;
+			IsAttachedToClaim=eraClaim.MatchKind=="Detached" || (eraClaim.MatchKind=="Attached" && eraClaim.Claim!=null);//matched with a claim that is gone: another one can be picked
+			ClaimNum=eraClaim.Claim?.ClaimNum??0;
 		}
 
 		///<summary>Attempts to get the original claim from the database.  Returns null if not found.</summary>
@@ -4006,6 +4025,9 @@ namespace OpenPmsDentalBusiness {
 		public List<EraNotRead> ListNotRead=new List<EraNotRead>();
 		///<summary>REF*6R from the 837.  Latest format starts with an 'x'.  Older format starts with a 'p'.  Zero for claims older than 2015.</summary>
 		public long ProcNum;
+		///<summary>READS-DEPOSITS: read through the OpenPMS API, what it says of the procedure ProcNum. Null: it does not exist any more, or the ERA was not read this way.</summary>
+		[XmlIgnore,JsonIgnore]
+		public Procedure ProcedureOfApi;
 		public List<Hx835_Adj> ListProcAdjustments;
 		public List<Hx835_Info> ListSupplementalInfo;
 		public List<Hx835_Remark> ListRemarks;
@@ -4044,6 +4066,18 @@ namespace OpenPmsDentalBusiness {
 				}
 				return EraProcMatchingFormat.LineNumber;
 			}
+		}
+
+		///<summary>NAMES-2 (record-names-2.md, section 6.1): the procedures of the lines by what each is and its date, by ProcNum. Null when they cannot be read. dictPatNums gets the patients.</summary>
+		public static Dictionary<long,string> GetProcedureTexts(IEnumerable<Hx835_Proc> enumerableHx835_Procs,Dictionary<long,long> dictPatNums=null) {
+			List<Hx835_Proc> listHx835_Procs=enumerableHx835_Procs.Where(x => x.ProcNum!=0).ToList();
+			if(listHx835_Procs.Count==0 || listHx835_Procs[0].ClaimPaid?.StateOfApi==null) {
+				return RecordNameReader.ReadProcedureTexts(listHx835_Procs.Select(x => x.ProcNum),dictPatNums);
+			}
+			if(dictPatNums!=null) {
+				listHx835_Procs.FindAll(x => x.ClaimPaid.StateOfApi.Claim!=null).ForEach(x => dictPatNums[x.ProcNum]=x.ClaimPaid.StateOfApi.Claim.PatNum);
+			}
+			return listHx835_Procs.GroupBy(x => x.ProcNum).ToDictionary(x => x.Key,x => RecordNameReader.GetProcedureText(x.First().ProcedureOfApi));
 		}
 
 		///<summary>Concats all remarks in ListRemarks into a single string.</summary>
@@ -4737,6 +4771,18 @@ namespace OpenPmsDentalBusiness {
 		public List<Etrans835> ListEtrans835s=new List<Etrans835>();
 		public List<Etrans> ListEtrans=new List<Etrans>();
 		public List<Etrans835Attach> ListAttached=new List<Etrans835Attach>();
+		///<summary>READS-DEPOSITS: read through the OpenPMS API, what the report of the ERAs that were posted automatically shows of each: one entry for each of ListEtrans. Else empty.</summary>
+		public List<EraDataSums> ListSums=new List<EraDataSums>();
+		///<summary>READS-DEPOSITS: read through the OpenPMS API, the EtransNums of those whose amount is in the ERA and cannot be read. Else empty.</summary>
+		public HashSet<long> HashSetInsPaidNotRead=new HashSet<long>();
+	}
+
+	///<summary>Of the claims that are matched with an ERA.</summary>
+	public class EraDataSums {
+		public double InsPayEst;
+		public double InsPayAmt;
+		public double WriteOffEst;
+		public double WriteOff;
 	}
 	#endregion Helper Classes
 

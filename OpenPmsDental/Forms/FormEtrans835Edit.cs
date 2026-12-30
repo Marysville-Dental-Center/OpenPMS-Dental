@@ -51,9 +51,17 @@ namespace OpenPmsDental {
 				_formEtrans835Edit.Close();//Always close old form and open new form, so the new copy will come to front, since BringToFront() does not always work.
 			}
 			_formEtrans835Edit=this;//Set the static variable to this form because we're always going to show this form even if they're viewing old information.
+			if(Reads_Open()) {
+				return;
+			}
 			List<Etrans835Attach> listEtrans835Attaches=Etrans835Attaches.GetForEtrans(EtransCur.EtransNum);
 			_x835=new X835(EtransCur,MessageText835,TranSetId835,listEtrans835Attaches);
 			RefreshFromDb();
+			FillWindow();
+		}
+
+		///<summary>The rest of Load: the window from _x835.</summary>
+		private void FillWindow() {
 			UI.NoticeStrip.Show(LayoutManager,gridClaimDetails,"labelNotRead",EraNotRead.GetTextEra(_x835));
 			FillAll();
 			List<ToolStripMenuItem> listMenuItems=new List<ToolStripMenuItem>();
@@ -75,6 +83,10 @@ namespace OpenPmsDental {
 		}
 
 		private void RefreshFromDb() {
+			if(IsReadThroughApi) {
+				Reads_AskAnew();
+				return;
+			}
 			_x835.RefreshAttachesAndClaimProcsFromDb(out _listEtrans835Attaches,out _listHx835_ShortClaimProcs);
 		}
 
@@ -228,7 +240,8 @@ namespace OpenPmsDental {
 
 		/// <summary>Runs aging for all families for patient's on claims attached to payment</summary>
 		private void RunAgingForClaims() {
-			List<long> listPatNumsOnClaims = Claims.GetClaimsFromClaimNums(_listEtrans835Attaches.Select(x => x.ClaimNum).ToList()).Select(x => x.PatNum).ToList();
+			List<long> listPatNumsOnClaims = IsReadThroughApi ? Reads_GetPatNums()
+				: Claims.GetClaimsFromClaimNums(_listEtrans835Attaches.Select(x => x.ClaimNum).ToList()).Select(x => x.PatNum).ToList();
 			List<long> listGuarantors = Patients.GetGuarantorsForPatNums(listPatNumsOnClaims);
 			//looping through guarNums 1 at a time to avoid using the famaging table, otherwise we would need to check/set the AgingBeginDateTime pref and signal other instances
 			if(StatementRunL.IsApiWay()) {
@@ -286,6 +299,12 @@ namespace OpenPmsDental {
 		}
 
 		private void butRawMessage_Click(object sender,EventArgs e) {
+			if(IsReadThroughApi && string.IsNullOrEmpty(MessageText835)) {
+				MessageText835=EraL.GetMessageText(EtransCur);
+				if(MessageText835==null) {
+					return;
+				}
+			}
 			MsgBoxCopyPaste msgBoxCopyPaste=new MsgBoxCopyPaste(MessageTextShown.GetShown(MessageText835)) { TextPrint=MessageText835 };
 			msgBoxCopyPaste.Show(this);//This window is just used to display information.
 		}
@@ -303,7 +322,7 @@ namespace OpenPmsDental {
 
 		private void gridClaimDetails_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			Hx835_Claim hx835_Claim=(Hx835_Claim)gridClaimDetails.ListGridRows[e.Row].Tag;
-			Claim claim=hx835_Claim.GetClaimFromDb();
+			Claim claim=GetClaimMatched(hx835_Claim);
 			bool isAttachNeeded=(!hx835_Claim.IsAttachedToClaim);
 			string claimIdentifierPicked=null;//CLAIMS-MOVE-6 follow-up (G16): goes with the match when served
 			if(claim==null) {//Not found in db.
@@ -317,12 +336,13 @@ namespace OpenPmsDental {
 				return;
 			}
 			//From this point on claim is not null.
-			Patient patient=Patients.GetPat(claim.PatNum);
+			bool isMatchKnown=hx835_Claim.StateOfApi?.Claim?.ClaimNum==claim.ClaimNum;
+			Patient patient=isMatchKnown ? hx835_Claim.StateOfApi.Patient : Patients.GetPat(claim.PatNum);
 			if(patient==null) {
 				MsgBox.Show(this,Claims.MESSAGE_PATIENT_GONE);
 				return;
 			}
-			bool doesPatientNameMatch=hx835_Claim.DoesPatientNameMatch(patient);
+			bool doesPatientNameMatch=isMatchKnown ? !hx835_Claim.StateOfApi.DoNamesDiffer : hx835_Claim.DoesPatientNameMatch(patient);
 			if(!doesPatientNameMatch) {
 				MsgBox.Show(this,"A matching claim was found, but the patient name the carrier sent does not match the patient on the claim.");
 			}
@@ -356,9 +376,8 @@ namespace OpenPmsDental {
 				//If the claim is already received, then we do not allow the user to enter payments.
 				//The user can edit the claim to change the status from received if they wish to enter the payments again.
 				if(Security.IsAuthorized(EnumPermType.ClaimView)) {
-					Family family=Patients.GetFamily(claim.PatNum);
-					using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,patient,family);
-					formClaimEdit.ShowDialog();//Modal, because the user could edit information in this window.
+					using FormClaimEdit formClaimEdit=ClaimEditL.TryMake(this,claim.ClaimNum);
+					formClaimEdit?.ShowDialog();//Modal, because the user could edit information in this window.
 				}
 				isReadOnly=false;
 			}
@@ -431,7 +450,7 @@ namespace OpenPmsDental {
 #endregion
 #region Add Tracking Status
 			else if(idxMenuItem==1) {				
-				Claim claim=hx835_Claim.GetClaimFromDb();
+				Claim claim=GetClaimMatched(hx835_Claim);
 				bool isAttachNeeded=(!hx835_Claim.IsAttachedToClaim);
 				string claimIdentifierPicked=null;//CLAIMS-MOVE-6 follow-up (G16)
 				if(claim==null) {//Not found in db.
@@ -467,7 +486,7 @@ namespace OpenPmsDental {
 			}
 			List<Hx835_Claim> listHx835_ClaimsSelected=gridClaimDetails.SelectedTags<Hx835_Claim>();//See SetClaimDetailRows(...)
 			listHx835_ClaimsSelected.RemoveAll(x => !x.IsAttachedToClaim || x.ClaimNum==0);//Limit to era claims that were attached to internal claim.
-			List<Claim> listClaimsAttached=_x835.RefreshClaims();
+			List<Claim> listClaimsAttached=IsReadThroughApi ? listHx835_ClaimsSelected.Select(x => x.StateOfApi?.Claim).Where(x => x!=null).ToList() : _x835.RefreshClaims();
 			List<Hx835_Claim> listHx835_ClaimsReceived=listHx835_ClaimsSelected.FindAll(x => listClaimsAttached.Any(y => y.ClaimNum==x.ClaimNum && y.ClaimStatus=="R"));
 			StringBuilder stringBuilderWarnings=new StringBuilder();
 			if(listHx835_ClaimsReceived.Count>0) {
@@ -520,8 +539,16 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Select at least one manually detached row and try again.");
 				return;
 			}
-			List<X12ClaimMatch> listX12ClaimMatches=_x835.GetClaimMatches(listHx835_ClaimsDetached);
-			List<long> listClaimNums=Claims.GetClaimFromX12(listX12ClaimMatches);//Can return null.
+			List<long> listClaimNums;//Can be null.
+			if(IsReadThroughApi) {
+				listClaimNums=Reads_FindMatches(listHx835_ClaimsDetached);
+				if(listClaimNums==null) {
+					return;
+				}
+			}
+			else {
+				listClaimNums=Claims.GetClaimFromX12(_x835.GetClaimMatches(listHx835_ClaimsDetached));
+			}
 			if(listClaimNums!=null) {
 				_x835.SetClaimNumsForUnattached(listClaimNums,listHx835_ClaimsDetached);//List are 1:1 and in same order
 				for(int i=0;i<listHx835_ClaimsDetached.Count;i++) {
@@ -562,8 +589,12 @@ namespace OpenPmsDental {
 		}
 		
 		private void PrintClickHelper(bool isPreviewMode) {
+			X835 x835=EraL.GetForPaper(_x835);
+			if(x835==null) {
+				return;
+			}
 			Sheet sheet=SheetUtil.CreateSheet(SheetDefs.GetInternalOrCustom(SheetInternalType.ERA));
-			SheetParameter.GetParamByName(sheet.Parameters,"ERA").ParamValue=_x835;//Required param
+			SheetParameter.GetParamByName(sheet.Parameters,"ERA").ParamValue=x835;//Required param
 			SheetFiller.FillFields(sheet);
 			SheetPrinting.Print(sheet,isPreviewMode:isPreviewMode);
 		}
@@ -651,7 +682,12 @@ namespace OpenPmsDental {
 		}
 
 		private void butDelete_Click(object sender,EventArgs e) {
-			if(!EtransL.TryDeleteEra(_x835,_x835.RefreshClaims().Select(x => new Hx835_ShortClaim(x)).ToList(),_listHx835_ShortClaimProcs,_listEtrans835Attaches)) {
+			if(IsReadThroughApi) {
+				if(!Reads_WaitForNow() || !EtransL.TryDeleteEra(_x835,_eraRead.DeleteRefusal==null)) {
+					return;
+				}
+			}
+			else if(!EtransL.TryDeleteEra(_x835,_x835.RefreshClaims().Select(x => new Hx835_ShortClaim(x)).ToList(),_listHx835_ShortClaimProcs,_listEtrans835Attaches)) {
 				return;
 			}
 			_isEraDeleted=true;
@@ -669,7 +705,7 @@ namespace OpenPmsDental {
 		}
 
 		private void FormEtrans835Edit_FormClosing(object sender,FormClosingEventArgs e) {
-			if(_isEraDeleted) {//Its note, its summary and "ERA edit window closed" would be of an ERA that is gone.
+			if(_isEraDeleted || _x835==null) {//Its note, its summary and "ERA edit window closed" would be of an ERA that is gone, or that was never shown.
 				_formEtrans835Edit=null;
 				return;
 			}

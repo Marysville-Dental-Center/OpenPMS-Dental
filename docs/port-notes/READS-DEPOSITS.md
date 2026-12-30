@@ -1,7 +1,7 @@
 # READS-DEPOSITS: deposits and ERAs, what an answer must carry
 
 Before the windows for deposits and for electronic remittance advice (ERA, X12 835) read through [the OpenPMS API](../specs/api-reads.md#154-the-measure): what they read today, what one answer has to bring in its place, and what is missing in the specification.
-Nothing is switched on by this note, and no code of a window came with it.
+Nothing is switched on. The windows for deposits are built ([READS-INSPAY](READS-INSPAY.md)), and those for ERAs that [section 10](#10-the-era-windows-as-built) names.
 
 **Compared:** the program at `e5c67076f` with OpenPMS-Dental-API's specification of 2026-12-27. By reading only: the service's code was not read, and nothing was run or measured. How the ERA windows save through the API is in [claims-move-program.md](../specs/claims-move-program.md); what they do is in [B-ERA.md](B-ERA.md) and [M2-ERA.md](M2-ERA.md). Insurance payments and their windows have their own paper, READS-RD6, and are not repeated here.
 
@@ -31,7 +31,7 @@ The parts below say what was needed when both were compared. This is what the sp
 
 | | In the specification | What the program takes from it, or does |
 |---|---|---|
-| The list | `getEraList`, `GET /etrans835s/List`: the parameters of section 5, named `CarrierName` and `TransRefNum`; `ItemsBefore`; **oldest first** | sorts it newest first |
+| The list | `getEraList`, `GET /etrans835s/List`: the parameters of section 5, named `CarrierName` and `TransRefNum`; `ItemsBefore`; **oldest first** | shows it so, with its end in sight, as the lists of deposits and insurance payments |
 | R2, decided (the same day) | without `ClinicNums` the ERAs of the clinics that the user may use, those of none, and those without a matched claim. The report without `ClinicNums` answers all ERAs | sends the user's clinics for the report where it is to show only these |
 | R3, R6 | summaries are made by the service, and the status is right without the window | no `addMissingEraSummaries`, no status at closing |
 | R4 | a received ERA is `etrans.created` and `etrans835.created`; every change in it is `etrans.updated` and `etrans835.updated` | |
@@ -201,6 +201,26 @@ Opening one row (Edit Claim Procedure) is that window's own answer; it works on 
 **Each ERA** as in section 5, with what was estimated and paid and written off on its claims: seven sums, one source. **The claims of the ERA that is chosen** are `getEraEdit`, with for each claim the same sums and the unsent claims of the next insurance on the same procedures. These two are a part of their own, `Parts=Sums`, as the ERA window does not show them.
 
 "Acknowledge" (`acknowledgeEras`) and "Process Unsent Claims" name the report and get the rows back.
+
+## 10. The ERA windows as built
+
+Off in this build (`InsurancePaymentReads.IsOn`), where the database is read and X takes the message apart. The windows are filled by the same code either way: `X12/X835.FromApi.cs` makes an X835 of the answer, and what became of a claim
+(entered, a part missing, supplemental, the claim itself, its patient) is in `Hx835_Claim.StateOfApi`, which the rules of the program ask before they look at rows.
+
+| Window | Reads | |
+|---|---|---|
+| Electronic EOBs - ERA 835s | `getEraList` | the newest 1,000 first and the older ones by themselves after them; follows the events. The amount of an ERA is empty when it cannot be read |
+| ERAs Automatically Processed | `getEraAutoProcessedReport`; `getEraEdit` with `Sums` for the ERA that is chosen | with no kind chosen it shows all that were posted automatically; from the database it shows every ERA then |
+| ERA | `getEraEdit` | there at once, with "Loading..."; a claim that a colleague enters is marked by itself; the note that somebody types stays. Which payment it is, when a message has several, is asked in the window |
+| Find Claim Match | `getEraEdit` with `FindFor` | |
+| Raw message | `getEtransMessageText`, when somebody asks for it | masked on the screen, whole on paper |
+| Print and preview, of the ERA, a claim or a procedure | `getEraEdit` with `Print` | the numbers of the persons whole, for the paper only |
+| Claim and procedure of an ERA (EOB) | nothing more | the names of the procedures are in the answer |
+| View ERA in Edit Claim and in the insurance payment | `getErasOfClaims` | |
+
+Still read from the database: the claims that a claim of an ERA can be matched with, and the window that enters a payment. The program writes the entry that the list was opened, as before; `Opened` is not sent.
+
+**The trial** ([READS-G10](READS-G10.md)) compares the list with what the program reads, by filter and clinic. One ERA is compared by `EraEditReadTests`: every value that a window shows, from the message and from the answer.
 
 # Part 3. For the service
 

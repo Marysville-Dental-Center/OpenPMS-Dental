@@ -151,6 +151,13 @@ namespace OpenPmsDentalBusiness {
 			return dictTexts;
 		}
 
+		///<summary>One procedure, as ReadProcedureTexts has it. Null: it does not exist any more.</summary>
+		public static string GetProcedureText(Procedure? procedure) {
+			return procedure==null ? Lans.g("RecordNames","a deleted procedure")
+				: RecordNames.GetProcedureWhat(ProcedureCodes.GetStringProcCode(procedure.CodeNum,doThrowIfMissing:false),Tooth.Display(procedure.ToothNum),
+					Tooth.SurfTidyForDisplay(procedure.Surf,procedure.ToothNum),procedure.ProcDate);
+		}
+
 		///<summary>NAMES-2 (record-names-2.md, section 6.1): procedures by what they are and their date ("D2391 #30 O, 06/30/2026"), for a window that
 		///shows one claim's procedures (an ERA); a procedure that is gone, "a deleted procedure"; none when they cannot be read (the window shows the
 		///number). dictPatNums takes the patient of each one that is there.</summary>
@@ -166,9 +173,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			foreach(long procNum in listProcNums) {
 				Procedure? procedure=listProcedures.FirstOrDefault(x => x.ProcNum==procNum);
-				dictTexts[procNum]=procedure==null ? Lans.g("RecordNames","a deleted procedure")
-					: RecordNames.GetProcedureWhat(ProcedureCodes.GetStringProcCode(procedure.CodeNum,doThrowIfMissing:false),Tooth.Display(procedure.ToothNum),
-						Tooth.SurfTidyForDisplay(procedure.Surf,procedure.ToothNum),procedure.ProcDate);
+				dictTexts[procNum]=GetProcedureText(procedure);
 				if(procedure!=null && dictPatNums!=null) {
 					dictPatNums[procNum]=procedure.PatNum;
 				}

@@ -73,8 +73,8 @@ namespace OpenPmsDental {
 			string noteBefore=textNote.Text;
 			Cursor=Cursors.WaitCursor;
 			try {
-				Etrans? etransDb=Etranss.GetEtrans(EtransCur.EtransNum);
-				autoProcessEraResponse=ClaimsEraRouted.AutoProcess(EtransCur.EtransNum,textNote.Text,etransDb?.Note??"");
+				string noteStored=(IsReadThroughApi ? EtransCur : Etranss.GetEtrans(EtransCur.EtransNum))?.Note??"";
+				autoProcessEraResponse=ClaimsEraRouted.AutoProcess(EtransCur.EtransNum,textNote.Text,noteStored);
 			}
 			catch(ApiException ex) {
 				Cursor=Cursors.Default;
@@ -114,8 +114,8 @@ namespace OpenPmsDental {
 				return false;
 			}
 			//CLAIMS-MOVE-12 (F27): finalizeEraPayment detached the skipped preauthorizations; the claim is found without detaching them again.
-			List<Claim> listClaims=_x835.GetClaimsForFinalization(isDetachingSkippedPreauths:false);
-			Claim? claim=listClaims.FirstOrDefault(x => x.ClaimNum!=0);
+			Claim? claim=IsReadThroughApi ? _x835.ListClaimsPaid.Where(x => !x.IsPreauth && x.IsAttachedToClaim).Select(x => x.StateOfApi?.Claim).FirstOrDefault(x => x!=null)
+				: _x835.GetClaimsForFinalization(isDetachingSkippedPreauths:false).FirstOrDefault(x => x.ClaimNum!=0);
 			if(claim==null) {
 				return false;
 			}

@@ -5,6 +5,7 @@ using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ClaimsArea;
 using CodeBase;
 
 namespace OpenPmsDental {
@@ -80,6 +81,34 @@ namespace OpenPmsDental {
 			bool showStatusAndClinics=PrefC.GetBool(PrefName.EraShowStatusAndClinic);
 			_dateFrom=dateRangePicker.GetDateTimeFrom();
 			_dateTo=dateRangePicker.GetDateTimeTo(isDefaultMaxDateT:true);
+#region Filters
+			if(PrefC.HasClinicsEnabled) {
+				if(comboClinics.ListClinicNumsSelected.Count==0){
+					comboClinics.IsAllSelected=true;//All clinics.
+				}
+			}
+			List<X835Status> listX835Statuses=new List<X835Status>();
+			if(showStatusAndClinics) {
+				for(int i=0;i<listStatus.SelectedIndices.Count;i++) {//Add the selected statuses to the list.
+					listX835Statuses.Add(_listX835Statuses[listStatus.SelectedIndices[i]]);
+				}
+				if(listX835Statuses.Contains(X835Status.Finalized)) {//Our list in the UI only allows the user to select "Finalized" thus we include all 3 finalized statuses.
+					listX835Statuses.Add(X835Status.FinalizedAllDetached);
+					listX835Statuses.Add(X835Status.FinalizedSomeDetached);
+				}
+			}
+			else if(checkShowFinalizedOnly.Checked) {
+				listX835Statuses=new List<X835Status>(new X835Status[] { X835Status.Finalized,X835Status.FinalizedAllDetached,X835Status.FinalizedSomeDetached });
+			}
+			else {
+				listX835Statuses=new List<X835Status>(new X835Status[] { X835Status.NotFinalized,X835Status.Partial,X835Status.Unprocessed });
+			}
+#endregion Filters
+			if(InsurancePaymentReads.IsOn()) {
+				Cursor=Cursors.Default;
+				Reads_Ask(Reads_MakeQuestion(showStatusAndClinics,listX835Statuses,listSelectedClinicNums,carrierName,checkTraceNum,amountMin,amountMax,controlId,doShowAutomatableCarriersOnly));//read by itself, with every change
+				return;
+			}
 			UI.ProgressWin progressOD=new UI.ProgressWin();
 			progressOD.ActionMain=() => {
 				EtransL.AddMissingEtrans835s(_dateFrom,_dateTo);
@@ -87,102 +116,84 @@ namespace OpenPmsDental {
 			progressOD.ShowDialog();
 			progressOD=new UI.ProgressWin();
 			progressOD.ActionMain=() => {
-#region Filters
-				if(PrefC.HasClinicsEnabled) {
-					if(comboClinics.ListClinicNumsSelected.Count==0){
-						comboClinics.IsAllSelected=true;//All clinics.
-					}
-				}
-				List<X835Status> listX835Statuses=new List<X835Status>();
-				if(showStatusAndClinics) {
-					for(int i=0;i<listStatus.SelectedIndices.Count;i++) {//Add the selected statuses to the list.
-						listX835Statuses.Add(_listX835Statuses[listStatus.SelectedIndices[i]]);
-					}
-					if(listX835Statuses.Contains(X835Status.Finalized)) {//Our list in the UI only allows the user to select "Finalized" thus we include all 3 finalized statuses.
-						listX835Statuses.Add(X835Status.FinalizedAllDetached);
-						listX835Statuses.Add(X835Status.FinalizedSomeDetached);
-					}
-				}
-				else if(checkShowFinalizedOnly.Checked) {
-					listX835Statuses=new List<X835Status>(new X835Status[] { X835Status.Finalized,X835Status.FinalizedAllDetached,X835Status.FinalizedSomeDetached });
-				}
-				else {
-					listX835Statuses=new List<X835Status>(new X835Status[] { X835Status.NotFinalized,X835Status.Partial,X835Status.Unprocessed });
-				}
 				EraData eraDataFiltered=EtransL.GetEraDataFiltered(showStatusAndClinics,listX835Statuses,listSelectedClinicNums,amountMin,amountMax,
 					_dateFrom,_dateTo,carrierName,checkTraceNum,controlId,doShowAutomatableCarriersOnly,comboClinics.IsAllSelected);
-#endregion Filters
-				gridMain.Invoke(gridMain.BeginUpdate);
-#region Initilize columns
-				gridMain.Columns.Clear();
-				gridMain.Columns.Add(new GridColumn(Lan.g("TableEtrans835s","Patient Name"),250));
-				gridMain.Columns.Add(new GridColumn(Lan.g("TableEtrans835s","Carrier Name"),190));
-				if(showStatusAndClinics) {
-					gridMain.Columns.Add(new GridColumn(Lan.g("TableEtrans835s","Status"),80));
-				}
-				gridMain.Columns.Add(new GridColumn(Lan.g("TableEtrans835s","Date"),80,GridSortingStrategy.DateParse));
-				gridMain.Columns.Add(new GridColumn(Lan.g("TableEtrans835s","Amount"),80,GridSortingStrategy.AmountParse));
-				if(showStatusAndClinics && PrefC.HasClinicsEnabled) {
-					gridMain.Columns.Add(new GridColumn(Lan.g("TableEtrans835s","Clinic"),70));
-				}
-				gridMain.Columns.Add(new GridColumn(Lan.g("TableEtrans835s","Code"),37,HorizontalAlignment.Center));
-				GridColumn col;
-				if(PrefC.GetBool(PrefName.EraShowControlIdFilter)) {
-					col=new GridColumn(Lan.g("TableEtrans835s","ControlID"),70);
-					col.IsWidthDynamic=true;
-					gridMain.Columns.Add(col);
-				}
-				col=new GridColumn(Lan.g("TableEtrans835s","Note"),250);
-				col.IsWidthDynamic=true;
-				col.DynamicWeight=2;
-				gridMain.Columns.Add(col);
-#endregion
-#region Fill Rows
-				gridMain.ListGridRows.Clear();
-				for(int i=0;i<eraDataFiltered.ListEtrans.Count;i++) {
-					ODEvent.Fire(ODEventType.ProgressBar,Lan.g(this,"Filling grid rows ")+(i+1)+"/"+eraDataFiltered.ListEtrans.Count);
-					Etrans835 etrans835=eraDataFiltered.ListEtrans835s[i];
-					GridRow row=new GridRow();
-					row.Cells.Add(Hx835_Name.GetTextShown(etrans835.PatientName));
-					row.Cells.Add(etrans835.PayerName);
-					if(showStatusAndClinics) {
-						string status=Lan.g(this,etrans835.Status.GetDescription());
-						row.Cells.Add(status);
-					}
-					row.Cells.Add(POut.Date(eraDataFiltered.ListEtrans[i].DateTimeTrans));
-					row.Cells.Add(POut.Double(etrans835.InsPaid));
-#region Column: Clinic
-					if(showStatusAndClinics && PrefC.HasClinicsEnabled) {
-						List<long> listClinicNums=eraDataFiltered.ListAttached.FindAll(x => x.EtransNum==eraDataFiltered.ListEtrans[i].EtransNum)
-							.Select(x => x.ClinicNum).Distinct().ToList();
-						string clinicAbbr="";
-						if(listClinicNums.Count==1) {
-							if(listClinicNums[0]==0) {
-								clinicAbbr=Lan.g(this,"Unassigned");
-							}
-							else {
-								clinicAbbr=Clinics.GetAbbr(listClinicNums[0]);
-							}
-						}
-						else if(listClinicNums.Count>1) {
-							clinicAbbr="("+Lan.g(this,"Multiple")+")";
-						}
-						row.Cells.Add(clinicAbbr);
-					}
-#endregion
-					row.Cells.Add(etrans835.PaymentMethodCode);
-					if(PrefC.GetBool(PrefName.EraShowControlIdFilter)) {
-						row.Cells.Add(etrans835.ControlId);
-					}
-					row.Cells.Add(eraDataFiltered.ListEtrans[i].Note);
-					row.Tag=eraDataFiltered.ListEtrans[i];
-					gridMain.ListGridRows.Add(row);
-				}
-#endregion Fill Rows
-				gridMain.Invoke(gridMain.EndUpdate);
+				DrawGrid(eraDataFiltered,showStatusAndClinics);
 			};
 			progressOD.ShowDialog();
 			Cursor=Cursors.Default;
+		}
+
+		///<summary>From the progress window's thread, or the window's own.</summary>
+		private void DrawGrid(EraData eraDataFiltered,bool showStatusAndClinics) {
+			gridMain.Invoke(gridMain.BeginUpdate);
+#region Initilize columns
+			gridMain.Columns.Clear();
+			gridMain.Columns.Add(new GridColumn(Lan.g("TableEtrans835s","Patient Name"),250));
+			gridMain.Columns.Add(new GridColumn(Lan.g("TableEtrans835s","Carrier Name"),190));
+			if(showStatusAndClinics) {
+				gridMain.Columns.Add(new GridColumn(Lan.g("TableEtrans835s","Status"),80));
+			}
+			gridMain.Columns.Add(new GridColumn(Lan.g("TableEtrans835s","Date"),80,GridSortingStrategy.DateParse));
+			gridMain.Columns.Add(new GridColumn(Lan.g("TableEtrans835s","Amount"),80,GridSortingStrategy.AmountParse));
+			if(showStatusAndClinics && PrefC.HasClinicsEnabled) {
+				gridMain.Columns.Add(new GridColumn(Lan.g("TableEtrans835s","Clinic"),70));
+			}
+			gridMain.Columns.Add(new GridColumn(Lan.g("TableEtrans835s","Code"),37,HorizontalAlignment.Center));
+			GridColumn col;
+			if(PrefC.GetBool(PrefName.EraShowControlIdFilter)) {
+				col=new GridColumn(Lan.g("TableEtrans835s","ControlID"),70);
+				col.IsWidthDynamic=true;
+				gridMain.Columns.Add(col);
+			}
+			col=new GridColumn(Lan.g("TableEtrans835s","Note"),250);
+			col.IsWidthDynamic=true;
+			col.DynamicWeight=2;
+			gridMain.Columns.Add(col);
+#endregion
+#region Fill Rows
+			gridMain.ListGridRows.Clear();
+			for(int i=0;i<eraDataFiltered.ListEtrans.Count;i++) {
+				ODEvent.Fire(ODEventType.ProgressBar,Lan.g(this,"Filling grid rows ")+(i+1)+"/"+eraDataFiltered.ListEtrans.Count);
+				Etrans835 etrans835=eraDataFiltered.ListEtrans835s[i];
+				GridRow row=new GridRow();
+				row.Cells.Add(Hx835_Name.GetTextShown(etrans835.PatientName));
+				row.Cells.Add(etrans835.PayerName);
+				if(showStatusAndClinics) {
+					string status=Lan.g(this,etrans835.Status.GetDescription());
+					row.Cells.Add(status);
+				}
+				row.Cells.Add(POut.Date(eraDataFiltered.ListEtrans[i].DateTimeTrans));
+				row.Cells.Add(eraDataFiltered.HashSetInsPaidNotRead.Contains(etrans835.EtransNum) ? "" : POut.Double(etrans835.InsPaid));
+#region Column: Clinic
+				if(showStatusAndClinics && PrefC.HasClinicsEnabled) {
+					List<long> listClinicNums=eraDataFiltered.ListAttached.FindAll(x => x.EtransNum==eraDataFiltered.ListEtrans[i].EtransNum)
+						.Select(x => x.ClinicNum).Distinct().ToList();
+					string clinicAbbr="";
+					if(listClinicNums.Count==1) {
+						if(listClinicNums[0]==0) {
+							clinicAbbr=Lan.g(this,"Unassigned");
+						}
+						else {
+							clinicAbbr=Clinics.GetAbbr(listClinicNums[0]);
+						}
+					}
+					else if(listClinicNums.Count>1) {
+						clinicAbbr="("+Lan.g(this,"Multiple")+")";
+					}
+					row.Cells.Add(clinicAbbr);
+				}
+#endregion
+				row.Cells.Add(etrans835.PaymentMethodCode);
+				if(PrefC.GetBool(PrefName.EraShowControlIdFilter)) {
+					row.Cells.Add(etrans835.ControlId);
+				}
+				row.Cells.Add(eraDataFiltered.ListEtrans[i].Note);
+				row.Tag=eraDataFiltered.ListEtrans[i];
+				gridMain.ListGridRows.Add(row);
+			}
+#endregion Fill Rows
+			gridMain.Invoke(gridMain.EndUpdate);
 		}
 
 		///<summary>Called when we need to filter the current in memory contents in _listEtrans. Calls FillGrid()</summary>
@@ -214,6 +225,11 @@ namespace OpenPmsDental {
 			//Mimics FormClaimsSend.gridHistory_CellDoubleClick(...)
 			Cursor=Cursors.WaitCursor;
 			Etrans etrans=(Etrans)gridMain.ListGridRows[index].Tag;
+			if(EraL.IsReadThroughApi) {//the window reads it, and says when it is gone
+				EtransL.ViewFormForEra(etrans,this);
+				Cursor=Cursors.Default;
+				return;
+			}
 			//Sadly this is needed due to FormEtrans835Edit calling Etranss.Update .
 			//See Etranss.RefreshHistory(...), this query does not select all etrans columns.
 			//Mimics FormClaimsSend.gridHistory_CellDoubleClick(...)

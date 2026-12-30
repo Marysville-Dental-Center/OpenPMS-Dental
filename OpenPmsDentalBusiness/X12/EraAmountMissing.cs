@@ -106,6 +106,9 @@ namespace OpenPmsDentalBusiness {
 			if(hx835_Claim.ClaimNum==0 || hx835_Claim.IsReversal || hx835_Claim.IsPreauth) {
 				return new EraMissing();
 			}
+			if(hx835_Claim.StateOfApi!=null) {
+				return hx835_Claim.StateOfApi.Missing;
+			}
 			List<Hx835_Claim> listLoops=hx835_Claim.GetLoopsEnteredTogether();
 			List<long> listClaimNums=listLoops.Select(x => x.ClaimNum).ToList();
 			EraPaymentLookups eraPaymentLookups=hx835_Claim.Era.PaymentLookups;

@@ -586,7 +586,7 @@ namespace OpenPmsDental {
 
 		///<summary>CH-AUTO-2: the ERA an alert names (OpenEra), in the ERA's window, as the ERA list opens it.</summary>
 		private void OpenWorkflowAlertEra(long etransNum) {
-			Etrans? etrans=Etranss.GetEtrans(etransNum);
+			Etrans? etrans=EraL.IsReadThroughApi ? new Etrans { EtransNum=etransNum,Etype=EtransType.ERA_835 } : Etranss.GetEtrans(etransNum);//the window reads it, and says when it is gone
 			if(etrans==null || etrans.Etype!=EtransType.ERA_835) {
 				MsgBox.Show(this,"This ERA no longer exists.");
 				return;

@@ -36,6 +36,9 @@ namespace OpenPmsDentalBusiness {
 			if(hx835_Claim==null || hx835_Claim.ClaimNum==0 || listClaimProcs==null) {
 				return false;
 			}
+			if(hx835_Claim.StateOfApi!=null) {
+				return hx835_Claim.StateOfApi.IsEntered || hx835_Claim.StateOfApi.Missing.IsOpen;
+			}
 			List<long> listAttachNums=GetAttachNumsForEraClaim(hx835_Claim,listEtrans835Attaches);
 			if(listAttachNums.Count==0) {
 				return false;

@@ -1472,7 +1472,13 @@ namespace OpenPmsDental{
 
 		private void gridHistory_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			Cursor=Cursors.WaitCursor;
-			Etrans etrans=Etranss.GetEtrans(PIn.Long(_tableHistory.Rows[e.Row]["EtransNum"].ToString()));
+			long etransNum=PIn.Long(_tableHistory.Rows[e.Row]["EtransNum"].ToString());
+			if(EraL.IsReadThroughApi && PIn.Int(_tableHistory.Rows[e.Row]["Etype"].ToString())==(int)EtransType.ERA_835) {
+				EtransL.ViewFormForEra(new Etrans { EtransNum=etransNum },this);
+				Cursor=Cursors.Default;
+				return;
+			}
+			Etrans etrans=Etranss.GetEtrans(etransNum);
 			if(etrans.Etype==EtransType.StatusNotify_277) {
 				using FormEtrans277Edit formEtrans277Edit=new FormEtrans277Edit();
 				formEtrans277Edit.EtransCur=etrans;
