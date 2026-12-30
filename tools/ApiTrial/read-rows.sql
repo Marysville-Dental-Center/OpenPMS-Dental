@@ -37,6 +37,10 @@ INSERT INTO patientrace (PatientRaceNum,PatNum,Race,CdcrecCode) VALUES (8000001,
 INSERT INTO referral (ReferralNum,LName,FName,PatNum,SSN,IsDoctor) VALUES (8000011,'Example','Ivy',0,'000000003',1),(8000012,'Example','Gus',8000012,'000000002',0),(8000013,'Example','Joy',0,'',0);
 INSERT INTO refattach (RefAttachNum,ReferralNum,PatNum,ItemOrder,RefDate,RefType,Note) VALUES (8000011,8000011,8000012,1,'2026-02-01',0,'Sample note'),(8000012,8000012,8000013,1,'2026-02-02',1,''),
   (8000013,8000011,8000013,2,'2026-02-03',0,'');
+INSERT INTO popup (PopupNum,PatNum,Description,IsDisabled,PopupLevel,UserNum,DateTimeEntry,IsArchived,PopupNumArchive,DateTimeDisabled) VALUES
+  (8000001,8000012,'Sample pop-up',0,1,6000001,@month,0,0,'0001-01-01'),(8000002,8000012,'Sample pop-up, second text',0,1,6000001,@month + INTERVAL 2 HOUR,1,8000001,'0001-01-01'),
+  (8000003,8000012,'First text',0,0,6000002,@month + INTERVAL 1 HOUR,1,8000001,'0001-01-01'),(8000004,8000013,'Pop-up of another patient',0,0,6000001,@month,0,0,'0001-01-01'),
+  (8000005,8000013,'What it said before',0,0,6000001,@month + INTERVAL 1 HOUR,1,8000004,'0001-01-01');
 INSERT INTO referralcliniclink (ReferralClinicLinkNum,ReferralNum,ClinicNum) VALUES (8000001,8000011,6000001),(8000002,8000011,6000002);
 INSERT INTO commlog (CommlogNum,PatNum,CommDateTime,Note,ReferralNum,UserNum) VALUES (8000001,0,'2026-02-04 10:00:00','Sample note',8000011,6000001);
 SET @instructor=COALESCE((SELECT MIN(ProvNum) FROM provider WHERE IsInstructor=1),0);
