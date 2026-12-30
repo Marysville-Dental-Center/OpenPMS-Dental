@@ -187,3 +187,9 @@ INSERT INTO automation (AutomationNum,Description,Autotrigger,ProcCodes,AutoActi
 INSERT INTO automationcondition (AutomationConditionNum,AutomationNum,CompareField,Comparison,CompareString) VALUES (8000001,8000001,4,1,'18'),(8000002,8000002,4,2,'18'),(8000003,8000003,5,0,'f'),(8000004,8000004,1,3,'A'),
   (8000005,8000005,2,3,'a'),(8000006,8000006,3,3,'a'),(8000007,8000007,8,3,'STANDARD'),(8000008,8000008,7,4,''),(8000009,8000009,12,0,'1'),(8000010,8000010,0,0,'Sample form'),(8000011,8000011,4,1,'18'),(8000012,8000011,5,0,'M'),
   (8000013,8000012,6,3,'a');
+/* Two X-rays that are planned for a visit and that the instructor's provider has yet to order: the radiology orders of a user. */
+SET @readprov=COALESCE((SELECT ProvNum FROM userod WHERE UserName='trial.instructor'),7);
+SET @readxray=(SELECT MIN(CodeNum) FROM procedurecode WHERE IsRadiology=1);
+INSERT INTO appointment (AptNum,PatNum,AptStatus,Pattern,Confirmed,Op,Note,ProvNum,AptDateTime,ProcDescript,ClinicNum) VALUES (8000081,8000084,1,'/XX/',19,0,'',@readprov,@readday+INTERVAL 45 DAY+INTERVAL 15 HOUR,'Sample X-rays',6000002);
+INSERT INTO procedurelog (ProcNum,PatNum,AptNum,ProcDate,ProcFee,ProcStatus,ProvNum,ClinicNum,CodeNum,ToothNum,Surf,UnitQty,DateTP) VALUES
+  (8000090,8000084,8000081,@readday+INTERVAL 45 DAY,30,1,@readprov,6000002,@readxray,'','',1,@readday),(8000091,8000084,8000081,@readday+INTERVAL 45 DAY,12,1,@readprov,6000002,@readxray+1,'3','',1,@readday);
