@@ -446,7 +446,8 @@ namespace ApiTrialTests.Reads {
 
 		///<summary>The points that a graph gets, for the user's clinics. Someone who sees only their own provider has that one, as the main window sets it.</summary>
 		private static IEnumerable<ReadCase> GetGraph(ReadData readData,string report,Func<object> funcNew) {
-			foreach((DateTime from,DateTime to) period in GetMonthsAndNone(readData,"procedurelog","ProcDate","ProcStatus="+(int)ProcStat.C)) {
+			//a graph is asked for whole years: both months can be of one
+			foreach((DateTime from,DateTime to) period in GetMonthsAndNone(readData,"procedurelog","ProcDate","ProcStatus="+(int)ProcStat.C).DistinctBy(x => x.from.Year)) {
 				foreach(bool isOfPeriod in new[] { true,false }) {
 					if(!isOfPeriod && (period.from==_dateBefore || report=="Graph.AccountsReceivable")) {//these always have a period
 						continue;

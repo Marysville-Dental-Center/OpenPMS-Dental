@@ -448,7 +448,7 @@ namespace ApiTrialTests.Reads {
 
 		private static IEnumerable<Choice> GetCustomAging(ReadData readData) {
 			foreach((string radioFamily,string radioCredits,bool isAgeCredits) in new[] { ("radioGroupByFam","radioIncludeNeg",false),("radioGroupByPat","radioExcludeNeg",true) }) {
-				foreach(DateTime date in GetMonths(readData,"procedurelog","ProcDate","ProcStatus="+(int)ProcStat.C).Select(x => x.to).Take(1).Append(readData.Now.Date)) {
+				foreach(DateTime date in GetMonths(readData,"procedurelog","ProcDate","ProcStatus="+(int)ProcStat.C).Select(x => x.to).Take(1).Append(readData.Now.Date).Distinct()) {//today can be the last day of the month
 					yield return new Choice("as of "+ToText(date)+", "+radioFamily+", "+radioCredits,new ReportRunRequest { AsOf=DateOnly.FromDateTime(date) },form => {
 						SetText(form,"textDate",date.ToShortDateString());
 						CheckAll(form,"checkAllProv","checkAllClin","checkAllBillType");
