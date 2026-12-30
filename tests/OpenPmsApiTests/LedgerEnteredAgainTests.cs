@@ -24,6 +24,7 @@ namespace OpenPmsApi.Tests {
 
 		[TestInitialize]
 		public void TestInitialize() {
+			B.Defs.FillCacheFromTable(B.Crud.DefCrud.ListToTable(new System.Collections.Generic.List<B.Def>(),"Def"));//the types' names are read to say what is there; no database exists here
 			_kit=new LedgerApiKit();
 			_kit.ServePayments();
 			_kit.ServeDeposits();
