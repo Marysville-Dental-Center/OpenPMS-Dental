@@ -96,6 +96,19 @@ namespace OpenPmsApi.Tests {
 			Assert.AreNotEqual("",ReleaseCombinations.GetProblem(_arraySaved,new[] { ApiArea.ReferenceData }),"The lists alone.");
 		}
 
+		///<summary>The lists from the API have nobody's password: with passwords of the program, File > User Password would stop.</summary>
+		[TestMethod]
+		public void Reads_NeedTheSignInWithWindowsAccountsOnly() {
+			Assert.AreEqual("",ReleaseCombinations.GetProblemOfSignIn(ApiRouting.AreasReadOfRelease,DomainLogin.IsWindowsAccountsOnlyOfRelease),"This release.");
+			Assert.AreEqual("",ReleaseCombinations.GetProblemOfSignIn(_arrayNone,false),"As before.");
+			Assert.AreEqual("",ReleaseCombinations.GetProblemOfSignIn(_arrayNone,true),"The sign-in alone, from the database.");
+			Assert.AreEqual("",ReleaseCombinations.GetProblemOfSignIn(_arrayRead,true));
+			StringAssert.Contains(ReleaseCombinations.GetProblemOfSignIn(_arrayRead,false),"needs the sign-in with Windows accounts only");
+			StringAssert.Contains(ReleaseCombinations.GetProblemOfSignIn(new[] { ApiArea.ReferenceData },false),"needs the sign-in with Windows accounts only");
+			string text=ApiAreaTests.ReadSource("OpenPmsDentalBusiness","Api","ReleaseCombinations.cs");
+			StringAssert.Contains(text,"GetProblemOfSignIn(ApiRouting.AreasReadOfRelease,DomainLogin.IsWindowsAccountsOnlyOfRelease)","The start asks it too.");
+		}
+
 		[TestMethod]
 		public void AnAreaThatTheBuildDoesNotDecide_IsNoAreaOfIt() {
 			StringAssert.Contains(ReleaseCombinations.GetProblem(_arrayBefore.Append(ApiArea.Claims).ToArray(),_arrayNone),"Not for the build to decide, or nothing to save: the claims area (Claims).");

@@ -11,6 +11,7 @@ using OpenPmsApi.Tests;
 using OpenPmsDental;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Rows;
 using static M2INSPLANTests.InsTestData;
 
 namespace M2INSPLANTests {
@@ -201,6 +202,35 @@ namespace M2INSPLANTests {
 				returnData=Import(Get834("Import Dental "+Next(),("Newcomer"+Next(),"Example Mills "+Next()),("Newcomer"+Next(),"Example Works "+Next())));
 				Assert.AreEqual((1,1,1,1),(returnData.skippedPatsCount,returnData.listRefused.Count,returnData.createdPatsCount,returnData.createdEmployerCount));
 				kit.AssertRequests(CREATE_PATIENT,CREATE_PATIENT,CREATE_EMPLOYER,IMPORT_MEMBER);
+			});
+		}
+
+		///<summary>With the insurance setup read through the API the list in memory knows only the names: the employer is found by its telephone and address with one question for the file, and not made again.</summary>
+		[TestMethod]
+		public void Read_AnEmployerThatIsThere_IsFound_WithOneQuestionForAllMembers() {
+			string name="Example Mills "+Next();
+			long employerNum=OpenPmsDentalBusiness.Crud.EmployerCrud.Insert(new Employer { EmpName=name,Phone="(503)555-0188",Address="400 Fourth Street",Address2="",City="Salem",State="OR",Zip="97301" });
+			Employers.RefreshCache();
+			WithApi(kit => {
+				kit.Lists.Serve(ApiRowTables.Get<Employer>().List!,call => {
+					System.Text.Json.Nodes.JsonObject jsonObject=ApiRowValues.ToJson(ApiRowTables.Get<Employer>(),OpenPmsDentalBusiness.Crud.EmployerCrud.SelectOne(employerNum));
+					jsonObject[nameof(Employer.EmployerNum)]=employerNum;
+					return new System.Text.Json.Nodes.JsonObject { ["Items"]=new System.Text.Json.Nodes.JsonArray(jsonObject) };
+				});
+				Func<ApiArea,bool>? funcReadWas=ApiRouting.FuncIsReadRoutedOverride;
+				ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.InsuranceSetup;
+				try {
+					EtransL.ImportInsurancePlansReturnData returnData=Import(Get834("Import Dental "+Next(),("Newcomer"+Next(),name),("Newcomer"+Next(),name)));
+					Assert.AreEqual((0,2,0),(returnData.skippedPatsCount,returnData.createdPatsCount,returnData.createdEmployerCount),string.Join("|",returnData.listRefused));
+				}
+				finally {
+					ApiRouting.FuncIsReadRoutedOverride=funcReadWas;
+				}
+				StringAssert.Contains(kit.GetBody(),"\"EmployerNum\":"+employerNum);
+				List<string> listRequests=kit.TakeRequests();
+				Assert.AreEqual(1,listRequests.Count(x => x.StartsWith("GET /employers",StringComparison.Ordinal)));
+				Assert.AreEqual(0,listRequests.Count(x => x==CREATE_EMPLOYER));
+				Assert.AreEqual(2,listRequests.Count(x => x==IMPORT_MEMBER));
 			});
 		}
 

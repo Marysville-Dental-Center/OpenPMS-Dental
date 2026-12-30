@@ -183,6 +183,38 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>The clinics in the list from the API are without their account numbers at the laboratory: the window opens all the same, and names the clinic of each order from the answer.</summary>
+		[TestMethod]
+		public void WithClinicsWithoutTheirAccountNumbers_EachOrderHasItsClinic() {
+			using Rig rig=new Rig(isApi:true);
+			rig.Practice.DictLists[ORDERS]=MakeOrders;
+			Clinics.GetDeepCopy();//they are here
+			IRowsCache rowsCache=BankNumbersLeftOut.GetCache(typeof(Clinics),typeof(Clinic));
+			List<TableBase> listRowsWas=rowsCache.GetRowsKept();
+			try {
+				List<TableBase> listRows=rowsCache.GetRowsKept();
+				foreach(Clinic clinic in listRows.Cast<Clinic>()) {
+					clinic.MedLabAccountNum="";
+					BankNumbersLeftOut.LeaveOut(clinic,nameof(Clinic.MedLabAccountNum));
+				}
+				rowsCache.FillFromRows(listRows);
+				Assert.ThrowsExactly<ColumnNotKnownException>(() => Clinics.GetDeepCopy()[0].MedLabAccountNum.ToString());
+				InWindow(() => new FormMedLabs(),"FormMedLabs_Load",form => {
+					GridOD grid=WindowRig.Get<GridOD>(form,"gridMain");
+					Choose(form,"All");
+					WaitUntil(() => grid.ListGridRows.Count==3,"the list");
+					Assert.AreEqual("S3: S2:Sample South S1:Sample North",string.Join(" ",grid.ListGridRows.Select(x => ((MedLabOrderShown)x.Tag).SpecimenID+":"+x.Cells[7].Text)));
+					rig.TakeAsked();
+					Choose(form,"Sample North");
+					WaitUntil(() => grid.ListGridRows.Count==1,"one clinic's");
+					Assert.AreEqual("/medlabs/Orders?"+From+"&ClinicNums="+_clinicNorth.ClinicNum,rig.TakeAsked().Split('\n').Last());
+				});
+			}
+			finally {
+				rowsCache.FillFromRows(listRowsWas);
+			}
+		}
+
 		///<summary>Also one whose specimen number has a comma: it opened nothing.</summary>
 		[TestMethod]
 		public void ARow_OpensTheReportsOfItsSpecimen() {

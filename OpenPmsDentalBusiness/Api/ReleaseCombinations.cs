@@ -54,7 +54,8 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>Why this release does not start, for whoever sits there; "" when it does.</summary>
 		public static string GetProblemOfRelease() {
-			string problem=GetProblem(ApiRouting.AreasOfRelease,ApiRouting.AreasReadOfRelease);
+			string problem=string.Join("\r\n",new[] { GetProblem(ApiRouting.AreasOfRelease,ApiRouting.AreasReadOfRelease),GetProblemOfSignIn(ApiRouting.AreasReadOfRelease,DomainLogin.IsWindowsAccountsOnlyOfRelease) }
+				.Where(x => x!=""));
 			return problem=="" ? "" : "This version of Open PMS - Dental is not put together correctly, so it does not start. It has changed nothing. Tell whoever made this version:\r\n\r\n"
 				+problem;
 		}
@@ -74,6 +75,12 @@ namespace OpenPmsDentalBusiness.Api {
 				AddProblem(listProblems,"Either every area is read through the OpenPMS API or none. Missing",AreasRead.Except(listAreasRead));
 			}
 			return string.Join("\r\n",listProblems);
+		}
+
+		///<summary>The users in the lists from the API are without their passwords, and whoever signs in with one is checked against them, also when they change it. "" when it goes together.</summary>
+		public static string GetProblemOfSignIn(IReadOnlyCollection<ApiArea> listAreasRead,bool isWindowsAccountsOnly) {
+			return listAreasRead.Count>0 && !isWindowsAccountsOnly
+				? "Reading through the OpenPMS API also needs the sign-in with Windows accounts only (DomainLogin.IsWindowsAccountsOnlyOfRelease): the lists have nobody's password." : "";
 		}
 
 		private static void AddProblem(List<string> listProblems,string text,IEnumerable<ApiArea> enumerableAreas) {

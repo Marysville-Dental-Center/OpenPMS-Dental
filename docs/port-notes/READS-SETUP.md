@@ -313,6 +313,8 @@ A list in memory from the API is without passwords, keys and some numbers ([READ
 | Edit Email Address; the setups of Clerri, Gmail, Global Payments, Glidewell, Microsoft 365, PostcardMania and USPS | the same for their own link, 6 requests | one for the link with its settings (`ProgramLinkSave.IsLinkEnsuredWhole`) |
 | Hide for Clinics on a link that is only being added | an error: it has no number yet | the choice is kept and saved right after the link |
 | A link without a description | "The request is not valid", "required" | the window asks for one. Any refusal that has one word for a field names the field |
+| Sheets, Defaults: Save | read the lists again for each box, 9 times | one `savePreferences` for the practice's, one `setClinicPrefs` for the clinic's, only where something changed; then both lists in one question |
+| Time Cards, Generate: Save | the lists before the save and 3 times after it | one `createPayPeriods` with the settings; then the periods and the settings in one question |
 | Certifications | asked the database (`Certs.GetAll`) | `listCerts` |
 | Medical Labs with clinics | stopped: the list of clinics has no account numbers | `listMedLabOrders` names each order's clinic already |
 | Import of an 834 file; Trojan's report | stopped at an employer's telephone | `listEmployers` for the employers that are meant |

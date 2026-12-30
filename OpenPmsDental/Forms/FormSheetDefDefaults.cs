@@ -91,7 +91,9 @@ namespace OpenPmsDental {
 				Pref defaultPref=Prefs.GetPref(prefName.GetDescription());
 				defaultPref.ValueString=comboBox.GetSelected<SheetDef>().SheetDefNum.ToString();
 				Prefs.Update(defaultPref);
-				Prefs.RefreshCache();
+				if(!PreferenceSave.IsCollecting) {//else nothing is saved yet: the lists are read once, after the save
+					Prefs.RefreshCache();
+				}
 				return;
 			}
 			if(OpenPmsDentalBusiness.Api.SecurityArea.SecurityCalls.IsOn()) {//MA-ROUTE-SECURITY: SaveClinicValues sends them together
@@ -118,7 +120,8 @@ namespace OpenPmsDental {
 
 		///<summary>Saves what the window has: the practice's in one request, then the selected clinic's in one. False when it was refused, which was shown. Before either is routed everything is saved
 		///as it is collected.</summary>
-		private bool TrySaveAll(Action actionSave) {
+		///<param name="isReadAgain">False: the caller reads the lists once more itself after a save.</param>
+		private bool TrySaveAll(Action actionSave,bool isReadAgain=true) {
 			_dictClinicValues.Clear();
 			if(!PrefsL.TrySave(_prefsShown,actionSave)) {//MA-ROUTE-PREFS: one request
 				return false;
@@ -127,7 +130,9 @@ namespace OpenPmsDental {
 				return true;
 			}
 			bool isSaved=SecurityAreaL.TrySave(() => OpenPmsDentalBusiness.Api.SecurityArea.ClinicPrefSaves.Set(this,comboClinicDefault.ClinicNumSelected,_dictClinicValues,_dictClinicValuesShown));
-			ClinicPrefs.RefreshCache();
+			if(isReadAgain || !isSaved) {
+				ClinicPrefs.RefreshCache();
+			}
 			return isSaved;
 		}
 
@@ -165,6 +170,9 @@ namespace OpenPmsDental {
 			SelectComboBoxesDefault(comboBoxChartLayout,PrefName.SheetsDefaultChartModule);
 			SelectComboBoxesDefault(comboTreatmentPlan,PrefName.SheetsDefaultTreatmentPlan);
 			_clinicNumPrevSelected=comboClinicDefault.ClinicNumSelected;//Store the newly selected clinic for when we have to run this event again.
+			if(OpenPmsDentalBusiness.Api.SecurityArea.SecurityCalls.IsOn()) {
+				return;//TrySaveAll read the list again when it saved, and the API told the other computers
+			}
 			//Invalidate the clinicPref cache
 			SecurityAreaL.SetInvalid(InvalidType.ClinicPrefs);
 		}
@@ -182,11 +190,17 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,EventArgs e) {
+			bool isReadOnce=PreferenceSave.IsOn() && OpenPmsDentalBusiness.Api.SecurityArea.SecurityCalls.IsOn();
 			if(!TrySaveAll(() => {
 				UpdateDefaultSheets();
 				long sheetDefNum=comboLabel.GetSelectedKey<SheetDef>(x => x.SheetDefNum);
 				Prefs.UpdateLong(PrefName.LabelPatientDefaultSheetDefNum,sheetDefNum);
-			})) {
+			},isReadAgain:!isReadOnce)) {
+				return;
+			}
+			if(isReadOnce) {//both lists in one question; the API told the other computers
+				DataValid.SetInvalidNoSignal(InvalidType.Prefs,InvalidType.ClinicPrefs);
+				DialogResult=DialogResult.OK;
 				return;
 			}
 			DataValid.SetInvalid(InvalidType.Prefs);

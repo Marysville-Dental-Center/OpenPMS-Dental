@@ -515,7 +515,9 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return;
 			}
-			PayPeriods.RefreshCache(); //Refresh the cache to include any other changes that might have been made in FormTimeCardSetup.
+			if(!OpenPmsDentalBusiness.Api.ApiLists.IsOn()) {//else the API's events keep the list, and the API refuses a period that overlaps one that was just added
+				PayPeriods.RefreshCache(); //Refresh the cache to include any other changes that might have been made in FormTimeCardSetup.
+			}
 			//overlapping logic
 			if(PayPeriods.AreAnyOverlapping(PayPeriods.GetDeepCopy(),_listPayPeriods)) {
 				MsgBox.Show(this,"You have created pay periods that would overlap with existing pay periods. Please fix those pay periods first.");
@@ -530,7 +532,7 @@ namespace OpenPmsDental {
 				if(!SetupListsL.TrySave(() => TimeClockSaves.CreatePayPeriods(_listPayPeriods,payPeriodSettings))) {
 					return;
 				}
-				DataValid.SetInvalidNoSignal(InvalidType.Employees,InvalidType.Prefs);
+				Cache.Refresh(InvalidType.Employees,InvalidType.Prefs);//the periods and the settings, in one question; the API told the other computers
 				DialogResult=DialogResult.OK;
 				return;
 			}

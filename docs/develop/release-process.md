@@ -63,7 +63,7 @@ Three questions come before the pending steps, before the backup and any change,
 - **HL7 messages** (exit 178), when this build saves through the OpenPMS API what the practice's messages write, and the API does not list the feature for them: a definition is enabled, or eClinicalWorks without
   one ([api-hl7.md](../specs/api-hl7.md#5-steps)). It is asked again before the release is published, since the steps may have run already. In a build without such an area nothing is read or asked.
 
-Two more questions belong to the areas that go through the OpenPMS API (exit 179): whether the release was made with areas that go together (`ReleaseCombinations`, asked before any connection), and whether the claims of this practice are the API's to write as soon as
+Two more questions belong to the areas that go through the OpenPMS API (exit 179): whether the release was made with areas that go together, and with the sign-in that they need (`ReleaseCombinations`, asked before any connection), and whether the claims of this practice are the API's to write as soon as
 procedures or insurance plans are ([api-reads.md](../specs/api-reads.md#11-order-and-packages)). Without a database one more is asked before the release is published (exit 180): whether the OpenPMS API runs the card payments of every
 company that the practice uses. What is asked after the steps sends nobody back to the version before, which stops at them: the text says what to put right, and that the way back is the backup made before the update.
 

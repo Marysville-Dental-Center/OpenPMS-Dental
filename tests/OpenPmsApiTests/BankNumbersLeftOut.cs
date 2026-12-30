@@ -57,12 +57,12 @@ namespace OpenPmsApi.Tests {
 			B.Prefs.UpdateValueForKey(_pref);
 		}
 
-		private static B.IRowsCache GetCache(Type type,Type typeRow) {
+		internal static B.IRowsCache GetCache(Type type,Type typeRow) {
 			return type.GetFields(BindingFlags.Static|BindingFlags.NonPublic).Where(x => typeof(B.IRowsCache).IsAssignableFrom(x.FieldType)).Select(x => (B.IRowsCache)x.GetValue(null)!)
 				.Single(x => x.TypeRow==typeRow);
 		}
 
-		private static void LeaveOut(B.TableBase row,string column) {
+		internal static void LeaveOut(B.TableBase row,string column) {
 			typeof(B.TableBase).GetMethod("SetColumnsNotKnown",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(row,new object[] { new[] { column } });
 		}
 	}

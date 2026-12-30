@@ -524,6 +524,50 @@ namespace ODOPTSTests {
 			Assert.AreEqual("{\"ClinicNum\":"+clinicNum+",\"Items\":[{\"PrefName\":\"SheetsDefaultRx\",\"ValueString\":\""+sheetDefNum+"\",\"ValueOld\":null}]}",_listCalls.Single().body!.ToJsonString());
 		}
 
+		///<summary>With the preferences and the clinic's own values both saved through the API, Save reads the lists once: it read them again for every box.</summary>
+		[TestMethod]
+		public void SheetDefaults_Save_ReadsTheListsOnce() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyNoClinics,"0"),(PrefName.SheetsDefaultRx,"0"),(PrefName.LabelPatientDefaultSheetDefNum,"0"));
+			long clinicNum=ClinicT.CreateClinic(AccessRig.NewName("Clinic ")).ClinicNum;
+			Clinics.RefreshCache();
+			long NewSheetDef(SheetTypeEnum sheetType) => SheetDefs.InsertOrUpdate(new SheetDef(sheetType) { Description=AccessRig.NewName("Sheet "),SheetFieldDefs=new List<SheetFieldDef>(),IsNew=true });
+			long sheetDefNumRx=NewSheetDef(SheetTypeEnum.Rx);
+			long sheetDefNumLabel=NewSheetDef(SheetTypeEnum.LabelPatient);
+			SheetDefs.RefreshCache();
+			SwitchOn();
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Security || x==ApiArea.Preferences;
+			List<JsonObject> listBodies=new List<JsonObject>();
+			OpenPmsDentalBusiness.Api.PreferencesArea.PreferenceSave.FuncAnswerOverride=x => {
+				listBodies.Add(x);
+				return new PreferencesSaved { Changed=new List<PreferencesSavedChangedItem>() };
+			};
+			OpenPmsDentalBusiness.Api.PreferencesArea.PreferenceSave.ActionReadAgainOverride=() => { };
+			List<string> listInvalid=new List<string>();
+			void Invalid(object? sender,ValidEventArgs e) {
+				listInvalid.Add(string.Join(",",e.ITypes)+" "+e.IsSignalSent);
+			}
+			DataValid.EventInvalid+=Invalid;
+			try {
+				AccessRig.Run(() => {
+					using FormSheetDefDefaults formSheetDefDefaults=new FormSheetDefDefaults();
+					AccessRig.Get<OpenPmsDental.UI.ComboBoxClinicPicker>(formSheetDefDefaults,"comboClinicDefault").ClinicNumSelected=clinicNum;
+					AccessRig.Call(formSheetDefDefaults,"FormSheetDefDefaults_Load");
+					AccessRig.Get<OpenPmsDental.UI.ComboBox>(formSheetDefDefaults,"comboRx").SetSelectedKey<SheetDef>(sheetDefNumRx,x => x.SheetDefNum);
+					AccessRig.Get<OpenPmsDental.UI.ComboBox>(formSheetDefDefaults,"comboLabel").SetSelectedKey<SheetDef>(sheetDefNumLabel,x => x.SheetDefNum);
+					AccessRig.Call(formSheetDefDefaults,"butSave_Click");
+					Assert.AreEqual(DialogResult.OK,formSheetDefDefaults.DialogResult);
+				});
+			}
+			finally {
+				DataValid.EventInvalid-=Invalid;
+				OpenPmsDentalBusiness.Api.PreferencesArea.PreferenceSave.FuncAnswerOverride=null;
+				OpenPmsDentalBusiness.Api.PreferencesArea.PreferenceSave.ActionReadAgainOverride=null;
+			}
+			Assert.AreEqual("Prefs,ClinicPrefs True",string.Join("|",listInvalid));
+			StringAssert.Contains(listBodies.Single().ToJsonString(),"\"PrefName\":\"LabelPatientDefaultSheetDefNum\",\"ValueString\":\""+sheetDefNumLabel+"\"");
+			Assert.AreEqual("setClinicPrefs",_listCalls.Single().operationId);
+		}
+
 		///<summary>Another clinic picked while the API refuses: said in the window's words, and the clinic whose changes are not saved stays.</summary>
 		[TestMethod]
 		public void SheetDefaults_RefusedAsAnotherClinicIsPicked_TheClinicStays() {

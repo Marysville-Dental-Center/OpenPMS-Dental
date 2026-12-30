@@ -797,6 +797,7 @@ A difference found is a bug of the program that the move fixes, a decision of th
 - setup lists, procedures, patients, appointments, insurance setup, treatment plans and the chart's records are saved through the API together, and with statements and supplies: each is written by a save of another one;
 - the preferences, tasks and images with these or after them; the ledger and accounting together, with these or after them; users, providers and clinics last;
 - every area is read through the API or none, and only once every area is saved through it: a computer that writes a table itself tells nobody (4.3), and with the lists in memory the refresh signals end;
+- reading needs the sign-in with Windows accounts only ([8](#8-signing-in)): the users in the lists have no password, so a password of the program could be neither checked nor changed;
 - the claims are the API's to write as soon as one of the first seven is, whoever sends them ([legacy-claims-sending.md](legacy-claims-sending.md), section 9): a practice whose database lacks that step doesn't start either;
 - without a database only with the lists: `StartWithoutDatabase.IsOn` asks for both.
 

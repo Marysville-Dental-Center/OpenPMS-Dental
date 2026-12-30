@@ -55,9 +55,11 @@ namespace OpenPmsDental{
 			textADPCompanyCode.Text=PrefC.GetString(PrefName.ADPCompanyCode);
 		}
 
-		///<summary>Does not refresh the cached list.  Make sure any updates to _listPayPeriods are done before calling this method.</summary>
-		private void FillGrid() {
-			PayPeriods.RefreshCache();
+		///<param name="isReadAgain">False: the cached list was read again just now.</param>
+		private void FillGrid(bool isReadAgain=true) {
+			if(isReadAgain) {
+				PayPeriods.RefreshCache();
+			}
 			_listPayPeriods=PayPeriods.GetDeepCopy().OrderBy(x => x.DateStart).ToList();
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
@@ -195,7 +197,7 @@ namespace OpenPmsDental{
 			if(formPayPeriodManager.DialogResult == DialogResult.Cancel) {
 				return;
 			}
-			FillGrid();
+			FillGrid(isReadAgain:!TimeClockCalls.IsOn());//else its save read the periods again
 		}
 
 		private void checkUseDecimal_Click(object sender,EventArgs e) {
