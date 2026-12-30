@@ -13,6 +13,7 @@ using OpenPmsDentalBusiness.Api.ImagesArea;
 using OpenPmsDentalBusiness.Api.SecurityArea;
 using OpenPmsDentalBusiness.Api.SetupLists;
 using SecurityLog=OpenPmsDentalBusiness.SecurityLog;
+using AuditTrailLines=OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines;
 
 namespace ImagingCapture.Settings {
 	public static class CaptureChecksRouted {
