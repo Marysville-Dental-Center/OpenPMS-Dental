@@ -232,7 +232,8 @@ namespace OpenPmsDental{
 		///<summary>The fields Save writes, as one string.</summary>
 		private string GetSnapshot() {
 			return string.Join("\u001f",listLab.SelectedIndex.ToString(),comboProv.SelectedIndex.ToString(),textDateCreated.Text,textDateSent.Text,
-				textDateRecd.Text,textDateChecked.Text,textDateDue.Text,textInstructions.Text,textLabFee.Text,textInvoiceNumber.Text);
+				textDateRecd.Text,textDateChecked.Text,textDateDue.Text,textInstructions.Text,textLabFee.Text,textInvoiceNumber.Text,
+				(LabCaseCur?.AptNum??0).ToString(),(LabCaseCur?.PlannedAptNum??0).ToString());//Detach
 		}
 
 		///<summary>FB-2d: true when a field differs from what was loaded (a patient change or log off asks first).</summary>

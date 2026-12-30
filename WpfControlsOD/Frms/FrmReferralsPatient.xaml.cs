@@ -282,7 +282,7 @@ namespace OpenPmsDental {
 				ccd=EhrCCD.GenerateSummaryOfCare(Patients.GetPat(PatNum),out string warnings);//Create summary of care, can throw exceptions
 				if(!string.IsNullOrEmpty(warnings)) {
 					this.Cursor=Cursors.Arrow; 
-					if(MsgBox.Show(this,MsgBoxButtons.OKCancel,warnings,"Warnings")==IsDialogCancel) {
+					if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,warnings,"Warnings")) {
 						return;
 					}
 				}
@@ -547,7 +547,7 @@ namespace OpenPmsDental {
 				}
 				if(warning!="") {
 					warning+="\r\n"+Lans.g(this,"It does not meet the EHR summary of care requirements.")+"  "+Lans.g(this,"Continue anyway?");
-					if(MsgBox.Show(this,MsgBoxButtons.OKCancel,warning,Lans.g(this,"EHR Measure Warning"))==IsDialogCancel) {
+					if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,warning,Lans.g(this,"EHR Measure Warning"))) {
 						return;
 					}
 				}

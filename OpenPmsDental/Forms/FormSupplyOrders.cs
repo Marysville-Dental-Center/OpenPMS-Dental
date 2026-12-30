@@ -256,6 +256,7 @@ namespace OpenPmsDental {
 
 		private void checkShowReceived_MouseClick(object sender,MouseEventArgs e) {
 			FillGridOrders();
+			FillGridOrderItem();//no order is selected now: the items of the one before could still be changed and printed, and both ended with an error
 		}
 
 		private void gridOrderItem_CellDoubleClick(object sender,ODGridClickEventArgs e) {
@@ -319,7 +320,10 @@ namespace OpenPmsDental {
 				SupplyOrders.Insert(supplyOrder);
 			}
 			FillGridOrders();
-			gridOrders.SetSelected(_listSupplyOrders.Count-1,true);
+			int indexNew=_listSupplyOrders.FindLastIndex(x => x.SupplierNum==supplyOrder.SupplierNum && x.IsPending());
+			if(indexNew>=0) {//else the list could not be read again, and its last order is another one, which would get the supplies that are added next
+				gridOrders.SetSelected(indexNew,true);
+			}
 			gridOrders.ScrollToEnd();
 			FillGridOrderItem();
 		}
@@ -429,8 +433,12 @@ namespace OpenPmsDental {
 				return;
 			}
 			SupplyOrderItem supplyOrderItemOld=SetupListRefusal.CopyOf(supplyOrderItem);
-			supplyOrderItem.Qty=qtyNew;
-			supplyOrderItem.Price=priceNew;
+			if(qtyOld!=qtyNew) {//only what was typed: the other one can have been changed by somebody else since the list was read
+				supplyOrderItem.Qty=qtyNew;
+			}
+			if(priceOld!=priceNew) {
+				supplyOrderItem.Price=priceNew;
+			}
 			if(SupplyCalls.IsOn()) {//MA-ROUTE-ACCT: with the order's total
 				if(!SetupListsL.TrySave(() => SupplyCalls.Area.SaveRow(supplyOrderItem,supplyOrderItemOld,isNew:false))) {
 					FillGridOrderItem();

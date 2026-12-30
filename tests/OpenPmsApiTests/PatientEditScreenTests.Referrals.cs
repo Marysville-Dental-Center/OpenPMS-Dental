@@ -261,8 +261,10 @@ namespace OpenPmsApi.Tests {
 					FrmRefAttachEdit frmRefAttachEdit=referralRig.Open(new FrmRefAttachEdit { RefAttachCur=RefAttaches.RefreshFiltered(_familyDb.Anna.PatNum,true,0).Single(x => x.ProcNum>0) });
 					WpfControls.UI.ListBox listBox=(WpfControls.UI.ListBox)frmRefAttachEdit.FindName("listSheets");
 					Assert.AreEqual(2,listBox.Items.Count);
+					((WpfControls.UI.TextBox)frmRefAttachEdit.FindName("textNote")).Text="Typed before";
 					WindowRig.CallThis(frmRefAttachEdit,"ShowReferral",_referralDoctor.ReferralNum);
 					Assert.AreEqual(1,listBox.Items.Count);
+					Assert.AreEqual("Typed before",((WpfControls.UI.TextBox)frmRefAttachEdit.FindName("textNote")).Text,"It went back to what was saved.");
 				});
 			}
 		}

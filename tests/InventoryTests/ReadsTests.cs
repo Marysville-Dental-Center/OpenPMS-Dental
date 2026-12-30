@@ -115,5 +115,32 @@ namespace InventoryTests {
 				Assert.AreEqual(0,WindowTests.GetPrivate<GridOD>(formSupplyOrders,"gridItems").ListGridRows.Count);
 			});
 		}
+
+		///<summary>Two people work on one order: a quantity typed here wrote back the price that this window had read. And Show Received left the items of an order that is no longer selected.</summary>
+		[TestMethod]
+		public void SupplyOrders_AQuantityTyped_LeavesAnothersPrice_AndShowReceivedLeavesNoItems() {
+			Supply supply=InvData.Supply();
+			Def def=new Def { Category=DefCat.SupplyCats,ItemName="Synthetic category of the orders",ItemValue="" };
+			Defs.Insert(def);
+			Defs.RefreshCache();
+			DataCore.NonQ("UPDATE supply SET Category="+POut.Long(def.DefNum)+" WHERE SupplyNum="+POut.Long(supply.SupplyNum));
+			SupplyOrderItem supplyOrderItem=InvData.Order((supply,2,1.5)).Single();
+			WindowTests.RunSta(() => {
+				using FormSupplyOrders formSupplyOrders=new FormSupplyOrders();
+				WindowTests.InvokePrivate(formSupplyOrders,"FormSupplyOrders_Load",formSupplyOrders,EventArgs.Empty);
+				List<SupplyOrder> listSupplyOrders=WindowTests.GetPrivate<List<SupplyOrder>>(formSupplyOrders,"_listSupplyOrders");
+				WindowTests.GetPrivate<GridOD>(formSupplyOrders,"gridOrders").SetSelected(listSupplyOrders.FindIndex(x => x.SupplyOrderNum==supplyOrderItem.SupplyOrderNum),true);
+				WindowTests.InvokePrivate(formSupplyOrders,"FillGridOrderItem",true);
+				GridOD gridItems=WindowTests.GetPrivate<GridOD>(formSupplyOrders,"gridItems");
+				DataCore.NonQ("UPDATE supplyorderitem SET Price=9 WHERE SupplyOrderItemNum="+POut.Long(supplyOrderItem.SupplyOrderItemNum));//on another computer
+				gridItems.ListGridRows[0].Cells[2].Text="4";
+				WindowTests.InvokePrivate(formSupplyOrders,"gridItems_CellLeave",formSupplyOrders,new ODGridClickEventArgs(2,0,MouseButtons.Left));
+				SupplyOrderItem supplyOrderItemStored=SupplyOrderItems.SelectOne(supplyOrderItem.SupplyOrderItemNum);
+				Assert.AreEqual((4,9d),(supplyOrderItemStored.Qty,supplyOrderItemStored.Price));
+				Assert.AreEqual(1,gridItems.ListGridRows.Count);
+				WindowTests.InvokePrivate(formSupplyOrders,"checkShowReceived_MouseClick",formSupplyOrders,new MouseEventArgs(MouseButtons.Left,1,0,0,0));
+				Assert.AreEqual(0,gridItems.ListGridRows.Count);
+			});
+		}
 	}
 }

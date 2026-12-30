@@ -610,6 +610,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 
 **Family, referrals and insurance**
 
+- Edit Referral Attachment keeps the note, the dates and the status you typed when you change the referral. They went back to what was saved.
 - Edit Referral Attachment lists the slips of the referral that is shown. The row Guardians has no stray comma. View DOB and View SS# are in the right-click menu once.
 - The super family's list leaves out patients who were merged into somebody else, and turning it off keeps the patient shown.
 - Discount plans: a subscription without an end counts, and of two the first one made is used. Unused Auto Deposit Accounts, Task Categories and Operatory Types can be deleted in Definitions.
@@ -700,6 +701,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 **Time cards, supplies and maintenance**
 
 - Edit Clock Event refuses hours it can't read and more overtime than was clocked. Pay periods can't lie inside another. Printed cards show the week of January 1 as one.
+- Supply Orders: a quantity you type leaves a price that somebody else has just changed. Show Received no longer leaves the items of an order that is not selected any more.
 - Supply counts: resuming an interrupted count sets the number on hand. Repair Stock from Ledger corrects an older one. An order that is not placed is printed as "pending".
 - Raising an adjustment of the stock, or copying a schedule, twice within ten minutes after a lost answer does it once.
 

@@ -174,10 +174,19 @@ namespace OpenPmsDental {
 			if(frmReferralSelect.IsDialogCancel) {
 				return;
 			}
-			ShowReferral(frmReferralSelect.ReferralSelected.ReferralNum);
+			try {
+				ShowReferral(frmReferralSelect.ReferralSelected.ReferralNum);
+			}
+			catch(ApplicationException ex) {
+				MessageBox.Show(ex.Message);
+			}
 		}
 
+		///<summary>Throws ApplicationException for a date that is none, and changes nothing then.</summary>
 		private void ShowReferral(long referralNum) {
+			if(listRefType.SelectedIndex>-1) {//else nothing is shown, because the referral before is gone
+				DataToCur();//what was typed stays, as with Edit Referral
+			}
 			RefAttachCur.ReferralNum=referralNum;
 			FillData();
 			FillSheets();//those of the referral that is shown now

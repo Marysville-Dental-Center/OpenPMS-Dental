@@ -435,13 +435,14 @@ namespace OpenPmsDental {
 			if(e.Col!=6 && e.Col!=7){
 				return;
 			}
-			float onHandOld=_listSupplies[e.Row].LevelOnHand;
+			Supply supply=_listSupplies[e.Row];//the list is read again below, and another supply can stand in this row then
+			float onHandOld=supply.LevelOnHand;
 			float onHandNew=0;
 			try {
 				onHandNew=PIn.Float(gridMain.ListGridRows[e.Row].Cells[6].Text);
 			}
 			catch { }
-			int qtyOld=_listSupplies[e.Row].OrderQty;
+			int qtyOld=supply.OrderQty;
 			int qtyNew=0;
 			try {
 				qtyNew=PIn.Int(gridMain.ListGridRows[e.Row].Cells[7].Text);//0 if not valid input
@@ -451,13 +452,13 @@ namespace OpenPmsDental {
 				FillGrid(false);//no refresh
 			}
 			else{
-				Supply supplyOld=_listSupplies[e.Row].Copy();
-				_listSupplies[e.Row].OrderQty=qtyNew;
-				if(SupplyCalls.IsOn()) {//MA-ROUTE-ACCT
-					SetupListsL.TrySave(() => SupplyCalls.Area.SaveRow(_listSupplies[e.Row],supplyOld,isNew:false));
+				Supply supplyOld=supply.Copy();
+				supply.OrderQty=qtyNew;
+				if(SupplyCalls.IsOn()) {//MA-ROUTE-ACCT: refused, the list has the stored quantity again, also when it can't be read
+					SetupListsL.TrySave(() => SupplyCalls.Area.SaveRow(supply,supplyOld,isNew:false),supply,supplyOld);
 				}
 				else {
-					Supplies.Update(_listSupplies[e.Row]);
+					Supplies.Update(supply);
 				}
 				FillGrid();
 			}
@@ -466,7 +467,7 @@ namespace OpenPmsDental {
 			}
 			else {
 				//The stock ledger takes the difference as an adjustment; LevelOnHand is set from the ledger (inventory tracking).
-				SetupListsL.TrySave(() => InventoryTracking.SetOnHand(_listSupplies[e.Row].SupplyNum,onHandNew));
+				SetupListsL.TrySave(() => InventoryTracking.SetOnHand(supply.SupplyNum,onHandNew));
 				FillGrid();
 			}
 		}
