@@ -76,7 +76,8 @@ Switched off (`ApiRouting.AreasReadInThisBuild` stays empty). The menus reach 27
 | Preferences: Server Connections, and Enterprise, Reports (only the line to the reporting server) | are not offered | the same |
 | Report Setup, Report Server | the tab is not there | the same |
 
-**The wiki ends** (owner), so nothing is built for its windows, its lists among them; what sections 1 to 10 say of them no longer counts.
+**The wiki isn't moved to the API** (owner: a site of its own takes its place), so nothing is built for its windows, its lists among them; what sections 1 to 10 say of them no longer counts. They read and write the database as before, and end when
+the site has replaced them or when the program's own database account is taken away, a later step, whichever is first.
 
 **Setup windows that need the practice's own rows (`ClinicNum` 0) in the list of program properties:** PaySimple, CareCredit, PayConnect, Transworld, EdgeExpress and Podium Setup, and the PDMP rows of Edit Program Link copy the practice's value into a clinic's new row. The service leaves out one such row alone,
 XDR's "Location ID", for a user who is limited to clinics, and XDR Setup copes without it. If it ever leaves out another, that window has to be changed first: it would save empty values.
