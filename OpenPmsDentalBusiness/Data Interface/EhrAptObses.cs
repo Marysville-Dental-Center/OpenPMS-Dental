@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Data;
 using System.Reflection;
 using System.Text;
@@ -13,6 +14,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<EhrAptObs> Refresh(long aptNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<EhrAptObs>>(MethodBase.GetCurrentMethod(),aptNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				return Api.Rows.ApiRows.List<EhrAptObs>(new Api.Rows.EhrAptObsFilter { AptNum=aptNum }).OrderBy(x => x.EhrAptObsNum).ToList();
 			}
 			string command="SELECT * FROM ehraptobs WHERE AptNum = "+POut.Long(aptNum);
 			return Crud.EhrAptObsCrud.SelectMany(command);

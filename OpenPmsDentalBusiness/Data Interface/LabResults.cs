@@ -14,6 +14,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<LabResult>>(MethodBase.GetCurrentMethod(),labPanelNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				return Api.Rows.ApiRows.List<LabResult>(new Api.Rows.LabResultFilter { LabPanelNum=labPanelNum }).OrderBy(x => x.LabResultNum).ToList();
+			}
 			string command="SELECT * FROM labresult WHERE LabPanelNum = "+POut.Long(labPanelNum);
 			return Crud.LabResultCrud.SelectMany(command);
 		}

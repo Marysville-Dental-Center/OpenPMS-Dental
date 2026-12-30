@@ -67,6 +67,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<EhrSummaryCcd>>(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				return Api.Rows.ApiRows.List<EhrSummaryCcd>(new Api.Rows.EhrSummaryCcdFilter { PatNum=patNum }).OrderBy(x => x.DateSummary).ThenBy(x => x.EhrSummaryCcdNum).ToList();
+			}
 			string command="SELECT * FROM ehrsummaryccd WHERE PatNum = "+POut.Long(patNum)+" ORDER BY DateSummary";
 			return Crud.EhrSummaryCcdCrud.SelectMany(command);
 		}

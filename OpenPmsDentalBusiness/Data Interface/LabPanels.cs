@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Data;
 using System.Reflection;
 using System.Text;
@@ -14,6 +15,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<LabPanel>>(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				return Api.Rows.ApiRows.List<LabPanel>(new Api.Rows.LabPanelFilter { PatNum=patNum }).OrderBy(x => x.LabPanelNum).ToList();
+			}
 			string command="SELECT * FROM labpanel WHERE PatNum="+POut.Long(patNum);
 			return Crud.LabPanelCrud.SelectMany(command);
 		}
@@ -22,6 +26,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<LabPanel> GetPanelsForOrder(long medicalOrderNum) {
 			if(medicalOrderNum==0) {
 				return new List<LabPanel>();
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				return Api.Rows.ApiRows.List<LabPanel>(new Api.Rows.LabPanelFilter { MedicalOrderNum=medicalOrderNum }).OrderBy(x => x.LabPanelNum).ToList();
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<LabPanel>>(MethodBase.GetCurrentMethod(),medicalOrderNum);
@@ -133,6 +140,9 @@ namespace OpenPmsDentalBusiness{
 		public static LabPanel GetOne(long labPanelNum){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetObject<LabPanel>(MethodBase.GetCurrentMethod(),labPanelNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				return Api.Rows.ApiRows.Get<LabPanel>(labPanelNum);
 			}
 			return Crud.LabPanelCrud.SelectOne(labPanelNum);
 		}

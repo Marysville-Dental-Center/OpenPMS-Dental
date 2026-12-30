@@ -115,7 +115,7 @@ ebill	3	4
 eclipboardimagecapture	0	1
 eclipboardimagecapturedef	0	1
 eclipboardsheetdef	0	3
-eduresource	4	8
+eduresource	3	7
 eform	3	5
 eformdef	3	2
 eformfield	3	3
@@ -235,7 +235,7 @@ maintitem	2	1
 maintrecord	3	3
 maintrecordvalue	2	2
 maintstep	1	1
-medicalorder	3	8
+medicalorder	3	7
 medication	5	16
 medicationpat	9	29
 medlab	4	10

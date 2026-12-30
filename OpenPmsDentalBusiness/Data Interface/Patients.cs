@@ -1586,6 +1586,9 @@ namespace OpenPmsDentalBusiness {
 				return Patients.GetPat(PIn.Long(IDNumber));
 			}
 			else {
+				if(Api.ApiRouting.IsReadInThisBuild(Api.ApiArea.Clinical)) {//READS-EHR, part 2: the API has no question for a number that another system gave. The one caller, a pasted lab message, then has the user attach the patient.
+					return null;
+				}
 				OIDExternal oidExt=OIDExternals.GetByRootAndExtension(OID,IDNumber);
 				if(oidExt==null || oidExt.IDType!=IdentifierType.Patient) {
 					return null;//OID either not found, or does not represent a patient.

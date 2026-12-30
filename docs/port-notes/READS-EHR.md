@@ -67,6 +67,8 @@ FLO lists a patient's orders and counts the results of each: `EhrLab.ListEhrLabR
 - **One order:** `getEhrLabWhole` has it with everything it is saved with, and the window takes it already where the area is saved through the API (`LabSaves.GetWhole`). Opened from the list the program first uses the row, then the whole. **Nothing is missing.**
 - **Pictures of an order:** `listEhrLabImages` with the lab, and the documents of the patient, which the Images module has.
 - **A message pasted in** (FLO, `FormEhrLabOrderImport`): each order in it is looked for by its two numbers. `listEhrLabs` has `OrderNumber` and `OrderUniversalID` for that. Reading the message stays the program's; saving it is `saveEhrLab`.
+- **The patient of a pasted message** is found by the program's own number (`oidinternal`). A number that another system gave (`oidexternal`) has no question in the API, and gets none for this: `Patients.GetByGUID` then finds nobody, and the import window opens, as for any
+  message of an unknown patient, where the user attaches the patient. The only difference: a message whose foreign number belongs to the patient of the window is no longer stored without that step.
 - **The rules for clinical decisions** (`EhrTriggers.TriggerMatch`) read the patient's problems, medications, allergies, vital signs and labs. They belong with the Chart's answer, not here.
 
 The older windows of lab panels (`FormEhrLabPanels`, `FormEhrLabPanelEdit`, `FormEhrLabPanelImport`) are opened from a medical order only; `listLabPanels` with the patient, and `listLabResults` with the panel, are their two questions, and stay two.
@@ -111,7 +113,7 @@ The older windows of lab panels (`FormEhrLabPanels`, `FormEhrLabPanelEdit`, `For
 
 Compared again at `1f9aeda8b`, whose client has `listMedLabOrders`, `getMedLabReport` and `getMedLabMessage`. Switched off (`ApiArea.Clinical`), as every read; the direct way stays as it is but for MD3 and MD5.
 
-**Built so far:** the list (`FormMedLabs`, `MedLabReads`, `MedLabWindowTests`). It still opens the lab from the database: Medical Lab Edit waits for the last line of this part.
+**Built:** the list (`FormMedLabs`, `MedLabReads`, `MedLabWindowTests`), and Medical Lab Edit with its history, its messages and the choice of the patient (`MedLabReportData`, `FormMedLabEdit.Reads.cs`, `MedLabReportTests`), also from an alert.
 
 | Window | Calls | |
 |---|---|---|
@@ -142,9 +144,10 @@ Compared again at `1f9aeda8b`, whose client has `listMedLabOrders`, `getMedLabRe
 
 **MD5, corrected in the direct way:** the row held patient, specimen and the laboratory's specimen in one text with commas, and was taken apart again when it was opened: a specimen number with a comma opened nothing. The row holds the three now.
 
-**Whose the message is: open.** Medical Lab Edit warns when the laboratory's message names another patient than the chart (`MedLabPatientCheck.GetDifference`). Charts merged into the patient's count too, and the answer does not have them; and while `PatientDOBMasked` is on the
+**Whose the message is.** Medical Lab Edit warns when the laboratory's message names another patient than the chart (`MedLabPatientCheck.GetDifference`). Charts merged into the patient's count too, and the answer does not have them; and while `PatientDOBMasked` is on the
 answer leaves the chart's birth date out for everybody, though the message still has its own. From this answer the client would warn wrongly, or not where it must. So the service says it, by the rule of its own alert at the import: `PatientDifference` of each report, null for the same patient, or `Name`, `Birthdate`, `NameAndBirthdate`. A chart that was merged into the patient's counts as theirs, and
-it is worked out with the values as they are stored: the answer says only that something differs. Agreed 2026-12-29, for the client after `1f9aeda8b`; Medical Lab Edit reads through the API only when it is there.
+it is worked out with the values as they are stored: the answer says only that something differs. A word that the program does not know, or a missing one, makes the answer unusable: a warning is never left out in silence.
+A patient chosen in the window before it is saved is compared by what is known of them: a chart merged into theirs is another one then, and a hidden birth date is not compared, which the window says.
 
 # Part 7. What the API doesn't have
 
@@ -154,3 +157,23 @@ The calculation has no operation yet; it comes later. Nothing is taken out.
 |---|---|---|
 | Measure Calc (`FormEhrMeasureCalc`): the calculation of about 56 measures with the work tables of `EhrMeasures` | opens, with its words where the progress stands; the providers, the stage, the days, Refresh and Print are off; nothing is asked and no work table is made | "The calculation of the measures isn't available through the OpenPMS API yet." |
 | A measure's detail (`FormEhrMeasureCalcDetail`) | can't be opened: Measure Calc has no rows | none |
+
+# Part 8. The plain rows
+
+Many of these windows, and the makers of the CCD documents, ask for the rows of one table by the patient, the appointment or the order, or for one row by its number. The API has these lists (`ApiRows`), with all columns that are used; so each such method asks there where
+the area is read through the API (`ApiRouting.IsReadRouted`, `ApiArea.Clinical`), and every caller is served by it. Nothing new is asked of the service.
+
+| Methods | |
+|---|---|
+| `EhrNotPerformeds.Refresh` | |
+| `VaccinePats.Refresh`, `VaccineObses.GetForVaccine` | |
+| `EhrMeasureEvents.Refresh` | |
+| `EhrAmendments.Refresh`, `EhrCarePlans.Refresh`, `EhrSummaryCcds.Refresh`, `EhrAptObses.Refresh` | `EhrAmendments.GetOne` not: it is asked for the scan of a practice that keeps images in the database, which the row does not have |
+| `MedicalOrders.GetOne`, `GetOrderTable`, `GetLabsByDate`, `LabPanels.Refresh`, `GetOne`, `GetPanelsForOrder`, `LabResults.GetForPanel`, `GetAllForPatient`; `Procedures.GetProcsForFormProcBandingSelect` | |
+| `MedicationPats.GetOne`, `DrugUnits.GetOne`; `Medications.GetMedicationsByPat`, `AllergyDefs.GetByDescription` | the medications of the patient's rows are taken from the program's cache; the allergies are a small list, read whole |
+
+The vital signs, the measure events by their kind and one row of `EhrNotPerformeds` and `Diseases` come with the Chart.
+
+The order is that of the program's question, and the row's number where that leaves it open: the database gives rows of the same day in any order. Compared by `EhrReads` in `tests/ApiTrialTests` (READS-G10).
+
+**Still open before the access to the database ends:** the measures (Measure Calc, and the grid of the EHR window): their calculation moves as a whole, later; nothing of it is given up.

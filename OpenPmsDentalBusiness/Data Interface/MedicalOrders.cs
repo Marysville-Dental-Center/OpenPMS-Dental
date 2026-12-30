@@ -10,6 +10,15 @@ using System.Linq;
 namespace OpenPmsDentalBusiness{
 	///<summary></summary>
 	public class MedicalOrders{
+		///<summary>All orders of the patient, the discontinued ones too, by number.</summary>
+		private static List<MedicalOrder> GetForPat(long patNum) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				return ApiRows.List<MedicalOrder>(new MedicalOrderFilter { PatNum=patNum }).OrderBy(x => x.MedicalOrderNum).ToList();
+			}
+			return Crud.MedicalOrderCrud.SelectMany("SELECT * FROM medicalorder WHERE PatNum="+POut.Long(patNum)+" ORDER BY MedicalOrderNum");
+		}
+
 		///<summary></summary>
 		public static DataTable GetOrderTable(long patNum,bool includeDiscontinued){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
@@ -26,20 +35,18 @@ namespace OpenPmsDentalBusiness{
 			table.Columns.Add("status");
 			table.Columns.Add("type");
 			List<DataRow> listDataRows=new List<DataRow>();
-			string command="SELECT DateTimeOrder,Description,IsDiscontinued,MedicalOrderNum,MedOrderType,ProvNum "
-				+"FROM medicalorder WHERE PatNum = "+POut.Long(patNum);
+			List<MedicalOrder> listMedicalOrders=GetForPat(patNum);
 			if(!includeDiscontinued) {//only include current orders
-				command+=" AND IsDiscontinued=0";//false
+				listMedicalOrders=listMedicalOrders.FindAll(x => !x.IsDiscontinued);
 			}
-			DataTable tableRaw=Db.GetTable(command);
-			for(int i=0;i<tableRaw.Rows.Count;i++) {
+			for(int i=0;i<listMedicalOrders.Count;i++) {
 				dataRow=table.NewRow();
-				DateTime dateT=PIn.DateT(tableRaw.Rows[i]["DateTimeOrder"].ToString());
-				MedicalOrderType medicalOrderType=(MedicalOrderType)PIn.Int(tableRaw.Rows[i]["MedOrderType"].ToString());
-				long medicalOrderNum=PIn.Long(tableRaw.Rows[i]["MedicalOrderNum"].ToString());
+				DateTime dateT=listMedicalOrders[i].DateTimeOrder;
+				MedicalOrderType medicalOrderType=listMedicalOrders[i].MedOrderType;
+				long medicalOrderNum=listMedicalOrders[i].MedicalOrderNum;
 				dataRow["DateTime"]=dateT;
 				dataRow["date"]=dateT.ToShortDateString();
-				dataRow["description"]=PIn.String(tableRaw.Rows[i]["Description"].ToString());
+				dataRow["description"]=listMedicalOrders[i].Description;
 				if(medicalOrderType==MedicalOrderType.Laboratory) {
 					List<LabPanel> listLabPanelsForOrder=LabPanels.GetPanelsForOrder(medicalOrderNum);
 					for(int p=0;p<listLabPanelsForOrder.Count;p++){
@@ -53,8 +60,8 @@ namespace OpenPmsDentalBusiness{
 				}
 				dataRow["MedicalOrderNum"]=medicalOrderNum.ToString();
 				dataRow["MedicationPatNum"]="0";
-				dataRow["prov"]=Providers.GetAbbr(PIn.Long(tableRaw.Rows[i]["ProvNum"].ToString()));
-				bool isDiscontinued=PIn.Bool(tableRaw.Rows[i]["IsDiscontinued"].ToString());
+				dataRow["prov"]=Providers.GetAbbr(listMedicalOrders[i].ProvNum);
+				bool isDiscontinued=listMedicalOrders[i].IsDiscontinued;
 				if(isDiscontinued) {
 					dataRow["status"]="Discontinued";
 				}
@@ -137,12 +144,7 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<MedicalOrder>>(MethodBase.GetCurrentMethod(),patNum,dateStart,dateStop);
 			}
-			string command="SELECT * FROM medicalorder WHERE MedOrderType="+POut.Int((int)MedicalOrderType.Laboratory)+" "
-				+"AND PatNum="+POut.Long(patNum)+" "
-				+"AND DATE(DateTimeOrder) >= "+POut.Date(dateStart)+" "
-				+"AND DATE(DateTimeOrder) <= "+POut.Date(dateStop);
-			//NOT EXISTS(SELECT * FROM labpanel WHERE labpanel.MedicalOrderNum=medicalorder.MedicalOrderNum)";
-			return Crud.MedicalOrderCrud.SelectMany(command);
+			return GetForPat(patNum).FindAll(x => x.MedOrderType==MedicalOrderType.Laboratory && x.DateTimeOrder.Date>=dateStart.Date && x.DateTimeOrder.Date<=dateStop.Date);
 		}
 
 		///<summary></summary>
@@ -163,6 +165,9 @@ namespace OpenPmsDentalBusiness{
 		public static MedicalOrder GetOne(long medicalOrderNum){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetObject<MedicalOrder>(MethodBase.GetCurrentMethod(),medicalOrderNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				return Api.Rows.ApiRows.Get<MedicalOrder>(medicalOrderNum);
 			}
 			return Crud.MedicalOrderCrud.SelectOne(medicalOrderNum);
 		}

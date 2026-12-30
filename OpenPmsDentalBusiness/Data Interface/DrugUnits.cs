@@ -75,6 +75,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetObject<DrugUnit>(MethodBase.GetCurrentMethod(),drugUnitNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				return ApiRows.Get<DrugUnit>(drugUnitNum);
+			}
 			return Crud.DrugUnitCrud.SelectOne(drugUnitNum);
 		}
 

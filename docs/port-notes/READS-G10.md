@@ -83,7 +83,7 @@ Looked through for the same: no other list is read anew on each read of a screen
 |---|---|
 | The schedule ([READS-S2](READS-S2.md)) | the whole day as the module shows it, in one call; and each of the 8 methods with a line for the API |
 | The lists in memory ([READS-L1](READS-L1.md)) | each of them, and all at once |
-| Vaccines ([READS-G, G5](READS-G.md#g5-plain-rows-and-lists-apirows)) | a patient's vaccines, the observations of one. The program's methods have no line for the API yet, so the read itself says how the API is asked |
+| The EHR's plain rows ([READS-EHR](READS-EHR.md#part-8-the-plain-rows)) | 21 methods that read one table by its patient, appointment or order, or one row by its number, vaccines and their observations among them: the owners with the most rows, and one that has none |
 | Select Patient ([READS-S1](READS-S1.md)) | the list for each box that somebody can type in, each order, two pages, Get All, the user's clinics |
 | The Audit Trail ([READS-AUDIT](READS-AUDIT.md)) | the window by each filter, with its own line in the log, and the audit button of each of the 7 kinds of record. Only lines up to yesterday, as the trial writes some today |
 | Tasks and the inbox ([READS-TASKS](READS-TASKS.md)) | a tab or an open list with its notes, attachments and figures; Search; the tasks of an appointment; every list; the tasks that the user follows; the alerts; the unfinalized payments; a box of the e-mail inbox. A user limited to clinics sees only the tasks of these and of no clinic, as the owner decided for the API (T1); the direct answer is cut to that before it is compared |

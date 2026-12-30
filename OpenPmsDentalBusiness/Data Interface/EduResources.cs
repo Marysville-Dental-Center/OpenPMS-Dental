@@ -19,7 +19,7 @@ namespace OpenPmsDentalBusiness{
 			List<MedicationPat> listMedicationPats=MedicationPats.Refresh(patNum,false);
 			List<LabResult> listLabResults=LabResults.GetAllForPatient(patNum);
 			List<EhrLabResult> listEhrLabResults=EhrLabResults.GetAllForPatient(patNum);
-			List<EduResource> listEduResourcesAll=Crud.EduResourceCrud.SelectMany("SELECT * FROM eduresource");
+			List<EduResource> listEduResourcesAll=SelectAll();
 			List<EhrMeasureEvent> listEhrMeasureEventsTobacco=EhrMeasureEvents.RefreshByType(patNum,EhrMeasureEventType.TobaccoUseAssessed)
 				.FindAll(x => x.CodeSystemResult=="SNOMEDCT");
 			List<EduResource> listEduResourcesRet = new List<EduResource>();

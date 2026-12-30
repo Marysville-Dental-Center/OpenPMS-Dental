@@ -420,7 +420,35 @@ INSERT INTO orthochartrow (OrthoChartRowNum,PatNum,DateTimeService,UserNum,ProvN
   (8000402,8000401,CURDATE() - INTERVAL 70 DAY + INTERVAL 10 HOUR,0,2,''),(8000403,8000401,CURDATE() - INTERVAL 70 DAY + INTERVAL 10 HOUR,0,0,''),(8000404,8000402,CURDATE() - INTERVAL 20 DAY,0,1,'');
 INSERT INTO orthochart (OrthoChartNum,PatNum,DateService,FieldName,FieldValue,UserNum,ProvNum,OrthoChartRowNum) VALUES (8000401,8000401,CURDATE() - INTERVAL 40 DAY,'Wire','Sample 16',0,0,8000401),
   (8000402,8000401,CURDATE() - INTERVAL 40 DAY,'Elastics','Sample',0,0,8000401),(8000403,8000401,CURDATE() - INTERVAL 70 DAY,'Wire','Sample 14',0,0,8000402),(8000404,8000402,CURDATE() - INTERVAL 20 DAY,'Wire','Sample 18',0,0,8000404);
-INSERT INTO patfield (PatNum,FieldName,FieldValue) VALUES (8000401,'Sample field','violet'),(8000401,'Another field','2');";
+INSERT INTO patfield (PatNum,FieldName,FieldValue) VALUES (8000401,'Sample field','violet'),(8000401,'Another field','2');"+SQL_EHR;
+
+		///<summary>The EHR's plain rows of one patient: what was not performed, with its reason; measure events of three kinds; an amendment; care
+		///plans; observations of an appointment; an order of a laboratory with its panels and results; summaries; a medication, a unit and an allergy.</summary>
+		private const string SQL_EHR=@"
+INSERT INTO ehrnotperformed (EhrNotPerformedNum,PatNum,ProvNum,CodeValue,CodeSystem,CodeValueReason,CodeSystemReason,Note,DateEntry) VALUES
+  (8000401,8000401,1,'39156-5','LOINC','183932001','SNOMEDCT','Sample reason',CURDATE() - INTERVAL 5 DAY),(8000402,8000401,1,'8480-6','LOINC','','','',CURDATE() - INTERVAL 9 DAY);
+INSERT INTO ehrmeasureevent (EhrMeasureEventNum,DateTEvent,EventType,PatNum,MoreInfo,CodeValueEvent,CodeSystemEvent,CodeValueResult,CodeSystemResult,FKey) VALUES
+  (8000401,NOW() - INTERVAL 3 DAY,"+EVENT_EDUCATION+@",8000401,'Sample','','','','',0),(8000402,NOW() - INTERVAL 8 DAY,"+EVENT_TOBACCO+@",8000401,'','11366-2','LOINC','8517006','SNOMEDCT',0),
+  (8000403,NOW() - INTERVAL 2 DAY,"+EVENT_OTHER+@",8000401,'','','','','',0);
+INSERT INTO ehramendment (EhrAmendmentNum,PatNum,IsAccepted,Description,Source,SourceName,FileName,RawBase64,DateTRequest,DateTAcceptDeny,DateTAppend) VALUES
+  (8000401,8000401,1,'Sample amendment',1,'Sample','','',NOW() - INTERVAL 6 DAY,NOW() - INTERVAL 5 DAY,'0001-01-01'),(8000402,8000401,0,'Another','0','','','',NOW() - INTERVAL 7 DAY,'0001-01-01','0001-01-01');
+INSERT INTO ehrcareplan (EhrCarePlanNum,PatNum,SnomedEducation,Instructions,DatePlanned) VALUES (8000401,8000401,'311401005','Sample instructions',CURDATE() - INTERVAL 1 DAY),(8000402,8000401,'','',CURDATE() - INTERVAL 4 DAY);
+INSERT INTO ehraptobs (EhrAptObsNum,AptNum,IdentifyingCode,ValType,ValReported,UcumCode,ValCodeSystem) VALUES (8000401,8000001,1,1,'Sample','',''),(8000402,8000001,0,0,'38','a','');
+INSERT INTO medicalorder (MedicalOrderNum,MedOrderType,PatNum,DateTimeOrder,Description,IsDiscontinued,ProvNum) VALUES (8000401,0,8000401,NOW() - INTERVAL 5 DAY,'Sample order',0,1),(8000402,1,8000401,NOW() - INTERVAL 6 DAY,'Sample image',1,1);
+INSERT INTO labpanel (LabPanelNum,PatNum,RawMessage,LabNameAddress,SpecimenCondition,SpecimenSource,ServiceId,ServiceName,MedicalOrderNum) VALUES
+  (8000401,8000401,'','Sample Laboratory','','','24331-1','Sample panel',8000401),(8000402,8000401,'','Sample Laboratory','','','','Another',8000401);
+INSERT INTO labresult (LabResultNum,LabPanelNum,DateTimeTest,TestName,DateTStamp,TestID,ObsValue,ObsUnits,ObsRange,AbnormalFlag) VALUES (8000401,8000401,NOW() - INTERVAL 4 DAY,'Sample test',NOW(),'14647-2','162','mg/dl','<200',1),
+  (8000402,8000401,NOW() - INTERVAL 4 DAY,'Another',NOW(),'','43','','',0);
+INSERT INTO ehrsummaryccd (EhrSummaryCcdNum,PatNum,DateSummary,ContentSummary,EmailAttachNum) VALUES (8000401,8000401,CURDATE() - INTERVAL 2 DAY,'<sample />',0),(8000402,8000401,CURDATE() - INTERVAL 3 DAY,'<other />',0);
+INSERT INTO medicationpat (MedicationPatNum,PatNum,MedicationNum,PatNote,DateStart,DateStop,ProvNum,MedDescript,RxCui,ErxGuid,IsCpoe) VALUES (8000401,8000401,0,'Sample note',CURDATE() - INTERVAL 30 DAY,'0001-01-01',1,'Sample medication',0,'',0);
+INSERT INTO drugunit (DrugUnitNum,UnitIdentifier,UnitText) VALUES (8000401,'mL','milliliter');
+INSERT INTO allergydef (AllergyDefNum,Description) VALUES (8000401,'Sample allergy');
+UPDATE preference SET ValueString='D8080.t' WHERE PrefName='OrthoBandingCodes';
+INSERT INTO procedurelog (ProcNum,PatNum,ProcDate,ProcStatus,ProcFee,UnitQty,ProvNum,CodeNum,ClinicNum) VALUES
+  (8000491,8000402,CURDATE(),1,900,1,1,8000401,0),(8000492,8000402,CURDATE(),1,20,1,1,(SELECT MIN(CodeNum) FROM (SELECT CodeNum FROM procedurecode) AS codes),0);";
+		private const string EVENT_EDUCATION="0";
+		private const string EVENT_TOBACCO="8";
+		private const string EVENT_OTHER="2";
 
 		///<summary>Supplies with lots, a stock count and materials, time cards, and accounting with entries on both sides of a year's end, two reconciles and a document; a transaction whose deposit and payment are gone.</summary>
 		private const string SQL_OFFICE=@"

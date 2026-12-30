@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Data;
 using System.Reflection;
 using System.Text;
@@ -59,6 +60,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<EhrMeasureEvent> Refresh(long patNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<EhrMeasureEvent>>(MethodBase.GetCurrentMethod(),patNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				return Api.Rows.ApiRows.List<EhrMeasureEvent>(new Api.Rows.EhrMeasureEventFilter { PatNum=patNum }).OrderBy(x => x.DateTEvent).ThenBy(x => x.EhrMeasureEventNum).ToList();
 			}
 			string command="SELECT * FROM ehrmeasureevent WHERE PatNum = "+POut.Long(patNum)+" "
 				+"ORDER BY DateTEvent";

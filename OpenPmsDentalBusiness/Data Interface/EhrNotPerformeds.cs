@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Data;
 using System.Reflection;
 using System.Text;
@@ -93,6 +94,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<EhrNotPerformed> Refresh(long patNum){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<EhrNotPerformed>>(MethodBase.GetCurrentMethod(),patNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				return Api.Rows.ApiRows.List<EhrNotPerformed>(new Api.Rows.EhrNotPerformedFilter { PatNum=patNum }).OrderBy(x => x.DateEntry).ThenBy(x => x.EhrNotPerformedNum).ToList();
 			}
 			string command="SELECT * FROM ehrnotperformed WHERE PatNum = "+POut.Long(patNum)+" ORDER BY DateEntry";
 			return Crud.EhrNotPerformedCrud.SelectMany(command);

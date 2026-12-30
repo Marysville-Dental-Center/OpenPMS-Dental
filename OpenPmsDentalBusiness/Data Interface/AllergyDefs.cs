@@ -54,6 +54,10 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<AllergyDef>(MethodBase.GetCurrentMethod(),allergyDescription);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				string description=(allergyDescription??"").TrimEnd(' ');//compared as the database does, which regards neither case nor spaces at the end
+				return ApiRows.List<AllergyDef>().Where(x => string.Equals(x.Description?.TrimEnd(' '),description,StringComparison.OrdinalIgnoreCase)).OrderBy(x => x.AllergyDefNum).FirstOrDefault();//a small list, read whole
+			}
 			string command="SELECT * FROM allergydef WHERE Description='"+POut.String(allergyDescription)+"'";
 			List<AllergyDef> retVal=Crud.AllergyDefCrud.SelectMany(command);
 			if(retVal.Count>0) {

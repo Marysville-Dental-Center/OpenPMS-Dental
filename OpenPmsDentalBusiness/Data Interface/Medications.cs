@@ -548,6 +548,10 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Medication>>(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				return ApiRows.List<MedicationPat>(new MedicationPatFilter { PatNum=patNum }).Where(x => x.MedicationNum>0).OrderBy(x => x.MedicationPatNum)
+					.Select(x => GetMedication(x.MedicationNum)).Where(x => x!=null).ToList();//one for each row of the patient, as the join gives; the medications are cached
+			}
 			string command="SELECT medication.* "
 				+"FROM medication, medicationpat "
 				+"WHERE medication.MedicationNum=medicationpat.MedicationNum "

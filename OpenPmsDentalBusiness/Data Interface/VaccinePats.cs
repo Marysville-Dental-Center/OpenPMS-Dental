@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Data;
 using System.Reflection;
 using System.Text;
@@ -12,6 +13,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<VaccinePat> Refresh(long patNum){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<VaccinePat>>(MethodBase.GetCurrentMethod(),patNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				return Api.Rows.ApiRows.List<VaccinePat>(new Api.Rows.VaccinePatFilter { PatNum=patNum }).OrderBy(x => x.DateTimeStart).ThenBy(x => x.VaccinePatNum).ToList();
 			}
 			string command="SELECT * FROM vaccinepat WHERE PatNum = "+POut.Long(patNum)+" ORDER BY DateTimeStart";
 			return Crud.VaccinePatCrud.SelectMany(command);

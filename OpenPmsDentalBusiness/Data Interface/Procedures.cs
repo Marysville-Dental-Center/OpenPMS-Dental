@@ -836,6 +836,10 @@ namespace OpenPmsDentalBusiness {
 				return new List<Procedure>();
 			}
 			List<string> listBandingProcedures=OrthoCases.GetListProcTypeProcCodes(PrefName.OrthoBandingCodes);
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Procedures)) {//READS-EHR, part 8
+				List<long> listCodeNums=listBandingProcedures.Select(x => ProcedureCodes.GetCodeNum(x)).Where(x => x>0).ToList();
+				return Api.Rows.ApiRows.List<Procedure>(new Api.Rows.ProcedureFilter { PatNum=patNum }).Where(x => x.ProcStatus==ProcStat.TP && listCodeNums.Contains(x.CodeNum)).OrderBy(x => x.ProcNum).ToList();
+			}
 			string command=$@"SELECT procedurelog.* FROM procedurelog
 				JOIN procedurecode ON procedurelog.CodeNum=procedurecode.CodeNum
 				WHERE procedurelog.PatNum={POut.Long(patNum)}

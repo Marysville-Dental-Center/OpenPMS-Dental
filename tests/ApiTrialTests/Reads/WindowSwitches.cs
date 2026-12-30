@@ -107,6 +107,7 @@ namespace ApiTrialTests.Reads {
 			["LedgerL.IsReadThroughApi"]=OPEN+"the windows of payments, payment plans and cards (READS-PAYMENTS)",
 			["MedLabReads.IsOn"]=OPEN+"the list of Medical Labs",
 			["ControlManage.butBilling_Click"]="only whether there are statements that are not sent: the count of the Billing List, which is compared",
+			["Patients.GetByGUID"]="reads nothing: the API has no question for the number that another system gave, so the user attaches the patient (READS-EHR, part 2)",
 			["FormChargeRun.ShowRun"]=OPEN+"the names of the patients of a run of charges: getBillingChargeRun, listPatients",
 			["AccountChargeRuns.GetPatients"]=OPEN+"the same names",
 			["AccountChargeRunL.ShowSkipped"]=OPEN+"the same names, of those that were skipped",

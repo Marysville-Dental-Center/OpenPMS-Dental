@@ -118,7 +118,7 @@ namespace ApiTrialTests.Reads {
 					if(path.StartsWith("/definitions",StringComparison.Ordinal)) {
 						return AnswerDefinition(recordedRequest,path);
 					}
-					ApiOperation? apiOperation=ReadLists.All.SelectMany(x => x.Operations).FirstOrDefault(x => x.Method==recordedRequest.Method && System.Text.RegularExpressions.Regex.IsMatch(path,"^"+System.Text.RegularExpressions.Regex.Replace(x.PathTemplate,@"\{(PatNum|ProgramNum|CreditCardNum|ClaimPaymentNum|DepositNum|AdjNum|OrthoCaseNum|PayPlanNum)\}","[0-9]+").Replace("{Report}","[A-Za-z]+")+"$"))
+					ApiOperation? apiOperation=ReadLists.All.SelectMany(x => x.Operations).FirstOrDefault(x => x.Method==recordedRequest.Method && System.Text.RegularExpressions.Regex.IsMatch(path,"^"+System.Text.RegularExpressions.Regex.Replace(x.PathTemplate,@"\{\w+Num\}","[0-9]+").Replace("{Report}","[A-Za-z]+")+"$"))
 						??GetPlainByKey(recordedRequest.Method,path);
 					if(apiOperation==null) {
 						return null;
@@ -406,6 +406,16 @@ namespace ApiTrialTests.Reads {
 			}
 			Type type=TableColumns.GetField(apiRowTable.TypeRow,GetColumn(apiRowTable,filter))!.FieldType;
 			return type==typeof(bool) ? (bool.Parse(value) ? 1 : 0) : Convert.ToInt64(Enum.Parse(type,value),CultureInfo.InvariantCulture);
+		}
+
+		///<summary>One row by its number. Null: the operation is no such one.</summary>
+		private static JsonObject? MakeRow(MySqlConnection mySqlConnection,ApiOperation apiOperation,string path) {
+			ApiRowTable? apiRowTable=_arrayTables.FirstOrDefault(x => x.Get?.OperationId==apiOperation.OperationId);
+			if(apiRowTable==null) {
+				return null;
+			}
+			TableBase? row=GetRows(mySqlConnection,apiRowTable.TypeRow,"SELECT * FROM "+apiRowTable.TableName+" WHERE "+apiRowTable.Key+"="+long.Parse(path.Split('/')[2],CultureInfo.InvariantCulture)).FirstOrDefault();
+			return row==null ? MakeGone() : ApiRowValues.ToJson(apiRowTable,row);
 		}
 
 		private static JsonObject MakePage(MySqlConnection mySqlConnection,ApiRowTable apiRowTable,Dictionary<string,string> dictQuery) {
