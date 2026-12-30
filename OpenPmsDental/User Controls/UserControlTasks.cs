@@ -367,10 +367,10 @@ namespace OpenPmsDental {
 			if(!tabControl.TabPages.Contains(tabOpenTickets)) {
 				return;
 			}
-			if(countSet==-1 && TaskReads.IsOn()) {
-				return;//READS-TASKS B3: it comes with the answer
-			}
 			if(countSet==-1) {
+				if(TaskReads.IsOn()) {
+					return;//READS-TASKS B3: it comes with the answer
+				}
 				countSet=Tasks.GetCountOpenTickets(Security.CurUser.UserNum);
 			}
 			tabOpenTickets.Text=Lan.g(this,"Open Tasks")+" ("+countSet.ToString()+")";
@@ -381,10 +381,10 @@ namespace OpenPmsDental {
 			if(!tabControl.TabPages.Contains(tabPatientTickets)) {
 				return;
 			}
-			if(countSet==-1 && FormOpenDental.PatNumCur!=0 && TaskReads.IsOn()) {
-				return;//READS-TASKS B3: it comes with the answer
-			}
 			if(countSet==-1 && FormOpenDental.PatNumCur!=0) {
+				if(TaskReads.IsOn()) {
+					return;//READS-TASKS B3: it comes with the answer
+				}
 				countSet=Tasks.GetCountPatientTickets(FormOpenDental.PatNumCur);
 			}
 			tabPatientTickets.Text=Lan.g(this,"Patient Tasks")+" ("+(countSet==-1?"0":countSet.ToString())+")";

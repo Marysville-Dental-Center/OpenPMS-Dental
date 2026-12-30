@@ -409,7 +409,7 @@ namespace OpenPmsDental {
 						if(!Security.IsAuthorized(EnumPermType.AccountModule)) {
 							return;
 						}
-						if(Patients.GetLim(alertOpenTarget.Num)==null) {
+						if(Patients.GetLim(alertOpenTarget.Num).PatNum==0) {
 							MsgBox.Show(this,"The patient has been deleted.");
 							return;
 						}
@@ -419,7 +419,7 @@ namespace OpenPmsDental {
 						if(!Security.IsAuthorized(EnumPermType.TPModule)) {
 							return;
 						}
-						if(Patients.GetLim(alertOpenTarget.Num)==null) {
+						if(Patients.GetLim(alertOpenTarget.Num).PatNum==0) {
 							MsgBox.Show(this,"This patient was not found. It may have been deleted or merged.");
 							return;
 						}
@@ -482,7 +482,7 @@ namespace OpenPmsDental {
 						}
 						return;
 					case RecordKind.Patient:
-						if(Patients.GetLim(recordName.Num)==null) {
+						if(Patients.GetLim(recordName.Num).PatNum==0) {
 							MsgBox.Show(this,"This patient no longer exists.");
 							return;
 						}

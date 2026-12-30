@@ -4604,7 +4604,7 @@ namespace OpenPmsDental{
 			}
 			List<long> listUserClinicNums=Clinics.GetForUserod(Security.CurUser,!Security.CurUser.ClinicIsRestricted).Select(x=>x.ClinicNum).ToList();
 			Patient patient = Patients.GetLim(patNum);
-			if(patient==null) {
+			if(patient.PatNum==0) {
 				return false;//who no longer exists: whoever goes there says so
 			}
 			if(listUserClinicNums.Contains(patient.ClinicNum) 

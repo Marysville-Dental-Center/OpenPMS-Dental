@@ -457,8 +457,8 @@ namespace OpenPmsDental {
 			if(PatNumCur==0) {
 				return name;
 			}
-			Patient? patient=Patients.GetLim(PatNumCur);
-			return patient==null ? name : name+" - "+patient.GetNameFL();
+			Patient patient=Patients.GetLim(PatNumCur);
+			return patient.PatNum==0 ? name : name+" - "+patient.GetNameFL();
 		}
 
 		private void ModuleWindows_UpdateTitle(EnumModuleType moduleType) {

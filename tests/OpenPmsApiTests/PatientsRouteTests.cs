@@ -279,6 +279,23 @@ namespace OpenPmsApi.Tests {
 			ODException ex=Assert.ThrowsExactly<ODException>(() => Patients.Update(_patient,_patientOld));
 			StringAssert.StartsWith(ex.Message,"This e-mail address is already on another patient's chart");
 		}
+
+		///<summary>An import: a taken address is left out and the rest is saved, without a question before it; another refusal stays one.</summary>
+		[TestMethod]
+		public void UpdateOrLeaveEmailOut_TheRestIsSaved_AndNoDatabaseIsAsked() {
+			string emailOld=_patientOld.Email;
+			_patient.Email="other@example.com";
+			_patient.City="Elsewhere";
+			_kit.Lists.RefusalNext=new FakeSetupListsApi.Refusal(409,"email_taken","Another chart already holds this email");
+			Assert.IsTrue(PatientEmailRule.UpdateOrLeaveEmailOut(_patient,_patientOld));
+			Assert.AreEqual(emailOld,_patient.Email);
+			Assert.AreEqual("{\"City\":\"Elsewhere\",\"SameForFamily\":[]}",_kit.GetBody().ToJsonString());
+			_patient.Email="free@example.com";
+			_kit.Lists.RefusalNext=new FakeSetupListsApi.Refusal(409,"something_else","Not now");
+			Assert.IsFalse(Assert.Throws<Exception>(() => PatientEmailRule.UpdateOrLeaveEmailOut(_patient,_patientOld)) is ODException);
+			Assert.AreEqual("free@example.com",_patient.Email);
+			Assert.IsFalse(PatientEmailRule.UpdateOrLeaveEmailOut(_patient,_patientOld));
+		}
 		#endregion The patient's row
 
 		#region Notes and the orthodontic chart's lock

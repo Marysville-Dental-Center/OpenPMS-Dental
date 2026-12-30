@@ -148,16 +148,16 @@ namespace OpenPmsDentalBusiness
 
 		/// <summary>Duplicate of the same class in Patients.  Gets nine of the most useful fields from the db for the given patnum.</summary>
 		public static Patient GetLim(long patNum) {
-			if(patNum!=0 && Api.PatientsArea.PatientRows.IsOn()) {//PLAIN-READS
+			if(patNum==0) {
+				return new Patient();
+			}
+			if(Api.PatientsArea.PatientRows.IsOn()) {//PLAIN-READS
 				Patient patient=Api.PatientsArea.PatientRows.Get(patNum);
 				return patient==null ? new Patient()
 					: Api.PatientsArea.PatientRows.ToLim(patient,Api.PatientsArea.PatientRows.ColumnsLim.Where(x => x!=nameof(Patient.Birthdate) && x!=nameof(Patient.ClinicNum)));
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Patient>(MethodBase.GetCurrentMethod(),patNum);
-			}
-			if(patNum==0){
-				return new Patient();
 			}
 			string command= 
 				"SELECT PatNum,LName,FName,MiddleI,Preferred,CreditType,Guarantor,HasIns,SSN " 

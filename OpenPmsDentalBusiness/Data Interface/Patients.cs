@@ -1515,14 +1515,14 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Most modules pull this data when refreshing family info for patients.  It is essential that we include deleted patients to avoid concurrency issues.  Not including deleted patients will crash OD when switching between modules after a patient has been deleted by another workstation.</summary>
 		public static List<Family> GetFamilies(List<long> listPatNums) {
-			if(listPatNums!=null && PatientRows.IsOn()) {//PLAIN-READS
+			if(listPatNums==null || listPatNums.Count<1) {
+				return new List<OpenPmsDentalBusiness.Family>();
+			}
+			if(PatientRows.IsOn()) {//PLAIN-READS
 				return PatientRows.GetFamilies(listPatNums);
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Family>>(MethodBase.GetCurrentMethod(),listPatNums);
-			}
-			if(listPatNums==null || listPatNums.Count < 1) {
-				return new List<OpenPmsDentalBusiness.Family>();
 			}
 			string command=@"SELECT DISTINCT f.*,CASE WHEN f.Guarantor != f.PatNum THEN 1 ELSE 0 END AS IsNotGuar 
 				FROM patient p
@@ -2304,15 +2304,15 @@ namespace OpenPmsDentalBusiness {
 
 		/// <summary>Gets the most useful fields from the db for the given patnum.  If invalid PatNum, returns new Patient rather than null.</summary>
 		public static Patient GetLim(long patNum) {
-			if(patNum!=0 && PatientRows.IsOn()) {//PLAIN-READS
+			if(patNum==0) {
+				return new Patient();
+			}
+			if(PatientRows.IsOn()) {//PLAIN-READS
 				Patient patient=PatientRows.Get(patNum);
 				return patient==null ? new Patient() : PatientRows.ToLim(patient,PatientRows.ColumnsLim);
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Patient>(MethodBase.GetCurrentMethod(),patNum);
-			}
-			if(patNum==0){
-				return new Patient();
 			}
 			string command= 
 				"SELECT PatNum,LName,FName,MiddleI,Preferred,CreditType,Guarantor,HasIns,SSN,Birthdate,ClinicNum " 

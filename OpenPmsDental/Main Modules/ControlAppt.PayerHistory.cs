@@ -75,7 +75,7 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.TPModule)) {
 				return;
 			}
-			if(Patients.GetLim(e.PatNum)==null) {
+			if(Patients.GetLim(e.PatNum).PatNum==0) {
 				MsgBox.Show(this,"This patient was not found. It may have been deleted or merged.");
 				return;
 			}

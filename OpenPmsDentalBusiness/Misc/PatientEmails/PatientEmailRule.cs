@@ -180,6 +180,26 @@ namespace OpenPmsDentalBusiness {
 			return true;
 		}
 
+		///<summary>Patients.Update for an import, as KeepEmailIfTaken: true when the address was left out and the rest was saved. Saved through the OpenPMS API, it is the API that knows whether
+		///another patient has the address: with its refusal nothing was stored, and the rest is sent without it.</summary>
+		public static bool UpdateOrLeaveEmailOut(Patient patient,Patient patientOld) {
+			Meth.NoCheckMiddleTierRole();
+			if(!Api.PatientsArea.PatientCalls.IsRouted()) {
+				bool isLeftOut=KeepEmailIfTaken(patient,patientOld.Email);
+				Patients.Update(patient,patientOld);
+				return isLeftOut;
+			}
+			try {
+				Patients.Update(patient,patientOld);
+				return false;
+			}
+			catch(ODException ex) when((ex.InnerException as Api.ApiException)?.Code=="email_taken" && patient.Email!=patientOld.Email) {
+				patient.Email=patientOld.Email;
+				Patients.Update(patient,patientOld);
+				return true;
+			}
+		}
+
 		///<summary>Two of these addresses that the key would count as the same (Add Family's members among themselves), as indexes, or null. The
 		///key's collation ignores case, accents and trailing spaces; this compares the same way.</summary>
 		public static Tuple<int,int>? FindSameAmong(IReadOnlyList<string> listEmails) {

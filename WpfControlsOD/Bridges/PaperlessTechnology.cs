@@ -338,10 +338,9 @@ namespace OpenPmsDental.Bridges{
 			if(txt!="") {
 				note+="Referral specialty: "+txt+"\r\n";
 			}
-			if(PatientEmailRule.KeepEmailIfTaken(pat,patOld.Email)) {//UNIQUE-EMAIL: the rest is saved
+			if(PatientEmailRule.UpdateOrLeaveEmailOut(pat,patOld)) {//UNIQUE-EMAIL: the rest is saved. An error or another refusal of the OpenPMS API: nothing is imported and the files are kept
 				note+="Email (not imported, it is already on another patient's chart): "+GetVal("PAT_EMAIL")+"\r\n";
 			}
-			Patients.Update(pat,patOld);//an error or a refusal of the OpenPMS API: nothing is imported and the files are kept
 			if(File.Exists(dir+"\\"+importMedCsv)) {
 				lines=File.ReadAllLines(dir+"\\"+importMedCsv);
 				if(lines.Length<1) {

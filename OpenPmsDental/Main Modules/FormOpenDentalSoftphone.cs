@@ -80,7 +80,7 @@ namespace OpenPmsDental {
 		///<summary>Whether this database has the chart the API named (called on the thread pool): a chart it does not have gets no Open chart.</summary>
 		private static bool IsPatientInDatabase(long patNum) {
 			bool isThere=true;//a database that does not answer does not take the button away
-			ODException.SwallowAnyException(() => isThere=Patients.GetLim(patNum)!=null);
+			ODException.SwallowAnyException(() => isThere=Patients.GetLim(patNum).PatNum!=0);
 			return isThere;
 		}
 

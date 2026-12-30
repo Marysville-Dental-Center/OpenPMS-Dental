@@ -77,6 +77,17 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(PatRestrictions.IsRestricted(8,PatRestrict.ApptSchedule));
 		}
 
+		///<summary>Nobody has no name, no family and no links, and the API is not asked for them.</summary>
+		[TestMethod]
+		public void Nobody_IsNotAskedFor() {
+			using PlainRowsKit plainRowsKit=new PlainRowsKit(ApiArea.Patients,ApiArea.InsuranceSetup);
+			Assert.AreEqual(0,Patients.GetLim(0).PatNum);
+			Assert.AreEqual(0,OpenPmsDentalBusiness.Family.GetLim(0).PatNum);
+			Assert.AreEqual(0,Patients.GetFamilies(null).Count+Patients.GetFamilies(new List<long>()).Count+PatientLinks.GetMergeLinks(new List<long>()).Count);
+			Assert.AreEqual(0,InsPlans.RefreshForSubList(null).Count+InsPlans.RefreshForSubList(new List<OpenPmsDentalBusiness.InsSub>()).Count);
+			Assert.AreEqual("",string.Join("\n",plainRowsKit.TakeRequests()));
+		}
+
 		///<summary>A merge archives the chart it is made from: of a family only those are asked for, one by one, since the API has the answer for one patient.</summary>
 		[TestMethod]
 		public void WhoWasMerged_IsAskedForTheArchivedOnesOfAFamily() {
@@ -91,7 +102,7 @@ namespace OpenPmsApi.Tests {
 			}
 			plainRowsKit.TakeRequests();
 			List<long> listPatNums=new List<long> { patNumKept,patNumMerged,patNumArchived };
-			List<OpenPmsDentalBusiness.PatientLink> listPatientLinks=PatientLinks.GetLinks(listPatNums,PatientLinkType.Merge);
+			List<OpenPmsDentalBusiness.PatientLink> listPatientLinks=PatientLinks.GetMergeLinks(listPatNums);
 			CollectionAssert.AreEqual(new[] { patNumMerged },listPatNums.FindAll(x => PatientLinks.WasPatientMerged(x,listPatientLinks)));
 			CollectionAssert.AreEqual(new[] { patNumKept },listPatientLinks.Select(x => x.PatNumTo).ToList());
 			CollectionAssert.AreEqual(new[] { "GET /patients/"+patNumMerged+"/MergedInto","GET /patients/"+patNumArchived+"/MergedInto" },

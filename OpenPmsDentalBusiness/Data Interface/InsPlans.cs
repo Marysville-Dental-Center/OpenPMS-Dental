@@ -174,14 +174,14 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Gets List of plans based on the subList.  The list won't be in the same order.</summary>
 		public static List<InsPlan> RefreshForSubList(List<InsSub> listInsSubs) {
-			if(listInsSubs!=null && InsuranceRows.IsOn()) {//PLAIN-READS
+			if(listInsSubs==null || listInsSubs.Count==0) {
+				return new List<InsPlan>();
+			}
+			if(InsuranceRows.IsOn()) {//PLAIN-READS
 				return InsuranceRows.GetInsPlans(listInsSubs.Select(x => x.PlanNum));
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<InsPlan>>(MethodBase.GetCurrentMethod(),listInsSubs);
-			}
-			if(listInsSubs==null || listInsSubs.Count==0) {
-				return new List<InsPlan>();
 			}
 			string command="SELECT * FROM insplan WHERE PlanNum IN("+string.Join(",",listInsSubs.Select(x => POut.Long(x.PlanNum)))+")";
 			return Crud.InsPlanCrud.SelectMany(command);

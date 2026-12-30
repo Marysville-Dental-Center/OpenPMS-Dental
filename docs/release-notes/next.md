@@ -1174,7 +1174,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 ([port note](../port-notes/READS-RD6.md))
 
 - **Go To for a patient who no longer exists** says so: in the Billing List, the A/R Manager, Online Payments and the payment plan's windows. A statement, an account sent for collection, a payment or a plan can outlive its patient's row,
-  and the program stopped with an error there. A double-click on such a payment in Online Payments says the same.
+  and the program stopped with an error there. A double-click on such a payment in Online Payments says the same. From an alert, a named record or a payer's mark in the schedule it is said too: the module opened on
+  nobody there. In a practice with clinics, a task of a patient who no longer exists says that, and not that the patient belongs to another clinic.
 - With a date range, the message about incomplete procedures on claims also named completed ones, when the claim is in the range and its procedure is not. It names only those that are not complete.
 - The super family's list no longer shows the patients of other families who were merged into somebody else.
 - With the super family's list turned off again, the patient shown stays the patient of the whole program; it had become the head of the family.

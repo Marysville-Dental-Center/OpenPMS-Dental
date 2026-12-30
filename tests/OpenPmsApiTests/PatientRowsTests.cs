@@ -87,6 +87,16 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,Patients.GetLim(999999).PatNum,"a new row and no null, as from the database");
 		}
 
+		///<summary>So a question whether somebody still exists is one for the number: with null, the message about a deleted patient never came.</summary>
+		[TestMethod]
+		public void GetLim_IsNeverComparedWithNull() {
+			System.Text.RegularExpressions.Regex regex=new System.Text.RegularExpressions.Regex(@"Patients\.GetLim\((?:[^()]|\([^()]*\))*\)\s*[!=]=\s*null");
+			List<string> listFound=new[] { "OpenPmsDental","OpenPmsDentalBusiness","WpfControlsOD" }
+				.SelectMany(x => System.IO.Directory.GetFiles(System.IO.Path.Combine(ApiAreaTests.FindRepoRoot(),x),"*.cs",System.IO.SearchOption.AllDirectories))
+				.Where(x => regex.IsMatch(System.IO.File.ReadAllText(x))).Select(x => System.IO.Path.GetFileName(x)).ToList();
+			Assert.AreEqual("",string.Join(", ",listFound));
+		}
+
 		///<summary>GetLim has eleven columns, Family.GetLim nine and GetLimForPats nine or ten, as from the database: whoever counts on another being empty is not surprised.</summary>
 		[TestMethod]
 		public void AFewColumns_AreTheSameFewAsFromTheDatabase() {
