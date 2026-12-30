@@ -14,7 +14,7 @@ The windows that choose, show and change an insurance plan, for package RD-6 of 
 | 6 | The Insurance Verification List | built |
 | 7 | A request for benefits with its answer, and the history of these requests | built |
 | 8 | Trojan's plan files, read when the program starts | built |
-| 9 | The form for a Canadian payer's answer (`FormCCDPrint`) | waits for the API. Read through the API, the program says that it isn't available yet, and nothing is read or printed. When the payer wants the claim in the mail, it says that too: the paper claim is printed from Edit Claim. Everything else for Canada works |
+| 9 | The form for a Canadian payer's answer (`FormCCDPrint`) | waits for the API. Read through the API, the program says that it isn't available yet, and nothing is read or printed. When the payer wants the claim in the mail, it says that too: the paper claim is printed from Edit Claim. What it needs is written down for Canada's own step ([legacy-claims-sending.md](../specs/legacy-claims-sending.md), section 7) |
 
 Insurance Remaining goes with the Treatment Plan's figures ([READS-TP](READS-TP.md)).
 

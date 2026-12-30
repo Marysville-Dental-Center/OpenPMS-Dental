@@ -401,6 +401,11 @@ ends bug 5.
 **Import again by hand** (FormCCDPrint.cs:374-418): **postCanadianEob**, the same posting from what the program reads in the stored message, with today's three refusals in
 their words (380, 384, 388) and `InsPayCreate`.
 
+**The form of a payer's answer** (`FormCCDPrint`; read through the API it only says that it isn't available yet). It needs no new operation. The patient, the plans, the claim and its procedures have
+readers through the API already. The message that was sent (`Etranss.GetForSequenceNumberCanada`), for fields that the answer lacks, is the newest row of `listEtrans` with that `OfficeSequenceNumber`, if
+its `ClaimNum` is the answer's (the form of today does not compare it; an answer without a claim takes the newest), and its text comes from `getEtransEdit`. The predetermination number (G01 of the newest
+`PredetermEOB_CA`) is in the claim's rows of `listEtrans` and that row's text. The form asks all of it once, behind the progress window, and gives it to the copies and the embedded answers that it opens itself.
+
 **The size of this part.** The API's claims code leaves Canada out everywhere: no lab rows of a claim (`claims/create/delete.rs`, `claims/rows.rs`), none in estimates, no
 seven-procedure limit (ClaimL.cs:426), no Canadian fields checked. With the setting on it would make, edit and estimate every Canadian claim. So Canada needs the claims
 area ported for its rules first, not only its sending. It comes later, as its own step (section 11, 1).
