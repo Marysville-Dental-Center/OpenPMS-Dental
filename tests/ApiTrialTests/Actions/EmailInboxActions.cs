@@ -39,6 +39,17 @@ namespace ApiTrialTests.Actions {
 			}) { ChangesNothing="it only reads" },
 			#region Read and unread
 			new TrialAction("A new message is shown with a click",ArrangeUnread,x => InInbox(x,form => Click(x,form,"first"),"first")),
+			//Without a patient only who sees the mailbox reaches it: the user's own here, and that of a clinic that the user may use. For the runs of refusals.
+			new TrialAction("A new message without a patient, in one's own mailbox, is marked read and gets a patient",x => {
+				ArrangePatient(x);
+				AddMessage(x,"first",EmailSentOrReceived.Received,patient:"");
+			},x => MarkAndGive(x,"patient")),
+			new TrialAction("A new message without a patient, in the mailbox of a clinic, is marked read and gets a patient",x => {
+				ArrangeMailboxes(x);
+				AddMessage(x,"first",EmailSentOrReceived.Received,patient:"",actionChange:y => y.ToAddress=y.RecipientAddress=DataCore.GetScalar("SELECT EmailUsername FROM emailaddress WHERE EmailAddressNum="
+					+POut.Long(x.Keys["another clinic's"])));
+			},x => MarkAndGive(x,"patient")),
+			new TrialAction("A new message of a patient, in one's own mailbox, is marked read and gets another patient",ArrangeTwoPatients,x => MarkAndGive(x,"other")),
 			new TrialAction("A new message is opened with a double click",ArrangeUnread,x => InInbox(x,form => {
 				Press(form,"gridInboxSent_CellDoubleClick",null,new ODGridClickEventArgs(COLUMN_SUBJECT,GetRow(x,form,"first"),MouseButtons.Left));
 				foreach(FormEmailMessageEdit formEmailMessageEdit in Application.OpenForms.OfType<FormEmailMessageEdit>().ToList()) {//it stays open beside the inbox
@@ -240,6 +251,15 @@ namespace ApiTrialTests.Actions {
 				frmPatientSelect.IsDialogOK=true;
 			};
 			InInbox(trialContext,form => Press(form,"butChangePat_Click"),arrayNames);
+		}
+
+		///<summary>What Mark Read and Change Patient do with the message that is selected.</summary>
+		private static void MarkAndGive(TrialContext trialContext,string patient) {
+			OpenPmsDentalBusiness.EmailMessage emailMessage=EmailMessages.GetOne(trialContext.Keys["first"]);
+			emailMessage.SentOrReceived=EmailMessages.UpdateSentOrReceivedRead(emailMessage);
+			emailMessage.PatNum=trialContext.Keys[patient];
+			EmailMessages.UpdatePatNum(emailMessage);
+			SayStored(trialContext,"first");
 		}
 
 		private static void SetPatient(TrialContext trialContext,string patient) {
