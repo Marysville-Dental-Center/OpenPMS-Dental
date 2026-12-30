@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Globalization;
 using System.Linq;
 using System.Reflection;
 using System.Threading;
@@ -13,16 +14,25 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDentalBusiness.Api.ClaimsArea;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using OpenPmsDentalBusiness.Api.Ledger;
 using OpenPmsDentalBusiness.Api.PatientsArea;
+using OpenPmsDentalBusiness.Api.Procs;
 using OpenPmsDentalBusiness.Api.Rows;
+using Appointment=OpenPmsDentalBusiness.Appointment;
 using AuditTrailLines=OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines;
 using Clearinghouse=OpenPmsDentalBusiness.Clearinghouse;
 using Clinic=OpenPmsDentalBusiness.Clinic;
 using Etrans=OpenPmsDentalBusiness.Etrans;
+using InsPlan=OpenPmsDentalBusiness.InsPlan;
+using InsSub=OpenPmsDentalBusiness.InsSub;
 using MedLab=OpenPmsDentalBusiness.MedLab;
+using OrthoHardware=OpenPmsDentalBusiness.OrthoHardware;
+using PatPlan=OpenPmsDentalBusiness.PatPlan;
 using Patient=OpenPmsDentalBusiness.Patient;
+using Procedure=OpenPmsDentalBusiness.Procedure;
 using Statement=OpenPmsDentalBusiness.Statement;
+using ToothInitial=OpenPmsDentalBusiness.ToothInitial;
 
 namespace ApiTrialTests.Reads {
 	public static class RestReads {
@@ -52,6 +62,16 @@ namespace ApiTrialTests.Reads {
 				Writes=new[] { EnumPermType.Printing },IsLineEachTime=true,Cases=GetMessages };
 			yield return new ReadTrial("Claims to send, what is missing") { Operations=new[] { ApiOperations.ValidateClaims },Rights=new[] { EnumPermType.ClaimSend,EnumPermType.ClaimView },
 				Cases=x => GetToCheck(x).Select(y => y.ClaimNum).ToList().Select(claimNum => new ReadCase("ClaimNum "+claimNum,() => ShowCheckDirect(x,claimNum),() => ShowCheckRouted(x,claimNum))) };
+			yield return new ReadTrial("The fee of a new procedure") { Operations=new[] { ApiOperations.LookupFee },Cases=GetFees };
+			yield return new ReadTrial("What a new sheet can be made for") { Operations=new[] { ApiOperations.GetRecordsForSheet },Rights=GetRights(ApiOperations.GetRecordsForSheet),Cases=x =>
+				GetPatNumsWithWork(x).Select(patNum => new ReadCase("PatNum "+patNum,() => ShowForSheet(patNum)) { Rules=new ReadRules { Keys={ [ReadResult.NAME]="What,Num" },TablesWithoutOrder=new[] { ReadResult.NAME } } }) };//both sort by the day alone
+			yield return new ReadTrial("The tooth chart of a new letter") { Operations=new[] { ApiOperations.GetLetterToothChart },Rights=GetRights(ApiOperations.GetLetterToothChart),Cases=x => {
+				long sheetDefNum=x.GetNums("SELECT MIN(sheetdef.SheetDefNum) FROM sheetdef INNER JOIN sheetfielddef ON sheetfielddef.SheetDefNum=sheetdef.SheetDefNum WHERE sheetfielddef.FieldType="+(int)SheetFieldType.Special
+					+" AND FieldName='toothChart' AND SheetType="+(int)SheetTypeEnum.ReferralLetter+" HAVING MIN(sheetdef.SheetDefNum) IS NOT NULL").FirstOrDefault();
+				return sheetDefNum==0 ? Array.Empty<ReadCase>() : GetPatNumsWithWork(x).Concat(x.GetNums("SELECT PatNum FROM procedurelog WHERE ProcStatus="+(int)ProcStat.C+" AND ProcDate=CURDATE() GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT 5"))
+					.Distinct().Select(patNum => new ReadCase("PatNum "+patNum,() => ShowChartDirect(patNum),() => ShowChart(LetterToothCharts.Read(SheetDefs.GetSheetDef(sheetDefNum),patNum)!)) {
+						Rules=new ReadRules { Keys={ [ReadResult.NAME]="What,Num" },TablesWithoutOrder=new[] { ReadResult.NAME } } });
+			} };
 			yield return new ReadTrial("Medical Labs") { Operations=new[] { ApiOperations.ListMedLabOrders },Rights=new[] { EnumPermType.ChartModule },Cases=GetMedLabs };
 			yield return new ReadTrial("Patients.GetPatBySSN") { Covers=new[] { "Patients.GetPatBySSN" },Operations=new[] { ApiOperations.SearchPatients },Rights=GetRights(ApiOperations.SearchPatients),
 				//Only numbers that one patient has: with several the program takes any of them
@@ -181,6 +201,87 @@ namespace ApiTrialTests.Reads {
 			return table;
 		}
 		#endregion The claims to send
+
+		#region Procedures
+		///<summary>Of each kind of coverage and of fee schedule, and some without any: each code that has a fee in the most schedules, for a provider and a clinic of an appointment.</summary>
+		private static IEnumerable<ReadCase> GetFees(ReadData readData) {
+			List<long> listPatNums=new List<long>();
+			void Add(string command) => listPatNums.AddRange(readData.GetNums(command));
+			Add("SELECT MIN(patplan.PatNum) FROM patplan INNER JOIN inssub ON inssub.InsSubNum=patplan.InsSubNum INNER JOIN insplan ON insplan.PlanNum=inssub.PlanNum INNER JOIN patient ON patient.PatNum=patplan.PatNum "
+				+"WHERE patient.PatStatus=0 AND patplan.Ordinal=1 GROUP BY insplan.PlanType,insplan.FeeSched=0,insplan.CopayFeeSched=0,insplan.AllowedFeeSched=0,insplan.ManualFeeSchedNum=0 ORDER BY 1 LIMIT 14");
+			Add("SELECT PatNum FROM patient WHERE PatStatus=0 AND FeeSched>0 ORDER BY PatNum LIMIT 2");
+			Add("SELECT discountplansub.PatNum FROM discountplansub INNER JOIN patient ON patient.PatNum=discountplansub.PatNum WHERE patient.PatStatus=0 ORDER BY discountplansub.PatNum LIMIT 3");
+			Add("SELECT PatNum FROM patplan WHERE Ordinal=2 ORDER BY PatNum LIMIT 2");
+			Add("SELECT PatNum FROM patient WHERE PatStatus=0 AND NOT EXISTS(SELECT 1 FROM patplan WHERE patplan.PatNum=patient.PatNum) ORDER BY PatNum LIMIT 2");
+			List<long> listCodeNums=readData.GetNums("SELECT fee.CodeNum FROM fee INNER JOIN procedurecode ON procedurecode.CodeNum=fee.CodeNum GROUP BY fee.CodeNum ORDER BY COUNT(DISTINCT FeeSched) DESC,COUNT(*) DESC,fee.CodeNum LIMIT 12")
+				.Concat(readData.GetNums("SELECT CodeNum FROM fee WHERE ProvNum>0 OR ClinicNum>0 GROUP BY CodeNum ORDER BY COUNT(*) DESC,CodeNum LIMIT 3")).Distinct().ToList();
+			List<long> listProvNums=readData.GetNums("SELECT ProvNum FROM fee WHERE ProvNum>0 GROUP BY ProvNum ORDER BY COUNT(*) DESC,ProvNum LIMIT 1")
+				.Concat(readData.GetNums("SELECT MIN(ProvNum) FROM provider WHERE IsHidden=0 GROUP BY FeeSched ORDER BY MIN(ProvNum) LIMIT 2")).Distinct().ToList();
+			List<long> listClinicNums=readData.GetClinicNums().Take(3).ToList();
+			foreach(long patNum in listPatNums.Distinct()) {
+				foreach(long provNum in listProvNums) {
+					yield return new ReadCase("PatNum "+patNum+", ProvNum "+provNum,() => ShowFees(patNum,provNum,listCodeNums,listClinicNums,isLookup:false),() => ShowFees(patNum,provNum,listCodeNums,listClinicNums,isLookup:true)) {
+						Rules=new ReadRules { Keys={ [ReadResult.NAME]="Code,ClinicNum" } } };
+				}
+			}
+		}
+
+		///<summary>As a visit's Quick Add makes a procedure. isLookup: its fee is asked for alone.</summary>
+		private static DataTable ShowFees(long patNum,long provNum,List<long> listCodeNums,List<long> listClinicNums,bool isLookup) {
+			DataTable table=MakeTable("Code","ClinicNum","ProvNum","ProcFee");
+			Patient patient=Patients.GetPat(patNum);
+			List<PatPlan> listPatPlans=PatPlans.Refresh(patNum);
+			List<InsSub> listInsSubs=InsSubs.RefreshForFam(Patients.GetFamily(patNum));
+			List<InsPlan> listInsPlans=InsPlans.RefreshForSubList(listInsSubs);
+			foreach(long clinicNum in listClinicNums) {
+				Appointment appointment=new Appointment { PatNum=patNum,ProvNum=provNum,ClinicNum=clinicNum };
+				foreach(long codeNum in listCodeNums) {
+					Procedure procedure=Procedures.ConstructProcedureForAppt(codeNum,appointment,patient,listPatPlans,listInsPlans,listInsSubs,funcGetFee:isLookup ? ProcedureFees.Lookup : (Func<Procedure,double>?)null);
+					table.Rows.Add(ProcedureCodes.GetStringProcCode(codeNum),clinicNum,procedure.ProvNum,procedure.ProcFee.ToString("0.00",CultureInfo.InvariantCulture));
+				}
+			}
+			return table;
+		}
+
+		private static List<long> GetPatNumsWithWork(ReadData readData) {
+			return new[] { "SELECT procedurelog.PatNum FROM procedurelog INNER JOIN patient ON patient.PatNum=procedurelog.PatNum WHERE PatStatus=0 GROUP BY procedurelog.PatNum ORDER BY COUNT(*) DESC,procedurelog.PatNum LIMIT 5",
+				"SELECT DISTINCT procedurelog.PatNum FROM proclingualclassv INNER JOIN procedurelog ON procedurelog.ProcNum=proclingualclassv.ProcNum ORDER BY procedurelog.PatNum LIMIT 2",
+				"SELECT DISTINCT procmultivisit.PatNum FROM procmultivisit WHERE PatNum>0 ORDER BY PatNum LIMIT 2","SELECT PatNum FROM toothinitial GROUP BY PatNum ORDER BY COUNT(DISTINCT InitialType) DESC,PatNum LIMIT 3",
+				"SELECT PatNum FROM orthohardware GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT 2",
+				"SELECT PatNum FROM patient WHERE PatStatus=0 AND NOT EXISTS(SELECT 1 FROM procedurelog WHERE procedurelog.PatNum=patient.PatNum) ORDER BY PatNum LIMIT 1" }.SelectMany(readData.GetNums).Distinct().ToList();
+		}
+
+		private static DataTable ShowForSheet(long patNum) {
+			DataTable table=MakeTable("What","Num","Date","Tooth","Surf","Code","Description","Status","Fee");
+			foreach(ProcedureForSheet x in SheetRecords.GetProcedures(patNum)) {
+				table.Rows.Add("procedure",x.Procedure_.ProcNum,ReadResult.ToText(x.Procedure_.ProcDate),Tooth.Display(x.Procedure_.ToothNum),x.Surf,x.ProcCode,x.Description,x.Status,x.Procedure_.ProcFee.ToString("0.00",CultureInfo.InvariantCulture));
+			}
+			foreach(long aptNum in SheetRecords.GetAptNums(patNum)) {
+				table.Rows.Add("appointment",aptNum);
+			}
+			return table;
+		}
+
+		///<summary>What was completed today, as the program draws it from the database.</summary>
+		private static DataTable ShowChartDirect(long patNum) {
+			List<Procedure> listProcedures=Procedures.GetCompletedForDateRange(DateTime.Today,DateTime.Today,listPatNums:new List<long> { patNum },includeNote:true,includeGroupNote:true);
+			return ShowChart(new ToothChartFacts(listProcedures,ProcLingualClassVs.GetProcNumsForProcs(listProcedures.Select(x => x.ProcNum).ToList()).ToHashSet(),ToothInitials.GetPatientData(patNum),OrthoHardwares.GetPatientData(patNum)));
+		}
+
+		private static DataTable ShowChart(ToothChartFacts toothChartFacts) {
+			DataTable table=MakeTable("What","Num","Tooth","Kind","Value");
+			foreach(Procedure x in toothChartFacts.GetProcedures()) {
+				table.Rows.Add("procedure",x.ProcNum,x.ToothNum+"|"+x.ToothRange,x.ProcStatus,string.Join("|",ProcedureCodes.GetStringProcCode(x.CodeNum),x.Surf,x.ProvNum,x.HideGraphics,toothChartFacts.HashSetLingualClassV.Contains(x.ProcNum)));
+			}
+			foreach(ToothInitial x in toothChartFacts.ListToothInitials) {
+				table.Rows.Add("tooth",x.ToothInitialNum,x.ToothNum,x.InitialType,string.Join("|",x.Movement.ToString(CultureInfo.InvariantCulture),x.DrawingSegment,x.ColorDraw.ToArgb(),x.DrawText));
+			}
+			foreach(OrthoHardware x in toothChartFacts.ListOrthoHardwares) {
+				table.Rows.Add("hardware",x.OrthoHardwareNum,x.ToothRange,x.OrthoHardwareType,x.OrthoHardwareSpecNum);
+			}
+			return table;
+		}
+		#endregion Procedures
 
 		#region Medical Labs
 		///<summary>All that the user may see, those without a patient too and alone, the patients with the most, and the days around a report.</summary>

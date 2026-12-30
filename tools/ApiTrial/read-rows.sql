@@ -193,3 +193,7 @@ SET @readxray=(SELECT MIN(CodeNum) FROM procedurecode WHERE IsRadiology=1);
 INSERT INTO appointment (AptNum,PatNum,AptStatus,Pattern,Confirmed,Op,Note,ProvNum,AptDateTime,ProcDescript,ClinicNum) VALUES (8000081,8000084,1,'/XX/',19,0,'',@readprov,@readday+INTERVAL 45 DAY+INTERVAL 15 HOUR,'Sample X-rays',6000002);
 INSERT INTO procedurelog (ProcNum,PatNum,AptNum,ProcDate,ProcFee,ProcStatus,ProvNum,ClinicNum,CodeNum,ToothNum,Surf,UnitQty,DateTP) VALUES
   (8000090,8000084,8000081,@readday+INTERVAL 45 DAY,30,1,@readprov,6000002,@readxray,'','',1,@readday),(8000091,8000084,8000081,@readday+INTERVAL 45 DAY,12,1,@readprov,6000002,@readxray+1,'3','',1,@readday);
+/* A letter to the referring dentist that has the tooth chart. */
+INSERT INTO sheetdef (SheetDefNum,Description,SheetType,FontSize,FontName,Width,Height,DateTCreated) VALUES (8000091,'Sample letter with a tooth chart',8,9,'Arial',850,1100,NOW());
+INSERT INTO sheetfielddef (SheetFieldDefNum,SheetDefNum,FieldType,FieldName,FieldValue,FontSize,FontName,XPos,YPos,Width,Height,RadioButtonValue,RadioButtonGroup,ReportableName,UiLabelMobile,UiLabelMobileRadioButton,Language)
+  VALUES (8000091,8000091,11,'toothChart','',0,'',100,300,500,370,'','','','','','');
