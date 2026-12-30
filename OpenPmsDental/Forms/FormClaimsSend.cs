@@ -794,8 +794,9 @@ namespace OpenPmsDental{
 			return listClaimSendQueueItems;
 		}
 
-		///<summary>Fills grid with updated information, unless only paper claims are selected and all of them still wait. False: they could not be read, which was said.</summary>
-		private bool RefreshAndValidateSelections() {
+		///<summary>Fills grid with updated information, unless only paper claims are selected and all of them still wait. False: they could not be read, which was said.
+		///hqClearinghouseNum: the one that was chosen from the menu, 0 for each claim's own.</summary>
+		private bool RefreshAndValidateSelections(long hqClearinghouseNum=0) {
 			List<ClaimSendQueueItem> listClaimSendQueueItems=RefreshSelections();
 			if(listClaimSendQueueItems==null) {
 				return false;
@@ -804,7 +805,7 @@ namespace OpenPmsDental{
 				_claimSendQueueItemArrayQueueAll[i]=listClaimSendQueueItems.Find(x => x.ClaimNum==_claimSendQueueItemArrayQueueAll[i].ClaimNum)??_claimSendQueueItemArrayQueueAll[i];
 			}
 			if(listClaimSendQueueItems.Count>0) {//At least one claim still waits
-				ValidateClaims(listClaimSendQueueItems);//Validate refeshed claims, also fills grid
+				ValidateClaims(listClaimSendQueueItems,hqClearinghouseNum);//Validate refeshed claims, also fills grid
 			}
 			return true;
 		}
@@ -909,7 +910,7 @@ namespace OpenPmsDental{
 					}
 				}
 			}
-			if(!RefreshAndValidateSelections()) {
+			if(!RefreshAndValidateSelections(hqClearinghouseNum)) {
 				return;
 			}
 			if(gridMain.SelectedTags<ClaimSendQueueItem>().Count==0){//No claims selected after Validation
@@ -1011,9 +1012,14 @@ namespace OpenPmsDental{
 			return claimSendQueueItems;
 		} 
 
+		private static (long clearinghouseNum,long clinicNum) GetKeyOfClearinghouse(ClaimSendQueueItem claimSendQueueItem,long hqClearinghouseNum) {
+			return (hqClearinghouseNum!=0 ? hqClearinghouseNum : claimSendQueueItem.ClearinghouseNum,claimSendQueueItem.ClinicNum);
+		}
+
 		///<summary>Validates all non-validated e-claims passed in.  Directly manipulates the corresponding ClaimSendQueueItem in _arrayQueueAll
-		///If any information has changed, the grid will be refreshed and the selected items will remain selected.</summary>
-		private void ValidateClaims(List<ClaimSendQueueItem> listClaimSendQueueItems) {
+		///If any information has changed, the grid will be refreshed and the selected items will remain selected.
+		///Each claim is checked as it is sent: with its own clearinghouse, or hqClearinghouseNum when one was chosen from the menu, and the settings of its own clinic.</summary>
+		private void ValidateClaims(List<ClaimSendQueueItem> listClaimSendQueueItems,long hqClearinghouseNum=0) {
 			//Only get a list of non-validated e-claims from the list passed in.
 			List<ClaimSendQueueItem> listClaimSendQueueItemsToValidate=listClaimSendQueueItems.FindAll(x => !x.IsValid && x.CanSendElect);
 			if(listClaimSendQueueItemsToValidate.Count==0) {
@@ -1021,15 +1027,20 @@ namespace OpenPmsDental{
 			}
 			Cursor.Current=Cursors.WaitCursor;
 			//Loop through and validate all claims.
-			Clearinghouse clearinghouseHq=ClearinghouseL.GetClearinghouseHq(listClaimSendQueueItemsToValidate[0].ClearinghouseNum);
-			Clearinghouse clearinghouseClin=Clearinghouses.OverrideFields(clearinghouseHq,Clinics.ClinicNum);
+			Dictionary<(long clearinghouseNum,long clinicNum),Clearinghouse> dictClearinghouses=new Dictionary<(long clearinghouseNum,long clinicNum),Clearinghouse>();
+			foreach((long clearinghouseNum,long clinicNum) key in listClaimSendQueueItemsToValidate.Select(x => GetKeyOfClearinghouse(x,hqClearinghouseNum)).Distinct()) {
+				dictClearinghouses[key]=ClaimL.GetClearinghouseForClinic(ClearinghouseL.GetClearinghouseHq(key.clearinghouseNum),key.clinicNum);
+			}
+			Clearinghouse GetClearinghouse(ClaimSendQueueItem claimSendQueueItem) => dictClearinghouses[GetKeyOfClearinghouse(claimSendQueueItem,hqClearinghouseNum)];
+			List<ClaimSendQueueItem> listClaimSendQueueItemsOfApi=listClaimSendQueueItemsToValidate.FindAll(x => OpenPmsApiClaimAttachments.IsApiConnection(GetClearinghouse(x)));
 			bool isValidatedByApi=ValidateClaimsRouted(listClaimSendQueueItemsToValidate,out bool isOnlineCheckLeft);
 			//Grabs list of claims here to prevent multiple database calls. Needed to extract provnums
 			List<Claim> listClaims=new List<Claim>();
-			if(!isValidatedByApi || XConnect.IsEnabled(clearinghouseClin) || (OpenPmsApiClaimAttachments.IsApiConnection(clearinghouseClin) && !IsReadThroughApi)) {
+			if(!isValidatedByApi || dictClearinghouses.Values.Any(x => XConnect.IsEnabled(x)) || (listClaimSendQueueItemsOfApi.Count>0 && !IsReadThroughApi)) {
 				listClaims=Claims.GetClaimsFromClaimNums(listClaimSendQueueItemsToValidate.Select(x => x.ClaimNum).ToList());
 			}
 			for(int i=0;i<listClaimSendQueueItemsToValidate.Count && (!isValidatedByApi || isOnlineCheckLeft);i++) {
+				Clearinghouse clearinghouseClin=GetClearinghouse(listClaimSendQueueItemsToValidate[i]);
 				if(!isValidatedByApi) {
 					listClaimSendQueueItemsToValidate[i]=Eclaims.GetMissingData(clearinghouseClin,listClaimSendQueueItemsToValidate[i]);
 					//Checked here instead of Eclaims.GetMissingData as we do not want it check within the FormClaimEdit.
@@ -1062,10 +1073,11 @@ namespace OpenPmsDental{
 			}
 			//CH-ATTACH (docs/specs/clearinghouse-followups.md, section 9): for the OpenPMS API, the report types each payer requires for the claim's codes
 			//that the claim does not show, as warnings (never blocking the send).
-			if(OpenPmsApiClaimAttachments.IsApiConnection(clearinghouseClin)) {
+			listClaimSendQueueItemsOfApi=listClaimSendQueueItemsToValidate.FindAll(x => listClaimSendQueueItemsOfApi.Exists(y => y.ClaimNum==x.ClaimNum));
+			if(listClaimSendQueueItemsOfApi.Count>0) {
 				ClearinghouseApiClient clearinghouseApiClient=OpenPmsApiClaimsToSend.CreateClient();
-				List<OpenPmsApiAttachmentRequirements.ClaimToCheck> listClaimsToCheck=IsReadThroughApi ? Reads_GetClaimsToCheck(listClaimSendQueueItemsToValidate)
-					: OpenPmsApiAttachmentRequirements.GetClaimsToCheck(listClaims.FindAll(x => listClaimSendQueueItemsToValidate.Exists(y => y.ClaimNum==x.ClaimNum && y.IsValid)));
+				List<OpenPmsApiAttachmentRequirements.ClaimToCheck> listClaimsToCheck=IsReadThroughApi ? Reads_GetClaimsToCheck(listClaimSendQueueItemsOfApi)
+					: OpenPmsApiAttachmentRequirements.GetClaimsToCheck(listClaims.FindAll(x => listClaimSendQueueItemsOfApi.Exists(y => y.ClaimNum==x.ClaimNum && y.IsValid)));
 				//The payers are read once for both checks.
 				List<OpenPmsDentalBusiness.Api.ClearinghousePayer> listPayersRead=null;
 				Func<List<OpenPmsDentalBusiness.Api.ClearinghousePayer>> funcListPayers=() => listPayersRead??=clearinghouseApiClient.ListPayers();
@@ -1073,7 +1085,7 @@ namespace OpenPmsDental{
 					clearinghouseApiClient.GetAttachmentRequirements);
 				//CLAIM-ENCLOSURES-2: attachments set to By Mail for a payer that takes them electronically.
 				HashSet<long> hashSetByMail=OpenPmsApiMailedAttachments.GetClaimNumsByMailToElectronic(listClaimsToCheck,funcListPayers);
-				foreach(ClaimSendQueueItem claimSendQueueItem in listClaimSendQueueItemsToValidate) {
+				foreach(ClaimSendQueueItem claimSendQueueItem in listClaimSendQueueItemsOfApi) {
 					if(dictWarnings.TryGetValue(claimSendQueueItem.ClaimNum,out string warningRequirements)) {
 						claimSendQueueItem.Warnings+=(claimSendQueueItem.Warnings==""?"":", ")+warningRequirements;
 					}

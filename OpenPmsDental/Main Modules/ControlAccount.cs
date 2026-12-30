@@ -5113,7 +5113,7 @@ namespace OpenPmsDental {
 					return false;
 				}
 				Clearinghouse clearinghouseHq=ClearinghouseL.GetClearinghouseHq(claimSendQueueItemsArray[0].ClearinghouseNum);
-				Clearinghouse clearinghouseClin=Clearinghouses.OverrideFields(clearinghouseHq,Clinics.ClinicNum);
+				Clearinghouse clearinghouseClin=ClaimL.GetClearinghouseForClinic(clearinghouseHq,claim.ClinicNum);
 				claimSendQueueItemsArray[0]=Eclaims.GetMissingData(clearinghouseClin,claimSendQueueItemsArray[0]);
 				if(claimSendQueueItemsArray[0].MissingData!="") {
 					MessageBox.Show("Cannot add attachments until missing data is fixed:\r\n"+claimSendQueueItemsArray[0].MissingData);

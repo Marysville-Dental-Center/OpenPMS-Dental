@@ -3712,7 +3712,7 @@ namespace OpenPmsDental{
 			InsSub insSub=InsSubs.GetOne(_claim.InsSubNum);
 			Carrier carrier=Carriers.GetCarrier(insPlan.CarrierNum);
 			Clearinghouse clearinghouseHq=Canadian.GetCanadianClearinghouseHq(carrier);
-			Clearinghouse clearinghouseClin=Clearinghouses.OverrideFields(clearinghouseHq,Clinics.ClinicNum);
+			Clearinghouse clearinghouseClin=ClaimL.GetClearinghouseForClinic(clearinghouseHq,_claim.ClinicNum);
 			//See SendClaimCanadian() for explanation of boolean.
 			if(_isCanadianClaimSending) {
 				Cursor=Cursors.Default;
@@ -3783,7 +3783,7 @@ namespace OpenPmsDental{
 					return;
 				}
 				Clearinghouse clearinghouseHq=ClearinghouseL.GetClearinghouseHq(claimSendQueueItemsArray[0].ClearinghouseNum);
-				Clearinghouse clearinghouseClin=Clearinghouses.OverrideFields(clearinghouseHq,Clinics.ClinicNum);
+				Clearinghouse clearinghouseClin=ClaimL.GetClearinghouseForClinic(clearinghouseHq,_claim.ClinicNum);
 				claimSendQueueItemsArray[0]=Eclaims.GetMissingData(clearinghouseClin,claimSendQueueItemsArray[0]);
 				if(claimSendQueueItemsArray[0].MissingData!="") {
 					MessageBox.Show("Cannot add attachments until missing data is fixed:"+"\r\n"+claimSendQueueItemsArray[0].MissingData);
@@ -4698,7 +4698,7 @@ namespace OpenPmsDental{
 				//string warnings;
 				//string missingData=
 				Clearinghouse clearinghouseHq=ClearinghouseL.GetClearinghouseHq(claimSendQueueItemsArray[0].ClearinghouseNum);
-				Clearinghouse clearinghouseClin=Clearinghouses.OverrideFields(clearinghouseHq,Clinics.ClinicNum);
+				Clearinghouse clearinghouseClin=ClaimL.GetClearinghouseForClinic(clearinghouseHq,_claim.ClinicNum);
 				claimSendQueueItemsArray[0]=Eclaims.GetMissingData(clearinghouseClin,claimSendQueueItemsArray[0]);
 				if(!string.IsNullOrEmpty(claimSendQueueItemsArray[0].ErrorsPreventingSave)) {
 					MessageBox.Show(claimSendQueueItemsArray[0].ErrorsPreventingSave);

@@ -5,6 +5,7 @@
 using System;
 using System.Collections.Generic;
 using System.Drawing;
+using System.IO;
 using System.Linq;
 using System.Windows.Forms;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
@@ -13,6 +14,7 @@ using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using UnitTestsCore;
 using Claim=OpenPmsDentalBusiness.Claim;
+using Crud=OpenPmsDentalBusiness.Crud;
 
 namespace ODOPTSTests {
 	[TestClass]
@@ -81,12 +83,69 @@ namespace ODOPTSTests {
 				CollectionAssert.IsSubsetOf(new[] { claimSent.ClaimNum,claimWaiting.ClaimNum },GetShown(form));
 				SetStatus(claimSent,claimStatus);
 				AccessRig.Call(form,"SelectClaims",new List<long> { claimSent.ClaimNum,claimWaiting.ClaimNum });
-				AccessRig.Call(form,"RefreshAndValidateSelections");
+				AccessRig.Call(form,"RefreshAndValidateSelections",0L);
 				CollectionAssert.AreEqual(new[] { claimWaiting.ClaimNum },GetSelected(form),"Only these are sent.");
 				CollectionAssert.DoesNotContain(GetShown(form),claimSent.ClaimNum);
 			});
 			Assert.AreEqual(1,listMessages.Count(x => x.StartsWith("WARNING: Some of the selected claims are not waiting to be sent any more.")),string.Join("\r\n---\r\n",listMessages));
 			Assert.IsFalse(listMessages.Any(x => x.Contains("deleted")),string.Join("\r\n---\r\n",listMessages));
+		}
+
+		///<summary>As it is sent: with its own clearinghouse and the settings of its own clinic, whatever clinic is chosen in the program and whichever claim stands first.</summary>
+		[TestMethod]
+		public void EachClaim_IsCheckedWithItsOwnClearinghouseAndClinic() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.EasyNoClinics,"0"),(PrefName.ClinicTrackLast,"None"));
+			Clinics.SetClinicNum(0);
+			long clinicNum=Crud.ClinicCrud.Insert(new Clinic { Description="Example Clinic",Abbr="Example" });
+			long AddClearinghouse(string isa08,long hqClearinghouseNum=0,long clinicNumOfRow=0,string senderTIN="991234567") {
+				Clearinghouse clearinghouse=new Clearinghouse { Description="Synthetic "+isa08,Eformat=ElectronicClaimFormat.x837D_5010_dental,CommBridge=EclaimsCommBridge.None,ExportPath="",Payors="",ISA02="",ISA04="",ISA05="ZZ",
+					SenderTIN=senderTIN,ISA07="ZZ",ISA08=isa08,ISA15="T",GS03="RECEIVER1",SenderName="Sample Billing",SenderTelephone="5035550199",ISA16="",SeparatorData="",SeparatorSegment="",Password="",ResponsePath="",
+					ClientProgram="",LoginID="",LocationID="",HqClearinghouseNum=hqClearinghouseNum,ClinicNum=clinicNumOfRow };
+				clearinghouse.ClearinghouseNum=Crud.ClearinghouseCrud.Insert(clearinghouse);
+				if(hqClearinghouseNum==0) {
+					DataCore.NonQ("UPDATE clearinghouse SET HqClearinghouseNum=ClearinghouseNum WHERE ClearinghouseNum="+POut.Long(clearinghouse.ClearinghouseNum));
+				}
+				return clearinghouse.ClearinghouseNum;
+			}
+			long clearinghouseNumGood=AddClearinghouse("RECEIVER1");
+			long clearinghouseNumBad=AddClearinghouse("");
+			AddClearinghouse("RECEIVER1",clearinghouseNumGood,clinicNum,senderTIN:"9");
+			try {
+				Cache.Refresh(InvalidType.Providers,InvalidType.ClearHouses);
+				Claim[] arrayClaims=new[] { "Firstclaim","Ofclinic","Otherhouse" }.Select(x => NewClaim(x,false)).ToArray();
+				DataCore.NonQ("UPDATE claim SET ClinicNum="+POut.Long(clinicNum)+" WHERE ClaimNum="+POut.Long(arrayClaims[1].ClaimNum));
+				List<ClaimSendQueueItem> Read() {
+					List<ClaimSendQueueItem> listClaimSendQueueItems=arrayClaims.Select(x => Claims.GetQueueList(x.ClaimNum,0,0).Single()).ToList();
+					listClaimSendQueueItems.ForEach(x => x.ClearinghouseNum=x.ClaimNum==arrayClaims[2].ClaimNum ? clearinghouseNumBad : clearinghouseNumGood);
+					return listClaimSendQueueItems;
+				}
+				string ToText(List<ClaimSendQueueItem> listClaimSendQueueItems) => string.Join(" ",listClaimSendQueueItems.Select(x => (x.MissingData.Contains("Clearinghouse SenderTIN") ? "T" : "-")
+					+(x.MissingData.Contains("Clearinghouse ISA08") ? "I" : "-")));
+				InWindow(form => {
+					List<ClaimSendQueueItem> listOwn=Read();
+					AccessRig.Call(form,"ValidateClaims",listOwn,0L);
+					Assert.AreEqual("-- T- -I",ToText(listOwn));
+					List<ClaimSendQueueItem> listChosen=Read();
+					AccessRig.Call(form,"ValidateClaims",listChosen,clearinghouseNumBad);
+					Assert.AreEqual("-I -I -I",ToText(listChosen),"One was chosen from the menu: all are sent there.");
+				});
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM clearinghouse WHERE HqClearinghouseNum IN("+clearinghouseNumGood+","+clearinghouseNumBad+")");
+				DataCore.NonQ("DELETE FROM clinic WHERE ClinicNum="+POut.Long(clinicNum));
+				Cache.Refresh(InvalidType.Providers,InvalidType.ClearHouses);
+			}
+		}
+
+		///<summary>No check of a claim goes by the clinic that is chosen in the program, or by no clinic at all.</summary>
+		[TestMethod]
+		public void NoCheckOfAClaim_GoesByTheClinicThatIsChosen() {
+			foreach(string file in new[] { @"Forms\FormClaimsSend.cs",@"Forms\FormClaimEdit.cs",@"Main Modules\ControlAccount.cs",@"Main Modules\ControlTreat.cs" }) {
+				Assert.IsFalse(File.ReadAllText(ScratchDb.FindRepoFile(Path.Combine("OpenPmsDental",file))).Contains("OverrideFields(clearinghouseHq,Clinics.ClinicNum)"),file);
+			}
+			string source=File.ReadAllText(ScratchDb.FindRepoFile(@"OpenPmsDental\Logic\ClaimL.cs"));
+			StringAssert.Contains(source,"SetClaimItemIsValid(listClaimSendQueueItems[i],GetClearinghouseForClinic(clearinghouse,clinicNumI))","before the claims of an answered question are sent");
+			StringAssert.Contains(source,"clearingHouse=GetClearinghouseForClinic(","as a claim is made, for a practice that wants no missing data");
 		}
 
 		[TestMethod]

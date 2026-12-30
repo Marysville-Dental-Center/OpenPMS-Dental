@@ -599,7 +599,7 @@ namespace OpenPmsDental {
 			if(PrefC.GetBool(PrefName.ClaimEditRequireNoMissingData)) {
 				ClaimSendQueueItem[] claimSendQueueItemArray=Claims.GetQueueList(claim.ClaimNum,claim.ClinicNum,claim.CustomTracking);
 				//GetMissingData() guards around null, so if somehow we don't have a claim here we pass in null. ElementAtOrDefault will pass in null if there is no 0 index somehow.
-				Clearinghouse clearingHouse=Clearinghouses.GetClearinghouse(claimSendQueueItemArray.ElementAtOrDefault(0).ClearinghouseNum);
+				Clearinghouse clearingHouse=GetClearinghouseForClinic(Clearinghouses.GetClearinghouse(claimSendQueueItemArray.ElementAtOrDefault(0).ClearinghouseNum),claim.ClinicNum);
 				ClaimSendQueueItem claimSendQueueItem=Eclaims.GetMissingData(clearingHouse,claimSendQueueItemArray.ElementAtOrDefault(0),true,true);
 				if(!claimSendQueueItem.MissingData.IsNullOrEmpty() && (claim.ClaimType!="PreAuth")){//Skip validation for pre-auths if they get a claim identifier warning since they won't have a claim identifier yet, which counts as missing data, but is fixed inside of this window.
 					MsgBox.Show("Cannot create claim due to missing data. The claim has the following errors: "+claimSendQueueItem.MissingData);
@@ -1284,7 +1284,7 @@ namespace OpenPmsDental {
 					MsgBox.Show("ContrAccount","All claims must be for the same clearinghouse.");
 					return listClaimSendQueueItemsRetVal;
 				}
-				EnumClaimMedType claimMedTypeI=GetClinicAndMedType(listClaimSendQueueItems[i]).medType;
+				(long clinicNumI,EnumClaimMedType claimMedTypeI)=GetClinicAndMedType(listClaimSendQueueItems[i]);
 				if(claimMedType0!=claimMedTypeI) {
 					MsgBox.Show("ContrAccount","All claims must have the same MedType.");
 					return listClaimSendQueueItemsRetVal;
@@ -1310,7 +1310,7 @@ namespace OpenPmsDental {
 				}
 				//This is done for PromptForSecondaryClaim(...).
 				//SendEclaimsToClearinghouse(...) already validates items in listClaimSendQueueItems, SetClaimItemIsValid(...) will just return in this case.
-				listClaimSendQueueItems[i]=SetClaimItemIsValid(listClaimSendQueueItems[i],clearinghouse);
+				listClaimSendQueueItems[i]=SetClaimItemIsValid(listClaimSendQueueItems[i],GetClearinghouseForClinic(clearinghouse,clinicNumI));
 				if(!listClaimSendQueueItems[i].IsValid && listClaimSendQueueItems[i].CanSendElect) {
 					MsgBox.Show("ContrAccount","Not allowed to send e-claims with missing information.");
 					return listClaimSendQueueItemsRetVal;
@@ -1355,7 +1355,7 @@ namespace OpenPmsDental {
 				claimClinicNum=clinicNumOfBatch;//All claims for the queueItems have same clinic, due to validation above.
 			}
 			Clearinghouse clearinghouseHq=ClearinghouseL.GetClearinghouseHq(listClaimSendQueueItemsToSend[0].ClearinghouseNum);
-			Clearinghouse clearinghouseClinic=Clearinghouses.OverrideFields(clearinghouseHq,claimClinicNum);
+			Clearinghouse clearinghouseClinic=GetClearinghouseForClinic(clearinghouseHq,claimClinicNum);
 			//Already validated that all claims are for the same clearinghouse, clinic, and medType.
 			//Validated that medtype matches clearinghouse e-format
 			using FormClaimFormItemEdit formClaimFormItemEdit=new FormClaimFormItemEdit();
@@ -1367,6 +1367,11 @@ namespace OpenPmsDental {
 				FormClaimPrint.FillRenaissance,claimLaunchReport);//this also calls SetClaimSentOrPrinted which creates the etrans entry.
 			listClaimNumsNotConfirmed?.AddRange(claimLaunchReport.ListClaimNumsNotConfirmed.Concat(claimLaunchReport.ListClaimNumsNotWaiting));
 			return listClaimSendQueueItemsRetVal;
+		}
+
+		///<summary>The clearinghouse with the settings of the claim's own clinic, as the claim is sent. Every check before sending uses the same. Null when there is no clearinghouse.</summary>
+		public static Clearinghouse GetClearinghouseForClinic(Clearinghouse clearinghouseHq,long clinicNumOfClaim) {
+			return clearinghouseHq==null ? null : Clearinghouses.OverrideFields(clearinghouseHq,clinicNumOfClaim);
 		}
 
 		///<summary>What makes a batch. Read through the OpenPMS API, the queue item is of just now and has both, and the API looks at them again as it begins the send: no call for each claim.</summary>
