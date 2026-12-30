@@ -135,18 +135,22 @@ namespace OpenPmsApi.Tests {
 			lock(_lock) {
 				_dateTimeNow+=timeSpan;
 				listTimersDue=_listTimers.FindAll(x => x.Due<=_dateTimeNow);
-				listTimersDue.ForEach(x => _listTimers.Remove(x));
+				foreach(ManualTimer manualTimer in listTimersDue) {
+					if(manualTimer.Period>TimeSpan.Zero) {
+						manualTimer.Due=_dateTimeNow+manualTimer.Period;
+					}
+					else {
+						_listTimers.Remove(manualTimer);
+					}
+				}
 			}
 			listTimersDue.ForEach(x => x.Callback(x.State));
 		}
 
 		private readonly List<ManualTimer> _listTimers=new List<ManualTimer>();
 
-		///<summary>Runs once, on the thread that advances the time past it.</summary>
+		///<summary>Runs on the thread that advances the time past it: once for each Advance, also a repeating one whose period went by several times. TimersClock runs it each time.</summary>
 		public override ITimer CreateTimer(TimerCallback callback,object? state,TimeSpan dueTime,TimeSpan period) {
-			if(period!=Timeout.InfiniteTimeSpan) {
-				throw new NotSupportedException("One time only; TimersClock has the others.");
-			}
 			ManualTimer manualTimer=new ManualTimer(this,callback,state);
 			manualTimer.Change(dueTime,period);
 			return manualTimer;
@@ -157,6 +161,7 @@ namespace OpenPmsApi.Tests {
 			public readonly TimerCallback Callback;
 			public readonly object? State;
 			public DateTimeOffset Due;
+			public TimeSpan Period;
 
 			public ManualTimer(ManualTimeProvider manualTimeProvider,TimerCallback callback,object? state) {
 				_manualTimeProvider=manualTimeProvider;
@@ -167,6 +172,7 @@ namespace OpenPmsApi.Tests {
 			public bool Change(TimeSpan dueTime,TimeSpan period) {
 				lock(_manualTimeProvider._lock) {
 					_manualTimeProvider._listTimers.Remove(this);
+					Period=period;
 					if(dueTime!=Timeout.InfiniteTimeSpan) {
 						Due=_manualTimeProvider._dateTimeNow+dueTime;
 						_manualTimeProvider._listTimers.Add(this);
