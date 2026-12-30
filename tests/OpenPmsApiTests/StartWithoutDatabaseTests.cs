@@ -140,6 +140,50 @@ namespace OpenPmsApi.Tests {
 			return StartWithoutDatabase.Ask(ApiConnection.ProgramGateCur,_releaseIdentityRunning,x => x=="SERVER-1",CancellationToken.None);
 		}
 
+		///<summary>RD-9, eClinicalWorks: a name that is handed over chooses among the users of the Windows account, and never signs in anybody else.</summary>
+		[TestMethod]
+		public void ANameHandedOver_SignsInOnlyAUserOfTheWindowsAccount() {
+			Dictionary<long,string> dictUserNames=new Dictionary<long,string> { [7]="Sample Ann",[8]="Sample Ben" };
+			string Get(string userName) => string.Join(",",StartWithoutDatabase.GetUsersToSignIn(dictUserNames,userName).Select(x => x.Key));
+			Assert.AreEqual("7,8",Get(""),"The person chooses.");
+			Assert.AreEqual("8",Get("sample ben"),"As the database compares names.");
+			Assert.AreEqual("",Get("Sample Cat"),"Somebody else: the log-on window.");
+			dictUserNames.Clear();
+			Assert.AreEqual("",Get("Sample Ann"),"An account that is linked to nobody.");
+		}
+
+		///<summary>RD-9: the image folder is known after the sign-in, when the plug-ins are loaded: a newer copy goes beside the program under its versioned name, which the next start takes.</summary>
+		[TestMethod]
+		public void PlugIns_NewerCopiesAreFetched_UnderTheirVersionedName_AndNothingElse() {
+			string folder=Path.Combine(Path.GetTempPath(),"rd9-"+Guid.NewGuid().ToString("N"));
+			string folderFrom=System.IO.Directory.CreateDirectory(Path.Combine(folder,"Plugins")).FullName;
+			string folderTo=System.IO.Directory.CreateDirectory(Path.Combine(folder,"Program")).FullName;
+			try {
+				List<SignInPlugIn> listPlugIns=new[] { "Sample[VersionMajMin].dll","Plain.dll","NotThere[VersionMajMin].dll","..\\Outside[VersionMajMin].dll" }
+					.Select((x,i) => new SignInPlugIn { ProgramNum=i+1,PluginDllName=x }).ToList();
+				File.WriteAllText(Path.Combine(folderFrom,"Sample26.3.dll"),"new");
+				File.WriteAllText(Path.Combine(folderFrom,"Sample26.2.dll"),"of another version");
+				File.WriteAllText(Path.Combine(folderFrom,"Plain.dll"),"new");
+				File.WriteAllText(Path.Combine(folder,"Outside26.3.dll"),"outside");
+				File.WriteAllText(Path.Combine(folderTo,"Sample.dll"),"loaded");
+				List<string> Fetch() => OpenPmsDental.PluginLoader.FetchNewer(listPlugIns,folderFrom,folderTo,new Version(26,3,1));
+				CollectionAssert.AreEqual(new[] { "Sample26.3.dll" },Fetch());
+				CollectionAssert.AreEquivalent(new[] { "Sample.dll","Sample26.3.dll" },System.IO.Directory.GetFiles(folderTo).Select(x => Path.GetFileName(x)).ToArray());
+				Assert.AreEqual("loaded",File.ReadAllText(Path.Combine(folderTo,"Sample.dll")));
+				Assert.AreEqual(0,Fetch().Count,"The same file is not copied again.");
+				File.WriteAllText(Path.Combine(folderFrom,"Sample26.3.dll"),"newer");
+				CollectionAssert.AreEqual(new[] { "Sample26.3.dll" },Fetch());
+				File.WriteAllText(Path.Combine(folderFrom,"Sample26.3.dll"),"newest!");
+				using(new FileStream(Path.Combine(folderTo,"Sample26.3.dll"),FileMode.Open,FileAccess.Read,FileShare.Read)) {
+					Assert.AreEqual(0,Fetch().Count,"In use: the next sign-in tries again, and nobody is stopped.");
+				}
+				CollectionAssert.AreEqual(new[] { "Sample26.3.dll" },Fetch());
+			}
+			finally {
+				System.IO.Directory.Delete(folder,recursive:true);
+			}
+		}
+
 		[TestMethod]
 		public void InThisBuild_TheProgramStartsWithItsDatabase() {
 			DomainLogin.FuncIsWindowsAccountsOnlyOverride=null;

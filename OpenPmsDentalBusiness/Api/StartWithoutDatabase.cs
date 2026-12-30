@@ -3,6 +3,8 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 
 namespace OpenPmsDentalBusiness.Api {
@@ -38,6 +40,12 @@ namespace OpenPmsDentalBusiness.Api {
 	public static class StartWithoutDatabase {
 		///<summary>Tests only.</summary>
 		public static Func<bool>? FuncIsOnOverride;
+
+		///<summary>Of the users who are linked to the Windows account that runs the program, those whom it may sign in without asking. userName is what another program handed over (eClinicalWorks, UserName= on the
+		///command line): it chooses among them and never signs in anybody else; when it is none of them, the log-on window comes. "" for all.</summary>
+		public static List<KeyValuePair<long,string>> GetUsersToSignIn(IDictionary<long,string> dictUserNames,string userName) {
+			return dictUserNames.Where(x => userName=="" || string.Equals(x.Value,userName,StringComparison.OrdinalIgnoreCase)).ToList();
+		}
 
 		///<summary>False in this build. Without a database nobody can be signed in with a password of the program, so it needs both switches, as the service's sign-in does (SignInSource).</summary>
 		public static bool IsOn {

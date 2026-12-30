@@ -88,5 +88,49 @@ namespace OpenPmsDental {
 			}
 			Plugins.ListPlugins=listPluginContainers;
 		}
+
+		///<summary>RD-9: after the sign-in of a program without a database, off the windows' thread: puts the copies of this version's plug-ins that the image folder has beside the program. The next start takes them
+		///(LoadAllPlugins); this one has its plug-ins loaded, so their files can't be replaced. What fails is logged: the plug-ins that are there go on working.</summary>
+		public static void FetchNewer(List<SignInPlugIn> listPlugIns) {
+			try {
+				if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase || !listPlugIns.Exists(x => x.PluginDllName.Contains("[VersionMajMin]"))) {
+					return;
+				}
+				FetchNewer(listPlugIns,OpenPmsDentalBusiness.FileIO.FileAtoZ.CombinePaths(ImageStore.GetPreferredAtoZpath(),"Plugins"),Application.StartupPath,Assembly.GetAssembly(typeof(Db)).GetName().Version);
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				OpenPmsDentalBusiness.Api.ApiLog.Write("RD-9: newer plug-ins were not looked for: "+ex.GetType().Name);
+			}
+		}
+
+		///<summary>Returns the names of the files that were copied.</summary>
+		public static List<string> FetchNewer(List<SignInPlugIn> listPlugIns,string folderFrom,string folderTo,Version version) {
+			List<string> listNames=new List<string>();
+			foreach(SignInPlugIn signInPlugIn in listPlugIns) {
+				if(!signInPlugIn.PluginDllName.Contains("[VersionMajMin]")) {
+					continue;//always the file that is there
+				}
+				string name=signInPlugIn.PluginDllName.Replace("[VersionMajMin]",version.Major.ToString()+"."+version.Minor.ToString());
+				string what="ProgramNum "+signInPlugIn.ProgramNum.ToString();
+				string pathFrom=StoredFiles.TryGetPathBelow(folderFrom,name,what);
+				string pathTo=StoredFiles.TryGetPathBelow(folderTo,name,what);
+				if(pathFrom==null || pathTo==null) {
+					continue;//the stored name is not the name of a file
+				}
+				try {
+					FileInfo fileInfoFrom=new FileInfo(pathFrom);
+					FileInfo fileInfoTo=new FileInfo(pathTo);
+					if(!fileInfoFrom.Exists || (fileInfoTo.Exists && fileInfoTo.Length==fileInfoFrom.Length && fileInfoTo.LastWriteTimeUtc>=fileInfoFrom.LastWriteTimeUtc)) {
+						continue;
+					}
+					File.Copy(pathFrom,pathTo,overwrite:true);
+					listNames.Add(name);
+				}
+				catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {//another program window copies it, or this folder is not to be written to
+					OpenPmsDentalBusiness.Api.ApiLog.Write("RD-9: a plug-in of "+what+" was not copied: "+ex.GetType().Name);
+				}
+			}
+			return listNames;
+		}
 	}
 }

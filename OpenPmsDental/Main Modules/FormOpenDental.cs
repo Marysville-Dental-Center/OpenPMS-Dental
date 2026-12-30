@@ -646,6 +646,7 @@ namespace OpenPmsDental{
 				}
 				MakeFromLists(isListsRead:true);
 				StartTimerSignals();
+				FetchPlugInsSoon();
 			}
 			if(Security.IsAuthorized(EnumPermType.UpdateInstall,true)) {
 				PrefL.PublishAfterSignIn();
@@ -1098,7 +1099,8 @@ namespace OpenPmsDental{
 			#region UserName and PassHash
 			//Only consider username and password here when not in Middle Tier mode.
 			//If credentials were passed in the command line arguments for Middle Tier, they were already considered in the Choose Database window.
-			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientDirect) {
+			//RD-9: nor without a database: LogOnWithoutDatabase had the name, and no user is made of it.
+			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientDirect && !StartWithoutDatabase.IsOn) {
 				//Users are allowed to use eCW tight integration without command line.  They can manually launch Open Dental.
 				//We always want to trigger login window for eCW tight, even if no username was passed in.
 				if((Programs.UsingEcwTightOrFullMode() && Security.CurUser==null)
@@ -7015,7 +7017,7 @@ namespace OpenPmsDental{
 		///<summary>Logs on a user using the passed in credentials or Active Directory or the good old-fashioned log on window.</summary>
 		private void LogOnOpenDentalUser(string odUser,string odPassword,string domainUserFromCmd) {
 			if(StartWithoutDatabase.IsOn) {
-				LogOnWithoutDatabase(odPassword,domainUserFromCmd);
+				LogOnWithoutDatabase(odUser,odPassword,domainUserFromCmd);
 				return;
 			}
 			//CurUser will be set if using web service because login from ChooseDatabase window.

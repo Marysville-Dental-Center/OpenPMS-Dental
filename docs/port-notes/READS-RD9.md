@@ -36,7 +36,7 @@ Everything else that the start asks comes after the sign-in with the user's list
 - While names are typed, the box is for the Windows account, never the Open PMS name, also after a pause, and its label says so. A question by `UserNum` is refused then.
 - The list has no users of a Central Manager. So the Windows account can always be typed beside it, and that is how they get in.
 - A badge is asked about at each swipe, never from memory. The account's name is shown and logged nowhere. When the service says to wait (429), the window says how long, and that signing in with the Windows account works.
-- eClinicalWorks: a name that it hands over signs in only when the Windows account that runs the program is linked to that user; else the window comes.
+- eClinicalWorks: a name that it hands over signs in only when the Windows account that runs the program is linked to that user; else the window comes (`StartWithoutDatabase.GetUsersToSignIn`; the same for any `UserName=` on the command line). No user is added for a name that is not there.
 
 `FormLogOn` and `DomainLogin` get one source for these questions, today's queries or the service, so that both ways run in the same window and the same tests.
 
@@ -55,7 +55,7 @@ The updater is a Windows service of its own; how it gets the address and the cer
 ## 4. Plug-ins
 
 They are loaded before the log-on window, as today: `getSignInScreen` names those that are enabled (`PlugIns`). The file is in the program's folder. Only a name with `[VersionMajMin]` fetches a newer copy from `Plugins` in the image folder first; where
-that folder is, is known after the sign-in, so that copy is fetched then and works from the next start on. One that cannot be loaded says so and does not stop the start.
+that folder is, is known after the sign-in, so that copy is fetched then (`PluginLoader.FetchNewer`) and works from the next start on: it is put beside the program under its versioned name, since the file of a loaded plug-in can't be replaced, and the next start takes it from there. One that cannot be loaded says so and does not stop the start.
 
 ## 5. Backup
 
@@ -98,12 +98,10 @@ It is the server's work, or there is nothing left to ask. None of it has an oper
 6. **This computer's own settings** (`computerpref`: the zoom, the task list's place, the scanner) come from `listComputerPrefs`, asked for once by name after the sign-in (`ComputerPrefs.LocalComputer`). Until then, and while the service is away, the defaults stand in; they are never saved, so they can't replace what is stored. Lists, Computers says so when another computer's settings can't be read, and opens no window with defaults.
 7. **The zoom, the spelling and the setting for Asian input** (`ImeCompositionCompatibility`) asked `Db.HasDatabaseConnection` first, so without a database they would have stopped without a word. They ask `Db.HasPractice` now: a database, or somebody signed in at the service.
 
-Never reached without a database, so nothing is to be done for them: the forced change of a password, the check for an administrator without a password, the user's row read again and `DateTLastLogin` (`LogOnOpenDentalUser` goes its own way first, and `ShowLogOn` checks no password with Windows accounts only), and `SignInFromDatabase` (`SignInSource.Get`).
+Never reached without a database, so nothing is to be done for them: the forced change of a password, the check for an administrator without a password, the user's row read again and `DateTLastLogin` (`LogOnOpenDentalUser` goes its own way first, and `ShowLogOn` checks no password with Windows accounts only), `SignInFromDatabase` (`SignInSource.Get`), and the checks of versions, of MySQL and of patients who share an e-mail address (`PrefL`, from `PrefsStartup`).
 
 **Not yet:**
 
-- A newer copy of a plug-in in the image folder is fetched after the sign-in (section 4).
-- eClinicalWorks: the name that it hands over (section 2).
 - What comes after the lists (the modules, the reminder of the backup, the command line's patient) asks the database wherever its area does.
 
 Tests: `StartWithoutDatabaseTests`, `SignInFromApiTests`, `SetupListsDefinitionTests.Settings_OfThisComputer_…` (`OpenPmsApiTests`); the comparison is "Setup, ComputerPrefs". Not tried with a real domain nor against the service itself.

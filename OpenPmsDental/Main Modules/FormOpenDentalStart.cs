@@ -1,6 +1,7 @@
 ﻿// RD-9 (docs/port-notes/READS-RD9.md, section 8): the main window's start without a database, up to the lists of the user who signed in. Not used in this build (StartWithoutDatabase.IsOn).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading;
 using System.Windows.Forms;
@@ -87,21 +88,21 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>In place of the database's sign-in (docs/specs/api-reads.md, 8.1): the Windows user who runs the program, when their account is linked and active; else the log-on window.</summary>
-		private void LogOnWithoutDatabase(string odPassword,string domainUserFromCmd) {
+		private void LogOnWithoutDatabase(string odUser,string odPassword,string domainUserFromCmd) {
 			if(odPassword!="") {
 				MsgBox.Show(this,"A password on the command line is not used any more. People sign in with their Windows account.");
 			}
 			Userod userod=null;
 			try {
-				SerializableDictionary<long,string> dictUserNames=DomainLogin.GetStartupUsers(domainUserFromCmd,Environment.UserName);
-				if(dictUserNames.Count==1) {
-					userod=new Userod { UserNum=dictUserNames.Keys.First(),UserName=dictUserNames.Values.First() };
+				List<KeyValuePair<long,string>> listUserNames=StartWithoutDatabase.GetUsersToSignIn(DomainLogin.GetStartupUsers(domainUserFromCmd,Environment.UserName),odUser);
+				if(listUserNames.Count==1) {
+					userod=new Userod { UserNum=listUserNames[0].Key,UserName=listUserNames[0].Value };
 				}
-				else if(dictUserNames.Count>1) {
-					InputBox inputBox=new InputBox(Lan.g(this,"Select an Open PMS - Dental user to log in with:"),dictUserNames.Select(x => x.Value).ToList());
+				else if(listUserNames.Count>1) {
+					InputBox inputBox=new InputBox(Lan.g(this,"Select an Open PMS - Dental user to log in with:"),listUserNames.Select(x => x.Value).ToList());
 					inputBox.ShowDialog();
 					if(inputBox.IsDialogOK) {
-						userod=new Userod { UserNum=dictUserNames.Keys.ElementAt(inputBox.SelectedIndex),UserName=dictUserNames.Values.ElementAt(inputBox.SelectedIndex) };
+						userod=new Userod { UserNum=listUserNames[inputBox.SelectedIndex].Key,UserName=listUserNames[inputBox.SelectedIndex].Value };
 					}
 				}
 			}
@@ -117,6 +118,15 @@ namespace OpenPmsDental {
 				ApiConnection.OpenSessionSoon();
 			}
 			Security.IsUserLoggedIn=Security.CurUser!=null;//not when the window was cancelled: the program is closing
+		}
+
+		///<summary>The image folder is known now: newer copies of the plug-ins are put beside the program for its next start.</summary>
+		private static void FetchPlugInsSoon() {
+			if(!StartWithoutDatabase.IsOn) {
+				return;//looked for before the plug-ins were loaded
+			}
+			List<SignInPlugIn> listPlugIns=SignInSource.Get().GetPlugIns();
+			System.Threading.Tasks.Task.Run(() => PluginLoader.FetchNewer(listPlugIns));
 		}
 
 		///<summary>Without a database a user is only a number and a name until their lists are here. Then their whole row takes its place (Security.SyncCurUser, when the list of users is filled).</summary>
