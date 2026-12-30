@@ -391,7 +391,8 @@ namespace OpenPmsDental{
 				word_Application.ActiveDocument.SaveAs(objectFileName);//save the document to temp location
 				Document document=SaveToImageFolder(tempFilePath,letterMerge);
 				string patFolder=ImageStore.GetPatientFolder(_patient,ImageStore.GetPreferredAtoZpath());
-				string fileName=ImageStore.GetFilePath(document,patFolder);
+				string fileName=OpenPmsDentalBusiness.Api.ImagesArea.ImageFiles.IsOn ? OpenPmsDentalBusiness.Api.ImagesArea.ImageFiles.MakeCopy(document,isReadOnly:true)//Word then says that changes are not kept
+					: ImageStore.GetFilePath(document,patFolder);
 				if(!FileAtoZ.Exists(fileName)){
 					MsgBox.Show(Lan.g(this,"Error saving file to the Imaging module: ")+" "+document.FileName);
 					return;

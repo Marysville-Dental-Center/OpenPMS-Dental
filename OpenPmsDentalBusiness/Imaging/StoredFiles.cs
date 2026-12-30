@@ -3,6 +3,7 @@
 // its path here, for a folder and for cloud storage alike, so the stored name is checked before the file is used (docs/port-notes/IMG-NAMES.md). Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
+using System.IO;
 using CodeBase;
 using OpenPmsDentalBusiness.FileIO;
 
@@ -22,11 +23,22 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		#region Documents
+		///<summary>With a blank folder and the images read through the OpenPMS API: a copy of the file on this computer, to be opened, read or copied; what is written into it is lost. When the file is gone, a path
+		///at which there is none, as in the folder. Waits for the answer; throws ApiException when there is none.</summary>
 		public static string? TryGetPath(string? patFolder,Document document) {
+			if(Api.ImagesArea.ImageFiles.IsFor(patFolder)) {//READS-IMAGES
+				if(document.DocNum<=0 || string.IsNullOrEmpty(document.FileName)) {
+					return null;
+				}
+				return Api.ImagesArea.ImageFiles.MakeNamedCopy(document)??ODFileUtils.CombinePaths(PrefC.GetTempFolderPath(),"DocNum"+document.DocNum.ToString()+"-missing"+Path.GetExtension(document.FileName));
+			}
 			return TryGetPath(patFolder,document.FileName,GetRecord(document));
 		}
 
 		public static string GetPath(string? patFolder,Document document) {
+			if(Api.ImagesArea.ImageFiles.IsFor(patFolder)) {//READS-IMAGES
+				return TryGetPath(patFolder,document)??"";
+			}
 			return GetPath(patFolder,document.FileName,GetRecord(document));
 		}
 

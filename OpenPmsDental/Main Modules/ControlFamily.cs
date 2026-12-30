@@ -2977,7 +2977,7 @@ namespace OpenPmsDental{
 			 patFolder=ImageStore.GetPatientFolder(_patient,ImageStore.GetPreferredAtoZpath());
 			}
 			catch{ }
-			if(patFolder==""){
+			if(patFolder=="" && !OpenPmsDentalBusiness.Api.ImagesArea.ImageFiles.IsOn){
 				return;
 			}
 			if(_loadData.HasPatPict==YN.Unknown) {

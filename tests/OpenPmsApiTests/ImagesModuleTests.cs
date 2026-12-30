@@ -528,6 +528,29 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(arrayTexts[1],"Right side");
 		}
 
+		///<summary>Places all over the program take the patient's folder and join a document's name to it. With the images read and saved through the API there is no folder, and the path is that of a copy.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AFileByItsFolder_IsACopy_AndNoFolderIsLookedFor() {
+			using ReadingRig readingRig=new ReadingRig(this,isApi:true);
+			Func<ApiArea,bool>? funcOld=ApiRouting.FuncIsRoutedOverride;
+			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Images;
+			string path="";
+			try {
+				string patFolder=ImageStore.GetPatientFolder(new Patient { PatNum=_imagesDb.Ben.PatNum,ImageFolder="" },"");
+				Assert.AreEqual("",patFolder);
+				path=StoredFiles.TryGetPath(patFolder,_imagesDb.OfBen)!;
+				CollectionAssert.AreEqual(File.ReadAllBytes(Path.Combine(_folderTemp,"Images",_imagesDb.Ben.ImageFolder.Substring(0,1),_imagesDb.Ben.ImageFolder,_imagesDb.OfBen.FileName)),File.ReadAllBytes(path));
+				Assert.IsFalse(path.StartsWith(_folderTemp,StringComparison.OrdinalIgnoreCase),path);
+				Assert.IsFalse(File.Exists(StoredFiles.GetPath(patFolder,_imagesDb.Missing)),"Its file is gone.");
+				Assert.IsNull(StoredFiles.TryGetPath(patFolder,new Document()));
+			}
+			finally {
+				ApiRouting.FuncIsRoutedOverride=funcOld;
+				File.Delete(path);
+			}
+		}
+
 		///<summary>The patient's picture, as Family, the bubble of an appointment, the printed Chart and a capture session show it: the newest of the category for them. Without a folder of images through the API.</summary>
 		[TestMethod]
 		[Timeout(180000)]

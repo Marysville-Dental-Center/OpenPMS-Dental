@@ -201,7 +201,7 @@ namespace OpenPmsDental {
 			_isFilling=true;
 			thumbnailPicker.SetGroups(listPickerGroups);
 			_isFilling=false;
-			if(_data.PatFolder!="") {
+			if(_data.PatFolder!="" || OpenPmsDentalBusiness.Api.ImagesArea.ImageFiles.IsOn) {
 				_=LoadThumbnailsAsync(thumbnailPicker.ListTiles.ToList(),thumbnailPicker.SizePicture);//its own catch
 			}
 		}
@@ -443,7 +443,7 @@ namespace OpenPmsDental {
 		private async System.Threading.Tasks.Task ShowPreviewAsync(Document document,string caption) {
 			int countPreview=++_countPreviews;
 			string patFolder=_data.PatFolder;
-			if(patFolder=="") {
+			if(patFolder=="" && !OpenPmsDentalBusiness.Api.ImagesArea.ImageFiles.IsOn) {
 				SetPreview(null,caption);
 				return;
 			}

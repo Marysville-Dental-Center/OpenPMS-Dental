@@ -261,7 +261,7 @@ namespace OpenPmsDental {
 				Bitmap? bitmap=null;
 				try {
 					string patFolder=ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath());
-					if(patFolder!="") {
+					if(patFolder!="" || OpenPmsDentalBusiness.Api.ImagesArea.ImageFiles.IsOn) {
 						bitmap=Documents.GetPatPict(patient.PatNum,patFolder,document);
 					}
 					FamilyInvoke(() => {

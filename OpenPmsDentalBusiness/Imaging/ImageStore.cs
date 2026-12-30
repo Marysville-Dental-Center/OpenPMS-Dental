@@ -24,9 +24,13 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Throw exceptions. Returns patient's AtoZ folder if local AtoZ used, blank if database is used, 
 		///or Cloud AtoZ path if CloudStorage.IsCloudStorage. Will validate that folder exists. Will create folder if needed. 
-		///It will set the pat.ImageFolder if pat.ImageFolder is blank. Throws too when the name in pat.ImageFolder is not the name of a folder.</summary>
+		///It will set the pat.ImageFolder if pat.ImageFolder is blank. Throws too when the name in pat.ImageFolder is not the name of a folder.
+		///With the images read and saved through the OpenPMS API it is blank, and no folder is looked for, made or named: a file then comes through StoredFiles.TryGetPath, and nothing is written beside the API.</summary>
 		public static string GetPatientFolder(Patient pat,string AtoZpath) {
 			string retVal="";
+			if(ImageFiles.IsOn && ImagesCalls.IsOn()) {//READS-IMAGES
+				return retVal;
+			}
 			if(PrefC.AtoZfolderUsed==DataStorageType.InDatabase) {
 				return retVal;
 			}

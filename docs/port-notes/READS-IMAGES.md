@@ -475,6 +475,11 @@ answers (`getDocumentView`, `getMountView`): `Documents.GetByNum` and `GetDocume
 `MountHelper.GetBitmapOfMountFromDb`. The patient's picture (`Documents.GetPatPict`) is the small one of the service, the newest of its category from `getImagesModule` where no answer names it. Two readers wait for a
 client that has their lists (`FALLBACK until listMountItemDefs`, `listDocuments`): which mount layouts are for photos, and all documents of a patient for the recovery of captures.
 
+**The patient's folder.** About 60 places outside the module take the patient's folder and join a document's name to it: statements, letters, e-mail attachments, the Chart, Family, results of a medical laboratory, EHR,
+claims. One answer serves them all: with the images read and saved through the API, `ImageStore.GetPatientFolder` is blank (nothing is looked for, made or named), and for a blank folder `StoredFiles.TryGetPath` and `GetPath`
+give a copy of the document's file on this computer, or a path at which there is none when the file is gone. So a place that opens, reads, prints or copies a file needs no change. Changed were those that took a blank folder
+for "no pictures" (Family, Attach Images, Attachments for the Claim) and the merged letter, which Word opens as a copy that can't be saved over.
+
 ## 16. The measure
 
 What [api-reads.md, 15.4](../specs/api-reads.md#154-the-measure) asks for, as [for the day of the schedule](READS-S2.md#g-the-measure) and with the same limits: the stand-in answers at once, and drawing is not in the times.

@@ -158,6 +158,9 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Gets the thumbnail image for the given mount. Like documents, the thumbnail for every mount is in a subfolder named 'Thumbnails' within each patient's images folder.  For now, they will be 100x100, although we might change that. Thumbnail file names are "Mount"+MountNum+".jpg". Example: ..\SmithJohn425\Thumbnails\Mount382.jpg.</summary>
 		public static Bitmap GetThumbnail(long mountNum,string patFolder){
 			Meth.NoCheckMiddleTierRole();
+			if(Api.ImagesArea.ImageFiles.IsOn) {//READS-IMAGES
+				return Api.ImagesArea.ImageFiles.GetSmallPicture(0,mountNum,0,"","","");
+			}
 			//Create Thumbnails folder if it does not already exist for this patient folder.
 			string pathThumbnails=Path.Combine(patFolder,"Thumbnails");
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ && !Directory.Exists(pathThumbnails)) {
