@@ -314,6 +314,10 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<ProgramProperty>(MethodBase.GetCurrentMethod(),programNum,desc,clinicNum);
 			}
+			if(Api.ApiLists.IsOn()) {//READS-SETUP: the list in memory follows the API's events. A value that the user may not see is not known in it (IsValueTold).
+				return GetWhere(x => x.ProgramNum==programNum && string.Equals(x.PropertyDesc,desc,StringComparison.OrdinalIgnoreCase) && x.ClinicNum==clinicNum)
+					.OrderBy(x => x.ProgramPropertyNum).FirstOrDefault();
+			}
 			string command="SELECT * FROM programproperty "
 				+"WHERE ProgramNum="+POut.Long(programNum)+" "
 				+"AND PropertyDesc='"+POut.String(desc)+"' "
@@ -384,6 +388,9 @@ namespace OpenPmsDentalBusiness {
 			if(!isComplete && clinicNum==0 && Enum.TryParse(Programs.GetProgram(programNum)?.ProgName,out ProgramName programName)
 				&& Api.SetupLists.ProgramLinkSave.Ensure(programName))
 			{
+				if(Api.ApiLists.IsOn()) {
+					RefreshCache();//the rows that were just added
+				}
 				programProperty=GetOneFromDb(programNum,desc,clinicNum);
 			}
 			return programProperty??new ProgramProperty { ProgramNum=programNum,PropertyDesc=desc,PropertyValue=defaultValue,ComputerName="",ClinicNum=clinicNum,

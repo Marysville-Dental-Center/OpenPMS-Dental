@@ -558,6 +558,10 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Schedule>>(MethodBase.GetCurrentMethod(),dateStart);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Appointments)) {//READS-SETUP: without the operatories, which the Setup Wizard does not show
+				return Api.Rows.ApiRows.List(new Api.Rows.ScheduleFilter { DateStart=dateStart,DateEnd=dateStart.AddYears(2) })
+					.FindAll(x => x.SchedType==ScheduleType.Practice || x.SchedType==ScheduleType.Provider || x.SchedType==ScheduleType.Employee);
+			}
 			string command="SELECT schedule.* "
 				+"FROM schedule "
 				+"WHERE SchedDate BETWEEN "+POut.Date(dateStart)+" AND "+POut.Date(dateStart.AddYears(2))+" "

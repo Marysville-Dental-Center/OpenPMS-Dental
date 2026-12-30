@@ -35,6 +35,10 @@ namespace ApiTrialTests.Reads {
 				.Concat(Each(x,"allergydef","AllergyDefNum",y => AllergyDefs.GetDescription(y),"description"))
 				.Concat(EachText("SELECT Description FROM allergydef ORDER BY AllergyDefNum",y => AllergyDefs.GetForName(y)))
 				.Concat(Each(x,"allergydef","MedicationNum",y => AllergyDefs.GetAllergyDefFromMedication(y),"medication")));
+			yield return MakeRows<AutoNote>("AutoNoteProcCodes",new[] { "AutoNoteProcCodes.GetAll" },"",x => new[] { Ask("all",() => AutoNoteProcCodes.GetAll().Select(y => y.AutoNoteNum+" "+y.ProcCodes).ToList()) });
+			yield return MakeRows<Cert>("Certs",new[] { "Certs.GetAllForCategory","Certs.GetOne" },nameof(Cert.ItemOrder),x => Each(x,"cert","CertCategoryNum",y => Certs.GetAllForCategory(y)).Concat(Each(x,"cert","CertNum",y => Certs.GetOne(y),"one")));
+			yield return MakeRows<Disease>("Diseases, patients of a problem",new[] { "DiseaseDefs.GetPatientCount" },"",x => Each(x,"disease","DiseaseDefNum",y => DiseaseDefs.GetPatientCount(y).ToString()));
+			yield return MakeRows<Schedule>("Schedules, two years",new[] { "Schedules.GetTwoYearPeriod" },"",x => new[] { Ask("since a year",() => Schedules.GetTwoYearPeriod(x.Now.Date.AddYears(-1))) });
 			yield return MakeRows<CDSPermission>("CDSPermissions",new[] { "CDSPermissions.GetAll","CDSPermissions.GetForUser" },"",x => After(() => CDSPermissions.GetAll(),Ask("all",() => CDSPermissions.GetAll()))
 				.Concat(Each(x,"cdspermission","UserNum",y => CDSPermissions.GetForUser(y))));
 			yield return MakeRows<ComputerPref>("ComputerPrefs",new[] { "ComputerPrefs.GetRows" },"",x => EachText("SELECT ComputerName FROM computerpref GROUP BY ComputerName HAVING COUNT(*)=1 ORDER BY ComputerName",y => ComputerPrefs.GetForComputer(y)));//one without a row would get it
@@ -63,8 +67,8 @@ namespace ApiTrialTests.Reads {
 				.Concat(Each(x,"evaluationcriteriondef","EvaluationCriterionDefNum",y => EvaluationCriterionDefs.GetOne(y),"one")));
 			yield return MakeRows<EvaluationDef>("EvaluationDefs",new[] { "EvaluationDefs.GetAllByCourse","EvaluationDefs.GetOne" },"",x => Each(x,"evaluationdef","SchoolCourseNum",y => EvaluationDefs.GetAllByCourse(y))
 				.Append(Ask("all",() => EvaluationDefs.GetAllByCourse(0))).Concat(Each(x,"evaluationdef","EvaluationDefNum",y => EvaluationDefs.GetOne(y),"one")));
-			yield return MakeRows<Fee>("Fees",new[] { "Fees.GetListForSchedsAndClinics","Fees.GetCountByFeeSchedNum" },"",x => Each(x,"fee","FeeSched",y => Fees.GetListForSchedsAndClinics(y))
-				.Concat(Each(x,"fee","FeeSched",y => Fees.GetCountByFeeSchedNum(y),"count")));
+			yield return MakeRows<Fee>("Fees",new[] { "Fees.GetListForSchedsAndClinics","Fees.GetCountByFeeSchedNum","Fees.GetListExactAllDates" },"",x => Each(x,"fee","FeeSched",y => Fees.GetListForSchedsAndClinics(y))
+				.Concat(Each(x,"fee","FeeSched",y => Fees.GetCountByFeeSchedNum(y),"count")).Concat(Each(x,"fee","FeeSched",y => Fees.GetListExactAllDates(y,0,0),"without a clinic")));
 			yield return MakeRows<FeeSchedGroup>("FeeSchedGroups",new[] { "FeeSchedGroups.GetAll","FeeSchedGroups.GetAllForFeeSched","FeeSchedGroups.GetListFeeSchedGroups","FeeSchedGroups.GetOneForFeeSchedAndClinic" },"",x => new[] { Ask("all",() => FeeSchedGroups.GetAll()),
 				Ask("some",() => FeeSchedGroups.GetListFeeSchedGroups(GetNums(x,"feeschedgroup","FeeSchedNum"))) }.Concat(Each(x,"feeschedgroup","FeeSchedNum",y => FeeSchedGroups.GetAllForFeeSched(y)))
 				.Concat(Each(x,"feeschedgroup","FeeSchedNum",y => FeeSchedGroups.GetOneForFeeSchedAndClinic(y,x.GetClinicNums().LastOrDefault()),"clinic")));
@@ -183,6 +187,11 @@ namespace ApiTrialTests.Reads {
 				Ask("by their numbers",() => SigMessages.GetSigMessages(GetNums(x,"sigmessage","SigMessageNum"))) });
 			yield return Make("the tabs of the graphic reports",ApiOperations.GetDashboardGroup,new[] { "DashboardLayouts.GetDashboardLayout" },x => EachText("SELECT DISTINCT DashboardGroupName FROM dashboardlayout ORDER BY DashboardGroupName",
 				ShowTabs,"group").Append(Ask("a group that is not there",() => ShowTabs("No such group"))));
+			yield return Make("Codes of a procedure button",ApiOperations.GetProcButtonWhole,new[] { "ProcButtonItemVisits.GetCodeVisitsForButton" },x => EachThere(x,"procbutton","ProcButtonNum",y => ProcButtonItemVisits.GetCodeVisitsForButton(y)
+				.Select(z => z.CodeNum+" "+z.Visit).ToList()));
+			yield return For(() => Security.IsAuthorized(EnumPermType.SecurityAdmin,true),Make("Benefits of the code groups",ApiOperations.GetCodeGroupsReset,new[] { "CodeGroupResets.GetBenefitCounts" },x => new[] {
+				Ask("all",() => CodeGroupResets.GetBenefitCounts()) }));
+			yield return Make("Accounts, in use",ApiOperations.GetAccountRegister,new[] { "JournalEntries.IsInUse" },x => EachThere(x,"journalentry","AccountNum",y => JournalEntries.IsInUse(y).ToString()));
 			yield return Make("ReqStudents.RefreshOneStudent",ApiOperations.ListStudentRequirements,new[] { "ReqStudents.RefreshOneStudent" },GetStudents,key:"ReqStudentNum");
 			yield return Make("ScheduledProcesses",ApiOperations.ListScheduledProcesses,new[] { "ScheduledProcesses.Refresh","ScheduledProcesses.CheckAlreadyScheduled" },x => new[] { Ask("all",() => ScheduledProcesses.Refresh()),
 				Ask("one kind",() => ScheduledProcesses.CheckAlreadyScheduled(ScheduledActionEnum.RecallSync,FrequencyToRunEnum.Daily,x.Now.Date.AddHours(2))) });

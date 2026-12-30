@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
 using System.Linq;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.SecurityArea;
 
 namespace OpenPmsDentalBusiness {
@@ -132,6 +133,12 @@ namespace OpenPmsDentalBusiness {
 	}
 
 	public static class WindowsAccountList {
+		///<summary>Those whose accounts are linked here. Those of the Central Manager are linked there.</summary>
+		public static List<Userod> GetUserods() {
+			Meth.NoCheckMiddleTierRole();
+			return Userods.GetDeepCopy().FindAll(x => !x.IsFromCentralManager);
+		}
+
 		///<summary>Reads the facts. For a background thread. Never throws for a domain that is away.</summary>
 		public static WindowsAccountFacts ReadFacts(IDomainDirectory domainDirectory,string ldapPath,List<Userod> listUserods) {
 			Meth.NoCheckMiddleTierRole();
@@ -219,7 +226,8 @@ namespace OpenPmsDentalBusiness {
 		///meanwhile or is refused, and ApiException. saved: the window, by which a save that got no answer is sent again. Returns the user as they are now.</summary>
 		public static Userod Save(object saved,Userod userodShown,string accountName) {
 			Meth.NoCheckMiddleTierRole();
-			Userod? userodOld=Userods.GetUserNoCache(userodShown.UserNum);
+			//READS-SETUP: through the OpenPMS API the save itself compares with the user as they are now (UserEdit)
+			Userod? userodOld=ApiLists.IsOn() && SecurityCalls.IsOnForPasswords() ? userodShown : Userods.GetUserNoCache(userodShown.UserNum);
 			if(userodOld==null || (userodOld.DomainUser??"")!=(userodShown.DomainUser??"")) {
 				throw new ApplicationException(Lans.g("WindowsAccountList","Somebody else has changed the Windows account of this user in the meantime:")+" "+userodShown.UserName);
 			}

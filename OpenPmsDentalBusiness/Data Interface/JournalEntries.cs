@@ -364,6 +364,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),accountNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Accounting)) {//READS-SETUP
+				return AccountingReads.HasEntries(accountNum);
+			}
 			string command="SELECT COUNT(*) FROM journalentry "
 				+"WHERE AccountNum="+POut.Long(accountNum);
 			string count=Db.GetCount(command);

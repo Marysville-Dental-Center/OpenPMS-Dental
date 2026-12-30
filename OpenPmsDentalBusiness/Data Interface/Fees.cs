@@ -680,6 +680,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Fee>>(MethodBase.GetCurrentMethod(),feeSched,clinicNum,provNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-SETUP
+				return Api.Rows.ApiRows.List(new Api.Rows.FeeFilter { FeeSched=feeSched,ClinicNum=clinicNum,ProvNum=provNum }).OrderBy(x => x.CodeNum).ThenBy(x => x.DateEffective).ThenBy(x => x.FeeNum).ToList();
+			}
 			string command="SELECT * FROM fee WHERE "
 				+"FeeSched="+POut.Long(feeSched)+" AND ClinicNum="+POut.Long(clinicNum)+" AND ProvNum="+POut.Long(provNum)+" "
 				+"ORDER BY CodeNum,DateEffective,FeeNum";

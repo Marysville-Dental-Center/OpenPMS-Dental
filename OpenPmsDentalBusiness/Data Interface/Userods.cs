@@ -172,6 +172,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod());
 			}
+			if(Api.ApiLists.IsOn()) {//READS-SETUP
+				return _userodCache.GetRowsNow().Exists(x => x.IsFromCentralManager);
+			}
 			string command=@"SELECT COUNT(*) FROM userod
 				WHERE userod.UserNumCEMT > 0";
 			return (Db.GetCount(command)!="0");
@@ -1208,6 +1211,10 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(userName==""){
 				return false;
+			}
+			if(Api.ApiLists.IsOn()) {//READS-SETUP: the save looks again, and refuses a name that somebody else has just taken
+				return !_userodCache.GetRowsNow().Exists(x => DatabaseText.IsSame(x.UserName,userName) && x.UserNum!=excludeUserNum && (!excludeHiddenUsers || !x.IsHidden)
+					&& (!searchCEMTUsers || x.IsFromCentralManager));
 			}
 			string command="SELECT COUNT(*) FROM userod WHERE ";
 			//if(Programs.UsingEcwTight()){

@@ -141,7 +141,7 @@ namespace OpenPmsDentalBusiness.Api {
 				case "AppointmentType":
 					return AppointmentTypes.GetDeepCopy().Select(x => new ApiSettingChoice(x.AppointmentTypeNum,x.AppointmentTypeName,x.IsHidden)).ToList();
 				case "TaskList":
-					return TaskLists.GetAll().OrderBy(x => x.Descript,StringComparer.CurrentCultureIgnoreCase)
+					return TasksArea.TaskClickReads.GetAllLists().OrderBy(x => x.Descript,StringComparer.CurrentCultureIgnoreCase)
 						.Select(x => new ApiSettingChoice(x.TaskListNum,x.Descript,x.TaskListStatus==TaskListStatusEnum.Archived)).ToList();
 				case "Definition":
 					if(!IsDefCat(category)) {

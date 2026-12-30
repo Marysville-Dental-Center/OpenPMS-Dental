@@ -108,7 +108,7 @@ namespace OpenPmsApi.Tests {
 				"INSERT INTO medication (MedicationNum,MedName,GenericNum) VALUES (901,'Samplol',901),(902,'Othersample',902),(903,'Edusample',903),(904,'Unused',904)",
 				"INSERT INTO medicationpat (PatNum,MedicationNum) VALUES (901,901),(901,901),(902,901),(904,901)",
 				"INSERT INTO allergy (AllergyDefNum,PatNum) VALUES (902,902),(902,901),(902,901),(904,903)",
-				"INSERT INTO disease (DiseaseDefNum,PatNum) VALUES (901,901)",
+				"INSERT INTO disease (DiseaseDefNum,PatNum) VALUES (901,901),(901,901),(901,902)",
 				"INSERT INTO carrier (CarrierNum,CarrierName) VALUES (901,'Sample Mutual')",
 				"INSERT INTO insplan (PlanNum,CarrierNum,FeeSched,CopayFeeSched,AllowedFeeSched) VALUES (901,901,901,901,0),(902,901,0,0,901),(903,901,902,0,0)",
 				"INSERT INTO inssub (InsSubNum,PlanNum,Subscriber) VALUES (901,901,902),(902,902,902),(903,903,901)",
@@ -161,6 +161,21 @@ namespace OpenPmsApi.Tests {
 					+"(904,901,'S0001',12.4,'2031-01-05',1),(905,901,'S0002',12.35,'2031-01-05',1)",
 				"INSERT IGNORE INTO repeatcharge (RepeatChargeNum,PatNum,ProcCode,ChargeAmt,DateStart,IsEnabled) VALUES (906,901,'S0001',12.35,'0000-00-00',1)",
 				"UPDATE patient SET SuperFamily=901 WHERE PatNum IN (901,902)",
+				"INSERT INTO cert (CertNum,Description,ItemOrder,CertCategoryNum) VALUES (901,'Second sample',1,901),(902,'First sample',0,901),(903,'Of another kind',0,902)",
+				"INSERT INTO autonote (AutoNoteNum,AutoNoteName,MainText,Category) VALUES (901,'Sample note','Text',0),(902,'Without codes','Text',0),(903,'Another note','Text',0)",
+				"INSERT INTO autonoteproccode (AutoNoteNum,ProcCodes) VALUES (903,'D2950'),(901,'D2330-D2394,D2950')",
+				"INSERT INTO procbutton (ProcButtonNum,Description,ItemOrder,Category) VALUES (901,'Sample button',90,1)",
+				"INSERT INTO procbuttonitem (ProcButtonItemNum,ProcButtonNum,AutoCodeNum,CodeNum,ItemOrder) VALUES (90101,901,0,912,2),(90102,901,0,911,1),(90103,901,5,0,1),(90104,901,0,911,3)",
+				"INSERT INTO procbuttonitemvisit (ProcButtonItemNum,Visit) VALUES (90102,1),(90104,2)",
+				"INSERT INTO schedule (ScheduleNum,SchedDate,SchedType,ProvNum,EmployeeNum) VALUES (901,'2031-01-01',1,901,0),(902,'2033-01-01',3,0,901),(903,'2032-01-01',2,0,0),(904,'2032-02-01',0,0,0),(905,'2030-12-31',1,901,0),(906,'2033-01-02',1,901,0)",
+				"INSERT INTO journalentry (AccountNum,DateDisplayed,DebitAmt) VALUES (901,'2031-01-01',5),(901,'2031-01-02',6)",
+				"INSERT INTO benefit (CodeGroupNum) VALUES (901),(901),(902),(0)",
+				"INSERT INTO dashboardlayout (DashboardLayoutNum,UserNum,UserGroupNum,DashboardTabName,DashboardTabOrder,DashboardRows,DashboardColumns,DashboardGroupName) VALUES (901,7,0,'Sample tab',1,2,3,'Sample group'),"
+					+"(902,0,0,'Other tab',0,1,1,'sample GROUP'),(903,0,0,'Elsewhere',0,1,1,'Other')",
+				"INSERT INTO dashboardcell (DashboardCellNum,DashboardLayoutNum,CellRow,CellColumn,CellType,CellSettings,LastQueryTime,LastQueryData,RefreshRateSeconds) VALUES (901,901,1,2,'IncomeGraph','{}','2031-01-01 08:00:00','x',60),"
+					+"(902,901,0,0,'ProductionGraph','','0001-01-01','',0)",
+				"INSERT INTO userod (UserNum,UserName,IsHidden,UserNumCEMT) VALUES (909,'Central Sample',1,5)",
+				"UPDATE patient SET BillingType=955 WHERE PatNum=901",
 				"INSERT INTO updatehistory (DateTimeUpdated,ProgramVersion) VALUES ('2031-02-01 08:00:00','90.2.0.0'),('2031-01-01 08:00:00','90.1.0.0')",
 			}) {
 				DataCore.NonQ(command);
@@ -382,7 +397,20 @@ namespace OpenPmsApi.Tests {
 				+Show(new[] { Icd10s.GetByCode("Z90") })+Icd10s.CodeExists("Z9")+"/"+Show(Cpts.GetBySearchText("visit 9000"))+Show(new[] { Cpts.GetByCode("90001") })+Cpts.CodeExists("9")+"/"
 				+Show(Hcpcses.GetBySearchText("item sample"))+Show(new[] { Hcpcses.GetByCode("S9001"),Hcpcses.GetByCode("S9") })+Hcpcses.CodeExists("S9002")),
 			("a patient field",() => PatFields.IsFieldNameInUse("Sample field")+","+PatFields.IsFieldNameInUse("Other")),
-			("a problem",() => DiseaseDefs.IsDiseaseDefInUse(901)+","+DiseaseDefs.IsDiseaseDefInUse(999)),
+			("a problem",() => DiseaseDefs.IsDiseaseDefInUse(901)+","+DiseaseDefs.IsDiseaseDefInUse(999)+","+DiseaseDefs.GetPatientCount(901)+","+DiseaseDefs.GetPatientCount(999)),
+			("certifications",() => Show(Certs.GetAllForCategory(901))+"/"+Show(Certs.GetAllForCategory(903))+"/"+Show(new[] { Certs.GetOne(902),Certs.GetOne(999) })),
+			("procedure codes of the auto notes",() => string.Join(";",AutoNoteProcCodes.GetAll().Select(x => x.AutoNoteNum+" "+x.ProcCodes))+";"+AutoNoteProcCodes.GetForAutoNote(903)+AutoNoteProcCodes.GetForAutoNote(902)),
+			("codes of a procedure button",() => string.Join(";",ProcButtonItemVisits.GetCodeVisitsForButton(901).Select(x => x.CodeNum+" "+x.Visit))),
+			("schedules of two years",() => Show(Schedules.GetTwoYearPeriod(new DateTime(2031,1,1)).OrderBy(x => x.ScheduleNum))),
+			("an account that is in use",() => JournalEntries.IsInUse(901)+","+JournalEntries.IsInUse(902)),
+			("benefits of the code groups",() => string.Join(";",CodeGroupResets.GetBenefitCounts().OrderBy(x => x.Key).Select(x => x.Key+" "+x.Value))),
+			("fees of one schedule, clinic and provider",() => string.Join("/",new[] { (901L,0L,0L),(901L,801L,0L),(901L,0L,902L),(903L,0L,0L) }.Select(x => Show(Fees.GetListExactAllDates(x.Item1,x.Item2,x.Item3))))),
+			("a group of graphic reports",() => string.Join("/",new[] { "Sample Group","none" }.Select(x => string.Join(";",DashboardLayouts.GetDashboardLayout(x).Select(y => string.Join(",",y.DashboardLayoutNum,y.UserNum,y.UserGroupNum,
+				y.DashboardTabName,y.DashboardTabOrder,y.DashboardRows,y.DashboardColumns,y.DashboardGroupName)+" "+string.Join("|",y.Cells.Select(z => string.Join(",",z.DashboardCellNum,z.DashboardLayoutNum,z.CellRow,z.CellColumn,z.CellType,
+				z.CellSettings,z.LastQueryTime.ToString("s",CultureInfo.InvariantCulture),z.LastQueryData,z.RefreshRateSeconds))))))))),
+			("names of users",() => string.Join(",",Userods.IsUserNameUnique("ANNA",0,false),Userods.IsUserNameUnique("anna",901,false),Userods.IsUserNameUnique("central sample",0,true),Userods.IsUserNameUnique("central sample",0,false),
+				Userods.IsUserNameUnique("anna",0,false,true),Userods.IsUserNameUnique("",0,false),Userods.HasUsersForCEMTNoCache())),
+			("users whose Windows accounts are linked here",() => string.Join(",",WindowsAccountList.GetUserods().Select(x => x.UserNum).OrderBy(x => x))),
 		};
 		#endregion The questions
 
@@ -450,6 +478,8 @@ namespace OpenPmsApi.Tests {
 			Store(OpenPmsDentalBusiness.Crud.CptCrud.SelectMany("SELECT * FROM cpt"));
 			Store(OpenPmsDentalBusiness.Crud.HcpcsCrud.SelectMany("SELECT * FROM hcpcs"));
 			Store(OpenPmsDentalBusiness.Crud.MedicationPatCrud.SelectMany("SELECT * FROM medicationpat"));
+			Store(OpenPmsDentalBusiness.Crud.CertCrud.SelectMany("SELECT * FROM cert"));
+			ServeSetupOfTheChart(areaKit);
 			ServeInsurance(areaKit);
 			ServeStudentAndClock(areaKit);
 			ServeSchool(areaKit);
@@ -600,6 +630,29 @@ namespace OpenPmsApi.Tests {
 		}
 
 		///<summary>READS-SCHOOL. By days and by several numbers: statements of their own over the same rows.</summary>
+		private static void ServeSetupOfTheChart(AreaKit areaKit) {
+			foreach(AutoNote autoNote in OpenPmsDentalBusiness.Crud.AutoNoteCrud.SelectMany("SELECT * FROM autonote")) {//its procedure codes are a field of it
+				JsonObject jsonObject=ClinicalKit.ToJson(autoNote);
+				jsonObject["ProcCodes"]=DataCore.GetScalar("SELECT COALESCE(MAX(ProcCodes),'') FROM autonoteproccode WHERE AutoNoteNum="+autoNote.AutoNoteNum);
+				areaKit.Rows.AddStored(ApiRowTables.Get<AutoNote>(),jsonObject);
+			}
+			ServeKept(areaKit,ApiRowTables.Get<Schedule>().List!,call => new JsonObject { ["Items"]=new JsonArray(OpenPmsDentalBusiness.Crud.ScheduleCrud.SelectMany("SELECT * FROM schedule WHERE SchedDate BETWEEN '"+call.Query["DateStart"]
+				+"' AND '"+call.Query["DateEnd"]+"'").Select(x => (JsonNode?)ClinicalKit.ToJson(x)).ToArray()),["Next"]=null,["ServerDateTime"]="2026-12-01T00:00:00Z" });
+			ServeKept(areaKit,ApiOperations.GetProcButtonWhole,call => new JsonObject { ["ProcButtonNum"]=PIn.Long(call.Values[0]),["AutoCodeNums"]=new JsonArray(5),["Codes"]=new JsonArray(DataCore.GetTable(
+				"SELECT i.CodeNum,v.Visit FROM procbuttonitem i LEFT JOIN procbuttonitemvisit v ON v.ProcButtonItemNum=i.ProcButtonItemNum WHERE i.CodeNum>0 AND i.ProcButtonNum="+call.Values[0]+" ORDER BY i.ItemOrder").Rows.Cast<DataRow>()
+				.Select(x => (JsonNode?)new JsonObject { ["CodeNum"]=PIn.Long(x["CodeNum"].ToString()),["Visit"]=x["Visit"] is DBNull ? null : PIn.Int(x["Visit"].ToString()) }).ToArray()) });
+			ServeKept(areaKit,ApiOperations.GetCodeGroupsReset,call => new JsonObject { ["Items"]=new JsonArray(DataCore.GetTable("SELECT CodeGroupNum,COUNT(*) CountBenefits FROM benefit WHERE CodeGroupNum>0 GROUP BY CodeGroupNum").Rows
+				.Cast<DataRow>().Select(x => (JsonNode?)new JsonObject { ["CodeGroupNum"]=PIn.Long(x[0].ToString()),["CountBenefits"]=PIn.Int(x[1].ToString()) }).ToArray()) });
+			ServeKept(areaKit,ApiOperations.GetAccountRegister,call => new JsonObject { ["Items"]=new JsonArray(DataCore.GetTable("SELECT JournalEntryNum FROM journalentry WHERE AccountNum="+call.Values[0]+" LIMIT "+call.Query["Limit"]).Rows
+				.Cast<DataRow>().Select(x => (JsonNode?)new JsonObject { ["Kind"]="Entry" }).ToArray()) });
+			ServeKept(areaKit,ApiOperations.GetDashboardGroup,call => new JsonObject { ["Items"]=new JsonArray(OpenPmsDentalBusiness.Crud.DashboardLayoutCrud.SelectMany("SELECT * FROM dashboardlayout WHERE DashboardGroupName='"
+				+POut.String(Uri.UnescapeDataString(call.Values[0]))+"' ORDER BY DashboardTabOrder").Select(x => (JsonNode?)new JsonObject { ["DashboardLayoutNum"]=x.DashboardLayoutNum,["UserNum"]=x.UserNum==0 ? null : x.UserNum,["UserGroupNum"]=null,
+					["DashboardTabName"]=x.DashboardTabName,["DashboardTabOrder"]=x.DashboardTabOrder,["DashboardRows"]=x.DashboardRows,["DashboardColumns"]=x.DashboardColumns,["DashboardGroupName"]=x.DashboardGroupName,
+					["Cells"]=new JsonArray(OpenPmsDentalBusiness.Crud.DashboardCellCrud.SelectMany("SELECT * FROM dashboardcell WHERE DashboardLayoutNum="+x.DashboardLayoutNum+" ORDER BY CellRow").Select(y => (JsonNode?)new JsonObject {
+						["DashboardCellNum"]=y.DashboardCellNum,["DashboardLayoutNum"]=y.DashboardLayoutNum,["CellRow"]=y.CellRow,["CellColumn"]=y.CellColumn,["CellType"]=y.CellType.ToString(),["CellSettings"]=y.CellSettings,
+						["LastQueryTime"]=y.LastQueryTime.Year<1880 ? null : y.LastQueryTime.ToString("s",CultureInfo.InvariantCulture)+"Z",["LastQueryData"]=y.LastQueryData,["RefreshRateSeconds"]=y.RefreshRateSeconds }).ToArray()) }).ToArray()) });
+		}
+
 		private static void ServeSchool(AreaKit areaKit) {
 			ServeKept(areaKit,ApiOperations.ListClassRequirements,call => new JsonObject { ["Items"]=new JsonArray(DataCore.GetTable("SELECT p.ProvNum,p.LName,p.FName,COUNT(r.ReqStudentNum) Count,"
 				+"COALESCE(SUM(r.DateCompleted>'1880-01-01'),0) CountCompleted FROM provider p LEFT JOIN reqstudent r ON r.ProvNum=p.ProvNum AND r.SchoolCourseNum="+call.Query["SchoolCourseNum"]
@@ -704,6 +757,7 @@ namespace OpenPmsApi.Tests {
 			listsStandIn.Set("UserGroupAttaches",OpenPmsDentalBusiness.Crud.UserGroupAttachCrud.SelectMany("SELECT * FROM usergroupattach").ToArray());
 			listsStandIn.Set("GroupPermissions",OpenPmsDentalBusiness.Crud.GroupPermissionCrud.SelectMany("SELECT * FROM grouppermission").ToArray());
 			listsStandIn.Set("UpdateHistories",OpenPmsDentalBusiness.Crud.UpdateHistoryCrud.SelectMany("SELECT * FROM updatehistory").ToArray());
+			listsStandIn.Set("ProgramProperties",OpenPmsDentalBusiness.Crud.ProgramPropertyCrud.SelectMany("SELECT * FROM programproperty").ToArray());
 			listsStandIn.Set("SchoolCourses",OpenPmsDentalBusiness.Crud.SchoolCourseCrud.SelectMany("SELECT * FROM schoolcourse").ToArray());
 			listsStandIn.SwitchOn();
 		}
@@ -993,9 +1047,10 @@ namespace OpenPmsApi.Tests {
 		///<summary>Before a delete nothing is asked when the delete goes through the API too, which refuses it. While only the reading does, the program looks itself.</summary>
 		[TestMethod]
 		public void BeforeADelete_NothingIsAsked_OnlyWhenTheDeleteGoesThroughTheApi() {
-			Func<string>[] arrayChecks=new Func<string>[] { () => AllergyDefs.DefIsInUse(902).ToString(),() => Counties.UsedBy("Sample"),() => Employers.DependentPatients(new Employer { EmployerNum=901 }) };
+			Func<string>[] arrayChecks=new Func<string>[] { () => AllergyDefs.DefIsInUse(902).ToString(),() => Counties.UsedBy("Sample"),() => Employers.DependentPatients(new Employer { EmployerNum=901 }),
+				() => Defs.IsDefinitionInUse(new Def { DefNum=901,Category=DefCat.ContactCategories }).ToString(),() => Patients.IsBillingTypeInUse(955).ToString() };
 			string found=string.Join("|",arrayChecks.Select(x => x()));
-			Assert.AreEqual("True|Sampleton, Zoe|Sampleton, Zoe",found);
+			Assert.AreEqual("True|Sampleton, Zoe|Sampleton, Zoe|True|True",found);
 			AreaKit areaKit=MakeKit();
 			ApiRouting.FuncIsReadRoutedOverride=x => true;
 			ApiRouting.FuncIsRoutedOverride=x => false;
@@ -1003,7 +1058,28 @@ namespace OpenPmsApi.Tests {
 			ApiRouting.FuncIsRoutedOverride=x => true;
 			areaKit.TakeRequests();
 			using(DatabaseGuard.On()) {
-				Assert.AreEqual("False||",string.Join("|",arrayChecks.Select(x => x())));
+				Assert.AreEqual("False|||False|False",string.Join("|",arrayChecks.Select(x => x())));
+			}
+			Assert.AreEqual("",string.Join(",",areaKit.TakeRequests()));
+		}
+
+		///<summary>The setups of the program links ask for one setting after another: from the list in memory, the lowest key of a double row, and nothing for one that is not there.</summary>
+		[TestMethod]
+		public void OneSettingOfAProgramLink_IsReadFromTheListInMemory() {
+			DataCore.NonQ("DELETE FROM programproperty WHERE ProgramNum=880001");
+			DataCore.NonQ("INSERT INTO programproperty (ProgramPropertyNum,ProgramNum,PropertyDesc,PropertyValue,ComputerName,ClinicNum) VALUES (88000101,880001,'Address','a','',0),(88000102,880001,'Address','b','',0),"
+				+"(88000103,880001,'Address','c','',2)");
+			string Ask() => string.Join("|",new[] { ("Address",0L),("ADDRESS",2L),("Address",3L),("Key",0L) }.Select(x => ProgramProperties.GetOneFromDb(880001,x.Item1,x.Item2)).Select(x => x?.ProgramPropertyNum+" "
+				+x?.PropertyValue));
+			ApiRouting.FuncIsReadRoutedOverride=x => false;
+			Assert.AreEqual("88000101 a|88000103 c| | ",Ask());
+			AreaKit areaKit=MakeKit();
+			SwitchListsOn();
+			ApiRouting.FuncIsReadRoutedOverride=x => true;
+			Ask();
+			areaKit.TakeRequests();
+			using(DatabaseGuard.On()) {
+				Assert.AreEqual("88000101 a|88000103 c| | ",Ask());
 			}
 			Assert.AreEqual("",string.Join(",",areaKit.TakeRequests()));
 		}

@@ -120,6 +120,11 @@ namespace OpenPmsDentalBusiness.Api.AccountingArea {
 			return isStartingAlone ? listJournalEntries.GetRange(0,1) : listJournalEntries;
 		}
 
+		///<summary>JournalEntries.IsInUse: the first row of the journal is enough. The account of the retained earnings has one also from the income and expenses of a year alone.</summary>
+		internal static bool HasEntries(long accountNum) {
+			return accountNum!=0 && ApiAnswer.Send(ApiOperations.GetAccountRegister,SetupListCalls.Path("AccountNum",accountNum),("Limit","1")).Parts("Items").Count>0;
+		}
+
 		///<summary>JournalEntries.GetNextCheckNumber.</summary>
 		internal static string GetNextCheckNumber(long accountNum,long transactionNumExclude) {
 			return ApiAnswer.Send(ApiOperations.GetNextCheckNumber,null,("AccountNum",ApiAnswer.ToText(accountNum)),("TransactionNumExclude",ApiAnswer.ToText(transactionNumExclude))).Text("CheckNumber");

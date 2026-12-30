@@ -97,6 +97,11 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ProcButtonCodeVisit>>(MethodBase.GetCurrentMethod(),procButtonNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP
+				return Api.SetupLists.SetupListCalls.SendOfRecord<Api.ProcButtonWhole>(new Api.ApiCall(Api.ApiOperations.GetProcButtonWhole) {
+					PathValues=Api.SetupLists.SetupListCalls.Path("ProcButtonNum",procButtonNum) },"procedure button")
+					.Codes!.ConvertAll(x => new ProcButtonCodeVisit { CodeNum=x.CodeNum??0,Visit=x.Visit??0 });
+			}
 			string command="SELECT procbuttonitem.ProcButtonItemNum,procbuttonitem.CodeNum,COALESCE(procbuttonitemvisit.Visit,0) Visit "
 				+"FROM procbuttonitem "
 				+"LEFT JOIN procbuttonitemvisit ON procbuttonitemvisit.ProcButtonItemNum=procbuttonitem.ProcButtonItemNum "

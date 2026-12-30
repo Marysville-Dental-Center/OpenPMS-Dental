@@ -49,7 +49,7 @@ namespace OpenPmsDental {
 		#region The list
 		///<summary>Shows the users at once, and the rest when the domain has answered.</summary>
 		private void ReadList() {
-			_listUserods=Userods.GetDeepCopy().FindAll(x => x.UserNumCEMT==0);//those of the Central Manager are linked there
+			_listUserods=WindowsAccountList.GetUserods();
 			ShowRead(null);
 			string ldapPath=PrefC.GetString(PrefName.DomainLoginPath);
 			List<Userod> listUserods=_listUserods;

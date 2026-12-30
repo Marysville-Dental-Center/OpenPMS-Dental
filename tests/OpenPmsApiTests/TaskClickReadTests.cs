@@ -135,6 +135,14 @@ namespace OpenPmsApi.Tests {
 				"GET /tasks/View?Tab=Reminders&TaskListNum=12&FinishedSince=1900-01-01&IncludeArchived=true&Filter=None&Limit=1000");
 		}
 
+		///<summary>What the setup windows let staff choose from: every list, by one question.</summary>
+		[TestMethod]
+		public void EveryList_ToChooseFrom_IsOneQuestion() {
+			ServeTree();
+			Assert.AreEqual("3 Office,12 Front desk,15 Recalls,20 One,21 Other",string.Join(",",TaskClickReads.GetAllLists().Select(x => x.TaskListNum+" "+x.Descript)));
+			_kit.AssertRequests("GET /tasklists/Tree");
+		}
+
 		///<summary>As TaskLists.IsAncestor, which asks the database for one list after the other: not above itself, and lists that are each other's parent have an end.</summary>
 		[TestMethod]
 		public void AListIsAbove_OnlyThoseBelowIt() {

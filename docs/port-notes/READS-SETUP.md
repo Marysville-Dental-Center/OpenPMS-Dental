@@ -57,6 +57,9 @@ Switched off (`ApiRouting.AreasReadInThisBuild` stays empty). The menus reach 27
 | Time Card Setup, a clock event of a clinic -1 | no clinic; the window shows none of it | there is no clinic -1 |
 | About, Computers | no line with the name of the database's service | the program no longer knows the server |
 | Code groups, problems, appointment types, the items of a pick list | "in use" is said at Save or Delete, not before | the service decides, once |
+| Definitions, a definition that records use | the question about it comes at Hide, or at Save of a definition that is now hidden; what a preference uses is said before, as today | the service looks for the records, once (`definition_in_use`, `billing_type_in_use`) |
+| Edit Account, another description for the account of the retained earnings | the question about the Splits column also comes when only a year's end stands in its journal | the first row of the journal is asked for (`getAccountRegister`) |
+| Windows Accounts, a user whom somebody else has changed meanwhile | said in the words of every other window, and only when the same part was changed | the save compares (`saveUserod`) |
 | Edit Grading Scale | a scale in use opens for changes, and its Save is refused | the same |
 | Combine Operatories | the service asks and refuses; the window's other changes are saved before the question | the same |
 | Providers of a school | the numbers of patients are counted only when their box is ticked | no count that nobody sees |
@@ -251,6 +254,8 @@ The program asks first and then deletes; between the two another computer can ad
 | Before a step that can't be taken back: Remove Old Data, Database Maintenance's tools, Family Balancer when it deletes transfers, Hide Unused in Fee Schedules (`BackupBefore`, one for each window) | where the server can start a backup, a new one; one that ended since the window opened counts as the new one. Where it can't, or the new one failed, the question names the last good backup, once for the window: "The last good backup is of today, 2:15 AM. What was entered since then is not in it ... Go on?" Is that one older than the hours that the server says (`RecentEnoughHours`, 24 unless set otherwise), or did the user not wait for the new one, the user decides, and going on is in the Audit Trail each time (`logStepWithoutBackup`). **Today the program makes a copy itself each time**, or, in Family Balancer, asks the user to make one |
 | Computers, the settings of another computer | `listComputerPrefs` by the computer's name; this computer's own are asked for once after the sign-in ([READS-RD9](READS-RD9.md)). Eight columns are left out on purpose, because no code uses them: `SensorType`, `SensorBinned`, `SensorPort` and `SensorExposure` of the removed Suni sensor, `GraphicsDoubleBuffering` and `PreferredPixelFormatNum` of the old chart, `RecentApptView` and `HelpButtonXAdjustment`. They stay in the table; the program holds them as not known and never saves them |
 | Edit User, the alert categories, also when a user is copied, and who is told that a signature was cleared (`AlertSubs.GetAllForUser`) | `listAlertSubs`, by the user |
+| eRx Setup, the old keys in plain text (`ClinicErxs`) | nothing is asked: the server blanks them at the save of the link, and gives nobody the list, because of these keys |
+| The setups of the program links, one setting (`ProgramProperties.GetOneFromDb`) | the list in memory (`getReferenceData`), read once more after `ensureProgramLinks` added rows. A value that the user is not told counts as there |
 
 Without the API nothing changes.
 

@@ -131,7 +131,7 @@ namespace OpenPmsDentalBusiness.Api.Forms {
 			formsRuleChoices.DiscountPlans=OpenPmsDentalBusiness.DiscountPlans.GetAll(includeHidden:true)
 				.OrderBy(x => x.Description,StringComparer.CurrentCultureIgnoreCase).Select(x => new ApiSettingChoice(x.DiscountPlanNum,x.Description,x.IsHidden))
 				.ToList();
-			formsRuleChoices.TaskLists=OpenPmsDentalBusiness.TaskLists.GetAll().OrderBy(x => x.Descript,StringComparer.CurrentCultureIgnoreCase)
+			formsRuleChoices.TaskLists=TasksArea.TaskClickReads.GetAllLists().OrderBy(x => x.Descript,StringComparer.CurrentCultureIgnoreCase)
 				.Select(x => new ApiSettingChoice(x.TaskListNum,x.Descript,x.TaskListStatus==TaskListStatusEnum.Archived)).ToList();
 			formsRuleChoices.Priorities=Defs.GetDefsForCategory(DefCat.TaskPriorities).Select(x => new ApiSettingChoice(x.DefNum,x.ItemName,x.IsHidden)).ToList();
 			formsRuleChoices.FuncIsProcCode=ProcedureCodes.IsValidCode;

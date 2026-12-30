@@ -3885,13 +3885,15 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),defNum);
 			}
-			string command ="SELECT COUNT(*) FROM patient WHERE BillingType="+POut.Long(defNum)+" AND PatStatus!="+POut.Int((int)PatientStatus.Deleted);
-			if(Db.GetCount(command)!="0") {
-				return true;
-			}
-			command ="SELECT COUNT(*) FROM insplan WHERE BillingType="+POut.Long(defNum);
-			if(Db.GetCount(command)!="0") {
-				return true;
+			if(!Api.PatientsArea.RecordUseReads.IsAskedByDelete(Api.ApiArea.SetupLists)) {//READS-SETUP: else the OpenPMS API asks when it is hidden (ApiDefinitions.ReasonBillingTypeInUse)
+				string command ="SELECT COUNT(*) FROM patient WHERE BillingType="+POut.Long(defNum)+" AND PatStatus!="+POut.Int((int)PatientStatus.Deleted);
+				if(Db.GetCount(command)!="0") {
+					return true;
+				}
+				command ="SELECT COUNT(*) FROM insplan WHERE BillingType="+POut.Long(defNum);
+				if(Db.GetCount(command)!="0") {
+					return true;
+				}
 			}
 			//check any prefs that are FK's to the definition.DefNum column and warn if a pref is using the def
 			if(new[] {

@@ -666,6 +666,9 @@ namespace OpenPmsDentalBusiness {
 				default:
 					break;
 			}
+			if(Api.PatientsArea.RecordUseReads.IsAskedByDelete(Api.ApiArea.SetupLists)) {
+				return false;//READS-SETUP: the preferences are looked at above; of the records the OpenPMS API asks when the definition is hidden (ApiDefinitions.ReasonDefinitionInUse)
+			}
 			return listStrCommands.Any(x => Db.GetCount(x)!="0");
 		}
 

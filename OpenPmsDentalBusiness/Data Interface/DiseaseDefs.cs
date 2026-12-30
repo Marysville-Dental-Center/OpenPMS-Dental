@@ -483,6 +483,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetInt(MethodBase.GetCurrentMethod(),diseaseDefNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				return ApiRows.List(new DiseaseFilter { DiseaseDefNum=diseaseDefNum }).Select(x => x.PatNum).Distinct().Count();
+			}
 			string command="SELECT COUNT(DISTINCT PatNum) FROM disease WHERE DiseaseDefNum="+POut.Long(diseaseDefNum);
 			return PIn.Int(Db.GetCount(command));
 		}

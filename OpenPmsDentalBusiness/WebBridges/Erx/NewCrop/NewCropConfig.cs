@@ -100,7 +100,8 @@ namespace OpenPmsDentalBusiness {
 			}
 			ProgramProperty programPropertyAccountName=ProgramProperties.GetOneFromDb(programNum,PropAccountName,0);
 			ProgramProperty programPropertyPassword=ProgramProperties.GetOneFromDb(programNum,PropPassword,0);
-			if((programPropertyAccountName?.PropertyValue??"")!="" || (programPropertyPassword?.PropertyValue??"")!="") {
+			//A password that this user is not told is there.
+			if((programPropertyAccountName?.PropertyValue??"")!="" || (programPropertyPassword!=null && (!programPropertyPassword.IsValueTold() || programPropertyPassword.PropertyValue!=""))) {
 				return false;//Already configured here; never overwrite the office's own values.
 			}
 			string prefPassword=PrefC.GetString(PrefName.NewCropPassword);

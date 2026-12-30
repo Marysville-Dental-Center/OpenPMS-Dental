@@ -46,6 +46,10 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<AutoNoteProcCode>>(MethodBase.GetCurrentMethod());
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP: in the API they are a field of the auto note
+				return Api.Rows.ApiRows.ListWithText(new Api.Rows.AutoNoteFilter(),nameof(AutoNoteProcCode.ProcCodes)).Where(x => !string.IsNullOrEmpty(x.text)).OrderBy(x => x.row.AutoNoteNum)
+					.Select(x => new AutoNoteProcCode { AutoNoteNum=x.row.AutoNoteNum,ProcCodes=x.text! }).ToList();
+			}
 			DataTable table=DataCore.GetTable("SELECT AutoNoteProcCodeNum,AutoNoteNum,ProcCodes FROM autonoteproccode ORDER BY AutoNoteNum");
 			List<AutoNoteProcCode> listAutoNoteProcCodes=new List<AutoNoteProcCode>();
 			foreach(DataRow dataRow in table.Rows) {

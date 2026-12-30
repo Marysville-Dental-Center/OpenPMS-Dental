@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 using System.Reflection;
 using System.Text;
 
@@ -35,6 +36,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Cert>>(MethodBase.GetCurrentMethod(),categoryNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP: a small list, read whole
+				return Api.Rows.ApiRows.List<Cert>().Where(x => x.CertCategoryNum==categoryNum).OrderBy(x => x.ItemOrder).ThenBy(x => x.CertNum).ToList();
+			}
 			string command="SELECT * FROM cert WHERE CertCategoryNum="+POut.Long(categoryNum);
 			command+=" ORDER BY ItemOrder";
 			return Crud.CertCrud.SelectMany(command);
@@ -44,6 +48,9 @@ namespace OpenPmsDentalBusiness{
 		public static Cert GetOne(long certNum){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetObject<Cert>(MethodBase.GetCurrentMethod(),certNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP
+				return Api.Rows.ApiRows.Get<Cert>(certNum);
 			}
 			return Crud.CertCrud.SelectOne(certNum);
 		}

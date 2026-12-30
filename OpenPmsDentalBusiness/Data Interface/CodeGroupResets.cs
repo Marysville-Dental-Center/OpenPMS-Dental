@@ -167,6 +167,9 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Benefit rows per CodeGroupNum, for every group that a benefit uses.</summary>
 		public static Dictionary<long,int> GetBenefitCounts() {
 			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Procedures)) {//READS-SETUP
+				return Api.SetupLists.SetupListCalls.Send<Api.GetCodeGroupsResetResponse>(new Api.ApiCall(Api.ApiOperations.GetCodeGroupsReset)).Value.Items.ToDictionary(x => x.CodeGroupNum,x => x.CountBenefits);
+			}
 			DataTable table=GetTableBenefitCounts();
 			Dictionary<long,int> dictBenefitCounts=new Dictionary<long,int>();
 			for(int i=0;i<table.Rows.Count;i++) {

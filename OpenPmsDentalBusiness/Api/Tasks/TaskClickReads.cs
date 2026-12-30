@@ -58,6 +58,11 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 			return TaskListTreeAnswer.Read(TaskCalls.Read<JsonObject>(ApiOperations.GetTaskListTree,null,_timeout).Value!);
 		}
 
+		///<summary>READS-SETUP: every list, archived ones too, for a window's choices. Without what no choice shows (TaskTables.TaskListOfTree).</summary>
+		public static List<TaskList> GetAllLists() {
+			return TaskReads.IsOn() ? AskTree().Rows.Select(x => x.TaskList).ToList() : TaskLists.GetAll();
+		}
+
 		public static TaskListContents GetContents(long taskListNum) {
 			if(!TaskReads.IsOn()) {
 				return new TaskListContents(Tasks.RefreshChildren(taskListNum,true,DateTime.MinValue,Security.CurUser.UserNum,0,TaskType.All),
