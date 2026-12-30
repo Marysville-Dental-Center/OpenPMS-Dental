@@ -177,6 +177,9 @@ namespace BSHELLTests {
 					}
 				}
 			}
+			string saveWork=TestPaths.GetMethodBody(source,"private bool SaveWork(");
+			StringAssert.Contains(saveWork,"ODEvent.Fire(ODEventType.EmailSave,isForceClose);");
+			StringAssert.Contains(saveWork,"formEmailMessageEdit.IsDraftNotSaved","a draft that could not be saved stops the log-off");
 			string deactivate=TestPaths.GetMethodBody(source,"private void FormOpenDental_Deactivate(");
 			foreach(EnumModuleType moduleType in new[] { EnumModuleType.Account,EnumModuleType.Chart,EnumModuleType.TreatPlan }) {
 				StringAssert.Contains(deactivate,"ModuleWindows_IsInWindow(EnumModuleType."+moduleType+")");

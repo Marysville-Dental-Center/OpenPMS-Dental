@@ -1128,7 +1128,7 @@ namespace OpenPmsDental {
 			if(butRefresh.Visible) {
 				//force them to refresh before pressing ok.
 				if(MsgBox.Show(this,MsgBoxButtons.YesNo,"There have been changes to the task since it has been loaded. "+
-				" You must refresh before saving. Would you like to refresh now?")) 
+				" You must refresh before saving. The description you typed is then replaced by the stored one: copy it first if you need it. Would you like to refresh now?")) 
 				{
 					RefreshTask();
 				}

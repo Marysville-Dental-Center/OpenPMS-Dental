@@ -172,6 +172,41 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(_emailApi.ListRequests.Any(x => x.StartsWith("PUT",StringComparison.Ordinal)));
 		}
 
+		///<summary>TYPED-TEXT: the user logs off with a draft open that cannot be saved: it is said, and the main window learns it and stops. When the program logs off by itself nothing is shown, and the text waits for the same user.</summary>
+		[TestMethod]
+		[Timeout(300000)]
+		public void ADraftRefusedAtTheLogOff_StopsIt_AndAForcedOneKeepsTheText() {
+			List<string> listShown=new List<string>();
+			PatientNoteL.ActionShowOverride=listShown.Add;
+			try {
+				InEditEmail(100,(form,emailPreview) => {
+					emailPreview.BodyText="See you on Monday.";
+					_kit.Server.FuncRaw=x => new FakeRawAnswer { Status=403,ContentType="application/problem+json",
+						Body=System.Text.Encoding.UTF8.GetBytes("{\"type\":\"about:blank\",\"title\":\"Not now.\",\"status\":403,\"code\":\"permission_denied\"}") };
+					CodeBase.ODEvent.Fire(CodeBase.ODEventType.EmailSave,false);
+					Assert.IsTrue(form.IsDraftNotSaved);
+					Assert.AreEqual(1,_kit.ListShown.Count,string.Join(" | ",_kit.ListShown));
+					Assert.AreEqual("See you on Monday.",emailPreview.BodyText);
+					PatientNoteL.IsLogOffForced=true;
+					CodeBase.ODEvent.Fire(CodeBase.ODEventType.EmailSave,true);
+					Assert.AreEqual(1,_kit.ListShown.Count,"no message box holds the log-off up");
+					Assert.AreEqual(0,listShown.Count);
+					PatientNoteL.TellWaiting();//the same user is back
+					StringAssert.Contains(listShown.Single(),"See you on Monday.");
+					StringAssert.Contains(listShown[0],"Your visit");
+					_kit.Server.FuncRaw=null;
+					CodeBase.ODEvent.Fire(CodeBase.ODEventType.EmailSave,false);
+					Assert.IsFalse(form.IsDraftNotSaved);
+					form.Close();
+				},isStored:true);
+			}
+			finally {
+				PatientNoteL.IsLogOffForced=false;
+				PatientNoteL.ActionShowOverride=null;
+			}
+			Assert.AreEqual("See you on Monday.",_emailApi.DictMessages.Values.Single().BodyText);
+		}
+
 		///<summary>The name that signs is told to whoever may send, or set addresses up. For anybody else, and when the API refuses, the window opens without it and without a word.</summary>
 		[TestMethod]
 		[Timeout(300000)]

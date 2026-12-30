@@ -16,6 +16,22 @@ namespace OpenPmsApi.Tests {
 	public partial class CrmWindowGallery {
 		private const BindingFlags FLAGS_C2C=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
 
+		///<summary>TYPED-TEXT: what the window asks about before it closes.</summary>
+		[TestMethod]
+		public void Contact_KnowsANoteThatIsNotSaved_InBothBoxes() {
+			RunSta(() => {
+				WpfControls.UI.TextBox Box(FrmCrmContact frm,string name) => (WpfControls.UI.TextBox)typeof(FrmCrmContact).GetField(name,FLAGS_C2C)!.GetValue(frm)!;
+				FrmCrmContact frmCrmContact=(FrmCrmContact)Create("contact-lead");
+				Assert.IsFalse(frmCrmContact.HasUnsavedNote());
+				Box(frmCrmContact,"textNote").Text="Called back";
+				Assert.IsTrue(frmCrmContact.HasUnsavedNote());
+				frmCrmContact=(FrmCrmContact)Create("contact-note-edit");
+				Assert.IsFalse(frmCrmContact.HasUnsavedNote(),"open and not changed");
+				Box(frmCrmContact,"textBox").Text+=" Friday at noon.";
+				Assert.IsTrue(frmCrmContact.HasUnsavedNote());
+			});
+		}
+
 		[TestMethod]
 		public void ClickToCall_ContactCallButton_FollowsTheSoftphone() {
 			RunSta(() => {

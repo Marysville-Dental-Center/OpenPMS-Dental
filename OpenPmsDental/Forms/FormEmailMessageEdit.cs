@@ -15,6 +15,7 @@ using ApiConfirmDeclinedException=OpenPmsDentalBusiness.Api.SetupLists.ApiConfir
 using ApiArea=OpenPmsDentalBusiness.Api.ApiArea;
 using ApiEmail=OpenPmsDentalBusiness.Api.Email.ApiEmail;
 using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ApiLog=OpenPmsDentalBusiness.Api.ApiLog;
 using ApiRouting=OpenPmsDentalBusiness.Api.ApiRouting;
 using EmailApiClient=OpenPmsDentalBusiness.Api.Email.EmailApiClient;
 using EmailSendInDoubtException=OpenPmsDentalBusiness.Api.Email.EmailSendInDoubtException;
@@ -45,6 +46,8 @@ namespace OpenPmsDental {
 		private Action _actionSendAgain;
 		///<summary>A draft that could not be read from the OpenPMS API: to look at only, since nobody could say what somebody else changed meanwhile.</summary>
 		private bool _isLookOnly;
+		///<summary>The log-off or the close of the program asked for a save, and the draft could not be saved: the window has said why.</summary>
+		public bool IsDraftNotSaved { get; private set; }
 		private long _clinicNum;
 		private Patient _patient;
 		///<summary>List of any "short URLs" that were originally found in the email body. When saving, we will allow these through, but the user will not be able to add other short URLs.</summary>
@@ -247,8 +250,27 @@ namespace OpenPmsDental {
 				return;
 			}
 			//save email
-			if(EmailSaveL.TrySave(this,SaveMsg)) {//I think this is all we need
+			if(e.Tag is bool isForced && isForced) {
+				SaveForced();
+				return;
+			}
+			IsDraftNotSaved=!TrySave(SaveMsg) && emailPreview.IsComposing;
+			if(!IsDraftNotSaved) {
 				GoOnAfterOwnSave();
+			}
+		}
+
+		///<summary>TYPED-TEXT: the program logs off or closes by itself, and nobody may be there to read a message: a refusal goes to the log. At a log-off the draft waits for its user's next sign-in on this computer.</summary>
+		private void SaveForced() {
+			try {
+				SaveMsg();
+				GoOnAfterOwnSave();
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("EMAIL: an open e-mail was not saved when the program closed its windows: "+ex.ToLogLine());
+				if(PatientNoteL.IsLogOffForced && emailPreview.IsComposing) {
+					PatientNoteL.Tell(Lan.g(this,"This e-mail was not saved:")+" "+ex.Message+"\r\n\r\n"+_emailMessage.ToAddress+"\r\n"+_emailMessage.Subject+"\r\n\r\n"+_emailMessage.BodyText);
+				}
 			}
 		}
 
@@ -1021,7 +1043,10 @@ namespace OpenPmsDental {
 				formEmailMessageEdit.ShowDialog();
 				if(formEmailMessageEdit.DialogResult==DialogResult.OK) {
 					DidEmailChange=true;
-					SaveMsg();
+					if(!TrySave(SaveMsg)) {//the reply is sent; what was not saved is only this message
+						toolBarSend.Enabled=true;
+						return;
+					}
 					DialogResult=DialogResult.OK;
 					Close();//this form can be opened modelessly.
 				}

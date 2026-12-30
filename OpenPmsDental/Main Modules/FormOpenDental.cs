@@ -7369,8 +7369,11 @@ namespace OpenPmsDental{
 				if(listFormsOpen[i].Name=="FormWikiEdit") {
 					ODEvent.Fire(ODEventType.WikiSave);
 				}
-				if(listFormsOpen[i].Name=="FormEmailMessageEdit") {
-					ODEvent.Fire(ODEventType.EmailSave);
+			}
+			if(listFormsOpen.Exists(x => x is FormEmailMessageEdit)) {
+				ODEvent.Fire(ODEventType.EmailSave,isForceClose);//once: every open e-mail hears it
+				if(!isForceClose && listFormsOpen.Exists(x => x is FormEmailMessageEdit formEmailMessageEdit && formEmailMessageEdit.IsDraftNotSaved)) {
+					return false;//TYPED-TEXT: its window has said why, and stays open with what was typed
 				}
 			}
 			return true;

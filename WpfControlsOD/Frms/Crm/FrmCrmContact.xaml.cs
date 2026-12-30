@@ -950,6 +950,12 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Whether the details have edits not saved.</summary>
+		///<summary>A note typed in the note box, or in the box under the History: a new one, or one that was changed.</summary>
+		public bool HasUnsavedNote() {
+			return textNote.Text.Trim()!=""
+				|| ((_crmHistoryBox==CrmHistoryBox.AddNote || _crmHistoryBox==CrmHistoryBox.EditNote) && textBox.Text.Trim()!=_textNoteBox.Trim());
+		}
+
 		private bool HasUnsavedEdits() {
 			if(_commContact.IsNoCallerId) {
 				return false;
@@ -1841,6 +1847,10 @@ namespace OpenPmsDental {
 			if(!_isClosingMerged && _listTimelinePreloaded==null && butSaveDetails.IsEnabled && HasUnsavedEdits()
 				&& !MsgBox.Show(this,MsgBoxButtons.YesNo,"The details have changes that are not saved. Close anyway?"))
 			{
+				e.Cancel=true;
+				return;
+			}
+			if(!_isClosingMerged && _listTimelinePreloaded==null && HasUnsavedNote() && !MsgBox.Show(this,MsgBoxButtons.YesNo,"The note you typed is not saved. Close anyway?")) {
 				e.Cancel=true;
 				return;
 			}

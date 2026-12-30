@@ -51,6 +51,12 @@ namespace TaskCategoryTests {
 			StringAssert.Contains(designer,"this.labelCategory.Text = \"Category\";");
 		}
 
+		///<summary>TYPED-TEXT: Yes to this question drops what was typed, so the question says so.</summary>
+		[TestMethod]
+		public void TaskWindow_RefreshBeforeSaving_SaysWhatHappensToTheTypedText() {
+			StringAssert.Contains(ReadRepoFile("OpenPmsDental","Forms","FormTaskEdit.cs"),"The description you typed is then replaced by the stored one: copy it first if you need it. Would you like to refresh now?");
+		}
+
 		[TestMethod]
 		public void TaskList_AddsTheCategoryColumnFromThePreference() {
 			string code=ReadRepoFile("OpenPmsDental","User Controls","UserControlTasks.cs");
