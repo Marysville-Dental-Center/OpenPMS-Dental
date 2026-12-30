@@ -261,9 +261,9 @@ namespace ImagingCapture.Tests {
 			return harness.Files.Quarantine(dictFields,new DateTime(2026,10,31,10,0,enableId));
 		}
 
-		private static List<WaitingSettled> Send(RecoveryHarness harness,Func<long> funcGetUserNum=null) {
+		private static List<WaitingSettled> Send(RecoveryHarness harness,Func<long> funcGetUserNum=null,Action actionCheckUsable=null) {
 			return new WaitingCaptures(harness.Services,new PhotoFilingStore((FilingStore)harness.RadiographStore),Path.Combine(harness.Files.Folder,"Photos"),
-				funcGetUserNum??(() => _userNum)).Send();
+				funcGetUserNum??(() => _userNum),actionCheckUsable).Send();
 		}
 
 		///<summary>As after the program was killed in the middle of a series and started again: all of them are in their slots, in their order, none twice.</summary>
@@ -291,6 +291,40 @@ namespace ImagingCapture.Tests {
 				Keep(harness,1,slot:1);
 				Keep(harness,2,slot:2);
 				Assert.AreEqual(0,Send(harness).Count);
+				Assert.AreEqual(2,harness.Files.Store.ListQuarantine().Count(x => x.IsWaiting));
+				Assert.AreEqual(0,filingStore.ListKeysSent.Count);
+			}
+		}
+
+		///<summary>A computer that was left on overnight: its session has timed out, and none is opened before somebody uses it. That is no refusal of the image.</summary>
+		[TestMethod]
+		public void WhileTheSessionHasTimedOut_ItWaitsOn() {
+			FilingStore filingStore=new FilingStore { ExceptionOther=new ApiException("createAuthSession",401,ApiSession.CodeTimedOut,"",ApiSession.MessageTimedOut) };
+			using(RecoveryHarness harness=Kept(filingStore)) {
+				Keep(harness,1);
+				Assert.AreEqual(0,Send(harness).Count);
+				Assert.IsTrue(harness.Files.Store.ListQuarantine().Single().IsWaiting);
+				Assert.IsTrue(Send(harness).Single().IsFiled);
+			}
+		}
+
+		///<summary>The timer that sends comes every 30 seconds on every computer: whether images can be saved is asked only when one waits, and one that waits stays as it is when they can't.</summary>
+		[TestMethod]
+		public void WhetherImagesCanBeSaved_IsAskedOnlyWhenOneWaits_AndNothingChangesWhenTheyCannot() {
+			FilingStore filingStore=new FilingStore();
+			using(RecoveryHarness harness=Kept(filingStore)) {
+				int countAsked=0;
+				Action actionCheckUsable=() => {
+					countAsked++;
+					throw new ApiException("createAuthSession",401,"session_ended","",ApiSession.MessageEnded);
+				};
+				Keep(harness,1,takenByUserNum:_userNum+1);
+				Keep(harness,2,isWaiting:false);
+				Assert.AreEqual(0,Send(harness,actionCheckUsable:actionCheckUsable).Count);
+				Assert.AreEqual(0,countAsked);
+				Keep(harness,3);
+				Assert.ThrowsExactly<ApiException>(() => Send(harness,actionCheckUsable:actionCheckUsable));
+				Assert.AreEqual(1,countAsked);
 				Assert.AreEqual(2,harness.Files.Store.ListQuarantine().Count(x => x.IsWaiting));
 				Assert.AreEqual(0,filingStore.ListKeysSent.Count);
 			}

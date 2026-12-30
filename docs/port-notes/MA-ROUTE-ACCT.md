@@ -51,8 +51,8 @@ DI/ is `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`, Frm/ 
 ## Punches without an answer
 
 A punch is one call, at the server's time. When the API does not answer within 3 seconds, or cannot be reached, the punch is kept in a file of its own, encrypted for the Windows user (DPAPI), in the user's local application
-data, with the time it was made; the window says that it waits. A thread of the program sends what waits every 30 seconds, each employee's oldest first, with the same key, so that none is recorded twice. This is no periodic
-work of the practice, which is the API's: it sends again what this computer alone has. A punch that is refused is tried for 15 minutes, because another computer's may have to come first; then it is sent once more so that the
+data, with the time it was made; the window says that it waits. The same goes while the session has timed out and no new one could be opened yet. That time is the server's; after the computer slept, and until the server answers again, it is this computer's clock with the last known difference between the two (`ServerNow.GetNowWithoutAsking`). A thread of the program sends what waits every 30 seconds, each employee's oldest first, with the same key, so that none is recorded twice. This is no periodic
+work of the practice, which is the API's: it sends again what this computer alone has. A punch that is refused, and not only not sent because nobody could be signed in to the API, is tried for 15 minutes, because another computer's may have to come first; then it is sent once more so that the
 API tells those who may correct the time card, and is given up. **Only an answer with the punch's rows, or with `IsGivenUp`, removes its file**; on every other one (the alert could not be stored, for example) it stays. A file of another practice's database, or one that cannot be read, is left alone.
 
 ## Not routed

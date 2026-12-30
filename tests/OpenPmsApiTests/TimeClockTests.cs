@@ -97,6 +97,25 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,Punches.ForThisComputer().SendWaiting());
 		}
 
+		///<summary>In the morning, with the server still away: the first punch tries to open a session, and for a while the next ones only hear that it timed out.</summary>
+		[TestMethod]
+		public void WhileTheSessionHasTimedOut_PunchesWait_AndNoneIsTakenForRefused() {
+			Func<ApiArea,bool>? funcIsRouted=ApiRouting.FuncIsRoutedOverride;
+			ApiException MakeEnded(string message) => new ApiException("createAuthSession",401,"synthetic","",message);
+			ApiRouting.FuncIsRoutedOverride=x => throw MakeEnded(ApiSession.MessageTimedOut);
+			Assert.IsTrue(Make(PunchKind.In).IsWaiting);
+			ApiRouting.FuncIsRoutedOverride=x => throw MakeEnded(ApiSession.MessageEnded);
+			Assert.ThrowsExactly<ODException>(() => Make(PunchKind.In,employeeNum:6),"Only a new sign-in helps, so they are told.");
+			foreach(string message in new[] { ApiSession.MessageTimedOut,ApiSession.MessageEnded }) {
+				ApiRouting.FuncIsRoutedOverride=x => throw MakeEnded(message);
+				Assert.AreEqual(0,Punches.ForThisComputer().SendWaiting());
+				Assert.IsNull(Punches.ForThisComputer().GetWaiting().Single().DateTimeRefused,"The API said nothing of the punch.");
+			}
+			ApiRouting.FuncIsRoutedOverride=funcIsRouted;
+			ServePunch();
+			Assert.AreEqual(1,Punches.ForThisComputer().SendWaiting());
+		}
+
 		///<summary>What waits is only numbers and times; the file cannot be read without this Windows user.</summary>
 		[TestMethod]
 		public void AFileOfAnotherPractice_OrOneThatCannotBeRead_IsLeftAlone() {

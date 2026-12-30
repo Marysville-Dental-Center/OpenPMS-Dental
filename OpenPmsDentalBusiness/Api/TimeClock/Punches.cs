@@ -78,7 +78,7 @@ namespace OpenPmsDentalBusiness.Api.TimeClock {
 
 		public static Punches ForThisComputer() {
 			string folder=FolderOverride??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),ProgramNames.LocalAppDataFolderName,"TimeClock","waiting");
-			return new Punches(folder,DataConnection.GetServerName()+"/"+DataConnection.GetDatabaseName(),TimeProvider.System,FuncGetNowOverride??ClockEvents.GetNowForClock);
+			return new Punches(folder,DataConnection.GetServerName()+"/"+DataConnection.GetDatabaseName(),TimeProvider.System,FuncGetNowOverride??ClockEvents.GetNowForPunch);
 		}
 
 		#region At the button
@@ -119,12 +119,20 @@ namespace OpenPmsDentalBusiness.Api.TimeClock {
 			return clockEventPunched.IsGivenUp || clockEventPunched.ClockEvents.Count>0;
 		}
 
-		///<summary>No answer, or one that is not about the punch: the API is down, starting, or too busy.</summary>
+		///<summary>No answer, or one that is not about the punch: the API is down, starting, or too busy, or the session timed out and no new one could be opened yet.</summary>
 		private static bool IsWithoutAnswer(ApiException ex) {
+			if(ApiSession.IsTimedOutException(ex)) {
+				return true;
+			}
 			if(ex is ApiAreaUnavailableException) {
 				return ex.Code==ApiAreaUnavailableException.CODE_NOT_ANSWERING;
 			}
 			return !(ex is ApiConfigurationException) && (ex.Status==0 && ex.Code!="signed_out" || ex.Status==408 || ex.Status==429 || ex.Status>=500 || ex.IsRecordBusy);
+		}
+
+		///<summary>For a punch that waits: nobody is signed in who could send it, or this computer cannot use the API now. The punch itself was not refused.</summary>
+		private static bool IsNotYet(ApiException ex) {
+			return IsWithoutAnswer(ex) || ex is ApiAreaUnavailableException || ex is ApiConfigurationException || ex.Status==401 || ex.Code=="signed_out";
 		}
 
 		private static string GetRefusal(ApiException ex,long employeeNum) {
@@ -183,7 +191,7 @@ namespace OpenPmsDentalBusiness.Api.TimeClock {
 								break;
 							}
 						}
-						catch(ApiException ex) when(IsWithoutAnswer(ex)) {
+						catch(ApiException ex) when(IsNotYet(ex)) {
 							return count;
 						}
 						catch(ApiException ex) {

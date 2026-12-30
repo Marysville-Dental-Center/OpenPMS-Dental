@@ -58,6 +58,7 @@ DI/ is `OpenPmsDentalBusiness/Data Interface/`, B/ `OpenPmsDentalBusiness/`, MM/
   photos, it gets the next key made from its own (`CaptureSaves.File`), so the same filing sent twice is one image again.
 - **The server is away** (no answer, 502 to 504, a store that cannot be reached): the image is an unassigned capture of the computer, or an unsaved photo, with one mark more. The session goes on, the slot shows the image,
   and the user is told, and asked to stay signed in (owner, 2026-12-22). `WaitingCaptures` files what waits every 30 seconds, the oldest first, also after the program was started again, while who took it is signed in there.
+  A session that has timed out counts as a server that is away: the image waits until somebody uses the program and a new session is open. Whether images can be saved is asked behind the screen, and only when one waits.
 - **An X-ray of the plain Mount/Acquire loop** belongs to the patient of the loop's start (`AcquireStart`), whoever is shown when it comes: the sensor's software can wait for minutes, and an automatic log-off or a Windows lock
   leaves the module without a patient. While who took it is signed in it is filed there; else it waits with its patient until that person signs in here again.
 - **Whatever goes wrong with a save keeps the image,** not only what the API refuses. Another fault than the API's is for staff to look at, so it doesn't wait.

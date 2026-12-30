@@ -88,6 +88,20 @@ namespace OpenPmsApi.Tests {
 			Assert.Throws<ApiException>(() => MiscData.GetNowDateTime(),"Nothing takes its place.");
 		}
 
+		///<summary>After the computer slept the running time says nothing, and the server may be away: a punch has its time all the same, by this computer's clock.</summary>
+		[TestMethod]
+		public void AfterTheComputerSlept_APunchHasItsTime_WithoutAsking() {
+			using PrefsFilled prefsFilled=new PrefsFilled();
+			_apiServerClock.Note(_noon);
+			_timersClock.Advance(TimeSpan.FromHours(14));
+			ServerNow.ComputerWoke();
+			Assert.IsNull(_apiServerClock.GetNow());
+			Assert.AreEqual(new DateTime(2031,6,16,2,0,0),ClockEvents.GetNowForPunch());
+			Assert.AreEqual(0,_countAsked);
+			_apiServerClock.Note(_noon.AddHours(15));
+			Assert.AreEqual(new DateTime(2031,6,16,3,0,0),ClockEvents.GetNowForPunch(),"What the server said comes first.");
+		}
+
 		///<summary>Without the API: a window that looks at the limits hundreds of times asks the database once, and again after ten minutes or when the computer slept.</summary>
 		[TestMethod]
 		public void WithoutTheApi_TheDatabaseIsAskedOnce_ForManyLooks() {

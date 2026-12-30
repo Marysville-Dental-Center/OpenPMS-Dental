@@ -41,7 +41,7 @@ namespace OpenPmsDental {
 		}
 
 		private async void timerWaiting_Tick(object? sender,EventArgs e) {
-			if(_isSendingWaiting || Security.CurUser==null || !ApiRouting.IsRouted(ApiArea.Images)) {
+			if(_isSendingWaiting || Security.CurUser==null || !ImagesCalls.IsOn()) {//asks nothing: this is the window's thread, and nobody pressed anything
 				return;
 			}
 			_isSendingWaiting=true;

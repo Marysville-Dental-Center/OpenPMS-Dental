@@ -379,6 +379,26 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion This computer's answers
 
+		///<summary>While the server is away the window shows what only this computer knows of a card: without the patient's name, which can't be looked up then, and saying nothing of the payment.</summary>
+		[TestMethod]
+		public void WhileTheServerIsAway_TheRowsAreShownWithoutTheirNames() {
+			List<CardRow> listRows=new List<CardRow> { new CardRow(new CardTransaction { CardTransactionNum=12,PatNum=5 }),
+				new CardRow(new CardTransaction { CardTransactionNum=13,PatNum=5,PayNum=71 }) };
+			Func<ApiArea,bool>? funcIsReadRouted=ApiRouting.FuncIsReadRoutedOverride;
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Patients ? throw ApiAreaUnavailableException.MakeNotAnswering(x,"") : false;
+			try {
+				List<ApiException> listNotRead=new List<ApiException>();
+				CardListNames cardListNames=CardListNames.ReadIfPossible(listRows,null,listNotRead.Add);
+				Assert.AreEqual(1,listNotRead.Count);
+				Assert.IsTrue(cardListNames.IsPartOnly);
+				Assert.AreEqual("|",CardListText.GetPatient(listRows[0],cardListNames)+"|"+CardListText.GetPayment(listRows[1],cardListNames),"Not \"Deleted\".");
+				Assert.Throws<ApiException>(() => CardListNames.Read(listRows));
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=funcIsReadRouted;
+			}
+		}
+
 		///<summary>An alert opens the window on its row; with the area off there is no such list, and Open goes where it went.</summary>
 		[TestMethod]
 		public void AnAlert_OpensTheRow() {

@@ -26,11 +26,34 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		public Func<EnteredSince,string> FuncGetEntered { get; set; }=x => "";
 		///<summary>This computer, as the API has it.</summary>
 		public string ComputerName { get; set; }="";
+		///<summary>Some records could not be looked up (ReadIfPossible): one that isn't here may be there all the same.</summary>
+		public bool IsPartOnly { get; private set; }
 
 		///<param name="cardListRead">With the names that the API gave with the rows (READS-PAYMENTS); null to read them all from the database. What the API did not give, of an answer that only this computer
 		///has for example, comes from the database still.</param>
 		///<param name="isReadThroughApi">What is looked up comes from the OpenPMS API and not from the database; then it throws ApiException.</param>
 		public static CardListNames Read(IReadOnlyCollection<CardRow> listRows,CardListRead? cardListRead=null,bool isReadThroughApi=false) {
+			CardListNames cardListNames=Make(listRows,cardListRead);
+			cardListNames.LookUp(listRows,cardListRead!=null,isReadThroughApi);
+			return cardListNames;
+		}
+
+		///<summary>As Read, for a list that is shown also while the server is away, with the answers that only this computer has: what could not be looked up is left empty, and actionNotRead gets
+		///the reason.</summary>
+		public static CardListNames ReadIfPossible(IReadOnlyCollection<CardRow> listRows,CardListRead? cardListRead,Action<ApiException> actionNotRead) {
+			CardListNames cardListNames=Make(listRows,cardListRead);
+			try {
+				cardListNames.LookUp(listRows,cardListRead!=null,isReadThroughApi:false);
+			}
+			catch(ApiException ex) {
+				cardListNames.IsPartOnly=true;
+				actionNotRead(ex);
+			}
+			return cardListNames;
+		}
+
+		///<summary>With what the answer itself says.</summary>
+		private static CardListNames Make(IReadOnlyCollection<CardRow> listRows,CardListRead? cardListRead) {
 			CardListNames cardListNames=new CardListNames { FuncGetUser=x => Userods.GetName(x),FuncGetClinic=x => x==0 ? Lans.g(CardListText.LAN,"Unassigned") : Clinics.GetAbbr(x),
 				ComputerName=CodeBase.ODEnvironment.MachineName,FuncGetDef=(x,y) => Defs.GetName(x,y),FuncGetEntered=x => EnteredSinceQuestion.DescribeStored(x) };
 			foreach(PatientNames patientNames in cardListRead?.ListPatients??new List<PatientNames>()) {
@@ -45,22 +68,25 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			foreach(CardRow cardRow in listRows.Where(x => x.Kind==CardRowKind.Portal && x.PayNum>0 && x.Portal!.Table.Columns.Contains("PayDate"))) {
 				cardListNames.DictPayments[cardRow.PayNum]=((DateTime)cardRow.Portal!["PayDate"],(double)cardRow.Portal["PayAmt"]);
 			}
+			return cardListNames;
+		}
+
+		private void LookUp(IReadOnlyCollection<CardRow> listRows,bool isWithAnswer,bool isReadThroughApi) {
 			//The transactions' own are all in the API's answer: a payment that isn't there was deleted.
-			List<CardRow> listRowsLeft=cardListRead==null ? listRows.ToList() : listRows.Where(x => x.Kind!=CardRowKind.Transaction && x.Kind!=CardRowKind.Recurring).ToList();
+			List<CardRow> listRowsLeft=!isWithAnswer ? listRows.ToList() : listRows.Where(x => x.Kind!=CardRowKind.Transaction && x.Kind!=CardRowKind.Recurring).ToList();
 			List<long> listPatNums=listRowsLeft.SelectMany(x => (x.Transaction?.UnallocatedSplits??new List<UnallocatedSplit>()).Select(y => y.PatNum)
-				.Concat(x.Save?.PatNums??new List<long>()).Append(x.PatNum)).Where(x => x>0 && !cardListNames.DictPatients.ContainsKey(x)).Distinct().ToList();
+				.Concat(x.Save?.PatNums??new List<long>()).Append(x.PatNum)).Where(x => x>0 && !DictPatients.ContainsKey(x)).Distinct().ToList();
 			foreach(Patient patient in listPatNums.Count==0 ? new List<Patient>() : isReadThroughApi ? PatientsArea.PatientRows.GetMany(listPatNums) : Patients.GetLimForPats(listPatNums)) {
-				cardListNames.DictPatients[patient.PatNum]=patient.GetNameLF();
+				DictPatients[patient.PatNum]=patient.GetNameLF();
 			}
-			List<long> listPayNums=listRowsLeft.SelectMany(x => new[] { x.PayNum,x.Transaction?.PossiblePayNum??0 }).Where(x => x>0 && !cardListNames.DictPayments.ContainsKey(x)).Distinct().ToList();
+			List<long> listPayNums=listRowsLeft.SelectMany(x => new[] { x.PayNum,x.Transaction?.PossiblePayNum??0 }).Where(x => x>0 && !DictPayments.ContainsKey(x)).Distinct().ToList();
 			foreach(Payment payment in listPayNums.Count==0 ? new List<Payment>() : isReadThroughApi ? ApiRows.GetMany<Payment>(listPayNums) : Payments.GetPayments(listPayNums)) {
-				cardListNames.DictPayments[payment.PayNum]=(payment.PayDate,payment.PayAmt);
+				DictPayments[payment.PayNum]=(payment.PayDate,payment.PayAmt);
 			}
 			List<long> listAdjNums=listRowsLeft.SelectMany(x => x.Transaction?.KeptAdjNums??new List<long>()).Distinct().ToList();
 			foreach(Adjustment adjustment in listAdjNums.Count==0 ? new List<Adjustment>() : isReadThroughApi ? ApiRows.GetMany<Adjustment>(listAdjNums) : Adjustments.GetMany(listAdjNums)) {
-				cardListNames.DictAdjustments[adjustment.AdjNum]=GetAdjustment(adjustment.AdjDate,adjustment.AdjType,adjustment.AdjAmt);
+				DictAdjustments[adjustment.AdjNum]=GetAdjustment(adjustment.AdjDate,adjustment.AdjType,adjustment.AdjAmt);
 			}
-			return cardListNames;
 		}
 
 		private static string GetAdjustment(DateTime adjDate,long adjType,double adjAmt) {
@@ -287,7 +313,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			if(cardRow.PayNum==0) {
 				return cardRow.Kind==CardRowKind.Portal && PIn.Long(cardRow.Portal!["PaymentNum"].ToString())!=0 ? G("Deleted") : "";
 			}
-			return cardListNames.DictPayments.TryGetValue(cardRow.PayNum,out (DateTime date,double amount) payment) ? GetPayment(payment) : G("Deleted");
+			return cardListNames.DictPayments.TryGetValue(cardRow.PayNum,out (DateTime date,double amount) payment) ? GetPayment(payment)
+				: cardListNames.IsPartOnly ? "" : G("Deleted");
 		}
 
 		public static string GetPayment((DateTime date,double amount) payment) {

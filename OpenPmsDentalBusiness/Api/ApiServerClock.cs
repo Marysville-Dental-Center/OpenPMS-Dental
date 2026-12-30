@@ -19,6 +19,8 @@ namespace OpenPmsDentalBusiness.Api {
 		private readonly object _lock=new object();
 		private readonly TimeProvider _timeProvider;
 		private (DateTimeOffset dateTime,long timestamp)? _known;
+		///<summary>How far the server's clock was ahead of this computer's when it last said its time; kept by Forget. Null while it never did.</summary>
+		private TimeSpan? _timeSpanAhead;
 
 		public ApiServerClock(TimeProvider timeProvider) {
 			_timeProvider=timeProvider;
@@ -35,6 +37,7 @@ namespace OpenPmsDentalBusiness.Api {
 					}
 				}
 				_known=(dateTimeServer,timestamp);
+				_timeSpanAhead=dateTimeServer-_timeProvider.GetUtcNow();
 			}
 		}
 
@@ -79,6 +82,13 @@ namespace OpenPmsDentalBusiness.Api {
 				return _known==null ? (DateTimeOffset?)null : _known.Value.dateTime+_timeProvider.GetElapsedTime(_known.Value.timestamp);
 			}
 		}
+
+		///<summary>As GetNow; after Forget, until the server says its time again, by this computer's clock and the last known difference between the two. Null while the server never said it.</summary>
+		public DateTimeOffset? GetNowOrLikely() {
+			lock(_lock) {
+				return GetNow()??(_timeSpanAhead==null ? (DateTimeOffset?)null : _timeProvider.GetUtcNow()+_timeSpanAhead.Value);
+			}
+		}
 	}
 
 	///<summary>What MiscData.GetNowDateTime answers once the program reads through the OpenPMS API: the server's time, on the practice's clock. And the server's day, for the date limits, which are looked at many
@@ -98,7 +108,17 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>To the second, as the database says it. Asks the service (getProgramStatus, which needs nobody signed in) only while nothing was heard of it yet; throws ApiException when it does not answer
 		///then.</summary>
 		public static DateTime GetNow() {
-			DateTime dateTime=PracticeClock.FromApi(GetClock().GetNow()??Ask());
+			return ToSecond(GetClock().GetNow()??Ask());
+		}
+
+		///<summary>For what may not wait for an answer, or fail without one (a punch at the time clock): after the computer slept the server's time by this computer's clock and their last known
+		///difference. Asks as GetNow does only when the server never said its time to this program.</summary>
+		public static DateTime GetNowWithoutAsking() {
+			return ToSecond(GetClock().GetNowOrLikely()??Ask());
+		}
+
+		private static DateTime ToSecond(DateTimeOffset dateTimeOffset) {
+			DateTime dateTime=PracticeClock.FromApi(dateTimeOffset);
 			return dateTime.AddTicks(-(dateTime.Ticks%TimeSpan.TicksPerSecond));
 		}
 

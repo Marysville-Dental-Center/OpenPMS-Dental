@@ -69,6 +69,12 @@ namespace OpenPmsDentalBusiness {
 			return MiscData.GetNowDateTime();
 		}
 
+		///<summary>The same for the button itself: with the OpenPMS API it asks nobody, so that a punch is made also while the server is away and the computer has just slept.</summary>
+		public static DateTime GetNowForPunch() {
+			Meth.NoCheckMiddleTierRole();
+			return Api.ServerNow.IsOn() && !PrefC.GetBool(PrefName.LocalTimeOverridesServerTime) ? Api.ServerNow.GetNowWithoutAsking() : GetNowForClock();
+		}
+
 		///<summary>Text for the time card's Out column (In for a break): the time, and the date in front of it when the second time falls on a later
 		///date than the first, as a clock-out entered for a later day does. Blank when there is no second time.</summary>
 		public static string GetSecondTimeCellText(ClockEvent clockEvent,bool showSeconds) {

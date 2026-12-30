@@ -972,7 +972,7 @@ namespace OpenPmsDental{
 				_timeSpanDelta=new TimeSpan(0);
 			}
 			else {
-				_timeSpanDelta=MiscData.GetNowDateTime()-DateTime.Now;
+				_timeSpanDelta=ClockEvents.GetNowForPunch()-DateTime.Now;
 			}
 			RefreshEmployees();
 			//RefreshModulePatient(patNum);

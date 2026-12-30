@@ -209,7 +209,10 @@ namespace OpenPmsDental {
 			finally {
 				Cursor=Cursors.Default;
 			}
-			ShowRead(cardListRead,CardListNames.Read(cardListRead.ListRows,LedgerL.IsReadThroughApi && problem=="" ? cardListRead : null),problem,key,CardResultsKept.GetKept().Exists(x => !x.IsRefused));
+			//The list is read again by itself, so nothing may be thrown here: what only this computer knows of a card is shown also while the server is away, then without names.
+			CardListNames cardListNames=CardListNames.ReadIfPossible(cardListRead.ListRows,LedgerL.IsReadThroughApi && problem=="" ? cardListRead : null,
+				x => ApiLog.Write("MA-ROUTE-LEDGER: the names in Card Transactions could not be read: "+x.ToLogLine()));
+			ShowRead(cardListRead,cardListNames,problem,key,CardResultsKept.GetKept().Exists(x => !x.IsRefused));
 		}
 
 		///<summary>The names for one transaction that is asked about elsewhere: CardApprovalL, before another card is run. Throws ApiException when they are read through the API.</summary>
