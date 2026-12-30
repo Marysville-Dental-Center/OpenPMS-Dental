@@ -53,7 +53,7 @@ namespace ApiTrialTests.Reads {
 				Cases=x => GetCovered(x).Select(y => new ReadCase("PatNum "+y.patNum+", PatNumSubscriber "+y.patNumSubscriber,() => ShowEligibility(y.patNum,y.patNumSubscriber,isRouted:false),
 					() => ShowEligibility(y.patNum,y.patNumSubscriber,isRouted:true))) };
 			//From the lists in memory, compared as the database compares
-			yield return new ReadTrial("Edit Insurance Plan, the carrier and the employer typed") { Covers=new[] { "Carriers.GetIdenticalNum","Carriers.GetCarrierDB","Employers.GetByName" },
+			yield return new ReadTrial("Edit Insurance Plan, the carrier and the employer typed") { Covers=new[] { "Carriers.GetIdenticalNum","Carriers.GetCarrierDB","Employers.GetByName","Employers.GetAllByName" },
 				Operations=new[] { ApiOperations.GetReferenceData },Cases=GetTyped };
 		}
 

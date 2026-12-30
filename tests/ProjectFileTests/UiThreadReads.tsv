@@ -17,6 +17,7 @@
 # Added on purpose since (READS-PAYMENTS, piece P3): FormCreditCardEdit reads the card's own row before a card company is told of a change or a deletion, because the OpenPMS API never gives a token.
 # Added on purpose since (READS-FORMS): the automations (AutomationL, Automations.Trigger) fill their sheet through the OpenPMS API on the window's thread, for 10 seconds at most (FormFills.TimeoutOnWindow), and then say why there is none; to go with the automations as a whole. It is a call, not a read of the database, so no line here counts it. FormOpenL reads the stored sheet or eForm that Account, Chart, Patient Forms and the kiosk manager open; each of them asked for it itself before. The kiosk manager's fifth, Kiosks.GetForManager, runs behind the window (KioskWatch).
 # Added on purpose since (READS-BILLING): FormStatementOptions waits for one answer about a stored statement, and for the text of its e-mail, in place of three reads of the database; LedgerL.OpenPayment has the reads that PortalPaymentL had, for every list that opens a payment.
+# Added on purpose since (batches 124 and 125): ClaimL reads which claims nobody knows of behind its progress window; FormClaimEdit and FormClaimPayTotal ask what else was written off through ClaimPayEntry.GetRowsError; FormClaimEdit also looks for the claim's newest transaction and for its payments with a scan; FormExamSheets, FormPayPlanChargeEdit and StatementEmailL have the question to the OpenPMS API beside the program's own; FormRecallList puts a patient's name together with Patients.GetNameFL, which shares its name with a read; FormRpProcNotBilledIns makes its claims through the API; CaptureChecksRouted reads a device's lines of the Audit Trail, as its window did; EmailReadsL has two reads that stood in the windows of e-mail.
 AccountChargeRunL	2
 AiDental	1
 Allocator	2
@@ -28,6 +29,7 @@ BackupBefore	1
 BesideProgramWindows	3
 BrokenApptGraphOptionsCtrl	1
 CameraButtonSetting	1
+CaptureChecksRouted	1
 CaptureSessionLauncher	1
 CaptureSessionSetup	1
 CardApprovalL	4
@@ -37,7 +39,7 @@ CareCreditL	3
 ChartLetterL	5
 ClaimAttachDicomL	4
 ClaimEditL	3
-ClaimL	34
+ClaimL	35
 ClaimsApiQuestionL	1
 ClassConvertDatabase	6
 ClinicalL	1
@@ -45,14 +47,14 @@ ComboBoxClinicPicker	1
 ComboClinic	1
 CommlogL	2
 ContrPerio	6
-ControlAccount	65
+ControlAccount	63
 ControlAppt	45
 ControlApptPanel	10
 ControlCameraSession	6
 ControlChart	79
 ControlFamily	43
 ControlFamilyEcw	1
-ControlImageDisplay	38
+ControlImageDisplay	37
 ControlImageEnhance	4
 ControlImages	29
 ControlManage	7
@@ -60,7 +62,7 @@ ControlTreat	54
 ControlVideoPlayer	3
 CrmHost	3
 CrmTextPictureSave	2
-CtrlEFormFill	3
+CtrlEFormFill	2
 DashApptGrid	1
 DashFamilyInsurance	1
 DashIndividualDiscount	3
@@ -80,7 +82,7 @@ DictationVisitNoteWriter	2
 DocumentWindows	8
 EdgeExpressL	1
 EdsValidationL	8
-EmailAttachL	8
+EmailAttachL	7
 EmailPreviewControl	14
 EmailReadsL	2
 EtransL	29
@@ -135,7 +137,7 @@ FormCanadaSummaryReconciliation	1
 FormCardTransactions	4
 FormCareCredit	3
 FormCareCreditSetup	1
-FormCareCreditTransactions	8
+FormCareCreditTransactions	5
 FormCarrierEdit	2
 FormCarriers	2
 FormCdsTriggerEdit	4
@@ -152,7 +154,7 @@ FormClaimAttachSnipDXC	2
 FormClaimAttachment	6
 FormClaimCreate	3
 FormClaimCustomTrackingUpdate	1
-FormClaimEdit	53
+FormClaimEdit	56
 FormClaimFormEdit	2
 FormClaimOverpay	2
 FormClaimPayBatch	10
@@ -160,7 +162,7 @@ FormClaimPayEdit	5
 FormClaimPayEditOld	2
 FormClaimPayList	2
 FormClaimPayPreAuth	2
-FormClaimPayTotal	5
+FormClaimPayTotal	6
 FormClaimPrint	22
 FormClaimProc	27
 FormClaimReports	1
@@ -284,7 +286,7 @@ FormEvaluationDefs	3
 FormEvaluationEdit	4
 FormEvaluationReport	2
 FormEvaluations	3
-FormExamSheets	5
+FormExamSheets	6
 FormFamilyBalancer	1
 FormFeeSchedGroupEdit	1
 FormFeeSchedGroups	1
@@ -315,7 +317,7 @@ FormIcd10s	1
 FormIcd9s	1
 FormImageCatMerge	2
 FormImagePickerDXC	8
-FormImagePickerPatient	6
+FormImagePickerPatient	5
 FormImageSelect	1
 FormImageSelectClaimAttach	9
 FormImages	6
@@ -369,11 +371,11 @@ FormMedPat	2
 FormMedical	20
 FormMedicationEdit	3
 FormMedicationMerge	1
-FormMedicationReconcile	8
+FormMedicationReconcile	7
 FormMedications	2
 FormMultiVisitGroup	1
 FormOIDRegistryInternal	2
-FormOnlinePayments	5
+FormOnlinePayments	4
 FormOpenDental	55
 FormOpenL	2
 FormOperatories	3
@@ -396,17 +398,17 @@ FormPatientStatusTool	4
 FormPatienteBill	6
 FormPayConnect2	3
 FormPayConnectSetup	2
-FormPayPlan	22
-FormPayPlanChargeEdit	2
+FormPayPlan	21
+FormPayPlanChargeEdit	3
 FormPayPlanChargeSelection	1
 FormPayPlanCredits	4
-FormPayPlanDynamic	27
+FormPayPlanDynamic	26
 FormPayPlanSelect	6
 FormPayPlanTemplates	2
 FormPaySimple	2
 FormPaySimpleSetup	1
 FormPaySplitEdit	19
-FormPayment	49
+FormPayment	47
 FormPayorTypeEdit	1
 FormPayorTypes	1
 FormPdmpClientCertificate	1
@@ -454,7 +456,7 @@ FormQuickBooksOnlineSetup	2
 FormQuickBooksSetup	1
 FormRadOrderList	2
 FormReactivationEdit	2
-FormRecallList	20
+FormRecallList	21
 FormRecallListUndo	2
 FormRecallTypeEdit	4
 FormRecallsPat	1
@@ -463,7 +465,7 @@ FormReconcileEdit	4
 FormReconcileMedication	3
 FormReconcileProblem	2
 FormReconciles	2
-FormRecurringChargesHistory	6
+FormRecurringChargesHistory	3
 FormRedundantIndexes	2
 FormReferralMerge	1
 FormReferralProcTrack	3
@@ -518,7 +520,7 @@ FormRpPaySheet	4
 FormRpPrescriptions	1
 FormRpPresentedTreatmentProduction	1
 FormRpProcCodes	1
-FormRpProcNotBilledIns	13
+FormRpProcNotBilledIns	14
 FormRpProcNote	3
 FormRpProcOverpaid	2
 FormRpProcSheet	2
@@ -566,7 +568,7 @@ FormSheetFieldComboBox	1
 FormSheetFieldEditPatImage	5
 FormSheetFieldImage	2
 FormSheetFillEdit	15
-FormSheetImport	29
+FormSheetImport	18
 FormSheetOutputFormat	1
 FormSheetProcSelect	1
 FormShutdown	1
@@ -745,8 +747,8 @@ MessageShown	2
 MyAllocator1_ProviderPayment	2
 ODtextBox	1
 OdCaptureRecoveryStore	8
-OdCaptureSessionStore	6
-OdCaptureSettingsStore	2
+OdCaptureSessionStore	5
+OdCaptureSettingsStore	1
 OdDeviceSettingsStore	2
 OdPhotoStore	13
 OdRadiographStore	3
@@ -763,7 +765,7 @@ PayPlanL	6
 PinBoard	7
 PluginLoader	1
 PopupHelper2	1
-PortalPaymentL	7
+PortalPaymentL	6
 PostcardsMenu	1
 PreAuthL	1
 PredetL	2
@@ -789,6 +791,7 @@ SheetPrintingJob	3
 SheetUtilL	3
 Shining3D	1
 Sirona	1
+StatementEmailL	2
 StatementRunL	2
 Tesia_statements	1
 TigerView	3

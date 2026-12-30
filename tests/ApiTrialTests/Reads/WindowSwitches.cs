@@ -82,6 +82,7 @@ namespace ApiTrialTests.Reads {
 			["FormRecallsPat.FillGrid"]="Recalls.GetList",
 			["FormUserEdit.FormUserEdit_Load"]="Setup, Edit User, the user",
 			["Userods.GetAll"]="List Userods",//the list in memory instead of the table
+			["EhrCCD.PrepareCodes"]="Setup, Snomeds",//the codes of a section at once; and Loincs and Icd10s, each by its own name
 			["TreatmentPlanModules.GetDateOfVersion17_1"]="Lists, all at once",//from the list of the updates
 		};
 
