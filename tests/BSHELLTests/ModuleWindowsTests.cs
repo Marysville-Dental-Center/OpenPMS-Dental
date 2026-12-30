@@ -199,6 +199,9 @@ namespace BSHELLTests {
 				"the Chart waits for the notes under way, then both save what is typed, before the session ends");
 			StringAssert.Contains(TestPaths.GetMethodBody(TestPaths.ReadRepoFile("OpenPmsDental","Main Modules","ControlChart.cs"),"public void ModuleUnselected(bool isLoggingOff=false)"),
 				"if(!isLoggingOff && !PatientNoteL.IsLogOffForced) {","a Chart in its own window asks nothing when the program logs off");
+			string logOffNow=TestPaths.GetMethodBody(source,"public void LogOffNow(bool isForced)");
+			Assert.IsFalse(logOffNow.Contains("IsLogOffForced=isForced",StringComparison.Ordinal),"a log-off by hand does not end what the program's own has begun");
+			StringAssert.Contains(logOffNow,"if(Security.CurUser!=null && (isForced || generationSignIn!=");
 			int indexCheck=logOff.IndexOf("IsLoggedOffMeanwhile(generationSignIn)",StringComparison.Ordinal);
 			Assert.IsTrue(indexCheck>logOff.IndexOf("UnselectActive(true);",StringComparison.Ordinal) && indexCheck<logOff.IndexOf("AccessLog.SignInOrOut",StringComparison.Ordinal),
 				"a log-off that another one has overtaken logs nobody off");

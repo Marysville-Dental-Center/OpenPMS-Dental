@@ -7506,7 +7506,9 @@ namespace OpenPmsDental{
 		}
 
 		public void LogOffNow(bool isForced) {
-			PatientNoteL.IsLogOffForced=isForced;//TYPED-TEXT: until somebody signs in (TellWaiting)
+			if(isForced) {
+				PatientNoteL.IsLogOffForced=true;//TYPED-TEXT: until somebody signs in (TellWaiting). A log-off by hand leaves it: the program's own can be at work already
+			}
 			long generationSignIn=OpenPmsDentalBusiness.Api.ApiConnection.GetGenerationSignIn();
 			try {
 				if(!CloseOpenForms(isForced)) {
@@ -7518,7 +7520,8 @@ namespace OpenPmsDental{
 				FinishLogOff(isForced);
 			}
 			finally {
-				if(Security.CurUser!=null) {//still signed in (a form stayed open, something went wrong) or signed in again
+				//Still signed in (a form stayed open, something went wrong) or signed in again. Not by a log-off by hand whose question the program's own has just closed: that one goes on, and asks nothing.
+				if(Security.CurUser!=null && (isForced || generationSignIn!=OpenPmsDentalBusiness.Api.ApiConnection.GetGenerationSignIn())) {
 					PatientNoteL.IsLogOffForced=false;
 				}
 			}
