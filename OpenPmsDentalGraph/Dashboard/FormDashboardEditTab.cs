@@ -213,7 +213,12 @@ Double-click tab header to rename tab.";
 					return;
 				}
 			}
-			DashboardARs.Truncate();
+			if(!OpenPmsDentalBusiness.Api.SetupLists.SetupListRefusal.TrySave(() => DashboardARs.Truncate(),out string refusal)) {//READS-SETUP
+				if(refusal!="") {
+					MessageBox.Show(refusal);
+				}
+				return;
+			}
 			RefreshData(true);
 			AddDefaultTabs();
 		}

@@ -41,6 +41,10 @@ namespace OpenPmsDentalBusiness{
 				Meth.GetVoid(MethodBase.GetCurrentMethod());
 				return;
 			}
+			if(Api.ReportsArea.ReportRuns.IsByApi("Graph.AccountsReceivable")) {//READS-SETUP: the server keeps the months, and works them out again
+				Api.SetupLists.SetupListCalls.Send<Api.ApiEmpty>(new Api.ApiCall(Api.ApiOperations.ResetAccountsReceivableMonths));
+				return;
+			}
 			string command = "TRUNCATE dashboardar";
 			Db.NonQ(command);
 		}

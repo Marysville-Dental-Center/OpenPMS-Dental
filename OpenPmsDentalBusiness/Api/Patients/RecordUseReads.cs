@@ -106,6 +106,12 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			return enumerableUses.FirstOrDefault(x => x.Use==use)??throw ApiRowValues.MakeInvalidAnswer(ApiOperations.ListRecordUses.OperationId,use);
 		}
 
+		///<summary>OrthoCharts.GetDistinctFieldNames: the names that the entries of all ortho charts have, by name; of names that differ only in capitals one.</summary>
+		public static List<string> GetOrthoFieldNames() {
+			RecordUses recordUses=SetupListCalls.Send<RecordUses>(new ApiCall(ApiOperations.ListRecordUses) { Query=new[] { KeyValuePair.Create("Kind","OrthoChartField") } }).Value!;
+			return (recordUses.FieldNames??throw ApiRowValues.MakeInvalidAnswer(ApiOperations.ListRecordUses.OperationId,nameof(recordUses.FieldNames))).ConvertAll(x => x.FieldName);
+		}
+
 		///<summary>use "": every way of use.</summary>
 		private static RecordUses Send(string kind,long num,string fieldName,string use,int offset,int limit) {
 			List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>> { KeyValuePair.Create("Kind",kind) };

@@ -24,6 +24,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<SupplySetting>>(MethodBase.GetCurrentMethod(),listSupplyNums);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Supplies)) {//READS-SETUP
+				return Api.Rows.ApiRows.List(new Api.Rows.SupplySettingFilter { SupplyNums=listSupplyNums.Where(x => x>0).Distinct().ToList() });
+			}
 			return Crud.SupplySettingCrud.SelectMany("SELECT * FROM supplysetting WHERE SupplyNum IN("
 				+string.Join(",",listSupplyNums.Select(x => POut.Long(x)))+")");
 		}
@@ -32,6 +35,9 @@ namespace OpenPmsDentalBusiness {
 		public static List<SupplySetting> GetAll() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<SupplySetting>>(MethodBase.GetCurrentMethod());
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Supplies)) {//READS-SETUP
+				return Api.Rows.ApiRows.List<SupplySetting>();
 			}
 			return Crud.SupplySettingCrud.SelectMany("SELECT * FROM supplysetting");
 		}

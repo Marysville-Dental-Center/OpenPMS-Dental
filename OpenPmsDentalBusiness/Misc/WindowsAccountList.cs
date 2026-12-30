@@ -136,7 +136,16 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Those whose accounts are linked here. Those of the Central Manager are linked there.</summary>
 		public static List<Userod> GetUserods() {
 			Meth.NoCheckMiddleTierRole();
-			return Userods.GetDeepCopy().FindAll(x => !x.IsFromCentralManager);
+			List<Userod> listUserods=Userods.GetDeepCopy().FindAll(x => !x.IsFromCentralManager);
+			if(ApiRouting.IsReadRouted(ApiArea.Security)) {//READS-SETUP: the list in memory is without the accounts
+				Dictionary<long,Userod> dictUserods=Api.Rows.ApiRows.List<Userod>().ToDictionary(x => x.UserNum);
+				listUserods.RemoveAll(x => !dictUserods.ContainsKey(x.UserNum));//deleted or made in this very moment
+				foreach(Userod userod in listUserods) {
+					userod.DomainUser=dictUserods[userod.UserNum].DomainUser;
+					userod.SetColumnsKnown(nameof(Userod.DomainUser));
+				}
+			}
+			return listUserods;
 		}
 
 		///<summary>Reads the facts. For a background thread. Never throws for a domain that is away.</summary>

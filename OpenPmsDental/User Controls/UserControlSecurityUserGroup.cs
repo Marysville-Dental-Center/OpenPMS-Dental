@@ -285,15 +285,26 @@ namespace OpenPmsDental {
 			}
 			labelFilterType.Text=Lan.g(this,filterType);
 			textPowerSearch.Text=string.Empty;
-			FillGridUsers();
+			FillGridUsersShown();
 		}
 
 		private void Filter_Changed(object sender,EventArgs e) {
-			FillGridUsers();
+			FillGridUsersShown();
 		}
 
 		///<summary>Fills gridUsers. Public so that it can be called from the Form that implements this control.</summary>
 		public void FillGridUsers() {
+			_dictStrengths=null;
+			if(!this.DesignMode && !IsForCEMT) {
+				SecurityAreaL.TrySave(() => _dictStrengths=Userods.GetPasswordStrengths());
+			}
+			FillGridUsersShown();
+		}
+
+		///<summary>READS-SETUP: null where the users say themselves whether their password is strong, and where the OpenPMS API didn't answer.</summary>
+		private Dictionary<long,bool> _dictStrengths;
+
+		private void FillGridUsersShown() {
 			_isFillingList=true;
 			Userod selectedUser=SelectedUser;//preserve user selection.
 			gridUsers.BeginUpdate();
@@ -307,8 +318,8 @@ namespace OpenPmsDental {
 				gridUsers.Columns.Add(new GridColumn(Lan.g(tableName,"Clinic\r\nRestr"),38,HorizontalAlignment.Center));
 			}
 			List<Userod> listFilteredUsers=GetFilteredUsersHelper();
-			//READS-SETUP: the list in memory doesn't say it (OpenPMS API). An empty cell would say that every password is weak, so there is no column until listUserods is read here.
-			bool isStrengthKnown=!listFilteredUsers.Exists(x => OpenPmsDentalBusiness.Api.Rows.ApiLeftOut.IsNotKnown(x,nameof(Userod.PasswordIsStrong)));
+			//An empty cell says that a password is weak, so there is no column when it isn't known of somebody.
+			bool isStrengthKnown=!listFilteredUsers.Exists(x => _dictStrengths?.ContainsKey(x.UserNum)!=true && OpenPmsDentalBusiness.Api.Rows.ApiLeftOut.IsNotKnown(x,nameof(Userod.PasswordIsStrong)));
 			if(isStrengthKnown) {
 				gridUsers.Columns.Add(new GridColumn(Lan.g(tableName,"Strong\r\nPwd"),45,HorizontalAlignment.Center));
 			}
@@ -323,7 +334,7 @@ namespace OpenPmsDental {
 					row.Cells.Add(user.ClinicIsRestricted?"X":"");
 				}
 				if(isStrengthKnown) {
-					row.Cells.Add(user.PasswordIsStrong?"X":"");
+					row.Cells.Add((_dictStrengths!=null && _dictStrengths.TryGetValue(user.UserNum,out bool isStrong) ? isStrong : user.PasswordIsStrong)?"X":"");
 				}
 				row.Tag=user;
 				gridUsers.ListGridRows.Add(row);

@@ -164,6 +164,8 @@ namespace OpenPmsApi.Tests {
 					+"(904,901,'S0001',12.4,'2031-01-05',1),(905,901,'S0002',12.35,'2031-01-05',1)",
 				"INSERT IGNORE INTO repeatcharge (RepeatChargeNum,PatNum,ProcCode,ChargeAmt,DateStart,IsEnabled) VALUES (906,901,'S0001',12.35,'0000-00-00',1)",
 				"UPDATE patient SET SuperFamily=901 WHERE PatNum IN (901,902)",
+				"INSERT INTO supplysetting (SupplyNum,ReorderLevel,IsLotTracked,IsImplant) VALUES (901,2.5,1,0),(903,0,1,1)",
+				"UPDATE userod SET PasswordIsStrong=1,DomainUser='sample' WHERE UserNum=901",
 				"INSERT INTO dunning (DunningNum,DunMessage,BillingType,AgeAccount,InsIsPending,MessageBold,EmailSubject,EmailBody,DaysInAdvance,ClinicNum,IsSuperFamily,EmailType) VALUES (901,'Second',3,90,1,'','','',0,801,0,0),"
 					+"(902,'First',3,90,2,'Bold','Sample','<b>Text</b>',5,801,1,1),(903,'For all clinics',0,30,0,'','','',0,-2,0,0),(904,'Without a clinic',0,60,0,'','','',0,0,0,0)",
 				"INSERT INTO cert (CertNum,Description,ItemOrder,CertCategoryNum) VALUES (901,'Second sample',1,901),(902,'First sample',0,901),(903,'Of another kind',0,902)",
@@ -404,6 +406,9 @@ namespace OpenPmsApi.Tests {
 				+Show(Hcpcses.GetBySearchText("item sample"))+Show(new[] { Hcpcses.GetByCode("S9001"),Hcpcses.GetByCode("S9") })+Hcpcses.CodeExists("S9002")),
 			("a patient field",() => PatFields.IsFieldNameInUse("Sample field")+","+PatFields.IsFieldNameInUse("Other")),
 			("a problem",() => DiseaseDefs.IsDiseaseDefInUse(901)+","+DiseaseDefs.IsDiseaseDefInUse(999)+","+DiseaseDefs.GetPatientCount(901)+","+DiseaseDefs.GetPatientCount(999)),
+			("fields of the ortho charts",() => string.Join(",",OrthoCharts.GetDistinctFieldNames())),
+			("settings of the supplies",() => Show(SupplySettings.GetForSupplies(new List<long> { 901 }))+"/"+Show(SupplySettings.GetForSupplies(new List<long> { 901,902 }))+"/"+Show(SupplySettings.GetForSupplies(new List<long> { 902 }))+"/"
+				+Show(SupplySettings.GetAll())+"/"+SupplySettings.GetForSupply(902).IsLotTracked),
 			("dunning messages",() => string.Join("/",new[] { null,new List<long>(),new List<long> { 801,-2 },new List<long> { 999 } }.Select(x => Show(Dunnings.Refresh(x))))),
 			("certifications",() => Show(Certs.GetAllForCategory(901))+"/"+Show(Certs.GetAllForCategory(903))+"/"+Show(new[] { Certs.GetOne(902),Certs.GetOne(999) })),
 			("procedure codes of the auto notes",() => string.Join(";",AutoNoteProcCodes.GetAll().Select(x => x.AutoNoteNum+" "+x.ProcCodes))+";"+AutoNoteProcCodes.GetForAutoNote(903)+AutoNoteProcCodes.GetForAutoNote(902)),
@@ -485,6 +490,8 @@ namespace OpenPmsApi.Tests {
 			Store(OpenPmsDentalBusiness.Crud.MedicationPatCrud.SelectMany("SELECT * FROM medicationpat"));
 			Store(OpenPmsDentalBusiness.Crud.CertCrud.SelectMany("SELECT * FROM cert"));
 			Store(OpenPmsDentalBusiness.Crud.DunningCrud.SelectMany("SELECT * FROM dunning"));
+			Store(OpenPmsDentalBusiness.Crud.SupplySettingCrud.SelectMany("SELECT * FROM supplysetting"));
+			Store(OpenPmsDentalBusiness.Crud.UserodCrud.SelectMany("SELECT * FROM userod"));
 			ServeSetupOfTheChart(areaKit);
 			ServeInsurance(areaKit);
 			ServeStudentAndClock(areaKit);
@@ -512,6 +519,8 @@ namespace OpenPmsApi.Tests {
 			//who uses it
 			const string NAMES="SELECT patient.PatNum,patient.LName,patient.FName,patient.MiddleI,patient.Preferred,COUNT(*) Times FROM patient JOIN ",
 				GROUP=" GROUP BY patient.PatNum ORDER BY patient.LName,patient.FName,patient.PatNum";
+			JsonArray jsonArrayFieldNames=new JsonArray(DataCore.GetTable("SELECT FieldName,COUNT(*) Count FROM orthochart GROUP BY FieldName ORDER BY FieldName").Rows.Cast<DataRow>()
+				.Select(x => (JsonNode?)new JsonObject { ["FieldName"]=x["FieldName"].ToString(),["Count"]=PIn.Int(x["Count"].ToString()) }).ToArray());
 			Dictionary<string,(string use,JsonArray items,int count)[]> dictUses=new Dictionary<string,(string,JsonArray,int)[]> {
 				["Medication 901"]=new[] { MakeUse("Patients",NAMES+"medicationpat m ON m.PatNum=patient.PatNum WHERE m.MedicationNum=901"+GROUP),
 					MakeUse("Allergies",NAMES+"allergy a ON a.PatNum=patient.PatNum JOIN allergydef d ON d.AllergyDefNum=a.AllergyDefNum WHERE d.MedicationNum=901"+GROUP) },
@@ -530,6 +539,9 @@ namespace OpenPmsApi.Tests {
 			areaKit.Api.Serve(ApiOperations.ListRecordUses,call => {
 				int offset=call.Query.TryGetValue("Offset",out string? textOffset) ? int.Parse(textOffset,CultureInfo.InvariantCulture) : 0;
 				int limit=Math.Min(LimitOfNames,call.Query.TryGetValue("Limit",out string? textLimit) ? int.Parse(textLimit,CultureInfo.InvariantCulture) : 200);
+				if(call.Query["Kind"]=="OrthoChartField" && !call.Query.ContainsKey("FieldName")) {
+					return new JsonObject { ["Uses"]=new JsonArray(),["FieldNames"]=jsonArrayFieldNames.DeepClone() };
+				}
 				return new JsonObject { ["Uses"]=new JsonArray(dictUses[call.Query["Kind"]+" "+(call.Query.TryGetValue("Num",out string? num) ? num : call.Query["FieldName"])]
 					.Where(x => !call.Query.TryGetValue("Use",out string? use) || use==x.use).Select(x => (JsonNode?)new JsonObject { ["Use"]=x.use,["Count"]=x.count,
 						["HasMore"]=limit>0 && x.items.Count>offset+limit,["Items"]=new JsonArray(x.items.Skip(offset).Take(limit).Select(y => y!.DeepClone()).ToArray()) }).ToArray()) };
@@ -1045,6 +1057,28 @@ namespace OpenPmsApi.Tests {
 			}
 			Assert.AreEqual("| (the first 200 of 345)",OpenPmsDentalBusiness.Api.AppointmentsArea.AppointmentConflicts.GetTitlePart(12,12)+OpenPmsDentalBusiness.Api.AppointmentsArea.AppointmentConflicts.GetTitlePart(12,0)
 				+"|"+OpenPmsDentalBusiness.Api.AppointmentsArea.AppointmentConflicts.GetTitlePart(200,345));
+		}
+
+		///<summary>What the list of users in memory is without is asked for by the two windows that show it; the months of a graph are the server's.</summary>
+		[TestMethod]
+		public void UsersWithTheirAccounts_AndTheMonthsOfTheGraph() {
+			ApiRouting.FuncIsReadRoutedOverride=x => false;
+			Assert.IsNull(Userods.GetPasswordStrengths(),"The users say it themselves.");
+			AreaKit areaKit=MakeKit();
+			SwitchListsOn();
+			ApiRouting.FuncIsReadRoutedOverride=x => true;
+			int countEmptied=0;
+			areaKit.Api.Serve(ApiOperations.ResetAccountsReceivableMonths,call => {
+				countEmptied++;
+				return null;
+			});
+			using(DatabaseGuard.On()) {
+				Dictionary<long,bool> dictStrengths=Userods.GetPasswordStrengths();
+				Assert.IsTrue(dictStrengths[901] && !dictStrengths[902]);
+				Assert.AreEqual("sample",WindowsAccountList.GetUserods().Single(x => x.UserNum==901).DomainUser);
+				DashboardARs.Truncate();
+			}
+			Assert.AreEqual(1,countEmptied);
 		}
 
 		///<summary>About, Diagnostics: what the server tells, and no line for what it keeps to itself.</summary>

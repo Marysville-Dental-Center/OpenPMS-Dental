@@ -49,7 +49,9 @@ namespace OpenPmsDental {
 		#region The list
 		///<summary>Shows the users at once, and the rest when the domain has answered.</summary>
 		private void ReadList() {
-			_listUserods=WindowsAccountList.GetUserods();
+			if(!SecurityAreaL.TrySave(() => _listUserods=WindowsAccountList.GetUserods())) {
+				return;//the OpenPMS API is away, which was said; what was shown stays
+			}
 			ShowRead(null);
 			string ldapPath=PrefC.GetString(PrefName.DomainLoginPath);
 			List<Userod> listUserods=_listUserods;

@@ -43,8 +43,14 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<string>>(MethodBase.GetCurrentMethod());
 			}
-			string command="SELECT FieldName FROM orthochart GROUP BY FieldName";
-			List<string> listFieldNames=Db.GetListString(command);
+			List<string> listFieldNames;
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SETUP
+				listFieldNames=RecordUseReads.GetOrthoFieldNames();
+			}
+			else {
+				string command="SELECT FieldName FROM orthochart GROUP BY FieldName";
+				listFieldNames=Db.GetListString(command);
+			}
 			listFieldNames.Add("Signature");//OrthoChart will always have a Signature field.
 			return listFieldNames.Distinct().ToList();
 		}

@@ -24,7 +24,7 @@ namespace ApiTrialTests.Reads {
 		///<summary>Methods with a line for the API that are no read to compare. A run of the Fee Tools changes the fees; the rule about a delete asks nothing itself; and what follows says "in use" in fewer cases through
 		///the API, where the save itself refuses for the rest (the port note, "What staff would see differently").</summary>
 		public static readonly string[] NotCompared=new[] { "Procedures.GlobalUpdateFees","RecordUseReads.IsAskedByDelete","AppointmentTypes.CheckInUse","DiseaseDefs.IsDiseaseDefInUse","Computers.GetServiceInfo",
-			"MiscData.GetDatabaseSize" };
+			"MiscData.GetDatabaseSize","Userods.GetPasswordStrengths" };
 
 		public static IEnumerable<ReadTrial> Get() {
 			#region Rows of one table
@@ -37,6 +37,10 @@ namespace ApiTrialTests.Reads {
 				.Concat(Each(x,"allergydef","MedicationNum",y => AllergyDefs.GetAllergyDefFromMedication(y),"medication")));
 			yield return MakeRows<AutoNote>("AutoNoteProcCodes",new[] { "AutoNoteProcCodes.GetAll" },"",x => new[] { Ask("all",() => AutoNoteProcCodes.GetAll().Select(y => y.AutoNoteNum+" "+y.ProcCodes).ToList()) });
 			yield return MakeRows<Cert>("Certs",new[] { "Certs.GetAllForCategory","Certs.GetOne" },nameof(Cert.ItemOrder),x => Each(x,"cert","CertCategoryNum",y => Certs.GetAllForCategory(y)).Concat(Each(x,"cert","CertNum",y => Certs.GetOne(y),"one")));
+			yield return MakeRows<SupplySetting>("SupplySettings",new[] { "SupplySettings.GetForSupplies","SupplySettings.GetAll" },"",x => new[] { Ask("all",() => SupplySettings.GetAll()),
+				Ask("some",() => SupplySettings.GetForSupplies(GetNums(x,"supplysetting","SupplyNum"))) }.Concat(Each(x,"supplysetting","SupplyNum",y => SupplySettings.GetForSupplies(new List<long> { y }))));
+			yield return For(() => Security.IsAuthorized(EnumPermType.SecurityAdmin,true),MakeRows<Userod>("Users, with their Windows accounts",new[] { "WindowsAccountList.GetUserods" },"",x => new[] {
+				Ask("the account of each",() => WindowsAccountList.GetUserods().Select(y => y.UserNum+" "+y.DomainUser).ToList()) }));
 			yield return MakeRows<OpenPmsDentalBusiness.Dunning>("Dunnings",new[] { "Dunnings.Refresh" },nameof(OpenPmsDentalBusiness.Dunning.ClinicNum)+","+nameof(OpenPmsDentalBusiness.Dunning.BillingType),x => new[] { Ask("all",() => Dunnings.Refresh(null)) }
 				.Concat(EachClinic(x,y => Dunnings.Refresh(new List<long> { y,-2 }))));
 			yield return MakeRows<Disease>("Diseases, patients of a problem",new[] { "DiseaseDefs.GetPatientCount" },"",x => Each(x,"disease","DiseaseDefNum",y => DiseaseDefs.GetPatientCount(y).ToString()));
@@ -184,8 +188,9 @@ namespace ApiTrialTests.Reads {
 				.Concat(Each(x,"referral","ReferralNum",y => Sort(RefAttaches.GetPatsToAndFrom(y)),"referral source")).Concat(Each(x,"referral","ReferralNum",y => Referrals.CountReferralAttach(y),"referral source, patients")));
 			yield return Make("Uses of a fee schedule",ApiOperations.ListRecordUses,new[] { "InsPlans.GetFeeSchedUses" },x => Each(x,"feesched","FeeSchedNum",y => InsPlans.GetFeeSchedUses(y) is (int count,List<string> listNames)
 				? listNames.OrderBy(z => z,StringComparer.Ordinal).Prepend(count.ToString()).ToList() : null),right:EnumPermType.FeeSchedEdit);
-			yield return Make("Uses of a recall type and of a field",ApiOperations.ListRecordUses,new[] { "Recalls.GetCountForType","OrthoCharts.IsInUse" },x => Each(x,"recalltype","RecallTypeNum",y => Recalls.GetCountForType(y),"recall type")
-				.Concat(EachText("SELECT DISTINCT FieldName FROM orthochart ORDER BY FieldName",y => OrthoCharts.IsInUse(y),"field")),right:EnumPermType.Setup);
+			yield return Make("Uses of a recall type and of a field",ApiOperations.ListRecordUses,new[] { "Recalls.GetCountForType","OrthoCharts.IsInUse","OrthoCharts.GetDistinctFieldNames" },x => Each(x,"recalltype","RecallTypeNum",y => Recalls.GetCountForType(y),"recall type")
+				.Concat(EachText("SELECT DISTINCT FieldName FROM orthochart ORDER BY FieldName",y => OrthoCharts.IsInUse(y),"field")).Append(Ask("the names of the fields",() => OrthoCharts.GetDistinctFieldNames().Select(y => y.TrimEnd().ToLowerInvariant()).OrderBy(y => y,StringComparer.Ordinal).ToList())),
+				right:EnumPermType.Setup);
 			yield return Make("DiscountPlans.GetPatNamesForPlan",ApiOperations.ListDiscountPlanPatients,new[] { "DiscountPlans.GetPatNamesForPlan" },
 				x => EachThere(x,"discountplan","DiscountPlanNum",y => DiscountPlans.GetPatNamesForPlan(y).Distinct().OrderBy(z => z,StringComparer.Ordinal).ToList()));
 			yield return Make("Fees of a code",ApiOperations.GetProcedureCodeWhole,new[] { "Fees.GetFeesForCode","Fees.GetFeesForCodeNoOverrides" },x => EachThere(x,"fee","CodeNum",y => Fees.GetFeesForCode(y,x.GetClinicNums()).OrderBy(z => z.FeeNum).ToList())
@@ -524,8 +529,10 @@ namespace ApiTrialTests.Reads {
 			else {
 				listClinics=Clearinghouses.GetAllNonHq().FindAll(x => x.HqClearinghouseNum==clearinghouseNum);
 			}
-			return listClinics.OrderBy(x => x.ClinicNum).Prepend(clearinghouseHq).Select(x => string.Join("|",x.ClinicNum,x.Description,x.Payors,x.Eformat,x.CommBridge,x.ModemPort,x.ISA02,x.ISA04,x.ISA05,x.ISA07,x.ISA08,
-				x.ISA15,x.GS03,x.SeparatorData,x.ISA16,x.SeparatorSegment,x.LoginID,x.ExportPath,x.ResponsePath,x.ClientProgram,x.LocationID,x.SenderTIN,x.SenderName,x.SenderTelephone,x.IsClaimExportAllowed,
+			//Of some values the answer says only that they are stored.
+			string IsThere(string? text) => string.IsNullOrWhiteSpace(text) ? "" : "stored";
+			return listClinics.OrderBy(x => x.ClinicNum).Prepend(clearinghouseHq).Select(x => string.Join("|",x.ClinicNum,x.Description,x.Payors,x.Eformat,x.CommBridge,x.ModemPort,IsThere(x.ISA02),IsThere(x.ISA04),x.ISA05,x.ISA07,x.ISA08,
+				x.ISA15,x.GS03,x.SeparatorData,x.ISA16,x.SeparatorSegment,x.LoginID,x.ExportPath,x.ResponsePath,x.ClientProgram,IsThere(x.LocationID),x.SenderTIN,x.SenderName,x.SenderTelephone,x.IsClaimExportAllowed,
 				x.IsEraDownloadAllowed,x.IsAttachmentSendAllowed,x.EnableXConnect,string.IsNullOrEmpty(x.Password) ? "" : "a password")).ToList();
 		}
 

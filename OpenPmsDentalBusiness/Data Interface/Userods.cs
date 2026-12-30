@@ -167,6 +167,15 @@ namespace OpenPmsDentalBusiness {
 			return (Db.GetCount(command)!="0");
 		}
 
+		///<summary>READS-SETUP: whether each user's password is strong, by UserNum, where the list in memory doesn't say it (OpenPMS API); null where it does.</summary>
+		public static Dictionary<long,bool> GetPasswordStrengths() {
+			Meth.NoCheckMiddleTierRole();
+			if(!Api.ApiRouting.IsReadRouted(Api.ApiArea.Security)) {
+				return null;
+			}
+			return Api.Rows.ApiRows.List<Userod>().Where(x => !Api.Rows.ApiLeftOut.IsNotKnown(x,nameof(Userod.PasswordIsStrong))).ToDictionary(x => x.UserNum,x => x.PasswordIsStrong);
+		}
+
 		///<summary>Returns true if there are any users (including hidden) with a UserNumCEMT set.  Otherwise; false.</summary>
 		public static bool HasUsersForCEMTNoCache() {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
