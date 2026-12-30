@@ -20,6 +20,8 @@ namespace OpenPmsDental{
 		public bool IsNew;
 		private ClaimPayment _claimPayment;
 		private bool _isDeleting;
+		///<summary>The payment, its claims, their order or its EOBs were changed here. Closing the window has a line in the Audit Trail only then: before, looking at a payment said that it was edited.</summary>
+		private bool _isChanged;
 		///<summary>If this is not zero upon closing, then we will jump to the account module of that patient and highlight the claim.</summary>
 		public long GotoClaimNum;
 		///<summary>If this is not zero upon closing, then we will jump to the account module of that patient and highlight the claim.</summary>
@@ -331,7 +333,7 @@ namespace OpenPmsDental{
 			formClaimPayEdit.IsFinalizePayment=IsNew;
 			formClaimPayEdit.DataRead=Reads_GetShown();
 			using(Reads_BeginSaves()) {
-				formClaimPayEdit.ShowDialog();
+				_isChanged|=formClaimPayEdit.ShowDialog()==DialogResult.OK;
 			}
 			_claimPayment=formClaimPayEdit.ClaimPaymentCur;
 			FillClaimPayment();
@@ -354,6 +356,7 @@ namespace OpenPmsDental{
 			}
 			for(int i=0;i<listClaimPaySplits.Count;i++){
 				if(ClaimProcs.AttachToPayment(listClaimPaySplits[i].ClaimNum,_claimPayment.ClaimPaymentNum,_claimPayment.CheckDate,paymentRow) > 0) {
+					_isChanged=true;
 					paymentRow++;//Only increment the paymentRow if there were claimprocs attached to the payment.
 				}
 				else {
@@ -379,6 +382,7 @@ namespace OpenPmsDental{
 			using ApiSaveScope apiSaveScope=Reads_BeginSaves();
 			try {
 				ClaimProcs.DetachFromPayment(listClaimPaySplits.Select(x => x.ClaimNum).ToList(),_claimPayment.ClaimPaymentNum);
+				_isChanged=true;
 				Etrans835s.UpdateStatusesForDetached(listClaimPaySplits.Select(x => x.ClaimNum).ToList(),_claimPayment.CheckNum);
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//CLAIMS-MOVE-7: detachClaimsFromClaimPayment refused (a payment on a deposit)
@@ -445,6 +449,7 @@ namespace OpenPmsDental{
 				//and move this row up one
 				ClaimProcs.SetPaymentRow(claimPaySplitSelected.ClaimNum,_claimPayment.ClaimPaymentNum,selectedIndices[i]);
 			}
+			_isChanged=true;
 			FillGrids(false);
 			if(IsReadThroughApi) {
 				return;//the claims that were moved stay selected
@@ -475,6 +480,7 @@ namespace OpenPmsDental{
 				//and move this row down one
 				ClaimProcs.SetPaymentRow(claimPaySplitSelected.ClaimNum,_claimPayment.ClaimPaymentNum,selectedIndices[i]+2);
 			}
+			_isChanged=true;
 			FillGrids(false);
 			if(IsReadThroughApi) {
 				return;
@@ -516,6 +522,7 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"There are no valid received payments for this claim.");
 			}
 			else {
+				_isChanged=true;
 				Etrans835s.UpdateStatusesForPayment(_claimPayment.ClaimPaymentNum,_claimPayment.CheckNum);
 			}
 			FillGrids(doRefreshOutstandingClaims:false);
@@ -639,16 +646,23 @@ namespace OpenPmsDental{
 		private void butView_Click(object sender,EventArgs e) {
 			using FormImages formImages=new FormImages();
 			formImages.ClaimPaymentNum=_claimPayment.ClaimPaymentNum;
+			List<long> listEobAttachNums=IsReadThroughApi ? null : GetEobAttachNums();
 			using(Reads_BeginSaves()) {
 				formImages.ShowDialog();
 			}
 			if(!IsReadThroughApi) {
-				ShowEob(EobAttaches.Exists(_claimPayment.ClaimPaymentNum));
+				List<long> listEobAttachNumsNow=GetEobAttachNums();
+				_isChanged|=!listEobAttachNumsNow.SequenceEqual(listEobAttachNums);//an EOB that was added has no other line
+				ShowEob(listEobAttachNumsNow.Count>0);
 			}
 			FillClaimPayment();//For customer 5769, who was getting ocassional Chinese chars in the Amount boxes.
 			FillGrids();//ditto
 		}
 		
+		private List<long> GetEobAttachNums() {
+			return EobAttaches.Refresh(_claimPayment.ClaimPaymentNum).Select(x => x.EobAttachNum).OrderBy(x => x).ToList();
+		}
+
 		private void butViewEra_Click(object sender,EventArgs e) {//Only clickable when IsFromClaim is true
 			List<long> listClaimNums=_listClaimsAttached.Select(x => x.ClaimNum).Distinct().ToList();
 			EtransL.ViewEra(listClaimNums);
@@ -730,6 +744,7 @@ namespace OpenPmsDental{
 					}
 					try {
 						ClaimPaymentsRouted.Finish(_claimPayment);//CLAIMS-MOVE-7 follow-up (G21): updateClaimPayment finishes it
+						_isChanged=true;
 					}
 					catch(ApplicationException ex) {
 						MessageBox.Show(ex.Message);
@@ -750,9 +765,7 @@ namespace OpenPmsDental{
 			if(PrefC.GetBool(PrefName.AgingCalculateOnBatchClaimReceipt)) {
 				RunAgingForClaims();
 			}
-			//The OpenPMS API writes it when it finishes the payment. A close that saves nothing has none.
-			OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailLines.EnterOwn(() => SecurityLogs.MakeLogEntry(IsNew ? EnumPermType.InsPayCreate : EnumPermType.InsPayEdit,0,
-				RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.InsPayment,_claimPayment.ClaimPaymentNum))));//NAMES-2
+			ClaimPaymentsRouted.LogClosed(_claimPayment.ClaimPaymentNum,IsNew,_isChanged);
 		}
 	}
 }

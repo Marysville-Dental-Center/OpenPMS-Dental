@@ -452,6 +452,66 @@ namespace ODOPTSTests {
 		}
 		#endregion The order of a finished payment's claims
 
+		#region What closing the window writes
+		///<summary>Opens the payment as WithBatch does and closes it: what the Audit Trail then says of insurance payments.</summary>
+		private static string CloseAfter(ClaimPayment claimPayment,Action<FormClaimPayBatch> action,Action<Form>? actionWindow=null) {
+			long securityLogNumBefore=AccessRig.MaxNum("securitylog","SecurityLogNum");
+			WithBatch(claimPayment,formClaimPayBatch => {
+				action(formClaimPayBatch);
+				AccessRig.Call(formClaimPayBatch,"FormClaimPayBatch_FormClosing",null,new FormClosingEventArgs(CloseReason.UserClosing,false));
+			},actionWindow);
+			return string.Join(" | ",AccessRig.LogTexts(securityLogNumBefore,EnumPermType.InsPayCreate).Select(x => "created: "+x)
+				.Concat(AccessRig.LogTexts(securityLogNumBefore,EnumPermType.InsPayEdit).Select(x => "edited: "+x)));
+		}
+
+		private static string LineOf(ClaimPayment claimPayment) {
+			return "Insurance payment #"+claimPayment.ClaimPaymentNum;
+		}
+
+		///<summary>It said "Insurance Payment Edit" at every close, also of who only looked, and of who may not edit one.</summary>
+		[TestMethod]
+		public void ClosingAPayment_SaysThatItWasEdited_OnlyWhenItWas() {
+			(ClaimPayment claimPayment,long claimNum)=NewPartialPayment(DateTime.Today);
+			LogInWith(EnumPermType.ClaimView);
+			Assert.AreEqual("",CloseAfter(claimPayment,x => { }),"who may only look");
+			LogInWith(EnumPermType.ClaimView,EnumPermType.InsPayEdit);
+			Assert.AreEqual("",CloseAfter(claimPayment,x => { }),"looked at, and it stays unfinished");
+			Assert.AreEqual("edited: "+LineOf(claimPayment),CloseAfter(claimPayment,x => {
+				AccessRig.Get<GridOD>(x,"gridAttached").SetSelected(0,true);
+				AccessRig.Call(x,"butDetach_Click",null,EventArgs.Empty);
+			}));
+			Assert.AreEqual("0",Count("claimproc WHERE ClaimPaymentNum="+POut.Long(claimPayment.ClaimPaymentNum)));
+		}
+
+		[TestMethod]
+		public void ClosingAPayment_ThatIsFinishedByIt_OrNew_SaysSo() {
+			(ClaimPayment claimPayment,long claimNum)=NewPartialPayment(DateTime.Today);
+			DataCore.NonQ("UPDATE claimpayment SET CheckAmt=(SELECT SUM(InsPayAmt) FROM claimproc WHERE ClaimPaymentNum="+POut.Long(claimPayment.ClaimPaymentNum)+") WHERE ClaimPaymentNum="
+				+POut.Long(claimPayment.ClaimPaymentNum));
+			LogInWith(EnumPermType.ClaimView,EnumPermType.InsPayEdit);
+			Assert.AreEqual("edited: "+LineOf(claimPayment),CloseAfter(claimPayment,x => { }),"it comes to its amount: finished");
+			Assert.IsFalse(ClaimPayments.GetOne(claimPayment.ClaimPaymentNum).IsPartial);
+			Assert.AreEqual("",CloseAfter(claimPayment,x => { }),"finished, and looked at once more");
+			Assert.AreEqual("created: "+LineOf(claimPayment),CloseAfter(claimPayment,x => {
+				x.IsNew=true;
+				x.DialogResult=DialogResult.OK;
+			}));
+		}
+
+		///<summary>An EOB that is scanned into a payment has no other line.</summary>
+		[TestMethod]
+		public void ClosingAPayment_AfterAnEobWasAdded_SaysThatItWasEdited() {
+			(ClaimPayment claimPayment,long claimNum)=NewPartialPayment(DateTime.Today);
+			LogInWith(EnumPermType.ClaimView,EnumPermType.InsPayEdit);
+			void View(FormClaimPayBatch formClaimPayBatch) => AccessRig.Call(formClaimPayBatch,"butView_Click",null,EventArgs.Empty);
+			Assert.AreEqual("",CloseAfter(claimPayment,View),"only looked at");
+			Assert.AreEqual("edited: "+LineOf(claimPayment),CloseAfter(claimPayment,View,form => {
+				Assert.IsInstanceOfType(form,typeof(FormImages));
+				EobAttaches.Insert(new EobAttach { ClaimPaymentNum=claimPayment.ClaimPaymentNum,FileName="Example.jpg",DateTCreated=DateTime.Now });
+			}));
+		}
+		#endregion What closing the window writes
+
 		#region Delete EOB in the report Unfinalized Insurance Payments
 		///<summary>Delete EOB on the row of a payment as the report has it. actionMeanwhile: somebody else, after the list was filled.</summary>
 		private static (bool isDeleted,string lines,List<string> listMessages) DeleteEob(ClaimPayment claimPayment,Action? actionMeanwhile=null) {

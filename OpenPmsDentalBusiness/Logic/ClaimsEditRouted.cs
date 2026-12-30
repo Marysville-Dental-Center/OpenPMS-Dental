@@ -680,6 +680,15 @@ namespace OpenPmsDentalBusiness {
 			return ApiClaims.IsClaimsAreaServed();
 		}
 
+		///<summary>The line of the batch payment window as it closes. The program's own only: the API writes it with each save, and of a window that was closed as it was opened there is nothing to say. isChanged:
+		///the payment, its claims, their order or its EOBs, in this window. Never throws for an API that is away: what was saved is saved.</summary>
+		public static void LogClosed(long claimPaymentNum,bool isNew,bool isChanged) {
+			if((!isNew && !isChanged) || Eclaims.OpenPmsApiClearinghouse.IsClaimsAreaTheApis()) {
+				return;
+			}
+			SecurityLogs.MakeLogEntry(isNew ? EnumPermType.InsPayCreate : EnumPermType.InsPayEdit,0,RecordReferenceText.Capitalize(RecordReferenceText.Of(RecordKind.InsPayment,claimPaymentNum)));//NAMES-2
+		}
+
 		private static void CopyApiColumns(Api.ClaimPayment claimPaymentApi,ClaimPayment claimPayment) {
 			if(claimPaymentApi.IsPartial!=null) {
 				claimPayment.IsPartial=claimPaymentApi.IsPartial.Value;

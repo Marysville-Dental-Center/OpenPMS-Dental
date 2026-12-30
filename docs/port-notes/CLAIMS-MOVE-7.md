@@ -42,8 +42,12 @@ false the program's code runs unchanged.
   since [CLAIMS-MOVE-12](CLAIMS-MOVE-12.md). Opened from the ERA claim payment window, the Claim Procedure window still writes its own.
 - `IsPartial`: attaching and detaching a claim leave it, and the batch window's close finishes a partial payment (`ClaimPaymentsRouted.Finish`, G21), as in the program (closed by the API at `b716e25c`, 2026-12-25). The close sends
   `IsPartial` alone: Insurance Payment Create is enough then, also for a check with an old date, while any other change asks Insurance Payment Edit with its date. Sent whole, a payment whose note still had a card number of an earlier
-  version came with another note, and was refused to whoever may only enter payments. The window writes the one line of its close in the Audit Trail, the API none. A close that is refused leaves the payment partial, and the next one
-  tries again.
+  version came with another note, and was refused to whoever may only enter payments. The API writes the line of the close ("Insurance payment #n") with the save, and the window none
+  (`ClaimPaymentsRouted.LogClosed`). A close that is refused leaves the payment partial, and the next one tries again.
+- **What closing the batch window says** (a bug, corrected on both ways): the Audit Trail had "Insurance payment #n" under Insurance Payment Edit at every close, also when the payment was only looked at, even by a user who
+  may not edit one. The line now comes only when something was changed in the window: the payment, its claims, their order, its EOBs, or that it was finished. A new payment keeps its line under Insurance Payment Create.
+- **Other lines of a save that are the API's too**, and are the program's only where it saves to the database itself: an attachment ID taken off a claim (`ClaimAttachmentSave.LogRemoved`), and a failed delivery set to
+  Waiting to Send (`OpenPmsApiClaimDelivery.LogSendAgain`). `OpenPmsApiTests.ClaimSaveAuditLinesTests` (each line on either way), `ODOPTSTests.SixPermissionsTests` (closing the window).
 
 ## Follow-up: the save's columns, Recalculate, the deposit and the tracking status (G20, G21, G24, OpenPMS-Dental-API 2bbb8e5)
 
