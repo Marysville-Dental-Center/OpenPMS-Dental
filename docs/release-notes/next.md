@@ -30,29 +30,31 @@ Releases are not code-signed yet: how to check this release's files is in the [c
 - **When an answer gets lost,** the program says that something may have been saved or sent, and where to look first. It never sends or charges again by itself.
 - **A payment without an answer is not entered again:** press the same button once more, or look again in a minute. The server finishes it by itself, and nothing is saved twice. What it can't finish is in Card Transactions, under To settle, with an
   alert ([how it works](../specs/unfinished-ledger-saves.md#what-every-window-says)).
+- **An insurance plan or a new carrier whose Save got no answer:** press Save again. It finishes the first one, and nothing is there twice.
 
 ### Two people, one record
 
 - **When somebody else changed the same thing meanwhile, you are told,** and nothing is written over. Before, the later save won without a word.
-- **Statements, recalls, reactivations, the note under a treatment plan, a patient's Auto Ortho setup and fee schedule groups:** the window shows what is stored now and asks whether to replace it with yours. What the other person changed beside it stays:
-  a statement that was sent while its window was open stays sent.
-- When a statement was e-mailed and could not be marked as sent, the window says so and stays open for Save.
-- **The notes in Medical** ask in the same way before they replace what somebody else wrote.
-- **A financial note in the Account that could not be saved** is in its box again, or a window shows it to copy. After a log-off you see it at your next sign-in on the same computer, as long as Open PMS stays open there. Before, it could be lost without a word.
-- **In the Chart** the same goes for the treatment note, and for a group note that you type in its row: Procedure Note Merge comes there too, also when the list was filled again while you were typing. What you typed stays in the treatment note's box
-  until it is saved. A note that can't be saved any more is shown to be copied: when somebody else has deleted, signed or locked it, when you log off, and when you close the program. Nobody else gets it.
-- **The note of a perio exam** is asked about in the same way when somebody else has saved another one. When it can't be saved, it stays in its box: the Perio Chart asks before it closes, and shows no other exam until then.
-- **An open e-mail that can't be saved when you log off or close the program** stays open with what you typed, and the log-off stops. Before, it closed after the message.
-- **The CRM's contact window** asks before it closes over a note that you typed and did not save. A task that somebody else changed says that Refresh replaces the description you typed.
-- **A text that you type on an image** and that can't be saved is shown to be copied. **Print, Email and Save TP** in Treatment Plan take the note as you have just typed it.
+- **When you save over such a change,** the window often shows what is stored now and asks whether to replace it with yours: for statements, recalls, reactivations, a patient's Auto Ortho setup, fee schedule groups, the notes in Medical, the Chart's treatment note and
+  group notes (there in Procedure Note Merge), the note of a perio exam and the note under a treatment plan. What the other person changed beside it stays: a statement that was sent while its window was open stays sent.
 - When another computer is saving the same record, the program says `Someone else is saving this right now. Nothing was saved. Please try again.` What you typed stays.
-- **What somebody else has deleted meanwhile** is said to be gone when you open it, and the list is read again. In many windows this was an error.
+- **What somebody else has deleted meanwhile** is said to be gone when you open or use it, and the list is read again. In many windows this was an error, and Invoice, Payment, Set Complete and Edit on a payment plan's charge ended the program.
+
+### What you type is not lost
+
+- **A note that can't be saved stays in its box** until it is: the treatment note and group notes in the Chart, the financial note in the Account, the note of a perio exam. Before, some were lost without a word. The Perio Chart asks before it closes, and shows no other exam until then.
+- **When it can't stay there, a window shows it to be copied:** a note that somebody else has deleted, signed or locked, one that is not saved when you log off or close the program, and a text that you typed on an image.
+- **A financial note** can also be shown to you at your next sign-in on the same computer, as long as Open PMS stays open there. Nobody else gets your notes.
+- **A commlog that could not be saved when the program was closed for you** is kept on that computer and offered when you sign in there again.
+- **An open e-mail that can't be saved** stops the log-off and stays open. Before, it closed after the message.
+- **The CRM's contact window** asks before it closes over a note that you typed and did not save. A task that somebody else changed says that Refresh replaces the description you typed.
+- **Print, Email and Save TP** in Treatment Plan take the note as you have just typed it.
 
 ### What you see
 
 - **Birth dates and Social Security numbers are hidden on the screens** without the permission to see them (View Patient Birthdate, View Patient SSN). With it, click **View**; each look is in the Audit Trail. Ages stay. Letters, claims, printouts and the fixed reports have them as before ([the places](../specs/private-fields-on-screens.md#3-the-places)).
   The window of a clinical document (CCD) and the texts on X-ray mounts and images hide them too; printed, exported or sent they are complete.
-- **An e-mail template that names a birth date or Social Security number:** without the permission to see it, Open PMS says so and doesn't send the e-mail.
+- **An e-mail template that names a birth date or Social Security number** can be sent only by who may see it. For others Open PMS says so, and doesn't send the e-mail.
 - **"All" in a clinic box means the clinics that you may see,** in every list and report. What has no clinic is shown to everybody, and hidden clinics count as yours.
 - **Reports count everything.** What has no provider or clinic stands under "Unassigned". So some totals are higher than on the same report printed earlier ([which](#reports-with-other-totals)).
 - **Cancel really cancels,** also in windows that kept something all the same. A new procedure, task or accounting entry that you cancel leaves no trace.
@@ -120,7 +122,6 @@ Releases are not code-signed yet: how to check this release's files is in the [c
   These windows save with their own Save (Time Cards at each click) and ask their own permission.
 - **Preferences has no Experimental page.** Its one setting, "Transactions attached to a procedure offset each other before aging", is on Account - General.
 - **Preferences saves only what you changed.** When somebody else changed the same setting meanwhile, it asks whose value to keep.
-- **Auto Notes:** Import with a file that is something else says so. Before, the program closed. Insert puts a prompt where the cursor is, also right before the last character.
 - **Windows Accounts** (Setup > Users and Security > Security): every user with their Windows account, whether it is active, and when it last signed them in ([how](../how-to/link-users-to-windows-accounts.md)).
 - **Select Patient sorts by a column:** click PatNum, LastName, First Name, Age, Status or a phone column, again to reverse it. All patients found are sorted, not only the page ([how](../how-to/sort-the-select-patient-list.md)).
 - **Inbox (n)** on the main toolbar shows how many contacts wait in the CRM's follow-up inbox.
@@ -225,7 +226,6 @@ Releases are not code-signed yet: how to check this release's files is in the [c
 - **Two people at one draft:** the second one is told, and the text stays in the window.
 - **Deleting a sent or received e-mail asks for the new permission Email Delete.** The update gives it to every user group.
 - **An empty date box in the inbox means no limit on that side.**
-- **A commlog that could not be saved when the program was closed for you** is kept on that computer and offered when you sign in there again.
 - **Changing a task's description** marks it unread and pops up for the people who follow it. The earlier text of a changed commlog is kept.
 - **A repeating task** can't be sent to a list that does not repeat.
 
@@ -244,6 +244,7 @@ Releases are not code-signed yet: how to check this release's files is in the [c
 | Changes X-Charge's Auth Key | Manage High Security Program Properties |
 
 - **Users who are limited to clinics** work with exactly the clinics that are ticked for them on their Clinics tab. Without a chosen clinic they see what has no clinic.
+- **Nobody locks everybody out by mistake.** Open PMS asks before the last administrators with a Windows account lose it, or lose Security Admin. Global Security Settings refuses an empty path of the domain and one where no domain answers, and asks before another domain.
 - **Adding a user without Security Admin:** without a provider, and only with clinics that whoever adds them can use.
 - **A badge number belongs to one user,** and the whole number counts. It is not shown again after it is saved; to take a badge away, use Setup > Users and Security > Security Badges.
 - **Hiding a user** that other programs or shared devices work as asks first.
@@ -339,19 +340,18 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - Missing an appointment with several prepayments no longer moves too much to unallocated prepayments.
 - A new planned hygiene appointment keeps the provider you chose. Another provider chosen on the pinboard goes to the procedures too.
 - Remove Procedures deletes only planned appointments that are left with no procedure.
-- Blockouts: a paste that meets an overlap pastes none; an edit with wrong times no longer deletes others; one that is also in other operatories can be dragged and resized.
-- Schedule: a holiday stays when a user who is limited to clinics uses Paste or Repeat; two people with the same name or abbreviation have lines of their own; the day you chose stays chosen; a note or holiday keeps its clinic. Edit Day opens when the schedule of an employee who no longer exists is on that day.
+- Blockouts: a paste that meets an overlap pastes none; an edit with wrong times no longer deletes others; one that is also in other operatories can be dragged and resized; one whose type was just added on another computer no longer ends the program.
+- Schedule: a holiday stays when a user who is limited to clinics uses Paste or Repeat; two people with the same name or abbreviation have lines of their own; the day you chose stays chosen; a note or holiday keeps its clinic.
 - The search finds a provider who changes the operatory during the day in the right one, and no longer stops at an appointment that runs past midnight.
 - The week view shows another computer's change on any of its days at once.
 - The production of the day and the providers' time bars leave out an appointment of another day on the pinboard.
 - The mark [V] checks the enrollment also when no appointment shown has a plan. The bubble colors the insurance by the plan's own carrier.
-- Confirmation List: an appointment is marked as e-mailed or texted only when its own message was sent, and stands in the list once.
 - Unscheduled List, Planned Appointment Tracker and ASAP List: the status by its name, the hygienist of a hygiene appointment, no disabled recalls, appointments that never had a date, and the same row selected after an edit.
 - Lab Cases: a last day that is not a date is refused; the day after the last one is no longer listed.
-- Update Provs on Future Appts goes on after one that it can't change, and names it. For an operatory just added and opened again from the list, it says that the operatory is new, and no longer stops with an error.
+- Update Provs on Future Appts goes on after one that it can't change, and names it. For an operatory that was only just added it says so; it stopped with an error.
 - Combining operatories moves completed patient notes too. A recall appointment refused for the specialty is no longer left in the unscheduled list.
 - An appointment from the Unscheduled List no longer keeps the "asked to arrive" time of its old day.
-- Edit Day: No to "Overlapping provider schedules detected" and then Cancel leave the times and operatories as they were. The refused ones were saved with the day.
+- Edit Day: No to "Overlapping provider schedules detected" and then Cancel leave the day as it was; the refused times were saved with it. When the day can't be saved as you choose another clinic, the window stays with the first one; a note or holiday added then went to the other clinic. It opens also when an employee on that day no longer exists.
 - Set Appointment Type no longer adds procedures the appointment already has.
 
 ### Patients, family and recall
@@ -362,10 +362,10 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - **Postcards, labels, e-mails and texts** of the Recall, Confirmation and Reactivation lists come in the order of the rows on the screen, and the rows you chose stay chosen.
 - **Recall List:** the number of reminders and the choice of the letter agree; each day and way counts once. A recall without an appointment is listed. Carrier Name shows the primary insurance first.
 - **Reactivation List:** contacts since the last visit count, days between contacts are whole days, a broken appointment no longer keeps a patient off, and "All" shows patients who were contacted before too.
-- **Confirmation List:** each e-mail comes from the patient's own clinic, not from that of the first one chosen. An appointment that was deleted meanwhile no longer puts a family's appointments into the next family's message, and when a status could not be saved after a message went out, Open PMS names the patients.
+- **Confirmation List:** each e-mail comes from the patient's own clinic, not from that of the first one chosen. An appointment that somebody else has just deleted no longer puts a family's appointments into the next family's message. Each stands in the list once and is marked
+  as e-mailed or texted only when its own message was sent; when it was sent and the mark could not be saved, Open PMS names the patients.
 - **Merge Providers** no longer changes the referral on claims. **Merge Referrals** also moves claims, procedures and commlogs, and counts each patient once.
-- A new family member no longer gets the patient's e-mail address, or in Add Family the member's before secondary provider.
-- Add Family says when a patient would be left out because the first or the last name is missing. Such a patient was not added, without a word.
+- A new family member no longer gets the patient's e-mail address, or in Add Family the member's before secondary provider. Add Family says when somebody has only one name and would not be added; they were left out without a word.
 - Clones can be made and synchronized for a patient who has an e-mail address. Imports no longer stop halfway at an address that another patient has.
 - Moving a guarantor to their own family, Set as Guarantor and combining two families keep the family's notes.
 - Saving a note no longer puts back an older copy of the patient's other notes.
@@ -386,7 +386,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - A plan opens also when its presenter, or the priority of a procedure, no longer exists.
 - Email with no treatment plan chosen says so, as Print does. It ended with an error.
 - Saving the active plan no longer marks a completed visit of a multi-visit procedure as inactive, which let its claim go early.
-- **With a date in the Chart's date box that is none,** nothing is entered or set complete, and the program says so. It took today's date.
+- **When the date box of the Chart holds no valid date,** the program says so, and nothing is entered or set complete. It took today's date.
 - **The fee of a new procedure** is that of the visit's clinic, of the provider entered, and of the day it was done. A missing provider is replaced by the default one, where the entry ended with an error.
 - Edit Procedure: Cancel puts back Do Not Bill to Ins, an adjustment that was there before, payments, claim dates and the first visit date.
 - Edit Procedure opens for a procedure without a code, or with an old tooth range, and a save keeps its tooth, surfaces and range.
@@ -400,10 +400,9 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 
 ### Claims
 
-- Edit Claim: OK no longer undoes what happened to the claim while the window was open, such as Sent, Received or the payer's claim number, and Mark All Received no longer sets a payment that arrived meanwhile back to 0.00: Edit Claim says so, shows the claim as it is
-  now, and keeps what you typed. Edit Claim Procedure, Edit Insurance Payment and an insurance adjustment do the same for a change that somebody else saved meanwhile. When a claim could not be sent, nothing says it was.
-- **Entering a payment** on a claim that was changed since Edit Claim read it (a payment arrived, for example) shows the payments that are stored and what you typed. For By Total and Supplemental you say whether yours is another one. An ortho
-  auto procedure that was paid meanwhile is not set to 0.00.
+- **Edit Claim:** OK no longer undoes what happened to the claim while the window was open, such as Sent, Received or the payer's claim number, and Mark All Received no longer sets a payment that has just arrived back to 0.00. The window says so, shows the claim as it is now, and
+  keeps what you typed. Edit Claim Procedure, Edit Insurance Payment and an insurance adjustment do the same. When a claim could not be sent, nothing says it was.
+- **Entering a payment** on a claim that somebody changed since you opened it, with another payment for example, shows the payments that are stored beside what you typed. For By Total and Supplemental you say whether yours is another one. An ortho auto procedure that was just paid is not set to 0.00.
 - Mark All Received leaves a Canadian lab that is received or supplemental as it is, with the date of its payment.
 - **Attachments** are added, cleared or commented without saving the whole claim. From the Account, Select Image lists the images of the claim's patient. When they can't be saved after the clearinghouse took them, the program says so.
 - **A filled-in PDF form** attached to a claim has what was typed or ticked in it. A text file is taken too, and a PDF that can't be attached says why.
@@ -414,11 +413,10 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - A claim form leaves an unknown date empty. It printed 01/01/0001. Its background prints whatever the ending of the file's name is.
 - DentalXChange's check gets the teeth, surfaces, diagnoses and marital status, and each claim is checked with its own clearinghouse and clinic.
 - Automatic ortho claims take the provider and clinic of the first banding. A refused one names the patient and takes back its procedure, and each procedure has one estimate.
-- **A mistyped amount or date is refused** where it counted as 0.00 or as no date: Update in Add Multiple Adjustments, a card run from the payment window, Ortho Auto Fee in Edit Insurance Plan, Send QB in a deposit, and the ortho placement date
-  in the Account.
-- Edit Insurance Payment asks before it closes without Save when a card was run in it. What the card company answered was gone with the note.
-- Insurance Payment (EOB): several claims moved up or down together keep their order, and an order that can't be saved is said.
-- Splitting a claim keeps the totals of both claims right, and asks you to save a payment first that you typed into one of the selected procedures. The perio chart attached to a claim marks the implants of the claim's patient.
+- Edit Insurance Payment asks before it closes without Save when a card was run in it. The card company's answer was lost with the note.
+- Insurance Payment (EOB): several claims moved up or down together keep their order. An order that can't be saved is said.
+- Splitting a claim keeps the totals of both claims right. A payment that you typed into one of the selected procedures has to be saved first, and the program says so.
+- The perio chart attached to a claim marks the implants of the claim's patient.
 - Attachments through EDS go with the claim's own subscriber, also a secondary claim's.
 - Refusals and questions show all their lines.
 
@@ -437,12 +435,13 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - An amount or a date that can't be read is empty and named, never 0.00. Such a payment is not posted by itself.
 - Nothing is lost behind a part of the file that Open PMS does not expect.
 - A payment typed by hand no longer makes an ERA with another amount count as entered. A second payment for a claim is a supplemental payment.
-- The claim's totals are right when another amount was typed into the row of a transfer: they kept the difference.
-- An older ERA whose payment was typed by hand can show as entered where it showed as open: a blank allowed amount had counted as -$1.00 in the comparison.
+- A procedure without a line in the ERA begins with a blank allowed amount, not with $0.00. A $0.00 that the ERA tells stays.
+- The claim's totals are right when you type another amount into the row of a transfer. They kept the difference.
+- A blank allowed amount no longer counts as -$1.00 when an ERA is compared with the claim. So an older one whose payment was typed by hand can show as entered now, where it was open.
 - Lines for a claim that was split off are not posted to the first claim, and a claim that the payer split counts once all its parts are entered.
 - A claim is marked as matching only when its fee is equal to the ERA's.
 - The columns are in view at every zoom.
-- The payment window begins in **Allowed** or **InsPay**. It began one column too early, so a number typed at once stood in **Deduct** or **Allowed**. Include Writeoffs keeps what you typed.
+- The payment window begins in **Allowed** or **InsPay**. It began one column too early, so that a number typed at once stood in **Deduct** or **Allowed**. Include Writeoffs keeps what you typed.
 - The claims keep the order you sorted them in. A note that can't be saved keeps the ERA open.
 - When Batch has made a payment that it can't open, it says so, and where to finish it.
 
@@ -452,17 +451,17 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - Insurance Carriers can be searched by name and electronic ID again.
 - Combining plans keeps the overrides. One that somebody else just combined or deleted is named.
 - **Global Update Fees** uses each plan's own exclusions, and a procedure completed while it runs keeps its fee. **Fee Tools, Copy** no longer leaves a schedule without fees when it is cancelled.
-- **Allowed fees saved with an insurance payment:** only what was allowed for a procedure is saved. A total payment put $0.00 there, and a payment taken back put amounts below zero. A procedure without a line in the ERA begins blank, not with $0.00; a $0.00 that the ERA tells stays.
-- Procedure Codes: one duplicate fee no longer costs you the others you typed.
-- Procedure Codes: clearing a fee while a provider is chosen no longer deletes the clinic's fee for all providers. When Edit Fee Schedules hides the schedule that is shown, the fees of the next one are there; its column was empty.
-- Procedure Codes: with "Fees as of" another day, a fee you clear ends on that day. It was gone for the days before too.
-- Procedure Codes: when the fees of the schedule, clinic or provider you choose can't be read, their columns are empty and take no typing until they are there. The fees before stood there, and one typed went to the new choice.
-- Edit Fee Schedule Group: No to "Are you sure you want to delete this Fee Schedule Group?" keeps the window open.
+- **Allowed fees saved with an insurance payment:** only what was allowed for a procedure is saved. A total payment put $0.00 there, and a payment taken back put amounts below zero.
+- **Fees in Procedure Codes:**
+  - Clearing a fee while a provider is chosen no longer deletes the clinic's fee for all providers.
+  - With "Fees as of" another day, a fee you clear ends on that day. It was gone for the days before, too.
+  - One duplicate fee no longer costs you the others you typed.
+  - When Edit Fee Schedules hides the schedule that is shown, the fees of the next one are there. Its column was empty.
 - **History of electronic benefits, Import** takes only the family's benefits from another dependent's answer.
 - **834 import:** nothing is changed when the group number, filing code or employer differs, and the result lists it. A file without a group number no longer empties the plan's, and deleted patients are not taken for a member.
 - **Trojan:** a line without an ID no longer takes patients off their insurance, incomplete lines are skipped and counted, and the report of plans about to be deleted names the patients.
 - Dropping insurance numbers the plans that stay again. Insurance Verification List shows plans and patients that were never verified.
-- Hiding a fee schedule says so when plans use it. An eligibility answer with a date that is none opens.
+- Hiding a fee schedule says so when plans use it. Edit Fee Schedule Group stays open when you answer No to deleting the group. An eligibility answer with a date that is none opens.
 - Plans of a patient who no longer exists can be saved and dropped.
 
 ### Account, statements and card payments
@@ -472,10 +471,10 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - **A dynamic payment plan takes off the account exactly what it charges,** also with payments of another family, on adjustments, and with a guarantor of another family.
 - Recalculating a plan with a down payment spreads the rest over the right number of payments. Printing before OK no longer adjusts the account twice.
 - **Overcharged Payment Plans** lists only plans that charged too much, and Fix no longer takes back a charge that was right. **Close Payment Plans** closes a plan that is paid to the cent, with its recurring card charge.
-- **Edit Multiple Repeating Charges** does nothing with an amount or a date that is mistyped. Such an amount counted as 0, so every charge of the code could become free. The question before it now says how many charges change, and from which amount to which.
-- Billing/Finance Charges does not start with a billing charge or a number of days that is mistyped. The charge counted as 0.
-- A payment plan's charge that somebody else has just deleted: Edit in the Account says so. The program ended.
-- Edit Payment Plan, Create Schedule: when the plan's date is in locked time, the old schedule stays. It was gone from the window after the message.
+- **Edit Multiple Repeating Charges** does nothing when an amount or a date is mistyped. Such an amount counted as 0, and every charge of the code could become free. The question before it now names the number of charges and the amount before and after.
+- **A mistyped amount, number or date is refused** in more places, where it counted as 0 or as no date: Billing/Finance Charges, Update in Add Multiple Adjustments, a card run from the payment window, Ortho Auto Fee in Edit Insurance Plan, Send QB in a deposit, and the ortho placement
+  date in the Account.
+- Edit Payment Plan, Create Schedule: when the plan's date is in locked time, the old schedule stays in the window. It was gone after the message.
 - **Money that is on no charge** pays the same open charges on every computer.
 - **A second card charge or a refund** is a payment of its own. It replaced the first one.
 - **A card company's error is no longer taken for a no,** and an approval of a part of the amount no longer for a decline.
@@ -484,14 +483,15 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - **A payment that is marked for a recurring charge later** counts for the card you choose. The card was charged again for the month.
 - **Voids stay out of old deposits.** An insurance payment that is refused leaves no stray deposit, and a deposit is no longer made twice.
 - **Statements:** dunning messages set up for "All" clinics are on them again. The balance and the amount in the e-mail are those of the statement. End dates stay when several are changed at once.
-- **Cancel** while statements are made or sent stops the run on the server too. A receipt or walkout that could not be made is not left in the account as sent, and closing the Billing List says how many unsent statements still wait to be printed.
+- **Cancel while statements are made or sent** stops the run on the server also in its first moments. The window said that it had not started, and the run could go on.
+- A statement that was e-mailed and could not be marked as sent: the window says so and stays open for Save. A receipt or walkout that could not be made is not left in the account as sent. Closing the Billing List says how many unsent statements still wait to be printed.
 - **Export as CSV:** a quotation mark no longer breaks the row, and each export is an entry of its own in Images.
 - An amount typed with a comma counts, in Billing Options and in finance and late charges.
 - The Account lists a completed lab fee whose procedure was deleted. "(split)" stands only where a part went elsewhere.
 - **A payment, a statement or another command that waits for the family's aging** is not done when another patient was chosen meanwhile. It opened for that other patient.
-- Edit Payment and other windows open when a plan's procedure or its code no longer exists. Invoice, Payment and Set Complete say when what you chose was just deleted on another computer; the program ended there. The same happened on a blockout whose type was just added.
+- Edit Payment and other windows open when a plan's procedure or its code no longer exists.
 - Add Multiple Adjustments, Detach, CareCredit's errors, X-Charge's reconciliation and Credit Card Manage each act on the right ones.
-- Add Multiple Adjustments stays open when Save has nothing to add, for example after No to "Remaining amount on 1 procedure(s) is negative. Continue?". It closed as if it had saved.
+- Add Multiple Adjustments stays open when Save has nothing to add, for example after No to a remaining amount below zero. It closed as if it had saved.
 
 ### Chart, medical and forms
 
@@ -515,9 +515,9 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 ### Images, sheets and eForms
 
 - A patient whose image folder can't be used no longer shows the last patient's pictures. Images in a very long path, or with a long name or a symbol in it, open.
-- An X-ray that comes after an automatic log-off, without the capture window, is kept for the patient it was taken of. It was lost, or could go to the patient shown by then.
-- A scan of several pages that can't be saved stays on the computer, and the message says where. It was deleted.
-- A note or signature on an image that can't be saved is not shown as if it were, after Cancel.
+- An X-ray taken without the capture window that comes after an automatic log-off is kept for the patient it was taken of. It was lost, or could go to the patient shown by then.
+- A scan of several pages that can't be saved is no longer deleted. It stays on the computer until you close the program, and the message says from where to import it.
+- A note or signature on an image that could not be saved no longer looks as if it were when you cancel.
 - An image that could not be deleted stays on the screen and in its slot. A mount shown on a sheet can't be deleted.
 - Two files whose names differ only in capitals are one image. Deleting the second took the file of the first.
 - AI findings stay on their teeth when an X-ray is moved, turned, flipped or retaken.
@@ -525,11 +525,11 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - Texts and measurements have the right size at 125% and 150%, and the toolbar at every zoom.
 - DICOM X-rays outside a mount print in letters, forms and e-mails, and go to a claim with the filters saved for them. An ordinary image is no longer darkened on a claim.
 - eForms: a form signed after a phone number was typed no longer opens with "Invalid Signature", a form in the patient's language has their name in it, and a deleted field no longer comes back.
-- eForms: a form opens, can be filled, saved and closed also when a label or the layout of a medication list in it can't be read; the label shows as plain text. The window ended with an error and could not be closed. A label with the patient's address or a name that has "&" in it caused it.
+- eForms: a form with a label or a medication list that can't be read opens, and can be filled and saved; the label shows as plain text. The window ended with an error and could not be closed. An address or a name with "&" in a label was enough.
 - Sheets: Print, PDF, E-mail and To Kiosk ask before writing over changes of another computer. A clinic's own picture shows on the screen.
 - Edit Points, letters that quote an exam sheet, lab slips of a deleted lab case, and layouts with a changed slot work as shown.
-- Letter Merge: when Word refuses to open, print, save or close a letter or a template, the window says so with the template's name and stays. The program ended. A letter that was printed has its commlog, also when Word could not close it.
-- Sheet setup, a check box with a value such as Male or Female: Cancel leaves the value as it was. The one that was clicked last was saved with the sheet.
+- Letter Merge: when Word refuses to open, print, save or close a letter or a template, the window says so and stays; the program ended. A letter that was printed has its commlog, also when Word could not close it.
+- Sheet setup: Cancel on a check box with a value such as Male or Female leaves the value as it was. The one clicked last was saved with the sheet.
 
 ### E-mail, tasks and alerts
 
@@ -548,9 +548,9 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - **Rate 2 and Rate 3** hours of days with three or more clock events, and of days with long breaks, are right.
 - The last day of a pay period that begins a new work week is no longer counted in the week before.
 - Export ADP: a comma in a name no longer moves the hours by a column.
-- Manage Time Cards: after a calculation or Clear the same employees stay selected, also when somebody else added or hid an employee meanwhile.
+- Manage Time Cards: after a calculation or Clear the same employees stay selected. When somebody else had added or hidden one meanwhile, others were.
 - Editing a rule of a hidden employee no longer makes it a rule for All Employees.
-- Employee: after "Must include either first name or last name", the next Save keeps everything that was typed. The changes were lost without a word.
+- Edit Employee: after the message that a name is missing, the next Save saves everything you typed. It was lost without a word.
 - Print All prints every page of a long time card. Clocking in at another place after a break works.
 - A transaction needs a date and at least two entries. The journal and Edit Reconcile keep the order of entry.
 - Edit Transaction opens when the reconcile, deposit, payment or invoice is gone.
@@ -583,16 +583,14 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - A setup list or the Chart that is only opened no longer saves the order of its rows. A setting changed in one window reaches the other computers at once.
 - **Automations:** Insurance Not Effective is met only when the primary coverage has not begun or is over. "Equals" no longer tells capitals apart. A patient without a birth date is no longer 0 years old.
 - Recall Types, Podium Setup, Preferences and Time Card Setup open or close again where something they name is gone.
-- **Nobody can lock everybody out by the domain's path.** Global Security Settings refuses an empty path and one where no domain answers, and asks before another domain. Open PMS also asks before the only administrator with a Windows account loses it, and before the user group of the last ones loses Security Admin.
-- A clearinghouse whose other settings could not be saved names them.
+- Auto Notes: Import with a file that is something else says so; the program closed. Insert puts a prompt where the cursor is, also right before the last character.
 - Hidden clinics of a user, a provider or an alert subscription stay when the window is saved. A new clinic's own settings are the new clinic's.
 - Program Links: Hide for Clinics works on a link that is only being added, and an empty Location ID stays empty.
 - Quick Paste Notes stay where you put them. A renamed patient field keeps its column. A county's name can be corrected.
-- **A progress window whose server did not answer** says so. The program ended with an error, for example while a statement was drawn or two patients were merged.
 - **When the program stays open all day,** closed windows give back what they took from Windows.
 - **Screens at 125% or more:** frames, scroll bars, the last column of lists, menus and explanations are whole.
 - **A computer that goes off in the middle of an update** gets the files of its release back at the next start.
-- **The setup renews the updater also where the version before had come as an update.** It stayed the old one there, and only the setup's log said so.
+- **The setup renews the updater** also on a computer that got its version by an update. The old one stayed there, and only the setup's log said so.
 - The Audit Trail has one line for one thing, none for what nobody changed, and the lines of one second in their order.
 - **Other programs:** DemandForce's file is written whole and in the practice's time, TigerView and Trophy no longer file an image in another chart, and a label for a plan without a carrier says so.
 - On a computer in another time zone than the practice, insurance payments can be entered, and times are the practice's.
@@ -601,7 +599,6 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 
 **Appointments and lists**
 
-- Edit Day: when the day can't be saved as you choose another clinic, the window stays with the clinic whose day it shows. A note or holiday added then went to the other clinic.
 - Other Appointments and the pick list of unscheduled appointments: the status by its name; the chosen appointment stays chosen. Communications of one day are in the order of their time.
 - Closing Edit Appointment without a change no longer loads the whole schedule again. A custom field that was stored twice shows its first value.
 - Recall List: one recall that somebody else deleted no longer keeps the others from getting their status. Commlog for several patients enters nothing when you delete the entry. The list's report shows a year as 12 months. E-Cards say when they can't be sent.
@@ -611,15 +608,14 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 
 **Family, referrals and insurance**
 
-- Edit Referral Attachment keeps the note, the dates and the status you typed when you change the referral. They went back to what was saved.
-- Edit Referral Attachment lists the slips of the referral that is shown. The row Guardians has no stray comma. View DOB and View SS# are in the right-click menu once.
+- Edit Referral Attachment keeps the note, dates and status you typed when you change the referral, and lists the slips of the referral that is shown.
+- The row Guardians has no stray comma. View DOB and View SS# are in the right-click menu once.
 - The super family's list leaves out patients who were merged into somebody else, and turning it off keeps the patient shown.
 - Discount plans: a subscription without an end counts, and of two the first one made is used. Unused Auto Deposit Accounts, Task Categories and Operatory Types can be deleted in Definitions.
 - Insurance Remaining opens for every plan and lists every limit by a number of services. Insurance Plans with more than 200 plans shows the first 200 in the order chosen.
 - Edit Insurance Plan: a changed carrier keeps its tax ID and ERA settings, "last verified" can be set for the first time and is no longer that of the plan before, and a removed plan is said to be gone.
-- Edit Insurance Plan: when a save gets no answer, for example because a plan of many patients takes long, Save finishes it: nothing is saved twice.
-- Edit Insurance Plan, Pick from List: a plan picked for a patient who already has one keeps its own filing code and orthodontic procedure. Those of the plan before went into it. Saving a plan no longer empties its RxBIN or orthodontic fields where these are not shown.
-- A new carrier saved again after no answer came is there once. Pick from List for insurance plans keeps the plan you chose when the list changes. In Edit Insurance Plan, a carrier picked from the suggestions no longer replaces an address typed after it.
+- Edit Insurance Plan, Pick from List: a plan picked for a patient who already has one keeps its own filing code and orthodontic procedure; those of the plan before went into it. The plan you chose stays chosen when you change what is searched for.
+- Edit Insurance Plan: saving no longer empties a RxBIN or orthodontic fields that the window does not show, and a carrier picked from the suggestions no longer replaces an address or phone typed after it.
 - An insurance company needs a name. Two companies or categories at the same place keep their order. A deleted clearinghouse is no longer the one for eligibility checks.
 - Appointments show the right plan at once after a plan is changed, picked, imported, moved or dropped. Changing plan types in bulk removes their blue book data.
 - Insurance Verification List: "Assigned to" always names the user, and the hours available go by the right number of days.
@@ -647,7 +643,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - Printing: claims printed before a printer failed no longer show as waiting, all mailings are recorded, and the Audit Trail names the print first.
 - A claim that could not be checked is not sent, and neither is a DICOM picture whose crop can't be read put on one. A narrative that could not be changed at DentalXChange is said.
 - ERAs: a preauthorization is found for its ERA, Auto split leaves what is unclear to staff, a missing payer's address stays empty, each provider adjustment has its own reference, and Auto Process names whose claims were not entered.
-- An ERA's long check number is whole in the payment's note. Remarks longer than 255 characters are not saved without their end; those that the payer sent are shortened at a word.
+- An ERA's long check number is whole in the payment's note. Remarks that you type are never saved without their end when they are longer than 255 characters; the payer's own are shortened at a word.
 - Medical claims name an outside laboratory as the purchased service's provider. Trojan's newest benefits are kept.
 
 **Account, payments and accounting**
@@ -675,7 +671,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - Medical Labs: a clinic without a lab account number has no labs of its own, and account numbers can have letters. A lab without results can be deleted. One without a status is shown without one. A result that two laboratories worked on shows both.
 - Reconcile: "Other" entries show their text, and one taken off the list can be put back. A medication that is marked completed, or has no start date, says so.
 - Summary of care: allergy types have their own codes, vaccines that were refused are not "Completed", height and weight have their decimals, and it is made also when a list entry is gone.
-- **EHR Settings:** a default encounter code or default pregnancy code that is not one of the recommended ones is shown, and Save keeps it. Up to 0.5.3 the window showed "none" when it was opened again, and the next Save stored "none": look at both if the practice had chosen one.
+- EHR Settings: a default encounter or pregnancy code that is not one of the recommended ones is shown, and Save keeps it. The window showed "none", and the next Save stored that.
 - EHR patient list: the first and last day belong to a range, medications of electronic prescriptions are found, and nothing without a date is in a range. Measure Events has the events of the last day.
 - Vaccines whose list entry is gone are shown and can be corrected. Importing medications skips none.
 - Screening groups list the patients in the order they were added, and save only what was changed.
@@ -702,7 +698,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 **Time cards, supplies and maintenance**
 
 - Edit Clock Event refuses hours it can't read and more overtime than was clocked. Pay periods can't lie inside another. Printed cards show the week of January 1 as one.
-- Supply Orders: a quantity you type leaves a price that somebody else has just changed. Show Received no longer leaves the items of an order that is not selected any more.
+- Supply Orders: a quantity you type no longer undoes a price that somebody else has just changed. After a click on Show Received the items of the order before are gone from the list. They could still be changed and printed, which ended with an error.
 - Supply counts: resuming an interrupted count sets the number on hand. Repair Stock from Ledger corrects an older one. An order that is not placed is printed as "pending".
 - Raising an adjustment of the stock, or copying a schedule, twice within ten minutes after a lost answer does it once.
 
@@ -801,6 +797,7 @@ Nothing in these lists is changed by itself, unless it says so.
 - **Rules for eForms at check-in,** if Database Maintenance's `EClipboardOrphanedSheetDefRow` was run.
 - **Medical history sheets** whose Yes boxes are not each followed by the No box of the same medication.
 - **Summary of care:** it warns when no OID is set up for patients (Setup, Chart, EHR, Internal OID Registry).
+- **EHR Settings:** the default encounter code and the default pregnancy code, if you had chosen one that is not recommended. Look whether they still stand there: "none" may have been stored.
 
 ### Database Maintenance
 
