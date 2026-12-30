@@ -566,6 +566,39 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>api-reads.md, section 6: treatment notes that cannot be saved are shown to be copied when the module is left or another patient is chosen, as the notes of the Account.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		[DataRow(true)]
+		[DataRow(false)]
+		public void ATypedNoteThatCannotBeSaved_IsShownToBeCopied(bool isModuleLeft) {
+			const string TYPED="Typed while the server was away";
+			static string GetAllText(Control control) {
+				return control.Text+" "+string.Join(" ",control.Controls.Cast<Control>().Select(GetAllText));
+			}
+			List<string> listTexts=new List<string>();
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				moduleRig.Show(_chartDb.Anna);
+				ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Patients;
+				Func<RecordedRequest,FakeRawAnswer?> funcRaw=moduleRig.Kit!.Server.FuncRaw!;
+				moduleRig.Kit.Server.FuncRaw=x => !x.PathAndQuery.Contains("/patientnotes/",StringComparison.Ordinal) ? funcRaw(x) : new FakeRawAnswer { Status=503,ContentType="application/problem+json",
+					Body=System.Text.Encoding.UTF8.GetBytes("{\"type\":\"about:blank\",\"title\":\"The database cannot be reached\",\"status\":503}") };
+				moduleRig.Get<Control>("textTreatmentNotes").Text=TYPED;
+				if(isModuleLeft) {
+					moduleRig.Module.ModuleUnselected();
+				}
+				else {
+					moduleRig.Show(_chartDb.Ben);
+					Assert.IsFalse(moduleRig.Get<Control>("textTreatmentNotes").Text.Contains(TYPED,StringComparison.Ordinal),"never in another patient's box");
+				}
+			},form => {
+				listTexts.Add(GetAllText(form));
+				return false;
+			});
+			Assert.AreEqual(1,listTexts.Count(x => x.Contains(TYPED,StringComparison.Ordinal)),string.Join(" | ",listTexts));
+		}
+
 		///<summary>The count of broken appointments looks at the code of every procedure: one whose code is gone stopped the whole module.</summary>
 		[TestMethod]
 		[Timeout(180000)]

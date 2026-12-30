@@ -22,6 +22,7 @@ All of these are of the way through the API alone, which nobody uses yet.
 | What | Test |
 |---|---|
 | Manage reads its employees anew after each punch at the time clock. A punch works while the API is away and waits on the computer, but the reading after it failed, with the program's message for an error, and the employee's new status did not show. Now the employees shown stay | `ShownAsOfTests`, `Manage_KeepsItsEmployees_WhenTheyCannotBeReadAgain` |
+| The Chart's treatment notes that could not be saved were lost when the module was left or another patient was chosen: the program said that they were not saved, and not what they were. Now the text is shown to be copied, as that of the Account's notes | `ChartModuleTests`, `ATypedNoteThatCannotBeSaved_IsShownToBeCopied` |
 | Refresh in the line did nothing for the Images module, and did not read Manage's messages | `ImagesModuleTests`, `WhileTheApiIsAway_TheImageOnTheScreenStays` |
 
 ## Deviations from the design as it was written

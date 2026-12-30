@@ -5014,7 +5014,7 @@ namespace OpenPmsDental {
 			NoteRow_BeforePatientOrModuleChange(0);//FB-2a: leaving the module, log off or closing saves the open note first
 			Observations_ModuleUnselected();//SCRIBE-2b: the microphone closes
 			//toothChart.Dispose();?
-			UpdateTreatmentNote();
+			UpdateTreatmentNote(EnumNoteSave.BoxReplaced);//READS-ASOF: refused, the text is shown to be copied, as the Account's
 			if(!isLoggingOff) {
 				PlannedApptPromptHelper();
 			}
@@ -7412,7 +7412,7 @@ namespace OpenPmsDental {
 
 		///<summary>isFullRefresh is only set to false for eCW.</summary>
 		private void RefreshModuleData(long patNum,bool isFullRefresh) {
-			UpdateTreatmentNote();
+			UpdateTreatmentNote(EnumNoteSave.BoxReplaced);
 			if(patNum==0) {
 				Pd.ClearAll();
 				Pd.PatNum=0;
