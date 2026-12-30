@@ -1,0 +1,5 @@
+# Grids and lists of the complete run (docs/specs/complete-run.md) in which every row opens another window, not only another record: the window's name and the control's key, both regular expressions.
+FormReportsMore	list\w+
+FormProgramLinks	gridProgram
+FormOpenDental	ControlFamily/grid(Pat|Ins|Recall)
+FormApptEdit	grid(Patient|Fields)

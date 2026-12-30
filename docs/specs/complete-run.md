@@ -28,7 +28,7 @@ Without a service, `WindowRunTests` runs the same against a scratch database, fo
 ## How a window is reached
 
 By itself, as staff do: with a made-up patient who has the most kinds of records, every item of the main menu, every tool bar button, each module, and in it every button, link, tab and page, the first row of each grid by a double click, and what a right click on it offers; in the schedule the first
-appointment and an empty time. A window that opens for the first time is treated the same way, up to six windows deep. One that was seen is closed at once. A window whose button closes it is opened again for the rest.
+appointment and an empty time. Where every row opens another window (the list of reports, the program links: `everyrow.tsv`), each row is pressed. A window that opens for the first time is treated the same way, up to six windows deep. One that was seen is closed at once. A window whose button closes it is opened again for the rest.
 
 - **Save** comes last in each window, once, with nothing changed. The table has a column for it, apart from the opening. The kit's next reset undoes what it wrote.
 - **Not pressed:** what prints, sends, calls, charges, uses a device, starts another program, takes something away, or ends the session. The words are in `notpressed.tsv`; the list of presses says each one with its reason, so nothing is passed over in silence.

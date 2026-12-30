@@ -228,6 +228,7 @@ namespace ApiTrialTests.Windows {
 		private void ChoosePatient() {
 			if(Ask(() => FormOpenDental.PatNumCur)!=_patNum) {
 				_ui.Post("Choose the patient",() => GlobalFormOpenDental.PatientSelected(Patients.GetPat(_patNum),true)).Wait(LIMIT_PRESS);
+				WaitUntilQuiet(Stopwatch.StartNew());//until then a panel lies over the module, and nobody presses its buttons
 				CloseAll();
 			}
 		}

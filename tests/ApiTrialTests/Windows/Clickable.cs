@@ -61,12 +61,21 @@ namespace ApiTrialTests.Windows {
 		///<summary>The schedule goes to this day when the one it shows has no appointment. 0 for none.</summary>
 		public static long AptNum;
 		public static DateTime AptDate;
+		///<summary>Of everyrow.tsv: the window, and the key of a grid or list whose rows are pressed one by one.</summary>
+		public static List<(Regex window,Regex key)> EveryRow=new List<(Regex window,Regex key)>();
+		private const int MAX_ROWS=250;
+		private static string _window="";
+
+		private static bool IsEveryRow(string key) {
+			return EveryRow.Any(x => x.window.IsMatch(_window) && x.key.IsMatch(key));
+		}
 		private static readonly Regex _regexSave=new Regex(@"^(ok|save|save and close|but(ok|save|saveclose))$",RegexOptions.CultureInvariant|RegexOptions.IgnoreCase);
 		private static readonly Regex _regexClose=new Regex(@"^(cancel|close|exit|but(cancel|close|exit))$",RegexOptions.CultureInvariant|RegexOptions.IgnoreCase);
 
 		///<summary>Those that are shown and on now. The buttons that only close the window are left out: the run closes it itself.</summary>
 		public static List<Clickable> Find(Control root) {
 			List<Clickable> listClickables=new List<Clickable>();
+			_window=root.GetType().Name;
 			Walk(root,"",listClickables);
 			listClickables.RemoveAll(x => x.Kind==ClickKind.Button && (_regexClose.IsMatch(x.Key.Split('/').Last()) || _regexClose.IsMatch(x.Text)));
 			Dictionary<string,int> dictCounts=new Dictionary<string,int>(StringComparer.Ordinal);
@@ -167,8 +176,22 @@ namespace ApiTrialTests.Windows {
 						AddModules(moduleBar,listClickables);
 						continue;
 					case GridOD gridOD:
-						if(gridOD.Enabled && gridOD.ListGridRows.Count>0 && Ui.GetField(gridOD,"CellDoubleClick")!=null) {
+						if(gridOD.Enabled && Ui.GetField(gridOD,"CellDoubleClick")!=null && IsEveryRow(Join(prefix,name))) {
+							for(int i=0;i<Math.Min(gridOD.ListGridRows.Count,MAX_ROWS);i++) {
+								int row=i;
+								Add(listClickables,prefix,name+":row "+Clean(gridOD.ListGridRows[i].Cells.Select(x => x.Text).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))),"",ClickKind.Row,
+									() => InProcChecks.DoubleClickRowOnThread(gridOD,row));
+							}
+						}
+						else if(gridOD.Enabled && gridOD.ListGridRows.Count>0 && Ui.GetField(gridOD,"CellDoubleClick")!=null) {
 							Add(listClickables,prefix,name+":first row","",ClickKind.Row,() => InProcChecks.DoubleClickRowOnThread(gridOD,0));
+						}
+						continue;
+					case OpenPmsDental.UI.ListBox listBox when listBox.Enabled && IsEveryRow(Join(prefix,name)):
+						for(int i=0;i<Math.Min(listBox.Items.Count,MAX_ROWS);i++) {
+							int item=i;
+							int y=Enumerable.Range(0,listBox.Height).FirstOrDefault(x => listBox.IndexFromPoint(new System.Drawing.Point(5,x))==item);
+							Add(listClickables,prefix,name+":row "+Clean(listBox.Items.GetTextShowingAt(i)),"",ClickKind.Row,() => Ui.Call(listBox,"OnMouseDown",new MouseEventArgs(MouseButtons.Left,1,5,y,0)));
 						}
 						continue;
 					case OpenPmsDental.UI.TabControl tabControl:

@@ -7,6 +7,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using OpenPmsDentalBusiness.Api;
 using WindowChecksTests.InProc;
 
@@ -22,6 +23,7 @@ namespace ApiTrialTests.Windows {
 		public long AptNum { get; set; }
 		public DateTime AptDate { get; set; }
 		public string PathNotPressed { get; set; }="";
+		public string PathEveryRow { get; set; }="";
 		///<summary>The journal is here.</summary>
 		public string Folder { get; set; }="";
 		public string Words { get; set; }="";
@@ -66,6 +68,7 @@ namespace ApiTrialTests.Windows {
 			InProcChecks.PatNumStart=_windowCrawlOrder.PatNum;
 			Clickables.AptNum=_windowCrawlOrder.AptNum;
 			Clickables.AptDate=_windowCrawlOrder.AptDate;
+			Clickables.EveryRow=Tsv.Read(_windowCrawlOrder.PathEveryRow,2).Select(x => (new Regex("^(?:"+x[0]+")$"),new Regex("^(?:"+x[1]+")$"))).ToList();
 			_programDriver.ActionStartThread=action => OwnDesktop.StartThread(() => {
 				TrialCulture.Set();
 				action();

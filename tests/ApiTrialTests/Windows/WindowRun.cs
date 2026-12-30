@@ -54,7 +54,8 @@ namespace ApiTrialTests.Windows {
 			TrialGuard.CheckDatabase(_trialDatabaseAddress);
 			PrepareDatabase();
 			WindowCrawlOrder windowCrawlOrder=new WindowCrawlOrder { Database=_trialDatabaseAddress,PathSettings=_pathSettings,UserName=UserName,Password=PASSWORD,PatNum=FindPatient(),
-				PathNotPressed=RepoFile.Find("tests","ApiTrialTests","Windows","notpressed.tsv"),Folder=_folder,Words=Words,Limit=_dateTimeLimit };
+				PathNotPressed=RepoFile.Find("tests","ApiTrialTests","Windows","notpressed.tsv"),
+				PathEveryRow=RepoFile.Find("tests","ApiTrialTests","Windows","everyrow.tsv"),Folder=_folder,Words=Words,Limit=_dateTimeLimit };
 			(windowCrawlOrder.AptNum,windowCrawlOrder.AptDate)=FindAppointment(windowCrawlOrder.PatNum);
 			int countNoProgress=0;
 			while(true) {
