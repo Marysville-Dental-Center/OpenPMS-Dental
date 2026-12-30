@@ -9,6 +9,7 @@ using System.Drawing;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ClaimsArea;
 
 namespace OpenPmsDental {
 	public static class ClaimAttachDicomL {
@@ -40,12 +41,12 @@ namespace OpenPmsDental {
 		///<summary>The 8-bit copy of a DICOM file chosen from disk or pasted as a file. When the file is one of the patient's documents in the
 		///patient's folder, that document's stored window, crop, rotation and flip are used; otherwise the window the program would store on
 		///import. Shows the message and returns null when the file cannot be read. The caller disposes the bitmap.</summary>
-		public static Bitmap GetBitmapForFile(IWin32Window owner,Patient patient,string path) {
+		public static Bitmap GetBitmapForFile(IWin32Window owner,Patient patient,long claimNum,string path) {
 			try {
 				BitmapDicom bitmapDicom=ClaimAttachDicom.ReadFile(path);
-				Document document=FindDocumentForFile(patient,path);
+				Document document=FindDocumentForFile(patient,claimNum,path,out ImageAdjustSettings imageAdjustSettings);
 				if(document!=null) {
-					return ClaimAttachDicom.Render(document,bitmapDicom,DocumentAdjusts.GetSettings(document));
+					return ClaimAttachDicom.Render(document,bitmapDicom,imageAdjustSettings);
 				}
 				return ClaimAttachDicom.RenderFile(bitmapDicom);
 			}
@@ -73,12 +74,23 @@ namespace OpenPmsDental {
 
 		///<summary>The patient's document whose file this is, when the file is in the patient's folder (local A to Z folder only), or null. Throws when that can't be read: the picture would go to the insurance
 		///without the crop, turn and brightness that it is stored with.</summary>
-		private static Document FindDocumentForFile(Patient patient,string path) {
+		private static Document FindDocumentForFile(Patient patient,long claimNum,string path,out ImageAdjustSettings imageAdjustSettings) {
+			imageAdjustSettings=null;
 			if(patient==null || PrefC.AtoZfolderUsed!=DataStorageType.LocalAtoZ) {
 				return null;
 			}
+			if(ClaimAttachPictureReads.IsOn) {//READS-RD6: the folder is the API's; the stored names have a number, so the name tells which one it is
+				(Document document,ImageAdjustSettings imageAdjustSettings) found=(null,null);
+				if(!ClaimL.RunWaiting(Lans.g("ClaimAttachDicom","Reading the image..."),true,null,() => found=ClaimAttachPictureReads.FindDocumentOfFile(patient.PatNum,claimNum,path))) {
+					throw new ODException(Lans.g("ClaimAttachDicom","The image was not attached."));
+				}
+				imageAdjustSettings=found.imageAdjustSettings;
+				return found.document;
+			}
 			string patFolder=ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath());
-			return ClaimAttachDicom.FindDocumentForFile(Documents.GetAllWithPat(patient.PatNum),patFolder,path);
+			Document documentOfFile=ClaimAttachDicom.FindDocumentForFile(Documents.GetAllWithPat(patient.PatNum),patFolder,path);
+			imageAdjustSettings=documentOfFile==null ? null : DocumentAdjusts.GetSettings(documentOfFile);
+			return documentOfFile;
 		}
 
 		///<summary>The message that a mount was not attached because some of its DICOM images cannot be read.</summary>

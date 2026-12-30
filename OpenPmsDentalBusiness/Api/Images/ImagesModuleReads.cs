@@ -124,9 +124,9 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			return SetupLists.SetupListCalls.Send<ImagesToChoose>(apiCall).Value!.Images;
 		}
 
-		///<summary>The patient's images for the list on the screen.</summary>
+		///<summary>The patient's images for the list on the screen: an image in a mount is in its mount (for a claim the answer has it by itself too).</summary>
 		public static DataTable GetTable(ImageAccess imageAccess) {
-			return ImagesTable.Make(Read(imageAccess),PrefC.GetBool(PrefName.ImagingOrderDescending));
+			return ImagesTable.Make(Read(imageAccess).Where(x => (x.MountItemNum??0)==0),PrefC.GetBool(PrefName.ImagingOrderDescending));
 		}
 
 		///<summary>The patient's documents for a claim's attachments, those in mounts too, each with its teeth, or those of its place in the mount.</summary>

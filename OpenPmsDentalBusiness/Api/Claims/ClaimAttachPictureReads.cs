@@ -9,8 +9,10 @@ using System.IO;
 using System.Linq;
 using CodeBase;
 using OpenPmsDentalBusiness.Api.ImagesArea;
+using OpenPmsDentalBusiness.VendorDirect.DentalXChange;
 using DbClaimAttach=OpenPmsDentalBusiness.ClaimAttach;
 using DbDocument=OpenPmsDentalBusiness.Document;
+using DbPatient=OpenPmsDentalBusiness.Patient;
 
 namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 	///<summary>An image of the list. Immutable.</summary>
@@ -54,8 +56,31 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 		}
 	}
 
+	///<summary>An image or mount as DentalXChange gets it. Whoever asked for it disposes the picture.</summary>
+	public sealed class ClaimSendPicture {
+		///<summary>As it is stored. "" for a mount.</summary>
+		public string FileName { get; }
+		///<summary>Only of a PDF, which is sent as it is.</summary>
+		public byte[]? PdfBytes { get; }
+		///<summary>Null for a PDF.</summary>
+		public Bitmap? Bitmap { get; }
+		///<summary>The picture is the 8-bit copy of a DICOM document.</summary>
+		public bool IsDicom { get; }
+		///<summary>The DICOM images of a mount that cannot be read: it is not sent without them.</summary>
+		public List<DbDocument> ListUnreadable { get; }
+
+		internal ClaimSendPicture(string fileName,byte[]? pdfBytes,Bitmap? bitmap,bool isDicom=false,List<DbDocument>? listUnreadable=null) {
+			FileName=fileName;
+			PdfBytes=pdfBytes;
+			Bitmap=bitmap;
+			IsDicom=isDicom;
+			ListUnreadable=listUnreadable??new List<DbDocument>();
+		}
+	}
+
 	///<summary>Each waits for the answer and throws ApiException.</summary>
 	public static class ClaimAttachPictureReads {
+		private static readonly string[] _arrayExtensionsToSend={ ".bmp",".gif",".jpeg",".png",".tiff",".jpg",".tif" };
 		public static bool IsOn => ImageFiles.IsOn;
 
 		private static ImageAccess MakeAccess(long patNum,long claimNum) {
@@ -98,6 +123,78 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 				return new ClaimAttachPictureFile(Lans.g("ClaimAttachPictureReads","This image cannot be read."));
 			}
 			return new ClaimAttachPictureFile(ClaimAttachImage.Encode(bitmap,ClaimAttachImage.GetImageFormat(document.FileName)),extension,document.FileName);
+		}
+
+		private static Bitmap RenderDicom(DbDocument document,ImageViewData imageViewData) {
+			BitmapDicom bitmapDicom=ClaimAttachDicom.ReadDocument(document,"");
+			return ClaimAttachDicom.Render(document,bitmapDicom,imageViewData.ListImageDraws.ToList(),imageViewData.GetAdjust(document.DocNum)?.ToSettings()!);
+		}
+
+		///<summary>The picture beside the list of what can be sent to DentalXChange, for the image or for the mount: what would be sent, a page's sign for a PDF. Null when it is gone or is no picture.</summary>
+		public static Bitmap? ReadPreviewToSend(DbPatient patient,long claimNum,long docNum,long mountNum) {
+			using IDisposable access=UseAccess(patient.PatNum,claimNum);
+			if(mountNum>0) {
+				return ImageFiles.GetBitmapOfMount(mountNum,patient,new List<DbDocument>());//one that cannot be read leaves its place empty here
+			}
+			ImageViewData? imageViewData=ImageViewReads.Get(docNum,0,patient.PatNum);
+			if(imageViewData?.Document==null) {
+				return null;
+			}
+			DbDocument document=imageViewData.Document;
+			if(DxcPdfAttachment.IsPdfFileName(document.FileName)) {
+				return DxcPdfAttachment.CreatePreviewBitmap(400,520,document.Description);
+			}
+			if(!ClaimAttachDicom.IsDicomFileName(document.FileName)) {
+				return ImageFiles.GetBitmapOfDocument(docNum,patient.PatNum);
+			}
+			ImageFiles.GetBytes(document);
+			try {
+				return RenderDicom(document,imageViewData);
+			}
+			catch(ODException) {//Send says why
+				return null;
+			}
+		}
+
+		///<summary>The image, or the mount, for DentalXChange, with its drawings. ODException with the text for staff when it cannot be sent.</summary>
+		public static ClaimSendPicture ReadToSend(DbPatient patient,long claimNum,long docNum,long mountNum) {
+			using IDisposable access=UseAccess(patient.PatNum,claimNum);
+			if(docNum<=0) {
+				List<DbDocument> listUnreadable=new List<DbDocument>();
+				Bitmap bitmapMount=ImageFiles.GetBitmapOfMount(mountNum,patient,listUnreadable)??throw new ODException(Lans.g("FormImagePickerDXC","Mount was previously deleted."));
+				return new ClaimSendPicture("",null,bitmapMount,listUnreadable:listUnreadable);
+			}
+			ImageViewData? imageViewData=ImageViewReads.Get(docNum,0,patient.PatNum);
+			if(imageViewData?.Document==null) {
+				throw new ODException(Lans.g("ClaimAttachPictureReads","This image was deleted on another computer."));
+			}
+			DbDocument document=imageViewData.Document;
+			bool isPdf=DxcPdfAttachment.IsPdfFileName(document.FileName);
+			bool isDicom=ClaimAttachDicom.IsDicomFileName(document.FileName);
+			if(!isPdf && !isDicom && !_arrayExtensionsToSend.Contains(Path.GetExtension(document.FileName).ToLowerInvariant())) {
+				throw new ODException(Lans.g("FormImagePickerDXC","The selected file type is invalid. Valid file types include PDF, BMP, GIF, JPEG, PNG, TIFF, TIF, and JPG."));
+			}
+			if(ImageFiles.GetBytes(document).Length==0) {
+				throw new ODException(Lans.g("ClaimAttachPictureReads","The file of this image cannot be found."));
+			}
+			if(isPdf) {
+				return new ClaimSendPicture(document.FileName,DxcPdfAttachment.ReadPdfDocument(document,""),null);
+			}
+			Bitmap bitmap=(isDicom ? RenderDicom(document,imageViewData) : ImageFiles.GetBitmapOfDocument(docNum,patient.PatNum))
+				??throw new ODException(Lans.g("ClaimAttachPictureReads","This image cannot be read."));
+			return new ClaimSendPicture(document.FileName,null,bitmap,isDicom);
+		}
+
+		///<summary>The patient's document that a file was chosen or pasted of, by its name, with how it is shown. Null for any other file.</summary>
+		public static (DbDocument? document,ImageAdjustSettings? imageAdjustSettings) FindDocumentOfFile(long patNum,long claimNum,string path) {
+			string fileName=Path.GetFileName(path.Trim());
+			ClaimAttachPictureRow? claimAttachPictureRow=GetRows(patNum,claimNum).Find(x => string.Equals(x.Document.FileName,fileName,StringComparison.OrdinalIgnoreCase));
+			if(claimAttachPictureRow==null) {
+				return (null,null);
+			}
+			using IDisposable access=UseAccess(patNum,claimNum);
+			ImageViewData? imageViewData=ImageViewReads.Get(claimAttachPictureRow.Document.DocNum,0,patNum);
+			return (imageViewData?.Document,imageViewData?.GetAdjust(claimAttachPictureRow.Document.DocNum)?.ToSettings());
 		}
 
 		///<summary>A copy of an image that was sent to the clearinghouse and kept with the patient's images, by the name in the attachment. Null when it is not there any more.</summary>

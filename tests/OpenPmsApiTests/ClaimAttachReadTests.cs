@@ -276,6 +276,133 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion Attach Images
 
+		#region The picker for DentalXChange
+		///<summary>An X-ray of 16 bits, brighter to the right.</summary>
+		private static byte[] MakeDicom(int width,int height) {
+			static byte[] Element(ushort group,ushort element,string type,byte[] value) {
+				byte[] padded=value.Length%2==0 ? value : value.Append((byte)(type=="UI" ? 0 : 32)).ToArray();
+				byte[] length=type=="OB" || type=="OW" ? new byte[2].Concat(BitConverter.GetBytes((uint)padded.Length)).ToArray() : BitConverter.GetBytes((ushort)padded.Length);
+				return BitConverter.GetBytes(group).Concat(BitConverter.GetBytes(element)).Concat(Encoding.ASCII.GetBytes(type)).Concat(length).Concat(padded).ToArray();
+			}
+			static byte[] Short(int value) => BitConverter.GetBytes((ushort)value);
+			static byte[] Text(string value) => Encoding.ASCII.GetBytes(value);
+			byte[] pixels=Enumerable.Range(0,width*height).SelectMany(x => Short(x%width*(65535/width))).ToArray();
+			byte[] meta=Element(2,1,"OB",new byte[] { 0,1 }).Concat(Element(2,2,"UI",Text("1.2.840.10008.5.1.4.1.1.1.3"))).Concat(Element(2,3,"UI",Text("2.25.1234567890")))
+				.Concat(Element(2,0x10,"UI",Text("1.2.840.10008.1.2.1"))).ToArray();
+			return new byte[128].Concat(Text("DICM")).Concat(Element(2,0,"UL",BitConverter.GetBytes((uint)meta.Length))).Concat(meta)
+				.Concat(Element(8,0x16,"UI",Text("1.2.840.10008.5.1.4.1.1.1.3"))).Concat(Element(8,0x18,"UI",Text("2.25.1234567890"))).Concat(Element(0x28,2,"US",Short(1)))
+				.Concat(Element(0x28,4,"CS",Text("MONOCHROME2"))).Concat(Element(0x28,0x10,"US",Short(height))).Concat(Element(0x28,0x11,"US",Short(width))).Concat(Element(0x28,0x100,"US",Short(16)))
+				.Concat(Element(0x28,0x101,"US",Short(16))).Concat(Element(0x28,0x102,"US",Short(15))).Concat(Element(0x28,0x103,"US",Short(0))).Concat(Element(0x7FE0,0x10,"OW",pixels)).ToArray();
+		}
+
+		private static byte[] ToPng(Image image) {
+			using MemoryStream memoryStream=new MemoryStream();
+			image.Save(memoryStream,System.Drawing.Imaging.ImageFormat.Png);
+			return memoryStream.ToArray();
+		}
+
+		private static List<string> GetRows(WpfControls.UI.ImageSelector imageSelector) {
+			return WindowRig.Get<System.Collections.IEnumerable>(imageSelector,"_listNodeObjTags").Cast<object>()
+				.Select(x => string.Join(" ",new[] { "DocNum","MountNum","Description" }.Select(y => x.GetType().GetField(y)!.GetValue(x)))).ToList();
+		}
+
+		///<summary>The list, the name that is proposed and the picture of each: a picture with its crop and drawings, a DICOM X-ray with its crop, a PDF's sign, and a mount.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ThePickerForDentalXChange_ShowsTheSame() {
+			Document documentDicom=_imagesDb.Add(_imagesDb.Anna,"Xray12.dcm",_imagesDb.DefXrays,ImageType.Radiograph,MakeDicom(60,40),
+				x => { x.Description="16-bit X-ray";x.CropX=5;x.CropY=5;x.CropW=40;x.CropH=20;x.WindowingMin=30;x.WindowingMax=200; });
+			Document documentPdf=_imagesDb.Add(_imagesDb.Anna,"Letter13.pdf",_imagesDb.DefPhotos,ImageType.Document,Encoding.ASCII.GetBytes("%PDF-1.4 sample %%EOF"));
+			List<string>[] arrayTexts=new[] { new List<string>(),new List<string>() };
+			List<byte[]>[] arrayPictures=new[] { new List<byte[]>(),new List<byte[]>() };
+			List<string> listMessages=WindowRig.Run(() => {
+				foreach(bool isApi in new[] { false,true }) {
+					using AttachRig attachRig=new AttachRig(_imagesDb,isApi);
+					using FormImagePickerDXC formImagePickerDXC=new FormImagePickerDXC { PatientCur=_imagesDb.Anna,ClaimCur=new Claim { ClaimNum=CLAIM_NUM,PatNum=_imagesDb.Anna.PatNum } };
+					Assert.AreNotEqual(IntPtr.Zero,formImagePickerDXC.Handle);//not shown: the window asks DentalXChange about the claim when it opens
+					WpfControls.UI.ImageSelector imageSelector=WindowRig.Get<WpfControls.UI.ImageSelector>(formImagePickerDXC,"_imageSelector");
+					PictureBox pictureBox=WindowRig.Get<PictureBox>(formImagePickerDXC,"pictureBox");
+					Control textFileName=WindowRig.Get<Control>(formImagePickerDXC,"textFileName");
+					WindowRig.Call(formImagePickerDXC,"FillTree");
+					AttachRig.WaitUntil(() => imageSelector.GetRow(EnumImageNodeType.Document,documentDicom.DocNum)!=null,"the list");
+					arrayTexts[isApi ? 1 : 0].AddRange(GetRows(imageSelector));
+					foreach((long docNum,long mountNum) in new[] { (_imagesDb.Photo.DocNum,0L),(documentDicom.DocNum,0L),(documentPdf.DocNum,0L),(0L,_imagesDb.Mount.MountNum) }) {
+						pictureBox.Image?.Dispose();
+						pictureBox.Image=null;
+						imageSelector.SetSelected(mountNum>0 ? EnumImageNodeType.Mount : EnumImageNodeType.Document,mountNum>0 ? mountNum : docNum);
+						WindowRig.Call(formImagePickerDXC,"imageSelector_SelectionChangeCommitted");
+						AttachRig.WaitUntil(() => pictureBox.Image!=null,"the picture of "+docNum+" "+mountNum);
+						arrayTexts[isApi ? 1 : 0].Add(textFileName.Text);
+						arrayPictures[isApi ? 1 : 0].Add(ToPng(pictureBox.Image!));
+					}
+				}
+			});
+			Assert.AreEqual(0,listMessages.Count,string.Join(" | ",listMessages));
+			Assert.AreEqual(string.Join("\n",arrayTexts[0]),string.Join("\n",arrayTexts[1]));
+			CollectionAssert.AreEqual(new[] { "Sample photo","16-bit X-ray","Attachment","Two bitewings" },arrayTexts[1].TakeLast(4).ToArray());
+			for(int i=0;i<4;i++) {
+				AssertSamePicture(arrayPictures[0][i],arrayPictures[1][i],"Picture "+i);
+			}
+		}
+
+		[TestMethod]
+		[Timeout(180000)]
+		public void WhatIsSentToDentalXChange_IsTheSame_OrItIsSaidWhyNot() {
+			Document documentDicom=_imagesDb.Add(_imagesDb.Anna,"Xray12.dcm",_imagesDb.DefXrays,ImageType.Radiograph,MakeDicom(60,40),x => { x.CropX=5;x.CropY=5;x.CropW=40;x.CropH=20;x.DegreesRotated=90; });
+			ImagesDb.AddDraw(documentDicom.DocNum,0,ImageDrawType.Line,"5,5;40,30","");
+			Document documentDamaged=_imagesDb.Add(_imagesDb.Anna,"Xray14.dcm",_imagesDb.DefXrays,ImageType.Radiograph,new byte[] { 1,2,3 });
+			byte[] bytesPdf=Encoding.ASCII.GetBytes("%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF");
+			Document documentPdf=_imagesDb.Add(_imagesDb.Anna,"Letter13.PDF",_imagesDb.DefPhotos,ImageType.Document,bytesPdf);
+			string folder=_imagesDb.GetFolder(_imagesDb.Anna);
+			byte[] bytesPhoto;
+			byte[] bytesDicom;
+			byte[] bytesMount;
+			byte[] bytesFile;
+			using(AttachRig attachRig=new AttachRig(_imagesDb,isApi:false)) {
+				using Bitmap bitmapPhoto=ImageHelper.GetBitmapOfDocumentFromDb(_imagesDb.Photo.DocNum);
+				bytesPhoto=ToPng(bitmapPhoto);
+				using Bitmap bitmapDicom=ClaimAttachDicomL.GetBitmapForDocument(null,documentDicom,folder,doIncludeDrawings:true);
+				bytesDicom=ToPng(bitmapDicom);
+				using Bitmap bitmapMount=MountHelper.GetBitmapOfMountFromDb(_imagesDb.Mount.MountNum,new List<Document>());
+				bytesMount=ToPng(bitmapMount);
+				using Bitmap bitmapFile=ClaimAttachDicomL.GetBitmapForFile(null,_imagesDb.Anna,CLAIM_NUM,Path.Combine(folder,"Xray12.dcm"));
+				bytesFile=ToPng(bitmapFile);
+			}
+			using(AttachRig attachRig=new AttachRig(_imagesDb,isApi:true)) {
+				ClaimSendPicture Read(long docNum,long mountNum=0) => ClaimAttachPictureReads.ReadToSend(_imagesDb.Anna,CLAIM_NUM,docNum,mountNum);
+				ClaimSendPicture photo=Read(_imagesDb.Photo.DocNum);
+				AssertSamePicture(bytesPhoto,ToPng(photo.Bitmap!),"The photo");
+				Assert.AreEqual((_imagesDb.Photo.FileName,false),(photo.FileName,photo.IsDicom));
+				ClaimSendPicture dicom=Read(documentDicom.DocNum);
+				AssertSamePicture(bytesDicom,ToPng(dicom.Bitmap!),"The X-ray");
+				Assert.IsTrue(dicom.IsDicom);
+				ClaimSendPicture mount=Read(0,_imagesDb.Mount.MountNum);
+				AssertSamePicture(bytesMount,ToPng(mount.Bitmap!),"The mount");
+				Assert.AreEqual(0,mount.ListUnreadable.Count);
+				ClaimSendPicture pdf=Read(documentPdf.DocNum);
+				CollectionAssert.AreEqual(bytesPdf,pdf.PdfBytes);
+				Assert.IsNull(pdf.Bitmap);
+				(Document? document,ImageAdjustSettings? imageAdjustSettings)=ClaimAttachPictureReads.FindDocumentOfFile(_imagesDb.Anna.PatNum,CLAIM_NUM,@"C:\Copies\xray12.DCM");
+				Assert.AreEqual(documentDicom.DocNum,document?.DocNum);
+				using Bitmap bitmapFile=ClaimAttachDicom.Render(document,ClaimAttachDicom.ReadFile(Path.Combine(folder,"Xray12.dcm")),imageAdjustSettings);
+				AssertSamePicture(bytesFile,ToPng(bitmapFile),"A file of the patient's");
+				Assert.IsNull(ClaimAttachPictureReads.FindDocumentOfFile(_imagesDb.Anna.PatNum,CLAIM_NUM,"Other.dcm").document);
+				foreach((long docNum,long mountNum,string text) in new[] { (_imagesDb.Text.DocNum,0L,"The selected file type is invalid."),(_imagesDb.Missing.DocNum,0L,"The file of this image cannot be found."),
+					(documentDamaged.DocNum,0L,"The DICOM image could not be read"),(999999L,0L,"This image was deleted on another computer."),(0L,999999L,"Mount was previously deleted.") })
+				{
+					StringAssert.StartsWith(Assert.ThrowsExactly<ODException>(() => Read(docNum,mountNum),text).Message,text);
+				}
+				DataCore.NonQ("UPDATE document SET MountItemNum="+POut.Long(_imagesDb.MountItems[1].MountItemNum)+" WHERE DocNum="+POut.Long(documentDamaged.DocNum));
+				DataCore.NonQ("DELETE FROM document WHERE DocNum="+POut.Long(_imagesDb.Second.DocNum));
+				ClaimSendPicture mountDamaged=Read(0,_imagesDb.Mount.MountNum);
+				Assert.AreEqual(documentDamaged.DocNum,mountDamaged.ListUnreadable.Single().DocNum);
+				foreach(ClaimSendPicture claimSendPicture in new[] { photo,dicom,mount,mountDamaged }) {
+					claimSendPicture.Bitmap!.Dispose();
+				}
+			}
+		}
+		#endregion The picker for DentalXChange
+
 		#region The files
 		[TestMethod]
 		public void AFileIsGiven_WithItsOwnEnding_AndOnlyAPlainNameIsTaken() {

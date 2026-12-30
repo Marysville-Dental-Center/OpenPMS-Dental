@@ -10,6 +10,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDental.UI;
 using System.IO;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.ClaimsArea;
 using OpenPmsDentalBusiness.Eclaims;
 using OpenPmsDentalBusiness.VendorDirect.DentalXChange;
 using System.Text;
@@ -69,12 +70,21 @@ namespace OpenPmsDental {
 
 		///<summary>Refreshes list from db, then fills the treeview.  Set keepSelection to true in order to keep the current selection active.</summary>
 		public void FillTree() {
+			if(ClaimAttachPictureReads.IsOn) {//READS-RD6
+				Reads_FillTree();
+				return;
+			}
 			List<Def> listDefsImageCats=Defs.GetDefsForCategory(DefCat.ImageCats,true);
 			_imageSelector.SetCategories(listDefsImageCats);
 			DataSet dataSet=Documents.RefreshForPatient(PatientCur.PatNum);
 			_patFolder=ImageStore.GetPatientFolder(PatientCur,ImageStore.GetPreferredAtoZpath());
 			_imageSelector.SetData(PatientCur,dataSet.Tables["DocumentList"],keepSelection:false,_patFolder);
-			//Expand categories for BWs, FMX, and Panos.
+			ExpandCategories();
+		}
+
+		///<summary>Expand categories for BWs, FMX, and Panos.</summary>
+		private void ExpandCategories() {
+			List<Def> listDefsImageCats=Defs.GetDefsForCategory(DefCat.ImageCats,true);
 			List<long> listDefNumsToExpand=new List<long>();
 			List<long> listDefNums=listDefsImageCats.FindAll(x=>
 				x.ItemName.Contains("BW")
@@ -88,6 +98,10 @@ namespace OpenPmsDental {
 		}
 
 		private void imageSelector_SelectionChangeCommitted(object sender,EventArgs e) {
+			if(ClaimAttachPictureReads.IsOn) {//READS-RD6
+				Reads_ShowChosen();
+				return;
+			}
 			EnumImageNodeType nodeType=_imageSelector.GetSelectedType();
 			long priKey=_imageSelector.GetSelectedKey();
 			if(nodeType==EnumImageNodeType.Document){
@@ -250,7 +264,7 @@ namespace OpenPmsDental {
 					}
 				}
 				else if(ClaimAttachDicom.IsDicomFileName(fileName)) {//CLAIM-DCM: sent as its 8-bit copy (a JPEG, like every image here).
-					bitmap=ClaimAttachDicomL.GetBitmapForFile(this,PatientCur,_pathFileFromDisk);
+					bitmap=ClaimAttachDicomL.GetBitmapForFile(this,PatientCur,ClaimCur.ClaimNum,_pathFileFromDisk);
 					if(bitmap==null) {//the message was shown
 						return false;
 					}
@@ -268,6 +282,11 @@ namespace OpenPmsDental {
 				}
 			}
 			//A document or mount has been selected by this point.
+			else if(ClaimAttachPictureReads.IsOn) {//READS-RD6
+				if(!Reads_TryGetToSend(out fileName,out arrayBytesPdf,out bitmap,out isDicomDocument)) {//the message was shown
+					return false;
+				}
+			}
 			else if(_docNumSelected>0) {
 				Document document=Documents.GetByNum(_docNumSelected);
 				fileName=document.FileName;
@@ -384,7 +403,7 @@ namespace OpenPmsDental {
 			}
 			//Documents are already saved in A-Z folder.
 			if(_docNumSelected>0 && !isDicomDocument) {
-				_claimConnectImageAttachment.ImageFileNameActual=Documents.GetByNum(_docNumSelected).FileName;
+				_claimConnectImageAttachment.ImageFileNameActual=fileName;
 			}
 			//Saves mount bitmap (or a file sent from disk) to A-Z folder. CLAIM-DCM: a DICOM document is saved as the 8-bit copy that was sent,
 			//like a mount, so the claim attachment never names the DICOM file itself.

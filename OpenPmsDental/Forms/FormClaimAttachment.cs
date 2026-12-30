@@ -14,6 +14,7 @@ using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ClaimsArea;
 using OpenPmsDentalBusiness.Eclaims;
 using OpenPmsDentalBusiness.VendorDirect.DentalXChange;
 
@@ -22,6 +23,8 @@ namespace OpenPmsDental {
 	public partial class FormClaimAttachment:FormODBase {
 		private Claim _claim;
 		private Patient _patient;
+		///<summary>As the window that opens this one has read them. Null: they are read here.</summary>
+		public Patient PatientOfClaim;
 		private static bool _isAlreadyOpen=false;
 		///<summary>Stores a list of the image Ids from DXC to be saved locally.</summary>
 		private List<int> _listImageReferenceIds;
@@ -63,7 +66,7 @@ namespace OpenPmsDental {
 			}
 			_isAlreadyOpen=true;
 			_claimAttachmentSave=new ClaimAttachmentSave(_claim);
-			_patient=Patients.GetPat(_claim.PatNum);
+			_patient=ClaimReads.IsOn() && PatientOfClaim?.PatNum==_claim.PatNum ? PatientOfClaim : Patients.GetPat(_claim.PatNum);
 			List<Def> listDefsClaimAttachments=CheckImageCatDefs();
 			if(listDefsClaimAttachments.Count<1) {//At least one Claim Attachment image definition exists.
 				labelClaimAttachWarning.Visible=true;
@@ -468,7 +471,7 @@ namespace OpenPmsDental {
 
 		private void buttonAddImage_Click(object sender,EventArgs e) {
 			string selectedFile="";
-			string patFolder=ImageStore.GetPatientFolder(_patient,ImageStore.GetPreferredAtoZpath());
+			string patFolder=ClaimAttachPictureReads.IsOn ? "" : ImageStore.GetPatientFolder(_patient,ImageStore.GetPreferredAtoZpath());
 			using OpenFileDialog openFileDialog=new OpenFileDialog();
 			openFileDialog.Multiselect=false;
 			openFileDialog.InitialDirectory=patFolder;
@@ -482,7 +485,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(ClaimAttachDicom.IsDicomFileName(selectedFile)) {//CLAIM-DCM: a DICOM X-ray is attached as its 8-bit copy, sent as a JPEG.
-				using Bitmap bitmapCopy=ClaimAttachDicomL.GetBitmapForFile(this,_patient,selectedFile);
+				using Bitmap bitmapCopy=ClaimAttachDicomL.GetBitmapForFile(this,_patient,_claim.ClaimNum,selectedFile);
 				if(bitmapCopy!=null) {//null after a message when the file cannot be read
 					ShowImageAttachmentItemEdit(bitmapCopy);
 				}
@@ -569,7 +572,7 @@ namespace OpenPmsDental {
 				return null;
 			}
 			if(ClaimAttachDicom.IsDicomFileName(fileName)) {//CLAIM-DCM: a DICOM file is pasted as its 8-bit copy; null (after a message) if unreadable.
-				return ClaimAttachDicomL.GetBitmapForFile(this,_patient,fileName);
+				return ClaimAttachDicomL.GetBitmapForFile(this,_patient,_claim.ClaimNum,fileName);
 			}
 			try {
 				bitmapClipboard?.Dispose();

@@ -134,7 +134,7 @@ namespace OpenPmsDental {
 				Bitmap bitmapCopy;
 				if(ClaimAttachDicom.IsDicomFileName(listFilePaths[i])) {
 					//CLAIM-DCM: a DICOM X-ray is pasted as its 8-bit copy, sent as a JPEG like every pasted image. Unreadable: a message, nothing pasted.
-					bitmapCopy=ClaimAttachDicomL.GetBitmapForFile(this,PatientCur,listFilePaths[i]);
+					bitmapCopy=ClaimAttachDicomL.GetBitmapForFile(this,PatientCur,ClaimCur.ClaimNum,listFilePaths[i]);
 					if(bitmapCopy==null) {
 						return false;
 					}

@@ -400,6 +400,13 @@ The window does not use the lists of [READS-APPT](READS-APPT.md) that only say t
   read whole when it is previewed or attached, with its crop, rotation, brightness and filters, as the Images module shows it.
 - **Open, Export, and the attachments of a Canadian claim** read the file into the program's temporary folder. What was sent to a clearinghouse and kept with the patient's images is found there by its name.
 
+- **Select Image, for DentalXChange** (`FormImagePickerDXC`): the same list for this claim, with the mounts, and the picture of what is chosen; both are read behind a notice, as in the image picker of the e-mails and sheets
+  (`ImagePickerReads` serves both windows). What is sent is read again when it is sent: a picture with its crop and drawings, a DICOM X-ray as its 8-bit copy, a PDF as it is, a mount; a mount with an X-ray that cannot be read is
+  not sent, as before. One call for the image and one for each file that this computer does not have yet.
+- **A DICOM file that is chosen from a folder or pasted** gets the crop and brightness of the patient's document of that name. Until now it had to lie in the patient's folder; the program does not see that folder any more, and the
+  stored names have a number of their own.
+- **An import into the patient's images** does not look for the patient's folder any more: the API keeps the files. The EDS attachment window takes the patient from Edit Claim, which opens it.
+
 What staff will see differently once it is switched on: "Storing the file..." and "Reading the file..." for a moment; Attach Images works on a computer that cannot reach the images folder, and where images are kept in the database.
 
 Still read from the database: which insurance payments of the first claim have EOB scans (`PrimaryEobs.GetPayments`), and the attachments that procedures carry onto a new claim while the claims area is the database's.

@@ -668,6 +668,11 @@ namespace OpenPmsDentalBusiness {
 			return bitmapDicom;
 		}
 
+		///<summary>READS-IMAGES: images are given to the OpenPMS API and read from it, so an import needs no folder of the patient's.</summary>
+		private static bool IsFolderOfApi() {
+			return ImageFiles.IsOn && ImagesCalls.IsOn();
+		}
+
 		/// <summary>Imports any document, not just images.  Also handles dicom by calculating initial windowing.  Also processes Exif rotation info on jpg files.
 		/// Set doAvoidOverwrite to give the new file a numbered suffix when a file of its name is already in the patient's folder; otherwise the import fails then.
 		/// actionFields: what the caller sets on the new document besides (its slot, teeth, description); see SaveFields.</summary>
@@ -675,7 +680,7 @@ namespace OpenPmsDentalBusiness {
 			DocumentOrigin documentOrigin=DocumentOrigin.None,long taskNum=0)
 		{
 			string patFolder="";
-			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ || CloudStorage.IsCloudStorage)  {
+			if((PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ || CloudStorage.IsCloudStorage) && !IsFolderOfApi()) {
 				patFolder=GetPatientFolder(pat,GetPreferredAtoZpath());
 			}
 			Document doc = new Document();
@@ -763,7 +768,7 @@ namespace OpenPmsDentalBusiness {
 			DocumentOrigin documentOrigin=DocumentOrigin.None)
 		{
 			string patFolder="";
-			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ || CloudStorage.IsCloudStorage) {
+			if((PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ || CloudStorage.IsCloudStorage) && !IsFolderOfApi()) {
 				patFolder=GetPatientFolder(pat,GetPreferredAtoZpath());
 			}
 			Document doc=new Document();
@@ -827,7 +832,7 @@ namespace OpenPmsDentalBusiness {
 			DocumentOrigin documentOrigin=DocumentOrigin.None)
 		{
 			string patFolder="";
-			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ || CloudStorage.IsCloudStorage) {
+			if((PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ || CloudStorage.IsCloudStorage) && !IsFolderOfApi()) {
 				patFolder=GetPatientFolder(pat,GetPreferredAtoZpath());
 			}
 			Document doc = new Document();
@@ -895,7 +900,7 @@ namespace OpenPmsDentalBusiness {
 			DocumentOrigin documentOrigin=DocumentOrigin.None)
 		{
 			string patFolder="";
-			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ || CloudStorage.IsCloudStorage) {
+			if((PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ || CloudStorage.IsCloudStorage) && !IsFolderOfApi()) {
 				patFolder=GetPatientFolder(pat,GetPreferredAtoZpath());
 			}
 			Document doc=new Document();

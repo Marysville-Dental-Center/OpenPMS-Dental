@@ -48,7 +48,7 @@ namespace CLAIMDCMTests {
 			AssertBefore(importFile,"ClaimAttachDicomL.CanReadFile(this,selectedFilePath)","ImportDocument(selectedFilePath);",
 				"An unreadable .dcm is neither imported nor attached.");
 			string clipboard=MethodBody(source,"private Bitmap GetImageFromClipboard(");
-			AssertBefore(clipboard,"ClaimAttachDicomL.GetBitmapForFile(this,_patient,fileName)","PictureFile.Open(fileName)","A pasted .dcm file is its copy.");
+			AssertBefore(clipboard,"ClaimAttachDicomL.GetBitmapForFile(this,_patient,ClaimNum,fileName)","PictureFile.Open(fileName)","A pasted .dcm file is its copy.");
 		}
 
 		///<summary>SILENT-READS: when the patient's documents can't be read, no picture is made: it would go without the crop and turn it is stored with. GetBitmapForFile says why.</summary>
@@ -65,7 +65,7 @@ namespace CLAIMDCMTests {
 			string send=MethodBody(source,"private bool SendSelectedToDXCAndSaveLocally() {");
 			AssertBefore(send,"ClaimAttachDicomL.GetBitmapForDocument(this,document,_patFolder,doIncludeDrawings:true)",
 				"else if(!fileName.ToLower().EndsWith(\".bmp\")","A DICOM document is rendered before the image-extension check refuses it.");
-			StringAssert.Contains(send,"ClaimAttachDicomL.GetBitmapForFile(this,PatientCur,_pathFileFromDisk)");
+			StringAssert.Contains(send,"ClaimAttachDicomL.GetBitmapForFile(this,PatientCur,ClaimCur.ClaimNum,_pathFileFromDisk)");
 			StringAssert.Contains(send,"if(arrayBytesPdf==null && !isDicomDocument) {");
 			StringAssert.Contains(send,"if(_docNumSelected>0 && !isDicomDocument) {",
 				"Only a non-DICOM document is named as the attachment's file; a DICOM one is saved as the copy that was sent.");
@@ -81,13 +81,13 @@ namespace CLAIMDCMTests {
 		public void ClaimAttachmentWindowAndPaste_TakeDcmFilesAsTheCopy() {
 			string attachment=TestSupport.ReadSource("OpenPmsDental","Forms","FormClaimAttachment.cs").Replace("\r\n","\n");
 			string addImage=MethodBody(attachment,"private void buttonAddImage_Click(object sender,EventArgs e) {");
-			AssertBefore(addImage,"ClaimAttachDicomL.GetBitmapForFile(this,_patient,selectedFile)","PictureFile.Open(selectedFile)",
+			AssertBefore(addImage,"ClaimAttachDicomL.GetBitmapForFile(this,_patient,_claim.ClaimNum,selectedFile)","PictureFile.Open(selectedFile)",
 				"Add Image renders a .dcm before GDI+ is asked to open it.");
 			string clipboard=MethodBody(attachment,"private Bitmap GetImageFromClipboard(");
-			AssertBefore(clipboard,"ClaimAttachDicomL.GetBitmapForFile(this,_patient,fileName)","PictureFile.Open(fileName)","Paste renders a .dcm file.");
+			AssertBefore(clipboard,"ClaimAttachDicomL.GetBitmapForFile(this,_patient,_claim.ClaimNum,fileName)","PictureFile.Open(fileName)","Paste renders a .dcm file.");
 			string paste=TestSupport.ReadSource("OpenPmsDental","Forms","FormClaimAttachPasteDXC.cs").Replace("\r\n","\n");
 			string pasteFiles=MethodBody(paste,"private bool GetImagesFromClipboard() {");
-			AssertBefore(pasteFiles,"ClaimAttachDicomL.GetBitmapForFile(this,PatientCur,listFilePaths[i])","PictureFile.Open(listFilePaths[i])",
+			AssertBefore(pasteFiles,"ClaimAttachDicomL.GetBitmapForFile(this,PatientCur,ClaimCur.ClaimNum,listFilePaths[i])","PictureFile.Open(listFilePaths[i])",
 				"Paste renders a .dcm file.");
 			Assert.IsFalse(paste.Contains("DxcPdfAttachment"),"Paste stays image-only (V-DXC2).");
 		}

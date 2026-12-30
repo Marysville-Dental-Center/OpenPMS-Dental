@@ -425,7 +425,7 @@ namespace OpenPmsDental{
 				return null;
 			}
 			if(ClaimAttachDicom.IsDicomFileName(fileName)) {//CLAIM-DCM: a DICOM file is pasted as its 8-bit copy; null (after a message) if unreadable.
-				return ClaimAttachDicomL.GetBitmapForFile(this,_patient,fileName);
+				return ClaimAttachDicomL.GetBitmapForFile(this,_patient,ClaimNum,fileName);
 			}
 			try {
 				bitmapClipboard?.Dispose();

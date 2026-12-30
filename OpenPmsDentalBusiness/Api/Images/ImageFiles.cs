@@ -245,15 +245,22 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			return ImageHelper.GetBitmapOfDocument(document,bitmapShowing,isWithDrawings ? imageViewData.ListImageDraws.ToList() : new List<OpenPmsDentalBusiness.ImageDraw>());
 		}
 
-		///<summary>MountHelper.GetBitmapOfMountFromDb. Null when it is gone. patient: whose name the mount's texts can have.</summary>
-		public static Bitmap? GetBitmapOfMount(long mountNum,OpenPmsDentalBusiness.Patient patient) {
+		///<summary>MountHelper.GetBitmapOfMountFromDb. Null when it is gone. patient: whose name the mount's texts can have. listDocumentsDicomUnreadable: as there, for a mount that is sent with a claim.</summary>
+		public static Bitmap? GetBitmapOfMount(long mountNum,OpenPmsDentalBusiness.Patient patient,List<DbDocument>? listDocumentsDicomUnreadable=null) {
 			ImageViewData? imageViewData=ImageViewReads.Get(0,mountNum,patient.PatNum);
 			if(imageViewData==null) {
 				return null;
 			}
 			List<DbMountItem> listMountItems=imageViewData.ListMountItems.ToList();
 			List<DbDocument?> listDocuments=imageViewData.GetDocumentsOfItems(listMountItems).ToList();
-			return MountHelper.GetBitmapOfMount(imageViewData.Mount!,patient,listMountItems,listDocuments!,imageViewData.ListImageDraws.ToList(),"",null,isCropSaved:false);
+			if(listDocumentsDicomUnreadable!=null) {
+				foreach(DbDocument? document in listDocuments) {
+					if(document!=null && ClaimAttachDicom.IsDicomFileName(document.FileName)) {
+						GetBytes(document);//an API that does not answer is said as that, and not as a file that cannot be read
+					}
+				}
+			}
+			return MountHelper.GetBitmapOfMount(imageViewData.Mount!,patient,listMountItems,listDocuments!,imageViewData.ListImageDraws.ToList(),"",listDocumentsDicomUnreadable!,isCropSaved:false);
 		}
 		#endregion Whole pictures
 

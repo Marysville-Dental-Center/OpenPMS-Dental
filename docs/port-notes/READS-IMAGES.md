@@ -422,7 +422,7 @@ Switched off (`ApiRouting.IsReadRouted`): until it is on, everything below reads
 | The module: patient, list, saves, signature | `ControlImages.Reads.cs`, and branches in `ControlImages.cs` |
 | An image or mount on the screen, floating windows too | `ControlImageDisplay.Reads.cs`, and branches in `ControlImageDisplay.cs` |
 | Image Info, Edit Mount, the image's filters | `FrmDocInfo`, `FrmMountEdit`, `ControlImageEnhance` |
-| Choosing an image | `FormImagePickerPatient.Reads.cs`, and who opens it: `EmailAttachL`, `FormSheetFieldEditPatImage`, `FormTaskAttachmentEdit`; Reconcile Medications: `FormImageSelect`, `FormMedicationReconcile` |
+| Choosing an image | `ImagePickerReads`, `FormImagePickerPatient.Reads.cs`, and who opens it: `EmailAttachL`, `FormSheetFieldEditPatImage`, `FormTaskAttachmentEdit`; Reconcile Medications: `FormImageSelect`, `FormMedicationReconcile` |
 
 How it behaves:
 
@@ -452,7 +452,7 @@ How it behaves:
 | Print All in Category | not with images in cloud storage | always; mounts count among those that "are not printed" |
 | Reconcile Medications | not with images in the database | always |
 
-**Left with other pieces:** forms, letters and labels (part 2); a claim's attachments (`FormImageSelectClaimAttach`, `FormImagePickerDXC`) with the claims; the images of the EHR's lab orders (`FormEhrLabImageEdit`), for which the service has no
+**Left with other pieces:** forms, letters and labels (part 2); a claim's attachments (`FormImageSelectClaimAttach`, `FormImagePickerDXC`) with the claims ([READS-RD6](READS-RD6.md), section 19); the images of the EHR's lab orders (`FormEhrLabImageEdit`), for which the service has no
 purpose to ask with; the new family after Add Patient, which Edit Patient opens and which belongs to that window's piece.
 
 **The EHR's simple list of patients** (`FormEhrPatientSelectSimple`) searches in the background since, in both modes.

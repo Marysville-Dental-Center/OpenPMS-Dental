@@ -3755,7 +3755,7 @@ namespace OpenPmsDental{
 
 		///<summary>Opens FormClaimAttachmentEDS. This form is used for managing attachments to send to EDS.</summary>
 		private void butEDSClaimAttachment_Click(object sender,EventArgs e) {
-			FormClaimAttachment formClaimAttachment=new FormClaimAttachment(_claim,EclaimsCommBridge.EDS);
+			FormClaimAttachment formClaimAttachment=new FormClaimAttachment(_claim,EclaimsCommBridge.EDS) { PatientOfClaim=_patient };
 			OpenAttachmentForm(formClaimAttachment);
 		}
 
