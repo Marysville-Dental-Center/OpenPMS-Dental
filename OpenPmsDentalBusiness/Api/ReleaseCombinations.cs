@@ -13,6 +13,10 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>The program's exit code when it does not start because of this (after Hl7InterfaceGuard.EXIT_CODE_UPDATE).</summary>
 		public const int EXIT_CODE=179;
 
+		///<summary>What is said after the reason when this release is refused although the database has its steps already: the version before stops at them (ForkVersionGuard), so nobody is sent back to it.</summary>
+		public const string TextAfterSteps="Once that is done, start Open PMS again. The database is updated already, so the version you had does not open it any more. To work with that version until then, the backup made before the "
+			+"update has to be put back: ask your administrator.";
+
 		///<summary>Each is written by a save of another one, so they go on in one release.</summary>
 		private static readonly ApiArea[] _arrayTogether=new[] { ApiArea.SetupLists,ApiArea.Procedures,ApiArea.Patients,ApiArea.Appointments,ApiArea.InsuranceSetup,ApiArea.TreatmentPlans,ApiArea.Clinical };
 
@@ -51,7 +55,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>Why this release does not start, for whoever sits there; "" when it does.</summary>
 		public static string GetProblemOfRelease() {
 			string problem=GetProblem(ApiRouting.AreasOfRelease,ApiRouting.AreasReadOfRelease);
-			return problem=="" ? "" : "This version of Open PMS - Dental is not put together correctly, so it does not start. Nothing was changed. Go back to the version you had, and tell whoever made this one:\r\n\r\n"
+			return problem=="" ? "" : "This version of Open PMS - Dental is not put together correctly, so it does not start. It has changed nothing. Tell whoever made this version:\r\n\r\n"
 				+problem;
 		}
 

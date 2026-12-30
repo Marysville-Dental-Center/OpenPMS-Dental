@@ -127,7 +127,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("HL7",Ask(true,"en-US",ClaimsAreaOwner.Api,"HL7",out exitCode));
 			Assert.AreEqual(Hl7InterfaceGuard.EXIT_CODE_UPDATE,exitCode);
 			Assert.AreEqual("",Ask(false,"en-US",ClaimsAreaOwner.Api,"",out exitCode,"Cards."),"In use already: said beside, and the day goes on.");
-			Assert.AreEqual("This version is not published yet, and nothing was changed. Cards. Keep working with the version you had until then.",Ask(true,"en-US",ClaimsAreaOwner.Api,"",out exitCode,"Cards."));
+			Assert.AreEqual("This version was not published. Cards. "+ReleaseCombinations.TextAfterSteps,Ask(true,"en-US",ClaimsAreaOwner.Api,"",out exitCode,"Cards."));
 			Assert.AreEqual(StartWithoutDatabase.EXIT_CODE_CARDS,exitCode);
 			Assert.AreEqual("",Ask(true,"en-US",ClaimsAreaOwner.Api,"",out exitCode));
 			Assert.AreEqual(0,exitCode);

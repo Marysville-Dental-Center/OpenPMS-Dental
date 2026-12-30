@@ -133,13 +133,13 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		///<summary>Why this version cannot be installed at this practice, for whoever updates; "" when it can: always at a practice without HL7 messages, whose API is not
-		///asked. Asked before the update changes anything, with nobody signed in.</summary>
-		public static string GetReasonNotToUpdate() {
-			return GetReasonNotToUpdate(GetEnabled,ReadCapabilitiesBeforeSignIn);
+		///asked. Asked with nobody signed in. isAfterSteps: the database has this release's steps already, so the version before is no way out any more; false before they run, when nothing is changed yet.</summary>
+		public static string GetReasonNotToUpdate(bool isAfterSteps) {
+			return GetReasonNotToUpdate(isAfterSteps,GetEnabled,ReadCapabilitiesBeforeSignIn);
 		}
 
 		///<summary>With its inputs, for the tests: funcGetEnabled reads the practice's setup, funcGetCapabilities as in GetReasonNotToEnable.</summary>
-		public static string GetReasonNotToUpdate(Func<List<Hl7Exchange>> funcGetEnabled,Func<SystemCapabilities?> funcGetCapabilities) {
+		public static string GetReasonNotToUpdate(bool isAfterSteps,Func<List<Hl7Exchange>> funcGetEnabled,Func<SystemCapabilities?> funcGetCapabilities) {
 			if(!Enum.GetValues<Hl7Exchange>().Any(x => GetAreasMoved(x).Count>0)) {
 				return "";
 			}
@@ -148,9 +148,10 @@ namespace OpenPmsDentalBusiness.Api {
 			if(problem=="") {
 				return "";
 			}
-			return "This version is not installed yet, and nothing was changed. This practice exchanges messages with another program (HL7), and this version saves "
+			return (isAfterSteps ? "This version was not published." : "This version is not installed yet, and nothing was changed.")
+				+" This practice exchanges messages with another program (HL7), and this version saves "
 				+JoinAreas(listExchanges.SelectMany(GetAreasMoved).Distinct().ToList())+" through the OpenPMS API, so those messages must go through it too. "+problem
-				+" Keep working with the version you had until then.";
+				+" "+(isAfterSteps ? ReleaseCombinations.TextAfterSteps : "Keep working with the version you had until then.");
 		}
 
 		///<summary>What the practice exchanges, read from the database now: the update asks before the caches of this version are read. Without a database it is asked once the lists are here, which have it.</summary>

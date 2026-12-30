@@ -171,7 +171,7 @@ namespace OpenPmsDental {
 				}
 				return false;
 			}
-			if(!CheckHl7Exchange(isSilent)) {
+			if(!CheckHl7Exchange(isSilent,isAfterSteps:false)) {
 				return false;
 			}
 			//UNIQUE-EMAIL (docs/specs/unique-patient-email.md, section 3; owner, 2026-12-05): the step that gives each patient a different e-mail address
@@ -249,8 +249,8 @@ namespace OpenPmsDental {
 		///<summary>HL7-GUARD (docs/specs/api-hl7.md, section 5): false, with the reason, when this practice exchanges HL7 messages and this version saves what
 		///they write through the OpenPMS API, which does not exchange them. Asked before the update changes anything: before the steps, and before the release
 		///is published when the steps ran already.</summary>
-		private static bool CheckHl7Exchange(bool isSilent) {
-			string reason=OpenPmsDentalBusiness.Api.Hl7InterfaceGuard.GetReasonNotToUpdate();
+		private static bool CheckHl7Exchange(bool isSilent,bool isAfterSteps) {
+			string reason=OpenPmsDentalBusiness.Api.Hl7InterfaceGuard.GetReasonNotToUpdate(isAfterSteps);
 			if(reason=="") {
 				return true;
 			}
@@ -293,7 +293,7 @@ namespace OpenPmsDental {
 						//A silent run never replaces a published release: nobody is asked. The first release is still published silently.
 						return true;
 					}
-					if(RemotingClient.MiddleTierRole!=MiddleTierRole.ClientMT && !CheckHl7Exchange(isSilent)) {
+					if(RemotingClient.MiddleTierRole!=MiddleTierRole.ClientMT && !CheckHl7Exchange(isSilent,isAfterSteps:true)) {
 						return false;
 					}
 					if(ReleasesThroughApi.IsOn) {//only a signed-in person publishes through the API: asked right after the sign-in, and a silent run has none

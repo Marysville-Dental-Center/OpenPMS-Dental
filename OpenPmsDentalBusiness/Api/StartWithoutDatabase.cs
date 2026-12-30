@@ -89,7 +89,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///this program must not go on, for whoever sits there; "" when it may. isPublishing: this computer is about to publish this release; else HL7 messages and card companies are no question for it. It can
 		///wait for the API. exitCode: 0 with "".</summary>
 		public static string GetProblemOfPractice(bool isPublishing,string cultureName,out int exitCode) {
-			return GetProblemOfPractice(isPublishing,cultureName,ClaimsLegacySetting.TryGetOwner(),() => Hl7InterfaceGuard.GetReasonNotToUpdate(),
+			return GetProblemOfPractice(isPublishing,cultureName,ClaimsLegacySetting.TryGetOwner(),() => Hl7InterfaceGuard.GetReasonNotToUpdate(isAfterSteps:true),
 				() => Ledger.CardCompanyCheck.GetReasonNotToPublish(ApiConnection.GetCapabilitiesOpening),out exitCode);
 		}
 
@@ -115,7 +115,7 @@ namespace OpenPmsDentalBusiness.Api {
 			problem=isPublishing ? funcGetCardReason() : "";
 			if(problem!="") {
 				exitCode=EXIT_CODE_CARDS;
-				return "This version is not published yet, and nothing was changed. "+problem+" Keep working with the version you had until then.";
+				return "This version was not published. "+problem+" "+ReleaseCombinations.TextAfterSteps;//without a database the API applied the steps before this program started
 			}
 			return "";
 		}

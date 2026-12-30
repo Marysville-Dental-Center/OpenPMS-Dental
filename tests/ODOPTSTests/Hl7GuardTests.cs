@@ -214,7 +214,7 @@ namespace ODOPTSTests {
 		public void Publish_AsksBeforeItAnnouncesTheRelease() {
 			string source=ScratchDb.ReadRepoFile("OpenPmsDental","Logic","PrefL.cs");
 			source=source.Substring(source.IndexOf("case ReleaseAction.Publish:",StringComparison.Ordinal));
-			AssertBefore(source,"!CheckHl7Exchange(isSilent)","return PublishRelease(");
+			AssertBefore(source,"!CheckHl7Exchange(isSilent,isAfterSteps:true)","return PublishRelease(");
 		}
 		#endregion Read in the source: a service and a publish that no test can start
 	}

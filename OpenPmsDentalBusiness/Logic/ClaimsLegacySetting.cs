@@ -66,7 +66,8 @@ namespace OpenPmsDentalBusiness {
 		///<summary>What a send, a reversal or a request over Canada's network says while the program sends and the API keeps the claims.</summary>
 		public const string TextCanadaNotSent="This version of Open PMS does not send to Canada's claim network while the OpenPMS API keeps the claims. Nothing was sent.";
 		public const string TextCanadaNotStarted="This version of Open PMS does not start on a computer set to Canada while Legacy Open Dental claims is on: the OpenPMS API keeps the "
-			+"claims now, and it does not know Canada's rules for them yet. Stay on the version you had, or ask your administrator.";
+			+"claims now, and it does not know Canada's rules for them yet. The database is updated already, so the version you had does not open it any more: to go on with that version, the backup made before the "
+			+"update has to be put back. Ask your administrator.";
 		public const string TextLegacyNotChanged="The claims setting was not changed.";
 		public const string TextLegacyChanged="The claims setting was changed. Restart Open PMS on every computer.";
 		///<summary>ClaimCreationTime when it has no row (the specification's default).</summary>

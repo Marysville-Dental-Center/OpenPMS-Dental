@@ -63,7 +63,7 @@ Two questions come before the pending steps, before the backup and any change, a
 
 Two more questions belong to the areas that go through the OpenPMS API (exit 179): whether the release was made with areas that go together (`ReleaseCombinations`, asked before any connection), and whether the claims of this practice are the API's to write as soon as
 procedures or insurance plans are ([api-reads.md](../specs/api-reads.md#11-order-and-packages)). Without a database one more is asked before the release is published (exit 180): whether the OpenPMS API runs the card payments of every
-company that the practice uses.
+company that the practice uses. What is asked after the steps sends nobody back to the version before, which stops at them: the text says what to put right, and that the way back is the backup made before the update.
 
 No case offers a "downgrade". Open Dental's `UpdateFiles` and `UpdateFilesSegment` rows are never read. The only code that names them is `DocumentMiscs.DeleteOpenDentalUpdateFiles`, which adoption calls.
 
