@@ -292,7 +292,7 @@ namespace OpenPmsApi.Tests {
 				using Rig rig=new Rig("_readsNotice");
 				FakeClaimsApi fakeClaimsApi=rig.Kit!.Server.Claims=new FakeClaimsApi();
 				fakeClaimsApi.AnswerProblem("updateEtransNote",503,"","Not now.");
-				fakeClaimsApi.AnswerJson("updateEtransNote",new OpenPmsDentalBusiness.Api.ApiEmpty());
+				fakeClaimsApi.AnswerJson("updateEtransNote",new OpenPmsDentalBusiness.Api.Etrans { EtransNum=ETRANS });
 				OpenPmsDentalBusiness.Api.ApiClaims.FuncGetSessionOverride=OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride;
 				Func<OpenPmsDentalBusiness.Api.ApiArea,bool>? funcIsRoutedBefore=OpenPmsDentalBusiness.Api.ApiRouting.FuncIsRoutedOverride;
 				try {
