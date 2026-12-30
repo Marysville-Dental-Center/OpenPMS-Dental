@@ -53,7 +53,7 @@ Releases are not code-signed yet: how to check this release's files is in the [c
 | Claims in the format 4010 | 5010 |
 | Settings for a report server, a read-only server, replication and an archive server | they are set up on the server |
 
-**Not in this version:** messages with other programs by HL7, eClinicalWorks, claims to Canadian networks and the printed form of a Canadian payer's answer, the calculation of the EHR quality measures (Measure Calc), signing a payment plan on a tablet, and the text that confirms an opt-out. A practice that needs one of the first three stays on the version before.
+**Not in this version:** messages with other programs by HL7, eClinicalWorks, claims to Canadian networks and the printed form of a Canadian payer's answer, the calculation of the EHR quality measures (Measure Calc), and signing a payment plan on a tablet. A practice that needs one of the first three stays on the version before.
 
 ## New, by module
 
