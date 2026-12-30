@@ -703,6 +703,49 @@ namespace BPAYTests {
 			Assert.AreEqual(GetNum(),claimPaymentNumOfWindow,"The window goes on with the check that is there.");
 		}
 
+		///<summary>A card was run in Edit Insurance Payment: its answer is only in the note, which was gone at Cancel without a word. An empty answer, as when nothing was sent, asks nothing.</summary>
+		[TestMethod]
+		public void InsurancePayment_ACardWasRun_CancelAsks() {
+			const string ANSWER="Transaction type: Sale, approved, synthetic";
+			List<string> Cancel(string answer,DialogResult dialogResult,out bool isOpen) {
+				bool isOpenAfter=false;
+				List<string> listMessages=Rig.Run(() => {
+					FormClaimPayEdit formClaimPayEdit=new FormClaimPayEdit(new ClaimPayment { CheckDate=DateTime.Today,CarrierName="Example Carrier",CheckNum="",BankBranch="",Note="",
+						ProcessorNote="Of an earlier save\n" }) { IsNew=true };
+					Rig.WithOpen(formClaimPayEdit,() => {
+						formClaimPayEdit.ClaimPaymentCur.ProcessorNote+=answer+"\n";//as the card buttons do
+						FormClosingEventArgs formClosingEventArgs=new FormClosingEventArgs(CloseReason.UserClosing,false);
+						formClaimPayEdit.DialogResult=DialogResult.Cancel;
+						Rig.Call(formClaimPayEdit,"FormClaimPayEdit_FormClosing",null,formClosingEventArgs);
+						isOpenAfter=formClosingEventArgs.Cancel;
+						formClaimPayEdit.DialogResult=DialogResult.OK;//for the rig's own close
+					});
+				},x => x.Contains("A card was run",StringComparison.Ordinal) ? dialogResult : (DialogResult?)null);
+				isOpen=isOpenAfter;
+				return listMessages;
+			}
+			Assert.AreEqual(1,Cancel(ANSWER,DialogResult.No,out bool isOpen).Count(x => x.Contains("A card was run",StringComparison.Ordinal)));
+			Assert.IsTrue(isOpen,"No: the window stays, with the note.");
+			Assert.AreEqual(1,Cancel(ANSWER,DialogResult.Yes,out isOpen).Count(x => x.Contains("A card was run",StringComparison.Ordinal)));
+			Assert.IsFalse(isOpen);
+			Assert.AreEqual(0,Cancel("",DialogResult.No,out isOpen).Count(x => x.Contains("A card was run",StringComparison.Ordinal)));
+			Assert.IsFalse(isOpen);
+			List<string> listTold=new List<string>();
+			PatientNoteL.ActionShowOverride=listTold.Add;
+			PatientNoteL.IsLogOffForced=true;
+			try {
+				Assert.AreEqual(0,Cancel(ANSWER,DialogResult.No,out isOpen).Count,"The program logs off by itself: nobody is there to be asked.");
+				Assert.IsFalse(isOpen);
+				Assert.AreEqual(0,listTold.Count);
+				PatientNoteL.TellWaiting();
+				StringAssert.Contains(listTold.Single(),ANSWER);
+			}
+			finally {
+				PatientNoteL.ActionShowOverride=null;
+				PatientNoteL.IsLogOffForced=false;
+			}
+		}
+
 		///<summary>The check whose answer was lost is there, and somebody has corrected it since: the same again makes no second one, however often it is pressed, and staff read what it says now.</summary>
 		[TestMethod]
 		public void InsurancePayment_CorrectedAfterTheLostAnswer_IsNotSavedAgain() {

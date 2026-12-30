@@ -858,11 +858,40 @@ namespace OpenPmsDental{
 			DialogResult=DialogResult.OK;
 		}
 
+		///<summary>What the company of a card that was run in this window has answered; "" for none. It is only in the note until Save.</summary>
+		private string GetCardNote() {
+			int lengthBefore=_claimPaymentOld.ProcessorNote?.Length??0;
+			string processorNote=ClaimPaymentCur.ProcessorNote??"";
+			return processorNote.Length<=lengthBefore ? "" : processorNote.Substring(lengthBefore).Trim();
+		}
+
+		///<summary>False to stay open: a card was run here, and what is known of it would be gone with the note. When the program logs off by itself nobody is asked, and the text waits for the user.</summary>
+		private bool IsCloseWithoutCardNoteConfirmed(FormClosingEventArgs e) {
+			string cardNote=GetCardNote();
+			if(cardNote=="") {
+				return true;
+			}
+			if(PatientNoteL.IsLogOffForced) {
+				PatientNoteL.Tell(Lan.g(this,"A card was run for an insurance payment, and the payment was not saved. A charge is not taken back.")+"\r\n"+textCarrierName.Text+", "+textAmount.Text+"\r\n\r\n"
+					+cardNote);
+				return true;
+			}
+			if(e.CloseReason!=CloseReason.UserClosing) {
+				return true;
+			}
+			return MessageBox.Show(this,Lan.g(this,"A card was run in this window. What the card company answered is only in the note, and it is lost without Save. A charge is not taken back. "
+				+"Close the window without saving all the same?"),"",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
+		}
+
 		private void FormClaimPayEdit_FormClosing(object sender,FormClosingEventArgs e) {
 			if(DialogResult!=DialogResult.Cancel){
 				return;
 			}
 			if(e.CloseReason==CloseReason.UserClosing && !LedgerL.IsCloseConfirmed(this,IsMaybeSaved)) {
+				e.Cancel=true;
+				return;
+			}
+			if(!IsMaybeSaved && !IsCloseWithoutCardNoteConfirmed(e)) {//else the question above was that one
 				e.Cancel=true;
 				return;
 			}
