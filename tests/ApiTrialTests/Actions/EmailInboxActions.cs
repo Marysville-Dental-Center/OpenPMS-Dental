@@ -116,6 +116,18 @@ namespace ApiTrialTests.Actions {
 				DataCore.NonQ("DELETE FROM emailmessage WHERE EmailMessageNum="+POut.Long(x.Keys["nobodys"]));
 				Press(form,"butDelete_Click");
 			},"nobodys")) { Permission=EnumPermType.EmailMessageDelete },
+			new TrialAction("A web mail is deleted, with its line",x => {
+				ArrangePatient(x);
+				AddMessage(x,"webmail",EmailSentOrReceived.WebMailReceived,actionChange:y => {
+					y.RawEmailIn="";
+					y.PatNum=0;
+					y.PatNumSubj=x.Keys["patient"];
+				});
+			},x => {//FormEmailInbox.butDelete_Click
+				EmailMessage emailMessage=EmailMessages.GetOne(x.Keys["webmail"]);
+				EmailMessages.Delete(emailMessage);
+				EmailMessages.LogWebMailDeleted(emailMessage);
+			}) { Permission=EnumPermType.EmailMessageDelete },
 			#endregion Delete
 
 			#region New mail

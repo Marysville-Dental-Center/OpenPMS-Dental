@@ -158,6 +158,7 @@ Each is a **bug** the move fixes (its number in section 9 of the [design](../spe
 | 55 | The medical labs without a patient read again from their messages, once | no log line | one line with the numbers | decision ([2026-12-22](../decisions/owner-questions.md#the-questions-of-wave-3-the-wiki-and-image-storage-2026-12-22)): the old orders are deleted, as in 20 |
 | 56 | A medical lab without a status gets another provider | stays empty | the same | closed: bug 93, found by the [trial](API-TRIAL.md), fixed in the program too |
 | 57 | A vaccine, a manufacturer or a unit of the practice's lists is added, changed or deleted | the other computers are told | the same | closed: bug 127, found by the [trial](API-TRIAL.md), fixed in the program too |
+| 58 | A new prescription, in the chart or in Manage Prescriptions | two lines in the Audit Trail: "CREATED(...)", with the drug and the provider, and "Created prescription." | the first alone | BUG |
 
 Bugs 43, 44, 46, 47, 48, 56 and 68 to 73 put a wrong record into a patient's chart, left one out or lost one; they are fixed in the program's direct code too, so they are no difference any more.
 

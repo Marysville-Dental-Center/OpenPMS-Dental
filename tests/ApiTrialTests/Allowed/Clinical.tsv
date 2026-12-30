@@ -118,3 +118,4 @@ The medical labs are looked at for the first time	Added	securitylog			PermType=9
 An old problem gets a note	Added	patientnote		PatNum=#, OrthoMonthsTreatOverride=-1, SecDateTEntry=#-#-# #:#:#, SecDateTEdit=#-#-# #:#:#		PAT 23
 Database Maintenance fixes EduResourceInvalidDiseaseDefNum	Value	eduresource	DiseaseDefNum	#	#	CHART 18
 Database Maintenance fixes EduResourceInvalidDiseaseDefNum	Said	said	2	The problem of the resource: *, hidden	The problem of the resource: Trial gout	CHART 18
+A prescription is written, with the line of the chart	Added	securitylog		PermType=#, *LogText=Created prescription.*		CHART 58

@@ -155,6 +155,7 @@ off nothing differs.
 | 43 | Permission tree, Set All | The program's permissions 10200 to 10206 are among them | CLOSED (API) |
 | 44 | Edit Clinic, a new one | X-Charge's Auth Key, copied to it, is marked as high security, also when the practice's own row is not yet. The program copies the mark as it is | OWNER: [2026-12-22](../decisions/owner-questions.md#the-api-inventories-questions-2026-12-22) |
 | 45 | Edit Provider, of an old provider | A Blue Cross ID that is missing (NULL) stays so: no window shows or changes that number, and the save does not have it. The program writes an empty text over it with any other change; both read the same | BUG |
+| 46 | The reports and dashboards that a user group may open | A line for each right that was given or taken. The program writes one more, "Permission '...' changes made for '...'", also when nothing was changed | BUG |
 
 BUG 22, OWNER 10 (rows 1, 2, 6, 12, 13, 16, 26, 28, 29, 44), closed by the API 10 (rows 14, 22, 27, 30, 38 to 43), by the program 0, none open; what was row 8 is [fixed in the program](#fixed-in-the-program-with-it), and what was row 11, a password that is the
 user's name, is [refused by the program too](ANS-ACCESS.md#new-passwords); what was row 21, that Up and Down in Provider Setup need Provider Add or Provider Edit, the program asks too

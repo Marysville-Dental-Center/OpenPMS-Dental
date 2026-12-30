@@ -46,6 +46,14 @@ namespace ApiTrialTests.Actions {
 				Select<RxDef>(x,form,"gridMain",y => y.RxDefNum==x.Keys["template"]);
 				Press(form,"butOK_Click");
 			})),
+			new TrialAction("A prescription is written, with the line of the chart",ArrangeRx,x => {//ControlChart.Tool_Rx_Click
+				InRxSelect(x,form => {
+					Answer(x,nameof(FormRxEdit),y => Press(y,"butSave_Click"));
+					Select<RxDef>(x,form,"gridMain",y => y.RxDefNum==x.Keys["template"]);
+					Press(form,"butOK_Click");
+				});
+				RxPats.LogCreated(x.Keys["patient"]);
+			}),
 			new TrialAction("A prescription is written by hand",ArrangeRx,x => InRxSelect(x,form => {
 				Answer(x,nameof(FormRxEdit),y => {
 					Type(y,"textDrug","Trial ibuprofen 600 mg");

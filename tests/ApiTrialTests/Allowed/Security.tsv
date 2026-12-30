@@ -69,3 +69,5 @@ Database Maintenance fixes ProviderMissingFromDB	Value	dbmlog	FKey	#	#	SECURITY 
 Database Maintenance fixes ProviderMissingFromDB	Value	provider	ItemOrder	#	#	SECURITY 37
 Old entries of the Audit Trail are deleted	Value	securitylog	LogText	# Audit Trail entries up to * deleted.	Deletion of Audit Trail entries up to * started.	SECURITY 27
 Old entries of the Audit Trail are deleted	Added	securitylog			PermType=28, *LogText=# Audit Trail entries up to * deleted.*	SECURITY 27
+A report is allowed to a user group	Added	securitylog		PermType=#, *LogText=Permission '*' changes made for *		SECURITY 46
+A dashboard is allowed to a user group	Added	securitylog		PermType=#, *LogText=Permission '*' changes made for *		SECURITY 46
