@@ -65,12 +65,12 @@ namespace OpenPmsDentalBusiness{
 			if(PrefC.HasClinicsEnabled) {
 				List<string> listAllClinicAcctNums=Clinics.GetWhere(x => !string.IsNullOrWhiteSpace(x.MedLabAccountNum)).Select(x => x.MedLabAccountNum).ToList();
 				if(listClinicsSelected.Any(x => x.ClinicNum==0) && listAllClinicAcctNums.Count>0) {//include "Unassigned" medlabs
-					listWhereClauseStrs.Add("medlab.PatAccountNum NOT IN ("+string.Join(",",listAllClinicAcctNums)+")");
+					listWhereClauseStrs.Add("medlab.PatAccountNum NOT IN ("+string.Join(",",listAllClinicAcctNums.Select(x => "'"+POut.String(x)+"'"))+")");
 				}
 				bool isUnassignedSelected=listClinicsSelected.Any(x => x.ClinicNum==0);
 				listClinicsSelected.RemoveAll(x => x.ClinicNum<=0 || string.IsNullOrWhiteSpace(x.MedLabAccountNum));
 				if(listClinicsSelected.Count>0) {
-					listWhereClauseStrs.Add("medlab.PatAccountNum IN ("+string.Join(",",listClinicsSelected.Select(x => x.MedLabAccountNum))+")");
+					listWhereClauseStrs.Add("medlab.PatAccountNum IN ("+string.Join(",",listClinicsSelected.Select(x => "'"+POut.String(x.MedLabAccountNum)+"'"))+")");
 				}
 				else if(!isUnassignedSelected) {
 					listWhereClauseStrs.Add("FALSE");//none of the clinics selected has an account number, so no lab is theirs

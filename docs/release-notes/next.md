@@ -1386,6 +1386,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Medical Labs: the one-time reading of old messages keeps the labs whose message cannot be read; it deleted them.
 - Medical Labs: a lab without results can be deleted; it ended with an error.
 - Medical Labs: a lab or a result that came without a status is shown without one. It showed as Corrected, and choosing another ordering provider stored that.
+- Medical Labs with clinics: a clinic's account number at the laboratory can have letters. One with a letter gave an error in place of the list, and one that begins with 0 also showed the labs of the same number without the 0.
+- Medical Labs: a lab whose specimen number has a comma opens.
 - **Medical lab messages** ([port note](../port-notes/BUGS-MEDLAB.md), with lists an administrator can make of labs to look at):
   - A note of an order that has no result yet stays with that order; it could be added to a result of the order before it. Its PDF is kept; it was left out. Notes after the order or a specimen, and specimens before the results, are kept too.
   - When two patients have the same name and birth date, neither gets the lab: it waits in Medical Labs without a patient, for you to attach. The first of the two got it.

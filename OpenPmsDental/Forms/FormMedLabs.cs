@@ -34,10 +34,14 @@ namespace OpenPmsDental {
 			textDateStart.Text=DateTime.Today.AddMonths(-3).ToShortDateString();//default list to start with showing the last three months
 			//One time reconcile may need to be run to create embedded PDFs for MedLabs that are not attached to a patient.
 			if(!PrefC.GetBool(PrefName.MedLabReconcileDone) && PrefC.AtoZfolderUsed!=DataStorageType.InDatabase) {
-				int countMedLabs=MedLabs.GetCountForPatient(0);
+				string textWithoutPatient=GetTextWithoutPatient();
+				if(textWithoutPatient==null) {
+					Close();
+					return;
+				}
 				if(MessageBox.Show(this,Lan.g(this,"There are MedLabs in the database that have not been associated with a patient.\r\nA one time "
 					+"reconciliation must be performed that will reprocess the HL7 messages for these MedLabs.  This can take some time.\r\nDo you want to "
-					+"continue?\r\nNumber of MedLabs not associated with a patient")+": "+countMedLabs+".","",MessageBoxButtons.YesNo)==DialogResult.No)
+					+"continue?")+"\r\n"+textWithoutPatient+".","",MessageBoxButtons.YesNo)==DialogResult.No)
 				{
 					Close();
 					return;
@@ -122,6 +126,32 @@ namespace OpenPmsDental {
 				checkOnlyNoPat.Checked=false;
 			}
 			Application.DoEvents();
+			DateTime dateEnd=PIn.Date(textDateEnd.Text);
+			Clinic clinic=new Clinic();
+			if(PrefC.HasClinicsEnabled) {
+				clinic=_listClinicsUser[comboClinic.SelectedIndex];
+			}
+			if(IsReadThroughApi) {
+				Reads_Ask(PIn.Date(textDateStart.Text),dateEnd,clinic.ClinicNum);
+				return;
+			}
+			if(dateEnd==DateTime.MinValue) {
+				dateEnd=DateTime.MaxValue;
+			}
+			Cursor=Cursors.WaitCursor;
+			List<Clinic> listClinicsSelected=new List<Clinic>();
+			if(clinic.ClinicNum==-1) {//"All" clinic
+				listClinicsSelected=_listClinicsUser.FindAll(x => x.ClinicNum>0);
+				listClinicsSelected.Add(new Clinic());//those without a clinic, for everybody (owner, 2026-12-27)
+			}
+			else {//a single clinic was selected, either the "Unassigned" clinic or a regular clinic
+				listClinicsSelected.Add(clinic);
+			}
+			ShowOrders(GetOrders(PIn.Date(textDateStart.Text),dateEnd,listClinicsSelected));
+			Cursor=Cursors.Default;
+		}
+
+		private void ShowOrders(List<MedLabOrderShown> listMedLabOrdersShown) {
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			gridMain.Columns.Add(new GridColumn("Date & Time Reported",136,GridSortingStrategy.DateParse));//most recent date and time a result came in
@@ -135,60 +165,23 @@ namespace OpenPmsDental {
 				gridMain.Columns.Add(new GridColumn("Clinic",150));
 			}
 			gridMain.ListGridRows.Clear();
-			GridRow row;
-			DateTime dateEnd=PIn.Date(textDateEnd.Text);
-			if(dateEnd==DateTime.MinValue) {
-				dateEnd=DateTime.MaxValue;
-			}
-			Cursor=Cursors.WaitCursor;
-			Clinic clinic=new Clinic();
-			if(PrefC.HasClinicsEnabled) {
-				clinic=_listClinicsUser[comboClinic.SelectedIndex];
-			}
-			List<Clinic> listClinicsSelected=new List<Clinic>();
-			if(clinic.ClinicNum==-1) {//"All" clinic
-				listClinicsSelected=_listClinicsUser.FindAll(x => x.ClinicNum>0);
-				listClinicsSelected.Add(new Clinic());//those without a clinic, for everybody (owner, 2026-12-27)
-			}
-			else {//a single clinic was selected, either the "Unassigned" clinic or a regular clinic
-				listClinicsSelected.Add(clinic);
-			}
-			List<MedLab> listMedLabs=MedLabs.GetOrdersForPatient(_patientSelected,checkIncludeNoPat.Checked,checkOnlyNoPat.Checked,PIn.Date(textDateStart.Text),
-				dateEnd,listClinicsSelected);
-			List<Patient> listPatients=Patients.GetLimForPats(listMedLabs.Select(x => x.PatNum).Where(x => x>0).Distinct().ToList());
-			for(int i = 0;i<listMedLabs.Count;i++) {
-				row=new GridRow();
-				row.Cells.Add(listMedLabs[i].DateTimeReported.ToString("MM/dd/yyyy hh:mm tt"));
-				row.Cells.Add(listMedLabs[i].DateTimeEntered.ToString("MM/dd/yyyy hh:mm tt"));
-				if(listMedLabs[i].IsPreliminaryResult) {//check whether the test or any of the most recent results for the test is marked as preliminary
-					row.Cells.Add(MedLabs.GetStatusDescript(ResultStatus.P));
-				}
-				else {
-					row.Cells.Add(listMedLabs[i].IsStatusMissing ? "" : MedLabs.GetStatusDescript(listMedLabs[i].ResultStatus));
-				}
-				
-				string nameFL="";
-				Patient patient=listPatients.Find(x => x.PatNum==listMedLabs[i].PatNum); 
-				if(patient!=null) {
-					nameFL=patient.GetNameFLnoPref();
-				}
-				row.Cells.Add(nameFL);
-				row.Cells.Add(Providers.GetAbbr(listMedLabs[i].ProvNum));//will be blank if ProvNum=0
-				row.Cells.Add(listMedLabs[i].SpecimenID);
-				row.Cells.Add(listMedLabs[i].ObsTestDescript);
+			for(int i=0;i<listMedLabOrdersShown.Count;i++) {
+				MedLabOrderShown medLabOrderShown=listMedLabOrdersShown[i];
+				GridRow row=new GridRow();
+				row.Cells.Add(medLabOrderShown.DateTimeReported.ToString("MM/dd/yyyy hh:mm tt"));
+				row.Cells.Add(medLabOrderShown.DateTimeEntered.ToString("MM/dd/yyyy hh:mm tt"));
+				row.Cells.Add(medLabOrderShown.Status);
+				row.Cells.Add(medLabOrderShown.PatientName);
+				row.Cells.Add(Providers.GetAbbr(medLabOrderShown.ProvNum));//will be blank if ProvNum=0
+				row.Cells.Add(medLabOrderShown.SpecimenID);
+				row.Cells.Add(medLabOrderShown.Tests);
 				if(PrefC.HasClinicsEnabled) {
-					string clinicDesc="";
-					Clinic clinicLabAcct=_listClinicsLabAcct.Find(x => x.MedLabAccountNum==listMedLabs[i].PatAccountNum);
-					if(clinicLabAcct!=null) {
-						clinicDesc=clinicLabAcct.Description;
-					}
-					row.Cells.Add(clinicDesc);
+					row.Cells.Add(medLabOrderShown.Clinic);
 				}
-				row.Tag=listMedLabs[i].PatNum.ToString()+","+listMedLabs[i].SpecimenID+","+listMedLabs[i].SpecimenIDFiller;
+				row.Tag=medLabOrderShown;
 				gridMain.ListGridRows.Add(row);
 			}
 			gridMain.EndUpdate();
-			Cursor=Cursors.Default;
 		}
 
 		private void comboClinic_SelectedIndexChanged(object sender,EventArgs e) {
@@ -196,24 +189,14 @@ namespace OpenPmsDental {
 		}
 		
 		private void gridMain_CellDoubleClick(object sender,ODGridClickEventArgs e) {
+			MedLabOrderShown medLabOrderShown=(MedLabOrderShown)gridMain.ListGridRows[e.Row].Tag;
 			using FormMedLabEdit formMedLabEdit=new FormMedLabEdit();
-			long patNum=0;
-			string[] stringArrayPatSpecimenIds=gridMain.ListGridRows[e.Row].Tag.ToString().Split(',');
-			if(stringArrayPatSpecimenIds.Length>0) {
-				patNum=PIn.Long(stringArrayPatSpecimenIds[0]);//if PatNum portion of the tag is an empty string, patNum will remain 0
+			formMedLabEdit.PatCur=Patients.GetPat(medLabOrderShown.PatNum);//could be null if PatNum=0
+			formMedLabEdit.ListMedLabs=MedLabs.GetForPatAndSpecimen(medLabOrderShown.PatNum,medLabOrderShown.SpecimenID,medLabOrderShown.SpecimenIDFiller);
+			using(Reads_BeginSaves()) {
+				formMedLabEdit.ShowDialog();
 			}
-			formMedLabEdit.PatCur=Patients.GetPat(patNum);//could be null if PatNum=0
-			string specimenId="";
-			string specimenIdFiller="";
-			if(stringArrayPatSpecimenIds.Length>1) {
-				specimenId=stringArrayPatSpecimenIds[1];
-			}
-			if(stringArrayPatSpecimenIds.Length>2) {
-				specimenIdFiller=stringArrayPatSpecimenIds[2];
-			}
-			formMedLabEdit.ListMedLabs=MedLabs.GetForPatAndSpecimen(patNum,specimenId,specimenIdFiller);//patNum could be 0 if this MedLab is not attached to a pat
-			formMedLabEdit.ShowDialog();
-			FillGrid();
+			FillGridAgain();
 		}
 
 		private void checkIncludeNoPat_Click(object sender,EventArgs e) {
@@ -232,7 +215,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butRefresh_Click(object sender,EventArgs e) {
-			FillGrid();
+			FillGridAgain();
 		}
 
 		private void butCurrent_Click(object sender,EventArgs e) {

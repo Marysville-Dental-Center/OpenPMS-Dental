@@ -109,22 +109,24 @@ The older windows of lab panels (`FormEhrLabPanels`, `FormEhrLabPanelEdit`, `For
 
 # Part 6. Medical labs: the design
 
-Compared again at `d7f1bb712`, whose client has `listMedLabOrders`, `getMedLabReport`, `getMedLabResultHistory` and `getMedLabMessage`. Switched off (`ApiArea.Clinical`), as every read; the direct way stays as it is but for MD3.
+Compared again at `1f9aeda8b`, whose client has `listMedLabOrders`, `getMedLabReport` and `getMedLabMessage`. Switched off (`ApiArea.Clinical`), as every read; the direct way stays as it is but for MD3 and MD5.
+
+**Built so far:** the list (`FormMedLabs`, `MedLabReads`, `MedLabWindowTests`). It still opens the lab from the database: Medical Lab Edit waits for the last line of this part.
 
 | Window | Calls | |
 |---|---|---|
 | Medical Labs (`FormMedLabs`) | `listMedLabOrders`: 1 for each filter, more for more than 1000 rows | `ApiListWindow`; the key of a row is `MedLabNum` |
-| Before the list, once for each practice | `listMedLabs` with `Unmatched=Only`: the count alone | reports, as today, not rows of the list |
+| Before the list, once for each practice | `listMedLabOrders` with `Unmatched=Only` and `Limit=0`: the count alone | specimens, not reports, and the question says so |
 | Medical Lab Edit (`FormMedLabEdit`) | `getMedLabReport`: 1 | also from an alert (`FormOpenDental`), which has the number of a report |
-| Result history (`FormMedLabResultHist`) | `getMedLabResultHistory`: 1 | |
-| HL7 message (`FormMedLabHL7MsgText`) | `getMedLabMessage`: 1 for each message that is chosen | the image folder is not read then |
+| Result history (`FormMedLabResultHist`) | none | the report has all results of the specimen |
+| HL7 message (`FormMedLabHL7MsgText`) | `getMedLabMessage`: 1 for each message, when the window opens, as its list shows when each was written | the image folder is not read then |
 | Choose the patient (`FormMedLabPatSelect`) | `getPatient`: 1, when another is chosen | the rest it is handed |
 
 **The list.**
 
 - "All" leaves `ClinicNums` out, "Unassigned" is 0, a clinic is its number. One difference to today: with "All", the direct way leaves out the labs of a clinic that is hidden, as it names the account numbers of those it offers; the API shows them.
   Nobody could find these labs in the list, so the answer of the API is the better one, and the direct way goes.
-- The row is opened by its `MedLabNum`, so MD4 is gone with the switch. A row without a status is blank, a preliminary one says so by `IsPreliminary`: one question in place of one for each row.
+- The row will be opened by its `MedLabNum`, so MD4 is gone with the switch. A row without a status is blank, a preliminary one says so by `IsPreliminary`: one question in place of one for each row.
 - The list is asked again after Medical Lab Edit, through `Saves`, whatever was done there.
 
 **The report.** `MedLabReportData` makes of the answer what the window works with today: the `MedLab` rows of the specimen, the latest first, each with its results set, so that nothing is read when `ListMedLabResults` is used, and the laboratories.
@@ -136,7 +138,13 @@ Compared again at `d7f1bb712`, whose client has `listMedLabOrders`, `getMedLabRe
 
 **Open:** the printed report asks for the same reports again, up to three times (`SheetFiller`, `SheetDataTableUtil`). These are the forms' files: told to their owner, not changed here.
 
-**MD3, corrected in the direct way:** the account numbers stand in quotes. Before, one with a letter gave an error in place of the list, and one that begins with 0 found the same number without it.
+**MD3, corrected in the direct way:** the account numbers stand in quotes. Before, one with a letter gave an error in place of the list, and one that begins with 0 found the same number without it (`ClinicsOfAllTests`).
+
+**MD5, corrected in the direct way:** the row held patient, specimen and the laboratory's specimen in one text with commas, and was taken apart again when it was opened: a specimen number with a comma opened nothing. The row holds the three now.
+
+**Whose the message is: open.** Medical Lab Edit warns when the laboratory's message names another patient than the chart (`MedLabPatientCheck.GetDifference`). Charts merged into the patient's count too, and the answer does not have them; and while `PatientDOBMasked` is on the
+answer leaves the chart's birth date out for everybody, though the message still has its own. From this answer the client would warn wrongly, or not where it must. So the service says it, by the rule of its own alert at the import (`PatientDifference` of each report, asked for),
+and Medical Lab Edit reads through the API only when it is there.
 
 # Part 7. What the API doesn't have
 

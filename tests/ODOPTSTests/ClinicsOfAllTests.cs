@@ -477,6 +477,28 @@ namespace ODOPTSTests {
 			Assert.AreEqual("none",Shown(_clinicOwn,new Clinic()));
 			Assert.AreEqual("other none",Shown(_clinicOther,new Clinic()));
 		}
+
+		///<summary>An account number with a letter gave an error in place of the list, and one that begins with 0 found the same number without it.</summary>
+		[TestMethod]
+		public void MedicalLabs_AnAccountNumberIsAText() {
+			string number=(DateTime.Now.Ticks%100000000).ToString();
+			long NewLab(string patAccountNum) {
+				return Crud.MedLabCrud.Insert(new MedLab { PatNum=NewPatNum(0,"Lab"),ProvNum=_provNum,PatAccountNum=patAccountNum,SpecimenID="S"+Guid.NewGuid().ToString("N").Substring(0,10),
+					DateTimeReported=DateTime.Today.AddHours(8),ResultStatus=ResultStatus.F });
+			}
+			foreach(string account in new[] { "A'B"+number,"0"+number }) {
+				DataCore.NonQ("UPDATE clinic SET MedLabAccountNum='"+POut.String(account)+"' WHERE ClinicNum="+POut.Long(_clinicOther.ClinicNum));
+				Clinics.RefreshCache();
+				long medLabNum=NewLab(account);
+				long medLabNumLike=NewLab(number);
+				string Shown(Clinic clinic) {
+					List<long> listMedLabNums=MedLabs.GetOrdersForPatient(null,false,false,DateTime.Today,DateTime.Today,new List<Clinic> { clinic }).Select(x => x.MedLabNum).ToList();
+					return listMedLabNums.Contains(medLabNum)+" "+listMedLabNums.Contains(medLabNumLike);
+				}
+				Assert.AreEqual("True False",Shown(Clinics.GetClinic(_clinicOther.ClinicNum)),account);
+				Assert.AreEqual("False True",Shown(new Clinic()),account);
+			}
+		}
 		#endregion Referrals and medical labs
 
 		#region Reports whose All took every clinic
