@@ -126,14 +126,16 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(2,CountSaves());
 		}
 
-		///<summary>Each row goes with the time that the window read, once the API takes it: before that it would refuse the whole save.</summary>
+		///<summary>Each row goes with the time that the window read, so that the API finds a change between the program's look and the save.</summary>
 		[TestMethod]
-		public void TheRowsGoWithTheTimesThatTheWindowRead_OnceTheApiTakesThem() {
+		public void TheRowsGoWithTheTimesThatTheWindowRead() {
 			B.ClaimRowsKnown claimRowsKnown=new B.ClaimRowsKnown();
 			claimRowsKnown.Read(ReadStored());
 			Assert.IsTrue(Save(claimRowsKnown,ReadStored(),out string errorText),errorText);
-			bool isTaken=typeof(ClaimEditSaveClaimProcsItem).GetProperty("SecDateTEdit")!=null;
-			Assert.IsTrue(Fake.Calls.Last(x => x.OperationId=="saveClaimEdit").BodyJson!["ClaimProcs"]!.AsArray().All(x => (x!["SecDateTEdit"]!=null)==isTaken));
+			foreach(B.ClaimProc claimProc in _listStored) {
+				string time=(string)Fake.Calls.Last(x => x.OperationId=="saveClaimEdit").BodyJson!["ClaimProcs"]!.AsArray().Single(x => ((long)x!["ClaimProcNum"]!)==claimProc.ClaimProcNum)!["SecDateTEdit"]!;
+				Assert.AreEqual(claimProc.SecDateTEdit,PracticeClock.FromApi(DateTimeOffset.Parse(time,System.Globalization.CultureInfo.InvariantCulture)));
+			}
 		}
 
 		///<summary>The window's own payment, split or save makes, changes and removes rows: its next save goes. What somebody else had changed before it is still unknown.</summary>

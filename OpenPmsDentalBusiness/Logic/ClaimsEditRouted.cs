@@ -115,10 +115,6 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>409: a row is not stored as the window read it.</summary>
 		private const string CodeRowChanged="row_changed";
-		private const string NameRowRead="SecDateTEdit";
-		///<summary>UNTIL saveClaimEdit.ClaimProcs.SecDateTEdit is in the generated client: an API that does not know the member refuses the whole save because of it. The program's own look at the rows
-		///(ClaimRowsKnown.IsChanged) comes before it either way.</summary>
-		private static readonly bool IsRowReadTaken=typeof(ClaimEditSaveClaimProcsItem).GetProperty(NameRowRead)!=null;
 
 		///<summary>What Edit Claim's save writes (ClaimEdit.UpdateClaim): the claim, its attached images (all of them, each with the kind recorded
 		///while the window was open, else left as recorded), the value codes and condition codes when the window has them (null leaves them), and the
@@ -166,8 +162,8 @@ namespace OpenPmsDentalBusiness {
 					JsonObject jsonObjectClaimProc=MakeClaimProcUpdateJson(claimProc);
 					jsonObjectClaimProc["ClaimProcNum"]=claimProc.ClaimProcNum;
 					DateTime? dateTimeRead=claimRowsKnown?.GetTime(claimProc.ClaimProcNum);
-					if(IsRowReadTaken && dateTimeRead?.Year>1880) {//another one stored: 409 row_changed, and nothing is written
-						jsonObjectClaimProc[NameRowRead]=JsonValue.Create(PracticeClock.ToApiOrByThisComputer(dateTimeRead.Value));
+					if(dateTimeRead?.Year>1880) {//another one stored: 409 row_changed, and nothing is written
+						jsonObjectClaimProc[nameof(ClaimEditSaveClaimProcsItem.SecDateTEdit)]=JsonValue.Create(PracticeClock.ToApiOrByThisComputer(dateTimeRead.Value));
 					}
 					jsonArrayClaimProcs.Add(jsonObjectClaimProc);
 				}
@@ -217,7 +213,8 @@ namespace OpenPmsDentalBusiness {
 		///other work changed meanwhile is kept (in claim too), or the save refused when the window changed it as well. A claim set to Sent that the API receives as no payment asks about the next
 		///insurance's claims first (next_insurance_claims, primary_claims): what a Print or Send answer names, the program prints or sends once the claim is saved (ClaimsNextInsurance), after
 		///actionSaved, what the window still writes itself. claimToSendOfSave: for a claim that waits to be sent, whose row and check the save brings; claimSeen.AfterOwnWrite is then the caller's.
-		///claimRowsKnown: the claim's rows as the window read them; when the stored ones are others, nothing is saved (ClaimRowsKnown.IsSaveRefused).</summary>
+		///claimRowsKnown: the claim's rows as the window read them; when the stored ones are others, nothing is saved (ClaimRowsKnown.IsSaveRefused). Each row goes with the time that the window read, for the API
+		///to compare once more before it writes.</summary>
 		public static bool SaveClaim(Claim claim,List<ClaimValCodeLog>? listClaimValCodeLogs,ClaimCondCodeLog? claimCondCodeLog,List<ClaimProc>? listClaimProcs,
 			IReadOnlyDictionary<string,ImageType>? dictImageTypes,Func<ApiQuestion,string?> funcAsk,out string errorText,out string eTagSaved,bool isNew=false,
 			bool isRecalculate=false,string? context=null,ClaimSeen? claimSeen=null,Action? actionSaved=null,Api.ClaimsArea.ClaimToSendOfSave? claimToSendOfSave=null,

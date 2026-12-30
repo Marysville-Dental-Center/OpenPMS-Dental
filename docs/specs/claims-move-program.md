@@ -153,7 +153,8 @@ splits made. At a save it reads the ETag, then the row, and compares:
 **The claim's rows** (`ClaimRowsKnown`, 2026-12-30). `ClaimSeen` compares the claim's own columns only, and the version (ETag) that is read just before the save says nothing of the rows. So a payment that arrived while the
 window was open (somebody else's, an ERA's, or the window's own whose answer was lost) was written over by Mark All Received, or by a changed clinic, with the rows as the window had read them: the procedure was received with
 0.00. Edit Claim now knows every row of the claim with its `SecDateTEdit`, as it read them last or as its own writes left them. After the ETag is read, the stored rows are compared: when one is new, gone or another,
-nothing is written, the window shows the rows as they are now, what was typed elsewhere stays, and staff read why. A 412, or a 409 `row_changed`, between that look and the save says the same and is not repeated. Recalculate
+nothing is written, the window shows the rows as they are now, what was typed elsewhere stays, and staff read why. The rows that the save writes go with these times
+(`ClaimProcs.SecDateTEdit`), so that the API finds a change after that look. A 412, or a 409 `row_changed`, says the same and is not repeated. Recalculate
 does the same, and Mark All Received after By Procedure and Pay in Place (`updateClaimProc`), which also leaves each row that is not waiting any more.
 
 | What the window does | How its rows are known after it |
