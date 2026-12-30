@@ -102,7 +102,13 @@ namespace ImagingCapture.Recovery {
 				}
 			}
 			return new JsonObject { ["Count"]=listCounted.Count,["PatNums"]=new JsonArray(listCounted.Select(x => x.PatNum).Where(x => x>0).Distinct().OrderBy(x => x).Take(MAX_PATNUMS).Select(x => (JsonNode?)JsonValue.Create(x)).ToArray()),
-				["Oldest"]=listCounted.Count==0 ? null : PracticeClock.ToApiText(listCounted.Min(x => x.DateTimeTaken)) };
+				["Oldest"]=listCounted.Count==0 ? null : ToText(listCounted.Min(x => x.DateTimeTaken)) };
+		}
+
+		///<summary>Never opens a session and never throws: the heartbeat goes out while nobody is signed in too, when the practice's time zone is not known. Then it is this computer's, whose clock
+		///the image has its time from.</summary>
+		private static string? ToText(DateTime dateTime) {
+			return PracticeClock.ToApiOrByThisComputer(dateTime)?.ToString(PracticeClock.FORMAT,CultureInfo.InvariantCulture);
 		}
 
 		///<summary>The heartbeat was answered: the server is there, and what waits is being sent. While it was away nothing is counted for having waited.</summary>

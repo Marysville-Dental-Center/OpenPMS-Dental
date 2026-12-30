@@ -348,7 +348,8 @@ namespace ImagingCapture.Tests {
 			}
 		}
 
-		///<summary>On a remote desktop each program knows only its own user, and all of them have the same folders: what waits counts once it waited at the heartbeat before, and what was refused at once.</summary>
+		///<summary>On a remote desktop each program knows only its own user, and all of them have the same folders: what waits counts once it waited at the heartbeat before, and what was refused at once.
+		///Nobody is signed in here and no API address is set: the heartbeat must not fail for the practice's time zone, which is not known then.</summary>
 		[TestMethod]
 		public void TheHeartbeat_CountsWhatWasRefused_AndWhatNobodySends() {
 			using(RecoveryHarness harness=Kept(new FilingStore { CodeRefused="patient_deleted" })) {

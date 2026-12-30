@@ -64,7 +64,7 @@ DI/ is `OpenPmsDentalBusiness/Data Interface/`, B/ `OpenPmsDentalBusiness/`, MM/
   told how many images taken there are not in the charts, and where to file them. An unassigned capture for another reason isn't counted.
 - **The computer's heartbeat tells the server** (`recordComputerHeartbeat`, `ImagesNotTaken` with the number, the patients and the oldest), which keeps one workflow alert for whoever may create images, until the number is 0.
   What was refused counts at once; what waits counts when it waited at the last answered heartbeat too, so that all programs on a remote desktop, which share the folders and know only their own user, say the same.
-  Said only to a server that lists the feature `ImagesNotTaken` at `/computers`; 0 is said once.
+  Said only to a server that lists the feature `ImagesNotTaken` at `/computers`; 0 is said once. While nobody is signed in the practice's time zone is not known, and the oldest has the offset of this computer: the heartbeat goes out all the same.
 - **A 16-bit X-ray** that could only be filed as its 8-bit copy by then waits for a person, who sees that first, as always.
 - **A new mount** whose save got no answer has the same key when it is asked for again within two minutes, so there is one. When that mount was deleted since, or the key is another mount's, it gets a new key.
 - **A slot that was filled meanwhile** keeps its image; the new one is beside it, unmounted.
