@@ -28,7 +28,8 @@ A program or .cmd file that stops the kit's service with the argument stop, star
 that need the service away for a moment are not in the lists.
 
 .PARAMETER Areas
-The areas, comma-separated. Reads: what the program reads, both ways compared (tests\ApiTrialTests\README.md, "Reads").
+The areas, comma-separated. Reads: what the program reads, both ways compared (tests\ApiTrialTests\README.md, "Reads"). Windows: every window of the program is opened with every area on
+(docs\specs\complete-run.md; -Action: only what of the main window has these words; -Results with the folder of a run before goes on after it).
 
 .PARAMETER Action
 Only the actions (or reads) with these words in their names; several are separated by ;;. Such a run never counts as a pass.
@@ -57,6 +58,9 @@ Where the copy goes. Default: %TEMP%\opms-api-trial.
 
 .PARAMETER Results
 The folder of the results and logs, for one run only. Default: a new one in %TEMP%\opms-api-trial.
+
+.PARAMETER Unserved
+Only with -Areas Windows: a file with the operations that this service does not have yet, one in each line, and a word about it behind a tab. The table marks them.
 #>
 [CmdletBinding()]
 param(
@@ -73,12 +77,13 @@ param(
 	[int]$MinutesPerArea = 60,
 	[double]$MinFreeGB = 5,
 	[string]$WorkFolder = (Join-Path $env:TEMP 'opms-api-trial'),
-	[string]$Results = ''
+	[string]$Results = '',
+	[string]$Unserved = ''
 )
 $ErrorActionPreference = 'Stop'
 if ($ServiceCommand -and -not (Test-Path -LiteralPath $ServiceCommand -PathType Leaf)) { throw "-ServiceCommand: there is no file $ServiceCommand." }
 if ($WithoutClinics -and $Areas -ne 'Reads') { throw '-WithoutClinics is only for -Areas Reads.' }
-if (($Refusals -or $Together) -and ($Areas -split ',') -contains 'Reads') { throw 'Reads takes neither -Refusals nor -Together: it changes nothing.' }
+if (($Refusals -or $Together) -and ($Areas -split ',') -match '^(Reads|Windows)$') { throw 'Reads and Windows take neither -Refusals nor -Together.' }
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $root 'tools\Initialize-BuildEnvironment.ps1')
 $vstest = Get-BuildToolPath -Tool VsTest -Toolset 2026
@@ -126,12 +131,13 @@ try {
 	$env:OPMS_API_TRIAL_MINUTES = "$MinutesPerArea"
 	$env:OPMS_API_TRIAL_RESULTS = $Results
 	$env:OPMS_API_TRIAL_ROOT = $root
+	$env:OPMS_API_TRIAL_UNSERVED = $Unserved
 	$env:VSTEST_TELEMETRY_OPTEDIN = ''
 	$env:TESTINGPLATFORM_TELEMETRY_OPTOUT = '1'
 	foreach ($area in ($Areas -split ',')) {
 		$env:OPMS_API_TRIAL_AREAS = $area
 		$env:OPMS_API_TRIAL_READS = if ($area -ne 'Reads') { '' } elseif ($Action) { $Action } else { 'all' }
-		$tests = if ($area -eq 'Reads') { 'ApiTrialTests.ReadsRoutedTests' } else { 'ApiTrialTests.RoutedTests' }
+		$tests = if ($area -eq 'Reads') { 'ApiTrialTests.ReadsRoutedTests' } elseif ($area -eq 'Windows') { 'ApiTrialTests.WindowsRoutedTests' } else { 'ApiTrialTests.RoutedTests' }
 		$log = Join-Path $Results "$area-$ending.log"
 		$result = Join-Path $Results "$area-$ending.txt"
 		if (Test-Path -LiteralPath $result) { Remove-Item -LiteralPath $result -Force -Confirm:$false }

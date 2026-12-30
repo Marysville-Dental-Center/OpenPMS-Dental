@@ -32,6 +32,8 @@
     <ProjectReference Include="..\TestProbeHost\TestProbeHost.csproj" />
     <!-- READS-G10: its fake OpenPMS API stands in for the service, for the tests of the reads (Reads\ReadsStandIn.cs). -->
     <ProjectReference Include="..\OpenPmsApiTests\OpenPmsApiTests.csproj" />
+    <!-- The complete run (Windows\): the program with its main window, driven from a second thread. -->
+    <ProjectReference Include="..\WindowChecksTests\WindowChecksTests.csproj" />
     <!-- PDFium's pdfium.dll (x64) beside the tests, for Compare\PdfText.cs (the program's reference does not bring it). -->
     <PackageReference Include="bblanchon.PDFium.Win32" />
   </ItemGroup>

@@ -1,0 +1,56 @@
+# The complete run: every window with every area on
+
+One run of the built program in which every area is read and saved through the OpenPMS API, against a real service with made-up patients. It opens what can be opened and writes down, for each window, whether it works and how long it takes.
+It judges no amounts and no texts: that is what the comparisons of [the trial](api-trial.md) are for. It finds what they can't: a window that doesn't open, asks for something the service doesn't have, or still asks the database.
+
+## What it uses
+
+| Part | From |
+|---|---|
+| the service, its database, its reset, the guard that nothing reaches the outside, and the recorder of every request with its status | the trial's kit (`tests/ApiTrialTests`: `KitPair`, `TrialGuard`, `RequestRecorder`) |
+| the program with its main window in a process of its own, driven by a second thread | the window checks (`tests/WindowChecksTests/InProc`: `ProgramDriver`, `Ui`) |
+| who asks the database | [NoDatabaseWatch](../../tools/NoDatabaseWatch/README.md), loaded into that process |
+
+The areas are switched on for that process alone, by the tests' own switches; the lists of the program (`ApiRouting.AreasInThisBuild`, `AreasReadInThisBuild`) are not touched. The code is in `tests/ApiTrialTests/Windows`.
+
+## Start it
+
+Build `tests/ApiTrialTests` and `tools/NoDatabaseWatch`, then `tools/ApiTrial/Run-ApiTrial.ps1 -Areas Windows` with the kit's `-Settings`, `-Reset` and `-Service`. `-MinutesPerArea` is its time.
+
+- `-Action "menu:Setup;;module:"`: of the main window, only what has one of these words.
+- `-Results <folder of a run before>`: goes on where that one stopped. Nothing is pressed twice.
+- A file `windows-stop` in the results folder ends the run after the press that is going on.
+- `OPMS_API_TRIAL_STACK` with the path of .NET's tool `dotnet-stack`: a window that doesn't answer is written down with where its thread stands.
+- `-Unserved <file>`: the operations that this service does not have yet, with a word about each. The table marks them, so that they aren't taken for faults.
+
+Without a service, `WindowRunTests` runs the same against a scratch database, for one window. `OPMS_API_TRIAL_WINDOWS` names others.
+
+## How a window is reached
+
+By itself, as staff do: with a made-up patient who has the most kinds of records, every item of the main menu, every tool bar button, each module, and in it every button, link, tab and page, the first row of each grid by a double click, and what a right click on it offers; in the schedule the first
+appointment and an empty time. A window that opens for the first time is treated the same way, up to six windows deep. One that was seen is closed at once. A window whose button closes it is opened again for the rest.
+
+- **Save** comes last in each window, once, with nothing changed. The table has a column for it, apart from the opening. The kit's next reset undoes what it wrote.
+- **Not pressed:** what prints, sends, calls, charges, uses a device, starts another program, takes something away, or ends the session. The words are in `notpressed.tsv`; the list of presses says each one with its reason, so nothing is passed over in silence.
+- **Message boxes** get No, else Cancel, else OK, and their words are kept. A file dialog is cancelled.
+- **Nothing leaves the process:** a window with a browser in it therefore can't fill it. What the program sends to the outside goes to a proxy that isn't there, and the windows stand on a desktop of their own,
+  where nobody sees them. Windows itself refuses it the clipboard, the computer's settings, and any other program.
+
+A window that doesn't answer within a minute, or a press that ends the program, costs one line: the process is ended, and the run goes on in a new one.
+
+What isn't reached this way: drawings that are clicked (the tooth chart, an image), right-click menus of WPF windows, and windows that only another program or a device opens. `not reached` in the table is therefore a question, not a fault.
+
+## The result
+
+`Windows.tsv`, one row for each window of the program:
+
+| Verdict | Meaning |
+|---|---|
+| error | an exception, an answer 400 or above, or no answer, when it opened or when something in it was pressed: with the operation, status and request ID |
+| still asks the database | the watch has a row of kind `Window` or `Thread` for it: with the method and the tables |
+| says something | a message box came when it opened: its words |
+| works | none of these |
+| not reached | nothing opened it |
+
+The worst counts, and the row has all of them, with two times (until it is shown, until nothing is asked any more) and the number of requests. `Windows-presses.tsv` has every press: what it opened, both times, what was said, and each request with its
+status. The patients are made up. No result goes into the repository.

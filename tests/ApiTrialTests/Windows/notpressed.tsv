@@ -1,0 +1,11 @@
+# What the complete run does not press (docs/specs/complete-run.md), each line: the window's name, what its key or text has (both regular expressions), and why. The first line that fits counts.
+.*	\bprint(er)?\b|print(all|preview|list|label|one|menu)|label ?writer|\bfax\b	prints
+.*	\b(send|resend|e-?mail (statement|now)|text (message|patient)|butsend\w*|transmit|submit)\b	sends to somebody
+.*	\b(dial|call|butcall\w*|butphone\w*)\b	calls somebody
+.*	\b(charge|refund|void|process payment|run (cards|recurring)|x-?charge|payconnect|paysimple|edgeexpress|carecredit|swipe)\b	works with cards
+.*	\b(scan|acquire|capture|twain|video|import from device|take)\b	works with a device
+.*	\b(back ?up|restore|optimize|shut ?down|kill|update now|install|download|publish)\b	changes the program or its database as a whole
+.*	\b(merge|combine|delete|remove|clear|purge|reset|discard|butdelete\w*|butremove\w*|butclear\w*)\b	takes something away
+.*	keyboard|calculator	starts another program
+.*	\b(log ?off|log ?out|sign ?out|lock)\b	ends the session
+.*	menu:.*> (exit|new window)$	ends the program or begins another

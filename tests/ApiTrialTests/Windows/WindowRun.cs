@@ -1,0 +1,286 @@
+// The complete run (docs/specs/complete-run.md), as the test starts it: one process after the other until every window was tried or the time is up, and the table that says how each one did.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO;
+using System.Linq;
+using System.Reflection;
+using System.Text;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+using MySqlConnector;
+using OpenPmsDentalBusiness;
+using TestProbeHost;
+
+namespace ApiTrialTests.Windows {
+	public sealed class WindowRun {
+		///<summary>A file with an operation in each line, and behind a tab a word about it for the table: those that the service of the run does not have yet.</summary>
+		public const string VARIABLE_UNSERVED="OPMS_API_TRIAL_UNSERVED";
+		///<summary>The path of .NET's tool dotnet-stack: a window that does not answer is then written down with where its thread stands.</summary>
+		public const string VARIABLE_STACK="OPMS_API_TRIAL_STACK";
+		private const string VARIABLE_WATCH="OPMS_NO_DATABASE";
+		///<summary>Nothing listens there: what the program sends to the outside ends on this computer.</summary>
+		private const string PROXY_NOWHERE="http://127.0.0.1:9";
+		private const string PASSWORD="Trial-Windows-1";
+		///<summary>So often a new process may end without having got any further.</summary>
+		private const int MAX_NO_PROGRESS=3;
+		private readonly TrialDatabaseAddress _trialDatabaseAddress;
+		private readonly string _pathSettings;
+		private readonly string _folder;
+		private readonly string _folderWatch;
+		private readonly DateTime _dateTimeLimit;
+		public string Words="";
+		public string UserName=TrialUser.Administrator;
+		///<summary>"" when everything was tried; else why the run ended before.</summary>
+		public string Ended { get; private set; }="";
+		public List<WindowRow> Rows { get; private set; }=new List<WindowRow>();
+
+		///<param name="pathSettings">The kit's settings file; "" for the program with its database alone.</param>
+		///<param name="folder">With the journal of a run before, this one goes on after it.</param>
+		public WindowRun(TrialDatabaseAddress trialDatabaseAddress,string pathSettings,string folder,DateTime dateTimeLimit) {
+			_trialDatabaseAddress=trialDatabaseAddress;
+			_pathSettings=pathSettings;
+			_folder=folder;
+			_folderWatch=Path.Combine(folder,"windows-database");
+			_dateTimeLimit=dateTimeLimit;
+		}
+
+		public void Run() {
+			Directory.CreateDirectory(_folder);
+			File.Delete(Path.Combine(_folder,CrawlJournal.FILE_STOP));
+			TrialGuard.CheckDatabase(_trialDatabaseAddress);
+			PrepareDatabase();
+			WindowCrawlOrder windowCrawlOrder=new WindowCrawlOrder { Database=_trialDatabaseAddress,PathSettings=_pathSettings,UserName=UserName,Password=PASSWORD,PatNum=FindPatient(),
+				PathNotPressed=RepoFile.Find("tests","ApiTrialTests","Windows","notpressed.tsv"),Folder=_folder,Words=Words,Limit=_dateTimeLimit };
+			(windowCrawlOrder.AptNum,windowCrawlOrder.AptDate)=FindAppointment(windowCrawlOrder.PatNum);
+			int countNoProgress=0;
+			while(true) {
+				int countBefore=new CrawlJournal(_folder).Lines.Count(x => x.Kind!=CrawlLineKind.Process);
+				string answer=RunProcess(windowCrawlOrder);
+				if(answer==WindowCrawlHost.ANSWER_DONE) {
+					break;
+				}
+				CrawlJournal crawlJournal=new CrawlJournal(_folder);
+				if(answer==WindowCrawlHost.ANSWER_TIME || DateTime.Now>_dateTimeLimit || crawlJournal.IsStopped) {
+					Ended=crawlJournal.IsStopped ? "it was stopped" : "the time was up";
+					break;
+				}
+				CrawlLine? crawlLineLost=crawlJournal.GetLost();
+				countNoProgress=crawlJournal.Lines.Count(x => x.Kind!=CrawlLineKind.Process)==countBefore ? countNoProgress+1 : 0;
+				crawlJournal.Add(new CrawlLine { Kind=CrawlLineKind.Lost,Window=crawlLineLost?.Window??"",Key=crawlLineLost?.Key??"",Why=answer,Way=crawlLineLost?.Way??new List<CrawlStep>() });
+				if(countNoProgress>=MAX_NO_PROGRESS) {
+					Ended=answer;
+					break;
+				}
+			}
+			MakeRows();
+		}
+
+		private string RunProcess(WindowCrawlOrder windowCrawlOrder) {
+			Dictionary<string,string?> dictBefore=new Dictionary<string,string?>();
+			void Set(string name,string value) {
+				dictBefore[name]=Environment.GetEnvironmentVariable(name);
+				Environment.SetEnvironmentVariable(name,value);
+			}
+			ProbeProcess? probeProcess=null;
+			try {
+				Set("HTTP_PROXY",PROXY_NOWHERE);
+				Set("HTTPS_PROXY",PROXY_NOWHERE);
+				Set("ALL_PROXY",PROXY_NOWHERE);
+				Set("NO_PROXY","localhost,127.0.0.1,::1");
+				string pathWatch=Path.Combine(RepoFile.Find("tools","NoDatabaseWatch"),"bin","Debug","NoDatabaseWatch.dll");
+				if(_pathSettings!="" && !File.Exists(pathWatch)) {
+					throw new InvalidOperationException("Build tools/NoDatabaseWatch first: "+pathWatch+" is not there.");
+				}
+				if(File.Exists(pathWatch)) {
+					Set(ProbeProcess.VARIABLE_STARTUP_HOOKS,pathWatch);
+					Set(VARIABLE_WATCH,_folderWatch);
+				}
+				TimeSpan timeSpan=_dateTimeLimit-DateTime.Now+TimeSpan.FromMinutes(10);
+				probeProcess=ProbeProcess.Start(Path.GetDirectoryName(typeof(WindowCrawlHost).Assembly.Location)!,null,typeof(WindowCrawlHost),timeSpan);
+				string problem=probeProcess.Call(WindowCrawlHost.START,JsonSerializer.Serialize(windowCrawlOrder));
+				string answer=problem!="" ? "the program did not start: "+problem : probeProcess.Call(WindowCrawlHost.RUN);
+				return answer==WindowCrawlHost.ANSWER_DONE || answer==WindowCrawlHost.ANSWER_TIME ? answer : answer+DescribeStack(probeProcess.ProcessId);
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {//the process ended, by its own exit or by a fault
+				string output=probeProcess?.ErrorOutput??"";
+				return "the process ended: "+ex.Message.Split('\n')[0].Trim()+(output=="" ? "" : " | "+output.Substring(Math.Max(0,output.Length-2000)));
+			}
+			finally {
+				probeProcess?.Dispose();
+				foreach(KeyValuePair<string,string?> pair in dictBefore) {
+					Environment.SetEnvironmentVariable(pair.Key,pair.Value);
+				}
+			}
+		}
+
+		///<summary>Where the window's thread stands, from the inside out, the program's own methods only. "" without the tool.</summary>
+		private static string DescribeStack(int processId) {
+			string pathTool=Environment.GetEnvironmentVariable(VARIABLE_STACK)??"";
+			if(pathTool=="") {
+				return "";
+			}
+			using Process process=Process.Start(new ProcessStartInfo(pathTool,"report -p "+processId.ToString(CultureInfo.InvariantCulture)) { UseShellExecute=false,CreateNoWindow=true,RedirectStandardOutput=true })!;
+			string output=process.StandardOutput.ReadToEnd();
+			process.WaitForExit();
+			string thread=Regex.Split(output,@"^Thread \(",RegexOptions.Multiline).FirstOrDefault(x => x.Contains("ProgramDriver.RunUi",StringComparison.Ordinal))??"";
+			return string.Concat(thread.Split('\n').Select(x => x.Trim()).Where(x => x.Contains('!') && !x.StartsWith("System.",StringComparison.Ordinal) && !x.StartsWith("?",StringComparison.Ordinal))
+				.Take(12).Select(x => " < "+Regex.Replace(x.Substring(x.IndexOf('!')+1),@"\(.*","")));
+		}
+
+		#region What it needs in the database
+		///<summary>The start's users have none, and the program lets nobody in without. The kit's next reset takes it away.</summary>
+		private void PrepareDatabase() {
+			using MySqlConnection mySqlConnection=_trialDatabaseAddress.Open();
+			//The monthly question about backups would stand before the main window.
+			using MySqlCommand mySqlCommand=new MySqlCommand("UPDATE userod SET Password=@password WHERE UserName=@name;"
+				+"UPDATE preference SET ValueString=DATE_FORMAT(CURDATE(),'%Y-%m-%d') WHERE PrefName='BackupReminderLastDateRun'",mySqlConnection);
+			mySqlCommand.Parameters.AddWithValue("@password",Authentication.GenerateLoginDetails(PASSWORD,HashTypes.SHA3_512).ToString());
+			mySqlCommand.Parameters.AddWithValue("@name",UserName);
+			mySqlCommand.ExecuteNonQuery();
+		}
+
+		///<summary>The made-up patient who has the most kinds of records, so that most grids have a row to open. Nobody with a pop-up in the family: it would stand before the main
+		///window.</summary>
+		private long FindPatient() {
+			string[] arrayTables=new[] { "appointment","claim","payment","payplan","treatplan","document","commlog","recall","rxpat","disease","medicationpat","allergy","adjustment","patplan","labcase","sheet",
+				"refattach","statement" };
+			using MySqlConnection mySqlConnection=_trialDatabaseAddress.Open();
+			using MySqlCommand mySqlCommand=new MySqlCommand("SELECT PatNum FROM patient WHERE PatStatus=0 AND NOT EXISTS(SELECT 1 FROM popup INNER JOIN patient member ON member.PatNum=popup.PatNum "
+				+"WHERE member.Guarantor=patient.Guarantor) ORDER BY "+string.Join("+",arrayTables.Select(x => "EXISTS(SELECT 1 FROM `"+x+"` WHERE `"+x
+				+"`.PatNum=patient.PatNum)"))+" DESC,PatNum LIMIT 1",mySqlConnection);
+			return Convert.ToInt64(mySqlCommand.ExecuteScalar()??throw new InvalidOperationException("The start has no patient."),CultureInfo.InvariantCulture);
+		}
+
+		///<summary>Of the patient, else of anybody. Their latest one in the schedule.</summary>
+		private (long aptNum,DateTime aptDate) FindAppointment(long patNum) {
+			using MySqlConnection mySqlConnection=_trialDatabaseAddress.Open();
+			using MySqlCommand mySqlCommand=new MySqlCommand("SELECT AptNum,DATE(AptDateTime) FROM appointment WHERE AptStatus IN(1,2) AND Op<>0 AND AptDateTime>'1900-01-01' "
+				+"ORDER BY PatNum=@patNum DESC,AptDateTime DESC LIMIT 1",mySqlConnection);
+			mySqlCommand.Parameters.AddWithValue("@patNum",patNum);
+			using MySqlDataReader mySqlDataReader=mySqlCommand.ExecuteReader();
+			return mySqlDataReader.Read() ? (mySqlDataReader.GetInt64(0),mySqlDataReader.GetDateTime(1)) : (0,DateTime.MinValue);
+		}
+		#endregion What it needs in the database
+
+		#region The table
+		///<summary>Every window of the program, whether it was reached or not.</summary>
+		public static List<string> GetWindowNames() {
+			Assembly assemblyProgram=typeof(OpenPmsDental.FormOpenDental).Assembly;
+			return assemblyProgram.GetTypes().Concat(typeof(WpfControls.UI.Button).Assembly.GetTypes()).Where(x => !x.IsAbstract && !x.IsGenericType
+				&& (typeof(System.Windows.Forms.Form).IsAssignableFrom(x) || typeof(OpenPmsDental.FrmODBase).IsAssignableFrom(x)) && x.Name!="FormODBase" && x.Name!="FormFrame" && x.Name!="FrmODBase")
+				.Select(x => x.Name).Distinct().OrderBy(x => x,StringComparer.Ordinal).ToList();
+		}
+
+		private static readonly Regex _regexStatus=new Regex(@"^(?:[A-Z]+ )?(\S+) (\d{3})(?: |$)",RegexOptions.CultureInvariant);
+
+		private void MakeRows() {
+			CrawlJournal crawlJournal=new CrawlJournal(_folder);
+			Dictionary<string,string> dictUnserved=new Dictionary<string,string>(StringComparer.Ordinal);
+			string pathUnserved=Environment.GetEnvironmentVariable(VARIABLE_UNSERVED)??"";
+			if(pathUnserved!="") {
+				foreach(string[] arrayFields in File.ReadAllLines(pathUnserved).Where(x => x!="").Select(x => x.Split('\t'))) {
+					dictUnserved[arrayFields[0]]=arrayFields.Length>1 ? arrayFields[1] : "not served";
+				}
+			}
+			List<string> GetErrors(CrawlLine crawlLine) => crawlLine.Exceptions.Concat(crawlLine.Requests.Where(x => {
+				Match match=_regexStatus.Match(x);
+				return !match.Success || int.Parse(match.Groups[2].Value,CultureInfo.InvariantCulture)>=400;
+			}).Select(x => (_regexStatus.Match(x) is Match match && match.Success && dictUnserved.TryGetValue(match.Groups[1].Value,out string? word) ? "["+word+"] " : "")+x)).ToList();
+			ILookup<string,string[]> lookupDatabase=(Directory.Exists(_folderWatch) ? Directory.GetFiles(_folderWatch,"*.tsv") : Array.Empty<string>()).SelectMany(File.ReadAllLines)
+				.Select(x => x.Split('\t')).Where(x => x.Length>3 && (x[0]=="Window" || x[0]=="Thread")).ToLookup(x => x[1]);
+			List<CrawlLine> listPresses=crawlJournal.Lines.Where(x => x.Kind==CrawlLineKind.PressEnds).ToList();
+			List<CrawlLine> listLost=crawlJournal.Lines.Where(x => x.Kind==CrawlLineKind.Lost).ToList();
+			foreach(string name in GetWindowNames()) {
+				List<CrawlLine> listOpenings=listPresses.Where(x => x.Opened==name).ToList();
+				List<CrawlLine> listInside=listPresses.Where(x => x.Window==name).ToList();
+				WindowRow windowRow=new WindowRow { Name=name,CountOpened=listOpenings.Count,CountPressed=listInside.Count,CountNotPressed=crawlJournal.Lines.Count(x => x.Kind==CrawlLineKind.NotPressed
+					&& x.Window==name) };
+				Rows.Add(windowRow);
+				if(listOpenings.Count>0) {
+					windowRow.From=listOpenings[0].Window+" "+listOpenings[0].Key;
+					windowRow.MsShown=listOpenings.Min(x => x.MsShown);
+					windowRow.MsQuiet=listOpenings.Min(x => x.MsQuiet);
+					windowRow.CountRequests=listOpenings.Max(x => x.Requests.Count);
+				}
+				windowRow.ErrorsOpening=listOpenings.SelectMany(GetErrors).Distinct().ToList();
+				windowRow.Messages=listOpenings.SelectMany(x => x.Messages).Concat(crawlJournal.Lines.Where(x => x.Kind==CrawlLineKind.Closes && x.Window==name)
+					.Select(x => "when it closes"+(x.Why=="" ? "" : " ("+x.Why+")")+": "+string.Join(" / ",x.Messages))).Distinct().ToList();
+				windowRow.ErrorsInside=listInside.SelectMany(x => GetErrors(x).Select(y => x.Key+": "+y)).Concat(listLost.Where(x => x.Window==name).Select(x => x.Key+": "+x.Why)).Distinct().ToList();
+				CrawlLine? crawlLineSave=listInside.FirstOrDefault(x => x.IsSave);
+				windowRow.Saved=crawlLineSave==null ? "" : GetErrors(crawlLineSave).Count>0 ? "error" : crawlLineSave.IsClosed ? "saved" : crawlLineSave.Messages.Count>0 ? "says: "+crawlLineSave.Messages[0]
+					: "stays open";
+				windowRow.Database=lookupDatabase[name].Select(x => x[2]+" ("+x[3]+")").Distinct().OrderBy(x => x,StringComparer.Ordinal).ToList();
+			}
+		}
+
+		///<summary>Windows.tsv has the table, Windows-presses.tsv each press, Windows-routed.txt the numbers. Returns the path of the first.</summary>
+		public string Write() {
+			string Field(object value) => Regex.Replace(Convert.ToString(value,CultureInfo.InvariantCulture)??"",@"[\t\r\n]+"," ");
+			string path=Path.Combine(_folder,"Windows.tsv");
+			StringBuilder stringBuilder=new StringBuilder("Verdict\tWindow\tms shown\tms filled\tRequests\tOpened\tSaved\tPressed\tNot pressed\tErrors opening\tSays\tErrors of presses\tAsks the database\tFrom\r\n");
+			foreach(WindowRow windowRow in Rows.OrderBy(x => x.Verdict).ThenBy(x => x.Name,StringComparer.Ordinal)) {
+				stringBuilder.Append(string.Join("\t",new object[] { windowRow.VerdictText,windowRow.Name,windowRow.MsShown,windowRow.MsQuiet,windowRow.CountRequests,windowRow.CountOpened,windowRow.Saved,
+					windowRow.CountPressed,windowRow.CountNotPressed,string.Join(" || ",windowRow.ErrorsOpening),string.Join(" || ",windowRow.Messages),string.Join(" || ",windowRow.ErrorsInside),
+					string.Join("; ",windowRow.Database),windowRow.From }.Select(Field))+"\r\n");
+			}
+			File.WriteAllText(path,stringBuilder.ToString(),new UTF8Encoding(true));
+			stringBuilder=new StringBuilder("Window\tPressed\tOpened\tms shown\tms filled\tRequests\tClosed\tSays\tExceptions\tEach request\r\n");
+			foreach(CrawlLine crawlLine in new CrawlJournal(_folder).Lines.Where(x => x.Kind==CrawlLineKind.PressEnds || x.Kind==CrawlLineKind.Lost || x.Kind==CrawlLineKind.NotPressed || x.Kind==CrawlLineKind.Closes)) {
+				stringBuilder.Append(string.Join("\t",new object[] { crawlLine.Window,crawlLine.Key,crawlLine.Kind==CrawlLineKind.PressEnds ? crawlLine.Opened+(crawlLine.Why=="" ? "" : " ("+crawlLine.Why+")") : crawlLine.Kind+": "+crawlLine.Why,
+					crawlLine.MsShown,crawlLine.MsQuiet,crawlLine.Requests.Count,crawlLine.IsClosed ? "1" : "",string.Join(" || ",crawlLine.Messages),string.Join(" || ",crawlLine.Exceptions),
+					string.Join(" || ",crawlLine.Requests) }.Select(Field))+"\r\n");
+			}
+			File.WriteAllText(Path.Combine(_folder,"Windows-presses.tsv"),stringBuilder.ToString(),new UTF8Encoding(true));
+			File.WriteAllText(Path.Combine(_folder,"Windows-routed.txt"),DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss",CultureInfo.InvariantCulture)+"\r\n"+this+"\r\n");
+			return path;
+		}
+
+		public bool IsGood => Ended=="" && Words=="" && Rows.All(x => x.Verdict==WindowVerdict.Works);
+
+		public override string ToString() {
+			return "API trial, Windows: "+string.Join(", ",Rows.GroupBy(x => x.Verdict).OrderBy(x => x.Key).Select(x => x.Count().ToString(CultureInfo.InvariantCulture)+" "+x.First().VerdictText))
+				+(Ended=="" ? "" : "; ended before the end: "+Ended)+": "+(IsGood ? "GOOD" : "NOT GOOD");
+		}
+		#endregion The table
+	}
+
+	///<summary>The worst first.</summary>
+	public enum WindowVerdict {
+		Error,
+		AsksDatabase,
+		Says,
+		Works,
+		NotReached,
+	}
+
+	public sealed class WindowRow {
+		public string Name="";
+		public string From="";
+		public int CountOpened;
+		public int MsShown;
+		public int MsQuiet;
+		public int CountRequests;
+		public int CountPressed;
+		public int CountNotPressed;
+		public string Saved="";
+		public List<string> ErrorsOpening=new List<string>();
+		public List<string> ErrorsInside=new List<string>();
+		public List<string> Messages=new List<string>();
+		public List<string> Database=new List<string>();
+
+		public WindowVerdict Verdict => ErrorsOpening.Count>0 || ErrorsInside.Count>0 ? WindowVerdict.Error : CountOpened==0 && CountPressed==0 ? WindowVerdict.NotReached
+			: Database.Count>0 ? WindowVerdict.AsksDatabase : Messages.Count>0 ? WindowVerdict.Says : WindowVerdict.Works;
+
+		public string VerdictText => Verdict switch {
+			WindowVerdict.Error => "error",
+			WindowVerdict.AsksDatabase => "still asks the database",
+			WindowVerdict.Says => "says something",
+			WindowVerdict.Works => "works",
+			_ => "not reached",
+		};
+	}
+}

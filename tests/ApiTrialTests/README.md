@@ -172,6 +172,11 @@ A report is a line in `Reads/ReportReads.cs`, `ReportReadsMore.cs`, `ReportReads
    Add a line to the note's table, [The reads so far](../../docs/port-notes/READS-G10.md#the-reads-so-far).
 3. What still differs against the service is a fault, or a row in `Allowed/Reads/<port note>.tsv` (in `Allowed/Reads/Service/` when it does not happen with the stand-in and its data): read, kind, table, column, the two values, and the port note with the letter of its section, which names the column.
 
+## Windows
+
+The complete run: the program with its main window and every area on, which opens every window by itself and writes down how each one did. What it does and how to start it:
+[docs/specs/complete-run.md](../../docs/specs/complete-run.md). The code is in `Windows`; what is not pressed, and why, in `Windows/notpressed.tsv`.
+
 ## Two at once
 
 A `TrialRace` has two actions and what must be true afterwards (`SayAfter`, which may not say nothing): sums, statuses, how many rows; no keys, and nothing that names the order. It gets its rows by `x.Keys` only, because the two

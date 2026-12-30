@@ -512,6 +512,21 @@
       "wecantspell.hunspell": {
         "type": "Project"
       },
+      "windowcheckstests": {
+        "type": "Project",
+        "dependencies": {
+          "CodeBase": "[1.0.0, )",
+          "DataConnectionBase": "[1.0.0, )",
+          "MSTest.TestAdapter": "[4.5.3, )",
+          "MSTest.TestFramework": "[4.5.3, )",
+          "Microsoft.NET.Test.Sdk": "[18.12.0, )",
+          "Mono.Cecil": "[0.11.6, )",
+          "OpenPmsDental": "[1.0.0, )",
+          "OpenPmsDentalBusiness": "[1.0.0, )",
+          "TestProbeHost": "[1.0.0, )",
+          "WpfControlsOD": "[1.0.0, )"
+        }
+      },
       "wpfcontrolsod": {
         "type": "Project",
         "dependencies": {
@@ -655,6 +670,12 @@
         "dependencies": {
           "BouncyCastle.Cryptography": "2.7.0"
         }
+      },
+      "Mono.Cecil": {
+        "type": "CentralTransitive",
+        "requested": "[0.11.6, )",
+        "resolved": "0.11.6",
+        "contentHash": "f33RkDtZO8VlGXCtmQIviOtxgnUdym9xx/b1p9h91CRGOsJFxCFOFK1FDbVt1OCf1aWwYejUFa2MOQyFWTFjbA=="
       },
       "MSTest.Analyzers": {
         "type": "CentralTransitive",

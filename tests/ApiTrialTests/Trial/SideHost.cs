@@ -75,10 +75,11 @@ namespace ApiTrialTests {
 		///<summary>Made at the first read: it reads the whole database once.</summary>
 		private static Reads.ReadsHost? _readsHost;
 
-		private static readonly WindowThread _windowThread=new WindowThread(() => _trialContext);
+		///<summary>Made when a side is told something, never before: it answers every window of its process, and the process of the complete run (Windows/WindowCrawlHost) has windows of its own.</summary>
+		private static readonly Lazy<WindowThread> _lazyWindowThread=new Lazy<WindowThread>(() => new WindowThread(() => _trialContext));
 
 		public static string Handle(string command,string[] args) {
-			return _windowThread.Run(() => HandleOnThread(command,args));
+			return _lazyWindowThread.Value.Run(() => HandleOnThread(command,args));
 		}
 
 		private static string HandleOnThread(string command,string[] args) {

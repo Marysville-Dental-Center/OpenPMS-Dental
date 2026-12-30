@@ -59,8 +59,11 @@ namespace WindowChecksTests.InProc {
 			};
 		}
 
+		///<summary>The one that the command line names (PatNum=).</summary>
+		public static long PatNumStart=1;
+
 		public static bool IsLoggedOnWithPatient() {
-			return Security.CurUser!=null && FormOpenDental.PatNumCur==1;
+			return Security.CurUser!=null && FormOpenDental.PatNumCur==PatNumStart;
 		}
 
 		#region Keys

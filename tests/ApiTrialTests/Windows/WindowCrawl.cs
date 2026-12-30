@@ -1,0 +1,514 @@
+// The complete run in the program's process (docs/specs/complete-run.md): presses what can be pressed in the main window, and in each window that opens for the first time the same again.
+// The windows live on the program's own thread (WindowChecksTests: ProgramDriver); this is a second one, which posts what a click would run and looks at what opened.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading;
+using System.Windows.Forms;
+using OpenPmsDental;
+using OpenPmsDentalBusiness;
+using WindowChecksTests;
+using WindowChecksTests.InProc;
+
+namespace ApiTrialTests.Windows {
+	///<summary>The window's thread does not answer: this process is of no use any more.</summary>
+	public sealed class WindowLostException:Exception {
+		public WindowLostException(string message):base(message) {
+		}
+	}
+
+	public sealed class WindowCrawl {
+		public const string MAIN="FormOpenDental";
+		///<summary>Milliseconds that a press may take before the window counts as lost.</summary>
+		private const int LIMIT_PRESS=60000;
+		///<summary>So long nothing is asked before a window counts as filled.</summary>
+		private const int QUIET=250;
+		private const int LIMIT_QUIET=20000;
+		private const int DEPTH=6;
+		///<summary>A button that closes its window makes it open again for the rest. So often at most.</summary>
+		private const int REOPENED=60;
+		private const int LENGTH_TEXT=400;
+		///<summary>They only say something: their words are kept, and nothing is pressed in them.</summary>
+		private static readonly string[] _arraySaying=new[] { "MsgBoxCopyPaste","FormFriendlyException","FormMsgBoxCopyPaste","FrmFriendlyException","FrmMsgBoxCopyPaste","FormNotice","FrmNotice" };
+		///<summary>They come and go by themselves while something is done.</summary>
+		private static readonly string[] _arrayProgress=new[] { "FrmProgressAuto","FormProgressExtended","FormProgressStatus","FormProgressBase" };
+		private readonly Ui _ui;
+		private readonly CrawlJournal _crawlJournal;
+		private readonly RequestRecorder? _requestRecorder;
+		private readonly List<NotPressed> _listNotPressed;
+		private readonly HashSet<string> _hashSetDone;
+		private readonly HashSet<string> _hashSetBegun;
+		///<summary>Of the main window: only what has one of these words. Empty for all.</summary>
+		private readonly string[] _arrayWords;
+		private readonly DateTime _dateTimeLimit;
+		private readonly long _patNum;
+
+		public WindowCrawl(Ui ui,CrawlJournal crawlJournal,RequestRecorder? requestRecorder,List<NotPressed> listNotPressed,string words,DateTime dateTimeLimit,long patNum) {
+			_ui=ui;
+			_crawlJournal=crawlJournal;
+			_requestRecorder=requestRecorder;
+			_listNotPressed=listNotPressed;
+			_arrayWords=words.Split(";;",StringSplitOptions.RemoveEmptyEntries);
+			_dateTimeLimit=dateTimeLimit;
+			_patNum=patNum;
+			_hashSetDone=crawlJournal.GetDone();
+			_hashSetBegun=crawlJournal.Lines.Where(x => x.Kind==CrawlLineKind.WindowBegins).Select(x => x.Window).ToHashSet(StringComparer.Ordinal);
+		}
+
+		private bool IsTimeUp => DateTime.Now>_dateTimeLimit || _crawlJournal.IsStopped;
+
+		///<summary>True when nothing is left; false when the time is up.</summary>
+		public bool Run() {
+			foreach(CrawlLine crawlLine in _crawlJournal.GetUnfinished().Where(x => x.Window!=MAIN)) {
+				if(IsTimeUp) {
+					return false;
+				}
+				GoOnWith(crawlLine);
+			}
+			return Explore(GetMain(),MAIN,new List<CrawlStep>()) && !IsTimeUp;
+		}
+
+		private IntPtr GetMain() {
+			return Ask(() => _ui.FormMain.Handle);
+		}
+
+		private T Ask<T>(Func<T> func) {
+			try {
+				return _ui.Invoke(func,LIMIT_PRESS);
+			}
+			catch(TimeoutException ex) {
+				throw new WindowLostException(ex.Message);
+			}
+		}
+
+		///<summary>Opens a window again that a process before was in, by the same way.</summary>
+		private void GoOnWith(CrawlLine crawlLine) {
+			for(int i=0;i<REOPENED && !IsTimeUp;i++) {
+				IntPtr hwnd=GetMain();
+				foreach(CrawlStep crawlStep in crawlLine.Way) {
+					Clickable? clickable=FindAgain(hwnd,crawlStep.Window,crawlStep.Key);
+					if(clickable==null) {
+						hwnd=IntPtr.Zero;
+						break;
+					}
+					hwnd=Press(hwnd,crawlStep.Window,clickable,new CrawlLine(),out _);
+					if(hwnd==IntPtr.Zero) {
+						break;
+					}
+				}
+				bool isThere=hwnd!=IntPtr.Zero && GetTypeName(hwnd)==crawlLine.Window;
+				int countDone=_hashSetDone.Count;
+				bool isFinished=isThere && Explore(hwnd,crawlLine.Window,crawlLine.Way);
+				CloseAll();
+				if(isFinished) {
+					return;
+				}
+				if(!isThere || _hashSetDone.Count==countDone) {
+					_crawlJournal.Add(new CrawlLine { Kind=CrawlLineKind.WindowEnds,Window=crawlLine.Window,Why=isThere ? "" : "could not be opened again" });
+					return;
+				}
+			}
+		}
+
+		#region One window
+		///<summary>The tabs that were chosen when a control was first seen, by the control.</summary>
+		private readonly Dictionary<string,List<string>> _dictTabs=new Dictionary<string,List<string>>(StringComparer.Ordinal);
+
+		///<summary>True when everything in it was pressed. False when it closed before, or the time is up.</summary>
+		private bool Explore(IntPtr hwnd,string window,List<CrawlStep> listWay) {
+			if(_hashSetBegun.Add(window)) {
+				_crawlJournal.Add(new CrawlLine { Kind=CrawlLineKind.WindowBegins,Window=window,Way=listWay });
+			}
+			List<string> listTabs=new List<string>();
+			List<IntPtr> listKeep=GetWindows();//this one and those it was opened from
+			while(!IsTimeUp) {
+				if(window!=MAIN && !Native.IsWindowVisible(hwnd)) {
+					return IsAllDone(window);
+				}
+				if(window==MAIN) {
+					ChoosePatient();
+				}
+				List<Clickable> listClickables=FindIn(hwnd);
+				foreach(Clickable clickable in listClickables) {
+					string name=CrawlJournal.GetName(window,clickable.Key);
+					_dictTabs.TryAdd(name,listTabs.ToList());
+					string why=_hashSetDone.Contains(name) ? "" : NotPressed.GetWhy(_listNotPressed,window,clickable);
+					if(why!="") {
+						_hashSetDone.Add(name);
+						_crawlJournal.Add(new CrawlLine { Kind=CrawlLineKind.NotPressed,Window=window,Key=clickable.Key,Text=clickable.Text,Why=why });
+					}
+				}
+				Clickable? clickableNext=listClickables.Where(x => !_hashSetDone.Contains(CrawlJournal.GetName(window,x.Key)) && IsWanted(window,x)).OrderBy(x => x.Kind).FirstOrDefault();
+				if(clickableNext!=null && clickableNext.Kind==ClickKind.Save && GetHidden(window,listClickables)!=null) {
+					clickableNext=null;//what other tabs have comes before the save
+				}
+				if(clickableNext==null) {
+					string? hidden=GetHidden(window,listClickables);
+					if(hidden==null) {
+						_crawlJournal.Add(new CrawlLine { Kind=CrawlLineKind.WindowEnds,Window=window });
+						return true;
+					}
+					clickableNext=FindAgain(hwnd,window,hidden);
+					listTabs=_dictTabs[CrawlJournal.GetName(window,hidden)].ToList();
+					if(clickableNext==null) {
+						_hashSetDone.Add(CrawlJournal.GetName(window,hidden));
+						_crawlJournal.Add(new CrawlLine { Kind=CrawlLineKind.NotPressed,Window=window,Key=hidden,Why="no longer shown" });
+						continue;
+					}
+				}
+				if(clickableNext.Kind==ClickKind.Tab) {
+					//Tabs of the same control take each other's place; those within the page before are gone with it.
+					string control=clickableNext.Key.Substring(0,clickableNext.Key.LastIndexOf(':')+1);
+					int index=listTabs.FindIndex(x => x.StartsWith(control,StringComparison.Ordinal));
+					if(index>=0) {
+						listTabs.RemoveRange(index,listTabs.Count-index);
+					}
+					listTabs.Add(clickableNext.Key);
+				}
+				PressOnce(hwnd,window,clickableNext,listWay,listKeep);
+			}
+			return false;
+		}
+
+		///<summary>Of the main window, in a run that was asked for only some.</summary>
+		private bool IsWanted(string window,Clickable clickable) {
+			return window!=MAIN || _arrayWords.Length==0 || clickable.Kind==ClickKind.Tab || _arrayWords.Any(x => clickable.Key.Contains(x,StringComparison.OrdinalIgnoreCase));
+		}
+
+		private bool IsAllDone(string window) {
+			string start=CrawlJournal.GetName(window,"");
+			if(_dictTabs.Keys.Any(x => x.StartsWith(start,StringComparison.Ordinal) && !_hashSetDone.Contains(x))) {
+				return false;
+			}
+			_crawlJournal.Add(new CrawlLine { Kind=CrawlLineKind.WindowEnds,Window=window });
+			return true;
+		}
+
+		///<summary>A control that was seen on a tab which is not shown now, and not pressed yet. Null for none.</summary>
+		private string? GetHidden(string window,List<Clickable> listClickables) {
+			string start=CrawlJournal.GetName(window,"");
+			return _dictTabs.Keys.Where(x => x.StartsWith(start,StringComparison.Ordinal) && !_hashSetDone.Contains(x)).Select(x => x.Substring(start.Length))
+				.FirstOrDefault(x => listClickables.All(y => y.Key!=x) && IsWanted(window,new Clickable { Key=x }));
+		}
+
+		///<summary>With the tabs that were chosen when it was seen. In a new process they are not known: then each tab is tried.</summary>
+		private Clickable? FindAgain(IntPtr hwnd,string window,string key) {
+			Clickable? Find() => FindIn(hwnd).FirstOrDefault(x => x.Key==key);
+			Clickable? clickable=Find();
+			if(clickable!=null) {
+				return clickable;
+			}
+			List<IntPtr> listKeep=GetWindows();
+			List<string> listTabs=_dictTabs.TryGetValue(CrawlJournal.GetName(window,key),out List<string>? list) ? list
+				: FindIn(hwnd).Where(x => x.Kind==ClickKind.Tab).Select(x => x.Key).ToList();
+			foreach(string tab in listTabs) {
+				Clickable? clickableTab=FindIn(hwnd).FirstOrDefault(x => x.Key==tab);
+				if(clickableTab==null) {
+					continue;
+				}
+				Press(hwnd,window,clickableTab,new CrawlLine(),out _);
+				CloseBut(listKeep);
+				clickable=Find();
+				if(clickable!=null) {
+					return clickable;
+				}
+			}
+			return null;
+		}
+
+		private List<Clickable> FindIn(IntPtr hwnd) {
+			return Ask(() => Control.FromHandle(hwnd) is Control control ? Clickables.Find(control) : new List<Clickable>());
+		}
+
+		///<summary>Another window may have chosen somebody else, or nobody.</summary>
+		private void ChoosePatient() {
+			if(Ask(() => FormOpenDental.PatNumCur)!=_patNum) {
+				_ui.Post("Choose the patient",() => GlobalFormOpenDental.PatientSelected(Patients.GetPat(_patNum),true)).Wait(LIMIT_PRESS);
+				CloseAll();
+			}
+		}
+		#endregion One window
+
+		#region One press
+		///<summary>Presses, looks at what opens, and closes it again: after its own controls when it is seen for the first time.</summary>
+		private void PressOnce(IntPtr hwnd,string window,Clickable clickable,List<CrawlStep> listWay,List<IntPtr> listKeep) {
+			_hashSetDone.Add(CrawlJournal.GetName(window,clickable.Key));
+			_crawlJournal.Add(new CrawlLine { Kind=CrawlLineKind.PressBegins,Window=window,Key=clickable.Key,Text=clickable.Text,Way=listWay });
+			CrawlLine crawlLine=new CrawlLine { Kind=CrawlLineKind.PressEnds,Window=window,Key=clickable.Key,Text=clickable.Text,IsSave=clickable.Kind==ClickKind.Save };
+			IntPtr hwndOpened=Press(hwnd,window,clickable,crawlLine,out _);
+			_crawlJournal.Add(crawlLine);
+			List<CrawlStep> listWayOpened=listWay.Append(new CrawlStep { Window=window,Key=clickable.Key }).ToList();
+			for(int i=0;i<REOPENED && hwndOpened!=IntPtr.Zero && listWayOpened.Count<=DEPTH && !IsTimeUp;i++) {
+				string opened=GetTypeName(hwndOpened);
+				if(_crawlJournal.Lines.Any(x => x.Kind==CrawlLineKind.WindowEnds && x.Window==opened) || (i==0 && _hashSetBegun.Contains(opened))) {
+					break;
+				}
+				int countDone=_hashSetDone.Count;
+				if(Explore(hwndOpened,opened,listWayOpened)) {
+					break;
+				}
+				CloseBut(listKeep);
+				if(!Native.IsWindowVisible(hwnd) || _hashSetDone.Count==countDone) {
+					_crawlJournal.Add(new CrawlLine { Kind=CrawlLineKind.WindowEnds,Window=opened,Why="closes at once" });
+					break;
+				}
+				Clickable? clickableAgain=IsTimeUp ? null : FindAgain(hwnd,window,clickable.Key);
+				if(clickableAgain==null) {
+					break;
+				}
+				hwndOpened=Press(hwnd,window,clickableAgain,new CrawlLine(),out _);
+			}
+			CloseBut(listKeep);
+		}
+
+		///<summary>Returns the window that opened, zero for none. Message boxes are answered with No, else Cancel, else OK, and their words kept.</summary>
+		private IntPtr Press(IntPtr hwnd,string window,Clickable clickable,CrawlLine crawlLine,out Ui.Posted posted) {
+			List<IntPtr> listBefore=GetWindows();
+			int countExceptions=_ui.CountExceptions;
+			_requestRecorder?.Clear();
+			_messageLast="";
+			Stopwatch stopwatch=Stopwatch.StartNew();
+			posted=_ui.Post(window+" "+clickable.Key,clickable.Press);
+			IntPtr hwndOpened=IntPtr.Zero;
+			long msLast=0;
+			long msDone=-1;
+			int countSent=_requestRecorder?.CountSent??0;
+			while(hwndOpened==IntPtr.Zero) {
+				List<IntPtr> listNew=GetWindows().Where(x => !listBefore.Contains(x) && !_arrayProgress.Contains(GetTypeName(x))).ToList();
+				IntPtr hwndSaying=listNew.LastOrDefault(IsSaying);
+				if(hwndSaying!=IntPtr.Zero) {
+					crawlLine.Messages.Add(Shorten(Say(hwndSaying)));
+					Answer(hwndSaying);
+					msLast=stopwatch.ElapsedMilliseconds;
+					if(crawlLine.Messages.Count>=25) {
+						throw new WindowLostException("It asks again and again: "+crawlLine.Messages.Last());
+					}
+					continue;
+				}
+				hwndOpened=listNew.FirstOrDefault();
+				if(hwndOpened!=IntPtr.Zero) {
+					break;
+				}
+				if(posted.Wait(0)) {
+					msDone=msDone<msLast ? stopwatch.ElapsedMilliseconds : msDone;
+					//A window may open only when an answer is there.
+					if(_requestRecorder!=null && (_requestRecorder.IsWaiting || _requestRecorder.CountSent!=countSent)) {
+						countSent=_requestRecorder.CountSent;
+						msDone=stopwatch.ElapsedMilliseconds;
+					}
+					if(stopwatch.ElapsedMilliseconds-msDone>150) {
+						break;
+					}
+				}
+				if(stopwatch.ElapsedMilliseconds-msLast>LIMIT_PRESS) {
+					throw new WindowLostException("After a minute neither done nor a window.");
+				}
+				Thread.Sleep(20);
+			}
+			if(hwndOpened!=IntPtr.Zero) {
+				crawlLine.Opened=GetTypeName(hwndOpened);
+				NoteWhoCloses(hwndOpened);
+			}
+			crawlLine.MsShown=(int)(hwndOpened==IntPtr.Zero ? msDone : stopwatch.ElapsedMilliseconds);
+			crawlLine.MsQuiet=WaitUntilQuiet(stopwatch);
+			//While a window fills itself, Windows Forms may make its handle anew; and one that was not there before may be now.
+			if(hwndOpened==IntPtr.Zero || !Native.IsWindow(hwndOpened) || !Native.IsWindowVisible(hwndOpened)) {
+				hwndOpened=GetWindows().FirstOrDefault(x => !listBefore.Contains(x) && !IsSaying(x) && !_arrayProgress.Contains(GetTypeName(x)));
+				if(hwndOpened!=IntPtr.Zero && crawlLine.Opened=="") {
+					crawlLine.Opened=GetTypeName(hwndOpened);
+					crawlLine.MsShown=(int)stopwatch.ElapsedMilliseconds;
+					crawlLine.MsQuiet=WaitUntilQuiet(stopwatch);
+				}
+				else if(hwndOpened==IntPtr.Zero && crawlLine.Opened!="") {
+					crawlLine.Why="closed by itself"+_closedBy;
+				}
+			}
+			//What a window says while it fills itself in the background.
+			foreach(IntPtr hwndSaying in GetWindows().Where(x => x!=hwndOpened && !listBefore.Contains(x) && IsSaying(x))) {
+				crawlLine.Messages.Add(Shorten(Say(hwndSaying)));
+				Answer(hwndSaying);
+			}
+			crawlLine.IsClosed=hwnd!=GetMain() && !Native.IsWindowVisible(hwnd);
+			crawlLine.Requests=_requestRecorder?.GetRequests()??new List<string>();
+			crawlLine.Exceptions=_ui.GetExceptionsFrom(countExceptions).Select(Shorten).ToList();
+			if(posted.Exception!=null) {
+				crawlLine.Exceptions.Add(Shorten(posted.Exception.GetType().Name+": "+posted.Exception.Message+" "+Ui.Frames(posted.Exception)));
+			}
+			return hwndOpened;
+		}
+
+		///<summary>Of the window that opened last: why it closed, and from where in the program.</summary>
+		private volatile string _closedBy="";
+
+		private void NoteWhoCloses(IntPtr hwnd) {
+			_closedBy="";
+			Ask(() => {
+				if(Control.FromHandle(hwnd) is Form form) {
+					//One that others wait for is closed after it was hidden, or has its answer: whoever did that is no longer on the way then.
+					form.VisibleChanged+=(sender,e) => _closedBy=_closedBy=="" && !form.Visible ? ": hidden"+DescribeWay() : _closedBy;
+					form.FormClosed+=(sender,e) => _closedBy=_closedBy=="" ? ": "+e.CloseReason+" "+form.DialogResult+DescribeWay() : _closedBy;
+				}
+				return true;
+			});
+		}
+
+		private static string DescribeWay() {
+			return string.Concat(new StackTrace(2).GetFrames().Select(x => x.GetMethod()).Where(x => x?.DeclaringType!=null).Select(x => " < "+x!.DeclaringType!.Name+"."+x.Name).Take(30));
+		}
+
+		///<summary>When the last thing happened, in milliseconds of the stopwatch.</summary>
+		private int WaitUntilQuiet(Stopwatch stopwatch) {
+			long msChanged=stopwatch.ElapsedMilliseconds;
+			long msLimit=msChanged+LIMIT_QUIET;
+			int count=_requestRecorder?.CountSent??0;
+			while(stopwatch.ElapsedMilliseconds<msLimit) {
+				Thread.Sleep(25);
+				Ask(() => true);
+				int countNow=_requestRecorder?.CountSent??0;
+				if(countNow!=count || _requestRecorder?.IsWaiting==true) {
+					count=countNow;
+					msChanged=stopwatch.ElapsedMilliseconds;
+				}
+				if(stopwatch.ElapsedMilliseconds-msChanged>(_requestRecorder==null ? 100 : QUIET)) {
+					break;
+				}
+			}
+			return (int)msChanged;
+		}
+
+		private static string Shorten(string text) {
+			text=Regex.Replace(text,@"\s+"," ").Trim();
+			return text.Length>LENGTH_TEXT ? text.Substring(0,LENGTH_TEXT)+"..." : text;
+		}
+		#endregion One press
+
+		#region Windows
+		private List<IntPtr> GetWindows() {
+			try {
+				return _ui.GetWindows();
+			}
+			catch(TimeoutException ex) {
+				throw new WindowLostException(ex.Message);
+			}
+		}
+
+		///<summary>FormFrame is only the frame of a WPF window, which is what is named then.</summary>
+		private string GetTypeName(IntPtr hwnd) {
+			return Ask(() => {
+				Control? control=Control.FromHandle(hwnd);
+				return control==null ? Native.GetClass(hwnd) : Ui.GetFrmOnThread(control)?.GetType().Name??control.GetType().Name;
+			});
+		}
+
+		private bool IsSaying(IntPtr hwnd) {
+			return Native.IsDialogClass(hwnd) || _arraySaying.Contains(GetTypeName(hwnd));
+		}
+
+		private string Say(IntPtr hwnd) {
+			return Native.IsDialogClass(hwnd) ? _ui.DescribeWindow(hwnd) : GetTypeName(hwnd)+": "+Ask(() => {
+				Control? control=Control.FromHandle(hwnd);
+				return control==null ? "" : string.Join(" ",Ui.AllControls(control).Where(x => x.Visible && !(x is ButtonBase) && !string.IsNullOrWhiteSpace(x.Text)).Select(x => x.Text));
+			});
+		}
+
+		private static readonly string[] _arrayAnswers=new[] { "No","Cancel","OK" };
+		private static readonly string[] _arrayAnswersOther=new[] { "Yes","OK","Continue" };
+		private string _messageLast="";
+		private int _countMessageLast;
+
+		///<summary>No, else Cancel, else OK. The other way round when a window is closed and says that changes will be lost, and when the same box comes back again and again.</summary>
+		private void Answer(IntPtr hwnd) {
+			if(!Native.IsDialogClass(hwnd)) {
+				PostClose(hwnd,false);
+			}
+			else {
+				string message=Native.GetDialogMessage(hwnd);
+				_countMessageLast=message==_messageLast ? _countMessageLast+1 : 0;
+				_messageLast=message;
+				bool isOther=_countMessageLast>=3 || Ui.ArrayDiscardQuestions.Any(x => message.Contains(x,StringComparison.Ordinal));
+				if(!(isOther && _arrayAnswersOther.Any(x => Native.ClickDialogButton(hwnd,x))) && !_arrayAnswers.Any(x => Native.ClickDialogButton(hwnd,x))) {
+					Native.CancelDialog(hwnd);
+				}
+			}
+			if(!_ui.WaitGone(hwnd)) {
+				throw new WindowLostException("It does not close: "+Shorten(Say(hwnd)));
+			}
+		}
+
+		///<summary>Every window but these. One that others wait for is the only one that is enabled, so it goes first.</summary>
+		private void CloseBut(List<IntPtr> listKeep) {
+			List<string> listMessages=new List<string>();
+			for(int i=0;i<20;i++) {
+				List<IntPtr> listOthers=GetWindows().Where(x => !listKeep.Contains(x)).ToList();
+				if(listOthers.Count==0) {
+					return;
+				}
+				IntPtr hwnd=listOthers.OrderByDescending(Native.IsDialogClass).ThenByDescending(Native.IsWindowEnabled).First();
+				if(IsSaying(hwnd)) {
+					listMessages.Add(Shorten(Say(hwnd)));
+					Answer(hwnd);
+				}
+				else {
+					Close(hwnd);
+				}
+			}
+			throw new WindowLostException("Windows stay open: "+string.Join("; ",GetWindows().Select(GetTypeName))+string.Concat(listMessages.Distinct().Select(x => " | "+x)));
+		}
+
+		///<summary>As its X would. One that refuses, because what is in it is not right, is closed without being asked.</summary>
+		private void Close(IntPtr hwnd) {
+			string name=GetTypeName(hwnd);
+			if(name=="FormLogOn") {
+				_ui.Close(hwnd);//it signs in: closing it would end the program
+				return;
+			}
+			List<string> listMessages=new List<string>();
+			for(int i=0;i<2;i++) {
+				List<IntPtr> listBefore=GetWindows();
+				PostClose(hwnd,isForced:i==1);
+				Stopwatch stopwatch=Stopwatch.StartNew();
+				long msAnswered=-1;
+				while(Native.IsWindow(hwnd) && Native.IsWindowVisible(hwnd) && stopwatch.ElapsedMilliseconds<15000 && (msAnswered<0 || stopwatch.ElapsedMilliseconds-msAnswered<1000)) {
+					IntPtr hwndSaying=GetWindows().FirstOrDefault(x => !listBefore.Contains(x) && IsSaying(x));
+					if(hwndSaying!=IntPtr.Zero) {
+						listMessages.Add(Shorten(Say(hwndSaying)));
+						Answer(hwndSaying);
+						msAnswered=stopwatch.ElapsedMilliseconds;
+					}
+					Thread.Sleep(20);
+				}
+				bool isGone=!Native.IsWindow(hwnd) || !Native.IsWindowVisible(hwnd);
+				if(isGone || i==1) {
+					if(listMessages.Count>0 || i==1) {
+						_crawlJournal.Add(new CrawlLine { Kind=CrawlLineKind.Closes,Window=name,Messages=listMessages,Why=i==0 ? "" : isGone ? "had to be forced" : "does not close" });
+					}
+					if(!isGone) {
+						throw new WindowLostException(name+" does not close.");
+					}
+					return;
+				}
+			}
+		}
+
+		private void PostClose(IntPtr hwnd,bool isForced) {
+			_ui.Post("Close",() => {
+				if(!(Control.FromHandle(hwnd) is Form form)) {
+					return;
+				}
+				if(isForced) {
+					ProgramDriver.RemoveEventHandlers(form,"EVENT_FORMCLOSING");
+				}
+				form.Close();
+			});
+		}
+
+		private void CloseAll() {
+			CloseBut(new List<IntPtr>());
+		}
+		#endregion Windows
+	}
+}

@@ -86,6 +86,8 @@ namespace WindowChecksTests.InProc {
 		///<summary>Set on the window's thread once the main window's FormClosing and FormClosed handlers are removed (DetachMainClosing).</summary>
 		private volatile bool _isMainClosingDetached;
 		public Ui UiCur;
+		///<summary>Runs what it is given on a thread of its own, single-threaded for COM, instead of the driver's: the complete run of the API trial has the windows on a desktop of their own.</summary>
+		public Action<Action> ActionStartThread;
 
 		///<summary>Makes sure this process looks like the program's own where .NET reads it from the process: Application.StartupPath and
 		///ExecutablePath (the folder and the exe given) and Assembly.GetEntryAssembly (OpenPmsDental.dll of that folder). In the session's process
@@ -188,9 +190,17 @@ namespace WindowChecksTests.InProc {
 		///ListStartPrompts. Any other window the start-up opens is a problem.</summary>
 		public string Start(string[] args,int timeoutSeconds,string[] cancelTexts) {
 			AppDomain.CurrentDomain.UnhandledException+=(sender,e) => AddException("AppDomain.UnhandledException",e.ExceptionObject as Exception);
-			_threadUi=new Thread(() => RunUi(args)) { Name="winchk UI",IsBackground=true };
-			_threadUi.SetApartmentState(ApartmentState.STA);
-			_threadUi.Start();
+			if(ActionStartThread==null) {
+				_threadUi=new Thread(() => RunUi(args)) { Name="winchk UI",IsBackground=true };
+				_threadUi.SetApartmentState(ApartmentState.STA);
+				_threadUi.Start();
+			}
+			else {
+				ActionStartThread(() => {
+					_threadUi=Thread.CurrentThread;
+					RunUi(args);
+				});
+			}
 			Stopwatch stopwatchShown=Stopwatch.StartNew();
 			//A prompt can come before the window shows (the release check runs in Shown, before the log-on).
 			while(!_manualResetEventShown.WaitOne(200)) {
@@ -221,7 +231,7 @@ namespace WindowChecksTests.InProc {
 				}
 				Thread.Sleep(300);
 			}
-			return "Not logged on with patient #1 within "+timeoutSeconds+" s.";
+			return "Not logged on with patient #"+InProcChecks.PatNumStart+" within "+timeoutSeconds+" s.";
 		}
 
 		private void AnswerStartPrompts(string[] cancelTexts) {

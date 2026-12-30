@@ -141,6 +141,17 @@ namespace ApiTrialTests {
 
 		#region What is sent
 		protected override HttpResponseMessage Send(HttpRequestMessage httpRequestMessage,CancellationToken cancellationToken) {
+			Interlocked.Increment(ref _countSent);
+			Interlocked.Increment(ref _countWaiting);
+			try {
+				return SendRecorded(httpRequestMessage,cancellationToken);
+			}
+			finally {
+				Interlocked.Decrement(ref _countWaiting);
+			}
+		}
+
+		private HttpResponseMessage SendRecorded(HttpRequestMessage httpRequestMessage,CancellationToken cancellationToken) {
 			if(IsTimesOnly) {
 				return NoteTimes(httpRequestMessage,base.Send(httpRequestMessage,cancellationToken));
 			}
@@ -152,7 +163,25 @@ namespace ApiTrialTests {
 			return Keep(exchange,GetKept(exchange)??SendTogether(exchange)??base.Send(httpRequestMessage,cancellationToken));
 		}
 
+		private int _countSent;
+		private int _countWaiting;
+		///<summary>Since the start, whatever is recorded.</summary>
+		public int CountSent => Volatile.Read(ref _countSent);
+		///<summary>Whether an answer has still to come.</summary>
+		public bool IsWaiting => Volatile.Read(ref _countWaiting)>0;
+
 		protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage httpRequestMessage,CancellationToken cancellationToken) {
+			Interlocked.Increment(ref _countSent);
+			Interlocked.Increment(ref _countWaiting);
+			try {
+				return await SendRecordedAsync(httpRequestMessage,cancellationToken).ConfigureAwait(false);
+			}
+			finally {
+				Interlocked.Decrement(ref _countWaiting);
+			}
+		}
+
+		private async Task<HttpResponseMessage> SendRecordedAsync(HttpRequestMessage httpRequestMessage,CancellationToken cancellationToken) {
 			if(IsTimesOnly) {
 				return NoteTimes(httpRequestMessage,await base.SendAsync(httpRequestMessage,cancellationToken).ConfigureAwait(false));
 			}

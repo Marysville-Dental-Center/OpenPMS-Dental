@@ -1,0 +1,337 @@
+// What can be pressed in a window (docs/specs/complete-run.md): buttons, tool bars, menus, tabs and the first row of a grid, of Windows Forms and of WPF. Finding and pressing are on the window's thread.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections;
+using System.Collections.Generic;
+using System.Data;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Windows.Forms;
+using System.Windows.Forms.Integration;
+using OpenPmsDental;
+using OpenPmsDental.UI;
+using OpenPmsDentalBusiness;
+using WindowChecksTests.InProc;
+
+namespace ApiTrialTests.Windows {
+	///<summary>In the order in which a window's are pressed: a tab shows others, and a save closes the window.</summary>
+	public enum ClickKind {
+		Button,
+		Row,
+		Tab,
+		Save,
+	}
+
+	public sealed class Clickable {
+		///<summary>The same in every process: the control's name, or its text where it has none.</summary>
+		public string Key="";
+		public string Text="";
+		public ClickKind Kind;
+		public Action Press=() => { };
+
+		public override string ToString() {
+			return Key+(Text=="" || Key.EndsWith(Text,StringComparison.Ordinal) ? "" : " \""+Text+"\"");
+		}
+	}
+
+	///<summary>A line of notpressed.tsv: nothing of it is done in a run, and the result says so.</summary>
+	public sealed class NotPressed {
+		private readonly Regex _regexWindow;
+		private readonly Regex _regexWhat;
+		public string Why { get; }
+
+		public NotPressed(string window,string what,string why) {
+			_regexWindow=new Regex("^(?:"+window+")$",RegexOptions.CultureInvariant);
+			_regexWhat=new Regex(what,RegexOptions.CultureInvariant|RegexOptions.IgnoreCase);
+			Why=why;
+		}
+
+		public static List<NotPressed> ReadFile(string path) {
+			return Tsv.Read(path,3).Select(x => new NotPressed(x[0],x[1],x[2])).ToList();
+		}
+
+		///<summary>"" for what may be pressed.</summary>
+		public static string GetWhy(IEnumerable<NotPressed> notPressed,string window,Clickable clickable) {
+			return notPressed.FirstOrDefault(x => x._regexWindow.IsMatch(window) && (x._regexWhat.IsMatch(clickable.Key) || x._regexWhat.IsMatch(clickable.Text)))?.Why??"";
+		}
+	}
+
+	public static class Clickables {
+		///<summary>The schedule goes to this day when the one it shows has no appointment. 0 for none.</summary>
+		public static long AptNum;
+		public static DateTime AptDate;
+		private static readonly Regex _regexSave=new Regex(@"^(ok|save|save and close|but(ok|save|saveclose))$",RegexOptions.CultureInvariant|RegexOptions.IgnoreCase);
+		private static readonly Regex _regexClose=new Regex(@"^(cancel|close|exit|but(cancel|close|exit))$",RegexOptions.CultureInvariant|RegexOptions.IgnoreCase);
+
+		///<summary>Those that are shown and on now. The buttons that only close the window are left out: the run closes it itself.</summary>
+		public static List<Clickable> Find(Control root) {
+			List<Clickable> listClickables=new List<Clickable>();
+			Walk(root,"",listClickables);
+			listClickables.RemoveAll(x => x.Kind==ClickKind.Button && (_regexClose.IsMatch(x.Key.Split('/').Last()) || _regexClose.IsMatch(x.Text)));
+			Dictionary<string,int> dictCounts=new Dictionary<string,int>(StringComparer.Ordinal);
+			foreach(Clickable clickable in listClickables) {
+				dictCounts.TryGetValue(clickable.Key,out int count);
+				dictCounts[clickable.Key]=count+1;
+				if(count>0) {
+					clickable.Key+="#"+(count+1);
+				}
+			}
+			return listClickables;
+		}
+
+		private static string Clean(object? text) {
+			return Regex.Replace((text?.ToString()??"").Replace("&",""),@"\s+"," ").Trim().TrimEnd('.');
+		}
+
+		private static string Join(string prefix,string name) {
+			return prefix=="" ? name : prefix+"/"+name;
+		}
+
+		private static void Add(List<Clickable> listClickables,string prefix,string name,object? text,ClickKind clickKind,Action press) {
+			string textClean=Clean(text);
+			string key=Join(prefix,name=="" ? textClean : name);
+			if(clickKind==ClickKind.Button && (_regexSave.IsMatch(name) || _regexSave.IsMatch(textClean))) {
+				clickKind=ClickKind.Save;
+			}
+			if(name!="" || textClean!="") {
+				listClickables.Add(new Clickable { Key=key,Text=textClean,Kind=clickKind,Press=press });
+			}
+		}
+
+		#region Windows Forms
+		private static void Walk(Control control,string prefix,List<Clickable> listClickables) {
+			foreach(Control child in control.Controls.Cast<Control>().ToList()) {
+				if(!child.Visible || child.Width<2 || child.Height<2) {
+					continue;
+				}
+				string name=child.Name??"";
+				if(child.ContextMenuStrip!=null && child.Enabled && !(child is TextBoxBase) && (!(child is GridOD gridWithMenu) || gridWithMenu.ListGridRows.Count>0)) {
+					AddContextMenu(child,Join(prefix,name+":context"),listClickables);
+				}
+				switch(child) {
+					case MenuOD menuOD:
+						AddItems(menuOD.GetMenuItems(),Join(prefix,"menu:"),listClickables);
+						continue;
+					case ToolBarOD toolBarOD:
+						AddToolBar(toolBarOD,prefix,listClickables);
+						continue;
+					case ModuleBar moduleBar:
+						AddModules(moduleBar,listClickables);
+						continue;
+					case GridOD gridOD:
+						if(gridOD.Enabled && gridOD.ListGridRows.Count>0 && Ui.GetField(gridOD,"CellDoubleClick")!=null) {
+							Add(listClickables,prefix,name+":first row","",ClickKind.Row,() => InProcChecks.DoubleClickRowOnThread(gridOD,0));
+						}
+						continue;
+					case OpenPmsDental.UI.TabControl tabControl:
+						for(int i=0;i<tabControl.TabPages.Count;i++) {
+							int index=i;
+							if(tabControl.TabPages[i].Enabled) {
+								Add(listClickables,prefix,name+":"+Clean(tabControl.TabPages[i].Text),"",ClickKind.Tab,() => tabControl.SelectedIndex=index);
+							}
+						}
+						break;
+					case TreeView treeView://the pages of Preferences
+						foreach(TreeNode treeNode in GetNodes(treeView.Nodes).Where(x => x.Tag is Control)) {
+							Add(listClickables,prefix,name+":"+Clean(treeNode.Text),"",ClickKind.Tab,() => treeView.SelectedNode=treeNode);
+						}
+						continue;
+					case System.Windows.Forms.TabControl tabControl:
+						foreach(System.Windows.Forms.TabPage tabPage in tabControl.TabPages) {
+							Add(listClickables,prefix,name+":"+Clean(tabPage.Text),"",ClickKind.Tab,() => tabControl.SelectedTab=tabPage);
+						}
+						break;
+					case ElementHost elementHost:
+						if(elementHost.Child!=null) {
+							WalkWpf(elementHost.Child,prefix,listClickables);
+						}
+						continue;
+					case System.Windows.Forms.Button button:
+						if(button.Enabled) {
+							Add(listClickables,prefix,name,button.Text,ClickKind.Button,button.PerformClick);
+						}
+						continue;
+					case LinkLabel linkLabel:
+						if(linkLabel.Enabled) {
+							Add(listClickables,prefix,name,linkLabel.Text,ClickKind.Button,() => Ui.Call(linkLabel,"OnLinkClicked",
+								new LinkLabelLinkClickedEventArgs(linkLabel.Links.Count>0 ? linkLabel.Links[0] : new LinkLabel.Link())));
+						}
+						continue;
+				}
+				if(child is ControlAppt) {
+					AddSchedule(child,listClickables);
+				}
+				//The modules, the panels beside them and the pages of a window have buttons of the same name.
+				bool isPart=child is UserControl && child.GetType().Namespace!="System.Windows.Forms" && child.GetType().Namespace!="OpenPmsDental.UI";
+				Walk(child,isPart ? child.GetType().Name : prefix,listClickables);
+			}
+		}
+
+		private static IEnumerable<TreeNode> GetNodes(TreeNodeCollection treeNodeCollection) {
+			return treeNodeCollection.Cast<TreeNode>().SelectMany(x => GetNodes(x.Nodes).Prepend(x));
+		}
+
+		///<summary>What a right click shows, for the first row of a grid.</summary>
+		private static void AddContextMenu(Control control,string prefix,List<Clickable> listClickables) {
+			int count=listClickables.Count;
+			AddItems(control.ContextMenuStrip!.Items,prefix,listClickables);
+			ContextMenuStrip contextMenuStrip=control.ContextMenuStrip;
+			foreach(Clickable clickable in listClickables.Skip(count)) {
+				string text=clickable.Key.Substring(prefix.Length);
+				clickable.Press=() => {
+					if(control is GridOD gridOD && gridOD.SelectionMode!=OpenPmsDental.UI.GridSelectionMode.None && gridOD.GetSelectedIndex()==-1) {
+						gridOD.SetSelected(0,true);
+					}
+					//As a right click: the menu is made ready for what is chosen, and may then not offer it.
+					System.ComponentModel.CancelEventArgs cancelEventArgs=new System.ComponentModel.CancelEventArgs();
+					Ui.Call(contextMenuStrip,"OnOpening",cancelEventArgs);
+					List<Clickable> listOffered=new List<Clickable>();
+					AddItems(contextMenuStrip.Items,"",listOffered);
+					Clickable? clickableOffered=cancelEventArgs.Cancel ? null : listOffered.FirstOrDefault(x => text.EndsWith(x.Key,StringComparison.Ordinal));
+					clickableOffered?.Press();
+				};
+			}
+		}
+
+		private static void AddItems(ToolStripItemCollection toolStripItemCollection,string prefix,List<Clickable> listClickables) {
+			foreach(ToolStripMenuItem toolStripMenuItem in toolStripItemCollection.OfType<ToolStripMenuItem>().ToList()) {
+				if(!toolStripMenuItem.Available || !toolStripMenuItem.Enabled || Clean(toolStripMenuItem.Text)=="") {
+					continue;
+				}
+				string key=prefix+(prefix.EndsWith(":",StringComparison.Ordinal) ? "" : " > ")+Clean(toolStripMenuItem.Text);
+				if(toolStripMenuItem.DropDownItems.Count>0) {
+					AddItems(toolStripMenuItem.DropDownItems,key,listClickables);
+					continue;
+				}
+				listClickables.Add(new Clickable { Key=key,Text=Clean(toolStripMenuItem.Text),Kind=ClickKind.Button,Press=toolStripMenuItem.PerformClick });
+			}
+		}
+
+		private static void AddToolBar(ToolBarOD toolBarOD,string prefix,List<Clickable> listClickables) {
+			foreach(ODToolBarButton toolBarButton in ((IEnumerable)toolBarOD.Buttons).Cast<ODToolBarButton>().ToList()) {
+				if(!toolBarButton.Enabled || toolBarButton.Style==ODToolBarButtonStyle.Label || toolBarButton.Style==ODToolBarButtonStyle.Separator) {
+					continue;
+				}
+				string text=Clean(toolBarButton.Text)!="" ? Clean(toolBarButton.Text) : Clean(toolBarButton.ToolTipText);
+				string name=toolBarOD.Name+":"+(text!="" ? text : Clean(toolBarButton.Tag));
+				Add(listClickables,prefix,name,text,ClickKind.Button,() => Ui.Call(toolBarOD,"PerformButtonClick",toolBarButton));
+				if(toolBarButton.ContextMenuStripDropDown!=null) {
+					AddItems(toolBarButton.ContextMenuStripDropDown.Items,Join(prefix,name),listClickables);
+				}
+			}
+		}
+
+		private static void AddModules(ModuleBar moduleBar,List<Clickable> listClickables) {
+			List<ModuleBarButton> listButtons=(List<ModuleBarButton>)Ui.GetField(moduleBar,"_listButtons");
+			for(int i=0;i<listButtons.Count;i++) {
+				int index=i;
+				Add(listClickables,"","module:"+listButtons[i].ModuleType,"",ClickKind.Tab,() => {//as InProcChecks.GoToModule
+					Ui.SetField(moduleBar,"_selectedIndexPrevious",Ui.GetField(moduleBar,"_selectedIndex"));
+					Ui.SetField(moduleBar,"_selectedIndex",index);
+					moduleBar.Invalidate();
+					Ui.Call(moduleBar,"OnButtonClicked",listButtons[index],false);
+				});
+			}
+		}
+
+		///<summary>The schedule draws its appointments itself, so there is no control to press.</summary>
+		private static void AddSchedule(Control controlAppt,List<Clickable> listClickables) {
+			ControlApptPanel? controlApptPanel=Ui.GetField(controlAppt,"contrApptPanel") as ControlApptPanel;
+			if(controlApptPanel==null) {
+				return;
+			}
+			DataRow? dataRow=controlApptPanel.TableAppointments?.Rows.Cast<DataRow>().FirstOrDefault(x => PIn.Long(x["PatNum"].ToString())!=0);
+			if(dataRow!=null) {
+				long aptNum=PIn.Long(dataRow["AptNum"].ToString());
+				Add(listClickables,"ControlAppt","the first appointment","",ClickKind.Row,() => {
+					controlApptPanel.SelectedAptNum=aptNum;
+					Ui.Call(controlAppt,"contrApptPanel_ApptDoubleClicked",controlApptPanel,new ApptEventArgs { Appt=new Appointment { AptNum=aptNum,PatNum=PIn.Long(dataRow["PatNum"].ToString()) } });
+				});
+			}
+			else if(AptNum!=0) {
+				Add(listClickables,"ControlAppt","day:with an appointment","",ClickKind.Tab,() => ((ControlAppt)controlAppt).ModuleSelectedGoToAppt(AptNum,AptDate));
+			}
+			List<Operatory> listOperatories=Operatories.GetDeepCopy(true);
+			if(listOperatories.Count>0) {
+				Add(listClickables,"ControlAppt","an empty time","",ClickKind.Row,() => Ui.Call(controlAppt,"contrApptPanel_ApptMainAreaDoubleClicked",controlApptPanel,
+					new ApptMainClickEventArgs { DateT=controlApptPanel.DateSelected.Date.AddHours(6),OpNum=listOperatories[0].OperatoryNum }));
+			}
+		}
+		#endregion Windows Forms
+
+		#region WPF
+		private static void WalkWpf(System.Windows.DependencyObject dependencyObject,string prefix,List<Clickable> listClickables) {
+			if(dependencyObject is System.Windows.UIElement uIElement && (!uIElement.IsVisible || !uIElement.IsEnabled)) {
+				return;
+			}
+			string name=(dependencyObject as System.Windows.FrameworkElement)?.Name??"";
+			switch(dependencyObject) {
+				case WindowsFormsHost windowsFormsHost:
+					if(windowsFormsHost.Child!=null) {
+						Walk(windowsFormsHost.Child,prefix,listClickables);
+					}
+					return;
+				case WpfControls.UI.Button button:
+					Add(listClickables,prefix,name,button.Text,ClickKind.Button,() => Raise(button,"Click",EventArgs.Empty));
+					return;
+				case WpfControls.UI.LinkLabel linkLabel:
+					Add(listClickables,prefix,name,linkLabel.Text,ClickKind.Button,() => Raise(linkLabel,"LinkClicked",EventArgs.Empty));
+					return;
+				case WpfControls.UI.ToolBarButton toolBarButton:
+					if(toolBarButton.HasClick) {
+						Add(listClickables,prefix,"toolbar:"+(Clean(toolBarButton.Text)!="" ? Clean(toolBarButton.Text) : Clean(toolBarButton.ToolTipText)),toolBarButton.Text,ClickKind.Button,
+							toolBarButton.PerformClick);
+					}
+					return;
+				case WpfControls.UI.Menu menu:
+					AddItemsWpf(menu.GetMenuItems(),Join(prefix,"menu:"),listClickables);
+					return;
+				case WpfControls.UI.Grid grid:
+					if(grid.ListGridRows.Count>0 && Ui.GetField(grid,"CellDoubleClick")!=null) {
+						Add(listClickables,prefix,name+":first row","",ClickKind.Row,() => {
+							if(grid.SelectionMode!=WpfControls.UI.GridSelectionMode.None) {
+								grid.SetSelected(0,true);
+							}
+							Raise(grid,"CellDoubleClick",new WpfControls.UI.GridClickEventArgs(0,0,System.Windows.Input.MouseButton.Left));
+						});
+					}
+					return;
+				case System.Windows.Controls.TabControl tabControl:
+					for(int i=0;i<tabControl.Items.Count;i++) {
+						int index=i;
+						string text=Clean((tabControl.Items[i] as System.Windows.Controls.HeaderedContentControl)?.Header);
+						Add(listClickables,prefix,name+":"+(text!="" ? text : (i+1).ToString(System.Globalization.CultureInfo.InvariantCulture)),"",ClickKind.Tab,() => tabControl.SelectedIndex=index);
+					}
+					break;
+			}
+			for(int i=0;i<System.Windows.Media.VisualTreeHelper.GetChildrenCount(dependencyObject);i++) {
+				WalkWpf(System.Windows.Media.VisualTreeHelper.GetChild(dependencyObject,i),prefix,listClickables);
+			}
+		}
+
+		private static void AddItemsWpf(IEnumerable<WpfControls.UI.MenuItem> menuItems,string prefix,List<Clickable> listClickables) {
+			foreach(WpfControls.UI.MenuItem menuItem in menuItems.Where(x => x.IsEnabled && x.Visibility==System.Windows.Visibility.Visible)) {
+				string text=Clean(menuItem.Header);
+				string key=prefix+(prefix.EndsWith(":",StringComparison.Ordinal) ? "" : " > ")+text;
+				if(menuItem.Items.Count>0) {
+					AddItemsWpf(menuItem.Items.OfType<WpfControls.UI.MenuItem>().ToList(),key,listClickables);
+					continue;
+				}
+				listClickables.Add(new Clickable { Key=key,Text=text,Kind=ClickKind.Button,
+					Press=() => menuItem.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.MenuItem.ClickEvent,menuItem)) });
+			}
+		}
+
+		private static void Raise(object sender,string name,object args) {
+			Delegate? handler=Ui.GetField(sender,name) as Delegate;
+			try {
+				handler?.DynamicInvoke(sender,args);
+			}
+			catch(System.Reflection.TargetInvocationException ex) when(ex.InnerException!=null) {
+				System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(ex.InnerException).Throw();
+			}
+		}
+		#endregion WPF
+	}
+}
