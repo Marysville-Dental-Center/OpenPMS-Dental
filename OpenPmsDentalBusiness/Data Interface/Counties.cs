@@ -236,6 +236,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),countyName);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Patients)) {//PLAIN-READS: the list in memory
+				return GetWhere(x => DatabaseText.IsSame(x.CountyName,countyName)).Count>0;
+			}
 			string command=
 				"SELECT * FROM county "
 				+"WHERE CountyName = '"+POut.String(countyName)+"' ";

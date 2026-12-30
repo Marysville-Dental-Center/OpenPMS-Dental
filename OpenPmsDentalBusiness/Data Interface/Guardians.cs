@@ -13,6 +13,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Guardian>>(MethodBase.GetCurrentMethod(),patNumChild);
 			}
+			if(Api.PatientsArea.FamilyRows.IsOn()) {//PLAIN-READS
+				return Api.PatientsArea.FamilyRows.GetGuardians(patNumChild);
+			}
 			string command="SELECT * FROM guardian WHERE PatNumChild = "+POut.Long(patNumChild)+" ORDER BY Relationship";
 			return Crud.GuardianCrud.SelectMany(command);
 		}

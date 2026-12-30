@@ -210,9 +210,7 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Def>(MethodBase.GetCurrentMethod(),patNum);
 			}
-			string command="SELECT DefNum FROM deflink WHERE LinkType="+POut.Int((int)DefLinkType.Patient)+" AND FKey="+POut.Long(patNum);
-			long defNum=Db.GetLong(command);
-			return Defs.GetDef(DefCat.ClinicSpecialty,defNum);
+			return Defs.GetDef(DefCat.ClinicSpecialty,patNum==0 ? 0 : DefLinks.GetOneByFKey(patNum,DefLinkType.Patient)?.DefNum??0);
 		}
 		
 		///<summary>Returns the master or original patient for the clone passed in otherwise returns the patient passed in if patCur is not a clone.
@@ -4422,6 +4420,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Patient>>(MethodBase.GetCurrentMethod(),SuperFamilyNum);
 			}
+			if(Api.PatientsArea.FamilyRows.IsOn()) {//PLAIN-READS
+				return Api.PatientsArea.FamilyRows.GetSuperFamily(SuperFamilyNum);
+			}
 			string command="SELECT * FROM patient WHERE SuperFamily="+POut.Long(SuperFamilyNum)
 				+" AND patient.PatStatus!="+POut.Int((int)PatientStatus.Deleted);
 			return Crud.PatientCrud.SelectMany(command);
@@ -4434,6 +4435,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(SuperFamilyNum==0) {
 				return new List<Patient>();//return empty list
+			}
+			if(Api.PatientsArea.FamilyRows.IsOn()) {//PLAIN-READS
+				return Api.PatientsArea.FamilyRows.GetSuperFamily(SuperFamilyNum).FindAll(x => x.PatNum==x.Guarantor);
 			}
 			//Should also work in Oracle.
 			//this query was taking 2.5 seconds on a large database

@@ -73,6 +73,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PatientLink>>(MethodBase.GetCurrentMethod(),listPatNums,patLinkType);
 			}
+			if(patLinkType==PatientLinkType.Merge && Api.PatientsArea.FamilyRows.IsOn()) {//PLAIN-READS
+				return Api.PatientsArea.FamilyRows.GetMergeLinks(listPatNums);
+			}
 			string command="SELECT * FROM patientlink "
 				+"WHERE (PatNumTo IN("+string.Join(",",listPatNums.Select(x => POut.Long(x)))+") "
 					+"OR PatNumFrom IN("+string.Join(",",listPatNums.Select(x => POut.Long(x)))+")) "

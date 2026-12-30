@@ -42,7 +42,7 @@ namespace OpenPmsApi.Tests {
 				return null;
 			}
 			if(arrayParts.Length==3) {
-				return MakeFamily(mySqlConnection,ToKey(arrayParts[1]),funcHasRight);
+				return arrayParts[2]=="MergedInto" ? MakeMergedInto(mySqlConnection,ToKey(arrayParts[1])) : MakeFamily(mySqlConnection,ToKey(arrayParts[1]),funcHasRight);
 			}
 			if(arrayParts.Length==1) {
 				return MakeList(mySqlConnection,apiRowTable,dictQuery,funcHasRight);
@@ -61,7 +61,7 @@ namespace OpenPmsApi.Tests {
 				return apiRowTable.List!=null;
 			}
 			return long.TryParse(arrayParts[1],NumberStyles.None,CultureInfo.InvariantCulture,out long _)
-				&& (arrayParts.Length==2 ? apiRowTable.Get!=null : arrayParts.Length==3 && apiRowTable==_tablePatient && arrayParts[2]=="Family");
+				&& (arrayParts.Length==2 ? apiRowTable.Get!=null : arrayParts.Length==3 && apiRowTable==_tablePatient && (arrayParts[2]=="Family" || arrayParts[2]=="MergedInto"));
 		}
 
 		private static ApiRowTable? FindTable(string collection) {
@@ -70,6 +70,17 @@ namespace OpenPmsApi.Tests {
 
 		private static long ToKey(string text) {
 			return long.Parse(text,NumberStyles.None,CultureInfo.InvariantCulture);
+		}
+
+		///<summary>Merged, and nobody was merged into the patient later; to whom staff can switch.</summary>
+		private static JsonObject MakeMergedInto(MySqlConnection mySqlConnection,long patNum) {
+			string link="LinkType="+(int)PatientLinkType.Merge+" AND ";
+			bool isMerged=GetRows(mySqlConnection,_tablePatient,"SELECT * FROM patient WHERE PatNum="+patNum+" AND EXISTS (SELECT * FROM patientlink WHERE "+link+"PatNumFrom="+patNum
+				+") AND NOT EXISTS (SELECT * FROM patientlink WHERE "+link+"PatNumTo="+patNum+" AND DateTimeLink>(SELECT MAX(DateTimeLink) FROM patientlink WHERE "+link+"PatNumFrom="+patNum+"))").Count>0;
+			List<DbPatient> listInto=!isMerged ? new List<DbPatient>() : GetRows(mySqlConnection,_tablePatient,"SELECT * FROM patient WHERE PatStatus IN ("+(int)PatientStatus.Patient+","+(int)PatientStatus.Inactive+") AND PatNum!="+patNum
+				+" AND PatNum IN (SELECT PatNumTo FROM patientlink WHERE "+link+"PatNumFrom="+patNum+") ORDER BY PatNum").Cast<DbPatient>().ToList();
+			return new JsonObject { ["PatNum"]=patNum,["IsMerged"]=isMerged,["Into"]=new JsonArray(listInto.Select(x => (JsonNode?)new JsonObject { ["PatNum"]=x.PatNum,["LName"]=x.LName,["FName"]=x.FName,["MiddleI"]=x.MiddleI,
+				["Preferred"]=x.Preferred }).ToArray()) };
 		}
 
 		///<summary>As the specification says: the guarantor first, the others by age.</summary>

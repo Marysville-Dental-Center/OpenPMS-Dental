@@ -15,11 +15,13 @@ using Benefit=OpenPmsDentalBusiness.Benefit;
 using Claim=OpenPmsDentalBusiness.Claim;
 using ClaimProc=OpenPmsDentalBusiness.ClaimProc;
 using Etrans=OpenPmsDentalBusiness.Etrans;
+using Guardian=OpenPmsDentalBusiness.Guardian;
 using InsPlan=OpenPmsDentalBusiness.InsPlan;
 using InsSub=OpenPmsDentalBusiness.InsSub;
 using PatPlan=OpenPmsDentalBusiness.PatPlan;
 using PayPlan=OpenPmsDentalBusiness.PayPlan;
 using Patient=OpenPmsDentalBusiness.Patient;
+using PatientLink=OpenPmsDentalBusiness.PatientLink;
 using ProcNote=OpenPmsDentalBusiness.ProcNote;
 using Procedure=OpenPmsDentalBusiness.Procedure;
 using RefAttach=OpenPmsDentalBusiness.RefAttach;
@@ -48,8 +50,25 @@ namespace ApiTrialTests.Reads {
 				Cases=x => MakeForMany(x,true,y => Patients.GetLimForPats(y),GetColumnsLim(false)) };
 			yield return new ReadTrial("Patients.GetLimForPats, with the clinic") { Operations=new[] { ApiRowTables.Get<Patient>().List! },Rights=_arrayRightsPatient,
 				Cases=x => MakeForMany(x,false,y => Patients.GetLimForPats(y,doIncludeClinicNum:true),GetColumnsLim(true)) };
+			yield return MakeByPatient("Guardians.Refresh","GuardianNum",new[] { ApiRowTables.Get<Guardian>().List! },new[] { EnumPermType.FamilyModule },Guardians.Refresh,"FamilyRows.IsOn");
+			yield return new ReadTrial("Patients.GetBySuperFamily") { Operations=new[] { ApiRowTables.Get<Patient>().List! },Rights=_arrayRightsPatient,
+				Cases=x => x.GetNums("SELECT DISTINCT SuperFamily FROM patient WHERE SuperFamily>0 ORDER BY SuperFamily DESC LIMIT 3").Append(NOBODY).SelectMany(y => new[] {
+					MakeCase("SuperFamily "+y,() => Patients.GetBySuperFamily(y)),MakeCase("SuperFamily "+y+", its guarantors",() => Patients.GetSuperFamilyGuarantors(y)) }) };
+			yield return new ReadTrial("PatientLinks.GetLinks, merges") { Operations=new[] { ApiOperations.GetPatientMergedInto,ApiRowTables.Get<Patient>().List! },Rights=_arrayRightsPatient,
+				Cases=x => x.GetNums("(SELECT DISTINCT PatNumFrom FROM patientlink WHERE LinkType="+(int)PatientLinkType.Merge+" ORDER BY PatNumFrom DESC LIMIT 3) UNION (SELECT DISTINCT PatNumTo FROM patientlink WHERE LinkType="
+					+(int)PatientLinkType.Merge+" ORDER BY PatNumTo DESC LIMIT 3) UNION (SELECT MIN(PatNum) FROM patient)").Select(y => new ReadCase("PatNum "+y,() => ShowMerges(y))) };
 			yield return new ReadTrial("Patients.GetMultPats") { Operations=new[] { ApiRowTables.Get<Patient>().List! },Rights=_arrayRightsPatient,
 				Cases=x => MakeForMany(x,true,y => Patients.GetMultPats(y)) };
+		}
+
+		///<summary>What the switch to the chart that was kept goes by: whether, and to whom.</summary>
+		private static string ShowMerges(long patNum) {
+			List<PatientLink> listPatientLinks=PatientLinks.GetLinks(patNum,PatientLinkType.Merge);
+			if(!PatientLinks.WasPatientMerged(patNum,listPatientLinks)) {
+				return "not merged";
+			}
+			return "merged into "+string.Join(",",Patients.GetMultPats(listPatientLinks.Where(x => x.PatNumTo!=patNum).Select(x => x.PatNumTo).ToList())
+				.Where(x => x.PatStatus==PatientStatus.Patient || x.PatStatus==PatientStatus.Inactive).Select(x => x.PatNum).OrderBy(x => x));
 		}
 
 		private static string[] GetColumnsLim(bool hasClinicNum) {

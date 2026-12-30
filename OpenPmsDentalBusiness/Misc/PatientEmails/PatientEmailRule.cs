@@ -84,7 +84,12 @@ namespace OpenPmsDentalBusiness {
 
 		public static string GetMessage(string lName,string fName,DateTime birthdate,bool isBirthdateHidden) {
 			string born=birthdate.Year>1880 && !isBirthdateHidden ? ", "+Lans.g("Patients","born")+" "+birthdate.ToShortDateString() : "";
-			return Lans.g("Patients","This e-mail address is already on another patient's chart:")+" "+lName+", "+fName+born+". "
+			return GetMessage(lName+", "+fName+born);
+		}
+
+		///<summary>name: as it is shown.</summary>
+		private static string GetMessage(string name) {
+			return Lans.g("Patients","This e-mail address is already on another patient's chart:")+" "+name+". "
 				+Lans.g("Patients","Each patient must have a different e-mail address, or none (Non-patient, Archived and Deleted charts are exempt).");
 		}
 
@@ -196,15 +201,21 @@ namespace OpenPmsDentalBusiness {
 		///<summary>An ODException with the rule's message for a save that hit the key, naming the other patient when found.</summary>
 		public static ODException MakeException(string? email,long patNum,Exception inner) {
 			Patient? patientOther=null;
+			string nameOther="";
 			try {
-				patientOther=GetOtherWithEmail(email,patNum);
+				if(Api.PatientsArea.FamilyRows.IsOn()) {//PLAIN-READS: whom the API names with its refusal, if it does
+					nameOther=(inner as Api.ApiException)?.References.FirstOrDefault(x => x.Kind==RecordKind.Patient && x.Num!=patNum)?.Name??"";
+				}
+				else {
+					patientOther=GetOtherWithEmail(email,patNum);
+				}
 			}
 			catch(MySqlException ex) {
 				//The error text can quote values, so only its number is logged.
 				Logger.WriteLine("UNIQUE-EMAIL: the other patient could not be read (PatNum "+patNum.ToString(CultureInfo.InvariantCulture)+", MariaDB error "
 					+ex.Number.ToString(CultureInfo.InvariantCulture)+").","PatientEmail");
 			}
-			string message=patientOther==null
+			string message=nameOther!="" ? GetMessage(nameOther) : patientOther==null
 				? Lans.g("Patients","This e-mail address is already on another patient's chart. Each patient must have a different e-mail address, or none "
 					+"(Non-patient, Archived and Deleted charts are exempt).")
 				: GetMessage(patientOther.LName,patientOther.FName,patientOther.Birthdate);

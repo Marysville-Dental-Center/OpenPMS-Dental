@@ -118,6 +118,19 @@ Some places read rows for a yes or no that the program or the save has already. 
 
 The number 0 is what a row has that belongs to none. It is never asked for.
 
+## Guardians, super families and merged patients
+
+| Reader | Asks | |
+|---|---|---|
+| `Guardians.Refresh` | `listGuardians` by the dependant | by relationship |
+| `Patients.GetBySuperFamily`, `GetSuperFamilyGuarantors` | `listPatients` by super family | without deleted ones |
+| `PatientLinks.GetLinks` for merges, and with it `WasPatientMerged`, `GetPatNumMergedInto` | `getPatientMergedInto` | one question for a patient. Of several patients only the archived ones are asked for, since a merge archives the chart it is made from; a chart that was merged and has another status since then is found only when it is asked for alone |
+| `Patients.GetPatientSpecialtyDef` | `listDefLinks` by the patient | |
+| `Procedures.GetProcsByStatusForPat` | `listProcedures` by patient | those of the statuses, by date |
+| `Counties.DoesExist` | the list in memory | |
+
+Links of clones have no list of their own: the Family module's answer has them. Which other patient has an e-mail address that a save refused (`email_taken`) is what the API names, or the message stays general.
+
 ## Rights
 
 The operations ask these rights, any one of which is enough. A user without them is refused, where the database gave every user every row:
@@ -139,6 +152,8 @@ The operations ask these rights, any one of which is enough. A user without them
 | `listClaims`, `listEtrans` | Claims View |
 | `listPayments`, `listPaySplits`, `getPayPlan`, `listPayPlans`, `listAdjustments` | Account module |
 | `getPatientNote` | Family, Chart, Appointments or Account module |
+| `listGuardians` | Family module |
+| `getPatientMergedInto` | Family, Appointments, Chart, Account or Treatment Plan module |
 
 ## Tests
 
@@ -151,3 +166,4 @@ The operations ask these rights, any one of which is enough. A user without them
 | Payments, their splits, payment plans and adjustments: the order of each list, the questions counted, 0 never asked for | `tests/OpenPmsApiTests/LedgerRowsTests.cs` |
 | Benefits of a subscription whose plan is gone, from the database | `tests/InsuranceTests/YearlyMaximumDbTests.cs` |
 | The newest note, many notes in one question, deleted procedures, the order of each list | `tests/OpenPmsApiTests/ProcedureRowsTests.cs` |
+| Guardians, a super family, who was merged into whom, what stops a delete, a taken e-mail address | `tests/OpenPmsApiTests/FamilyRowsTests.cs`; the Family module's buttons `tests/OpenPmsApiTests/FamilyModuleTests.cs` |

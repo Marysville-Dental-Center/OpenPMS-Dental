@@ -705,6 +705,9 @@ namespace OpenPmsDentalBusiness {
 			if(procStatuses==null || procStatuses.Length==0) {
 				return new List<Procedure>();
 			}
+			if(Api.Procs.ProcedureRows.IsOn()) {//PLAIN-READS. Nobody asks for deleted ones.
+				return Api.Procs.ProcedureRows.GetOfPatient(patNum).FindAll(x => procStatuses.Contains(x.ProcStatus));
+			}
 			string command="SELECT * FROM procedurelog WHERE PatNum="+POut.Long(patNum)+" AND ProcStatus IN ("+string.Join(",",procStatuses.Select(x => (int)x))+")";
 			return Crud.ProcedureCrud.SelectMany(command);
 		}
