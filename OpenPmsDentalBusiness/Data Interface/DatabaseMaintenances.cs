@@ -1717,7 +1717,7 @@ namespace OpenPmsDentalBusiness {
 			string[] stringArrayColumns={ "PlanNum","PatPlanNum","CovCatNum","BenefitType","Percent","MonetaryAmt","TimePeriod","QuantityQualifier","Quantity",
 				"CodeNum","CoverageLevel","CodeGroupNum","TreatArea" };
 			string columns=string.Join(",",stringArrayColumns);
-			string commandJoin="LEFT JOIN benefityearlymax ON benefityearlymax.BenefitNum=benefit.BenefitNum AND benefityearlymax.BenefitDateTEntry=benefit.SecDateTEntry ";
+			string commandJoin="LEFT JOIN benefityearlymax ON "+BenefitYearlyMaxes.SQL_IS_OF_BENEFIT;
 			string commandDuplicates="SELECT ben2.BenefitNum FROM "
 				+"(SELECT MIN(benefit.BenefitNum) BenefitNumKept,"+columns+",IFNULL(ToothRange,'') Teeth,IFNULL(benefityearlymax.IsSeparate,2) Mark FROM benefit "+commandJoin
 				+"GROUP BY "+columns+",IFNULL(ToothRange,''),IFNULL(benefityearlymax.IsSeparate,2) "

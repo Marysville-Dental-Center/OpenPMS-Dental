@@ -198,6 +198,30 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>The decision goes with every benefit of the list, also one that nobody touched: the API never has to guess what a client that leaves it out meant.</summary>
+		[TestMethod]
+		public void PlanSave_AMarkedLimit_SendsItsDecision_KeptOrChanged() {
+			Benefit benefit=InsuranceKit.Filled(new Benefit { BenefitNum=20,PlanNum=5,BenefitType=InsBenefitType.Limitations,CodeGroupNum=6,Percent=-1,MonetaryAmt=900,TimePeriod=BenefitTimePeriod.CalendarYear,
+				YearlyMaximum=EnumYearlyMaximum.Separate });
+			InsuranceCalls.FuncIsYearlyMaximumKeptOverride=() => true;
+			try {
+				foreach((string what,string expected,Action<Benefit> change) in new (string,string,Action<Benefit>)[] { ("another amount","Separate",x => x.MonetaryAmt=800),("another code group","Separate",x => x.CodeGroupNum=7),
+					("another period","Separate",x => x.TimePeriod=BenefitTimePeriod.Lifetime),("decided the other way","Counts",x => x.YearlyMaximum=EnumYearlyMaximum.Counts),
+					("not decided any more","Undecided",x => x.YearlyMaximum=EnumYearlyMaximum.Undecided) })
+				{
+					InsPlanEditRequest request=MakeEdit();
+					request.ListBenefits=new List<Benefit> { benefit.Copy() };
+					request.ListBenefitsOriginal=new List<Benefit> { benefit.Copy() };
+					_kit.Lists.Documents[EDIT]=ToEdit(request);
+					change(request.ListBenefits[0]);
+					Assert.AreEqual(expected,(string?)SaveAndTakeBody(request)["Benefits"]!.AsArray().Single()!["YearlyMaximum"],what);
+				}
+			}
+			finally {
+				InsuranceCalls.FuncIsYearlyMaximumKeptOverride=null;
+			}
+		}
+
 		///<summary>A marked limit that becomes another kind of row loses its mark in the same save: the API refuses it with yearly_maximum_is_set otherwise, and with not_a_limit when the mark is sent along.</summary>
 		[TestMethod]
 		public void PlanSave_AMarkedLimitThatBecomesAnotherKindOfRow_IsUndecided() {

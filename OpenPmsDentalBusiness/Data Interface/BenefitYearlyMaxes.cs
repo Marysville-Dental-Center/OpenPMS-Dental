@@ -24,6 +24,10 @@ namespace OpenPmsDentalBusiness {
 	}
 
 	public class BenefitYearlyMaxes {
+		///<summary>Whether a row is that of the benefit, for a command that has both tables. No entry time is stored in two ways, zeros and 0001-01-01, which are one and the same when they are read.</summary>
+		public const string SQL_IS_OF_BENEFIT="benefityearlymax.BenefitNum=benefit.BenefitNum AND (benefityearlymax.BenefitDateTEntry=benefit.SecDateTEntry "
+			+"OR (YEAR(benefityearlymax.BenefitDateTEntry)<=1 AND YEAR(benefit.SecDateTEntry)<=1)) ";
+
 		///<summary>The rows of these benefits, also one that was left behind by an earlier benefit with the same number.</summary>
 		public static List<BenefitYearlyMax> GetForBenefits(List<long> listBenefitNums) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {

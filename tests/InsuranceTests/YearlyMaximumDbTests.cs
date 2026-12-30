@@ -148,6 +148,23 @@ namespace InsuranceTests {
 			Assert.AreEqual(EnumYearlyMaximum.Counts,Read(benefit).YearlyMaximum);
 		}
 
+		///<summary>A benefit without an entry time has zeros or 0001-01-01, and Dates With Zeros changes the one into the other in one of the two tables. The decision is the benefit's either way: maintenance keeps it, and does
+		///not take the limit for a duplicate of one that nobody decided.</summary>
+		[TestMethod]
+		[DataRow("0000-00-00","0001-01-01")]
+		[DataRow("0001-01-01","0000-00-00")]
+		public void WithoutAnEntryTime_ZerosAndTheFirstDay_AreTheSame(string entryBenefit,string entryMark) {
+			Benefit benefit=Insert(EbenefitCategory.Crowns,900,EnumYearlyMaximum.Separate);
+			Insert(EbenefitCategory.Crowns,900);
+			DataCore.NonQ("UPDATE benefit SET SecDateTEntry='"+entryBenefit+"'");
+			DataCore.NonQ("UPDATE benefityearlymax SET BenefitDateTEntry='"+entryMark+"'");
+			Assert.AreEqual("",DatabaseMaintenances.BenefitYearlyMaxWithInvalidBenefit(false,DbmMode.Check));
+			Assert.AreEqual("",DatabaseMaintenances.BenefitYearlyMaxWithInvalidBenefit(false,DbmMode.Fix));
+			Assert.AreEqual("",DatabaseMaintenances.BenefitsWithExactDuplicatesForInsPlan(false,DbmMode.Fix));
+			Assert.AreEqual(EnumYearlyMaximum.Separate,Read(benefit).YearlyMaximum);
+			Assert.AreEqual(2,Benefits.GetForPlanOrPatPlan(_planNum,0).Count);
+		}
+
 		///<summary>A change of the tick alone must be saved, and must be seen where plans and lists of benefits are compared.</summary>
 		[TestMethod]
 		public void TheDecisionAlone_IsAChange() {

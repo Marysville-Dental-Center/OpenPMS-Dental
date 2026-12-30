@@ -15,7 +15,7 @@ namespace OpenPmsDentalBusiness {
 			if(InsuranceMaintenance.IsFixRouted(dbmMode)) {
 				return InsuranceMaintenance.RunFix(nameof(BenefitYearlyMaxWithInvalidBenefit),verbose);
 			}
-			const string FROM="FROM benefityearlymax WHERE NOT EXISTS(SELECT * FROM benefit WHERE benefit.BenefitNum=benefityearlymax.BenefitNum AND benefit.SecDateTEntry=benefityearlymax.BenefitDateTEntry)";
+			const string FROM="FROM benefityearlymax WHERE NOT EXISTS(SELECT * FROM benefit WHERE "+BenefitYearlyMaxes.SQL_IS_OF_BENEFIT+")";
 			string log="";
 			switch(dbmMode) {
 				case DbmMode.Check:
