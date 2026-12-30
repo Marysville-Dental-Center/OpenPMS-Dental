@@ -159,7 +159,7 @@ Incomplete Procedure Notes has no money: it lists notes that staff still have to
 ## Open
 
 - **One complete run against the service.** The reads of the insurance windows and the 17 reports of groups 1 and 2 agree with it (2026-12-29): the reports with clinics (346 cases) and without (340), by the four users, and for a user with only their own provider (89). That was one run for each report.
-- **The reports of groups 3 to 5** ran direct against direct only, and nobody shares an e-mail address in the made-up data, as the table's key allows none.
+- **The reports of groups 3 to 5** agree with the service (2026-12-30): with clinics as an administrator and as a user with one clinic (213 cases each), without clinics as an administrator (213), but for one order: Broken Appointments, counted by adjustments, still begins with the clinic there. Encounter File, Treatment Finder and Patients sharing an e-mail had no rows; the table's key allows no shared address.
 - **The complete run against the service's next build,** with rows for the 39 reads that had none, and for showing a Social Security number, which the data had nothing for.
 - The stand-in's appointments have no procedures, insurance or laboratory cases, so its run does not show their columns filled; `FB2Tests/AppointmentPeriodCompareTests` does, and the kit's data have them.
 
@@ -179,6 +179,7 @@ Found by ReadTrial, each allowed there by a line that names this section.
 | Edit Statement, a statement whose document is no longer there (`DocNum`) | its number, though it can't be opened | none |
 | Recall List, a patient to reactivate whose guarantor is no longer in the database | left out | listed: they are to be contacted all the same |
 | A/R Manager without a clinic: a guarantor with a clinic of -1 | left out | listed; there is no clinic -1 |
+| EHR Patient List, the age of somebody whose birth date lies in the future | counted by the years alone, -2 | -1; neither has a meaning |
 | Select Patient, the `age` of somebody whose birth date lies in the future | staff see -2 | staff see 0; the birth date itself is the same in both |
 | The practice's own "Location ID" of XDR in the list of program link settings, for a user limited to clinics | in the list | not in it: such a user neither sees nor changes the practice's (decided 2026-12-22) |
 | Treatment Plan, a saved plan whose decline was stored without its day and without the plan chosen instead (`IsDeclined`) | declined | not declined: the answer tells a decline by these two. Only the API stores declines, and always with the day |
