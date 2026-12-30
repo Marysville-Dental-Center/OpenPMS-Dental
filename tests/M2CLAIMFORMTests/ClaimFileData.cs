@@ -21,7 +21,7 @@ namespace M2CLAIMFORMTests {
 		private static readonly string[] _arrayTables={ "provider","providerclinic","providerident","employer","carrier","insplan","inssub","patient","patplan","procedurecode","site","procedurelog","claim","claimproc",
 			"insfilingcode","clinic","toothinitial","electid" };
 		///<summary>Written by the database or of no meaning for a claim file.</summary>
-		private static readonly string[] _arrayColumnsLeftOut={ "DateTStamp","SecDateTEdit","SecDateTEntry","SecDateEntry","SecUserNumEntry","SecurityHash","ProvColor","OutlineColor","GraphicColor","ApptTextBackColor","ProcCat" };
+		private static readonly string[] _arrayColumnsLeftOut={ "DateEntryC","DateTStamp","SecDateTEdit","SecDateTEntry","SecDateEntry","SecUserNumEntry","SecurityHash","ProvColor","OutlineColor","GraphicColor","ApptTextBackColor","ProcCat" };
 		private static bool _isSeeded;
 		public static readonly Dictionary<string,Claim> DictClaims=new Dictionary<string,Claim>();
 		private static readonly Dictionary<string,long> _dictCodes=new Dictionary<string,long>();
