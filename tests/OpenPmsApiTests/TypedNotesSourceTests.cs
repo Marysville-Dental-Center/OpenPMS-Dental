@@ -26,6 +26,7 @@ namespace OpenPmsApi.Tests {
 			("AppointmentOperations.cs","","names the area's operations"),
 			("PatientOperations.cs","","names the area's operations"),
 			("CrmSession.cs","","asks which operations the API has"),
+			("PatientAppointmentReads.cs","internal AppointmentsOfPatient(","reads: the urgent note as getPatientAppointments has it, for a window that shows it"),
 			("PatientSaves.cs","private static void SaveFamFinancial(","PatientNotes.Update has masked it"),
 			("AccountingSaves.cs","public static IReadOnlyList<string> OperationIds","names the area's operations"),
 			("AccountingSaves.cs","private static string ReadTransactionETag(","reads"),

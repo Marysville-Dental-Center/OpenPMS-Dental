@@ -357,9 +357,10 @@ namespace OpenPmsApi.Tests {
 			WindowRig.Run(() => {
 				using ReferralRig referralRig=new ReferralRig(true);
 				referralRig.ServeUses(_referralDoctor);
+				RefAttach refAttach=RefAttaches.RefreshFiltered(_familyDb.Anna.PatNum,true,0).Single(x => x.ProcNum>0);//before the stand-in holds its answers back: this read waits for one
 				foreach((string name,Func<FrmODBase> funcMake) in new (string,Func<FrmODBase>)[] { ("edit-referral",() => new FrmReferralEdit(_referralDoctor.Copy())),
 					("patients-referrals",() => new FrmReferralsPatient { PatNum=_familyDb.Anna.PatNum }),
-					("attachment",() => new FrmRefAttachEdit { RefAttachCur=RefAttaches.RefreshFiltered(_familyDb.Anna.PatNum,true,0).Single(x => x.ProcNum>0) }) })
+					("attachment",() => new FrmRefAttachEdit { RefAttachCur=refAttach }) })
 				{
 					using System.Threading.ManualResetEventSlim manualResetEventSlim=new System.Threading.ManualResetEventSlim(false);
 					referralRig.Kit!.Server.FuncRaw=x => { manualResetEventSlim.Wait(TimeSpan.FromSeconds(30));return null; };

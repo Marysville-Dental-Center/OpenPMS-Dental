@@ -220,7 +220,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public static byte[]? ReadScanBytes(EobAttach eobAttach,out string refusal) {
 			refusal="";
 			byte[]? arrayBytes;
-			if(Api.ClaimsArea.ClaimAttachStore.IsOn) {//READS-RD6
+			if(Api.ClaimsArea.ClaimAttachStore.IsOn || Api.ImagesArea.ImageFiles.IsOn) {//READS-RD6, READS-PAYMENTS: wherever the practice keeps the file
 				try {
 					arrayBytes=Api.ClaimsArea.ClaimAttachStore.ReadEobFile(eobAttach.EobAttachNum,MAX_SCAN_BYTES);
 				}

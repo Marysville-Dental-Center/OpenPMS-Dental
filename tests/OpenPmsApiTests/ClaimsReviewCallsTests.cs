@@ -214,7 +214,8 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void EraBatch_Served_FindsTheClaimWithoutDetachingAgain() {
 			string bodyBatch=MethodBody(ReadSource("OpenPmsDental","Forms","FormEtrans835Edit.ClaimsMove.cs"),"private bool FinalizeBatchRouted(");
-			AssertBefore(bodyBatch,"ClaimsEraRouted.FinalizeBatchPartial(","_x835.GetClaimsForFinalization(isDetachingSkippedPreauths:false);");
+			AssertBefore(bodyBatch,"ClaimsEraRouted.FinalizeBatchPartial(","_x835.GetClaimsForFinalization(isDetachingSkippedPreauths:false)");
+			Assert.AreEqual(1,bodyBatch.Split("GetClaimsForFinalization(").Length-1,"Nothing else that would detach them; with the ERA read through the API its claims are in the answer.");
 			string bodyFind=MethodBody(ReadSource("OpenPmsDentalBusiness","X12","X835.cs"),"public List<Claim> GetClaimsForFinalization(");
 			StringAssert.Contains(bodyFind,"i<listSkippedPreauths.Count && isDetachingSkippedPreauths;i++");
 		}

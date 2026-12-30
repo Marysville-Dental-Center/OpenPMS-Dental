@@ -416,7 +416,8 @@ namespace OpenPmsApi.Tests {
 			string source=ReadSource("OpenPmsDental","Forms","FormEtrans835Edit.cs");
 			string bodyDoubleClick=MethodBody(source,"private void gridClaimDetails_CellDoubleClick(");
 			Assert.AreEqual(2,Regex.Matches(bodyDoubleClick,Regex.Escape("RunEraClaimWrite(() => Etrans835Attaches.CreateForClaim(")).Count);
-			AssertBefore(bodyDoubleClick,"RunEraClaimWrite(","formClaimEdit.ShowDialog();");
+			AssertBefore(bodyDoubleClick,"RunEraClaimWrite(","ClaimEditL.TryMake(this,claim.ClaimNum);");//which reads the claim as it is after the match
+			AssertBefore(bodyDoubleClick,"ClaimEditL.TryMake(this,claim.ClaimNum);","formClaimEdit?.ShowDialog();");
 			string bodyDetach=MethodBody(source,"private void DetachClaimHelper(");
 			AssertBefore(bodyDetach,"if(!RunEraClaimWrite(() => Etrans835Attaches.DetachEraClaim(hx835_Claim)","FillClaimDetailsFromDb();");
 			AssertBefore(bodyDetach,"FillClaimDetailsFromDb();","SetClaimDetailRows(listRows,listHx835_Claims,isRefreshNeeded:true);");

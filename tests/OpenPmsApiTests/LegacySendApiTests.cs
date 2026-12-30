@@ -544,6 +544,7 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEquivalent(new long[] { 84,87 },unconfirmedSendsAtApi.ListClaimNumsNotKnown,"Its try may still run; and one without a number.");
 			Assert.AreEqual(4,_server.GetRequests().Count(x => x.PathAndQuery.Contains("/clearinghouse/batches?")),"Once for each batch.");
 			//While the API keeps the claims, it marks them; one it refuses is told.
+			Fake.Answer("getClaim",x => FakeClaimsApi.Json(200,new Claim { ClaimNum=long.Parse(x.Path.Split('/').Last()) },"\"1\""));//the version that a save names; never a row of another test's database
 			Fake.Answer("saveClaimEdit",x => x.Path.Contains("/81/") ? FakeClaimsApi.Json(200,new Claim { ClaimNum=81 }) : FakeClaimsApi.Problem(409,"claim_in_edit","In edit",null));
 			CollectionAssert.AreEqual(new long[] { 82 },unconfirmedSendsAtApi.MarkSent(isKeptByApi:true,x => null,x => Assert.Fail()));
 			AssertJson("{\"Claim\":{\"ClaimStatus\":\"S\",\"DateSent\":\""+dateTimeNow.AddMinutes(-30).ToString("yyyy-MM-dd")+"\"}}",Fake.Calls.First(x => x.OperationId=="saveClaimEdit"));
@@ -567,6 +568,7 @@ namespace OpenPmsApi.Tests {
 			UnconfirmedSendsAtApi unconfirmedSendsAtApi=UnconfirmedSendsAtApi.Read(new OpenPmsDentalBusiness.Api.Clearinghouse.ClearinghouseApiClient(() => _session),
 				new List<B.Etrans> { new B.Etrans { EtransNum=81,ClaimNum=81,BatchNumber=41,ClearingHouseNum=3,DateTimeTrans=new DateTime(2026,12,16,9,0,0) } },new DateTime(2026,12,16,9,30,0));
 			CollectionAssert.AreEqual(new long[] { 81 },unconfirmedSendsAtApi.ListClaimNumsTaken);
+			Fake.Answer("getClaim",x => FakeClaimsApi.Json(200,new Claim { ClaimNum=long.Parse(x.Path.Split('/').Last()) },"\"1\""));//the version that a save names; never a row of another test's database
 			B.ClaimsNextInsurance.ActionPrintProgram=x => Assert.Fail("Nothing printed.");
 			B.ClaimsNextInsurance.ActionSendProgram=x => Assert.Fail("Nothing sent.");
 			Fake.AnswerProblem("saveClaimEdit",409,ApiClaims.CodeQuestion,"A question.",new ProblemQuestion { Code=B.ClaimsNextInsurance.CodeNextInsuranceClaims,Text="Unsent claims.",

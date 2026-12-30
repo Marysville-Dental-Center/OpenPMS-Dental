@@ -18,20 +18,31 @@ namespace OpenPmsApi.Tests {
 	///left some, those stay.</summary>
 	public sealed class PrefsFilled:IDisposable {
 		private readonly bool _isFilled;
+		///<summary>The few that an earlier test left; null: there were none.</summary>
+		private readonly List<OpenPmsDentalBusiness.Pref>? _listPrefsBefore;
 
 		public PrefsFilled() {
 			if(!OpenPmsDentalBusiness.Prefs.DictIsNull()) {
-				return;
+				if(OpenPmsDentalBusiness.Prefs.GetContainsKey(nameof(OpenPmsDentalBusiness.PrefName.DxIcdVersion))) {
+					return;
+				}
+				_listPrefsBefore=Enum.GetNames(typeof(OpenPmsDentalBusiness.PrefName)).Where(OpenPmsDentalBusiness.Prefs.GetContainsKey).Select(x => OpenPmsDentalBusiness.Prefs.GetOne(x)).ToList();
 			}
 			_isFilled=true;
+			Dictionary<string,OpenPmsDentalBusiness.Pref> dictBefore=(_listPrefsBefore??new List<OpenPmsDentalBusiness.Pref>()).ToDictionary(x => x.PrefName);
 			OpenPmsDentalBusiness.Prefs.FillCacheFromTable(OpenPmsDentalBusiness.Crud.PrefCrud.ListToTable(Enum.GetNames(typeof(OpenPmsDentalBusiness.PrefName))
-				.Select(x => new OpenPmsDentalBusiness.Pref { PrefName=x,ValueString="0" }).ToList()));
+				.Select(x => dictBefore.TryGetValue(x,out OpenPmsDentalBusiness.Pref? pref) ? pref : new OpenPmsDentalBusiness.Pref { PrefName=x,ValueString="0" }).ToList()));
 		}
 
 		public void Dispose() {
-			if(_isFilled) {
-				OpenPmsDentalBusiness.Prefs.ClearCache();
+			if(!_isFilled) {
+				return;
 			}
+			if(_listPrefsBefore==null) {
+				OpenPmsDentalBusiness.Prefs.ClearCache();
+				return;
+			}
+			OpenPmsDentalBusiness.Prefs.FillCacheFromTable(OpenPmsDentalBusiness.Crud.PrefCrud.ListToTable(_listPrefsBefore));
 		}
 	}
 
