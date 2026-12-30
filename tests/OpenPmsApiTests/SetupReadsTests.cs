@@ -174,7 +174,8 @@ namespace OpenPmsApi.Tests {
 				"INSERT INTO procbutton (ProcButtonNum,Description,ItemOrder,Category) VALUES (901,'Sample button',90,1)",
 				"INSERT INTO procbuttonitem (ProcButtonItemNum,ProcButtonNum,AutoCodeNum,CodeNum,ItemOrder) VALUES (90101,901,0,912,2),(90102,901,0,911,1),(90103,901,5,0,1),(90104,901,0,911,3)",
 				"INSERT INTO procbuttonitemvisit (ProcButtonItemNum,Visit) VALUES (90102,1),(90104,2)",
-				"INSERT INTO schedule (ScheduleNum,SchedDate,SchedType,ProvNum,EmployeeNum) VALUES (901,'2031-01-01',1,901,0),(902,'2033-01-01',3,0,901),(903,'2032-01-01',2,0,0),(904,'2032-02-01',0,0,0),(905,'2030-12-31',1,901,0),(906,'2033-01-02',1,901,0)",
+				"INSERT INTO schedule (ScheduleNum,SchedDate,SchedType,ProvNum,EmployeeNum) VALUES (990901,'2031-01-01',1,901,0),(990902,'2033-01-01',3,0,901),(990903,'2032-01-01',2,0,0),"//the tests' database has the low numbers
+					+"(990904,'2032-02-01',0,0,0),(990905,'2030-12-31',1,901,0),(990906,'2033-01-02',1,901,0)",
 				"INSERT INTO journalentry (AccountNum,DateDisplayed,DebitAmt) VALUES (901,'2031-01-01',5),(901,'2031-01-02',6)",
 				"INSERT INTO benefit (CodeGroupNum) VALUES (901),(901),(902),(0)",
 				"INSERT INTO userod (UserNum,UserName,IsHidden,UserNumCEMT) VALUES (909,'Central Sample',1,5)",
