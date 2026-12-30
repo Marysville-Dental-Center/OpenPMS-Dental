@@ -112,6 +112,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(Api.ImagesArea.Kiosks.IsOn) {//READS-FORMS: a kiosk has neither of these states any more (TerminalActive.TerminalStatus), and through the API no row
+				return false;
+			}
 			string command="SELECT COUNT(*) FROM terminalactive WHERE PatNum="+POut.Long(patNum)
 				+" AND (TerminalStatus="+POut.Long((int)TerminalStatusEnum.PatientInfo)
 				+" OR TerminalStatus="+POut.Long((int)TerminalStatusEnum.UpdateOnly)+")";

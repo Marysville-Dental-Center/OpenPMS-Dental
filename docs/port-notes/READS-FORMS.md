@@ -99,3 +99,28 @@ Most important first.
 5. Exam Sheets, questionnaires.
 
 1 and most of 2 wait for nothing. Each part is switched off until the area is on, as the Images module is.
+
+## 7. The kiosk and its manager, as built
+
+`Kiosks` has the calls and `KioskWatch` the reading of both windows (`OpenPmsDentalBusiness/Api/Images`); `FormTerminal.Reads.cs` and `FormTerminalManager.Reads.cs` show the answers. Reading and writing
+switch together: with the area on, no kiosk has a row in `terminalactive`, since what one computer writes another reads.
+
+| The program did | Through the API |
+|---|---|
+| At the start: the rows this Windows session left behind deleted, the name looked for, a row added, a signal sent | `openFrontdeskKiosk`, in one step; `name_in_use` asks for another name, as before |
+| Every 4 seconds: its row and the patient's forms | `getFrontdeskKiosk` after `frontdesk.kiosk.updated`, and when the events are connected again. Every 4 seconds only while no events come or the last answer didn't; the line about the lost connection shows as before |
+| Its row is gone | 404: an open form closes, and the kiosk with it |
+| A patient without forms is taken off | `clearFrontdeskKiosk` with `PatNum` |
+| Done: the forms leave the queue, the patient leaves the kiosk, a signal | `clearFrontdeskKiosk` with `PatNum` and `IsDone`, in one step. An answer from before it is not shown any more |
+| Closing: the same, and the row deleted | `closeFrontdeskKiosk`, which clears the queue too |
+| The password compared with the preference | `checkFrontdeskKioskPassword`. The password comes to no computer. Without an answer nobody can tell whether it is right, and the kiosk stays open and says why |
+| The kiosk from Patient Forms, on this computer | `getPatientKioskForms`; it is on no list, as before |
+| Manager: every row, each patient's name by a read of its own, the forms of the selected one | `listFrontdeskKiosks` has them all; beside it `getPatientKioskForms` and the name of the patient who is selected in the program, whose name is asked for once |
+| Manager: Load, Clear, Delete | `loadFrontdeskKiosk`, `clearFrontdeskKiosk`, `closeFrontdeskKiosk`. A kiosk that somebody else loaded meanwhile is refused (`occupied`), where the program put the second patient over the first |
+| Manager: the password in its box | the box is blank and the line beside it says "Saved. Blank keeps it."; **Clear** takes the password away with the next save |
+
+The signal `Kiosk` is not sent any more: each save that sent it goes through the API, whose event takes its place. So a kiosk opens with the signal interval off, too. Account, the Chart and Family ask whether
+a patient is on a kiosk "entering info" before they are edited; no kiosk has had that state for years, and through the API nothing is asked (`TerminalActives.PatIsInUse`).
+
+What the service could add: `x-changed-by` of `getFrontdeskKiosk` and `listFrontdeskKiosks` (`frontdesk.kiosk.updated`), so that both windows can stand on the common screen classes; until then they subscribe
+to the event themselves.

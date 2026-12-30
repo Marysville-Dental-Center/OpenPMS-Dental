@@ -6351,7 +6351,7 @@ namespace OpenPmsDental{
 		}
 
 		private void menuItemTerminal_Click(object sender,EventArgs e) {
-			if(PrefC.GetLong(PrefName.ProcessSigsIntervalInSecs)==0) {
+			if(!OpenPmsDentalBusiness.Api.ImagesArea.Kiosks.IsOn && PrefC.GetLong(PrefName.ProcessSigsIntervalInSecs)==0) {//through the API its events bring what changed
 				MsgBox.Show(this,"Cannot open terminal unless process signal interval is set. To set it, go to Setup > Preferences > Main Window - General > Miscellaneous.");
 				return;
 			}

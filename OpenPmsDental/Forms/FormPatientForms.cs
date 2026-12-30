@@ -518,7 +518,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"No forms for this patient are set to show in the kiosk.");
 				return;
 			}
-			if(PrefC.GetLong(PrefName.ProcessSigsIntervalInSecs)==0) {
+			if(!Kiosks.IsOn && PrefC.GetLong(PrefName.ProcessSigsIntervalInSecs)==0) {//through the API its events bring what changed
 				MsgBox.Show(this,"Cannot open kiosk unless process signal interval is set. To set it, go to Setup > Preferences > Main Window - General > Miscellaneous.");
 				return;
 			}

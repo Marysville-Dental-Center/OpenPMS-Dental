@@ -6,6 +6,8 @@ using System.Linq;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDental {
 	///<summary>Fills the primary monitor with the kiosk screen.</summary>
@@ -52,7 +54,9 @@ namespace OpenPmsDental {
 			//NOT SimpleMode from here down
 			Process process=Process.GetCurrentProcess();
 			//Delete all terminalactives for this computer, except new one, based on CompName and SessionID
-			TerminalActives.DeleteForCmptrSessionAndId(ODEnvironment.MachineName,process.SessionId,excludeId:process.Id);
+			if(!Kiosks.IsOn) {//READS-FORMS: opening the kiosk does it
+				TerminalActives.DeleteForCmptrSessionAndId(ODEnvironment.MachineName,process.SessionId,excludeId:process.Id);
+			}
 			string clientName=null;
 			string userName=null;
 			try {
@@ -69,6 +73,27 @@ namespace OpenPmsDental {
 					//if sessionId is 0 or 1, this is not a remote session, use MachineName
 					clientName=ODEnvironment.MachineName;
 				}
+			}
+			if(Kiosks.IsOn) {//READS-FORMS
+				try {
+					while(string.IsNullOrWhiteSpace(clientName) || !TryOpenKiosk(clientName,process)) {
+						InputBox inputBoxName=new InputBox("Please enter a unique name to identify this kiosk.");
+						inputBoxName.SetTitle(Lan.g(this,"Kiosk Session Name"));
+						inputBoxName.ShowDialog();
+						if(inputBoxName.IsDialogCancel) {
+							DialogResult=DialogResult.Cancel;
+							return;
+						}
+						clientName=inputBoxName.StringResult;
+					}
+				}
+				catch(ApiException ex) {
+					SetupListsL.ShowRefusal(ex);
+					DialogResult=DialogResult.Cancel;
+					return;
+				}
+				StartWatch();
+				return;
 			}
 			if(string.IsNullOrWhiteSpace(clientName) || TerminalActives.IsCompClientNameInUse(ODEnvironment.MachineName,clientName)) {
 				InputBox inputBox=new InputBox("Please enter a unique name to identify this kiosk.");
@@ -102,7 +127,7 @@ namespace OpenPmsDental {
 
 		///<summary>Only subscribed to signal processing if NOT SimpleMode.  Only processes signals of type InvalidType.Kiosk.</summary>
 		public override void ProcessSignalODs(List<Signalod> listSignalods) {
-			if(IsSimpleMode) { //Process signals ONLY if not simple mode.
+			if(IsSimpleMode || Kiosks.IsOn) { //Process signals ONLY if not simple mode. READS-FORMS: the API's events say it.
 				return;
 			}
 			int processId=Process.GetCurrentProcess().Id;
@@ -116,6 +141,10 @@ namespace OpenPmsDental {
 		///correct patient's forms are loaded.  If there shouldn't be forms loaded, clears the forms.  If this kiosk (terminalactive row) has been deleted
 		///then this form is closed.  If FormSheetFillEdit is visible, signals that form to force it closed (user will lose any unsaved data).</summary>
 		private void timer1_Tick(object sender,EventArgs e) {
+			if(_kioskWatch!=null) {
+				_kioskWatch.Check();
+				return;
+			}
 			TerminalActive terminalActive=null;
 			try{
 				Process process=Process.GetCurrentProcess();
@@ -148,6 +177,15 @@ namespace OpenPmsDental {
 		///If user clicks cancel, the seqeunce will exit.  If NOT IsSimpleMode, then the TerminalManager can also send a signal to immediately terminate
 		///the sequence.  If PatNum is 0, this will unload the patient by making the form list not visible and the welcome message visible.</summary>
 		private void LoadPatient(bool isRefreshOnly) {
+			if(Kiosks.IsOn) {
+				if(IsSimpleMode) {
+					ShowSimple(isRefreshOnly);
+				}
+				else {
+					_kioskWatch?.Request();
+				}
+				return;
+			}
 			TerminalActive terminalActive=null;
 			_listSheets=new List<Sheet>();
 			Process process=Process.GetCurrentProcess();
@@ -253,6 +291,10 @@ namespace OpenPmsDental {
 		}
 
 		private void butDone_Click(object sender,EventArgs e) {
+			if(_kioskWatch!=null) {
+				FinishThroughApi();
+				return;
+			}
 			if(!SetupListsL.TrySave(() => Sheets.ClearFromTerminal(PatNum))) {
 				return;
 			}
@@ -292,6 +334,12 @@ namespace OpenPmsDental {
 
 		private void panelClose_Click(object sender,EventArgs e) {
 			//It's fairly safe to not have a password, because the program will exit in remote mode, and in simple mode, the patient is usually supervised.
+			if(Kiosks.IsOn) {//READS-FORMS: the password comes to no computer
+				if(MayCloseThroughApi()) {
+					Close();
+				}
+				return;
+			}
 			if(PrefC.GetString(PrefName.TerminalClosePassword)=="") { // no password is required
 				Close();//signal sent in form closing
 				return;
@@ -302,16 +350,9 @@ namespace OpenPmsDental {
 				if(count>0) {//we already passed through once, so the entered password must have been invalid. 
 					MsgBox.Show(this,"Invalid Password");
 				}
-				InputBoxParam inputBoxParam=new InputBoxParam();
-				inputBoxParam.InputBoxType_=InputBoxType.TextBox;
-				inputBoxParam.LabelText="Enter password to exit kiosk.";
-				inputBoxParam.IsPassswordCharStar=true;
-				InputBox inputBox=new InputBox(inputBoxParam);
-				inputBox.SetTitle(Lan.g(this,"Kiosk Password"));
-				inputBox.ShowDialog();
-				resultText=inputBox.StringResult;
+				bool isEntered=TryAskPassword(out resultText);
 				count++;
-				if(inputBox.IsDialogCancel) {
+				if(!isEntered) {
 					return;
 				}
 			}
@@ -319,8 +360,25 @@ namespace OpenPmsDental {
 			Close();//signal sent in form closing
 		}
 
+		///<summary>False for Cancel.</summary>
+		private bool TryAskPassword(out string password) {
+			InputBoxParam inputBoxParam=new InputBoxParam();
+			inputBoxParam.InputBoxType_=InputBoxType.TextBox;
+			inputBoxParam.LabelText="Enter password to exit kiosk.";
+			inputBoxParam.IsPassswordCharStar=true;
+			InputBox inputBox=new InputBox(inputBoxParam);
+			inputBox.SetTitle(Lan.g(this,"Kiosk Password"));
+			inputBox.ShowDialog();
+			password=inputBox.StringResult;
+			return !inputBox.IsDialogCancel;
+		}
+
 		private void FormTerminal_FormClosing(object sender,FormClosingEventArgs e) {
 			if(IsSimpleMode) {
+				return;
+			}
+			if(Kiosks.IsOn) {
+				CloseKiosk();
 				return;
 			}
 			Process process=Process.GetCurrentProcess();

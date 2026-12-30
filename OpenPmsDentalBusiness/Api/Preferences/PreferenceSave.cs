@@ -154,6 +154,17 @@ namespace OpenPmsDentalBusiness.Api.PreferencesArea {
 			return true;
 		}
 
+		///<summary>Takes the value away, also of a preference that came without it: for a button that says so, as Set takes an empty box for a value that is not told.</summary>
+		public static void Clear(string prefName) {
+			Collected? collected=_collected;
+			collected?.ListItems.RemoveAll(x => x.PrefName==prefName);
+			Collected collectedTo=collected??new Collected(null);
+			collectedTo.ListItems.Add(new Item(prefName,ToApiValue(prefName,""),null,x => x=="") { IsValueOldKnown=false });
+			if(collected==null) {
+				Send(collectedTo,new object(),null);
+			}
+		}
+
 		///<summary>Set for a preference that is compared as text.</summary>
 		public static bool SetText(string prefName,string valueNew) {
 			return Set(prefName,valueNew,x => x==valueNew);
