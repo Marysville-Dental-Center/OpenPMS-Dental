@@ -36,7 +36,10 @@ namespace M2ADJTests {
 			Assert.IsFalse(Regex.IsMatch(source,@"AdjAmt\s*=\s*-?\s*PIn\.Double\(\s*textAmount\.Text\s*\)"),"AdjAmt is set straight from the amount box.");
 			Assert.IsFalse(source.Contains("textAmount.Value!=0"),"The zero-amount check reads the box, not the dollars.");
 			Assert.AreEqual(3,Regex.Matches(source,@"AdjAmt\s*=\s*-?GetAmountEntered\(\)").Count);
-			Assert.AreEqual(3,Regex.Matches(source,@"\+GetPercentOfFeeLogNote\(\)").Count,"Every security log entry names the percentage: new, changed, and saved through the API without a change.");
+			Assert.AreEqual(2,Regex.Matches(source,@"\+GetPercentOfFeeLogNote\(\)").Count,"Both security log entries of a save name the percentage: new and changed.");
+			//Saved through the OpenPMS API, the API writes the line and gets the percentage for it; nothing changed is no line.
+			StringAssert.Contains(source,"AdjustmentSaves.Create(_adjustment,percentOfFee,");
+			StringAssert.Contains(source,"AdjustmentSaves.Update(_adjustment,_adjustmentOld,percentOfFee,");
 			StringAssert.Contains(source,"FillPercentOfFee(null);");
 			StringAssert.Contains(source,"FillPercentOfFee(procedure);");
 			StringAssert.Contains(source,"if(!IsPercentOfFeeValid())");
