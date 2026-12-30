@@ -47,11 +47,9 @@ namespace OpenPmsDental {
 			private set {
 				_isInitialized=value;
 				//Unsubscribe first to avoid duplicate subscriptions, or subscription "leaks".
-				ODEvent.Fired-=PatientEvent_Fired;
 				ODEvent.Fired-=PatientChangedEvent_Fired;
 				ODEvent.Fired-=PatientDashboardDataEvent_Fired;
 				if(_isInitialized){
-					ODEvent.Fired+=PatientEvent_Fired;
 					ODEvent.Fired+=PatientChangedEvent_Fired;
 					ODEvent.Fired+=PatientDashboardDataEvent_Fired;
 				}
@@ -93,15 +91,8 @@ namespace OpenPmsDental {
 			StartRefreshThread();
 		}
 
-		private void PatientEvent_Fired(ODEventArgs e) {
-			if(e.EventType!=ODEventType.Patient){
-				return;
-			}
-			if(((e.Tag as Patient)?.PatNum??-1)==FormOpenDental.PatNumCur) {
-				RefreshDashboard();
-			}
-		}
 
+		///<summary>Another patient was chosen, or somebody was saved: they may be of the shown patient's family.</summary>
 		private void PatientChangedEvent_Fired(ODEventArgs e) {
 			if(e.EventType!=ODEventType.Patient){
 				return;
@@ -147,13 +138,19 @@ namespace OpenPmsDental {
 					previousThread.QuitSync(Timeout.Infinite);
 				}
 				foreach(UserControlDashboardWidget widget in ListOpenWidgets) {
-					if(funcData(widget)) {
-						if(widget.IsDisposed || !widget.IsHandleCreated) {
+					try {
+						if(!funcData(widget) || widget.IsDisposed || !widget.IsHandleCreated || o.HasQuit) {
 							continue;
 						}
-						if(!o.HasQuit) {
-							widget.RefreshView();//Invokes back to UI thread for UI update.
+						widget.RefreshView();//Invokes back to UI thread for UI update.
+						widget.ShowFault("");
+					}
+					catch(Exception ex) {//Don't crash program on Dashboard data fetching failure, and tell it: an empty box looks like nothing to show.
+						if(o.HasQuit || widget.IsDisposed || !widget.IsHandleCreated) {
+							continue;
 						}
+						Logger.LogToPath("The patient dashboard could not be refreshed: "+ex.GetType().Name,LogPath.Threads,LogPhase.Unspecified);//the message could quote a value
+						widget.ShowFault(Lan.g(this,"The dashboard could not be refreshed. Right-click and choose Refresh to try again."));
 					}
 				}
 			});
@@ -224,6 +221,9 @@ namespace OpenPmsDental {
 				return false;
 			}
 			_actionDashboardContentsChanged?.Invoke();
+			if(IsInitialized) {//else Initialize refreshes it
+				StartRefreshThread();
+			}
 			return true;
 		}
 

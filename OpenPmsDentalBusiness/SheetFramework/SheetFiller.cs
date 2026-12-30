@@ -1351,7 +1351,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>For new sheets only. Sets sheetField.FieldValue=DocumentNum(FK) or "MountNum:###" based on documentCategoryNum (stored in SheetField.FieldName) and pat.PatNum. Example: if DocCategory=132 (PatImages) then FieldValue would be set equal to the DocNum or MountNum of the most recent PatImage in the patient's image folder.  If there are no images in the patient's folder, FieldValue will be blank.</summary>
 		private static void FillPatientImages(Sheet sheet,Patient patient,StaticTextData staticTextData=null){
-			if(patient is null){
+			if(patient is null || !sheet.SheetFields.Exists(x => x.FieldType==SheetFieldType.PatImage)){
 				return;
 			}
 			List<Document> listDocuments=new List<Document>();

@@ -5,8 +5,8 @@ using CodeBase;
 using OpenPmsDentalBusiness;
 
 namespace OpenPmsDental {
-	///<summary>Doesn't look like it's actually possible to use from dashboard.</summary>
-	public partial class DashIndividualDiscount:UserControl,IDashWidgetField {
+	///<summary>Of the Treatment Plan module and the Account module: no layout of a dashboard can have it.</summary>
+	public partial class DashIndividualDiscount:UserControl {
 		///<summary>The subscriber for the discount plan. Can be an newly instantiated sub with no valid values if no discount plan.</summary>
 		private DiscountPlanSub _discountPlanSub;
 		///<summary>The discount plan for the patient. Can be an newly instantiated plan with no valid values if the patient does not have a discount plan.</summary>

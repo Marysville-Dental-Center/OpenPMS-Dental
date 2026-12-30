@@ -19,6 +19,10 @@ namespace OpenPmsDental {
 		private Sheet _sheet;
 		private Patient _pat;
 		private List<SheetField> _listSheetFields=new List<SheetField>();
+		///<summary>Whose data the boxes show; 0 for nobody.</summary>
+		private long _patNumShown;
+		///<summary>Says that a refresh failed.</summary>
+		private readonly System.Windows.Forms.Label _labelFault=new System.Windows.Forms.Label { Dock=DockStyle.Top,AutoSize=false,Visible=false,TextAlign=ContentAlignment.MiddleLeft };
 		///<summary>Event is fired when the 'Close' context menu item is clicked.</summary>
 		public event WidgetClosedHandler WidgetClosed=null;
 		///<summary>Event is fired when the 'Refresh' context menu item is clicked.</summary>
@@ -49,16 +53,15 @@ namespace OpenPmsDental {
 			Size=new Size(LayoutManager.Scale(_sheetDef.Width),LayoutManager.Scale(_sheetDef.Height));
 			Name=POut.Long(_sheetDef.SheetDefNum);
 			ContextMenuStrip=contextMenu;
+			_labelFault.Height=LayoutManager.Scale(34);
+			_labelFault.BackColor=UiTheme.GetColor(EnumUiColor.WarningSubtle);
+			_labelFault.ForeColor=UiTheme.GetColor(EnumUiColor.Text);
+			Controls.Add(_labelFault);
 		}
 
+		///<summary>False when the layout is gone. What it shows comes with the dashboard's first refresh.</summary>
 		public bool Initialize() {
-			if(!TryRefreshData()) {
-				return false;
-			}
-			if(IsHandleCreated) {
-				RefreshView();
-			}
-			return true;
+			return _sheetDef!=null && SheetDefs.GetWhere(x => x.SheetDefNum==_sheetDef.SheetDefNum).Count>0;
 		}
 
 		public bool TrySetData(PatientDashboardDataEventArgs data) {
@@ -72,47 +75,95 @@ namespace OpenPmsDental {
 			return true;
 		}
 
+		///<summary>On the dashboard's refresh thread. All boxes show what is read here, once (DashboardFacts).</summary>
 		public bool TryRefreshData() {
-			if(_sheetDef==null) {
+			SheetDef sheetDef=RefreshDef();
+			if(sheetDef==null) {
 				return false;
 			}
-			RefreshPatient();//Patient is used in RefreshDefAndFields.
-			if(!RefreshDefAndFields()) {
-				return false;
-			}
-			SetOrRefreshData((ctr,sheetField) => ctr.RefreshData(_pat,sheetField));
+			DashboardFacts dashboardFacts=DashboardFacts.Read(GetPatient(),sheetDef);
+			_pat=dashboardFacts.Patient;
+			SetStaticFields(_pat,dashboardFacts.Family,dashboardFacts.StaticTextData);
+			this.InvokeIfRequired(CreateControls);
+			SetOrRefreshData((ctr,sheetField) => ctr.RefreshData(dashboardFacts,sheetField));
 			return true;
 		}
 
 		private void SetOrRefreshData(Action<IDashWidgetField,SheetField> actionSetOrRefresh) {
+			Sheet sheet=_sheet;
+			if(sheet==null) {
+				return;
+			}
 			foreach(Control control in UIHelper.GetAllControls(this)) {
-				SheetField sheetField=_sheet.SheetFields.FirstOrDefault(x => GetSheetFieldID(x)==control.Name);
-				if(control is IDashWidgetField dashWidgetField) {
+				SheetField sheetField=sheet.SheetFields.FirstOrDefault(x => GetSheetFieldID(x)==control.Name);
+				if(control is IDashWidgetField dashWidgetField && sheetField!=null) {//without a field it goes with the next drawing
 					dashWidgetField.PassLayoutManager(LayoutManager);
 					actionSetOrRefresh(dashWidgetField,sheetField);
 				}
 			}
 		}
 
-		private void RefreshPatient() {
+		private static Patient GetPatient() {
 			Patient patient=Patients.GetPat(FormOpenDental.PatNumCur);
 			if(patient!=null && patient.PatStatus==PatientStatus.Archived && !Security.IsAuthorized(EnumPermType.ArchivedPatientSelect,suppressMessage:true)) {
 				patient=null; //Message suppressed, since FormOpenDental will already show a security notification.
 			}
-			_pat=patient;
+			return patient;
 		}
 
-		private bool RefreshDefAndFields() {
-			try {
-				_sheetDef=SheetDefs.GetSheetDef(_sheetDef.SheetDefNum);
+		///<summary>The layout as it is now, with its fields. Null when it is gone, and with it the widget. A database that does not answer throws: that is no reason to close it.</summary>
+		private SheetDef RefreshDef() {
+			if(_sheetDef==null) {
+				return null;
 			}
-			catch(Exception ex) {
-				ex.DoNothing();
-				this.InvokeIfRequired(() => CloseWidget());
-				return false;
+			SheetDef sheetDef=SheetDefs.GetSheetDef(_sheetDef.SheetDefNum,hasExceptions:false);
+			if(sheetDef==null) {
+				this.InvokeIfRequired(CloseWidget);
+				return null;
 			}
-			SetStaticFields(_pat);
-			return true;
+			if(_sheetDef==null) {//closed meanwhile
+				return null;
+			}
+			_sheetDef=sheetDef;
+			return sheetDef;
+		}
+
+		///<summary>On the window's thread. Each takes what it shows afterwards, on the refresh thread.</summary>
+		private void CreateControls() {
+			if(IsDisposed || _sheet==null) {
+				return;
+			}
+			foreach(SheetField sheetField in _sheet.SheetFields) {
+				if(!IsSheetFieldDrawnDirectlyToGraphics(sheetField)) {
+					ODException.SwallowAnyException(() => FindOrCreateControl(sheetField));//a kind of field that no dashboard has
+				}
+			}
+		}
+
+		private Control FindOrCreateControl(SheetField sheetField) {
+			Type type=GetControlTypeForDisplay(sheetField);
+			return UIHelper.GetAllControls(this).FirstOrDefault(x => x.Name==GetSheetFieldID(sheetField) && x.GetType()==type)??CreateControl(sheetField,type);
+		}
+
+		///<summary>Nothing of a refresh that failed is shown as if it were read: the line says so, and what is of another patient goes. message: translated, "" for none.</summary>
+		public void ShowFault(string message) {
+			this.InvokeIfRequired(() => {
+				if(IsDisposed || IsWidgetClosed()) {
+					return;
+				}
+				_labelFault.Text=message;
+				_labelFault.Visible=message!="";
+				if(message=="") {
+					return;
+				}
+				_labelFault.BringToFront();
+				if(_patNumShown==FormOpenDental.PatNumCur) {
+					return;
+				}
+				foreach(Control control in Controls.OfType<IDashWidgetField>().OfType<Control>()) {
+					control.Visible=false;
+				}
+			});
 		}
 
 		private void SetStaticFields(Patient pat,Family fam=null,StaticTextData staticTextData=null) {
@@ -122,12 +173,16 @@ namespace OpenPmsDental {
 
 		public void RefreshView() {
 			this.InvokeIfRequired(() => {
+				if(IsDisposed || _sheet==null) {//closed while it was read
+					return;
+				}
 				RefreshDimensions();
 				_listSheetFields.Clear();
 				foreach(SheetField sheetField in _sheet.SheetFields) {
 					ODException.SwallowAnyException(() => RefreshSheetField(sheetField));
 				}
 				CleanupDisplay();
+				_patNumShown=_pat?.PatNum??0;
 				if(!_listSheetFields.IsNullOrEmpty()) {
 					Invalidate();
 				}
@@ -154,11 +209,7 @@ namespace OpenPmsDental {
 				_listSheetFields.Add(field);
 				return;
 			}
-			Type type=GetControlTypeForDisplay(field);
-			Control control=UIHelper.GetAllControls(this).FirstOrDefault(x => x.Name==GetSheetFieldID(field) && x.GetType()==type);
-			if(control==null) {
-				control=CreateControl(field,type);
-			}
+			Control control=FindOrCreateControl(field);
 			control.Location=new Point(LayoutManager.Scale(field.XPos),LayoutManager.Scale(field.YPos));
 			control.Text=field.FieldValue;
 			control.ForeColor=field.ItemColor;
@@ -262,7 +313,7 @@ namespace OpenPmsDental {
 			}
 			for(int i=Controls.Count-1;i>=0;i--) {
 				Control ctr=Controls[i];
-				if(!_sheet.SheetFields.Select(x => GetSheetFieldID(x)).Contains(ctr.Name)) {
+				if(ctr!=_labelFault && !_sheet.SheetFields.Select(x => GetSheetFieldID(x)).Contains(ctr.Name)) {
 					CloseControl(ctr);//Old sheetfield/def that was removed from the SheetDef in between refreshes.
 					continue;
 				}
@@ -298,8 +349,8 @@ namespace OpenPmsDental {
 			control.Name=GetSheetFieldID(sheetField);
 			Lan.C(this,new Control[] { control });
 			Controls.Add(control);
-			if(control is IDashWidgetField) {
-				((IDashWidgetField)control).RefreshData(_pat,sheetField);
+			if(control is DashApptGrid dashApptGrid) {
+				dashApptGrid.ActionRefresh=() => RefreshClicked?.Invoke(this,EventArgs.Empty);
 			}
 			return control;
 		}

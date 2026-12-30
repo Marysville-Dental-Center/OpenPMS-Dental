@@ -22,7 +22,7 @@ namespace OpenPmsDental {
 			_sheetField=sheetField;//Only make a change if valid sheetField given.
 		}
 
-		public void RefreshData(Patient pat,SheetField sheetField) {
+		public void RefreshData(DashboardFacts dashboardFacts,SheetField sheetField) {
 			_sheetField=sheetField;
 		}
 

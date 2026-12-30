@@ -78,28 +78,26 @@ namespace OpenPmsDental {
 		//	return null;
 		//}
 
-		public void RefreshData(Patient pat,SheetField sheetField) {
-			long patNum=pat?.PatNum??0;
+		public void RefreshData(DashboardFacts dashboardFacts,SheetField sheetField) {
 			_sheetField=sheetField;
-			TreatPlan treatPlan=TreatPlans.GetActiveForPat(patNum);
-			List<Appointment> listAppts=Appointments.GetTodaysApptsForPat(patNum);
 			_imgToothChart?.Dispose();
-			_imgToothChart=GetToothChart(pat,treatPlan,listAppts:listAppts);
+			_imgToothChart=GetToothChart(dashboardFacts);
 		}
 
-		private Image GetToothChart(Patient pat,TreatPlan treatPlan,List<Procedure> listProcs=null,List<Appointment> listAppts=null) {
-			long patNum=pat?.PatNum??0;
-			if(treatPlan!=null && treatPlan.ListProcTPs.IsNullOrEmpty()) {
-				listProcs=listProcs??Procedures.Refresh(patNum);
-				treatPlan.ListProcTPs=GetTreatProcTPs(listProcs);
+		private Image GetToothChart(DashboardFacts dashboardFacts) {
+			List<Procedure> listProcs=dashboardFacts.ToothChart?.GetProcedures();
+			TreatPlan treatPlan=dashboardFacts.TreatPlanActive;
+			if(treatPlan!=null) {
+				treatPlan.ListProcTPs=GetTreatProcTPs(listProcs,dashboardFacts.ToothChart.HashSetLingualClassV);
 			}
 			List<Procedure> listProcsFiltered=OpenPmsDentalBusiness.SheetPrinting.FilterProceduresForToothChart(listProcs,treatPlan,true);
-			return SheetPrinting.GetToothChartHelper(patNum,true,treatPlan,listProcsFiltered,isInPatientDashboard:true,pat,listAppts);
+			return SheetPrinting.GetToothChartHelper(dashboardFacts.Patient?.PatNum??0,true,treatPlan,listProcsFiltered,isInPatientDashboard:true,dashboardFacts.Patient,dashboardFacts.ListApptsToday,
+				dashboardFacts.ToothChart);
 		}
 
 		///<summary>Returns a list of limited versions of ProcTP corresponding to the Procedures in listProcs.  Intended to mimic the logic in 
 		///ContrTreat.LoadActiveTP, on a limited data basis in order to extract the necessary data to create a ToothChart.</summary>
-		private List<ProcTP> GetTreatProcTPs(List<Procedure> listProcsAll) {
+		private List<ProcTP> GetTreatProcTPs(List<Procedure> listProcsAll,HashSet<long> hashSetLingualClassV) {
 			List<Procedure> listProcs=Procedures.SortListByTreatPlanPriority(listProcsAll.FindAll(x => x.ProcStatus==ProcStat.TP),PrefC.IsTreatPlanSortByTooth);
 			List<ProcTP> listProcTPs=new List<ProcTP>();
 			foreach(Procedure proc in listProcs) {
@@ -108,7 +106,7 @@ namespace OpenPmsDental {
 				procTP.ToothNumTP=Tooth.Display(proc.ToothNum);
 				procTP.ProcCode=ProcedureCodes.GetStringProcCode(proc.CodeNum);
 				if(ProcedureCodes.GetProcCode(proc.CodeNum).TreatArea==TreatmentArea.Surf) {
-					procTP.Surf=ProcLingualClassVs.SurfToDisplay(proc);//LINGUAL-V: L5 and B5
+					procTP.Surf=ProcLingualClassVs.SurfToDisplay(proc,hashSetLingualClassV.Contains(proc.ProcNum));//LINGUAL-V: L5 and B5
 				}
 				else {
 					procTP.Surf=proc.Surf;//for UR, L, etc.

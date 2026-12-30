@@ -159,3 +159,20 @@ Reconcile Allergies finds the practice's definition of each received allergy in 
 
 **Procedures by their numbers**, with their newest notes, what claims and payments have of them, and the procedures that an auto note in a group note is filled for, are read through the API in the data methods: one call, two with the notes.
 Edit several procedures asks nothing before its save: the save checks the appointments' days and the claims, and asks what is to be asked. From the database it asks for all their appointments at once.
+
+## 10. The patient dashboard
+
+The panel beside the modules shows a layout of the practice's: texts, pictures, the appointments, the tooth chart, what is left of the insurance. Each box read for itself, partly the same things, and a box that was made later read on
+the window's thread. `DashboardFacts` reads it once for all of them on the refresh thread, and only what the layout has a field for; the boxes ask nothing (`IDashWidgetField.RefreshData`). Choosing a layout reads once too.
+
+**Through the API** it needs one operation for the whole dashboard, which is asked for. Until then a dashboard is read from the database. The user's right to the layout is the only one that the program asks; a birth date and a Social Security
+number are shown as on every screen.
+
+*BUGS, fixed:*
+
+- A refresh that failed was told nowhere, so an empty insurance box looked like no insurance, and after choosing another patient the boxes kept the one before. Now a line says so, and nothing of another patient stays. A database that does
+  not answer no longer closes the dashboard.
+- Double-click on an appointment looked for another row's appointment when a planned appointment that is completed was left out above it: "Selected appointment no longer exists", or a deleted one opened.
+- After a module was opened, a text with the family's next appointments had the patient's alone.
+- An appointment that was changed was new in the grid only, not in the texts and the tooth chart.
+- A saved patient refreshed the dashboard twice.

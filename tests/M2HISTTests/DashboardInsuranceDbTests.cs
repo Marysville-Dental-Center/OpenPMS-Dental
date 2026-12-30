@@ -32,7 +32,7 @@ namespace M2HISTTests {
 					M2HistDb.Begin();//the connection is the thread's own
 					using DashIndividualInsurance dashIndividualInsurance=new DashIndividualInsurance();
 					if(patientBefore!=null) {
-						dashIndividualInsurance.RefreshData(patientBefore,null);
+						dashIndividualInsurance.RefreshData(DashboardFacts.Read(patientBefore,MakeSheetDef()),null);
 					}
 					PatientDashboardDataEventArgs patientDashboardDataEventArgs=new PatientDashboardDataEventArgs { Pat=patient,ListPatPlans=PatPlans.Refresh(patient.PatNum),
 						ListInsSubs=InsSubs.RefreshForFam(Patients.GetFamily(patient.PatNum)) };
@@ -50,6 +50,12 @@ namespace M2HISTTests {
 			thread.Start();
 			Assert.IsTrue(thread.Join(TimeSpan.FromMinutes(1)));
 			exceptionDispatchInfo?.Throw();
+		}
+
+		private static SheetDef MakeSheetDef() {
+			SheetDef sheetDef=new SheetDef { SheetType=SheetTypeEnum.PatientDashboardWidget };
+			sheetDef.SheetFieldDefs.Add(SheetFieldDef.NewSpecial(DashboardFacts.INDIVIDUAL_INSURANCE,0,0,193,160));
+			return sheetDef;
 		}
 
 		private static Patient MakePatient(double paid) {

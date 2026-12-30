@@ -188,7 +188,7 @@ namespace OpenPmsDental {
 			StaticTextData.HistList=HistList;
 			StaticTextData.ListTreatPlans=ListTreatPlans;
 			StaticTextData.ListAppts=ListAppts;
-			StaticTextData.ListFutureApptsForFam=ListAppts?.FindAll(x => x.AptDateTime>DateTime.Now && x.AptStatus==ApptStatus.Scheduled);
+			//ListFutureApptsForFam is read by StaticTextData.GetStaticTextData() where a text needs it: a module has the patient's own appointments, not those of the family.
 			//StaticTextData.ListFamPopups=Popups.GetForFamily(Pat);//Will be handled by StaticTextData.GetStaticTextData() if necessary.
 			StaticTextData.ListProceduresSome=ListProcedures?.FindAll(x => listProcCodeNums.Contains(x.CodeNum));
 			StaticTextData.ListDocuments=ListDocuments;

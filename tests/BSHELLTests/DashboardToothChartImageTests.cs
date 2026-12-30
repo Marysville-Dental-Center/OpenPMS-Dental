@@ -180,8 +180,8 @@ namespace BSHELLTests {
 				"previousThread.QuitSync(Timeout.Infinite);");
 			//The dashboard's own picture (DashToothChart.RefreshData on its MTA worker) still comes from the sheet helper, which calls GetBitmap.
 			string dash=TestPaths.ReadRepoFile("OpenPmsDental","User Controls","Dashboard","DashToothChart.cs");
-			StringAssert.Contains(TestPaths.GetMethodBody(dash,"public void RefreshData(Patient pat,SheetField sheetField)"),
-				"_imgToothChart=GetToothChart(pat,treatPlan,listAppts:listAppts);");
+			StringAssert.Contains(TestPaths.GetMethodBody(dash,"public void RefreshData(DashboardFacts dashboardFacts,SheetField sheetField)"),
+				"_imgToothChart=GetToothChart(dashboardFacts);");
 			string sheetPrinting=TestPaths.ReadRepoFile("OpenPmsDental","SheetFramework","SheetPrinting.cs");
 			string helper=TestPaths.GetMethodBody(sheetPrinting,"public static Image GetToothChartHelper(");
 			StringAssert.Contains(helper,"Image retVal=toothChartRelay.GetBitmap();");

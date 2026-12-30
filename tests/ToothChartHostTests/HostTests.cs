@@ -191,7 +191,9 @@ namespace ToothChartHostTests {
 			StaRunner.RunMta(() => {
 				Assert.AreEqual(System.Threading.ApartmentState.MTA,System.Threading.Thread.CurrentThread.GetApartmentState());
 				using(DashToothChart dashToothChart=new DashToothChart()) {
-					dashToothChart.RefreshData(patient,null);
+					SheetDef sheetDef=new SheetDef { SheetType=SheetTypeEnum.PatientDashboardWidget };
+					sheetDef.SheetFieldDefs.Add(SheetFieldDef.NewSpecial(DashboardFacts.TOOTH_CHART,0,0,410,307));
+					dashToothChart.RefreshData(DashboardFacts.Read(patient,sheetDef),null);
 					Image imageWidget=(Image)typeof(DashToothChart).GetField("_imgToothChart",BindingFlags.NonPublic|BindingFlags.Instance).GetValue(dashToothChart);
 					image=(Image)imageWidget?.Clone();
 				}

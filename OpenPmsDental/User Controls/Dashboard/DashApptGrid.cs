@@ -24,6 +24,10 @@ namespace OpenPmsDental {
 		///<summary>Indicates the appointment grid is executing a full refresh, ie queries are run.  Used to scroll the grid to the end when the Patient
 		///Dashboard is fully refreshed, which occurs when the selected patient changes or the user clicks "Refresh".</summary>
 		private bool _isFullRefresh;
+		///<summary>The grid itself asked for the refresh: what is selected and where it is scrolled to stays.</summary>
+		private bool _isPlaceKept;
+		///<summary>Set by the dashboard: refreshes it as a whole, off the window's thread.</summary>
+		public Action ActionRefresh;
 
 		public DashApptGrid() {
 			InitializeComponent();
@@ -86,10 +90,7 @@ namespace OpenPmsDental {
 				}
 			}
 			if(isRefreshRequired) {
-				//_isInDashboard flag will already be set by this point which is used for enabling/disabling the vertical scroll bar when this control is 
-				//used in the Patient Dashboard, so we don't care if we pass a sheetField or not.
-				RefreshData(PatientCur,null);
-				RefreshView();
+				RefreshInPlace();
 			}
 		}
 
@@ -112,16 +113,20 @@ namespace OpenPmsDental {
 			return true;
 		}
 
-		public void RefreshData(Patient patient,SheetField sheetField) {
-			PatientCur=patient;
-			if(sheetField!=null) {
-				_isInDashboard=true;
+		///<summary>What is shown changed, and with it other boxes too (a text with the next appointment): the dashboard is read anew.</summary>
+		private void RefreshInPlace() {
+			_isPlaceKept=true;
+			ActionRefresh?.Invoke();
+		}
+
+		public void RefreshData(DashboardFacts dashboardFacts,SheetField sheetField) {
+			if(dashboardFacts.Patient?.PatNum!=PatientCur?.PatNum) {
+				_isPlaceKept=false;
 			}
-			if(PatientCur==null) {
-				return;
-			}
-			ListApptOthers=Appointments.GetApptOthersForPat(PatientCur.PatNum);
-			_listPlannedAppts=Appointments.GetRefreshedPlannedAppts(PatientCur.PatNum);
+			PatientCur=dashboardFacts.Patient;
+			_isInDashboard=true;
+			ListApptOthers=dashboardFacts.ListApptOthers;
+			_listPlannedAppts=dashboardFacts.ListPlannedAppts;
 			//Same ordering as gridMain in FormApptsOther.cs.
 			ListApptOthers=ListApptOthers.OrderBy(appt => {
 				var plannedAppt=_listPlannedAppts.FirstOrDefault(x => x.AptNum==appt.AptNum);
@@ -131,7 +136,8 @@ namespace OpenPmsDental {
 				.Exists(y => y.NextAptNum==x.AptNum && y.AptStatus==ApptStatus.Complete))
 				.OrderBy(x => x.ItemOrderPlanned).ToList();
 			_listDefsProgNoteColors=Defs.GetDefsForCategory(DefCat.ProgNoteColors);
-			_isFullRefresh=true;
+			_isFullRefresh=!_isPlaceKept;
+			_isPlaceKept=false;
 		}
 
 		public void RefreshView() {
@@ -139,6 +145,7 @@ namespace OpenPmsDental {
 				//Enable horizontal scrolling so call to ODGrid.ComputeColumns() does not disable vertical scrolling when in the PatientDashboard.
 				gridMain.HScrollVisible=true;
 			}
+			int scrollValue=gridMain.ScrollValue;
 			FillGrid();
 			if(Parent.Width<gridMain.Width || Width<gridMain.Columns.Sum(x => x.ColWidth)) {
 				gridMain.HScrollVisible=true;
@@ -147,11 +154,12 @@ namespace OpenPmsDental {
 				gridMain.ScrollToEnd();
 				_isFullRefresh=false;
 			}
+			else {
+				gridMain.ScrollValue=scrollValue;
+			}
 		}
 
 		private void gridMain_CellDoubleClick(object sender,ODGridClickEventArgs e) {
-			int currentSelection=e.Row;
-			int currentScroll=gridMain.ScrollValue;
 			long aptNum=gridMain.SelectedTag<long>();//Tag is AptNum
 			if(IsSelectedApptOtherNull()) {
 				return;
@@ -170,25 +178,17 @@ namespace OpenPmsDental {
 				ODEvent.Fire(ODEventType.SendToPinboard,new PinBoardArgs(PatientCur,ListApptOthers.FirstOrDefault(x=>x.AptNum==gridMain.SelectedTag<long>()),ListApptOthers));
 				return;
 			}
-			RefreshData(PatientCur,null);
-			FillGrid();
-			gridMain.SetSelected(currentSelection,true);
-			gridMain.ScrollValue=currentScroll;
+			RefreshInPlace();
 		}
 
 		///<summary>Returns true if SelectedApptOther is null or is set to an appointment with an AptNum that is not in the database.
 		///If SelectedApptOther was null or set to a valid appointment but is now invalid (no longer in the database) then a warning message will display
 		///to the user and RefreshAppts will be invoked in order to remove the invalid appt from the UI.</summary>
 		public bool IsSelectedApptOtherNull() {
-			int idxSelected=gridMain.GetSelectedIndex();
-			Appointment appointment=null;
-			if(idxSelected!=-1) {
-				appointment=Appointments.GetOneApt(ListApptOthers[idxSelected].AptNum);
-			}
-			if(idxSelected==-1 || appointment==null) {
+			//The number is the row's own: the grid has fewer rows than ListApptOthers, as a planned appointment that is completed has none.
+			if(gridMain.GetSelectedIndex()==-1 || Appointments.GetOneApt(gridMain.SelectedTag<long>())==null) {
 				MsgBox.Show(this,"Selected appointment no longer exists.");
-				RefreshData(PatientCur,null);
-				RefreshView();
+				RefreshInPlace();
 				return true;
 			}
 			return false;

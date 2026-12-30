@@ -60,7 +60,8 @@ namespace OpenPmsDental {
 			return true;
 		}
 
-		public void RefreshData(Patient pat,SheetField sheetField) {
+		public void RefreshData(DashboardFacts dashboardFacts,SheetField sheetField) {
+			Patient pat=dashboardFacts.Patient;
 			if(pat==null || 
 				PrefC.AtoZfolderUsed==DataStorageType.InDatabase)//Do not use patient image when A to Z folders are disabled.
 			{

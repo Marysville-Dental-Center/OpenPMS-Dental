@@ -27,7 +27,7 @@ namespace OpenPmsDental {
 			_sheetField=sheetField;
 		}
 
-		public void RefreshData(Patient pat,SheetField sheetField) {
+		public void RefreshData(DashboardFacts dashboardFacts,SheetField sheetField) {
 			_sheetField=sheetField;
 			_listDefs=Defs.GetDefsForCategory(DefCat.ChartGraphicColors,true);
 		}

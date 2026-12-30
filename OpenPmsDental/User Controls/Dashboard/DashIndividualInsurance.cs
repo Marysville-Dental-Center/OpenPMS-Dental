@@ -224,22 +224,9 @@ namespace OpenPmsDental {
 			_histList=data.HistList??ClaimProcs.GetHistList(_pat.PatNum,_listBenefits,_listPatPlans,_listInsPlans,DateTime.Today,_listInsSubs);
 		}
 
-		public void RefreshData(Patient pat,SheetField sheetField) {
-			_listCoverages=null;
-			_listInsPlans=new List<InsPlan>();
-			_listInsSubs=new List<InsSub>();
-			_listPatPlans=new List<PatPlan>();
-			_listBenefits=new List<Benefit>();
-			_histList=new List<ClaimProcHist>();
-			_pat=pat;
-			if(_pat==null) {
-				return;
-			}
-			_listPatPlans=PatPlans.Refresh(_pat.PatNum);
-			_listInsSubs=InsSubs.RefreshForFam(Patients.GetFamily(_pat.PatNum));
-			_listInsPlans=InsPlans.RefreshForSubList(_listInsSubs);
-			_listBenefits=Benefits.Refresh(_listPatPlans,_listInsSubs);
-			_histList=ClaimProcs.GetHistList(_pat.PatNum,_listBenefits,_listPatPlans,_listInsPlans,DateTime.Today,_listInsSubs);
+		public void RefreshData(DashboardFacts dashboardFacts,SheetField sheetField) {
+			_pat=dashboardFacts.Patient;
+			_listCoverages=dashboardFacts.ListCoverages;
 		}
 
 		public void RefreshView() {
