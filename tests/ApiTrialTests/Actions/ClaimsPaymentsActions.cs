@@ -111,6 +111,14 @@ namespace ApiTrialTests.Actions {
 				});
 				SayShares(x,"Received");
 			}) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("The transfers of a total payment, and one save of Edit Claim corrects a payment and receives a row that waits",x => ArrangeSpread(x,60,null,240),x => {
+				Edit(x,form => {
+					TypeInRow(x,form,"filling",("Ins Pay","75"));
+					TypeInRow(x,form,"crown",("Ins Pay","500"));
+					Press(form,"butSavePayment_Click");
+				});
+				SayShares(x,"Corrected and received");
+			}) { Permission=EnumPermType.InsPayCreate },
 			new TrialAction("The transfers of a total payment, and By Procedure for a row that waits",x => ArrangeSpread(x,60,null,240),x => {
 				On(x,nameof(FormClaimPayTotal),form => TypePaid(form,0,"500"));
 				Edit(x,form => {
