@@ -28,7 +28,7 @@
 # Added on purpose since (batch 128): FormClaimPayBatch compares the payment's EOBs before and after its EOB window, for its line in the Audit Trail, on the database's way only; FormPractice and FormRpStatement ask for the practice's bank number as before (PreferenceReads.Get), which is a read of the generated client now and so is counted.
 # Added on purpose (PII-MASK, 2026-12-30): what a clinical document and the texts on a picture hide is asked of the user's rights, in memory (HealthRecordShown, PictureTextMask.ForUser), in FormEhrSummaryOfCare, ControlImageDisplay, FrmImageDrawEdit, FrmMountItemEdit and FrmMountLayoutEdit. ControlImageDisplay reads the patient once when a mount is printed whose text names what this user was not told (PatientRows.WithHiddenValues), and ClaimAttachDicomL when a text stands on the image that it shows; for nobody who may see everything.
 # Added on purpose since (batch 130): FormClaimEdit and FormEtrans835ClaimPay look, when the answer to a payment was lost, whether the payment is still in the claim before it is entered again; an ERA that makes new rows reads the claim's rows once before its first try. Without it a payment is lost or entered twice; the window waits for the save itself anyway.
-# Added on purpose since (batch 130): with Windows accounts only, the save of Global Security Settings and of Edit User look whether an administrator who gets in is left (WindowsAccountList), before a question.
+# Added on purpose since (batch 130): with Windows accounts only, the save of Global Security Settings and of Edit User, and a user group that loses Security Admin (UserControlSecurityTree), look whether an administrator who gets in is left (WindowsAccountList), before a question.
 AccountChargeRunL	2
 AiDental	1
 Allocator	2
@@ -826,6 +826,7 @@ UserControlEnterpriseGeneral	2
 UserControlFamilyInsurance	1
 UserControlMainWindowMisc	1
 UserControlSchedulingRelease	1
+UserControlSecurityTree	1
 UserControlSecurityUserGroup	1
 UserControlServerConnections	1
 UserControlSetupWizClinic	1

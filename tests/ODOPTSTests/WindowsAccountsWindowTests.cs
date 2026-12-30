@@ -193,6 +193,12 @@ namespace ODOPTSTests {
 			StringAssert.Contains(EditUser(x => x.UserodCur.DomainUser="",DialogResult.No,DialogResult.None),QUESTION);
 			StringAssert.Contains(EditUser(x => AccessRig.Get<OpenPmsDental.UI.CheckBox>(x,"checkIsHidden").Checked=true,DialogResult.No,DialogResult.None),QUESTION);
 			Assert.AreEqual(GUID+"\\jsmith 0",AccessRig.UserValue("DomainUser",userod.UserNum)+" "+AccessRig.UserValue("IsHidden",userod.UserNum));
+			long userGroupNumOther=AccessRig.NewGroup();
+			StringAssert.Contains(EditUser(x => {
+				OpenPmsDental.UI.ListBox listUserGroup=AccessRig.Get<OpenPmsDental.UI.ListBox>(x,"listUserGroup");
+				listUserGroup.SetAll(false);
+				listUserGroup.SetSelected(Enumerable.Range(0,listUserGroup.Items.Count).Single(y => ((UserGroup)listUserGroup.Items.GetObjectAt(y)).UserGroupNum==userGroupNumOther));
+			},DialogResult.No,DialogResult.None),QUESTION);
 			Assert.AreEqual("",EditUser(x => { },DialogResult.No,DialogResult.OK),"Nothing is taken away.");
 			Userod userodSecond=AccessRig.NewUser("Synthetic-1",x => x.DomainUser=GUID+"\\asample",AccessRig.NewGroup(EnumPermType.SecurityAdmin));
 			_directory.ListAccounts.Add(new DirectoryAccount("asample","",DirectoryAccountState.Active));
@@ -203,6 +209,32 @@ namespace ODOPTSTests {
 			Userods.RefreshCache();
 			StringAssert.Contains(RemoveLink(DialogResult.Yes),QUESTION);
 			Assert.AreEqual("",AccessRig.UserValue("DomainUser",userod.UserNum),"Yes.");
+		}
+
+		///<summary>The same when the user group of the only administrators who get in loses Security Admin.</summary>
+		[TestMethod]
+		public void WithWindowsAccountsOnly_TheGroupOfTheLastAdministrators_IsAskedFirst() {
+			const string QUESTION="Only administrators of this user group can sign in with a Windows account.";
+			DomainLogin.FuncIsWindowsAccountsOnlyOverride=() => true;
+			long userGroupNum=AccessRig.NewGroup(EnumPermType.SecurityAdmin);
+			AccessRig.NewUser("Synthetic-1",x => x.DomainUser=GUID+"\\jsmith",userGroupNum);
+			AccessRig.NewUser("Synthetic-1",x => x.DomainUser=GUID+"\\asample",userGroupNum);
+			string Untick(DialogResult dialogResult) => string.Join("|",AccessRig.Run(() => {
+				using Form form=new Form { Size=new System.Drawing.Size(600,900) };
+				UserControlSecurityTree userControlSecurityTree=new UserControlSecurityTree { Dock=DockStyle.Fill };
+				form.Controls.Add(userControlSecurityTree);
+				form.CreateControl();
+				_=AccessRig.Get<TreeView>(userControlSecurityTree,"treePermissions").Handle;
+				userControlSecurityTree.FillTreePermissionsInitial();
+				userControlSecurityTree.FillForUserGroup(userGroupNum);
+				SecurityRoutedWindowTests.Click(userControlSecurityTree,EnumPermType.SecurityAdmin);
+			},new[] { DialogResult.OK,dialogResult }));
+			StringAssert.Contains(Untick(DialogResult.No),QUESTION);
+			Assert.IsTrue(GroupPermissions.HasPermission(userGroupNum,EnumPermType.SecurityAdmin,0));
+			AccessRig.NewUser("Synthetic-1",x => x.DomainUser=GUID+"\\pexample",AccessRig.NewGroup(EnumPermType.SecurityAdmin));
+			Assert.IsFalse(Untick(DialogResult.Yes).Contains(QUESTION),"An administrator of another group gets in too.");
+			GroupPermissions.RefreshCache();
+			Assert.IsFalse(GroupPermissions.HasPermission(userGroupNum,EnumPermType.SecurityAdmin,0));
 		}
 
 		///<summary>Another computer linked the user while the window was open: that link stays, and the window shows it.</summary>

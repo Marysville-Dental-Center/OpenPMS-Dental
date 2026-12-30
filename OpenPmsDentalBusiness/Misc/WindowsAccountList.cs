@@ -250,6 +250,19 @@ namespace OpenPmsDentalBusiness {
 			return DomainLogin.IsWindowsAccountsOnly && IsLastAdmin(Build(GetUserods(),null,DomainGuid.Get(),x => "",UserRules.IsAdmin),userNum);
 		}
 
+		///<summary>Whether no administrator who gets in would be left if this group lost Security Admin, while there is one now. Throws ApiException.</summary>
+		public static bool IsGroupOfLastAdmins(long userGroupNum) {
+			Meth.NoCheckMiddleTierRole();
+			if(!DomainLogin.IsWindowsAccountsOnly) {
+				return false;
+			}
+			List<Userod> listUserods=GetUserods();
+			string domainGuid=DomainGuid.Get();
+			return GetAdminsWhoGetIn(Build(listUserods,null,domainGuid,x => "",UserRules.IsAdmin)).Count>0
+				&& GetAdminsWhoGetIn(Build(listUserods,null,domainGuid,x => "",x => x.GetGroups().Exists(y => y.UserGroupNum!=userGroupNum
+					&& GroupPermissions.HasPermission(y.UserGroupNum,EnumPermType.SecurityAdmin,0)))).Count==0;
+		}
+
 		///<summary>Whether an administrator is linked to an account of this domain. Throws ApiException.</summary>
 		public static bool HasAdminOfDomain(string domainGuid) {
 			Meth.NoCheckMiddleTierRole();

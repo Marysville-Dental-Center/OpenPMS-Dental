@@ -878,6 +878,12 @@ namespace OpenPmsDental {
 			EnumPermType permEcEo=EnumPermType.ProcExistingEdit;
 			SecurityEventArgs securityEventArgs=new SecurityEventArgs(perm);
 			//User clicked on a check box.  Do stuff.
+			if(perm.PermType==EnumPermType.SecurityAdmin && _clickedPermNode.ImageIndex!=1 && !_isCEMT) {//about to be taken away
+				bool isLast=false;
+				if(!SecurityAreaL.TrySave(() => isLast=WindowsAccountList.IsGroupOfLastAdmins(perm.UserGroupNum)) || (isLast && !RiskyStepL.ConfirmGroupOfLastAdmins())) {
+					return;
+				}
+			}
 			//Reports permission does not toggle and is instead determined by whether the user group has permissions.
 			if(perm.PermType==EnumPermType.Reports) {//Reports permission is being checked.
 				CheckFKeyPermissions(perm,ReportPermissionChecked,sender,securityEventArgs);

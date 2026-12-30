@@ -23,6 +23,12 @@ namespace OpenPmsDental {
 				+"First link another administrator to a Windows account, in Security, Windows Accounts.\r\n\r\nGo on all the same?");
 		}
 
+		///<summary>Before a user group loses Security Admin and no administrator who gets in with a Windows account is left (WindowsAccountList.IsGroupOfLastAdmins).</summary>
+		public static bool ConfirmGroupOfLastAdmins() {
+			return ConfirmWarning("Only administrators of this user group can sign in with a Windows account. Without this permission of the group nobody can let people in any more, and only the practice's "
+				+"server can help.\r\n\r\nFirst link an administrator of another group to a Windows account, in Security, Windows Accounts.\r\n\r\nGo on all the same?");
+		}
+
 		///<summary>For a step no other line of the Audit Trail names.</summary>
 		public static void Log(string text) {
 			SecurityLogs.MakeLogEntry(EnumPermType.SecurityAdmin,0,text);
