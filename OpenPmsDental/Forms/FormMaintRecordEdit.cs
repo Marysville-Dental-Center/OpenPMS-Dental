@@ -96,9 +96,15 @@ namespace OpenPmsDental {
 				labelDue.Text=Lan.g(this,"Closes the due date")+" "+(_dateDue.Year>1880 ? _dateDue.ToShortDateString() : Lan.g(this,"(none)"));
 				textDateDone.Text=_dateToday.ToShortDateString();
 				labelDoneBy.Text=Lan.g(this,"Done and recorded by")+" "+Security.CurUser.UserName;
-				_listMaintSteps=MaintSteps.GetForItem(_maintItem.MaintItemNum);
+				MaintItemWindowData maintItemWindowData=MaintItems.GetForWindow(_maintItem.MaintItemNum);
+				if(maintItemWindowData==null) {
+					MsgBox.Show(this,"This item was deleted by another user.");
+					BeginInvoke(new Action(Close));
+					return;
+				}
+				_listMaintSteps=maintItemWindowData.ListMaintSteps;
 				_listStepsDone=_listMaintSteps.Select(x => false).ToList();
-				_listMaintFields=MaintFields.GetForItem(_maintItem.MaintItemNum);
+				_listMaintFields=maintItemWindowData.ListMaintFields;
 				_listFieldValues=_listMaintFields.Select(x => "").ToList();
 			}
 			pictureStep.BackColor=UiTheme.SurfaceSubtle;
@@ -128,9 +134,10 @@ namespace OpenPmsDental {
 			labelDoneBy.Text=Lan.g(this,"Done and recorded by")+" "+Userods.GetName(_maintRecordCorrect.UserNum);
 			textNote.Text=_maintRecordCorrect.Note;
 			textCorrective.Text=_maintRecordCorrect.CorrectiveActions??"";
-			_listMaintFieldsCurrent=MaintFields.GetForItem(_maintItem.MaintItemNum);
+			MaintItemWindowData maintItemWindowData=MaintItems.GetForWindow(_maintItem.MaintItemNum);
+			_listMaintFieldsCurrent=maintItemWindowData?.ListMaintFields??new List<MaintField>();
 			//A step's picture is its instruction, not part of the completion: the step's current picture, when the step still exists.
-			List<MaintStep> listMaintStepsCurrent=MaintSteps.GetForItem(_maintItem.MaintItemNum);
+			List<MaintStep> listMaintStepsCurrent=maintItemWindowData?.ListMaintSteps??new List<MaintStep>();
 			foreach(MaintRecordValue maintRecordValue in MaintRecordValues.GetForRecord(_maintRecordCorrect.MaintRecordNum)) {
 				if(maintRecordValue.FieldType==EnumMaintFieldType.ChecklistStep) {
 					_listValuesStepsStored.Add(maintRecordValue);

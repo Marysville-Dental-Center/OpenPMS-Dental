@@ -348,8 +348,8 @@ FormLogOn	7
 FormLoincs	1
 FormMaintBoard	7
 FormMaintHistory	7
-FormMaintItemEdit	10
-FormMaintRecordEdit	5
+FormMaintItemEdit	8
+FormMaintRecordEdit	4
 FormMaintWorkDays	1
 FormMaterialsUsed	12
 FormMedLabEdit	10

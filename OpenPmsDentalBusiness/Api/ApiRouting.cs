@@ -263,7 +263,7 @@ namespace OpenPmsDentalBusiness.Api {
 						"runSuppliesMaintenanceCheck","runTasksMaintenanceCheck","runTimeCardMaintenanceCheck","runTreatPlansMaintenanceCheck" };
 					break;
 				case ApiArea.Maintenance://READS-SETUP
-					arrayOperationIds=new[] { "getMaintBoard" };
+					arrayOperationIds=new[] { "getMaintBoard","getMaintItemWhole" };
 					break;
 				case ApiArea.TimeClock://READS-SETUP
 					arrayOperationIds=new[] { "listClockEvents" };

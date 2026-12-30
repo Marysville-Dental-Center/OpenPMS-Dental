@@ -149,6 +149,16 @@ namespace OpenPmsApi.Tests {
 			if(!DictItems.TryGetValue(num,out DbMaintItem? maintItemStored)) {
 				return Problem(404,"not_found","No such item.");
 			}
+			if(action=="Whole") {
+				List<DbMaintRecord> listRecordsItem=ListRecords.Where(y => y.MaintItemNum==num).OrderByDescending(y => y.DateDone).ThenByDescending(y => y.MaintRecordNum).ToList();
+				MaintItemWholeItem maintItemWholeItem=JsonSerializer.Deserialize<MaintItemWholeItem>(new JsonObject(JsonSerializer.SerializeToNode(ToApi(maintItemStored),ApiJson.Options)!.AsObject()
+					.Select(x => KeyValuePair.Create(x.Key,x.Value?.DeepClone())).Append(KeyValuePair.Create("ETag",(JsonNode?)ETag(DictItemVersions[num])))).ToJsonString(),ApiJson.Options)!;
+				return new FakeAnswer { Status=200,ETag="",Body=JsonSerializer.Serialize(new MaintItemWhole { Item=maintItemWholeItem,Steps=ListSteps.Where(x => x.MaintItemNum==num).Select(ToApi).ToList(),
+					Fields=ListFields.Where(x => x.MaintItemNum==num).Select(ToApi).ToList(),LastRecord=listRecordsItem.Count==0 ? null : ToApi(listRecordsItem[0]),
+					DateLastDone=listRecordsItem.Count==0 ? (DateOnly?)null : DateOnly.FromDateTime(listRecordsItem[0].DateDone),
+					DateCoveredThrough=listRecordsItem.Count==0 ? (DateOnly?)null : DateOnly.FromDateTime(listRecordsItem.Max(y => y.DateDue>y.DateDone ? y.DateDue : y.DateDone)) },
+					new JsonSerializerOptions(ApiJson.Options) { DefaultIgnoreCondition=System.Text.Json.Serialization.JsonIgnoreCondition.Never }) };
+			}
 			switch(method) {
 				case "GET":
 					return Json(200,ToApi(maintItemStored),ETag(DictItemVersions[num]));

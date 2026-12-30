@@ -40,7 +40,8 @@ Switched off (`ApiRouting.AreasReadInThisBuild` stays empty). The menus reach 27
 | Window | Waits for |
 |---|---|
 | Clearinghouses, the parts that send claims | their own piece ([legacy-claims-sending.md](../specs/legacy-claims-sending.md)): a program that sends needs the password. The list and Edit Clearinghouse are built |
-| Edit Maintenance Item and the history | nothing: they go through the API already, in two to four calls each |
+| Edit Maintenance Item, a completion | open with one answer (`getMaintItemWhole`): the item as it is stored now, its steps, its fields, and what the due date comes out of. The day and the work days come from the board that opened the window. An item that somebody deleted meanwhile is said, and the board is read again |
+| The history of maintenance | nothing: its completions and their results are two lists, one after the other |
 
 **What staff would see differently once it is on** (nothing before):
 

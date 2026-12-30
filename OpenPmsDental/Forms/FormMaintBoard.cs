@@ -284,10 +284,19 @@ namespace OpenPmsDental {
 			//The first due date (the anchor) defaults to today, the server's date.
 			MaintItem maintItem=MaintItems.CreateNew(MaintAlerts.GetToday());
 			using FormMaintItemEdit formMaintItemEdit=new FormMaintItemEdit(maintItem,isNew:true);
+			GiveFromBoard(formMaintItemEdit);
 			if(formMaintItemEdit.ShowDialog()!=DialogResult.OK) {
 				return;
 			}
 			RefreshAll();
+		}
+
+		///<summary>READS-SETUP: the day and the work days are in the board's answer.</summary>
+		private void GiveFromBoard(FormMaintItemEdit formMaintItemEdit) {
+			if(OpenPmsDentalBusiness.Api.ApiRouting.IsReadInThisBuild(OpenPmsDentalBusiness.Api.ApiArea.Maintenance)) {
+				formMaintItemEdit.DateTodayOfBoard=_dateToday;
+				formMaintItemEdit.MaintWorkCalendarOfBoard=_maintWorkCalendar;
+			}
 		}
 
 		private void butEdit_Click(object sender,EventArgs e) {
@@ -298,9 +307,10 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.MaintenanceSetup)) {
 				return;
 			}
+			bool isReadThroughApi=OpenPmsDentalBusiness.Api.ApiRouting.IsReadInThisBuild(OpenPmsDentalBusiness.Api.ApiArea.Maintenance);//the window reads the item with the rest, in one call
 			MaintItem maintItem;
 			try {
-				maintItem=MaintItems.GetOne(maintBoardRow.MaintItem.MaintItemNum);//API mode: keeps the item's ETag for its save.
+				maintItem=isReadThroughApi ? maintBoardRow.MaintItem : MaintItems.GetOne(maintBoardRow.MaintItem.MaintItemNum);//API mode: keeps the item's ETag for its save.
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
 				MessageBox.Show(this,ex.Message);
@@ -312,7 +322,8 @@ namespace OpenPmsDental {
 				return;
 			}
 			using FormMaintItemEdit formMaintItemEdit=new FormMaintItemEdit(maintItem,isNew:false);
-			if(formMaintItemEdit.ShowDialog()!=DialogResult.OK) {
+			GiveFromBoard(formMaintItemEdit);
+			if(formMaintItemEdit.ShowDialog()!=DialogResult.OK && !formMaintItemEdit.IsDeletedElsewhere) {
 				return;
 			}
 			RefreshAll();

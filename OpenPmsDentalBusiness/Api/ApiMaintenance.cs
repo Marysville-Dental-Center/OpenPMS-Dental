@@ -350,17 +350,42 @@ namespace OpenPmsDentalBusiness.Api {
 		///due dates, status and last completion come out as from all of them. Of the equipment, what the items name.</summary>
 		public static (DateTime dateToday,MaintWorkCalendar maintWorkCalendar,List<DbMaintItem> listMaintItems,List<DbMaintRecord> listMaintRecords,List<DbEquipment> listEquipments) GetBoard() {
 			MaintBoard maintBoard=Send<MaintBoard>(new ApiCall(ApiOperations.GetMaintBoard)).Value!;
-			List<DbMaintRecord> listMaintRecords=new List<DbMaintRecord>();
-			foreach(MaintBoardItem maintBoardItem in maintBoard.Items.Where(x => x.LastRecord!=null)) {
-				DbMaintRecord maintRecord=FromApi(maintBoardItem.LastRecord!);
-				listMaintRecords.Add(maintRecord);
-				DateTime dateCoveredThrough=FromDate(maintBoardItem.DateCoveredThrough);
-				if(dateCoveredThrough>MaintSchedules.GetCoveredThrough(new List<DbMaintRecord> { maintRecord })) {
-					listMaintRecords.Add(new DbMaintRecord { MaintItemNum=maintRecord.MaintItemNum,DateDone=maintRecord.DateDone,DateDue=dateCoveredThrough });
-				}
-			}
+			List<DbMaintRecord> listMaintRecords=maintBoard.Items.SelectMany(x => ToRecords(x.LastRecord,x.DateCoveredThrough)).ToList();
 			return (FromDate(maintBoard.DateToday),ToCalendar(maintBoard.WorkDays),maintBoard.Items.Select(x => FromApi(x.Item)).ToList(),listMaintRecords,
 				maintBoard.Equipments.Select(x => new DbEquipment { EquipmentNum=x.EquipmentNum??0,Description=x.Description??"",SerialNumber=x.SerialNumber??"" }).ToList());
+		}
+
+		///<summary>Of the completions the last one, and one without a number when an earlier one covers a later day: what the due date comes out of.</summary>
+		private static List<DbMaintRecord> ToRecords(MaintRecord? maintRecordLast,DateOnly? dateCovered) {
+			List<DbMaintRecord> listMaintRecords=new List<DbMaintRecord>();
+			if(maintRecordLast==null) {
+				return listMaintRecords;
+			}
+			DbMaintRecord maintRecord=FromApi(maintRecordLast);
+			listMaintRecords.Add(maintRecord);
+			DateTime dateCoveredThrough=FromDate(dateCovered);
+			if(dateCoveredThrough>MaintSchedules.GetCoveredThrough(new List<DbMaintRecord> { maintRecord })) {
+				listMaintRecords.Add(new DbMaintRecord { MaintItemNum=maintRecord.MaintItemNum,DateDone=maintRecord.DateDone,DateDue=dateCoveredThrough });
+			}
+			return listMaintRecords;
+		}
+
+		///<summary>MaintItems.GetForWindow (getMaintItemWhole): null when the item is gone. Keeps the item's ETag for its next save: the window shows the item of this answer.</summary>
+		public static MaintItemWindowData? GetWindow(long maintItemNum) {
+			ApiResponse<MaintItemWhole>? apiResponse=SendOrNotFound<MaintItemWhole>(new ApiCall(ApiOperations.GetMaintItemWhole) { PathValues=Path("MaintItemNum",maintItemNum) });
+			if(apiResponse==null) {
+				return null;
+			}
+			MaintItemWhole maintItemWhole=apiResponse.Value!;
+			MaintItemWholeItem item=maintItemWhole.Item;
+			ApiConnection.ETags.Remember(GetItemResource(maintItemNum),item.ETag);
+			return new MaintItemWindowData {
+				MaintItem=FromApi(new MaintItem { MaintItemNum=item.MaintItemNum,ItemName=item.ItemName,Description=item.Description,EquipmentNum=item.EquipmentNum,ScheduleType=item.ScheduleType,
+					IntervalCount=item.IntervalCount,IntervalUnit=item.IntervalUnit,Weekdays=item.Weekdays,DateAnchor=item.DateAnchor,LeadDays=item.LeadDays,UserNumAssigned=item.UserNumAssigned,
+					UserGroupNumAssigned=item.UserGroupNumAssigned,IsHidden=item.IsHidden,SecUserNumEntry=item.SecUserNumEntry,SecDateTEntry=item.SecDateTEntry,SecDateTEdit=item.SecDateTEdit }),
+				ListMaintSteps=maintItemWhole.Steps.Select(FromApi).OrderBy(x => x.ItemOrder).ThenBy(x => x.MaintStepNum).ToList(),
+				ListMaintFields=maintItemWhole.Fields.Select(FromApi).OrderBy(x => x.ItemOrder).ThenBy(x => x.MaintFieldNum).ToList(),
+				ListMaintRecords=ToRecords(maintItemWhole.LastRecord,maintItemWhole.DateCoveredThrough) };
 		}
 		#endregion Board
 

@@ -225,6 +225,19 @@ namespace ApiTrialTests.Reads {
 			yield return MakeRows<RepeatCharge>("RepeatCharges.GetRepeatChargesMulti",new[] { "RepeatCharges.GetRepeatChargesMulti" },"",x => EachText("SELECT DISTINCT CONCAT(ChargeAmt,' ',ProcCode) FROM repeatcharge WHERE ProcCode IS NOT NULL ORDER BY ProcCode,ChargeAmt",
 				y => RepeatCharges.GetRepeatChargesMulti(0,y.Substring(y.IndexOf(' ')+1),double.Parse(y.Substring(0,y.IndexOf(' ')),CultureInfo.InvariantCulture),DateTime.MinValue)));
 			yield return MakeRows<Patient>("NamesOfPatients",new[] { "NamesOfPatients.Get" },"",x => new[] { Ask("some",() => NamesOfPatients.Get(GetNums(x,"patient","PatNum")).OrderBy(y => y.PatNum).Select(y => y.PatNum+" "+y.GetNameLF()).ToList()) });
+			//Of the completions the API tells the last one and how far they cover, so the due date is compared.
+			yield return Make("MaintItems.GetForWindow",ApiOperations.GetMaintItemWhole,new[] { "MaintItems.GetForWindow" },x => Each(x,"maintitem","MaintItemNum",y => {
+				if(y==NONE) {
+					return null;
+				}
+				MaintItemWindowData maintItemWindowData=MaintItems.GetForWindow(y);
+				OpenPmsDentalBusiness.MaintItem maintItem=maintItemWindowData.MaintItem??MaintItems.GetOne(y);
+				return maintItemWindowData.ListMaintSteps.Select(z => "step "+z.ItemOrder+" "+z.MaintStepNum+" "+z.Description+" "+z.ImageFileName)
+					.Concat(maintItemWindowData.ListMaintFields.Select(z => "field "+z.ItemOrder+" "+z.MaintFieldNum+" "+z.FieldName+" "+z.FieldType+" "+z.Unit+" "+z.HasMin+" "+z.ValueMin+" "+z.HasMax+" "+z.ValueMax+" "+z.IsRequired+" "+z.FailingAnswer))
+					.Prepend("item "+maintItem.ItemName+" "+maintItem.Description+" "+maintItem.EquipmentNum+" "+maintItem.ScheduleType+" "+maintItem.IntervalCount+" "+maintItem.IntervalUnit+" "+maintItem.Weekdays+" "
+						+maintItem.DateAnchor.ToShortDateString()+" "+maintItem.LeadDays+" "+maintItem.UserNumAssigned+" "+maintItem.UserGroupNumAssigned+" "+maintItem.IsHidden)
+					.Append("due "+MaintSchedules.GetDueDate(maintItem,maintItemWindowData.ListMaintRecords,OpenPmsDentalBusiness.MaintWorkDays.GetCalendar(x.Now.Date)).ToShortDateString()).ToList();
+			}));
 			yield return Make("Clearinghouses, the clinics' rows",ApiOperations.ListClearinghouses,new[] { "Clearinghouses.GetAllNonHq" },x => new[] { Ask("whose they are, and the export path",() => Clearinghouses.GetAllNonHq()
 				.Select(y => y.HqClearinghouseNum+" "+y.ClinicNum+" "+y.ExportPath).OrderBy(y => y,StringComparer.Ordinal).ToList()) });
 			yield return Make("Edit Clearinghouse",ApiOperations.GetClearinghouseEdit,Array.Empty<string>(),x => GetNums(x,"clearinghouse","HqClearinghouseNum").Take(COUNT).Select(y => Ask("ClearinghouseNum "+y,() => ShowClearinghouse(y))));

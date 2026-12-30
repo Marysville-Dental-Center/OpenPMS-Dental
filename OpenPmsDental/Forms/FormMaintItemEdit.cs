@@ -45,6 +45,12 @@ namespace OpenPmsDental {
 			_isNew=isNew;
 		}
 
+		///<summary>READS-SETUP: the board has them from its one answer. Null: the window asks for them.</summary>
+		public MaintWorkCalendar MaintWorkCalendarOfBoard { get; set; }
+		public DateTime DateTodayOfBoard { get; set; }
+		///<summary>Somebody deleted the item before the window opened.</summary>
+		public bool IsDeletedElsewhere { get; private set; }
+
 		private void FormMaintItemEdit_Load(object sender,EventArgs e) {
 			try {
 				LoadItem();
@@ -56,17 +62,34 @@ namespace OpenPmsDental {
 		}
 
 		private void LoadItem() {
-			_dateToday=MaintAlerts.GetToday();
-			_maintWorkCalendar=MaintWorkDays.GetCalendar(_dateToday);
+			if(MaintWorkCalendarOfBoard!=null) {
+				_dateToday=DateTodayOfBoard;
+				_maintWorkCalendar=MaintWorkCalendarOfBoard;
+			}
+			else {
+				_dateToday=MaintAlerts.GetToday();
+				_maintWorkCalendar=MaintWorkDays.GetCalendar(_dateToday);
+			}
 			_listCheckWeekdays=new List<UI.CheckBox> { checkSun,checkMon,checkTue,checkWed,checkThu,checkFri,checkSat };
 			string[] arrayDayNames=System.Globalization.CultureInfo.CurrentCulture.DateTimeFormat.AbbreviatedDayNames;
 			for(int i=0;i<7;i++) {
 				_listCheckWeekdays[i].Text=arrayDayNames[i];
 			}
 			if(!_isNew) {
-				_listMaintSteps=MaintSteps.GetForItem(_maintItem.MaintItemNum);
-				_listMaintFields=MaintFields.GetForItem(_maintItem.MaintItemNum);
-				_listMaintRecords=MaintRecords.GetForItems(new List<long> { _maintItem.MaintItemNum });
+				MaintItemWindowData maintItemWindowData=MaintItems.GetForWindow(_maintItem.MaintItemNum);
+				if(maintItemWindowData==null) {
+					IsDeletedElsewhere=true;
+					MsgBox.Show(this,"This item was deleted by another user.");
+					BeginInvoke(new Action(Close));
+					return;
+				}
+				if(maintItemWindowData.MaintItem!=null) {//through the API: as it is stored now, for the save names its state
+					_maintItem=maintItemWindowData.MaintItem;
+					_maintItemOld=_maintItem.Copy();
+				}
+				_listMaintSteps=maintItemWindowData.ListMaintSteps;
+				_listMaintFields=maintItemWindowData.ListMaintFields;
+				_listMaintRecords=maintItemWindowData.ListMaintRecords;
 			}
 			_listMaintStepsOld=_listMaintSteps.Select(x => x.Copy()).ToList();
 			_listMaintFieldsOld=_listMaintFields.Select(x => x.Copy()).ToList();

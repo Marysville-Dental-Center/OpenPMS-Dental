@@ -263,6 +263,42 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("GET /maintitems/Board",string.Join("|",Fake.ListRequests));
 		}
 
+		///<summary>READS-SETUP: Edit Maintenance Item opens with one answer in place of four. What it shows and the state that its save names are of the same moment.</summary>
+		[TestMethod]
+		public void Item_OneCall_HasTheSameStepsFieldsAndDueDate_AndTheStateForTheSave() {
+			long maintItemNum=CreateItem("Spore test");
+			CreateItem("Another");
+			//An earlier completion covers a later day than the last one.
+			Fake.ListRecords.Add(new B.MaintRecord { MaintRecordNum=11,MaintItemNum=maintItemNum,DateDue=new DateTime(2027,1,4),DateDone=new DateTime(2026,11,20) });
+			Fake.ListRecords.Add(new B.MaintRecord { MaintRecordNum=12,MaintItemNum=maintItemNum,DateDue=new DateTime(2026,12,1),DateDone=new DateTime(2026,12,2) });
+			string Show(B.MaintItem maintItem,B.MaintItemWindowData maintItemWindowData) => string.Join(",",maintItemWindowData.ListMaintSteps.Select(x => x.MaintStepNum+" "+x.Description))+"|"
+				+string.Join(",",maintItemWindowData.ListMaintFields.Select(x => x.MaintFieldNum+" "+x.FieldName+" "+x.FieldType))+"|"
+				+B.MaintSchedules.GetDueDate(maintItem,maintItemWindowData.ListMaintRecords,B.MaintWorkDays.GetCalendar(new DateTime(2026,12,4))).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture);
+			B.MaintItem maintItemRead=B.MaintItems.GetOne(maintItemNum)!;
+			B.MaintItemWindowData maintItemWindowDataLists=B.MaintItems.GetForWindow(maintItemNum);
+			Assert.IsNull(maintItemWindowDataLists.MaintItem);
+			string expected=Show(maintItemRead,maintItemWindowDataLists);
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Maintenance;
+			try {
+				Fake.ChangeElsewhere(maintItemNum);//since the board was read
+				Fake.DictItems[maintItemNum].Description="Changed on another computer";
+				Fake.ListRequests.Clear();
+				B.MaintItemWindowData maintItemWindowData=B.MaintItems.GetForWindow(maintItemNum);
+				Assert.AreEqual("GET /maintitems/"+maintItemNum+"/Whole",string.Join("|",Fake.ListRequests));
+				Assert.AreEqual(expected,Show(maintItemWindowData.MaintItem,maintItemWindowData));
+				Assert.AreEqual("Changed on another computer",maintItemWindowData.MaintItem.Description,"The window shows what is stored now, so its save takes nothing back.");
+				B.MaintItem maintItemNew=maintItemWindowData.MaintItem.Copy();
+				maintItemNew.LeadDays=5;
+				B.MaintItems.SaveSetup(maintItemNew,maintItemWindowData.MaintItem,maintItemWindowData.ListMaintSteps,maintItemWindowData.ListMaintFields,isStepsChanged:false,isFieldsChanged:false,listLogTexts:new List<string>());
+				Assert.AreEqual("5 Changed on another computer",Fake.DictItems[maintItemNum].LeadDays+" "+Fake.DictItems[maintItemNum].Description);
+				Fake.DictItems.Remove(maintItemNum);
+				Assert.IsNull(B.MaintItems.GetForWindow(maintItemNum),"Deleted on another computer: the window says so.");
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
+		}
+
 		[TestMethod]
 		public void Mapping_SentinelsAndEnums_RoundTrip() {
 			Assert.IsNull(ApiMaintenance.ToDate(DateTime.MinValue));

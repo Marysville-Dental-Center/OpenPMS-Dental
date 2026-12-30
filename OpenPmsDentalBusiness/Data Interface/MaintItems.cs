@@ -39,6 +39,17 @@ namespace OpenPmsDentalBusiness {
 			return Crud.MaintItemCrud.SelectOne(maintItemNum);
 		}
 
+		///<summary>READS-SETUP: what Edit Maintenance Item and the window of a completion show of an item: its steps, its fields and when it was done. Through the API one answer, with the item as it is stored
+		///now, whose ETag the next save names; null when somebody deleted it.</summary>
+		public static MaintItemWindowData GetForWindow(long maintItemNum) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Maintenance)) {
+				return Api.ApiMaintenance.GetWindow(maintItemNum);
+			}
+			return new MaintItemWindowData { ListMaintSteps=MaintSteps.GetForItem(maintItemNum),ListMaintFields=MaintFields.GetForItem(maintItemNum),
+				ListMaintRecords=MaintRecords.GetForItems(new List<long> { maintItemNum }) };
+		}
+
 		///<summary>True when at least one completion of the item is recorded. Such an item can be hidden but not deleted.</summary>
 		public static bool HasRecords(long maintItemNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
@@ -217,5 +228,15 @@ namespace OpenPmsDentalBusiness {
 			return "";
 		}
 		#endregion Misc Methods
+	}
+
+	///<summary>An item with all that its windows show (MaintItems.GetForWindow).</summary>
+	public class MaintItemWindowData {
+		///<summary>Null from the database: the window has it.</summary>
+		public MaintItem MaintItem;
+		public List<MaintStep> ListMaintSteps;
+		public List<MaintField> ListMaintFields;
+		///<summary>Newest first. Through the API only what tells when it is due next: the last one, and one without a number when an earlier one covers a later day.</summary>
+		public List<MaintRecord> ListMaintRecords;
 	}
 }
