@@ -81,6 +81,14 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>Whether the test set an answer to this request.</summary>
+		public bool HasAnswerAt(string method,string path) {
+			ApiOperation? apiOperation=IsPath(path) ? Operations.FirstOrDefault(x => x.Method==method && IsMatch(x.PathTemplate,path)) : null;
+			lock(_lock) {
+				return apiOperation!=null && _dictAnswers.TryGetValue(apiOperation.OperationId,out Queue<Func<Call,FakeAnswer>>? queue) && queue.Count>0;
+			}
+		}
+
 		public static bool IsPath(string path) {
 			return path.StartsWith("/claim",StringComparison.Ordinal) || path.StartsWith("/etranss",StringComparison.Ordinal);
 		}

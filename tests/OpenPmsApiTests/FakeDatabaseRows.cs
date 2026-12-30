@@ -26,11 +26,11 @@ namespace OpenPmsApi.Tests {
 			using MySqlConnection mySqlConnection=new MySqlConnection(DataConnection.GetCurrentConnectionString());
 			try {
 				mySqlConnection.Open();
+				return Answer(mySqlConnection,path,dictQuery,_ => true);
 			}
-			catch(MySqlException) {//dropped, with the tests of the class that it belonged to
+			catch(MySqlException) {//dropped, with the tests of the class that it belonged to, or never filled
 				return null;
 			}
-			return Answer(mySqlConnection,path,dictQuery,_ => true);
 		}
 
 		///<summary>Null for anything but a plain read; a problem (with "code") when there is no such row. funcHasRight: whether who asks has the right of this name.</summary>
