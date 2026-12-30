@@ -128,6 +128,11 @@ namespace OpenPmsApi.Tests {
 		///<summary>A patient's hidden values by the user's rights alone: the practice's own masks are the program's.</summary>
 		private static JsonObject ToJson(ApiRowTable apiRowTable,TableBase row,Func<string,bool> funcHasRight) {
 			JsonObject jsonObject=ApiRowValues.ToJson(apiRowTable,row);
+			foreach(ApiRowColumn apiRowColumn in apiRowTable.Columns) {//texts as they are stored: ToJson cleans them as a save does, with \r\n for every line end
+				if(TableColumns.GetField(apiRowTable.TypeRow,apiRowColumn.Name)?.GetValue(row) is string text && jsonObject[apiRowColumn.Name]?.GetValueKind()==System.Text.Json.JsonValueKind.String) {
+					jsonObject[apiRowColumn.Name]=text;
+				}
+			}
 			if(apiRowTable!=_tablePatient) {
 				return jsonObject;
 			}

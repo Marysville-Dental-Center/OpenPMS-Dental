@@ -182,7 +182,9 @@ namespace ApiTrialTests.Reads {
 		private static ReadTrial MakeOfClaimProcs(string name,string column,Func<List<long>,List<ClaimProc>> funcRead) {
 			return new ReadTrial(name) { Operations=new[] { ApiRowTables.Get<ClaimProc>().List! },Rights=_arrayRightsClaimProc,Cases=x => {
 				List<long> listNums=x.GetNums("SELECT DISTINCT "+column+" FROM claimproc WHERE "+column+">0 ORDER BY "+column+" DESC LIMIT 700").Append(NOBODY).ToList();
-				return new[] { MakeRowsCase("the last ones","ClaimProcNum",() => funcRead(listNums.ToList())) };
+				ReadCase readCase=MakeRowsCase("the last ones","ClaimProcNum",() => funcRead(listNums.ToList()));
+				readCase.Rules.TablesWithoutOrder=new[] { ReadResult.NAME };//the program asks the database for none
+				return new[] { readCase };
 			} };
 		}
 		#endregion Procedures, claim procedures, appointments and referrals

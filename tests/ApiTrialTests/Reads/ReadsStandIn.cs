@@ -118,7 +118,8 @@ namespace ApiTrialTests.Reads {
 					if(path.StartsWith("/definitions",StringComparison.Ordinal)) {
 						return AnswerDefinition(recordedRequest,path);
 					}
-					ApiOperation? apiOperation=ReadLists.All.SelectMany(x => x.Operations).FirstOrDefault(x => x.Method==recordedRequest.Method && System.Text.RegularExpressions.Regex.IsMatch(path,"^"+System.Text.RegularExpressions.Regex.Replace(x.PathTemplate,@"\{(PatNum|ProgramNum|CreditCardNum|ClaimPaymentNum|DepositNum|AdjNum|OrthoCaseNum|PayPlanNum)\}","[0-9]+").Replace("{Report}","[A-Za-z]+")+"$"));
+					ApiOperation? apiOperation=ReadLists.All.SelectMany(x => x.Operations).FirstOrDefault(x => x.Method==recordedRequest.Method && System.Text.RegularExpressions.Regex.IsMatch(path,"^"+System.Text.RegularExpressions.Regex.Replace(x.PathTemplate,@"\{(PatNum|ProgramNum|CreditCardNum|ClaimPaymentNum|DepositNum|AdjNum|OrthoCaseNum|PayPlanNum)\}","[0-9]+").Replace("{Report}","[A-Za-z]+")+"$"))
+						??GetPlainByKey(recordedRequest.Method,path);
 					if(apiOperation==null) {
 						return null;
 					}
