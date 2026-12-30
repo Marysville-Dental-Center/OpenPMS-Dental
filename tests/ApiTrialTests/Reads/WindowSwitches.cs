@@ -91,6 +91,7 @@ namespace ApiTrialTests.Reads {
 			["FormClinicEdit.FormClinicEdit_Load"]=OPEN+"getClinicWhole",
 			["FormProvEdit.FormProvEdit_Load"]=OPEN+"getProviderWhole",
 			["ProcedureReads.IsOn"]=OPEN+"getProcedureEditData",
+			["ProcedureSaves.IsLeftToApi"]="no read: a save that sends less. What the API fills in is held against tests/BTPTests/ProcedureEntryCases.json",
 			["FormPerio.FormPerio_Load"]=OPEN+"getPerioChart",
 			["FormPerio.Reads_Open"]=OPEN+"getPerioChart",
 			["FormMaintBoard.RefreshData"]=OPEN+"getMaintBoard",

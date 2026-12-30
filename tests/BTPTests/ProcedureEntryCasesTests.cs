@@ -33,13 +33,13 @@ namespace BTPTests {
 			try {
 				MakePractice(_file["Practice"]!.AsObject());
 				foreach(JsonObject jsonObjectCase in _file["Cases"]!.AsArray().Select(x => x!.AsObject())) {
-					string way=GetText(GetEntry(jsonObjectCase),"Way");
-					foreach(bool isChart in new[] { false,true }.Where(x => way=="Both" || x==(way=="Chart"))) {
+					string wayOfCase=GetText(GetEntry(jsonObjectCase),"Way");
+					foreach(string way in wayOfCase=="Both" ? new[] { "TreatmentPlan","Chart" } : new[] { wayOfCase }) {
 						count++;
 						string expected=jsonObjectCase["Expected"]!.ToJsonString();
 						string actual;
 						try {
-							actual=Run(jsonObjectCase,isChart,count).ToJsonString();
+							actual=Run(jsonObjectCase,way,count).ToJsonString();
 						}
 						catch(Exception ex) {
 							actual=new JsonObject { ["Error"]=ex.GetType().Name }.ToJsonString();
@@ -48,7 +48,7 @@ namespace BTPTests {
 							Security.CurUser=userod;
 						}
 						if(actual!=expected) {
-							listWrong.Add(GetText(jsonObjectCase,"Name")+(isChart ? " (Chart)" : " (Treatment Plan)")+"\r\nexpected "+expected+"\r\nis       "+actual);
+							listWrong.Add(GetText(jsonObjectCase,"Name")+" ("+way+")"+"\r\nexpected "+expected+"\r\nis       "+actual);
 						}
 					}
 				}
@@ -124,7 +124,7 @@ namespace BTPTests {
 		#endregion The practice
 
 		#region A case
-		private JsonObject Run(JsonObject jsonObjectCase,bool isChart,int number) {
+		private JsonObject Run(JsonObject jsonObjectCase,string way,int number) {
 			SetPreferences(_file["Practice"]!["Preferences"]!.AsObject());
 			if(jsonObjectCase["Preferences"]!=null) {
 				SetPreferences(jsonObjectCase["Preferences"]!.AsObject());
@@ -139,6 +139,9 @@ namespace BTPTests {
 			foreach(JsonObject x in GetRows(jsonObjectCase,"Visits")) {
 				AppointmentT.CreateAppointment(patient.PatNum,GetDay(x,"Day").AddHours((int)x["Hour"]!),0,_dictProviders[GetText(x,"Provider")],_dictProviders[GetText(x,"Hygienist")],clinicNum:_dictClinics[GetText(x,"Clinic")],
 					aptStatus:Enum.Parse<ApptStatus>(GetText(x,"Status")));
+				if(GetText(x,"Provider")=="") {//the program itself never makes one without; an old or imported row can be so
+					DataCore.NonQ("UPDATE appointment SET ProvNum=0 WHERE PatNum="+POut.Long(patient.PatNum));
+				}
 			}
 			byte ordinal=0;
 			foreach(JsonObject x in GetRows(jsonObjectCase,"Coverage")) {
@@ -158,7 +161,7 @@ namespace BTPTests {
 			}
 			if(jsonObjectCase["DiscountPlan"] is JsonObject discountPlan) {
 				DiscountPlanSubT.CreateDiscountPlanSub(patient.PatNum,DiscountPlanT.CreateDiscountPlan("Entry plan",feeSchedNum:_dictFeeScheds[GetText(discountPlan,"FeeSchedule")],examFreqLimit:(int?)discountPlan["ExamLimit"]??-1)
-					.DiscountPlanNum);
+					.DiscountPlanNum,discountPlan["FromDay"]==null ? DateTime.MinValue : GetDay(discountPlan,"FromDay"));
 			}
 			foreach(string code in (jsonObjectCase["CompletedToday"]?.AsArray()??new JsonArray()).Select(x => (string)x!)) {
 				Procedures.Insert(new Procedure { PatNum=patient.PatNum,CodeNum=GetCodeNum(code),ProcStatus=ProcStat.C,DateTP=DateTime.Today,ProcDate=DateTime.Today,ProvNum=patient.PriProv,Note="" });
@@ -170,8 +173,13 @@ namespace BTPTests {
 			}
 			long codeNum=GetCodeNum(GetText(entry,"Code"));
 			DateTime dateTP=GetDay(entry,"Day");
-			if(isChart) {
+			if(way=="Chart") {
 				EnterInChart(patient.PatNum,codeNum,dateTP,Enum.Parse<ProcStat>(GetText(entry,"Status")));
+			}
+			else if(way=="Appointment") {
+				JsonObject shown=entry["Shown"]!.AsObject();
+				EnterInAppointment(new Appointment { PatNum=patient.PatNum,AptStatus=ApptStatus.Scheduled,AptDateTime=GetDay(entry,"AptDay").AddHours(9),ProvNum=_dictProviders[GetText(shown,"Provider")],
+					ProvHyg=_dictProviders[GetText(shown,"Hygienist")],ClinicNum=_dictClinics[GetText(shown,"Clinic")] },codeNum);
 			}
 			else {
 				ProcAddHelper.AddToActivePlan(patient.PatNum,0,new List<ProcAddEntry> { new ProcAddEntry { CodeNum=codeNum } },0,dateTP);
@@ -191,6 +199,17 @@ namespace BTPTests {
 			List<ClaimProcHist> listClaimProcHistsLoop=new List<ClaimProcHist>();
 			Assert.IsTrue(ChartModules.AddProcHelper(new Procedure { CodeNum=codeNum,DateTP=dateTP },listFees,patientData,procStat,null,TreatPlans.GetAllCurrentForPat(patNum),listSubstitutionLinks,0,new List<long>(),
 				ref listClaimProcs,ref listClaimProcHistsLoop,0,0));
+		}
+
+		///<summary>As Quick Add of Edit Appointment enters one (ApptEdit.QuickAddProcs).</summary>
+		private static void EnterInAppointment(Appointment appointment,long codeNum) {
+			PatientData patientData=new PatientData();
+			patientData.SetPatNum(appointment.PatNum);
+			patientData.FillIfNeeded(EnumPdTable.Patient,EnumPdTable.InsSub,EnumPdTable.InsPlan,EnumPdTable.PatPlan);
+			List<Fee> listFees=Fees.GetListFromObjects(new List<ProcedureCode> { ProcedureCodes.GetProcCode(codeNum) },null,new List<long> { appointment.ProvNum,appointment.ProvHyg },patientData.Patient.PriProv,
+				patientData.Patient.SecProv,patientData.Patient.FeeSched,patientData.ListInsPlans,new List<long> { appointment.ClinicNum },null,SubstitutionLinks.GetAllForPlans(patientData.ListInsPlans),
+				DiscountPlanSubs.GetDiscountPlanNumForPat(appointment.PatNum,appointment.AptDateTime));
+			Procedures.Insert(Procedures.ConstructProcedureForAppt(codeNum,appointment,patientData.Patient,patientData.ListPatPlans,patientData.ListInsPlans,patientData.ListInsSubs,listFees));
 		}
 
 		private JsonObject ToExpected(Procedure procedure) {

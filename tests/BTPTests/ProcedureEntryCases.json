@@ -5,7 +5,7 @@
 		"Days are counted from today: 0 is today, -10 is ten days ago. A visit is an appointment; Visits stand in the order they were made, not of their time.",
 		"Preferences: those that differ from the Practice's. EasyNoClinics 1: the practice does not use clinics. Patient, Entry: what differs from Usual.",
 		"Coverage: the patient's plans in their order. PlanType: blank is a percentage plan, p is a PPO plan. Every plan pays 50% of everything unless Excluded names a code.",
-		"Entry.Way: TreatmentPlan is Add Procedures of the Treatment Plan, Chart is the entry in the Chart, Both gives the same both ways. Entry.User: the provider of the user, who otherwise is no provider.",
+		"Entry.Way: TreatmentPlan is Add Procedures of the Treatment Plan, Chart is the entry in the Chart, Both gives the same both ways; Appointment is Quick Add of Edit Appointment, which sends the provider and the clinic: Entry.Shown is what the window shows, on an appointment of the day AptDay. Entry.User: the provider of the user, who otherwise is no provider.",
 		"Expected: the procedure as it is stored. ProcDay null: no date. DiscountPlanAmt: what the discount plan takes off.",
 		"The fee is looked up for the clinic and the provider that the procedure gets. Before: what of Expected the program gave until the corrections of 2026-12-29 (version 0.5.3 still does): it did not load the fee of the clinic of today's visit, nor the fee schedule of the clinic's default provider; it ended with an error when a provider is missing; and dictation, and the Chart when it saves through the OpenPMS API, took the fee of today for a procedure completed on an earlier day.",
 		"Number: the case's number in the list of the OpenPMS API's side, which asked for it with clinics on. A provider that is Missing has a number, but no row."
@@ -103,7 +103,7 @@
 			{"Schedule": "OfMedical", "Code": "Z7299", "Amount": 330}
 		]
 	},
-	"Usual": {"Patient": {"Primary": "DrA", "Secondary": "HygA", "Clinic": "", "FeeSchedule": "", "Site": ""}, "Entry": {"Way": "Both", "Code": "Z7201", "Status": "TP", "Day": 0, "User": ""}},
+	"Usual": {"Patient": {"Primary": "DrA", "Secondary": "HygA", "Clinic": "", "FeeSchedule": "", "Site": ""}, "Entry": {"Way": "Both", "Code": "Z7201", "Status": "TP", "Day": 0, "User": "", "Shown": null, "AptDay": 0}},
 	"Cases": [
 		{"Name": "The patient's primary provider", 
 			"Expected": {"Provider": "DrA", "Clinic": "", "PlaceService": "Office", "MedicalCode": "", "ProcFee": 100, "DiscountPlanAmt": 0, "BaseUnits": 0, "UnitQty": 1, "RevCode": "", "DiagnosticCodes": [], "IcdVersion": 10, "ProcDay": 0, "Site": "", "IsCpoe": false}},
@@ -241,6 +241,20 @@
 			"Expected": {"Provider": "DrA", "Clinic": "", "PlaceService": "Office", "MedicalCode": "", "ProcFee": 50, "DiscountPlanAmt": 0, "BaseUnits": 0, "UnitQty": 1, "RevCode": "", "DiagnosticCodes": [], "IcdVersion": 10, "ProcDay": 0, "Site": "", "IsCpoe": false}},
 		{"Name": "Hygiene, the hygienist of today's visit is missing: the visit's provider", "Visits": [{"Day": 0, "Hour": 9, "Status": "Scheduled", "Provider": "DrB", "Hygienist": "DrDeleted", "Clinic": ""}], "Entry": {"Code": "Z7203"}, "Before": {"Error": "NullReferenceException"}, 
 			"Expected": {"Provider": "DrB", "Clinic": "", "PlaceService": "Office", "MedicalCode": "", "ProcFee": 55, "DiscountPlanAmt": 0, "BaseUnits": 0, "UnitQty": 1, "RevCode": "", "DiagnosticCodes": [], "IcdVersion": 10, "ProcDay": 0, "Site": "", "IsCpoe": false}},
+		{"Name": "Edit Appointment: the provider and the clinic that it shows", "Preferences": {"EasyNoClinics": "0"}, "Patient": {"Clinic": "North"}, "Entry": {"Way": "Appointment", "Shown": {"Provider": "DrB", "Hygienist": "HygB", "Clinic": "South"}, "AptDay": 0}, 
+			"Expected": {"Provider": "DrB", "Clinic": "South", "PlaceService": "MobileUnit", "MedicalCode": "", "ProcFee": 120, "DiscountPlanAmt": 0, "BaseUnits": 0, "UnitQty": 1, "RevCode": "", "DiagnosticCodes": [], "IcdVersion": 10, "ProcDay": 0, "Site": "", "IsCpoe": false}},
+		{"Name": "Edit Appointment, hygiene: the hygienist that it shows", "Preferences": {"EasyNoClinics": "0"}, "Patient": {"Clinic": "North"}, "Entry": {"Way": "Appointment", "Shown": {"Provider": "DrB", "Hygienist": "HygB", "Clinic": "South"}, "AptDay": 0, "Code": "Z7203"}, 
+			"Expected": {"Provider": "HygB", "Clinic": "South", "PlaceService": "MobileUnit", "MedicalCode": "", "ProcFee": 55, "DiscountPlanAmt": 0, "BaseUnits": 0, "UnitQty": 1, "RevCode": "", "DiagnosticCodes": [], "IcdVersion": 10, "ProcDay": 0, "Site": "", "IsCpoe": false}},
+		{"Name": "Edit Appointment, hygiene, no hygienist shown: the provider shown, not the patient's secondary", "Preferences": {"EasyNoClinics": "0"}, "Patient": {"Clinic": "North"}, "Entry": {"Way": "Appointment", "Shown": {"Provider": "DrB", "Hygienist": "", "Clinic": "South"}, "AptDay": 0, "Code": "Z7203"}, 
+			"Expected": {"Provider": "DrB", "Clinic": "South", "PlaceService": "MobileUnit", "MedicalCode": "", "ProcFee": 55, "DiscountPlanAmt": 0, "BaseUnits": 0, "UnitQty": 1, "RevCode": "", "DiagnosticCodes": [], "IcdVersion": 10, "ProcDay": 0, "Site": "", "IsCpoe": false}},
+		{"Name": "Edit Appointment, the code has its own provider: in the clinic shown", "Preferences": {"EasyNoClinics": "0"}, "Patient": {"Clinic": "North"}, "Entry": {"Way": "Appointment", "Shown": {"Provider": "DrB", "Hygienist": "HygB", "Clinic": "South"}, "AptDay": 0, "Code": "Z7202"}, 
+			"Expected": {"Provider": "DrC", "Clinic": "South", "PlaceService": "MobileUnit", "MedicalCode": "", "ProcFee": 240, "DiscountPlanAmt": 0, "BaseUnits": 0, "UnitQty": 1, "RevCode": "", "DiagnosticCodes": [], "IcdVersion": 10, "ProcDay": 0, "Site": "", "IsCpoe": false}},
+		{"Name": "Edit Appointment, a hidden provider is shown: it stays", "Entry": {"Way": "Appointment", "Shown": {"Provider": "DrGone", "Hygienist": "", "Clinic": ""}, "AptDay": 0}, 
+			"Expected": {"Provider": "DrGone", "Clinic": "", "PlaceService": "Office", "MedicalCode": "", "ProcFee": 90, "DiscountPlanAmt": 0, "BaseUnits": 0, "UnitQty": 1, "RevCode": "", "DiagnosticCodes": [], "IcdVersion": 10, "ProcDay": 0, "Site": "", "IsCpoe": false}},
+		{"Name": "Edit Appointment, a visit in ten days, a new fee in five days: the fee and the date of today", "Entry": {"Way": "Appointment", "Shown": {"Provider": "DrA", "Hygienist": "", "Clinic": ""}, "AptDay": 10, "Code": "Z7207"}, 
+			"Expected": {"Provider": "DrA", "Clinic": "", "PlaceService": "Office", "MedicalCode": "", "ProcFee": 150, "DiscountPlanAmt": 0, "BaseUnits": 0, "UnitQty": 1, "RevCode": "", "DiagnosticCodes": [], "IcdVersion": 10, "ProcDay": 0, "Site": "", "IsCpoe": false}},
+		{"Name": "Edit Appointment, a visit in ten days, a discount plan from tomorrow on: nothing off", "DiscountPlan": {"FeeSchedule": "OfDiscountPlan", "FromDay": 1}, "Entry": {"Way": "Appointment", "Shown": {"Provider": "DrA", "Hygienist": "", "Clinic": ""}, "AptDay": 10}, 
+			"Expected": {"Provider": "DrA", "Clinic": "", "PlaceService": "Office", "MedicalCode": "", "ProcFee": 100, "DiscountPlanAmt": 0, "BaseUnits": 0, "UnitQty": 1, "RevCode": "", "DiagnosticCodes": [], "IcdVersion": 10, "ProcDay": 0, "Site": "", "IsCpoe": false}},
 		{"Number": 1, "Name": "Ordinary code, no appointment", "Preferences": {"EasyNoClinics": "0"}, "Patient": {"Clinic": "North"}, 
 			"Expected": {"Provider": "DrA", "Clinic": "North", "PlaceService": "School", "MedicalCode": "", "ProcFee": 100, "DiscountPlanAmt": 0, "BaseUnits": 0, "UnitQty": 1, "RevCode": "", "DiagnosticCodes": [], "IcdVersion": 10, "ProcDay": 0, "Site": "", "IsCpoe": false}},
 		{"Number": 2, "Name": "Hygiene code, no appointment", "Preferences": {"EasyNoClinics": "0"}, "Patient": {"Clinic": "North"}, "Entry": {"Code": "Z7203"}, 
