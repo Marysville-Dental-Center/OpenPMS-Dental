@@ -14,6 +14,7 @@ using B=OpenPmsDentalBusiness;
 namespace OpenPmsApi.Tests {
 	[TestClass]
 	public class AppointmentListsRestTests {
+		private const string SERVER_TIME="2026-12-30T10:00:00-08:00";
 		private readonly FakeTasksApi _api=new FakeTasksApi();
 		private TasksKit _kit=null!;
 
@@ -21,12 +22,14 @@ namespace OpenPmsApi.Tests {
 		public void TestInitialize() {
 			_kit=new TasksKit();
 			_kit.Server.FuncRaw=_api.Answer;
+			ApiRecalls.FuncGetSessionOverride=ApiRows.FuncGetSessionOverride;//one patient's recalls are asked by the area's own reader
 			PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(ApiPracticeTime.FromName("America/Los_Angeles").TimeZone,true);
 			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Appointments || x==ApiArea.Recalls || x==ApiArea.Ledger;
 		}
 
 		[TestCleanup]
 		public void TestCleanup() {
+			ApiRecalls.FuncGetSessionOverride=null;
 			ApiRouting.FuncIsReadRoutedOverride=null;
 			PracticeClock.FuncGetPracticeTimeOverride=null;
 			_kit.Dispose();
@@ -82,9 +85,9 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(5,B.Appointments.GetScheduledPlannedApt(4).AptNum);
 			StringAssert.Contains(_api.ListAsked.Single().request,"NextAptNum=4");
 			_api.ListAsked.Clear();
-			_api.DictAnswers["/recalls"]=new JsonObject { ["Items"]=ToItems(new B.Recall { RecallNum=9,PatNum=7,RecallInterval=new B.Interval(0,0,6,0) }),["Next"]=null };
+			_api.DictAnswers["/recalls"]=new JsonObject { ["Items"]=ToItems(new B.Recall { RecallNum=9,PatNum=7,RecallInterval=new B.Interval(0,0,6,0) }),["Next"]=null,["ServerDateTime"]=SERVER_TIME };
 			Assert.AreEqual(new B.Interval(0,0,6,0).ToInt(),B.Recalls.GetList(7).Single().RecallInterval.ToInt());
-			StringAssert.Contains(_api.ListAsked.Single().request,"PatNums=7");
+			StringAssert.Contains(_api.ListAsked.Single().request,"PatNum=7");
 			Assert.AreEqual(9,B.Recalls.GetMultRecalls(new System.Collections.Generic.List<long> { 9 }).Single().RecallNum);
 			StringAssert.Contains(_api.ListAsked[1].request,"RecallNums=9");
 		}
@@ -93,7 +96,7 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void DueDate_WithoutARecall_OrWithoutItsDate_WritesNothing() {
 			string Fill(params DateTime[] arrayDates) {
-				_api.DictAnswers["/recalls"]=new JsonObject { ["Items"]=ToItems(arrayDates.Select((x,i) => new B.Recall { RecallNum=i+1,PatNum=7,DateDue=x }).ToArray()),["Next"]=null };
+				_api.DictAnswers["/recalls"]=new JsonObject { ["Items"]=ToItems(arrayDates.Select((x,i) => new B.Recall { RecallNum=i+1,PatNum=7,DateDue=x }).ToArray()),["Next"]=null,["ServerDateTime"]=SERVER_TIME };
 				return B.Recalls.ReplaceRecall("Due: [DueDate].",new B.Patient { PatNum=7 });
 			}
 			DateTime date=new DateTime(2031,5,6);

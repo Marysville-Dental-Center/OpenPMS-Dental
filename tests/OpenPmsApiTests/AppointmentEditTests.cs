@@ -231,6 +231,7 @@ namespace OpenPmsApi.Tests {
 				ScratchDb.Connect(_dbName);
 				if(isApi) {
 					Kit=new AppointmentsApiKit();
+					Kit.Api.Documents["/schedules/Day"]=new JsonObject { ["Items"]=new JsonArray() };//nobody's hours are entered
 					Practice=new EditPractice(Kit.Server) { FuncMake=(aptNum,dictQuery) => aptNum==0 ? MakeWindow(null) : aptNum==_appointment.AptNum ? MakeWindow(_appointment) : null };
 					_apiEventStream=new ApiEventStream((x,y) => throw new InvalidOperationException(),TimeProvider.System,isPosition:true,_ => { });
 					_apiEventStream.History.NotePosition(new ApiEventPosition("s1",Practice.Num,DateTimeOffset.Now),out _);
@@ -385,8 +386,9 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
-		public void ANewAppointment_IsTheSameWindow_InOneCall() {
-			AssertSame(MakeNew,"/appointments/NewEdit?PatNum="+_patient.PatNum+"&AptStatus=Scheduled&AptDate="+_dateTimeAppt.AddDays(1).ToString("yyyy-MM-dd")+"&Parts=Comms,Balances,EstPatientPortion");
+		public void ANewAppointment_IsTheSameWindow_InOneCall_AfterTheHoursThatSayWhoseItIs() {
+			AssertSame(MakeNew,"/schedules/Day?SchedDate="+_dateTimeAppt.AddDays(1).ToString("yyyy-MM-dd")+"&ClinicNum=0&ProvNums="+string.Join(",",Providers.GetDeepCopy().Select(x => x.ProvNum))
+				+"\n/appointments/NewEdit?PatNum="+_patient.PatNum+"&AptStatus=Scheduled&AptDate="+_dateTimeAppt.AddDays(1).ToString("yyyy-MM-dd")+"&Parts=Comms,Balances,EstPatientPortion");
 		}
 		#endregion The same in both ways to read
 

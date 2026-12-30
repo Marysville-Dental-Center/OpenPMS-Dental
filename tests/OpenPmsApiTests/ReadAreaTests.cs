@@ -185,7 +185,7 @@ namespace OpenPmsApi.Tests {
 					Type typeRow=typeof(ApiRows).Assembly.GetType("OpenPmsDentalBusiness."+match.Groups[2].Value,throwOnError:true)!;
 					setFound.Add((match.Groups[1].Value=="Get" ? ApiRowTables.Get(typeRow).Get! : ApiRowTables.Get(typeRow).List!).OperationId);
 				}
-				foreach(Match match in Regex.Matches(text,@"\bnew (\w+Filter)\b")) {
+				foreach(Match match in Regex.Matches(text,@"\bnew (?:Api\.Rows\.)?(\w+Filter)\b")) {
 					Type? type=typeof(ApiRows).Assembly.GetType(typeof(ApiRows).Namespace+"."+match.Groups[1].Value);
 					if(type?.BaseType!=null && type.BaseType.IsGenericType && type.BaseType.GetGenericTypeDefinition()==typeof(ApiRowFilter<>)) {
 						setFound.Add(ApiRowTables.Get(type.BaseType.GetGenericArguments()[0]).List!.OperationId);

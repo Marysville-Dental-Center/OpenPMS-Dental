@@ -237,7 +237,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		///<summary>The patient's birth date came by itself, for a user who asked to see it.</summary>
 		public static void TellBirthdate(DbPatient patient,DateTime birthdate) {
 			patient.Birthdate=birthdate;
-			patient.SetColumnsNotKnown(ApiLeftOut.GetColumns(typeof(DbPatient)).Where(x => x!=nameof(DbPatient.Birthdate) && patient.IsColumnNotKnown(x)).ToArray());
+			patient.SetColumnsKnown(nameof(DbPatient.Birthdate));//the others stay as they are: a masked Social Security number is not told with it
 		}
 
 		///<summary>The age that an answer tells beside a patient's row. A row without the birth date and without an age is of somebody who has no birth date: that is known then.</summary>

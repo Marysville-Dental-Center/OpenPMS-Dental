@@ -88,6 +88,8 @@ namespace ApiTrialTests.Reads {
 
 		///<summary>Class.Method or Class.Property, and why no read compares it.</summary>
 		public static readonly IReadOnlyDictionary<string,string> NotCompared=new Dictionary<string,string>(StringComparer.Ordinal) {
+			["PatientRows.WithHiddenValues"]="every question enters a line in the Audit Trail and says what the values are for: PatientRowsTests (OpenPmsApiTests)",
+			["Patients.GetHiddenFieldNamed"]="reads nothing: which fields of a text this user may not see",
 			["ClaimsEditRouted.GetNoteToSend"]="reads nothing: the service takes card numbers out of the note of an insurance payment",
 			["InsuranceCalls.CheckFirst"]="reads nothing: through the API the save checks it",
 			["FormProviderSetup.butReassign_Click"]="reads nothing: through the API the save finds the patients",
