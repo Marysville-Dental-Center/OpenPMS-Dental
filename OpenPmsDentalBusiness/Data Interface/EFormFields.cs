@@ -268,15 +268,49 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		public static FlowDocument DeserializeFlowDocument(string xmlString){
-			if(xmlString==""){
+			return DeserializeFlowDocument(xmlString,out _);
+		}
+
+		///<summary>One label that isn't rich text must not stop its whole form: then its plain text is shown.</summary>
+		///<param name="reasonUnreadable">Blank when the label is rich text or empty. Otherwise what was wrong, without anything of the text.</param>
+		public static FlowDocument DeserializeFlowDocument(string xmlString,out string reasonUnreadable){
+			reasonUnreadable="";
+			if(string.IsNullOrWhiteSpace(xmlString)){
 				return new FlowDocument();
 			}
-			string xamlString=xmlString;
-			xamlString=xamlString.Replace("<FlowDocument>","<FlowDocument xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\">");
+			if(TryLoadFlowDocument(xmlString,out FlowDocument flowDocument,out reasonUnreadable)){
+				return flowDocument;
+			}
+			//Forms made by earlier versions have the patient's words in the label as they are, for example an address with "&" in it. The rest of it is rich text.
+			string xmlEscaped=Regex.Replace(xmlString,@"&(?!(amp|lt|gt|quot|apos|#[0-9]+|#x[0-9a-fA-F]+);)","&amp;");
+			if(xmlEscaped!=xmlString && TryLoadFlowDocument(xmlEscaped,out flowDocument,out _)){
+				return flowDocument;
+			}
+			Paragraph paragraph=new Paragraph();
+			string[] stringArrayLines=EFormFieldChildren.GetPlainTextFromFlowDocument(xmlString).Replace("\r\n","\n").Split('\n');
+			for(int i=0;i<stringArrayLines.Length;i++){
+				if(i>0){
+					paragraph.Inlines.Add(new LineBreak());
+				}
+				paragraph.Inlines.Add(new Run(stringArrayLines[i]));
+			}
+			return new FlowDocument(paragraph);
+		}
+
+		private static bool TryLoadFlowDocument(string xmlString,out FlowDocument flowDocument,out string reasonUnreadable){
+			flowDocument=null;
+			reasonUnreadable="";
+			string xamlString=xmlString.Replace("<FlowDocument>","<FlowDocument xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\">");
 			using StringReader stringReader=new StringReader(xamlString);
 			using XmlReader xmlReader=XmlReader.Create(stringReader);
-			FlowDocument flowDocument=(FlowDocument)XamlReader.Load(xmlReader);
-			return flowDocument;
+			try{
+				flowDocument=XamlReader.Load(xmlReader) as FlowDocument;
+				reasonUnreadable=flowDocument==null ? "not a FlowDocument" : "";
+			}
+			catch(Exception ex) when(ex is XamlParseException || ex is XmlException){
+				reasonUnreadable=ex.GetType().Name;//its message can quote the text
+			}
+			return flowDocument!=null;
 		}
 
 		public static string SerializeFlowDocument(FlowDocument flowDocument){

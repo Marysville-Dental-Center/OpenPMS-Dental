@@ -43,7 +43,7 @@ namespace OpenPmsDental {
 
 		private void FrmEFormsMedicationListEdit_Load(object sender, EventArgs e) {
 			Lang.F(this);
-			_eFormMedListLayout=JsonConvert.DeserializeObject<EFormMedListLayout>(EFormFieldCur.ValueLabel);
+			_eFormMedListLayout=EFormMedListLayout.Deserialize(EFormFieldCur.ValueLabel);
 			if(LanguageShowing==""){
 				groupLanguage.Visible=false;
 			}

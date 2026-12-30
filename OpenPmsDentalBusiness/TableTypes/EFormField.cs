@@ -212,6 +212,33 @@ namespace OpenPmsDentalBusiness {
 		public bool ImportCol2Append=false;
 		///<summary>If turned on, the value that the patient fills out would be appended to the end of the existing value in the database, after a carriage return and a date. Don't use with Prefill.</summary>
 		public bool ImportCol2AppendDate=false;
+
+		///<summary>Reads the layout stored in ValueLabel. A blank or unreadable one gives the default layout, so that one field never stops its whole form; text that isn't json is taken for the title.</summary>
+		public static EFormMedListLayout Deserialize(string valueLabel) {
+			TryDeserialize(valueLabel,out EFormMedListLayout eFormMedListLayout);
+			return eFormMedListLayout;
+		}
+
+		///<summary>False when it can't be read: then the layout is the default one, as Deserialize gives it.</summary>
+		public static bool TryDeserialize(string valueLabel,out EFormMedListLayout eFormMedListLayout) {
+			eFormMedListLayout=null;
+			try {
+				eFormMedListLayout=Newtonsoft.Json.JsonConvert.DeserializeObject<EFormMedListLayout>(valueLabel??"");//null for blank
+			}
+			catch(Newtonsoft.Json.JsonException) {
+				string text=valueLabel.Trim();
+				eFormMedListLayout=new EFormMedListLayout();
+				if(!text.StartsWith("{") && !text.StartsWith("[")) {
+					eFormMedListLayout.Title=text;
+				}
+				return false;
+			}
+			if(eFormMedListLayout==null) {
+				eFormMedListLayout=new EFormMedListLayout();
+				return false;
+			}
+			return true;
+		}
 	}
 
 	///<summary>A list of these get serialized onto an eForm.</summary>

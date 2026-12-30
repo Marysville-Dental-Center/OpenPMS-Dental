@@ -243,8 +243,9 @@ namespace OpenPmsDental {
 					continue;
 				}
 				System.Windows.Controls.Border borderBox=EFormCur.ListEFormFields[i].TagOD as System.Windows.Controls.Border;
-				System.Windows.Controls.StackPanel stackPanel=borderBox.Child as System.Windows.Controls.StackPanel;
-				SignatureBoxWrapper signatureBoxWrapper=stackPanel.Children[1] as SignatureBoxWrapper;
+				//None when the form could not be laid out: the window closes all the same.
+				System.Windows.Controls.StackPanel stackPanel=borderBox?.Child as System.Windows.Controls.StackPanel;
+				SignatureBoxWrapper signatureBoxWrapper=stackPanel?.Children.OfType<SignatureBoxWrapper>().FirstOrDefault();
 				signatureBoxWrapper?.SetTabletState(0);
 			}
 		}

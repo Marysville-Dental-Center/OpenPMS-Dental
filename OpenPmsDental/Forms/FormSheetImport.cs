@@ -1720,7 +1720,7 @@ namespace OpenPmsDental {
 				_listImportRows.Add(CreateSeparator("Medications"));
 				EFormField eFormFieldMedList=EFormCur.ListEFormFields.Find(x=>x.FieldType==EnumEFormFieldType.MedicationList);
 				//No need to check for null because we already did that when setting _hasSectionMeds
-				EFormMedListLayout eFormMedListLayout=JsonConvert.DeserializeObject<EFormMedListLayout>(eFormFieldMedList.ValueLabel);
+				EFormMedListLayout eFormMedListLayout=EFormMedListLayout.Deserialize(eFormFieldMedList.ValueLabel);
 				List<MedicationPat> listMedicationPats=_formImportRecords.GetMedicationPats(includeDiscontinued:false);
 				List<(string name,string note)> listMedNames=new List<(string name,string note)>();
 				//First, we add a list of all existing meds

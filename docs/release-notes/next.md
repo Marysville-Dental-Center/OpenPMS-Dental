@@ -478,6 +478,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - Texts and measurements have the right size at 125% and 150%, and the toolbar at every zoom.
 - DICOM X-rays outside a mount print in letters, forms and e-mails, and go to a claim with the filters saved for them. An ordinary image is no longer darkened on a claim.
 - eForms: a form signed after a phone number was typed no longer opens with "Invalid Signature", a form in the patient's language has their name in it, and a deleted field no longer comes back.
+- eForms: a form opens, can be filled, saved and closed also when a label or the layout of a medication list in it can't be read; the label shows as plain text. The window ended with an error and could not be closed. A label with the patient's address or a name that has "&" in it caused it.
 - Sheets: Print, PDF, E-mail and To Kiosk ask before writing over changes of another computer. A clinic's own picture shows on the screen.
 - Edit Points, letters that quote an exam sheet, lab slips of a deleted lab case, and layouts with a changed slot work as shown.
 

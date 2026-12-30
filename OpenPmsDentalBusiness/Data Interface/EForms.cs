@@ -487,7 +487,9 @@ namespace OpenPmsDentalBusiness{
 				}
 				if(eForm.ListEFormFields[i].FieldType==EnumEFormFieldType.MedicationList){
 					//Language translations are stored as pipe delimited string.
-					EFormMedListLayout eFormMedListLayout=JsonConvert.DeserializeObject<EFormMedListLayout>(eForm.ListEFormFields[i].ValueLabel);
+					if(!EFormMedListLayout.TryDeserialize(eForm.ListEFormFields[i].ValueLabel,out EFormMedListLayout eFormMedListLayout)){
+						continue;//its text stays as it is stored
+					}
 					string strEnglish=eFormMedListLayout.Title+"|"+eFormMedListLayout.HeaderCol1+"|"+eFormMedListLayout.HeaderCol2+"|Delete|Add|None";
 					string strTranslations=LanguagePats.TranslateEFormField(eForm.ListEFormFields[i].EFormFieldDefNum,langDisplay:"",strEnglish,langIso3:langIso3);
 					List<string> listTranslations=strTranslations.Split('|').ToList();

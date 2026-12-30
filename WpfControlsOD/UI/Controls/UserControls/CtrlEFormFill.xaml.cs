@@ -220,6 +220,8 @@ namespace OpenPmsDental {
 		private Cursor _cursorDrag;
 		///<summary>Stores the dispatcher timer for switching pages and scrolling.</summary>
 		private DispatcherTimer _dispatcherTimer;
+		///<summary>The fields whose label can't be read as rich text, each logged once, although the layout is made anew with every change of the size.</summary>
+		private readonly HashSet<EFormField> _hashSetLabelsLogged=new HashSet<EFormField>();
 		private double _heightGridRow=18;
 		private int _hoverIndex=-1;
 		///<summary>When we capture mouse, it causes a mouse move event that messes up our logic. This allows us to ignore that event for that one line.</summary>
@@ -359,7 +361,11 @@ namespace OpenPmsDental {
 				if(ListEFormFields[i].FieldType==EnumEFormFieldType.Label){
 					Border borderBox=ListEFormFields[i].TagOD as Border;
 					WpfControls.UI.TextRich textRich=borderBox.Child as WpfControls.UI.TextRich;
-					ListEFormFields[i].ValueLabel=EFormFields.SerializeFlowDocument(textRich.richTextBox.Document);
+					string valueLabel=EFormFields.SerializeFlowDocument(textRich.richTextBox.Document);
+					if(textRich.Tag!=null && valueLabel==(string)textRich.Tag){
+						continue;//It isn't rich text, and nobody typed in it: it stays as it is stored.
+					}
+					ListEFormFields[i].ValueLabel=valueLabel;
 				}
 				if(ListEFormFields[i].FieldType==EnumEFormFieldType.MedicationList){
 					Border borderBox=ListEFormFields[i].TagOD as Border;
@@ -1980,7 +1986,11 @@ namespace OpenPmsDental {
 			else{
 				xmlString=eFormField.ValueLabel;
 			}
-			FlowDocument flowDocument=EFormFields.DeserializeFlowDocument(xmlString);
+			FlowDocument flowDocument=EFormFields.DeserializeFlowDocument(xmlString,out string reasonUnreadable);
+			if(reasonUnreadable!="" && _hashSetLabelsLogged.Add(eFormField)){
+				Logger.WriteLine("A label is no rich text ("+reasonUnreadable+") and shows as plain text: EFormNum "+eFormField.EFormNum+", EFormFieldNum "+eFormField.EFormFieldNum
+					+", EFormFieldDefNum "+eFormField.EFormFieldDefNum,"EForms");
+			}
 			bool isConditionalChild=false;
 			if(IsSetupMode
 				&& EFormMinorRules.HasConditionalParent(eFormField,ListEFormFields))//API-SET-2: "Patient is a minor" too
@@ -2005,6 +2015,9 @@ namespace OpenPmsDental {
 				paragraph.Inlines.Add(runCondChild);
 			}
 			textRich.richTextBox.Document=flowDocument;
+			if(reasonUnreadable!=""){
+				textRich.Tag=EFormFields.SerializeFlowDocument(textRich.richTextBox.Document);//FillFieldsFromControls: what it is as long as nobody types in it
+			}
 			textRich.TextChanged+=(sender,e)=>ClearSignatures();
 		}
 
@@ -2016,7 +2029,7 @@ namespace OpenPmsDental {
 			//So instead, we will dynamically alter the children and row defs of the grid.
 			//For Add, grid gets another row at the end.
 			//For Delete, the row objects get deleted, then following rows get moved up, and finally, grid loses row at end.
-			EFormMedListLayout eFormMedListLayout=JsonConvert.DeserializeObject<EFormMedListLayout>(eFormField.ValueLabel);
+			EFormMedListLayout eFormMedListLayout=EFormMedListLayout.Deserialize(eFormField.ValueLabel);
 			if(IsSetupMode){
 				string strLabels=eFormMedListLayout.Title+"|"+eFormMedListLayout.HeaderCol1+"|"+eFormMedListLayout.HeaderCol2+"|Delete|Add|None";
 				string strTranslations=LanguagePats.TranslateEFormField(eFormField.EFormFieldDefNum,LanguageShowing,strLabels);

@@ -171,7 +171,7 @@ namespace OpenPmsDentalBusiness {
 			if(eFormField==null || eFormField.IsHiddenCondit || !EFormMedList.IsList(eFormField.ValueString)) {
 				return listLines;//no list, one that was never filled in, or text: it says nothing of what is not on it
 			}
-			EFormMedListLayout eFormMedListLayout=JsonConvert.DeserializeObject<EFormMedListLayout>(eFormField.ValueLabel);
+			EFormMedListLayout eFormMedListLayout=EFormMedListLayout.Deserialize(eFormField.ValueLabel);
 			if(!eFormMedListLayout.ImportCol1) {
 				return listLines;
 			}

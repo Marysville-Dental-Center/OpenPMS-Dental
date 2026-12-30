@@ -258,7 +258,7 @@ namespace OpenPmsDentalBusiness {
 					eForm.ListEFormFields[i].ValueString=patient.LName;
 				}
 				if(eForm.ListEFormFields[i].FieldType==EnumEFormFieldType.MedicationList) {
-					EFormMedListLayout eFormMedListLayout=JsonConvert.DeserializeObject<EFormMedListLayout>(eForm.ListEFormFields[i].ValueLabel);
+					EFormMedListLayout eFormMedListLayout=EFormMedListLayout.Deserialize(eForm.ListEFormFields[i].ValueLabel);
 					if(eFormMedListLayout.PrefillCol1){
 						List<EFormMed> listEFormMeds=new List<EFormMed>();
 						for(int a=0;a<listMedicationPats.Count;a++){
@@ -525,10 +525,15 @@ namespace OpenPmsDentalBusiness {
 				if(eForm.ListEFormFields[f].FieldType!=EnumEFormFieldType.Label) {
 					continue;
 				}
+				bool isRichText=(eForm.ListEFormFields[f].ValueLabel??"").TrimStart().StartsWith("<FlowDocument");
 				for(int i=0;i<listStaticTextReplacements.Count;i++){
+					string newValue=listStaticTextReplacements[i].NewValue;
+					if(isRichText){//it is XML, where an address with "&" in it would make the label unreadable
+						newValue=newValue?.Replace("&","&amp;").Replace("<","&lt;").Replace(">","&gt;");
+					}
 					eForm.ListEFormFields[f].ValueLabel=ReplaceTags.ReplaceExactTag(eForm.ListEFormFields[f].ValueLabel,
 						"["+listStaticTextReplacements[i].StaticTextField.ToString()+"]",
-						listStaticTextReplacements[i].NewValue);
+						newValue);
 				}
 				eForm.ListEFormFields[f].ValueLabel=ReplaceTags.Finish(eForm.ListEFormFields[f].ValueLabel);
 			}
