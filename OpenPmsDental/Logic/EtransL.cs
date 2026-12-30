@@ -501,6 +501,9 @@ namespace OpenPmsDental {
 		///<param name="actionShowStatus">An optional action to take that shows the status of the process to the user via the UI. The current row/index of
 		///the patient is the first parameter to the action. The second is the current patient.</param>
 		public static ImportInsurancePlansReturnData ImportInsurancePlansUsingPatientLimited(X834 x834,List<PatientFor834Import> listPatientsFor834ImportsLimited,bool doCreatePatient,bool doCreateEmployer,bool doDropExistingInsurance, Action<int,Patient> actionShowStatus = null){
+			if(OpenPmsDentalBusiness.Api.PatientsArea.MemberMatches.IsOn()) {//PLAIN-READS
+				OpenPmsDentalBusiness.Api.PatientsArea.MemberMatches.AddNewOnes(x834.ListTransactions.SelectMany(x => x.ListMembers).Select(x => x.Pat).ToList(),listPatientsFor834ImportsLimited);
+			}
 			//MA-ROUTE-INS: patients and insurance setup are switched on together; with only one of them the import writes both itself.
 			bool isRouted=InsuranceCalls.IsOn() && !OpenPmsDentalBusiness.Api.PatientsArea.PatientCalls.IsDirect();
 			using IDisposable keptDirectPatients=isRouted ? null : OpenPmsDentalBusiness.Api.PatientsArea.PatientCalls.KeepDirect();

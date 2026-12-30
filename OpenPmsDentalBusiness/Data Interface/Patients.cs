@@ -2364,7 +2364,7 @@ namespace OpenPmsDentalBusiness {
 				return Meth.GetObject<List<PatientFor834Import>>(MethodBase.GetCurrentMethod());
 			}
 			List<PatientFor834Import> retVal=new List<PatientFor834Import>();
-			//FALLBACK until searchPatients.Members: null for a user who may not see them, and then the database is read.
+			//FALLBACK until searchPatients.Members (MemberMatches asks it): null for a user who may not see them, and then the database is read.
 			List<Patient> listPatients=Api.PatientsArea.FamilyRows.IsOn() ? Api.PatientsArea.FamilyRows.GetEverybodyForImport() : null;
 			if(listPatients!=null) {//PLAIN-READS
 				return listPatients.ConvertAll(x => new PatientFor834Import(x));

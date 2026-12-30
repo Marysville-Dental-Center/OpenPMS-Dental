@@ -95,8 +95,13 @@ namespace OpenPmsDental {
 			gridInsPlans.EndUpdate();
 			Application.DoEvents();
 			if(_listPatientLimiteds==null) {
-				_listPatientLimiteds=Patients.GetAllPatsFor834Imports();//Testing this on an average sized database took about 1 second to run on a dev machine.
-				_listPatientLimiteds.Sort();
+				if(OpenPmsDentalBusiness.Api.PatientsArea.MemberMatches.IsOn()) {//PLAIN-READS
+					_listPatientLimiteds=OpenPmsDentalBusiness.Api.PatientsArea.MemberMatches.Find(_x834.ListTransactions.SelectMany(x => x.ListMembers).Select(x => x.Pat));
+				}
+				else {
+					_listPatientLimiteds=Patients.GetAllPatsFor834Imports();//Testing this on an average sized database took about 1 second to run on a dev machine.
+					_listPatientLimiteds.Sort();
+				}
 			}
 			int rowCount=0;
 			for(int i=0;i<_x834.ListTransactions.Count;i++) {

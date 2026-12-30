@@ -158,6 +158,13 @@ The number 0 is what a row has that belongs to none. It is never asked for.
 
 Links of clones have no list of their own: the Family module's answer has them. Which other patient has an e-mail address that a save refused (`email_taken`) is what the API names, or the message stays general.
 
+## The members of an enrollment file
+
+Import Ins Plans 834 finds each member of the file among the patients by last name, first name and birth date. For that it read every patient of the practice. `MemberMatches` asks `searchPatients` for the whole file at once (`Members`, up
+to 1,000 in one question, names and birth dates in the body); the answer has the numbers of the patients for each member, in the same order. Whom a member is stays as it was: capitals and blanks at the ends ignored, nobody
+without all three, an archived or deceased patient only when nobody else matches, never a deleted one. It is asked for the preview, and at Import once more for those who had no match. A patient that the import itself adds is put into the
+list here. Since the answer has numbers alone, a user who may not see birth dates finds the same patients. Until the API has `Members`, every patient is read as before.
+
 ## PatientData
 
 `PatientData` is one patient's data for the Chart and what opens from it. A list is null until somebody asks for it (`FillIfNeeded`, `ClearAndFill`). With the Chart read through the API the module's answer fills most of it at once
@@ -253,5 +260,6 @@ The operations ask these rights, any one of which is enough. A user without them
 | When that is asked, what is sent; the status and its refusals | `tests/OpenPmsApiTests/AutomationsAskedTests.cs` |
 | The readers beside it: their rows, and the questions counted | `tests/OpenPmsApiTests/AutomationReadsTests.cs` |
 | The newest note, many notes in one question, deleted procedures, the order of each list | `tests/OpenPmsApiTests/ProcedureRowsTests.cs` |
+| An enrollment file's members: one question for a file, in parts for a long one, once more at Import, an answer without matches is refused | `tests/OpenPmsApiTests/MemberMatchesTests.cs` |
 | `PatientData`: the questions counted, what stands on procedures in one, the history of the benefits, appointments that would be empty | `tests/OpenPmsApiTests/PatientDataTests.cs` |
 | Guardians, a super family, who was merged into whom, what stops a delete, a taken e-mail address | `tests/OpenPmsApiTests/FamilyRowsTests.cs`; the Family module's buttons `tests/OpenPmsApiTests/FamilyModuleTests.cs` |
