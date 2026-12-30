@@ -598,9 +598,12 @@ namespace ApiTrialTests.Windows {
 		private void Close(IntPtr hwnd) {
 			string name=GetTypeName(hwnd);
 			List<string> listMessages=new List<string>();
+			List<string> listDatabase=new List<string>();
+			List<string> listThrown=new List<string>();
+			int countExceptions=_ui.CountExceptions;
 			for(int i=0;i<2;i++) {
 				List<IntPtr> listBefore=GetWindows();
-				PostClose(hwnd,isForced:i==1);
+				Ui.Posted posted=PostClose(hwnd,isForced:i==1);
 				Stopwatch stopwatch=Stopwatch.StartNew();
 				long msAnswered=-1;
 				while(Native.IsWindow(hwnd) && Native.IsWindowVisible(hwnd) && stopwatch.ElapsedMilliseconds<15000 && (msAnswered<0 || stopwatch.ElapsedMilliseconds-msAnswered<1000)) {
@@ -613,9 +616,15 @@ namespace ApiTrialTests.Windows {
 					Thread.Sleep(20);
 				}
 				bool isGone=!Native.IsWindow(hwnd) || !Native.IsWindowVisible(hwnd);
+				if(posted.Exception!=null) {
+					listThrown.Add(Shorten(posted.Exception.GetType().Name+": "+posted.Exception.Message+" "+Ui.Frames(posted.Exception)));
+				}
+				listDatabase.AddRange(WindowCrawlHost.TakeDatabaseQuestions());//else it would stand with whatever is pressed next
 				if(isGone || i==1) {
-					if(listMessages.Count>0 || i==1) {
-						_crawlJournal.Add(new CrawlLine { Kind=CrawlLineKind.Closes,Window=name,Messages=listMessages,Why=i==0 ? "" : isGone ? "had to be forced" : "does not close" });
+					List<string> listExceptions=_ui.GetExceptionsFrom(countExceptions).Select(Shorten).Concat(listThrown).Distinct().ToList();
+					if(listMessages.Count>0 || listDatabase.Count>0 || listExceptions.Count>0 || i==1) {
+						_crawlJournal.Add(new CrawlLine { Kind=CrawlLineKind.Closes,Window=name,Messages=listMessages,Database=listDatabase,Exceptions=listExceptions,
+							Why=i==0 ? "" : isGone ? "had to be forced" : "does not close" });
 					}
 					if(!isGone) {
 						throw new WindowLostException(name+" does not close.");
@@ -625,8 +634,8 @@ namespace ApiTrialTests.Windows {
 			}
 		}
 
-		private void PostClose(IntPtr hwnd,bool isForced) {
-			_ui.Post("Close",() => {
+		private Ui.Posted PostClose(IntPtr hwnd,bool isForced) {
+			return _ui.Post("Close",() => {
 				if(!(Control.FromHandle(hwnd) is Form form)) {
 					return;
 				}

@@ -310,12 +310,13 @@ namespace ApiTrialTests.Windows {
 				windowRow.ErrorsOpening=listOpenings.SelectMany(GetErrors).Distinct().ToList();
 				windowRow.Messages=listOpenings.SelectMany(x => x.Messages).Concat(crawlJournal.Lines.Where(x => x.Kind==CrawlLineKind.Closes && x.Window==name)
 					.Select(x => "when it closes"+(x.Why=="" ? "" : " ("+x.Why+")")+": "+string.Join(" / ",x.Messages))).Distinct().ToList();
-				windowRow.ErrorsInside=listInside.SelectMany(x => GetErrors(x).Select(y => x.Key+": "+y)).Concat(listLost.Where(x => x.Window==name).Select(x => x.Key+": "+x.Why)).Distinct().ToList();
+				windowRow.ErrorsInside=listInside.SelectMany(x => GetErrors(x).Select(y => x.Key+": "+y)).Concat(listLost.Where(x => x.Window==name).Select(x => x.Key+": "+x.Why))
+					.Concat(crawlJournal.Lines.Where(x => x.Kind==CrawlLineKind.Closes && x.Window==name).SelectMany(x => x.Exceptions).Select(x => "when it closes: "+x)).Distinct().ToList();
 				CrawlLine? crawlLineSave=listInside.FirstOrDefault(x => x.IsSave);
 				windowRow.Saved=crawlLineSave==null ? "" : GetErrors(crawlLineSave).Count>0 ? "error" : crawlLineSave.IsClosed ? "saved" : crawlLineSave.Messages.Count>0 ? "says: "+crawlLineSave.Messages[0]
 					: "stays open";
 				windowRow.Database=lookupDatabase[name].Select(x => x[2]+" ("+x[3]+")").Concat(crawlJournal.Lines.Where(x => x.Kind==CrawlLineKind.Process ? name==WindowCrawl.MAIN
-					: x.Kind==CrawlLineKind.PressEnds && (x.Opened=="" ? x.Window : x.Opened)==name).SelectMany(x => x.Database)).Distinct().OrderBy(x => x,StringComparer.Ordinal).ToList();
+					: x.Kind==CrawlLineKind.Closes ? name==x.Window : x.Kind==CrawlLineKind.PressEnds && (x.Opened=="" ? x.Window : x.Opened)==name).SelectMany(x => x.Database)).Distinct().OrderBy(x => x,StringComparer.Ordinal).ToList();
 			}
 		}
 

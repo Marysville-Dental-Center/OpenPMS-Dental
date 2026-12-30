@@ -82,7 +82,7 @@ namespace ApiTrialTests.Windows {
 				try {
 					using MySqlDataReader mySqlDataReader=mySqlCommand.ExecuteReader();
 					while(mySqlDataReader.Read()) {
-						listRows.Add(Enumerable.Range(0,mySqlDataReader.FieldCount).ToDictionary(mySqlDataReader.GetName,x => ToText(mySqlDataReader.GetValue(x)),StringComparer.OrdinalIgnoreCase));
+						listRows.Add(Enumerable.Range(0,mySqlDataReader.FieldCount).ToDictionary(mySqlDataReader.GetName,x => ReadText(mySqlDataReader,x),StringComparer.OrdinalIgnoreCase));
 					}
 				}
 				catch(MySqlException ex) when(ex.ErrorCode==MySqlErrorCode.NoSuchTable) {
@@ -90,6 +90,15 @@ namespace ApiTrialTests.Windows {
 				directOrder.Rows[type.Name]=listRows;
 			}
 			return directOrder;
+		}
+
+		private static string ReadText(MySqlDataReader mySqlDataReader,int column) {
+			try {
+				return ToText(mySqlDataReader.GetValue(column));
+			}
+			catch(InvalidCastException) {//a zero date of an old row, as the program reads it
+				return ToText(DateTime.MinValue);
+			}
 		}
 
 		private static string ToText(object value) {
