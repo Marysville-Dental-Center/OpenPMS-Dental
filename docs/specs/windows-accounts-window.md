@@ -51,7 +51,8 @@ An ordinary window. **At the top** a line that counts: how many of the shown use
 
 - **Link to Same Name:** links the selected users that have a proposal, after one question that names each user with their account. Nothing is ever linked without this click.
 - **Choose Account:** the list of the domain's accounts that Edit User has, for one user; a double-click does it too. An account that another user has is linked only after a question that says what it means.
-- **Remove Link:** for one user, after a question. It says so when the user has no password either, since nobody could sign in as them then.
+- **Remove Link:** for one user, after a question. It says so when the user has no password either, since nobody could sign in as them then. With Windows accounts only it says so for every user, since a password that is still stored signs nobody in.
+  Before the only shown administrator with an account of the domain loses it, a warning with No as its default asks first (`WindowsAccountList.IsLastAdmin`), as Edit User does for None, Hidden and another user group.
 - **Refresh, Close.**
 
 Each click saves at once, so that there is nothing to lose when the window is closed.

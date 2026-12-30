@@ -27,6 +27,16 @@ namespace OpenPmsDentalBusiness {
 		}
 	}
 
+	///<summary>What saving another path of the practice's domain would do, while people sign in with Windows accounts only.</summary>
+	public class DomainPathCheck {
+		///<summary>Why it can't be saved, "" when it can.</summary>
+		public string Refusal="";
+		///<summary>The identifier to store with the path; null when the path is not a new one and the stored identifier stays.</summary>
+		public string DomainObjectGuid=null;
+		///<summary>The users' links are to another domain, or to another part of it, than the one at the path.</summary>
+		public bool IsOtherDomain=false;
+	}
+
 	public enum DomainSwitchStatus {
 		///<summary>The domain accepted the credentials and at least one Open Dental user is linked to the account. See ListUserods.</summary>
 		Success,
@@ -96,6 +106,37 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The switch in Global Security Settings. With Windows accounts only there is no other way to sign in, so it is always on.</summary>
 		public static bool IsSwitchedOn() {
 			return IsWindowsAccountsOnly || PrefC.GetBool(PrefName.DomainLoginEnabled);
+		}
+
+		///<summary>For Global Security Settings with Windows accounts only: nobody gets in without the domain, so a path that leads to none is refused, and one to another domain is told apart. Asks the
+		///domain, unless the path is the stored one.</summary>
+		public static DomainPathCheck CheckPath(string ldapPath,IDomainDirectory directory=null) {
+			Meth.NoCheckMiddleTierRole();
+			DomainPathCheck domainPathCheck=new DomainPathCheck();
+			ldapPath=(ldapPath??"").Trim();
+			if(ldapPath==PrefC.GetString(PrefName.DomainLoginPath).Trim()) {
+				return domainPathCheck;
+			}
+			if(ldapPath=="") {
+				domainPathCheck.Refusal=Lans.g("DomainLogin","The domain path can't be empty: everybody signs in with a Windows account of this domain.");
+				return domainPathCheck;
+			}
+			string problem="";
+			try {
+				domainPathCheck.DomainObjectGuid=GetDirectory(directory).GetDomainObjectGuid(ldapPath);
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {//the interfaces of Windows throw many kinds for a server that is away
+				problem=ex.Message;
+			}
+			if(string.IsNullOrWhiteSpace(domainPathCheck.DomainObjectGuid)) {
+				domainPathCheck.DomainObjectGuid=null;
+				domainPathCheck.Refusal=(Lans.g("DomainLogin","No domain answers at this path, so it is not saved: nobody could sign in with it.")+"\r\n\r\n"+problem).Trim();
+				return domainPathCheck;
+			}
+			string domainObjectGuidStored=DomainGuid.Get();
+			domainPathCheck.IsOtherDomain=!string.IsNullOrWhiteSpace(domainObjectGuidStored)
+				&& !string.Equals(domainObjectGuidStored,domainPathCheck.DomainObjectGuid,StringComparison.OrdinalIgnoreCase);
+			return domainPathCheck;
 		}
 
 		///<summary>True when domain login is on and has a path. The log on window shows its domain option only then.</summary>

@@ -685,6 +685,15 @@ Click OK to remove the DoseSpot ID(s) from all other users. Only the current use
 					return;
 				}
 			}
+			if(DomainLogin.IsWindowsAccountsOnly && !IsNew && !_isFromCentralUserEdit && !_userodOld.IsHidden && DomainLogin.IsLinked(_userodOld.DomainUser) && UserRules.IsAdmin(_userodOld)
+				&& (UserodCur.IsHidden || !DomainLogin.IsLinked(UserodCur.DomainUser)
+					|| !listUserGroup.GetListSelected<UserGroup>().Exists(x => GroupPermissions.HasPermission(x.UserGroupNum,EnumPermType.SecurityAdmin,0))))
+			{
+				bool isLastAdmin=false;
+				if(!SecurityAreaL.TrySave(() => isLastAdmin=WindowsAccountList.IsLastAdminNow(UserodCur.UserNum)) || (isLastAdmin && !RiskyStepL.ConfirmLastAdmin())) {
+					return;
+				}
+			}
 			string startPassword=null;
 			bool isWithoutPassword=DomainLogin.IsWindowsAccountsOnly && SecurityCalls.IsOnForPasswords();//the API is told of none
 			if(!isWithoutPassword && (_isStartPassword || (IsNew && _passwordTyped==null))) {

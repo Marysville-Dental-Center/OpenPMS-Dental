@@ -217,6 +217,35 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>With Windows accounts only a wrong path keeps everybody out, administrators too, from the next sign-in on. False when the path is not to be saved, which was said. domainObjectGuid: to
+		///store with it, null for none.</summary>
+		private bool IsDomainPathAllowed(out string domainObjectGuid) {
+			textDomainLoginPath.Text=textDomainLoginPath.Text.Trim();
+			Cursor=Cursors.WaitCursor;
+			DomainPathCheck domainPathCheck=DomainLogin.CheckPath(textDomainLoginPath.Text);
+			Cursor=Cursors.Default;
+			domainObjectGuid=domainPathCheck.DomainObjectGuid;
+			if(domainPathCheck.Refusal!="") {
+				MessageBox.Show(domainPathCheck.Refusal);
+				return false;
+			}
+			if(!domainPathCheck.IsOtherDomain) {
+				return true;
+			}
+			bool hasAdmin=false;
+			string domainObjectGuidNew=domainObjectGuid;
+			if(!SecurityAreaL.TrySave(() => hasAdmin=WindowsAccountList.HasAdminOfDomain(domainObjectGuidNew))) {
+				return false;
+			}
+			if(hasAdmin) {
+				return RiskyStepL.ConfirmWarning("This path leads to another domain than before, or to a part of it. Users who are linked to an account of the domain before can't sign in until they are "
+					+"linked again, in Security, Windows Accounts.\r\n\r\nSave this path?");
+			}
+			return RiskyStepL.ConfirmWarning("This path leads to another domain than before, or to a part of it, and no administrator is linked to a Windows account of it. Once you log off, nobody can sign in "
+				+"to Open PMS any more, on any computer, and only the practice's server can let people in again.\r\n\r\nSave it only if the practice has moved to that domain. Then stay signed in: right after "
+				+"saving, open Security, Windows Accounts, and link at least one administrator to an account of the new domain. Log off only after that.\r\n\r\nSave this path?");
+		}
+
 		private void butSave_Click(object sender,EventArgs e) {
 			int logOffMinutes;
 			bool isLogOffMinutesParseValid = Int32.TryParse(textLogOffAfterMinutes.Text, out logOffMinutes);
@@ -226,6 +255,10 @@ namespace OpenPmsDental {
 			}
 			if(logOffMinutes<0) {//Automatic log off must be a positive numerical value.
 				MsgBox.Show(this,"Log off after minutes is invalid.");
+				return;
+			}
+			string domainObjectGuid=_domainObjectGuid;
+			if(DomainLogin.IsWindowsAccountsOnly && !IsDomainPathAllowed(out domainObjectGuid)) {
 				return;
 			}
 			DataValid.SetInvalid(InvalidType.Security);
@@ -244,7 +277,7 @@ namespace OpenPmsDental {
 				doInvalidatePrefs |=SecuritySettings.UpdateInt(PrefName.SecurityLogOffAfterMinutes,logOffMinutes,SecuritySettings.LABEL_LOG_OFF_MINUTES);
 				doInvalidatePrefs |=SecuritySettings.UpdateString(PrefName.DomainLoginPath,textDomainLoginPath.Text,"Domain Path");
 				doInvalidatePrefs |=SecuritySettings.UpdateBool(PrefName.DomainLoginEnabled,checkDomainLoginEnabled.Checked,"Domain Login Enabled");
-				doInvalidatePrefs |=(_domainObjectGuid!=null && Prefs.UpdateString(PrefName.DomainObjectGuid,_domainObjectGuid));
+				doInvalidatePrefs |=(domainObjectGuid!=null && Prefs.UpdateString(PrefName.DomainObjectGuid,domainObjectGuid));
 				bool isForSigBoxesOld=DomainLogin.IsForSigBoxesSettingOn();
 				if(DomainLogin.SetForSigBoxesSetting(checkDomainLoginForSigBoxes.Checked)) {//ODOPTS
 					doInvalidatePrefs=true;

@@ -103,6 +103,101 @@ namespace ODOPTSTests {
 				.Select(x => ScratchDb.GetPrefRaw(x.ToString()))));
 		}
 
+		#region The path of the domain
+		private const string PATH="LDAP://DC=example,DC=local";
+		private const string GUID="5f0c2a7e-1111-4c3b-9d2e-000000000001";
+		private const string GUID_OTHER="5f0c2a7e-1111-4c3b-9d2e-000000000002";
+
+		///<summary>Two paths of the practice's domain, one of another domain, and nothing at the others.</summary>
+		private sealed class DirectoryOfPaths:IDomainDirectory {
+			public string GetDomainObjectGuid(string ldapPath) {
+				switch(ldapPath) {
+					case PATH:
+					case "LDAP://server2/DC=example,DC=local":
+						return GUID;
+					case "LDAP://OU=Staff,DC=example,DC=local":
+						return GUID_OTHER;
+					default:
+						throw new InvalidOperationException("The server is not operational.");
+				}
+			}
+
+			public DirectoryReply CheckPassword(string ldapPath,string accountName,string password) => throw new InvalidOperationException();
+			public DirectoryAccountState GetAccountState(string ldapPath,string accountName) => throw new InvalidOperationException();
+			public List<DirectoryAccount> GetAccounts(string ldapPath) => throw new InvalidOperationException();
+			public string GetDistinguishedName(string ldapPath) => throw new InvalidOperationException();
+			public string GetDefaultNamingContext() => throw new InvalidOperationException();
+		}
+
+		///<summary>Types a path and saves, with Windows accounts only. What was said, and whether the window closed.</summary>
+		private static (string message,bool isSaved) SavePath(string path,DialogResult dialogResult) {
+			bool isSaved=false;
+			List<string> listMessages=AccessRig.Run(() => {
+				using FormGlobalSecurity formGlobalSecurity=new FormGlobalSecurity();
+				AccessRig.Call(formGlobalSecurity,"FormGlobalSecurity_Load");
+				AccessRig.Get<Control>(formGlobalSecurity,"textDomainLoginPath").Text=path;
+				AccessRig.Call(formGlobalSecurity,"butSave_Click");
+				isSaved=formGlobalSecurity.DialogResult==DialogResult.OK;
+			},new[] { DialogResult.OK,dialogResult });
+			return (string.Join("|",listMessages),isSaved);
+		}
+
+		private static string GetStoredDomain() {
+			return ScratchDb.GetPrefRaw("DomainLoginPath")+" "+ScratchDb.GetPrefRaw("DomainObjectGuid");
+		}
+
+		///<summary>With Windows accounts only, an empty path, one that leads nowhere or one of another domain kept everybody out from the next sign-in on, administrators too.</summary>
+		[TestMethod]
+		public void WindowsAccountsOnly_AWrongPathOfTheDomain_KeepsNobodyOut() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.DomainLoginEnabled,"1"),(PrefName.DomainLoginPath,PATH),(PrefName.DomainObjectGuid,GUID));
+			DomainLogin.FuncIsWindowsAccountsOnlyOverride=() => true;
+			DomainLogin.Directory=new DirectoryOfPaths();
+			try {
+				(string message,bool isSaved)=SavePath("",DialogResult.Yes);
+				StringAssert.Contains(message,"The domain path can't be empty");
+				Assert.IsFalse(isSaved);
+				(message,isSaved)=SavePath("LDAP://DC=exmaple,DC=local",DialogResult.Yes);
+				StringAssert.Contains(message,"No domain answers at this path");
+				StringAssert.Contains(message,"The server is not operational.");
+				Assert.IsFalse(isSaved);
+				(message,isSaved)=SavePath("LDAP://OU=Staff,DC=example,DC=local",DialogResult.No);
+				StringAssert.Contains(message,"no administrator is linked to a Windows account of it");
+				StringAssert.Contains(message,"link at least one administrator");
+				Assert.IsFalse(isSaved);
+				Assert.AreEqual(PATH+" "+GUID,GetStoredDomain(),"Nothing was stored.");
+				Assert.AreEqual(("",true),SavePath(PATH,DialogResult.No),"Not another path: nothing is asked, not even the domain.");
+				Assert.AreEqual(("",true),SavePath(" LDAP://server2/DC=example,DC=local ",DialogResult.No),"The same domain by another server.");
+				Assert.AreEqual("LDAP://server2/DC=example,DC=local "+GUID,GetStoredDomain());
+			}
+			finally {
+				DomainLogin.FuncIsWindowsAccountsOnlyOverride=null;
+				DomainLogin.Directory=null;
+			}
+		}
+
+		///<summary>A practice that moves to another domain can still say so.</summary>
+		[TestMethod]
+		public void WindowsAccountsOnly_AnotherDomain_IsSavedAfterAQuestion() {
+			using PrefsFor prefsFor=new PrefsFor((PrefName.DomainLoginEnabled,"1"),(PrefName.DomainLoginPath,PATH),(PrefName.DomainObjectGuid,GUID));
+			AccessRig.NewUser("Synthetic-1",x => x.DomainUser=GUID_OTHER+"\\jsmith",AccessRig.NewGroup(EnumPermType.SecurityAdmin));
+			DomainLogin.FuncIsWindowsAccountsOnlyOverride=() => true;
+			DomainLogin.Directory=new DirectoryOfPaths();
+			try {
+				(string message,bool isSaved)=SavePath("LDAP://OU=Staff,DC=example,DC=local",DialogResult.Yes);
+				StringAssert.Contains(message,"can't sign in until they are linked again");
+				Assert.IsFalse(message.Contains("no administrator"),message);
+				Assert.IsTrue(isSaved);
+				Assert.AreEqual("LDAP://OU=Staff,DC=example,DC=local "+GUID_OTHER,GetStoredDomain());
+			}
+			finally {
+				DomainLogin.FuncIsWindowsAccountsOnlyOverride=null;
+				DomainLogin.Directory=null;
+				DataCore.NonQ("UPDATE userod SET DomainUser=''");
+				Userods.RefreshCache();
+			}
+		}
+		#endregion The path of the domain
+
 		[TestMethod]
 		public void GlobalSecurity_StrongPasswordsTurnedOn_ReachesTheOtherComputers() {
 			SaveGlobalSecurity();

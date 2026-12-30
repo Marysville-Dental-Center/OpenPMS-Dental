@@ -199,12 +199,24 @@ namespace OpenPmsDental {
 				return;
 			}
 			string text=Lan.g(this,"Take the Windows account away from this user?")+"\r\n\r\n"+windowsAccountRow.Userod.UserName+": "+windowsAccountRow.AccountName;
-			bool isPasswordStored=true;
-			if(!SecurityAreaL.TrySave(() => isPasswordStored=UserEdit.IsPasswordStored(windowsAccountRow.Userod))) {
+			if(WindowsAccountList.IsLastAdmin(_listRows,windowsAccountRow.Userod.UserNum)) {
+				if(!RiskyStepL.ConfirmLastAdmin()) {
+					return;
+				}
+				SaveLinks(new List<(WindowsAccountRow,string)> { (windowsAccountRow,"") });
 				return;
 			}
-			if(!windowsAccountRow.Userod.IsHidden && !isPasswordStored) {
-				text+="\r\n\r\n"+Lan.g(this,"This user has no password either. Nobody can sign in as them then.");
+			bool isPasswordStored=true;
+			if(!DomainLogin.IsWindowsAccountsOnly && !SecurityAreaL.TrySave(() => isPasswordStored=UserEdit.IsPasswordStored(windowsAccountRow.Userod))) {
+				return;
+			}
+			if(!windowsAccountRow.Userod.IsHidden) {
+				if(DomainLogin.IsWindowsAccountsOnly) {//a password that is still stored signs nobody in
+					text+="\r\n\r\n"+Lan.g(this,"Nobody can sign in as them then.");
+				}
+				else if(!isPasswordStored) {
+					text+="\r\n\r\n"+Lan.g(this,"This user has no password either. Nobody can sign in as them then.");
+				}
 			}
 			if(!MsgBox.Show(MsgBoxButtons.YesNo,text)) {
 				return;

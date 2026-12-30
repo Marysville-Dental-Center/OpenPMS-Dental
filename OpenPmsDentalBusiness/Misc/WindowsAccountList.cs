@@ -229,6 +229,33 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
+		///<summary>The administrators who get in with Windows accounts only: shown, and linked to an account of the domain that Build was given. One that Windows is known not to let in does not count.</summary>
+		private static List<WindowsAccountRow> GetAdminsWhoGetIn(List<WindowsAccountRow> listRows) {
+			return listRows.FindAll(x => x.IsAdmin && x.IsLinked && !x.Userod.IsHidden && !x.IsOfOtherDomain && x.State!=DirectoryAccountState.Off && x.State!=DirectoryAccountState.Missing);
+		}
+
+		///<summary>Whether nobody but this user could let people in any more. False while passwords of the program sign in too.</summary>
+		public static bool IsLastAdmin(List<WindowsAccountRow> listRows,long userNum) {
+			Meth.NoCheckMiddleTierRole();
+			if(!DomainLogin.IsWindowsAccountsOnly) {
+				return false;
+			}
+			List<WindowsAccountRow> listAdmins=GetAdminsWhoGetIn(listRows);
+			return listAdmins.Count==1 && listAdmins[0].Userod.UserNum==userNum;
+		}
+
+		///<summary>IsLastAdmin with the users as they are stored now. Throws ApiException.</summary>
+		public static bool IsLastAdminNow(long userNum) {
+			Meth.NoCheckMiddleTierRole();
+			return DomainLogin.IsWindowsAccountsOnly && IsLastAdmin(Build(GetUserods(),null,DomainGuid.Get(),x => "",UserRules.IsAdmin),userNum);
+		}
+
+		///<summary>Whether an administrator is linked to an account of this domain. Throws ApiException.</summary>
+		public static bool HasAdminOfDomain(string domainGuid) {
+			Meth.NoCheckMiddleTierRole();
+			return GetAdminsWhoGetIn(Build(GetUserods(),null,domainGuid,x => "",UserRules.IsAdmin)).Count>0;
+		}
+
 		///<summary>The other users of an account of the practice's domain, for the question before one gets another user.</summary>
 		public static List<string> GetUserNamesOf(List<WindowsAccountRow> listRows,WindowsAccountRow windowsAccountRow,string accountName) {
 			Meth.NoCheckMiddleTierRole();

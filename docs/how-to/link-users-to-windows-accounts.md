@@ -29,6 +29,10 @@ Each click saves at once and leaves a line in the Audit Trail.
 Start Open PMS on a computer where you are signed in to Windows with your own account. It opens without asking, and **Last Signed In with It** shows the time. Two administrators are recommended before a practice relies on Windows accounts alone: with one alone, nobody else can let people in.
 "Never yet" is no fault for the others: on a computer where everybody shares one Windows account, nobody can sign in that way.
 
+**The last administrator:** once people sign in with Windows accounts only, Open PMS asks before the only administrator with a Windows account loses it, is hidden or is no longer an administrator. Link another one first.
+
+**The domain's path** in Global Security Settings can then not be emptied, and a path where no domain answers is not saved. If the practice moves to another domain, save its path, stay signed in, and link an administrator again before you log off.
+
 **Badges:** the badge of a user who is linked here works only while their Windows account is active. A badge without a link ends when the passwords of Open PMS end.
 
 More: [what the window shows and why](../specs/windows-accounts-window.md).

@@ -70,6 +70,7 @@ namespace ODOPTSTests {
 		public void TestCleanup() {
 			DataValid.EventInvalid-=RefreshAsTheMainWindow;
 			DomainLogin.Directory=null;
+			DomainLogin.FuncIsWindowsAccountsOnlyOverride=null;
 			_prefsFor.Dispose();
 			ApiRouting.FuncIsRoutedOverride=x => false;
 			SecurityCalls.FuncAnswerOverride=null;
@@ -153,6 +154,55 @@ namespace ODOPTSTests {
 			StringAssert.Contains(listMessages.Single(),"This user has no password either.");
 			Assert.AreEqual("",AccessRig.UserValue("DomainUser",userod.UserNum));
 			Assert.AreEqual("UserNum "+userod.UserNum+": Windows account link removed",AccessRig.LogTexts(_securityLogNum).Single());
+		}
+
+		///<summary>A password that is still stored signs nobody in then, so it is no reason to say nothing.</summary>
+		[TestMethod]
+		public void RemoveLink_WithWindowsAccountsOnly_SaysItAlsoOfAUserWithAPassword() {
+			DomainLogin.FuncIsWindowsAccountsOnlyOverride=() => true;
+			Userod userod=AccessRig.NewUser(actionFill:x => x.DomainUser=GUID+"\\jsmith");
+			string message=RunWindow((form,grid) => {
+				Select(form,grid,userod);
+				AccessRig.Call(form,"butRemove_Click");
+			}).Single();
+			StringAssert.Contains(message,"Nobody can sign in as them then.");
+			Assert.IsFalse(message.Contains("password"),message);
+			Assert.AreEqual("",AccessRig.UserValue("DomainUser",userod.UserNum));
+		}
+
+		///<summary>The only administrator who gets in could take that away from themselves, and nobody could let people in any more: here, and in Edit User by None or Hidden.</summary>
+		[TestMethod]
+		public void WithWindowsAccountsOnly_TheLastAdministrator_IsAskedFirst() {
+			const string QUESTION="This is the only administrator who can sign in with a Windows account.";
+			DomainLogin.FuncIsWindowsAccountsOnlyOverride=() => true;
+			Userod userod=AccessRig.NewUser("Synthetic-1",x => x.DomainUser=GUID+"\\jsmith",AccessRig.NewGroup(EnumPermType.SecurityAdmin));
+			AccessRig.NewUser(actionFill:x => x.DomainUser=GUID+"\\pexample");//linked, but no administrator
+			_directory.ListAccounts.Add(new DirectoryAccount("jsmith","",DirectoryAccountState.Active));
+			string RemoveLink(DialogResult dialogResult) => RunWindow((form,grid) => {
+				Select(form,grid,userod);
+				AccessRig.Call(form,"butRemove_Click");
+			},new[] { dialogResult }).Single();
+			string EditUser(Action<FormUserEdit> action,DialogResult dialogResult,DialogResult dialogResultExpected) => string.Join("|",AccessRig.Run(() => {
+				using FormUserEdit formUserEdit=new FormUserEdit(Userods.GetUserNoCache(userod.UserNum));
+				AccessRig.Call(formUserEdit,"FormUserEdit_Load");
+				action(formUserEdit);
+				AccessRig.Call(formUserEdit,"butSave_Click");
+				Assert.AreEqual(dialogResultExpected,formUserEdit.DialogResult);
+			},new[] { dialogResult }));
+			StringAssert.Contains(RemoveLink(DialogResult.No),QUESTION);
+			StringAssert.Contains(EditUser(x => x.UserodCur.DomainUser="",DialogResult.No,DialogResult.None),QUESTION);
+			StringAssert.Contains(EditUser(x => AccessRig.Get<OpenPmsDental.UI.CheckBox>(x,"checkIsHidden").Checked=true,DialogResult.No,DialogResult.None),QUESTION);
+			Assert.AreEqual(GUID+"\\jsmith 0",AccessRig.UserValue("DomainUser",userod.UserNum)+" "+AccessRig.UserValue("IsHidden",userod.UserNum));
+			Assert.AreEqual("",EditUser(x => { },DialogResult.No,DialogResult.OK),"Nothing is taken away.");
+			Userod userodSecond=AccessRig.NewUser("Synthetic-1",x => x.DomainUser=GUID+"\\asample",AccessRig.NewGroup(EnumPermType.SecurityAdmin));
+			_directory.ListAccounts.Add(new DirectoryAccount("asample","",DirectoryAccountState.Active));
+			Assert.IsFalse(RemoveLink(DialogResult.No).Contains(QUESTION),"There is another one.");
+			Assert.AreEqual("",EditUser(x => x.UserodCur.DomainUser="",DialogResult.Yes,DialogResult.OK));
+			Assert.AreEqual("",AccessRig.UserValue("DomainUser",userod.UserNum));
+			userod=userodSecond;
+			Userods.RefreshCache();
+			StringAssert.Contains(RemoveLink(DialogResult.Yes),QUESTION);
+			Assert.AreEqual("",AccessRig.UserValue("DomainUser",userod.UserNum),"Yes.");
 		}
 
 		///<summary>Another computer linked the user while the window was open: that link stays, and the window shows it.</summary>

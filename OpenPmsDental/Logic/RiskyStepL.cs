@@ -17,6 +17,12 @@ namespace OpenPmsDental {
 			return MessageBox.Show(Lan.g(nameof(RiskyStepL),warning),"",MessageBoxButtons.YesNo,MessageBoxIcon.Warning,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
 		}
 
+		///<summary>Before the only administrator who gets in with a Windows account loses the account, or stops being a shown administrator (WindowsAccountList.IsLastAdmin).</summary>
+		public static bool ConfirmLastAdmin() {
+			return ConfirmWarning("This is the only administrator who can sign in with a Windows account. After this change nobody can let people in any more, and only the practice's server can help.\r\n\r\n"
+				+"First link another administrator to a Windows account, in Security, Windows Accounts.\r\n\r\nGo on all the same?");
+		}
+
 		///<summary>For a step no other line of the Audit Trail names.</summary>
 		public static void Log(string text) {
 			SecurityLogs.MakeLogEntry(EnumPermType.SecurityAdmin,0,text);
