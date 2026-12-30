@@ -298,6 +298,22 @@ namespace OpenPmsDentalBusiness {
 			return Db.NonQ(command);
 		}
 
+		///<summary>The other way: null when the text is not such a file.</summary>
+		public static TransferableAutoNotes ReadFromJson(string json) {
+			Meth.NoCheckMiddleTierRole();
+			TransferableAutoNotes transferableAutoNotes;
+			try {
+				transferableAutoNotes=JsonConvert.DeserializeObject<TransferableAutoNotes>(json);
+			}
+			catch(JsonException) {
+				return null;
+			}
+			if(transferableAutoNotes?.AutoNotes==null || transferableAutoNotes.AutoNoteControls==null || transferableAutoNotes.AutoNotes.Contains(null) || transferableAutoNotes.AutoNoteControls.Contains(null)) {
+				return null;
+			}
+			return transferableAutoNotes;
+		}
+
 		///<summary>Writes a set of serialized AutoNotes and AutoNoteControls in JSON format to the specified path.</summary>
 		public static void WriteAutoNotesToJson(List<SerializableAutoNote> listSerializableAutoNotes,List<SerializableAutoNoteControl> listSerializableAutoNoteControls,
 			string path) 

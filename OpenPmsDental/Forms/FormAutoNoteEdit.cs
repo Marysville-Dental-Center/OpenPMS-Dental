@@ -115,6 +115,11 @@ namespace OpenPmsDental {
 			FillGrid();
 		}
 
+		///<summary>At the cursor, also before the last character (a full stop, for example); at the end when the cursor is there.</summary>
+		public static string InsertAt(string text,int index,string inserted) {
+			return text.Insert(Math.Min(index,text.Length),inserted);
+		}
+
 		private void butInsert_Click(object sender,EventArgs e) {
 			if(gridMain.GetSelectedIndex()==-1) {
 				MsgBox.Show(this,"Please select a prompt first.");
@@ -124,14 +129,7 @@ namespace OpenPmsDental {
 			if(gridMain.ListGridRows[gridMain.GetSelectedIndex()].Tag is AutoNoteControl autoNoteControl) {
 				fieldStr=autoNoteControl.Descript;
 			}
-			if(_textSelectionStartNum < textMain.Text.Length-1) {
-				textMain.Text=textMain.Text.Substring(0,_textSelectionStartNum)
-					+"[Prompt:\""+fieldStr+"\"]"
-					+textMain.Text.Substring(_textSelectionStartNum);
-			}
-			else{//otherwise, just tack it on the end
-				textMain.Text+="[Prompt:\""+fieldStr+"\"]";
-			}
+			textMain.Text=InsertAt(textMain.Text,_textSelectionStartNum,"[Prompt:\""+fieldStr+"\"]");
 			textMain.Select(_textSelectionStartNum+fieldStr.Length+11,0);
 			textMain.Focus();
 		}

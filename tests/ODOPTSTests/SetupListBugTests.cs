@@ -107,6 +107,34 @@ namespace ODOPTSTests {
 			Assert.AreEqual("new text",autoNoteDb.MainText);
 		}
 
+		///<summary>Import with another file ended the program.</summary>
+		[TestMethod]
+		[DataRow("not JSON at all")]
+		[DataRow("")]
+		[DataRow("[1,2]")]
+		[DataRow("{\"Something\":\"else\"}")]
+		[DataRow("{\"AutoNotes\":[null],\"AutoNoteControls\":[]}")]
+		public void AutoNotesImport_AnotherFile_IsNoAutoNotes(string json) {
+			Assert.IsNull(AutoNotes.ReadFromJson(json));
+		}
+
+		[TestMethod]
+		public void AutoNotesImport_WhatExportWrote_IsReadAsItWas() {
+			TransferableAutoNotes transferableAutoNotes=new TransferableAutoNotes(new List<SerializableAutoNote> { new SerializableAutoNote(new AutoNote { AutoNoteName="Exam",MainText="Synthetic" }) },
+				new List<SerializableAutoNoteControl>());
+			TransferableAutoNotes transferableAutoNotesRead=AutoNotes.ReadFromJson(Newtonsoft.Json.JsonConvert.SerializeObject(transferableAutoNotes))!;
+			Assert.AreEqual("Exam: Synthetic",transferableAutoNotesRead.AutoNotes.Single().AutoNoteName+": "+transferableAutoNotesRead.AutoNotes[0].MainText);
+			Assert.AreEqual(0,transferableAutoNotesRead.AutoNoteControls.Count);
+		}
+
+		[TestMethod]
+		public void AutoNotePrompt_GoesWhereTheCursorIs() {
+			Assert.AreEqual("Used X.",FormAutoNoteEdit.InsertAt("Used .",5,"X"),"before the last character");
+			Assert.AreEqual("Used .X",FormAutoNoteEdit.InsertAt("Used .",6,"X"));
+			Assert.AreEqual("XUsed .",FormAutoNoteEdit.InsertAt("Used .",0,"X"));
+			Assert.AreEqual("X",FormAutoNoteEdit.InsertAt("",3,"X"),"the text was emptied meanwhile");
+		}
+
 		[TestMethod]
 		public void AutoNoteCategory_GoesUnderOneWhoseNameStartsWithItsOwn_NotUnderItself() {
 			TreeNode treeNodeExam=new TreeNode("Exam");

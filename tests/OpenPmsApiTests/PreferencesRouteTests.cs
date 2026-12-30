@@ -307,6 +307,16 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(12,countReversed);
 		}
 
+		///<summary>A value that the API does not take is named as its page names it, not by its name in the database.</summary>
+		[TestMethod]
+		public void ARefusedValue_IsNamedInTheWindowsWords() {
+			_server.SetupLists!.Serve(ApiOperations.SavePreferences,call => throw new FakeSetupListsApi.Refusal(422,"validation_failed","Some fields are not right.",
+				x => x["errors"]=new JsonArray(new JsonObject { ["field"]="Items[0].ValueString",["code"]="invalid",["message"]="ApptAutoRefreshRange: a whole number from -1 to 600" })));
+			Assert.IsFalse(PrefsL.TrySave(() => Prefs.UpdateString(PrefName.ApptAutoRefreshRange,"")));
+			StringAssert.Contains(_listShown.Single(),"Number of days out to automatically refresh Appointments Module: a whole number from -1 to 600");
+			Assert.IsFalse(_listShown[0].Contains("ApptAutoRefreshRange",StringComparison.Ordinal));
+		}
+
 		[TestMethod]
 		public void SwitchedOff_NothingIsAskedOfTheApi() {
 			Assert.IsFalse(ApiRouting.AreasInThisBuild.Contains(ApiArea.Preferences));

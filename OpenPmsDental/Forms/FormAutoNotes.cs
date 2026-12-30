@@ -280,7 +280,11 @@ namespace OpenPmsDental {
 				FriendlyException.Show(Lans.g(this,"Auto Note(s) failed to import."),err);
 				return;
 			}
-			TransferableAutoNotes transferableAutoNotesImport=JsonConvert.DeserializeObject<TransferableAutoNotes>(fileContents);
+			TransferableAutoNotes transferableAutoNotesImport=AutoNotes.ReadFromJson(fileContents);
+			if(transferableAutoNotesImport==null) {
+				MsgBox.Show(this,"This file has no Auto Notes that Export wrote. Nothing was imported.");
+				return;
+			}
 			int countAutoNotes=0;
 			int countAutoNoteControls=0;
 			if(!SetupSaveL.TrySave(() => (countAutoNotes,countAutoNoteControls)=AutoNotes.Import(transferableAutoNotesImport))) {

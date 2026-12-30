@@ -68,8 +68,20 @@ namespace OpenPmsDental {
 			return MsgBox.Show(MsgBoxButtons.YesNo,question);
 		}
 
+		///<summary>The API names a setting that it does not take by its name in the database ("ApptAutoRefreshRange: ..."); staff read the window's words for it.</summary>
+		private static string GetWithWords(string text) {
+			string[] arrayLines=text.Split("\r\n");
+			for(int i=0;i<arrayLines.Length;i++) {
+				int index=arrayLines[i].IndexOf(": ",StringComparison.Ordinal);
+				if(index>0) {
+					arrayLines[i]=PreferenceKeys.GetWords(arrayLines[i].Substring(0,index))+arrayLines[i].Substring(index);
+				}
+			}
+			return string.Join("\r\n",arrayLines);
+		}
+
 		public static void ShowRefusal(ApiException apiException) {
-			string text=SetupListsL.GetText(apiException);
+			string text=GetWithWords(SetupListsL.GetText(apiException));
 			if(apiException is ApiUnavailableException apiUnavailableException && apiUnavailableException.MayHaveReachedApi) {
 				text+="\r\n"+Lans.g("PrefsL","It is not known whether the settings were saved. Save again to be sure.");//the same request, which does nothing twice
 			}

@@ -120,6 +120,7 @@ Releases are not code-signed yet: how to check this release's files is in the [c
   These windows save with their own Save (Time Cards at each click) and ask their own permission.
 - **Preferences has no Experimental page.** Its one setting, "Transactions attached to a procedure offset each other before aging", is on Account - General.
 - **Preferences saves only what you changed.** When somebody else changed the same setting meanwhile, it asks whose value to keep.
+- **Auto Notes:** Import with a file that is something else says so. Before, the program closed. Insert puts a prompt where the cursor is, also right before the last character.
 - **Windows Accounts** (Setup > Users and Security > Security): every user with their Windows account, whether it is active, and when it last signed them in ([how](../how-to/link-users-to-windows-accounts.md)).
 - **Select Patient sorts by a column:** click PatNum, LastName, First Name, Age, Status or a phone column, again to reverse it. All patients found are sorted, not only the page ([how](../how-to/sort-the-select-patient-list.md)).
 - **Inbox (n)** on the main toolbar shows how many contacts wait in the CRM's follow-up inbox.
