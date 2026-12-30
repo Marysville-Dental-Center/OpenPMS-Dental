@@ -85,7 +85,7 @@ The API's list has no deleted patients unless they are asked for. Whoever is mis
 | `Procedures.GetCompletedForDateRange` | `listProcedures` by patient and days, with the notes `listProcNotes` | the status is looked at here; by number |
 | `ProcNotes.GetNewestForProc`, `GetProcNotesForProc` | `listProcNotes` by procedure | whole, with both signatures |
 | `Procedures.GetProcsForSingle` | `listProcedures` by appointment, or by planned appointment | in the order in which they were entered |
-| `Procedures.GetProcsMultApts`, and with it `Appointments.GetApptsGoingToBeEmpty` and `CheckRequiredProcForApptType` | `listProcedures` by appointments, and once for each as a planned appointment, which the list takes one at a time | in the order in which they were entered |
+| `Procedures.GetProcsMultApts`, and with it `Appointments.GetApptsGoingToBeEmpty` and `CheckRequiredProcForApptType` | `listProcedures` by appointments (`AptNums`: attached or planned) | in the order in which they were entered |
 | `ClaimProcs.GetHistList` | `listClaimProcs` by subscription and statuses, for the patient or, with a benefit of the family, for everybody; then `listProcedures` by numbers for codes and teeth | the renewal day and the claim that is left out are looked at here |
 | `ClaimProcs.Refresh`, `GetPatientData`, `GetForProcs`, `RefreshForProcs`, `RefreshForClaims` | `listClaimProcs` by patients, by procedures and statuses, by claims | a patient's by the claim's lines, the others by number |
 | `Appointments.GetOneApt`, `GetMultApts`, `GetForPat`, `GetPatientData` | `getAppointment`, `listAppointments` | a patient's by time, without one on the unscheduled list that never had a time |

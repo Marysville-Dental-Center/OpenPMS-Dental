@@ -177,6 +177,21 @@ namespace OpenPmsDental{
 			return true;
 		}
 
+		///<summary>Unchecks the option when the OpenPMS API refused it, and says why. What was changed before a refusal stays, so the list is read again in any case.</summary>
+		private void ResetApptProcsQuickAdd() {
+			bool isDone=SetupListsL.TrySave(() => {
+				if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
+					ProcedureCodes.ResetApptProcsQuickAddCA();
+				}
+				else {//USA
+					ProcedureCodes.ResetApptProcsQuickAdd();
+				}
+			});
+			Changed|=isDone;
+			checkApptProcsQuickAdd.Checked=isDone;
+			SetupListsL.SetInvalid(InvalidType.Defs);
+		}
+
 		private void butUncheck_Click(object sender,EventArgs e) {
 			checkTcodes.Checked=false;
 			checkNcodes.Checked=false;
@@ -281,14 +296,7 @@ namespace OpenPmsDental{
 				//checking for any ApptProcsQuickAdd and prompting the user if they exist
 				if(Defs.GetDefsForCategory(DefCat.ApptProcsQuickAdd).Count>0) {
 					if(MsgBox.Show(this,MsgBoxButtons.YesNo,"This tool will reset the list of procedures in the appointment edit window to the defaults. Continue?")) {
-						if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
-							ProcedureCodes.ResetApptProcsQuickAddCA();
-						}
-						else {//USA
-							ProcedureCodes.ResetApptProcsQuickAdd();
-						}
-						Changed=true;
-						DataValid.SetInvalid(InvalidType.Defs);
+						ResetApptProcsQuickAdd();
 					}
 					else {
 						checkApptProcsQuickAdd.Checked=false;//uncheck and continue if no is selected on the popup
@@ -296,14 +304,7 @@ namespace OpenPmsDental{
 				}
 				//run normally if no customizations are found
 				else {
-					if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
-						ProcedureCodes.ResetApptProcsQuickAddCA();
-					}
-					else {//USA
-						ProcedureCodes.ResetApptProcsQuickAdd();
-					}
-					Changed=true;
-					DataValid.SetInvalid(InvalidType.Defs);
+					ResetApptProcsQuickAdd();
 				}
 			}
 			#endregion

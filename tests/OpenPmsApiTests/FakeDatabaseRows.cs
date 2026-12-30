@@ -96,7 +96,9 @@ namespace OpenPmsApi.Tests {
 
 		///<summary>By the filters that the reads use: a column, or many values of one (PatNums). The patients' list has no deleted ones unless they are asked for by their status.</summary>
 		private static JsonObject MakeList(MySqlConnection mySqlConnection,ApiRowTable apiRowTable,Dictionary<string,string> dictQuery,Func<string,bool> funcHasRight) {
-			string where=string.Concat(dictQuery.Where(x => x.Key!="Limit" && x.Key!="Offset").Select(x => " AND "+(FindDayColumn(apiRowTable,x.Key) is ApiRowColumn apiRowColumn
+			string where=string.Concat(dictQuery.Where(x => x.Key!="Limit" && x.Key!="Offset").Select(x => " AND "+(apiRowTable.TypeRow==typeof(OpenPmsDentalBusiness.Procedure) && x.Key=="AptNums"
+				? "(AptNum IN ("+string.Join(",",x.Value.Split(',').Select(ToKey))+") OR PlannedAptNum IN ("+string.Join(",",x.Value.Split(',').Select(ToKey))+"))"//attached or planned
+				: FindDayColumn(apiRowTable,x.Key) is ApiRowColumn apiRowColumn
 				? "DATE("+apiRowColumn.Name+")"+(IsFrom(x.Key) ? ">=" : "<=")+"'"+DateTime.Parse(x.Value,CultureInfo.InvariantCulture).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)+"'"
 				: GetColumn(apiRowTable,x.Key)+" IN ("+string.Join(",",x.Value.Split(',').Select(y => ToNumber(apiRowTable,x.Key,y)))+")")));
 			if(apiRowTable==_tablePatient && !dictQuery.ContainsKey(nameof(DbPatient.PatStatus))) {

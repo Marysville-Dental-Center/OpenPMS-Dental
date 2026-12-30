@@ -131,14 +131,10 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			return patNum<=0 ? new List<DbProcedure>() : ApiRows.List(new ProcedureFilter { PatNum=patNum }).FindAll(x => x.ProcStatus!=ProcStat.D).OrderBy(x => x.ProcDate).ThenBy(x => x.ProcNum).ToList();
 		}
 
-		///<summary>On any of these appointments, planned ones too, in the order in which they were entered. The list takes several appointments, but one planned appointment at a time.</summary>
+		///<summary>On any of these appointments, planned ones too (AptNum or PlannedAptNum), in the order in which they were entered.</summary>
 		public static List<DbProcedure> GetOfAppointments(IEnumerable<long> enumerableAptNums) {
 			List<long> listAptNums=enumerableAptNums.Where(x => x>0).Distinct().ToList();
-			if(listAptNums.Count==0) {
-				return new List<DbProcedure>();
-			}
-			return ApiRows.List(new ProcedureFilter { AptNums=listAptNums }).Concat(listAptNums.SelectMany(x => ApiRows.List(new ProcedureFilter { PlannedAptNum=x })))
-				.GroupBy(x => x.ProcNum).Select(x => x.First()).OrderBy(x => x.ProcNum).ToList();
+			return listAptNums.Count==0 ? new List<DbProcedure>() : ApiRows.List(new ProcedureFilter { AptNums=listAptNums }).OrderBy(x => x.ProcNum).ToList();
 		}
 
 		///<summary>In the order in which they were entered. A deleted procedure is on no appointment.</summary>
