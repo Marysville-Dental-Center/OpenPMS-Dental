@@ -1099,6 +1099,7 @@ namespace OpenPmsApi.Tests {
 			AreaKit areaKit=MakeKit();
 			SwitchListsOn();
 			ApiRouting.FuncIsReadRoutedOverride=x => true;
+			string level=OpenPmsDentalBusiness.Crud.PrefCrud.SelectMany("SELECT * FROM preference WHERE PrefName='ForkSchemaLevel'").Single().ValueString;
 			areaKit.Api.Serve(ApiOperations.GetServerInfo,call => new JsonObject { ["DatabaseBytes"]=0,["DatabaseName"]="sample",["HostName"]="db.example.com",["Version"]="10.11.9-Sample",["VersionComment"]="Sample" });
 			using(DatabaseGuard.On()) {
 				DataRow dataRow=LocalDiagnostics.GetServerInfo().Rows[0];
@@ -1108,6 +1109,9 @@ namespace OpenPmsApi.Tests {
 				Assert.IsTrue(text.Contains("Server version: 10.11.9-Sample",StringComparison.Ordinal),text);
 				Assert.IsFalse(text.Contains("Replication:",StringComparison.Ordinal) || text.Contains("storage engine",StringComparison.Ordinal),text);
 				Assert.IsTrue(text.Contains("Last update: 90.2.0.0 on",StringComparison.Ordinal),text);
+				Assert.AreNotEqual("",level);
+				Assert.IsTrue(text.Contains("Fork schema level: "+level,StringComparison.Ordinal),text);
+				Assert.IsFalse(new[] { "Open Dental schema","Fork schema level","Adopted from" }.Any(x => text.Contains(x+": ERROR",StringComparison.Ordinal)),text);
 				Assert.IsFalse(ReplicationServers.IsUsingReplication());
 			}
 		}

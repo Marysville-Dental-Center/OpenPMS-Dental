@@ -155,6 +155,14 @@ namespace OpenPmsDentalBusiness {
 			});
 		}
 
+		///<summary>"" when there is no such row. READS-SETUP: from the preferences in memory, once they are the OpenPMS API's, which keep themselves up to date.</summary>
+		private static string GetMarker(string prefName) {
+			if(!Api.ApiLists.IsOn()) {
+				return ForkVersions.GetMarker(prefName)??"";
+			}
+			return Prefs.GetContainsKey(prefName) ? Prefs.GetOne(prefName).ValueString??"" : "";
+		}
+
 		private static void AddDatabase(DiagnosticsText diagnosticsText,Func<string,string> funcServerValue) {
 			diagnosticsText.AddSection("Database");
 			diagnosticsText.AddLine("Server name",() => DataConnection.GetServerName());
@@ -164,9 +172,9 @@ namespace OpenPmsDentalBusiness {
 			if(!Api.ApiLists.IsOn()) {
 				diagnosticsText.AddLine("Default storage engine",() => funcServerValue("StorageEngine"));
 			}
-			diagnosticsText.AddLine("Open Dental schema",() => ForkVersions.GetMarker(ForkVersions.PREF_OD_SCHEMA_COMPAT)??"");
-			diagnosticsText.AddLine("Fork schema level",() => ForkVersions.GetMarker(ForkVersions.PREF_FORK_SCHEMA_LEVEL)??"");
-			diagnosticsText.AddLine("Adopted from",() => ForkVersions.GetMarker(ForkVersions.PREF_FORK_ADOPTED_FROM)??"");
+			diagnosticsText.AddLine("Open Dental schema",() => GetMarker(ForkVersions.PREF_OD_SCHEMA_COMPAT));
+			diagnosticsText.AddLine("Fork schema level",() => GetMarker(ForkVersions.PREF_FORK_SCHEMA_LEVEL));
+			diagnosticsText.AddLine("Adopted from",() => GetMarker(ForkVersions.PREF_FORK_ADOPTED_FROM));
 			if(!Api.ApiLists.IsOn()) {
 				diagnosticsText.AddLine("Replication",() => ReplicationServers.IsUsingReplication() ? "true" : "false");
 			}
