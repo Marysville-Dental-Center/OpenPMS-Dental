@@ -23,7 +23,8 @@ namespace OpenPmsApi.Tests {
 		[TestInitialize]
 		public void TestInitialize() {
 			_areaKit=new AreaKit(ApiArea.Images);
-			ApiRouting.FuncIsReadRoutedOverride=x => true;
+			ApiRouting.FuncIsReadRoutedOverride=x => x!=ApiArea.ReferenceData;//the lists in memory are those that a test fills
+			Userods.FillCacheFromTable(B.Crud.UserodCrud.ListToTable(new List<B.Userod> { Security.CurUser },"Userod"));
 			ApiRouting.FuncIsRoutedOverride=x => true;
 		}
 
@@ -147,10 +148,14 @@ namespace OpenPmsApi.Tests {
 			long patNumClone=Add<B.Patient>(new JsonObject { ["LName"]="SAMPLETON",["FName"]="ANN" });
 			_areaKit.Api.Serve(ApiOperations.SyncPatientClones,call => JsonNode.Parse("{\"Patients\":["+string.Join(",",new[] { patNumOriginal,patNumClone }.Select(x =>
 				"{\"PatNum\":"+x+",\"Changes\":[{\"Field\":\"LName\",\"Was\":\"\",\"Now\":\"\"}]}"))+"]}"));
-			B.Patient patient=PatientsKit.MakePatient(PATIENT);
-			patient.LName="EXAMPLE";
+			UserGroupAttaches.FillCacheFromTable(B.Crud.UserGroupAttachCrud.ListToTable(new List<B.UserGroupAttach> { new B.UserGroupAttach { UserGroupAttachNum=1,UserNum=77,UserGroupNum=3 } },
+				"UserGroupAttach"));
+			GroupPermissions.FillCacheFromTable(B.Crud.GroupPermissionCrud.ListToTable(new List<B.GroupPermission> { new B.GroupPermission { GroupPermNum=1,UserGroupNum=3,
+				PermType=EnumPermType.PatientEdit } },"GroupPermission"));
+			Security.CurUser=new B.Userod { UserNum=77,UserName="Synthetic" };//somebody who may edit patients
+			B.Patient patient=Patients.GetMultPats(new List<long> { Add<B.Patient>(new JsonObject { ["LName"]="EXAMPLE",["FName"]="ANN" }) }).Single();//as the others but for the name
 			Assert.IsTrue(Patients.SynchronizeClones(patient,new B.Family(new List<B.Patient> { patient }),new List<B.InsPlan>(),new List<B.InsSub>(),new List<B.Benefit>(),new List<B.PatPlan>(),out string changes,
-				new List<long> { patNumOriginal,PATIENT,patNumClone }));
+				new List<long> { patNumOriginal,patient.PatNum,patNumClone }));
 			StringAssert.Contains(changes,"Last Name changed from Sampleton to Example\r\n");
 			StringAssert.Contains(changes,"Last Name changed from SAMPLETON to EXAMPLE\r\n");
 		}
