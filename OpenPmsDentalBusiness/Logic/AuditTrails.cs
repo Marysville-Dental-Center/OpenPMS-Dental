@@ -229,7 +229,7 @@ namespace OpenPmsDentalBusiness {
 				if(after!="") {
 					listQueryPage.Add(("After",after));
 				}
-				AuditTrailLines auditTrailLines=SecurityCalls.Read<AuditTrailLines>(apiOperation,null,listQueryPage.ToArray()).Value!;
+				Api.AuditTrailLines auditTrailLines=SecurityCalls.Read<Api.AuditTrailLines>(apiOperation,null,listQueryPage.ToArray()).Value!;
 				listAuditLines.AddRange(auditTrailLines.Items.Select(FromApi));
 				string next=auditTrailLines.Next??"";
 				if(next=="" || next==after || (rows!=0 && listAuditLines.Count>=rows)) {

@@ -48,8 +48,8 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			return jsonArray.Select(x => new GroupNoteRight(Get<long>(x,"ProcNum"),Get<bool>(x,"MayChange"),Get<bool>(x,"MayAppend"))).ToList();
 		}
 
-		private static T Get<T>(JsonNode? jsonNode,string name) {
-			return (jsonNode as JsonObject)?[name] is JsonValue jsonValue && jsonValue.TryGetValue(out T? value) ? value! : throw MakeInvalid(name);
+		private static T Get<T>(JsonNode? jsonNode,string name) where T:struct {
+			return (jsonNode as JsonObject)?[name] is JsonValue jsonValue && jsonValue.TryGetValue(out T value) ? value : throw MakeInvalid(name);
 		}
 
 		private static ApiException MakeInvalid(string what) {
