@@ -84,12 +84,6 @@ Ebill.ElectPassword	EHG_statements	database	the API sends the electronic stateme
 Ebill.ElectPassword	FormEbillSetup	own	getEbillWhole or what is typed
 Ebill.ElectUserName	EHG_statements	database	the API sends the electronic statements
 Ebill.ElectUserName	FormEbillSetup	own	getEbillWhole or what is typed
-ElectID.Attributes	EdsClaimSnapshot	open	the check of a claim to EDS: comes with the next client of the API
-ElectID.Attributes	FormElectIDEdit	own	shown without it: no operation tells it yet
-ElectID.CommBridge	EdsClaimSnapshot	open	the check of a claim to EDS: comes with the next client of the API
-ElectID.CommBridge	ElectIDs	database	upsertElectIDs else
-ElectID.CommBridge	FormElectIDEdit	own	shown without it: no operation tells it yet
-ElectID.CommBridge	FormElectIDs	own	shown without it: no operation tells it yet
 EmailAddress.AccessToken	EmailAddressMicrosoft365CacheStore	own	the API sends and receives
 EmailAddress.AccessToken	EmailMessages	own	the API sends and receives
 EmailAddress.AccessToken	Microsoft365Session	own	the API sends and receives
