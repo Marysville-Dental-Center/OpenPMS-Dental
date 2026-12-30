@@ -24,17 +24,19 @@ namespace ApiTrialTests.Reads {
 		public static IEnumerable<ReadTrial> Get() {
 			yield return new ReadTrial(ACCOUNT) { Operations=new[] { ApiOperations.GetAccountModule },Rights=new[] { EnumPermType.AccountModule },Writes=new[] { EnumPermType.AccountModule },IsLineEachTime=true,
 				Cases=GetCases };
-			yield return new ReadTrial(SERVICE_DATES) { Operations=new[] { ApiOperations.GetAccountModule },Rights=new[] { EnumPermType.AccountModule },
+			yield return new ReadTrial(SERVICE_DATES) { Operations=new[] { ApiOperations.GetAccountModule },Rights=new[] { EnumPermType.AccountModule },Writes=new[] { EnumPermType.AccountModule },IsLineEachTime=true,
 				Cases=x => GetPatNums(x).Take(12).SelectMany(y => new[] { false,true }.Select(z => MakeServiceDates(y,z,isDetailed:!z))) };
 		}
 
-		///<summary>The window asks for this part alone, and the account is open already: no line in the Audit Trail.</summary>
+		///<summary>The account is opened first, with its line in the Audit Trail. The window then asks for this part alone, and has no line of its own.</summary>
 		private static ReadCase MakeServiceDates(long patNum,bool isFamily,bool isDetailed) {
 			return new ReadCase("PatNum "+patNum+(isFamily ? ", the family" : "")+(isDetailed ? ", detailed" : ""),() => {
+				SecurityLogs.MakeLogEntry(EnumPermType.AccountModule,patNum,"");
 				DataSet dataSet=new DataSet();
 				AddServiceDates(dataSet,RpServiceDateView.GetRows(isFamily ? Patients.GetLim(patNum).Guarantor : patNum,isFamily,new ServiceDateViewOptions { IsDetailed=isDetailed }));
 				return dataSet;
 			},() => {
+				AccountModuleReads.Read(new AccountModuleQuestion(patNum,isFamily));
 				ServiceDateViewQuestion serviceDateViewQuestion=new ServiceDateViewQuestion(patNum,isFamily);
 				DataSet dataSet=new DataSet();
 				AddServiceDates(dataSet,serviceDateViewQuestion.Read(AppointmentWindowReads.Ask(serviceDateViewQuestion)).GetServiceDateRows(isDetailed));

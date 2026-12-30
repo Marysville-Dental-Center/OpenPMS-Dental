@@ -85,6 +85,11 @@ namespace ApiTrialTests.Reads {
 			["Userods.GetAll"]="List Userods",//the list in memory instead of the table
 			["EhrPatients.IsReadThroughApi"]=EhrReads.PATIENT,
 			["EhrCCD.PrepareCodes"]="Setup, Snomeds",//the codes of a section at once; and Loincs and Icd10s, each by its own name
+			["MedLabReads.IsOn"]="Medical Labs",
+			["AccountChargeRunL.ShowSkipped"]="AccountChargeRuns.GetPatients",
+			["FormLabCaseSelect.FillGrid"]="Setup, LabCases",
+			["FormRxSelect.RxSelected"]="Clinical, alerts of a prescription",
+			["StatementRunL.GetLayout"]="A statement, for the layout of a run",
 			["TreatmentPlanModules.GetDateOfVersion17_1"]="Lists, all at once",//from the list of the updates
 			["MountDefEdit.ReadSlots"]="Setup, Slots and guides of a mount layout",
 		};
@@ -122,23 +127,16 @@ namespace ApiTrialTests.Reads {
 			["FormEhrMeasureCalc.IsReadThroughApi"]="reads nothing: says that the calculation isn't available yet",
 			["ServerBackups.IsOn"]="the server's own backups, of which the database has nothing",
 			["LedgerL.IsReadThroughApi"]=OPEN+"the windows of payments, payment plans and cards (READS-PAYMENTS)",
-			["MedLabReads.IsOn"]=OPEN+"the list of Medical Labs",
 			["ControlManage.butBilling_Click"]="only whether there are statements that are not sent: the count of the Billing List, which is compared",
 			["Patients.GetByGUID"]="reads nothing: the API has no question for the number that another system gave, so the user attaches the patient (READS-EHR, part 2)",
-			["FormChargeRun.ShowRun"]=OPEN+"the names of the patients of a run of charges: getBillingChargeRun, listPatients",
-			["AccountChargeRuns.GetPatients"]=OPEN+"the same names",
-			["AccountChargeRunL.ShowSkipped"]=OPEN+"the same names, of those that were skipped",
+			["FormChargeRun.ShowRun"]=OPEN+"getBillingChargeRun; the names of its patients are compared (AccountChargeRuns.GetPatients)",
 			["ProcedureSaves.IsLeftToApi"]="no read: a save that sends less. What the API fills in is held against tests/BTPTests/ProcedureEntryCases.json",
 			["FormCCDPrint.Init"]=OPEN+"what the Canadian form needs of a claim; the API has nothing for it yet, and the window says so",
-			["FormLabCaseSelect.FillGrid"]=OPEN+"the lab cases of a patient to choose from",
-			["FormRxSelect.RxSelected"]=OPEN+"what is asked when a prescription was chosen",
 			["FormScheduleBlockEdit.IsReadThroughApi"]=OPEN+"one blockout",
-			["Patients.GetPatBySSN"]=OPEN+"searchPatients by the number, for a bridge that hands it over",
 			["PredetPreAuths.GetDeclinedOnly"]=OPEN+"the states of a patient's procedures are the API's in both ways",
 			["CanadaL.IsRequestAvailable"]=OPEN+"nothing is read: the window says that these requests are not available yet",
 			["FormBillingOptions.ReadDunnings"]="Dunnings",
 			["ControlAccount.IsStatementReadThroughApi"]=OPEN+"a new statement's first day comes with its save, its e-mail from previewStatementEmail",
-			["StatementRunL.GetLayout"]=OPEN+"getStatement",
 			["PredetPreAuths.FillDeclinedOnly"]=OPEN+"the states of a patient's procedures are the API's in both ways",
 			["PredetPreAuths.ClearAlerts"]="Alerts of the user",
 		};
