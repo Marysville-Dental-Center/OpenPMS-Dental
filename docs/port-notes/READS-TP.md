@@ -45,8 +45,8 @@ brings the module again. 1.2 proposed the save first; the figures are the same, 
 With reading on a button asks for what the module does not have, and for no more:
 
 - **Add Procedures** sends what was entered (code, tooth, surface, range, dates, priority, status). The provider, the clinic, the place of service, the medical code and the fee are the service's to fill in, so the program reads neither the coverage nor the fees for them.
-  **Not to be switched on before the service says yes:** `createProcedures` has to fill them in by the program's rule (`ChartModules.SetFieldsForEntry`): the code's own provider; else that of today's appointment that is not planned, for a hygiene code its hygienist; else the patient's primary provider, for a hygiene code the secondary one; for a hidden primary
-  provider the default of the clinic or the practice; the clinic of that appointment, else the patient's. The service has said yes; its description follows. The rule, with the fee, is in the made-up cases of [ProcedureEntryCases.json](../../tests/BTPTests/ProcedureEntryCases.json), which the program's test and the service's both run.
+  **Only a service that says it can is left to do it:** the feature `NewProcedureDefaults` on `/procedurelogs`. Without it the program works them all out and sends them, since a service with another rule would store another provider or fee and nobody would be told. `createProcedures` fills them in by the program's rule (`ChartModules.SetFieldsForEntry`): the code's own provider; else that of today's appointment that is not planned, for a hygiene code its hygienist; else the patient's primary provider, for a hygiene code the secondary one; for a hidden primary
+  provider the default of the clinic or the practice; the clinic of that appointment, else the patient's. The rule, with the fee, is in the made-up cases of [ProcedureEntryCases.json](../../tests/BTPTests/ProcedureEntryCases.json), which the program's test and the service's both run.
 - **Plan Appt** finds a procedure that is planned already in the module's rows, and does not count the planned appointments: the service puts a new one after the others.
 - **Save TP** no longer reads the attachments, which the service does not need.
 - **Classic print, e-mail and Edit Claim of a preauthorization** read the patient and the family; the drawing comes with the paper's answer.
@@ -57,7 +57,7 @@ With reading on a button asks for what the module does not have, and for no more
 
 What makes the predeterminations, and the check before an attachment is added to a preauthorization, is of the claims and goes with them.
 
-**For every window that enters a procedure** (Chart, Edit Appointment, dictation) there is one way: `ProcedureSaves.IsLeftToApi` says whether to leave it to the service, `ProcedureSaves.GetColumnsTyped` names what is sent, with the columns that the window shows
+**For every window that enters a procedure** (Chart, Edit Appointment, dictation) there is one way: `ProcedureSaves.IsLeftToApi` says whether to leave it to the service, by that feature, `ProcedureSaves.GetColumnsTyped` names what is sent, with the columns that the window shows
 or that were chosen (Edit Appointment: `ProvNum` and `ClinicNum`; dictation: `ProvNum`; the Chart: the diagnosis and the prognosis), and `Add`, `EnterClick` and `AppointmentProcedures.Add` take that as `arrayColumnsTyped`. After the call the procedures have
 every column as it is stored. A new procedure that opens in Edit Procedure first needs its fee before it is stored: `ProcedureFees.Lookup` asks `lookupFee` for it, and
 `ChartModules.SetFieldsForEntry` and `Procedures.ConstructProcedureForAppt` take that as `funcGetFee`, so that the rule for the provider, the clinic and the rest stays in one place. It is asked with the provider and the clinic that the procedure gets, and for

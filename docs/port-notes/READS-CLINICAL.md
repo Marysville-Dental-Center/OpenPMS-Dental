@@ -208,7 +208,7 @@ Opening Edit Procedure, a group note and the Chart is one answer each. What thei
 **Set Complete on an appointment** asks whether insurance or the patient already paid for a completed procedure with another provider; then its provider stays. `listProcedures` is to say both of each procedure (`ProcedureReads.GetWhatKeepsProvider`).
 **It is not to be switched on before the service answers them:** until then the answer counts as incomplete and is refused, never taken for "no".
 
-**A click that enters procedures** sends what was typed or chosen, with the diagnosis and the prognosis, and reads neither coverage nor fees for it ([READS-TP](READS-TP.md#the-buttons), with its condition for switching on). One that opens in Edit Procedure first asks for its fee alone
+**A click that enters procedures** sends what was typed or chosen, with the diagnosis and the prognosis, and reads neither coverage nor fees for it ([READS-TP](READS-TP.md#the-buttons): only with a service that says that it fills in the rest). One that opens in Edit Procedure first asks for its fee alone
 (`lookupFee`), with the provider and the clinic that it gets; without an answer it is not opened with a fee of 0, and staff are told.
 
 Dictated findings and treatment are saved the same way: the chart is read again before, without the coverage and what the insurance paid.

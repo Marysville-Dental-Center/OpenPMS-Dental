@@ -345,10 +345,36 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 
 		#region Chart entry
 		///<summary>READS-TP: whether a new procedure goes with only what was typed or chosen, so that nobody reads the coverage and the fees for it: the provider, the clinic, the place of service, the site, the medical
-		///and diagnostic codes and the fee are then the API's to fill in, by the rule of ChartModules.SetFieldsForEntry. apiAreaRead: the area whose reading brings the screen that asks. NOT TO BE SWITCHED ON before the API
-		///gives what tests/BTPTests/ProcedureEntryCases.json expects (docs/port-notes/READS-TP.md, "The buttons").</summary>
+		///and diagnostic codes and the fee are then the API's to fill in, by the rule of ChartModules.SetFieldsForEntry. apiAreaRead: the area whose reading brings the screen that asks. Only to an API that says that it fills
+		///them in so (FeatureDefaults): one that does not would store another provider or fee, and nobody would be told. Without it the program works them out and sends them all.</summary>
 		public static bool IsLeftToApi(ApiArea apiAreaRead) {
-			return ProceduresArea.IsOn() && ApiRouting.IsReadInThisBuild(apiAreaRead);
+			return ProceduresArea.IsOn() && ApiRouting.IsReadInThisBuild(apiAreaRead) && IsDefaultsServed();
+		}
+
+		///<summary>Listed on ProceduresArea.ResourcePath by an API that fills in what an entry of createProcedures leaves out as lookupFee works it out, which gives what tests/BTPTests/ProcedureEntryCases.json expects.</summary>
+		public const string FeatureDefaults="NewProcedureDefaults";
+
+		///<summary>Tests only: answers IsDefaultsServed instead of the capabilities.</summary>
+		public static Func<bool>? FuncIsDefaultsServedOverride { get; set; }
+
+		///<summary>What the capabilities said last. One entry asks several times, from the click to the save: a session that ends between them must not turn an entry with only what was typed into a whole one with a
+		///fee of 0.</summary>
+		private static volatile bool _isDefaultsServedLast;
+
+		///<summary>By the capabilities that the session read: nothing is sent. False until some are known.</summary>
+		public static bool IsDefaultsServed() {
+			if(FuncIsDefaultsServedOverride!=null) {
+				return FuncIsDefaultsServedOverride();
+			}
+			SystemCapabilities? systemCapabilities=ApiConnection.GetCapabilities();
+			if(systemCapabilities!=null) {
+				_isDefaultsServedLast=IsDefaultsServed(systemCapabilities);
+			}
+			return _isDefaultsServedLast;
+		}
+
+		public static bool IsDefaultsServed(SystemCapabilities? systemCapabilities) {
+			return systemCapabilities!=null && ApiRouting.IsFeatureServed(systemCapabilities,ProceduresArea.ResourcePath,FeatureDefaults);
 		}
 
 		///<summary>For Add and EnterClick: the columns that every entry has (code, tooth, surface, range, dates, priority, status), and those of arrayAlso, which the user chose or the window shows: a column not named is

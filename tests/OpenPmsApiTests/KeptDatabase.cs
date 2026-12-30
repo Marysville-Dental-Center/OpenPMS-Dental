@@ -14,6 +14,8 @@ using OpenPmsDentalBusiness;
 namespace OpenPmsApi.Tests {
 	public static partial class ApiTestKit {
 		static partial void StartMore() {
+			//The stand-in fills in what an entry of new procedures leaves out (NewProcedureDefaults); NewProcedureDefaultsTests has the API that does not.
+			OpenPmsDentalBusiness.Api.Procs.ProcedureSaves.FuncIsDefaultsServedOverride=() => true;
 			//Each window with a text box for notes looks for abbreviations; the tests of windows without a database would find these lists only if another class had read them before.
 			QuickPasteCats.FillCacheFromTable(OpenPmsDentalBusiness.Crud.QuickPasteCatCrud.ListToTable(new List<QuickPasteCat>(),"QuickPasteCat"));
 			QuickPasteNotes.FillCacheFromTable(OpenPmsDentalBusiness.Crud.QuickPasteNoteCrud.ListToTable(new List<QuickPasteNote>(),"QuickPasteNote"));
