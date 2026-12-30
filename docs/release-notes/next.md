@@ -867,6 +867,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Edit Insurance Plan: Cancel at a question no longer leaves a new carrier, employer or fee schedule behind.
 - Edit Insurance Plan: changing a carrier's address, phone, name or ID keeps its tax ID, preauthorization codes, ERA settings and group on the new carrier.
 - Edit Insurance Plan: the "last verified" date can be saved for a plan that has none yet.
+- **Electronic benefits:** an answer with a date that is none opens, and the date is shown as the payer sent it. Before, the window stopped with an error. Such a date is not taken over into the insurance plan.
 - **Trojan's report of plans that are about to be deleted** also names the patients when the practice has no employers in its list, or the plan's employer is gone. Before, the report was empty, and the patients lost their insurance unannounced. A birth date that is not known is left empty; it printed 1/1/0001.
 - Insurance Verification List: "Assigned to" names the user also when they may no longer work with the list or work in other clinics; before, it was empty. Lines of the same time and carrier stand in a fixed order.
 - Edit Insurance Plan: a plan picked from the list that was never verified no longer shows the "last verified" date of the plan before it ([port note](../port-notes/READS-INS.md)).

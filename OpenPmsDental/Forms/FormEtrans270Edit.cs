@@ -11,6 +11,7 @@ using OpenPmsDental.UI;
 using CodeBase;
 using System.Linq;
 using OpenPmsDentalBusiness.Eclaims;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
 	public partial class FormEtrans270Edit:FormODBase {
@@ -47,6 +48,8 @@ namespace OpenPmsDental {
 		private MessageShown _messageShown;
 		private MessageShown _messageShownAck;
 		private MessageShown _pageShown;
+		private BenefitRequestData _benefitRequestData;
+		private string _noteStored;
 
 		public FormEtrans270Edit(long patPlanNum,long planNum,long subNum,bool isDependent,long subPatNum,bool isCoinsuranceInverted) {
 			InitializeComponent();
@@ -59,21 +62,29 @@ namespace OpenPmsDental {
 			_isDependent=isDependent;
 			_patNum=subPatNum;
 			_isConinsuranceInverted=isCoinsuranceInverted;
-			textCurrentGroupNum.Text=InsPlans.GetPlan(planNum,new List<InsPlan>()).GroupNum;
 		}
 
 		private void FormEtrans270Edit_Load(object sender,EventArgs e) {
-			_msgText=EtransMessageTexts.GetMessageText(EtransCur.EtransMessageTextNum);
-			_msgTextAck="";
-			//textMessageText.Text=MessageText;
+			if(!InsuranceReadsL.TryRead(this,() => _benefitRequestData=BenefitRequestData.Read(EtransCur,_planNum,_patNum))) {
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
+			if(_benefitRequestData==null) {
+				MsgBox.Show(this,"This request was deleted by another user.");
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
+			EtransCur=_benefitRequestData.Request;
+			_noteStored=EtransCur.Note;
+			_msgText=_benefitRequestData.RequestText;
+			_etransAck271=_benefitRequestData.Answer;
+			_msgTextAck=_benefitRequestData.AnswerText;
+			_htmlResponse=_benefitRequestData.Page;
+			textCurrentGroupNum.Text=_benefitRequestData.GroupNum;
 			textNote.Text=EtransCur.Note;
-			_etransAck271=Etranss.GetEtrans(EtransCur.AckEtransNum);
 			_x271=null;
-			if(_etransAck271!=null) {
-				_msgTextAck=EtransMessageTexts.GetMessageText(_etransAck271.EtransMessageTextNum);//.Replace("~","~\r\n");
-				if(_etransAck271.Etype==EtransType.BenefitResponse271) {
-					_x271=new X271(_msgTextAck);
-				}
+			if(_etransAck271!=null && _etransAck271.Etype==EtransType.BenefitResponse271) {
+				_x271=new X271(_msgTextAck);
 			}
 			ListDTP271s=new List<DTP271>();
 			if(_x271 != null) {
@@ -92,14 +103,7 @@ namespace OpenPmsDental {
 			if(IsInitialResponse) {
 				SelectForImport();
 			}
-			long patNum=(EtransCur.PatNum==0?_patNum:EtransCur.PatNum);//Older 270/217s were always for the subscriber and have etrans.PatNum of 0.
-			this.Text+=": "+Patients.GetNameLF(patNum);
-			Clearinghouse clearinghouse=Clearinghouses.GetFirstOrDefault(x => x.ClearinghouseNum==EtransCur.ClearingHouseNum);
-			bool isClaimConnect=clearinghouse?.CommBridge==EclaimsCommBridge.ClaimConnect;
-			bool isEds=clearinghouse?.CommBridge==EclaimsCommBridge.EDS;
-			if((isClaimConnect || isEds) && _etransAck271!=null && _etransAck271.AckEtransNum!=0) {
-				_htmlResponse=EtransMessageTexts.GetMessageText(Etranss.GetEtrans(_etransAck271.AckEtransNum).EtransMessageTextNum);
-			}
+			this.Text+=": "+_benefitRequestData.NameLF;//Older 270/217s were always for the subscriber and have etrans.PatNum of 0.
 			if(!Security.IsAuthorized(EnumPermType.InsPlanEdit,suppressMessage:true)) {
 				groupImport.Enabled=false;
 				groupImportBenefit.Enabled=false;
@@ -338,7 +342,7 @@ namespace OpenPmsDental {
 			RemoveDuplicateBenefits(ListEB271sImported);
 			FillGridBen();
 			if(countLeftOut>0) {
-				MessageBox.Show(this,BenefitImport.GetTextLeftOut(Patients.GetLim(patNumAnswer).GetNameFL()));
+				MessageBox.Show(this,BenefitImport.GetTextLeftOut(_benefitRequestData.NameFL));
 			}
 		}
 
@@ -350,6 +354,11 @@ namespace OpenPmsDental {
 		private void butShowResponse_Click(object sender,EventArgs e) {
 			_messageShownAck??=new MessageShown(_msgTextAck,EtransCur);
 			_messageShownAck.Open(this);
+		}
+
+		///<summary>The request as it was sent, read at the click. Still from the database, also when the window is read through the OpenPMS API.</summary>
+		private string GetRequestToSend() {
+			return EtransMessageTexts.GetMessageText(EtransCur.EtransMessageTextNum);
 		}
 
 		///<summary>Default to show HTML in browser if we have a HTML response. Otherwise, it will just print gridMain. ClaimConnect cannot request both EDI and HTML before
@@ -365,11 +374,11 @@ namespace OpenPmsDental {
 				isClaimConnect=false;
 			}
 			if(isClaimConnect && isClaimsAreaTheApis && string.IsNullOrEmpty(_htmlResponse)) {
-				string x12Asked=EtransMessageTexts.GetMessageText(EtransCur.EtransMessageTextNum);
+				string requestToSend=GetRequestToSend();
 				string html=null;
 				try {
 					ClaimL.RunWaiting(Lan.g(this,"Asking ClaimConnect for the benefits page..."),true,null,
-						() => ClaimConnect.Benefits270(clearinghouse,x12Asked,out html,OpenPmsDentalBusiness.Dentalxchange2016.Format.HTML));
+						() => ClaimConnect.Benefits270(clearinghouse,requestToSend,out html,OpenPmsDentalBusiness.Dentalxchange2016.Format.HTML));
 					_htmlResponse=html;
 				}
 				catch(Exception ex) {
@@ -378,11 +387,10 @@ namespace OpenPmsDental {
 				}
 			}
 			else if(isClaimConnect && string.IsNullOrEmpty(_htmlResponse)) {
-				string x12message=EtransMessageTexts.GetMessageText(EtransCur.EtransMessageTextNum);
 				Etrans etransHtml=null;
 				string x12response="";
 				try {//Similar to x270Controller.RequestBenefits().
-					x12response=ClaimConnect.Benefits270(clearinghouse,x12message,out etransHtml,OpenPmsDentalBusiness.Dentalxchange2016.Format.HTML);
+					x12response=ClaimConnect.Benefits270(clearinghouse,GetRequestToSend(),out etransHtml,OpenPmsDentalBusiness.Dentalxchange2016.Format.HTML);
 				}
 				catch(Exception ex) {
 					FrmFriendlyException frmFriendlyException=new FrmFriendlyException(Lans.g("FormInsPlan","Connection Error:")+"\r\n"+ex.GetType().Name,ex,isUnhandledException:false);
@@ -437,15 +445,11 @@ namespace OpenPmsDental {
 				text=Lan.g(this,"Electronic Benefits Response");
 				g.DrawString(text,fontHeading,Brushes.Black,center-g.MeasureString(text,fontHeading).Width/2,yPos);
 				yPos+=(int)g.MeasureString(text,fontHeading).Height;
-				InsSub insSub=InsSubs.GetSub(this._subNum,new List<InsSub>());
-				InsPlan insPlan=InsPlans.GetPlan(this._planNum,new List<InsPlan>());
-				Patient patient=Patients.GetPat(insSub.Subscriber);
-				text=Lan.g(this,"Subscriber: ")+patient.GetNameFL();
+				text=Lan.g(this,"Subscriber: ")+_benefitRequestData.SubscriberNameFL;
 				g.DrawString(text,fontSubHeading,Brushes.Black,center-g.MeasureString(text,fontSubHeading).Width/2,yPos);
 				yPos+=(int)g.MeasureString(text,fontSubHeading).Height;
-				Carrier carrier=Carriers.GetCarrier(insPlan.CarrierNum);
-				if(carrier.CarrierNum!=0) {//not corrupted
-					text=carrier.CarrierName;
+				if(_benefitRequestData.CarrierName!="") {//not corrupted
+					text=_benefitRequestData.CarrierName;
 					g.DrawString(text,fontSubHeading,Brushes.Black,center-g.MeasureString(text,fontSubHeading).Width/2,yPos);
 				}
 				yPos+=20;
@@ -522,7 +526,8 @@ namespace OpenPmsDental {
 			//CLAIMS-MOVE-10 (E10): with the claims area served the note through updateEtransNote; a refusal is shown and the window stays open.
 			bool isServed;
 			try {
-				isServed=ClaimsLeftoversRouted.SaveEligibilityNote(EtransCur);
+				bool isUnchanged=_benefitRequestData.ETag!=null && EtransCur.Note==_noteStored;//a user who only looks may not be allowed to save it
+				isServed=isUnchanged || ClaimsLeftoversRouted.SaveEligibilityNote(EtransCur,_benefitRequestData.ETag);
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
 				OpenPmsDentalBusiness.Api.ApiLog.Write("CLAIMS-MOVE: updateEtransNote for etrans "+EtransCur.EtransNum+" refused: "+ex.ToLogLine());

@@ -2019,21 +2019,12 @@ namespace OpenPmsDental {
 						EB271.SetInsuranceHistoryDates(formEtrans270Edit.ListEB271sImported,_patPlan.PatNum,_insSub,etransNum271:etrans.AckEtransNum);
 						#region Plan Notes
 						string patName=Patients.GetNameLF(_patPlan.PatNum);
-						DateTime dateTimePlanEnd=DateTime.MinValue;
-						List<DTP271> listDTP271Dates=formEtrans270Edit.ListDTP271s;
-						for(int i=0;i<listDTP271Dates.Count;i++) {
-							string dtpDateStr=DTP271.GetDateStr(listDTP271Dates[i].Segment.Get(2),listDTP271Dates[i].Segment.Get(3));
-							if(listDTP271Dates[i].Segment.Get(1)=="347") {//347 => Plan End
-								dateTimePlanEnd=X12Parse.ToDate(listDTP271Dates[i].Segment.Get(3));
-								if(!isDependentRequest) {
-									textDateTerm.Text=dtpDateStr;
-								}
-							}
-							if(isDependentRequest || listDTP271Dates[i].Segment.Get(1)!="347") {
-								string dtpDescript=DTP271.GetQualifierDescript(listDTP271Dates[i].Segment.Get(1));
-								string note="As of "+DateTime.Today.ToShortDateString()+" - "+patName+": "+Lan.g(this,dtpDescript)+", "+dtpDateStr+"\n";
-								textSubscNote.Text=textSubscNote.Text.Insert(0,note);
-							}
+						List<string> listNotes=DTP271.GetNotes(formEtrans270Edit.ListDTP271s,isDependentRequest,patName,DateTime.Today,out DateTime dateTimePlanEnd,out string textPlanEnd);
+						if(textPlanEnd!="") {
+							textDateTerm.Text=textPlanEnd;
+						}
+						for(int i=0;i<listNotes.Count;i++) {
+							textSubscNote.Text=textSubscNote.Text.Insert(0,listNotes[i]);
 						}
 						#endregion Plan Notes
 						#region Drop plan and add popup

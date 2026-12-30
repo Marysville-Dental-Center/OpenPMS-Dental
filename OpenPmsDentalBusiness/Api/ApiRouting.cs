@@ -236,7 +236,7 @@ namespace OpenPmsDentalBusiness.Api {
 					arrayOperationIds=new[] { "getInsPlansToChoose","getInsPlanEdit","listInsPlanSubscribers","getInsPlanBenefitNotes","getInsSubUse","getDiscountPlan","listDiscountPlans",
 						"listFeeSchedGroups","getFeeSchedNote","listFeeSchedNotes","listDiscountPlanPatients","listRecordUses","listCarriersShown","listInsPlansShown",
 						"countUnusedInsPlans","getProcedureCodeWhole","listFees","listInsBlueBookRules","getDiscountPlanSub","listClearinghouses","getClearinghouseEdit","listInsPlanChanges","listPatPlanChanges","listInsPlans","listBenefits",
-						"listInsSubs","listPatPlans","getProcedureInsuranceHistoryEdit","listInsPendings","listPatients","listInsVerifyWorklist" };
+						"listInsSubs","listPatPlans","getProcedureInsuranceHistoryEdit","listInsPendings","listPatients","listInsVerifyWorklist","getEtransEdit","listInsPlanBenefitRequests" };
 					break;
 				case ApiArea.Claims://READS-RD6, part 2; READS-INSPAY
 					arrayOperationIds=new[] { "getClaimEdit","getClaimsToSend","getClaimHistory","getClaimAttachFile","uploadClaimAttach","getEobFile","getClaimPaymentEdit","listInsurancePayments","listOutstandingClaims",

@@ -8,15 +8,16 @@ using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDental.UI;
 using System.Linq;
+using OpenPmsDentalBusiness.Api.ClaimsArea;
+using OpenPmsDentalBusiness.Api.InsuranceSetup;
 
 namespace OpenPmsDental {
 	public partial class FormBenefitElectHistory:FormODBase {
-		private List<Etrans> listEtrans;
+		private List<BenefitRequestShown> _listBenefitRequestShowns=new List<BenefitRequestShown>();
 		private long _planNum;
 		private long _patPlanNum;
 		public List<Benefit> ListBenefits;
 		private long _subNum;
-		private Patient[] _patientArray;
 		private long _subPatNum;
 		private long _carrierNum;
 		///<summary>The patient whose insurance plan is open.</summary>
@@ -35,14 +36,16 @@ namespace OpenPmsDental {
 		}
 
 		private void FormBenefitElectHistory_Load(object sender,EventArgs e) {
-			FillGrid();
+			if(!FillGrid()) {
+				DialogResult=DialogResult.Cancel;
+			}
 		}
 
-		private void FillGrid(){
-			listEtrans=Etranss.GetList270ForPlan(_planNum,_subNum);
-			List<long> listPatNums=listEtrans.Select(x => x.PatNum).ToList();
-			listPatNums.Add(_subPatNum);
-			_patientArray=Patients.GetMultPats(listPatNums);//Can contain 0.
+		///<summary>False when they cannot be read, which was said; the list stays as it was.</summary>
+		private bool FillGrid(){
+			if(!InsuranceReadsL.TryRead(this,() => _listBenefitRequestShowns=BenefitRequestShown.Read(_planNum,_subNum,_subPatNum))) {
+				return false;
+			}
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			GridColumn column=new GridColumn(Lan.g(this,"Date"),100);
@@ -53,28 +56,28 @@ namespace OpenPmsDental {
 			gridMain.Columns.Add(column);
 			gridMain.ListGridRows.Clear();
 			GridRow row;
-			for(int i=0;i<listEtrans.Count;i++){
+			for(int i=0;i<_listBenefitRequestShowns.Count;i++){
 				row=new GridRow();
-				row.Cells.Add(listEtrans[i].DateTimeTrans.ToShortDateString());
-				//All old 270s do not have a patNum set, so they were subscriber request.
-				long patNum;
-				if(listEtrans[i].PatNum==0) {
-					patNum=_subPatNum;
-				}
-				else {
-					patNum=listEtrans[i].PatNum;
-				}
-				string patName=Patients.GetOnePat(_patientArray,patNum).GetNameLFnoPref();
-				row.Cells.Add(patName);
-				row.Cells.Add(listEtrans[i].Note);
+				row.Cells.Add(_listBenefitRequestShowns[i].Request.DateTimeTrans.ToShortDateString());
+				row.Cells.Add(_listBenefitRequestShowns[i].Name);
+				row.Cells.Add(_listBenefitRequestShowns[i].Request.Note);
 				gridMain.ListGridRows.Add(row);
 			}
 			gridMain.EndUpdate();
+			return true;
 		}
 
 		private void gridMain_CellDoubleClick(object sender,ODGridClickEventArgs e) {
-			Etrans etrans=listEtrans[e.Row];
+			Etrans etrans=_listBenefitRequestShowns[e.Row].Request;
 			if(etrans.Etype==EtransType.Eligibility_CA) {
+				if(InsuranceLists.IsOn() && !ClaimReads.IsOn()) {
+					etrans=Etranss.GetEtrans(etrans.EtransNum);//Edit Transaction reads the rest of it only when the area of claims is read through the API
+					if(etrans==null) {
+						MsgBox.Show(this,"This request was deleted by another user.");
+						FillGrid();
+						return;
+					}
+				}
 				using FormEtransEdit formEtransEdit=new FormEtransEdit();
 				formEtransEdit.EtransCur=etrans;
 				formEtransEdit.ShowDialog();

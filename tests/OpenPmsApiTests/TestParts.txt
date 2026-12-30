@@ -32,6 +32,7 @@
 1 OpenPmsApi.Tests.InsuranceVerificationListTests
 1 OpenPmsApi.Tests.LedgerListsTests
 1 OpenPmsApi.Tests.TransworldHistoryTests
+1 OpenPmsApi.Tests.BenefitRequestTests
 1 OpenPmsApi.Tests.LedgerPaymentTests
 1 OpenPmsApi.Tests.OrthoAutoClaimWindowTests
 1 OpenPmsApi.Tests.OrthoCaseWindowTests

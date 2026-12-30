@@ -191,10 +191,10 @@ namespace OpenPmsDentalBusiness {
 		#endregion Insurance Plan's adjustments
 
 		#region Eligibility
-		///<summary>E10: the 270 window's note (FormEtrans270Edit's Save, Etranss.Update) through updateEtransNote, its ETag read with getEtrans. False
+		///<summary>E10: the 270 window's note (FormEtrans270Edit's Save, Etranss.Update) through updateEtransNote. eTag: what the note was read with; null: it is read with getEtrans. False
 		///when the claims area is not served (the program's own write runs); throws ApiException when refused.</summary>
-		public static bool SaveEligibilityNote(Etrans etrans) {
-			return ClaimsEraRouted.SaveNote(etrans,isEraWindowClosed:false);
+		public static bool SaveEligibilityNote(Etrans etrans,string? eTag=null) {
+			return ClaimsEraRouted.SaveNote(etrans,isEraWindowClosed:false,eTag);
 		}
 		#endregion Eligibility
 	}

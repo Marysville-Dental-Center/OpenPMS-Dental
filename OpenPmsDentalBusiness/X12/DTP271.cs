@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Text;
 
 namespace OpenPmsDentalBusiness {
@@ -11,17 +12,49 @@ namespace OpenPmsDentalBusiness {
 			Segment=segment;
 		}
 
+		///<summary>A text that is no date is shown as it stands.</summary>
 		public static string GetDateStr(string qualifier,string date) {
-			if(qualifier=="D8") {//Segment.Get(2)=="D8") {//single date
-				DateTime dt=X12Parse.ToDate(date);//Segment.Get(3));
-				return dt.ToShortDateString();
+			if(!TryGetDates(qualifier,date,out DateTime dateFrom,out DateTime dateTo)) {
+				return date;
 			}
-			else {
-				string[] strArray=date.Split('-');//Segment.Get(3).Split('-');
-				DateTime dt1=X12Parse.ToDate(strArray[0]);
-				DateTime dt2=X12Parse.ToDate(strArray[1]);
-				return dt1.ToShortDateString()+"-"+dt2.ToShortDateString();
+			return qualifier=="D8" ? dateFrom.ToShortDateString() : dateFrom.ToShortDateString()+"-"+dateTo.ToShortDateString();
+		}
+
+		///<summary>False when the payer's text is no date, or for a range no two dates. dateTo is dateFrom for a single date (D8).</summary>
+		public static bool TryGetDates(string qualifier,string date,out DateTime dateFrom,out DateTime dateTo) {
+			string[] stringArrayDates=qualifier=="D8" ? new[] { date,date } : (date??"").Split('-');
+			dateTo=DateTime.MinValue;
+			return TryGetDate(stringArrayDates[0],out dateFrom) && stringArrayDates.Length>1 && TryGetDate(stringArrayDates[1],out dateTo);
+		}
+
+		private static bool TryGetDate(string text,out DateTime date) {
+			date=DateTime.MinValue;
+			return text!=null && text.Length>=8 && DateTime.TryParseExact(text.Substring(0,8),"yyyyMMdd",CultureInfo.InvariantCulture,DateTimeStyles.None,out date) && date.Year>=1880;
+		}
+
+		///<summary>What the dates of an answer add to the subscriber's note in Edit Insurance Plan, in their order. The end of the plan of the subscriber's own answer goes into the window's box instead
+		///(textPlanEnd, "" for none). datePlanEnd: MinValue for none. A text that is no date is left out of all of them.</summary>
+		public static List<string> GetNotes(List<DTP271> listDTP271s,bool isDependent,string patName,DateTime dateToday,out DateTime datePlanEnd,out string textPlanEnd) {
+			datePlanEnd=DateTime.MinValue;
+			textPlanEnd="";
+			List<string> listNotes=new List<string>();
+			for(int i=0;i<listDTP271s.Count;i++) {
+				X12Segment segment=listDTP271s[i].Segment;
+				if(!TryGetDates(segment.Get(2),segment.Get(3),out DateTime dateFrom,out DateTime _)) {
+					continue;
+				}
+				string dateStr=GetDateStr(segment.Get(2),segment.Get(3));
+				bool isPlanEnd=segment.Get(1)=="347";
+				if(isPlanEnd) {
+					datePlanEnd=dateFrom;
+				}
+				if(isPlanEnd && !isDependent) {
+					textPlanEnd=dateStr;
+					continue;
+				}
+				listNotes.Add("As of "+dateToday.ToShortDateString()+" - "+patName+": "+Lans.g("FormInsPlan",GetQualifierDescript(segment.Get(1)))+", "+dateStr+"\n");
 			}
+			return listNotes;
 		}
 
 		public static string GetQualifierDescript(string code) {

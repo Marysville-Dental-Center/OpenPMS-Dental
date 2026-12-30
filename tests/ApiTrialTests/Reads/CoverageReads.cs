@@ -34,6 +34,19 @@ namespace ApiTrialTests.Reads {
 					return new ReadCase("InsPendingNum "+y,() => InsPendingReviewData.ReadForPats(listPatNums));
 				}).Concat(x.GetNums("SELECT PatNum FROM patient WHERE PatNum NOT IN (SELECT PatNum FROM inspending) ORDER BY PatNum LIMIT 1").Select(y =>
 					new ReadCase("PatNum "+y+", without any",() => InsPendingReviewData.ReadForPats(new List<long> { y })))) };
+			yield return new ReadTrial("A request for benefits with its answer") { Covers=new[] { "BenefitRequestData.Read" },
+				Operations=new[] { ApiOperations.GetEtransEdit,ApiRowTables.Get<DbInsPlan>().List!,ApiRowTables.Get<DbPatient>().List! },Rights=new[] { EnumPermType.FamilyModule,EnumPermType.TPModule },
+				Cases=x => x.GetNums("(SELECT EtransNum FROM etrans WHERE Etype="+(int)EtransType.BenefitInquiry270+" AND AckEtransNum!=0 ORDER BY EtransNum DESC LIMIT 3) UNION (SELECT EtransNum FROM etrans WHERE Etype="
+					+(int)EtransType.BenefitInquiry270+" AND AckEtransNum=0 ORDER BY EtransNum DESC LIMIT 1)").Select(y => new ReadCase("EtransNum "+y,() => ToText(BenefitRequestData.Read(Etranss.GetEtrans(y),
+						Etranss.GetEtrans(y).PlanNum,x.GetNums("SELECT Subscriber FROM inssub WHERE InsSubNum="+Etranss.GetEtrans(y).InsSubNum).FirstOrDefault())))) };
+			yield return new ReadTrial("The history of requests for benefits") { Covers=new[] { "BenefitRequestShown.Read" },Operations=new[] { ApiOperations.ListInsPlanBenefitRequests },
+				Rights=new[] { EnumPermType.FamilyModule,EnumPermType.InsuranceVerification },
+				Cases=x => x.GetNums("(SELECT InsSubNum FROM etrans WHERE InsSubNum!=0 AND Etype IN ("+(int)EtransType.BenefitInquiry270+","+(int)EtransType.Eligibility_CA+") GROUP BY InsSubNum ORDER BY COUNT(*) DESC,InsSubNum LIMIT 3) UNION "
+					+"(SELECT InsSubNum FROM inssub WHERE PlanNum IN (SELECT PlanNum FROM insplan) AND InsSubNum NOT IN (SELECT InsSubNum FROM etrans) ORDER BY InsSubNum LIMIT 1)").Select(y => new ReadCase("InsSubNum "+y,() => {
+						InsSub insSub=InsSubs.GetOne(y);
+						return string.Join("\n",BenefitRequestShown.Read(insSub.PlanNum,y,insSub.Subscriber).Select(z => string.Join("|",z.Request.EtransNum,z.Request.Etype,z.Request.DateTimeTrans.ToString("s"),
+							z.Request.PatNum,z.Name,z.Request.Note)));
+					})) };
 			yield return new ReadTrial("The plans of Trojan's file") { Covers=new[] { "TrojanQueries.GetPendingDeletion","TrojanQueries.GetPlanWithTrojanID" },
 				Operations=new[] { ApiRowTables.Get<DbInsPlan>().List!,ApiRowTables.Get<DbInsSub>().List!,ApiRowTables.Get<DbPatPlan>().List!,ApiRowTables.Get<DbPatient>().List! },Rights=new[] { EnumPermType.FamilyModule },
 				Cases=x => x.GetNums("(SELECT MIN(PlanNum) FROM insplan WHERE TrojanID!='' GROUP BY TrojanID ORDER BY MIN(PlanNum) LIMIT 3) UNION SELECT 0").Select(y => {
@@ -60,6 +73,15 @@ namespace ApiTrialTests.Reads {
 			return "Other rows: "+insHistShown.HasOtherRows+"\n"+string.Join("\n",insHistShown.DictProceduresByRow.Select(x => x.Key+(insHistShown.HashSetRowsWithoutCode.Contains(x.Key) ? " without a code" : "")+": "
 				+string.Join("; ",x.Value.Select(y => string.Join("|",y.ProcNum,y.ProcStatus,y.CodeNum,y.Surf,y.ProcDate.Year<1880 ? "" : y.ProcDate.ToString("yyyy-MM-dd"),
 					y.DateEntryC.Year<1880 ? "" : y.DateEntryC.ToString("yyyy-MM-dd"))))));
+		}
+
+		private static string ToText(BenefitRequestData? benefitRequestData) {
+			if(benefitRequestData==null) {
+				return "gone";
+			}
+			return string.Join("|",benefitRequestData.Request.EtransNum,benefitRequestData.Request.Note,benefitRequestData.Request.PatNum,benefitRequestData.RequestText,benefitRequestData.Answer?.EtransNum,
+				benefitRequestData.Answer?.Etype,benefitRequestData.AnswerText,benefitRequestData.Page,benefitRequestData.GroupNum,benefitRequestData.CarrierName,benefitRequestData.NameLF,benefitRequestData.NameFL,
+				benefitRequestData.SubscriberNameFL);
 		}
 
 		private static string ToText(InsPendingReviewData? insPendingReviewData) {

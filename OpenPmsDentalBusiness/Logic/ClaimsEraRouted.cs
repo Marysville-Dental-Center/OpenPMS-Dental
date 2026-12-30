@@ -13,11 +13,11 @@ namespace OpenPmsDentalBusiness {
 		///<summary>With the claims area served, the transaction's note saved through updateEtransNote (with isEraWindowClosed, also what the ERA
 		///window's close writes: the acknowledgement code, the ERA's summary, the security log); true then. False when not served: the program's own
 		///writes run. Throws ApiException when the API refuses.</summary>
-		public static bool SaveNote(Etrans etrans,bool isEraWindowClosed) {
+		public static bool SaveNote(Etrans etrans,bool isEraWindowClosed,string? eTag=null) {
 			if(!ApiClaims.IsClaimsAreaServed()) {
 				return false;
 			}
-			ApiClaims.UpdateEtransNote(etrans.EtransNum,etrans.Note,isEraWindowClosed);
+			ApiClaims.UpdateEtransNote(etrans.EtransNum,etrans.Note,isEraWindowClosed,eTag);
 			return true;
 		}
 

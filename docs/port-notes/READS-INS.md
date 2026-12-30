@@ -12,7 +12,7 @@ The windows that choose, show and change an insurance plan, for package RD-6 of 
 | 4 | The change logs of a plan and of a coverage | built |
 | 5 | Plans for Family, Add Insurance, Select Insurance Plan's list, Move Subscribers, Insurance History, the review of a pending insurance | built |
 | 6 | The Insurance Verification List | built |
-| 7 | The history of benefit requests of a coverage | waits for the API |
+| 7 | A request for benefits with its answer, and the history of these requests | built |
 | 8 | Trojan's plan files, read when the program starts | built |
 | 9 | The form for a Canadian payer's answer (`FormCCDPrint`) | waits for the API. Read through the API, the program says that it isn't available yet, and nothing is read or printed. When the payer wants the claim in the mail, it says that too: the paper claim is printed from Edit Claim. Everything else for Canada works |
 
@@ -169,3 +169,18 @@ It is **compared** by `tests/ApiTrialTests/Reads/VerifyListReads.cs`; that the w
 
 - In a practice without any employer in its list, the report was empty, so nobody heard of the plans before their patients lost them. The same went for a plan whose employer is gone.
 - A birth date that is not known was printed as 1/1/0001. It is left empty.
+
+## 8. A request for benefits
+
+`BenefitRequestData` (`Api/InsuranceSetup/BenefitRequestReads.cs`) has what the window of a request (270) and its answer (271) shows: both with their messages (`getEtransEdit`, by the reader of [READS-RD6](READS-RD6.md)), the clearinghouse's own page where the connection sends one, the plan's group number and carrier, and the names.
+
+- **A page that the user does not get** is no page: Print prints the window's own list then, as for every other connection.
+- **A request that somebody else deleted** says so and closes. From the database it opened empty.
+- **The note** is saved with the version it was read with, and only when it was changed.
+- **Still read from the database:** the request as it was sent, when Print sends it to ClaimConnect once more for its page.
+
+**Corrected on the way,** both ways: a date of the payer's that is none stopped the window with an error. It is shown as it stands, and Edit Insurance Plan takes it neither into the note nor as the plan's end.
+
+**The history** (`BenefitRequestShown`, `Api/InsuranceSetup/BenefitRequestHistory.cs`) lists the requests for the plan and the subscriber, the oldest first (`listInsPlanBenefitRequests`). A request that is opened from it is read anew, a Canadian one by Edit Transaction.
+
+Both are **compared** by `tests/ApiTrialTests/Reads/CoverageReads.cs`; that the windows show the same both ways is in `tests/OpenPmsApiTests/BenefitRequestTests.cs`.

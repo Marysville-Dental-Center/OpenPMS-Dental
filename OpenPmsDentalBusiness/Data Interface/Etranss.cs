@@ -239,7 +239,7 @@ namespace OpenPmsDentalBusiness{
 			return Db.GetTable(command).Select().Select(x => new Patient { PatNum=PIn.Long(x["PatNum"].ToString()),SSN=PIn.String(x["SSN"].ToString()),Birthdate=PIn.Date(x["Birthdate"].ToString()) }).ToList();
 		}
 
-		///<summary>Gets a list of all 270's and Canadian eligibilities for this plan.</summary>
+		///<summary>Gets a list of all 270's and Canadian eligibilities for this plan, the oldest first.</summary>
 		public static List<Etrans> GetList270ForPlan(long planNum,long insSubNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Etrans>>(MethodBase.GetCurrentMethod(),planNum,insSubNum);
@@ -247,7 +247,8 @@ namespace OpenPmsDentalBusiness{
 			string command="SELECT * FROM etrans WHERE PlanNum="+POut.Long(planNum)
 				+" AND InsSubNum="+POut.Long(insSubNum)
 				+" AND (Etype="+POut.Long((int)EtransType.BenefitInquiry270)
-				+" OR Etype="+POut.Long((int)EtransType.Eligibility_CA)+")";
+				+" OR Etype="+POut.Long((int)EtransType.Eligibility_CA)+")"
+				+" ORDER BY EtransNum";
 			return Crud.EtransCrud.SelectMany(command);
 		}
 
