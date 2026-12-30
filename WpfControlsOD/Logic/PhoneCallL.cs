@@ -16,31 +16,36 @@ namespace OpenPmsDental {
 		///<summary>The numbers that are being dialled: a second click on one, while nothing shows yet, is no second call.</summary>
 		private static readonly ConcurrentDictionary<string,bool> _dictDialing=new ConcurrentDictionary<string,bool>();
 
+		///<summary>Whether a number is being dialled or its message is still shown. For tests, which wait for the end.</summary>
+		public static bool IsDialing => !_dictDialing.IsEmpty;
+
 		///<summary>Dials, once. From a window's thread, which isn't kept waiting; the message comes on that thread. funcDialHere: dials from this computer with a token ("": as the Windows user) and says what
 		///went wrong, "" for nothing. Never throws.</summary>
 		public static async Task CallAsync(Program program,string phoneNumber,Func<string,string> funcDialHere) {
 			if(!_dictDialing.TryAdd(phoneNumber,true)) {
 				return;
 			}
-			string message;
 			try {
-				message=await Task.Run(() => Call(program,phoneNumber,funcDialHere));
-			}
-			catch(Exception ex) {
-				FailureLog.Write("A call through program link "+program.ProgramNum+" ended with an error",ex);
-				message=GetTextUnknown();
+				string message;
+				try {
+					message=await Task.Run(() => Call(program,phoneNumber,funcDialHere));
+				}
+				catch(Exception ex) {
+					FailureLog.Write("A call through program link "+program.ProgramNum+" ended with an error",ex);
+					message=GetTextUnknown();
+				}
+				if(message=="") {
+					return;
+				}
+				if(ActionMessageOverride!=null) {
+					ActionMessageOverride(message);
+					return;
+				}
+				MsgBox.Show(message);
 			}
 			finally {
 				_dictDialing.TryRemove(phoneNumber,out _);
 			}
-			if(message=="") {
-				return;
-			}
-			if(ActionMessageOverride!=null) {
-				ActionMessageOverride(message);
-				return;
-			}
-			MsgBox.Show(message);
 		}
 
 		private static string Call(Program program,string phoneNumber,Func<string,string> funcDialHere) {

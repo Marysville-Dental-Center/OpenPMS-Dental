@@ -37,6 +37,7 @@ namespace OpenPmsApi.Tests {
 
 		[TestCleanup]
 		public void TestCleanup() {
+			bool isDialEnded=System.Threading.SpinWait.SpinUntil(() => !PhoneCallL.IsDialing,TimeSpan.FromSeconds(60));//with the server and the message's place still there
 			ProgramLinkCredentialsL.ActionMessageOverride=null;
 			PhoneCallL.ActionMessageOverride=null;
 			ProgramLinkCredentialsL.FuncShowOverride=null;
@@ -46,6 +47,7 @@ namespace OpenPmsApi.Tests {
 			FillCaches();
 			List<string> listLog=_kit.ListLog;
 			_kit.Dispose();
+			Assert.IsTrue(isDialEnded,"A call goes on beside the tests after this one.");
 			foreach(string secret in new[] { SECRET,TOKEN,PHONE }) {
 				Assert.IsFalse(listLog.Concat(_listMessages).Any(x => x.Contains(secret)),"A credential, or a telephone number, in the log or in a message.");
 			}
@@ -368,10 +370,10 @@ namespace OpenPmsApi.Tests {
 			List<string> listDialed=new List<string>();
 			_kit.TakeRequests();
 			_listMessages.Clear();
-			PhoneCallL.CallAsync(program,PHONE,token => {
+			Assert.IsTrue(PhoneCallL.CallAsync(program,PHONE,token => {
 				listDialed.Add("'"+token+"'");
 				return textHere;
-			}).Wait(TimeSpan.FromSeconds(30));
+			}).Wait(TimeSpan.FromSeconds(30)));
 			CollectionAssert.AreEqual(new[] { "POST /programs/1/PhoneCall" },_kit.TakeRequests());
 			return (string.Join(",",listDialed),string.Join("|",_listMessages));
 		}
@@ -432,6 +434,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(2,countdownEvent.CurrentCount,"No answer yet.");
 			manualResetEventSlim.Set();
 			Assert.IsTrue(countdownEvent.Wait(TimeSpan.FromSeconds(30)));
+			Assert.IsTrue(System.Threading.SpinWait.SpinUntil(() => !PhoneCallL.IsDialing,TimeSpan.FromSeconds(30)),"The answers were taken.");
 			CollectionAssert.AreEqual(new[] { "POST /programs/1/PhoneCall","POST /programs/1/PhoneCall" },_kit.TakeRequests());
 			Assert.AreEqual(0,_listMessages.Count);
 		}
