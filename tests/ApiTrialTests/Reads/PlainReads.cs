@@ -167,6 +167,8 @@ namespace ApiTrialTests.Reads {
 			yield return MakeOfClaimProcs("ClaimProcs.GetForProcs","ProcNum",x => ClaimProcs.GetForProcs(x));
 			yield return MakeOfClaimProcs("ClaimProcs.GetForProcs, some statuses","ProcNum",x => ClaimProcs.GetForProcs(x,new List<ClaimProcStatus> { ClaimProcStatus.Received,ClaimProcStatus.Estimate }));
 			yield return MakeOfClaimProcs("ClaimProcs.RefreshForClaims","ClaimNum",ClaimProcs.RefreshForClaims);
+			yield return MakeOfClaimProcs("ClaimProcs.GetClaimWriteOffTotal","ClaimNum",x => x.Take(40).SelectMany(y => ClaimProcs.RefreshForClaims(new List<long> { y }).GroupBy(z => z.ProcNum)
+				.Select(z => new ClaimProc { ClaimProcNum=z.Min(a => a.ClaimProcNum),ClaimNum=y,ProcNum=z.Key,WriteOff=ClaimProcs.GetClaimWriteOffTotal(y,z.Key,new List<ClaimProc>()) })).ToList());
 			yield return MakeByKey("Appointments.GetOneApt","appointment","AptNum",ApiRowTables.Get<Appointment>().Get!,new[] { EnumPermType.AppointmentsModule,EnumPermType.ChartModule },Appointments.GetOneApt,
 				"AppointmentCalls.IsPlainReadOn");
 			yield return MakeByPatient("Allergies.GetPatientData","AllergyNum",new[] { ApiRowTables.Get<OpenPmsDentalBusiness.Allergy>().List! },new[] { EnumPermType.ChartModule,EnumPermType.FamilyModule },Allergies.GetPatientData);

@@ -192,6 +192,14 @@ namespace ApiTrialTests.Reads {
 				.Concat(EachThere(x,"fee","CodeNum",y => Fees.GetFeesForCodeNoOverrides(y).OrderBy(z => z.FeeNum).ToList(),"without overrides")),columnsLeftOut:ApiRowTables.Get<Fee>().NotServed.Keys.ToList());
 			yield return MakeRows<OpenPmsDentalBusiness.ClaimPayment>("one insurance payment",new[] { "ClaimPayments.GetOne" },"",x => GetNums(x,"claimpayment","ClaimPaymentNum").Select(y => Ask("ClaimPaymentNum "+y,
 				() => new[] { ClaimPayments.GetOne(y) }.Where(z => z!=null).ToList())));
+			yield return MakeRows<OpenPmsDentalBusiness.ClaimPayment>("the primary's payments with scans",new[] { "PrimaryEobs.GetPayments" },"",
+				x => x.GetNums("SELECT DISTINCT claim.ClaimNum FROM claim INNER JOIN claimproc ON claimproc.ClaimNum=claim.ClaimNum INNER JOIN claimproc other ON other.ProcNum=claimproc.ProcNum INNER JOIN eobattach ON "
+					+"eobattach.ClaimPaymentNum=other.ClaimPaymentNum WHERE claim.ClaimType='S' AND other.ClaimPaymentNum>0 AND other.ProcNum>0 ORDER BY claim.ClaimNum DESC LIMIT 5").Select(y => Ask("ClaimNum "+y,
+				() => OpenPmsDentalBusiness.Eclaims.PrimaryEobs.GetPayments(Claims.GetClaim(y)).ConvertAll(z => {
+					OpenPmsDentalBusiness.ClaimPayment claimPayment=z.ClaimPayment.Copy();
+					claimPayment.Note=z.ListEobAttaches.Count+" scans, "+z.CountOtherPatients+" other patients";
+					return claimPayment;
+				}))));
 			yield return MakeRows<OpenPmsDentalBusiness.ClaimTracking>("a claim's custom tracking",new[] { "ClaimTrackings.RefreshForClaim","ClaimTrackings.GetForClaim" },"ClaimTrackingNum",x => GetNums(x,"claimtracking","ClaimNum").Select(y => Ask("ClaimNum "+y,
 				() => ClaimTrackings.GetForClaim(y).OrderBy(z => z.ClaimTrackingNum).Concat(ClaimTrackings.RefreshForClaim(ClaimTrackingType.StatusHistory,y).OrderBy(z => z.ClaimTrackingNum)).ToList())));
 			yield return MakeRows<OpenPmsDentalBusiness.Etrans>("how claims were sent",new[] { "OpenPmsApiClaimDelivery.GetHistoryForClaims" },"EtransNum",x => new[] {

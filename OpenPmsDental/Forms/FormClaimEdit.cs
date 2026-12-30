@@ -2446,8 +2446,10 @@ namespace OpenPmsDental{
 				ViewPreAuthEobs();
 				return;
 			}
-			List<long> listLongClaimPaymentNums=_listClaimProcsForClaim.FindAll(x => x.ClaimPaymentNum!=0).Select(x => x.ClaimPaymentNum).ToList();
-			List<ClaimPayment> listClaimPayments=ClaimPayments.GetClaimPaymentsWithEobAttach(listLongClaimPaymentNums);
+			List<ClaimPayment> listClaimPayments=GetClaimPaymentsWithEob();
+			if(listClaimPayments==null) {
+				return;
+			}
 			ClaimPayment claimPayment=null;
 			switch(listClaimPayments.Count) {
 				case 0:
@@ -3000,7 +3002,10 @@ namespace OpenPmsDental{
 			//PRIMARY-EOB: for a secondary claim through the OpenPMS API, Attach Images shows the primary's EOB pages too, at the top.
 			List<PrimaryEobPayment> listPrimaryEobPayments=new List<PrimaryEobPayment>();
 			if(OpenPmsApiClaimAttachments.IsApiConnection(_clearinghouse) && _claim.ClaimType=="S") {
-				listPrimaryEobPayments=PrimaryEobs.GetPayments(_claim);
+				listPrimaryEobPayments=GetPrimaryEobPayments();
+				if(listPrimaryEobPayments==null) {
+					return;
+				}
 			}
 			AttachImages(listPrimaryEobPayments);
 		}
@@ -3008,7 +3013,10 @@ namespace OpenPmsDental{
 		///<summary>PRIMARY-EOB (docs/specs/primary-eob-attach.md, section 1): Attach Images opened at the primary claims' insurance payments with EOB
 		///scans, the first folders; a message instead when there is none.</summary>
 		private void butAttachPrimaryEob_Click(object sender,EventArgs e) {
-			List<PrimaryEobPayment> listPrimaryEobPayments=PrimaryEobs.GetPayments(_claim);
+			List<PrimaryEobPayment> listPrimaryEobPayments=GetPrimaryEobPayments();
+			if(listPrimaryEobPayments==null) {
+				return;
+			}
 			if(listPrimaryEobPayments.Count==0) {
 				MsgBox.Show(this,"The primary claim has no insurance payment with an EOB scanned. Scan it in the payment's EOB window (Batch Insurance, EOB), "
 					+"or let the OpenPMS API find the primary's ERA.");
@@ -4452,7 +4460,11 @@ namespace OpenPmsDental{
 				MessageBox.Show(Lan.g(this,"You cannot delete this claim while status is Received.  You will have to change the status first."));
 				return;
 			}
-			List<long> listETrans835Attaches=Etrans835Attaches.GetForClaimNums(_claim.ClaimNum).Select(x => x.Etrans835AttachNum).ToList();
+			List<long> listETrans835Attaches=new List<long>();
+			bool isOnEra;
+			if(!TryGetIsOnEra(listETrans835Attaches,out isOnEra)) {
+				return;
+			}
 			//25.2: EOBs attached to a preauth are deleted with it (files and rows), which needs ImageDelete.
 			List<EobAttach> listEobAttachesPreAuth=new List<EobAttach>();
 			if(_claim.ClaimType=="PreAuth"){
@@ -4472,7 +4484,7 @@ namespace OpenPmsDental{
 					}
 				}
 				string msgAttaches="";
-				if(listETrans835Attaches.Count>0) {
+				if(isOnEra) {
 					msgAttaches="This claim is attached to at least one ERA."
 					+"\r\nDeleting the claim will unassociate this claim from the ERA."
 					+"\r\n";
@@ -4489,7 +4501,7 @@ namespace OpenPmsDental{
 			}
 			else{
 				string msgAttaches="";
-				if(listETrans835Attaches.Count>0) {
+				if(isOnEra) {
 					msgAttaches="This claim is attached to at least one ERA."
 					+"\r\nDeleting the claim will unassociate this claim from the ERA"
 					+"\r\nand the associated ERA will need to be edited before it can be Finalized."
@@ -4598,6 +4610,9 @@ namespace OpenPmsDental{
 
 		///<summary>Sets _blueBookEstimateData if it is null, then returns it.</summary>
 		private BlueBookEstimateData GetBlueBookEstimateData() {
+			if(IsReadThroughApi) {
+				return null;//only what the program writes with a payment itself needs it; the API writes it with the rows
+			}
 			if(_blueBookEstimateData==null) {
 				List<Procedure> listProcedures=_listProcedures.FindAll(x => _listClaimProcsForClaim.Any(y => y.ProcNum==x.ProcNum));
 				_blueBookEstimateData=new BlueBookEstimateData(_listInsPlans,_listInsSubs,_listPatPlans,listProcedures,ListSubstitutionLinks);
@@ -4816,12 +4831,14 @@ namespace OpenPmsDental{
 		private void SaveCleanup(){
 			DateTime dateTimeClaimSecEdit=_claim.SecDateTEdit;//Preserve the date prior to any claim updates effecting it.
 			if(_isDeleting) {
-				InsBlueBooks.DeleteByClaimNums(_claim.ClaimNum);
+				if(!IsReadThroughApi) {//else the API's, with the claim
+					InsBlueBooks.DeleteByClaimNums(_claim.ClaimNum);
+				}
 				DialogResult=DialogResult.OK;
 				CloseIfBesideProgram();//FB-2d-1 part C: DialogResult alone closes only a blocking window
 				return;
 			}
-			InsBlueBooks.SynchForClaimNums(_claim.ClaimNum);
+			InsBlueBooks.SynchForClaimNums(_claim.ClaimNum);//FALLBACK until saveClaimEdit brings the blue book's rows of the claim up to date
 			if(IsNew) {
 				if(!OpenPmsApiClearinghouse.IsClaimsAreaTheApis()) {//CLAIMS-MOVE-7: saveClaimEdit with IsNew wrote it (G14)
 					SecurityLogs.MakeLogEntry(PermissionClaimEdit,_patient.PatNum,"New claim created for "+RecordReferenceText.Of(RecordKind.Patient,_patient.PatNum),
@@ -4866,7 +4883,7 @@ namespace OpenPmsDental{
 					&& !(receivedAsNoPay && OpenPmsApiClearinghouse.IsClaimsAreaTheApis()))
 				{
 					List<Claim> listClaims=Claims.GetNextOrdinalClaimsNotReceived(_listClaimProcsForClaim,includeHoldForInProcess:true);
-					List<Benefit> listBenefits=Benefits.GetAllForPatPlans(_listPatPlans,_listInsSubs);
+					List<Benefit> listBenefits=IsClaimsAreaServedNow() ? null : Benefits.GetAllForPatPlans(_listPatPlans,_listInsSubs);
 					for(int i=0;i<listClaims.Count;i++) {
 						//Combined review (2026-11-01): the lookup loads no attachments and CalculateAndUpdate's save rewrites claimattach from the claim, so
 						//load them first (the medical EOB the Medical EOB prompt just attached to the dental primary claim among them).
@@ -4910,7 +4927,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			if(!IsNew) {
-				InsBlueBooks.SynchForClaimNums(_claim.ClaimNum);
+				InsBlueBooks.SynchForClaimNums(_claim.ClaimNum);//FALLBACK until receiveClaimPayment and saveClaimEdit do it for what was saved before the window is closed
 				return;
 			}
 			if(_claim.InsPayAmt>0) {

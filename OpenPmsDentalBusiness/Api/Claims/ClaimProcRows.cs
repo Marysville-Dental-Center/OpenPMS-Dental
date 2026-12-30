@@ -27,6 +27,11 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 			return List(new ClaimProcFilter { ProcNums=ToKeys(enumerableProcNums),Statuses=listClaimProcStatuses==null || listClaimProcStatuses.Count==0 ? null : listClaimProcStatuses.Distinct().ToList() });
 		}
 
+		///<summary>Of one insurance payment, of every patient that it pays.</summary>
+		public static List<DbClaimProc> GetOfPayment(long claimPaymentNum) {
+			return claimPaymentNum<=0 ? new List<DbClaimProc>() : List(new ClaimProcFilter { ClaimPaymentNum=claimPaymentNum });
+		}
+
 		public static List<DbClaimProc> GetOfClaims(IEnumerable<long> enumerableClaimNums) {
 			return List(new ClaimProcFilter { ClaimNums=ToKeys(enumerableClaimNums) });
 		}

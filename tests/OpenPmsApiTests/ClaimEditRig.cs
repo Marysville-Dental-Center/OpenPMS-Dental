@@ -28,6 +28,7 @@ namespace OpenPmsApi.Tests {
 		public List<B.InsPlan> InsPlans=new List<B.InsPlan>();
 		public List<B.Patient> People=new List<B.Patient>();
 		public List<B.ClaimPayment> Payments=new List<B.ClaimPayment>();
+		public List<long> ClaimPaymentNumsWithEob=new List<long>();
 		public List<B.ClaimTracking> Trackings=new List<B.ClaimTracking>();
 		public List<B.ClaimValCodeLog> ValueCodes=new List<B.ClaimValCodeLog>();
 		public B.ClaimCondCodeLog? ConditionCodes;
@@ -75,7 +76,7 @@ namespace OpenPmsApi.Tests {
 				["PatPlans"]=ToArray(PatPlans),["InvalidPatPlans"]=new JsonArray(),["InsSubs"]=ToArray(InsSubs),["InsPlans"]=ToArray(InsPlans),
 				["People"]=ToFacts(People.Select(x => new ClaimWindowPerson { PatNum=x.PatNum,LName=x.LName,FName=x.FName,MiddleI=x.MiddleI,Preferred=x.Preferred })),
 				["Payments"]=ToFacts(Payments.Select(x => new ClaimEditDataPaymentsItem { ClaimPaymentNum=x.ClaimPaymentNum,CheckDate=DateOnly.FromDateTime(x.CheckDate),CheckNum=x.CheckNum,BankBranch=x.BankBranch,
-					Note=x.Note,PayType=x.PayType,IsPartial=x.IsPartial,InsPayAmt=(decimal)ClaimProcs.Where(y => y.ClaimPaymentNum==x.ClaimPaymentNum).Sum(y => y.InsPayAmt) })),
+					Note=x.Note,PayType=x.PayType,IsPartial=x.IsPartial,HasEob=ClaimPaymentNumsWithEob.Contains(x.ClaimPaymentNum),InsPayAmt=(decimal)ClaimProcs.Where(y => y.ClaimPaymentNum==x.ClaimPaymentNum).Sum(y => y.InsPayAmt) })),
 				["Trackings"]=ToArray(Trackings),["ValueCodes"]=ToArray(ValueCodes),["ConditionCodes"]=ConditionCodes==null ? null : ToJson(ConditionCodes),
 				["MissingTeeth"]=new JsonArray(MissingTeeth.Select(x => (JsonNode)x!).ToArray()),
 				["ExtractedTeeth"]=ToFacts(Procedures.Where(x => x.ProcStatus==B.ProcStat.EO).Select(x => new ClaimEditDataExtractedTeethItem { ToothNum=x.ToothNum,ProcDate=DateOnly.FromDateTime(x.ProcDate) })),
@@ -276,6 +277,7 @@ namespace OpenPmsApi.Tests {
 			claimEditFacts.InsPlans=claimEditFacts.InsSubs.Select(x => Crud.InsPlanCrud.SelectOne(x.PlanNum)).ToList();
 			claimEditFacts.People=new[] { claim.PatNum }.Concat(claimEditFacts.InsSubs.Select(x => x.Subscriber)).Distinct().Select(x => Crud.PatientCrud.SelectOne(x)).ToList();
 			claimEditFacts.Payments=claimEditFacts.ClaimProcs.Select(x => x.ClaimPaymentNum).Where(x => x!=0).Distinct().Select(x => Crud.ClaimPaymentCrud.SelectOne(x)).ToList();
+			claimEditFacts.ClaimPaymentNumsWithEob=B.ClaimPayments.GetClaimPaymentsWithEobAttach(claimEditFacts.Payments.Select(x => x.ClaimPaymentNum).ToList()).Select(x => x.ClaimPaymentNum).ToList();
 			claimEditFacts.Attachments=Crud.ClaimAttachCrud.SelectMany("SELECT * FROM claimattach WHERE ClaimNum="+claimNum).Select(x => (x,(string?)null)).ToList();
 			claimEditFacts.Trackings=Crud.ClaimTrackingCrud.SelectMany("SELECT * FROM claimtracking WHERE ClaimNum="+claimNum+" ORDER BY DateTimeEntry");
 			claimEditFacts.ValueCodes=Crud.ClaimValCodeLogCrud.SelectMany("SELECT * FROM claimvalcodelog WHERE ClaimNum="+claimNum);

@@ -334,7 +334,14 @@ namespace OpenPmsDental {
 		private bool SaveGridChanges(bool skipChecks=false){
 			//FB-2a.4: By Procedure's checks and the values applied, from ClaimPayEntry.
 			List<ClaimPayEntryRow> listRows=GetRows();
-			string error=ClaimPayEntry.GetRowsError(ClaimProcArray,listRows,i => ClaimPayEntry.GetOtherWriteOffTotal(ClaimProcArray,i));
+			string error;
+			try {
+				error=ClaimPayEntry.GetRowsError(ClaimProcArray,listRows);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				ClaimL.ShowCreditsNotRead(ex);
+				return false;
+			}
 			if(error!="") {
 				MessageBox.Show(this,error);
 				return false;

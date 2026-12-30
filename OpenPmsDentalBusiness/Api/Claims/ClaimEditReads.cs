@@ -130,6 +130,8 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 		///<summary>Null: none, or the last sending did not go through the API.</summary>
 		public ClearinghouseDelivery? Delivery { get; }
 		public IReadOnlyList<long> ListEraEtransNums { get; }
+		///<summary>Of the claim's payments, those with a scanned EOB.</summary>
+		public IReadOnlyList<long> ListClaimPaymentNumsWithEob { get; private set; }=Array.Empty<long>();
 		public bool HasPreAuthEob { get; }
 		///<summary>With ClaimEditParts.PaymentEntry, else null.</summary>
 		public IReadOnlyList<DbPayPlan>? ListPayPlans { get; }
@@ -214,7 +216,9 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 			loadData.ListClaimValCodes=ReadRows<DbClaimValCodeLog>(jsonObject,"ValueCodes");
 			JsonObject? jsonObjectCodes=NeedOrNull(jsonObject,"ConditionCodes");
 			loadData.ClaimCondCodeLogCur=jsonObjectCodes==null ? null : ReadRow<DbClaimCondCodeLog>(jsonObjectCodes);
-			loadData.TablePayments=MakeTablePayments(ReadFacts<List<ClaimEditDataPaymentsItem>>(Need(jsonObject,"Payments"),"Payments"));
+			List<ClaimEditDataPaymentsItem> listPayments=ReadFacts<List<ClaimEditDataPaymentsItem>>(Need(jsonObject,"Payments"),"Payments");
+			loadData.TablePayments=MakeTablePayments(listPayments);
+			ListClaimPaymentNumsWithEob=listPayments.FindAll(x => x.HasEob).ConvertAll(x => x.ClaimPaymentNum);
 			loadData.ListCustomStatusEntries=ReadRows<DbClaimTracking>(jsonObject,"Trackings");
 			loadData.ListToothInitials=new List<OpenPmsDentalBusiness.ToothInitial>();
 			loadData.ListMissingTeeth=ReadFacts<List<string>>(Need(jsonObject,"MissingTeeth"),"MissingTeeth");

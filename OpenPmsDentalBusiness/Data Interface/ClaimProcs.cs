@@ -1701,17 +1701,24 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Returns the sum of all claimproc writeoff amounts for the specified claim.  If there are claimprocs provided in the list it will not include those in the sum.</summary>
 		public static double GetClaimWriteOffTotal(long claimNum,long procNum,List<ClaimProc> listClaimProcsExclude) {
+			if(Api.ClaimsArea.ClaimProcRows.IsOn()) {//PLAIN-READS
+				return SumWriteOffs(Api.ClaimsArea.ClaimProcRows.GetOfClaims(new[] { claimNum }),procNum,listClaimProcsExclude);
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetDouble(MethodBase.GetCurrentMethod(),claimNum,procNum,listClaimProcsExclude);
 			}
 			string command="SELECT * FROM claimproc WHERE ClaimNum="+POut.Long(claimNum)+" AND ProcNum="+POut.Long(procNum)+" AND Status IN("+(int)ClaimProcStatus.Received+","+(int)ClaimProcStatus.Supplemental+")";
-			List<ClaimProc> listClaimProcs=Crud.ClaimProcCrud.SelectMany(command);
+			return SumWriteOffs(Crud.ClaimProcCrud.SelectMany(command),procNum,listClaimProcsExclude);
+		}
+
+		///<summary>What GetClaimWriteOffTotal sums, of the claim's rows. Rows of other procedures, and those that are not received, don't count.</summary>
+		public static double SumWriteOffs(List<ClaimProc> listClaimProcsOfClaim,long procNum,List<ClaimProc> listClaimProcsExclude) {
 			decimal writeoffTotal=0;//decimal used to prevent rounding errors.
-			for(int i=0;i<listClaimProcs.Count;i++){
-				if(listClaimProcsExclude.Exists(x => x.ClaimProcNum==listClaimProcs[i].ClaimProcNum)) {
+			foreach(ClaimProc claimProc in listClaimProcsOfClaim.FindAll(x => x.ProcNum==procNum && x.Status.In(ClaimProcStatus.Received,ClaimProcStatus.Supplemental))) {
+				if(listClaimProcsExclude.Exists(x => x.ClaimProcNum==claimProc.ClaimProcNum)) {
 					continue;//Don't sum together the current claimprocs that are being edited.
 				}
-				writeoffTotal+=(decimal)listClaimProcs[i].WriteOff;
+				writeoffTotal+=(decimal)claimProc.WriteOff;
 			}
 			return (double)writeoffTotal;
 		}

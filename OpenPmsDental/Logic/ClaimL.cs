@@ -1716,13 +1716,25 @@ namespace OpenPmsDental {
 		///<summary>Returns true if a procedure is over-credited in a way that violates one of the preferences that blocks insurance overpayment.
 		///This is in ClaimL because the methods called will show message boxes.</summary>
 		public static bool AreCreditsGreaterThanProcFee(List<ClaimProc> listClaimProcsHypothetical) {
-			if(IsInitialPrimaryInsGreaterThanProcFees(listClaimProcsHypothetical)){
+			try {
+				if(IsInitialPrimaryInsGreaterThanProcFees(listClaimProcsHypothetical)){
+					return true;
+				}
+				if(AreWriteOffsGreaterThanProcFees(listClaimProcsHypothetical)){
+					return true;
+				}
+				return AreAllCreditsGreaterThanProcFees(listClaimProcsHypothetical);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				ShowCreditsNotRead(ex);
 				return true;
 			}
-			if(AreWriteOffsGreaterThanProcFees(listClaimProcsHypothetical)){
-				return true;
-			}
-			return AreAllCreditsGreaterThanProcFees(listClaimProcsHypothetical);
+		}
+
+		///<summary>What else was credited to the procedures could not be read through the OpenPMS API, so a payment that is typed is not checked, and not taken.</summary>
+		public static void ShowCreditsNotRead(OpenPmsDentalBusiness.Api.ApiException apiException) {
+			OpenPmsDentalBusiness.Api.ApiLog.Write("READS-RD6: what is credited to the procedures of a payment was not read: "+apiException.ToLogLine());
+			MessageBox.Show(Lan.g("ClaimL","The payment can't be checked now, so it was not taken. What you typed stays. Try again.")+"\r\n"+ClaimsAreaRouted.GetUserText(apiException));
 		}
 
 		///<summary>Returns true if the sum of all credits are not allowed to exceed adjusted procedure fees and one or more procedures are over-credited.

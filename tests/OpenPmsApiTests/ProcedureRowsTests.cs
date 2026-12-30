@@ -10,8 +10,11 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.AppointmentsArea;
+using OpenPmsDentalBusiness.Eclaims;
 using Appointment=OpenPmsDentalBusiness.Appointment;
 using Claim=OpenPmsDentalBusiness.Claim;
+using ClaimPayment=OpenPmsDentalBusiness.ClaimPayment;
+using EobAttach=OpenPmsDentalBusiness.EobAttach;
 using ClaimProc=OpenPmsDentalBusiness.ClaimProc;
 using ProcNote=OpenPmsDentalBusiness.ProcNote;
 using Procedure=OpenPmsDentalBusiness.Procedure;
@@ -149,6 +152,53 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(3,_kit.TakeRequests().Count);
 			Assert.AreEqual(0,ClaimProcs.RefreshForProcs(new List<long>()).Count);
 			Assert.AreEqual(0,_kit.TakeRequests().Count);
+		}
+
+		///<summary>What else was written off of a row's procedure on its claim (By Procedure, the payments typed into Edit Claim): received and supplemental rows alone, without those that are typed on; the
+		///claim's rows are read once for all rows, and not at all when nothing is written off.</summary>
+		[TestMethod]
+		public void WriteOffsOfAClaim_AreReadOnce() {
+			long Add(long procNum,string status,double writeOff) => _kit.Add<ClaimProc>(new JsonObject { ["PatNum"]=PATIENT,["ProcNum"]=procNum,["ClaimNum"]=51,["Status"]=status,["WriteOff"]=writeOff });
+			Add(41,"Received",10.1);
+			Add(41,"Supplemental",0.2);
+			Add(41,"NotReceived",50);
+			Add(42,"Received",7);
+			long typed=Add(41,"Supplemental",-3);
+			long typedOther=Add(42,"Supplemental",-1);
+			_kit.TakeRequests();
+			ClaimProc MakeRow(long claimProcNum,long procNum) => new ClaimProc { ClaimProcNum=claimProcNum,ClaimNum=51,ProcNum=procNum,Status=ClaimProcStatus.Supplemental,Remarks="" };
+			ClaimProc[] arrayClaimProcs={ MakeRow(typed,41),MakeRow(typedOther,42) };
+			Assert.AreEqual(10.3,ClaimProcs.GetClaimWriteOffTotal(51,41,arrayClaimProcs.ToList()));
+			Assert.AreEqual(1,_kit.TakeRequests().Count);
+			string GetError(string writeOff,string writeOffOther) => ClaimPayEntry.GetRowsError(arrayClaimProcs,new[] { writeOff,writeOffOther }
+				.Zip(arrayClaimProcs,(x,y) => { ClaimPayEntryRow row=ClaimPayEntryRow.FromClaimProc(y,isPayTrackingShown:false);row.WriteOff=x;return row; }).ToArray());
+			Assert.AreEqual("",GetError("-10.3","-7"));
+			Assert.AreEqual("GET /claimprocs?ClaimNums=51",string.Join("\n",_kit.TakeRequests()));
+			StringAssert.Contains(GetError("-10.4","0"),"1 ");
+			StringAssert.Contains(GetError("0","-7.5"),"2 ");
+			_kit.TakeRequests();
+			Assert.AreEqual("",GetError("",""));
+			Assert.AreEqual(0,_kit.TakeRequests().Count);
+		}
+
+		///<summary>For Attach Images of a secondary claim: the primary's payments with scans, and how many other patients each one pays.</summary>
+		[TestMethod]
+		public void ThePrimarysPayments_WithTheirScans() {
+			long Add(string claimType,long patNum) => _kit.Add<Claim>(new JsonObject { ["PatNum"]=patNum,["ClaimType"]=claimType,["ClaimStatus"]="R" });
+			long primary=Add("P",PATIENT);
+			long secondary=Add("S",PATIENT);
+			long ofAnother=Add("P",22);
+			long payment=_kit.Add<ClaimPayment>(new JsonObject { ["CarrierName"]="Synthetic Dental",["CheckNum"]="1001" });
+			long paymentNoScan=_kit.Add<ClaimPayment>(new JsonObject { ["CarrierName"]="Synthetic Dental" });
+			_kit.Add<EobAttach>(new JsonObject { ["ClaimPaymentNum"]=payment,["FileName"]="synthetic.jpg" });
+			void AddRow(long claimNum,long patNum,long procNum,long claimPaymentNum) => _kit.Add<ClaimProc>(new JsonObject { ["PatNum"]=patNum,["ProcNum"]=procNum,["ClaimNum"]=claimNum,["ClaimPaymentNum"]=ToKey(claimPaymentNum),
+				["Status"]="Received" });
+			AddRow(primary,PATIENT,41,payment);
+			AddRow(primary,PATIENT,42,paymentNoScan);
+			AddRow(secondary,PATIENT,41,0);
+			AddRow(ofAnother,22,43,payment);
+			PrimaryEobPayment primaryEobPayment=PrimaryEobs.GetPayments(new Claim { ClaimNum=secondary,ClaimType="S",PatNum=PATIENT }).Single();
+			Assert.AreEqual((payment,"1001",1,1),(primaryEobPayment.ClaimPayment.ClaimPaymentNum,primaryEobPayment.ClaimPayment.CheckNum,primaryEobPayment.ListEobAttaches.Count,primaryEobPayment.CountOtherPatients));
 		}
 
 		[TestMethod]

@@ -244,6 +244,8 @@ namespace OpenPmsApi.Tests {
 					}
 				}
 				CollectionAssert.AreEqual(ToothInitials.GetMissingOrHiddenTeeth(loadData.ListToothInitials),loadDataApi.ListMissingTeeth);
+				CollectionAssert.AreEqual(ClaimPayments.GetClaimPaymentsWithEobAttach(loadData.ListClaimProcs.Where(x => x.ClaimNum==claimNum && x.ClaimPaymentNum!=0).Select(x => x.ClaimPaymentNum).ToList())
+					.Select(x => x.ClaimPaymentNum).OrderBy(x => x).ToList(),claimEditData.ListClaimPaymentNumsWithEob.OrderBy(x => x).ToList());
 			}
 			Assert.IsTrue(count>700,"Compared: "+count);
 		}

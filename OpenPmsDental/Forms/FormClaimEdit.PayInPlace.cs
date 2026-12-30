@@ -471,7 +471,14 @@ namespace OpenPmsDental {
 			for(int i=0;i<listStaged.Count;i++) {
 				listRows.Add(PayInPlace_GetTypedRow(listStaged[i]));
 			}
-			string error=ClaimPayEntry.GetRowsError(listStaged,listRows,i => ClaimPayEntry.GetOtherWriteOffTotal(listStaged,i));
+			string error;
+			try {
+				error=ClaimPayEntry.GetRowsError(listStaged,listRows);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				ClaimL.ShowCreditsNotRead(ex);
+				return false;
+			}
 			if(error!="") {
 				MessageBox.Show(this,error);
 				return false;

@@ -366,6 +366,18 @@ namespace OpenPmsDentalBusiness {
 			return ClaimProcs.GetClaimWriteOffTotal(listClaimProcs[0].ClaimNum,listClaimProcs[index].ProcNum,listClaimProcs.ToList());
 		}
 
+		///<summary>GetRowsError with GetOtherWriteOffTotal. Through the OpenPMS API the claim's rows are read once for all, when the first write-off asks. Throws ApiException when they can't be read.</summary>
+		public static string GetRowsError(IList<ClaimProc> listClaimProcs,IList<ClaimPayEntryRow> listRows) {
+			if(!Api.ClaimsArea.ClaimProcRows.IsOn()) {
+				return GetRowsError(listClaimProcs,listRows,i => GetOtherWriteOffTotal(listClaimProcs,i));
+			}
+			List<ClaimProc>? listClaimProcsOfClaim=null;
+			return GetRowsError(listClaimProcs,listRows,i => {
+				listClaimProcsOfClaim??=Api.ClaimsArea.ClaimProcRows.GetOfClaims(new[] { listClaimProcs[0].ClaimNum });
+				return ClaimProcs.SumWriteOffs(listClaimProcsOfClaim,listClaimProcs[i].ProcNum,listClaimProcs.ToList());
+			});
+		}
+
 		///<summary>By Procedure's Save, after the checks and before the caller writes the claim procedures: allowed fees saved to the plan's allowed
 		///fee schedule (not with Blue Book; actionSaveAllowedFees is the window's FeeL.SaveAllowedFeesFromClaimPayment, which asks first), the claim
 		///snapshot, the claim tracking "received" entry and one audit entry per changed payment or write-off.</summary>

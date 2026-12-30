@@ -118,7 +118,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			return listPayments.OrderBy(x => x.ClaimPayment.CheckDate).ThenBy(x => x.ClaimPayment.ClaimPaymentNum).ToList();
 		}
 
-		///<summary>From the database: the secondary claim's primary claims' insurance payments with EOB scans. Empty for a claim that is not a
+		///<summary>The secondary claim's primary claims' insurance payments with EOB scans. Empty for a claim that is not a
 		///secondary (ClaimType S) or not saved.</summary>
 		public static List<PrimaryEobPayment> GetPayments(Claim claimSecondary) {
 			if(claimSecondary==null || claimSecondary.ClaimType!="S" || claimSecondary.ClaimNum==0 || claimSecondary.PatNum==0) {
@@ -129,7 +129,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			List<long> listClaimNumsPrimary=GetPrimaryClaimNums(claimSecondary,listClaimProcs,listClaims);
 			List<long> listClaimPaymentNums=GetClaimPaymentNums(listClaimNumsPrimary,listClaimProcs);
 			return BuildPayments(claimSecondary.PatNum,listClaimPaymentNums,x => ClaimPayments.GetOne(x),x => EobAttaches.Refresh(x),
-				x => Claims.GetAttachedToPayment(x).Select(y => y.PatNum));
+				x => Api.ClaimsArea.ClaimProcRows.IsOn() ? Api.ClaimsArea.ClaimProcRows.GetOfPayment(x).Where(y => y.ClaimNum>0).Select(y => y.PatNum) : Claims.GetAttachedToPayment(x).Select(y => y.PatNum));
 		}
 		#endregion The primary claims and their payments
 

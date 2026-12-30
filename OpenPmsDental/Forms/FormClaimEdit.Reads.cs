@@ -270,6 +270,54 @@ namespace OpenPmsDental {
 			return TryReadPart(ClaimEditParts.PaymentEntry,out ClaimEditData? claimEditData) ? claimEditData!.ListPayPlans!.ToList() : null;
 		}
 
+		///<summary>The claim's payments with a scanned EOB. Null: they could not be read, which was said.</summary>
+		private List<OpenPmsDentalBusiness.ClaimPayment>? GetClaimPaymentsWithEob() {
+			if(!IsReadThroughApi) {
+				return ClaimPayments.GetClaimPaymentsWithEobAttach(_listClaimProcsForClaim.FindAll(x => x.ClaimPaymentNum!=0).Select(x => x.ClaimPaymentNum).ToList());
+			}
+			if(!Reads_TryGetNow(out ClaimEditData? claimEditData)) {
+				return null;
+			}
+			if(claimEditData==null || claimEditData.ListClaimPaymentNumsWithEob.Count==0) {
+				return new List<OpenPmsDentalBusiness.ClaimPayment>();
+			}
+			try {
+				return OpenPmsDentalBusiness.Api.Rows.ApiRows.GetMany<OpenPmsDentalBusiness.ClaimPayment>(claimEditData.ListClaimPaymentNumsWithEob.Distinct().ToList()).OrderBy(x => x.ClaimPaymentNum).ToList();
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("READS-RD6: the payments of claim "+_claim.ClaimNum+" not read: "+ex.ToLogLine());
+				MessageBox.Show(this,ex.Message);
+				return null;
+			}
+		}
+
+		///<summary>The primary's payments with scans, for Attach Images. Null: they could not be read, which was said.</summary>
+		private List<PrimaryEobPayment>? GetPrimaryEobPayments() {
+			try {
+				return PrimaryEobs.GetPayments(_claim);
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("READS-RD6: the primary's payments of claim "+_claim.ClaimNum+" not read: "+ex.ToLogLine());
+				MessageBox.Show(this,ex.Message);
+				return null;
+			}
+		}
+
+		///<summary>For Delete: whether an ERA's payment was matched with the claim. listEtrans835AttachNums is filled for the program's own delete. False: it could not be read, which was said.</summary>
+		private bool TryGetIsOnEra(List<long> listEtrans835AttachNums,out bool isOnEra) {
+			isOnEra=false;
+			if(!IsReadThroughApi) {
+				listEtrans835AttachNums.AddRange(Etrans835Attaches.GetForClaimNums(_claim.ClaimNum).Select(x => x.Etrans835AttachNum));
+				isOnEra=listEtrans835AttachNums.Count>0;
+				return true;
+			}
+			if(!Reads_TryGetNow(out ClaimEditData? claimEditData)) {
+				return false;
+			}
+			isOnEra=claimEditData!=null && claimEditData.ListEraEtransNums.Count>0;//null: deleted meanwhile, which Delete finds out
+			return true;
+		}
+
 		///<summary>The claim that an ortho payment goes to; claimBanding is null when there is none. False: it could not be read, which was said.</summary>
 		private bool TryGetOrthoBandingClaim(long planNum,out Claim? claimBanding) {
 			claimBanding=null;
