@@ -158,9 +158,9 @@ Incomplete Procedure Notes has no money: it lists notes that staff still have to
 
 ## Open
 
-- **One complete run against the service.** The reads of the insurance windows and the 17 reports of groups 1 and 2 agree with it (2026-12-29): the reports with clinics (346 cases) and without (340), by the four users, and for a user with only their own provider (89). That was one run for each report.
-- **The reports of groups 3 to 5** agree with the service (2026-12-30): with clinics as an administrator and as a user with one clinic (213 cases each), without clinics as an administrator (213), but for one order: Broken Appointments, counted by adjustments, still begins with the clinic there. Encounter File, Treatment Finder and Patients sharing an e-mail had no rows; the table's key allows no shared address.
-- **The complete run against the service's next build,** with rows for the 39 reads that had none, and for showing a Social Security number, which the data had nothing for.
+- **All reports in one run** agree with the service (2026-12-30): 319 cases of 76 reads, with clinics, as an administrator, in 54 minutes. Four had no rows, so only their columns are compared: Treatment Finder, Encounter File, Referred Procedure Tracking, and Patients sharing an e-mail, whose table allows no shared address. As a user with one clinic and without clinics, the reports agreed one by one, or in parts, with earlier builds of the service (2026-12-29 and 2026-12-30); as one run they are open.
+- **Every other read in one run** (2026-12-30): 705 reads, 5,666 cases as an administrator and 5,186 as a user with one clinic. 649 reads agreed for the administrator. The reads that differed ran once more against the next build: 927 cases, 45 differences. They wait for corrections of the service (the clinics and sums of an ERA, a procedure that a treatment plan has twice, a tooth chart with hardware of no kind, a link to an ortho case that is gone) or are corrected here since (the plans of Edit Claim, a number that was masked twice, two reads of the comparison); section D has what stays.
+- **The complete run against the service's next build,** the reports with the others.
 - The stand-in's appointments have no procedures, insurance or laboratory cases, so its run does not show their columns filled; `FB2Tests/AppointmentPeriodCompareTests` does, and the kit's data have them.
 
 ## D. Differences that stay
