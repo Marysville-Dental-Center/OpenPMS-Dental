@@ -5009,6 +5009,22 @@ namespace OpenPmsDentalBusiness {
 			return listProcsInAppt;
 		}
 
+		///<summary>A planned procedure for an appointment, with what the caller knows: the rest, its fee too, the API fills in when it stores it (ProcedureSaves.IsLeftToApi). Nothing is read. provNum, provHyg and
+		///clinicNum: as the window or the appointment has them.</summary>
+		public static Procedure MakeForApptLeftToApi(ProcedureCode procedureCode,long patNum,long provNum,long provHyg,long clinicNum) {
+			Meth.NoCheckMiddleTierRole();
+			return new Procedure { CodeNum=procedureCode.CodeNum,PatNum=patNum,ProcDate=DateTime.Today,DateTP=DateTime.Today,ToothRange="",ProcStatus=ProcStat.TP,ClinicNum=clinicNum,
+				ProvNum=GetProvNumForAppt(procedureCode,provNum,provHyg) };
+		}
+
+		///<summary>For a procedure that is entered on an appointment: the code's own provider (who can be of a clinic that the user may not see); else, for a hygiene code, the hygienist, if there is one; else the dentist.</summary>
+		private static long GetProvNumForAppt(ProcedureCode procedureCode,long provNum,long provHyg) {
+			if(procedureCode.ProvNumDefault!=0) {
+				return procedureCode.ProvNumDefault;
+			}
+			return procedureCode.IsHygiene && provHyg!=0 ? provHyg : provNum;
+		}
+
 		///<summary>Constructs a procedure from a passed-in codenum. Does not prompt you to fill in info like toothNum, etc. 
 		///Does NOT insert the procedure into the DB, just returns it.</summary>
 		public static Procedure ConstructProcedureForAppt(long codeNum,Appointment appt,Patient pat,List<PatPlan> listPatPlans,
@@ -5026,14 +5042,7 @@ namespace OpenPmsDentalBusiness {
 			proc.ProcStatus=ProcStat.TP;
 			ProcedureCode procCodeCur=ProcedureCodes.GetProcCode(proc.CodeNum);
 			#region ProvNum
-			proc.ProvNum=appt.ProvNum;
-			if(procCodeCur.ProvNumDefault!=0) {//Override provider for procedures with a default provider
-				//This provider might be restricted to a different clinic than this user.
-				proc.ProvNum=procCodeCur.ProvNumDefault;
-			}
-			else if(procCodeCur.IsHygiene && appt.ProvHyg!=0) {
-				proc.ProvNum=appt.ProvHyg;
-			}
+			proc.ProvNum=GetProvNumForAppt(procCodeCur,appt.ProvNum,appt.ProvHyg);
 			#endregion ProvNum
 			proc.ClinicNum=appt.ClinicNum;
 			proc.MedicalCode=procCodeCur.MedicalCode;

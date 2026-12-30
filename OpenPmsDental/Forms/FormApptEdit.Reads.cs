@@ -352,6 +352,13 @@ namespace OpenPmsDental {
 			_isCoverageRead=true;
 		}
 
+		///<summary>For procedures that are entered without a window of their own: only while their fees are worked out here (ProcedureSaves.IsLeftToApi).</summary>
+		private void Reads_NeedCoverageForEntry() {
+			if(!ProcedureSaves.IsLeftToApi(ApiArea.Appointments)) {
+				Reads_NeedCoverage();
+			}
+		}
+
 		///<summary>Edit Procedure for a stored procedure of the appointment. A window that reads it itself (READS-CHART) needs the coverage and what was used of the benefits only for the window of an estimate: read then.
 		///</summary>
 		private FormProcEdit Reads_MakeProcEdit(Procedure procedure) {

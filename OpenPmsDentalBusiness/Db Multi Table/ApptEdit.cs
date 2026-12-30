@@ -7,6 +7,7 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Xml.Serialization;
 using CodeBase;
+using OpenPmsDentalBusiness.Api.Procs;
 
 namespace OpenPmsDentalBusiness {
 	public class ApptEdit {
@@ -75,12 +76,17 @@ namespace OpenPmsDentalBusiness {
 			List<long> listProvNumsTreat=new List<long>();
 			listProvNumsTreat.Add(provNum);
 			listProvNumsTreat.Add(provHyg);//these were both passed in
-			List<SubstitutionLink> listSubstitutionLinks=SubstitutionLinks.GetAllForPlans(listInsPlans);//not available in FormApptEdit
-			long discountPlanNum=DiscountPlanSubs.GetDiscountPlanNumForPat(patient.PatNum,appointment.AptDateTime);
-			List<Fee> listFees=Fees.GetListFromObjects(listProcedureCodes,listMedicalCodes: null,//no procs to pull medicalCodes from
-				listProvNumsTreat,patient.PriProv,patient.SecProv,patient.FeeSched,
-				listInsPlans,new List<long>(){appointment.ClinicNum},listAppointments: null,//procNums for appt already handled above
-				listSubstitutionLinks,discountPlanNum);
+			bool isLeftToApi=isRouted && ProcedureSaves.IsLeftToApi(Api.ApiArea.Appointments);//READS-APPT, part 8: the fee and the rest come with the answer
+			List<SubstitutionLink> listSubstitutionLinks=null;
+			List<Fee> listFees=null;
+			if(!isLeftToApi) {
+				listSubstitutionLinks=SubstitutionLinks.GetAllForPlans(listInsPlans);//not available in FormApptEdit
+				long discountPlanNum=DiscountPlanSubs.GetDiscountPlanNumForPat(patient.PatNum,appointment.AptDateTime);
+				listFees=Fees.GetListFromObjects(listProcedureCodes,listMedicalCodes: null,//no procs to pull medicalCodes from
+					listProvNumsTreat,patient.PriProv,patient.SecProv,patient.FeeSched,
+					listInsPlans,new List<long>(){appointment.ClinicNum},listAppointments: null,//procNums for appt already handled above
+					listSubstitutionLinks,discountPlanNum);
+			}
 				//null,listProvNumsTreat,listProcedureCodes.Select(x=>x.ProvNumDefault).ToList(),
 				//pat.PriProv,pat.SecProv,pat.FeeSched,listInsPlans,new List<long>(){apt.ClinicNum},listProcCodesToAdd,null);//procnums for appt already handled above
 			List<Procedure> listProceduresAdded=new List<Procedure>();
@@ -95,8 +101,8 @@ namespace OpenPmsDentalBusiness {
 				if(procedureCode==null) {
 					continue;//Bad ProcCode, do not insert.
 				}
-				Procedure procedure=Procedures.ConstructProcedureForAppt
-					(procedureCode.CodeNum,appointmentCur,patient,listPatPlans,listInsPlans,listInsSubs,listFees);
+				Procedure procedure=isLeftToApi ? Procedures.MakeForApptLeftToApi(procedureCode,appointment.PatNum,provNum,provHyg,appointment.ClinicNum)
+					: Procedures.ConstructProcedureForAppt(procedureCode.CodeNum,appointmentCur,patient,listPatPlans,listInsPlans,listInsSubs,listFees);
 				if(stringArrayProcCodeAndTooth.Length==2) {
 					if(!Tooth.IsValidEntry(stringArrayProcCodeAndTooth[1])) {//in db in international format
 						continue;//Bad ToothNum, do not insert.
@@ -114,7 +120,8 @@ namespace OpenPmsDentalBusiness {
 				listProceduresAdded.Add(procedure);
 			}
 			if(isRouted) {
-				Api.AppointmentsArea.AppointmentProcedures.Add(patient.PatNum,listProceduresAdded,appointment.AptDateTime.Date);
+				Api.AppointmentsArea.AppointmentProcedures.Add(patient.PatNum,listProceduresAdded,appointment.AptDateTime.Date,
+					isLeftToApi ? ProcedureSaves.GetColumnsTyped(nameof(Procedure.ProvNum),nameof(Procedure.ClinicNum)) : null);
 			}
 			return new List<Procedure>(listProceduresAdded);
 		}

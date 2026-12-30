@@ -483,6 +483,48 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>READS-APPT, part 8: what Quick Add and an appointment type enter goes with its code, tooth, provider and clinic; no coverage and no fee is read, and the row has the fee of the answer.</summary>
+		[TestMethod]
+		public void QuickAddAndTheAppointmentType_SendWhatWasChosen_AndReadNoCoverage() {
+			using Rig rig=new Rig(isApi:true);
+			ProcedureCode procedureCode=ProcedureCodes.GetProcCode(_dictProcs["Free"].CodeNum);
+			List<string> listSent=new List<string>();
+			long procNum=9000;
+			rig.Kit!.Api.Serve(ApiOperations.CreateProcedures,call => {
+				JsonArray jsonArray=new JsonArray();
+				foreach(JsonNode? jsonNode in call.Body["Entries"]!.AsArray()) {
+					listSent.Add(string.Join(",",jsonNode!.AsObject().Select(x => x.Key).Except(new[] { "Surf","ToothRange","Priority","DateTP","ProcDate" }).OrderBy(x => x,StringComparer.Ordinal))+" "+(string?)jsonNode["ToothNum"]
+						+" "+(long)jsonNode["ProvNum"]!);
+					JsonObject jsonObject=ApiRowValues.ToJson(ApiRowTables.Get<Procedure>(),new Procedure { PatNum=_patient.PatNum,ProcStatus=ProcStat.TP,ProcDate=DateTime.Today,DateTP=DateTime.Today });
+					foreach(KeyValuePair<string,JsonNode?> keyValuePair in jsonNode.AsObject()) {
+						jsonObject[keyValuePair.Key]=keyValuePair.Value?.DeepClone();
+					}
+					jsonObject["ProcNum"]=++procNum;
+					jsonObject["ProcFee"]=77m;
+					jsonArray.Add((JsonNode)jsonObject);
+				}
+				return new JsonObject { ["Items"]=jsonArray };
+			});
+			InWindow(() => new FormApptEdit(_appointment.AptNum),form => {
+				Pump();
+				List<Procedure> listProceduresShown=WindowRig.Get<List<Procedure>>(form,"_listProceduresForAppointment");
+				List<Procedure> listProceduresAdded=new List<Procedure>();
+				List<string> listCommands=ClaimWindowRig.Listen(() => {
+					typeof(FormApptEdit).GetMethod("Reads_NeedCoverageForEntry",FLAGS)!.Invoke(form,null);
+					listProceduresAdded=ApptEdit.QuickAddProcs(_appointment,WindowRig.Get<Patient>(form,"_patient"),new List<string> { procedureCode.ProcCode+"#8" },31,32,null,null,null,null);
+					Appointments.ApptTypeMissingProcHelper(_appointment,new AppointmentType { CodeStr=procedureCode.ProcCode+","+procedureCode.ProcCode+","+procedureCode.ProcCode+","+procedureCode.ProcCode,Pattern="" },
+						listProceduresShown.ToList(),WindowRig.Get<Patient>(form,"_patient"));
+				});
+				Assert.AreEqual(77d,listProceduresAdded.Single().ProcFee);
+				Assert.AreEqual("8",listProceduresAdded.Single().ToothNum);
+				CollectionAssert.AreEqual(new string[0],listCommands.Where(x => System.Text.RegularExpressions.Regex.IsMatch(x,@"(FROM|JOIN) (fee|insplan|inssub|patplan|benefit|claimproc|discountplan\w*|substitutionlink|patient)\b",
+					System.Text.RegularExpressions.RegexOptions.IgnoreCase)).ToArray());
+			});
+			long provNumFirst=procedureCode.IsHygiene ? 32 : 31;
+			Assert.AreEqual("ClinicNum,CodeNum,ProcStatus,ProvNum,ToothNum 8 "+provNumFirst,listSent[0]);
+			Assert.IsTrue(listSent.Count>1 && listSent.Skip(1).All(x => x.EndsWith(" "+(procedureCode.IsHygiene && _appointment.ProvHyg!=0 ? _appointment.ProvHyg : _appointment.ProvNum),StringComparison.Ordinal)),string.Join(" | ",listSent));
+		}
+
 		///<summary>Somebody else's change moves nothing in an open window. Save asks where the appointment stands only when something was told.</summary>
 		[TestMethod]
 		public void AChangeElsewhere_LeavesTheWindow_AndIsLookedAtBeforeTheSave() {

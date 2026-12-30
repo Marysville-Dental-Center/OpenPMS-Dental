@@ -5360,29 +5360,34 @@ namespace OpenPmsDentalBusiness{
 			}
 			List<ProcedureCode> listProcedureCodesAptType=ProcedureCodes.GetFromCommaDelimitedList(appointmentType.CodeStr);
 			if(listProcedureCodesAptType.Count>0) {//AppointmentType is associated to procs.
-				if(patient==null) {
-					patient=Patients.GetPat(appointment.PatNum);
+				bool isRouted=Api.AppointmentsArea.AppointmentCalls.IsRouted();//MA-ROUTE-APPT: those missing are stored in one request, below
+				bool isLeftToApi=isRouted && Api.Procs.ProcedureSaves.IsLeftToApi(Api.ApiArea.Appointments);//READS-APPT, part 8: the fee and the rest come with the answer
+				List<SubstitutionLink> listSubstitutionLinks=null;
+				List<Fee> listFees=null;
+				if(!isLeftToApi) {
+					if(patient==null) {
+						patient=Patients.GetPat(appointment.PatNum);
+					}
+					if(listPatPlans==null) {
+						listPatPlans=PatPlans.GetPatPlansForPat(patient.PatNum);
+					}
+					if(listInsSubs==null) {
+						listInsSubs=InsSubs.GetMany(listPatPlans.Select(x => x.InsSubNum).ToList());
+					}
+					if(listInsPlans==null) {
+						listInsPlans=InsPlans.GetByInsSubs(listInsSubs.Select(x => x.InsSubNum).ToList());
+					}
+					if(listBenefits==null) {
+						listBenefits=Benefits.Refresh(listPatPlans,listInsSubs);
+					}
+					listSubstitutionLinks=SubstitutionLinks.GetAllForPlans(listInsPlans);
+					long discountPlanNum=DiscountPlanSubs.GetDiscountPlanNumForPat(patient.PatNum,appointment.AptDateTime); //Use the appointments date
+					listFees=Fees.GetListFromObjects(listProcedureCodesAptType,null,null,//no existing procs to pull medCodes and provNums out of
+						patient.PriProv,patient.SecProv,patient.FeeSched,listInsPlans,new List<long>(){appointment.ClinicNum },new List<Appointment>(){appointment},listSubstitutionLinks,discountPlanNum);
 				}
-				if(listPatPlans==null) {
-					listPatPlans=PatPlans.GetPatPlansForPat(patient.PatNum);
-				}
-				if(listInsSubs==null) {
-					listInsSubs=InsSubs.GetMany(listPatPlans.Select(x => x.InsSubNum).ToList());
-				}
-				if(listInsPlans==null) {
-					listInsPlans=InsPlans.GetByInsSubs(listInsSubs.Select(x => x.InsSubNum).ToList());
-				}
-				if(listBenefits==null) {
-					listBenefits=Benefits.Refresh(listPatPlans,listInsSubs);
-				}
-				List<SubstitutionLink> listSubstitutionLinks=SubstitutionLinks.GetAllForPlans(listInsPlans);
-				long discountPlanNum=DiscountPlanSubs.GetDiscountPlanNumForPat(patient.PatNum,appointment.AptDateTime); //Use the appointments date
-				List<Fee> listFees=Fees.GetListFromObjects(listProcedureCodesAptType,null,null,//no existing procs to pull medCodes and provNums out of
-					patient.PriProv,patient.SecProv,patient.FeeSched,listInsPlans,new List<long>(){appointment.ClinicNum },new List<Appointment>(){appointment},listSubstitutionLinks,discountPlanNum);
 				//possible (unlikely) issue: if a proc.ProvNumDefault is used, provider might be from different clinic, and a clinic fee override might, therefore, be missing. 
 				bool isApptPlanned=(appointment.AptStatus==ApptStatus.Planned);
 				List<Procedure> listProceduresNewlyAdded=new List<Procedure>();
-				bool isRouted=Api.AppointmentsArea.AppointmentCalls.IsRouted();//MA-ROUTE-APPT: those missing are stored in one request, below
 				foreach(ProcedureCode procCodeCur in listProcedureCodesAptType) {
 					bool existsInAppt=false;
 					foreach(Procedure proc in listProceduresForAppt) {
@@ -5404,7 +5409,8 @@ namespace OpenPmsDentalBusiness{
 						}
 					}
 					if(!existsInAppt) { //if the procedure doesn't already exist in the appointment
-						Procedure procedure=Procedures.ConstructProcedureForAppt(procCodeCur.CodeNum,appointment,patient,listPatPlans,listInsPlans,listInsSubs,listFees);
+						Procedure procedure=isLeftToApi ? Procedures.MakeForApptLeftToApi(procCodeCur,appointment.PatNum,appointment.ProvNum,appointment.ProvHyg,appointment.ClinicNum)
+							: Procedures.ConstructProcedureForAppt(procCodeCur.CodeNum,appointment,patient,listPatPlans,listInsPlans,listInsSubs,listFees);
 						if(isRouted) {
 							listProceduresNewlyAdded.Add(procedure);
 							continue;
@@ -5419,7 +5425,8 @@ namespace OpenPmsDentalBusiness{
 					}
 				}
 				if(isRouted) {
-					Api.AppointmentsArea.AppointmentProcedures.Add(patient.PatNum,listProceduresNewlyAdded,isApptPlanned ? DateTime.MinValue : appointment.AptDateTime.Date);
+					Api.AppointmentsArea.AppointmentProcedures.Add(appointment.PatNum,listProceduresNewlyAdded,isApptPlanned ? DateTime.MinValue : appointment.AptDateTime.Date,
+						isLeftToApi ? Api.Procs.ProcedureSaves.GetColumnsTyped(nameof(Procedure.ProvNum),nameof(Procedure.ClinicNum)) : null);
 					listProcedures.AddRange(listProceduresNewlyAdded.Select(x => x.Copy()));
 				}
 				listProceduresForAppt.AddRange(listProceduresNewlyAdded);

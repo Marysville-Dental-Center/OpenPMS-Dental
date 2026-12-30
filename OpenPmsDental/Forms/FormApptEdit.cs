@@ -638,7 +638,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			using IDisposable savesOfScreen=Reads_Saves();
-			Reads_NeedCoverage();
+			Reads_NeedCoverageForEntry();
 			List<Procedure> listProceduresAdded=ApptEdit.QuickAddProcs(_appointment,_patient,stringArrayProcCodes.ToList(),comboProv.GetSelectedProvNum(),comboProvHyg.GetSelectedProvNum(),_listInsSubs,_listInsPlans,_listPatPlans,_listBenefits);
 			if(IsReadThroughApi) {
 				Reads_AddRows(listProceduresAdded);
@@ -1563,7 +1563,7 @@ namespace OpenPmsDental{
 					}
 				}
 				using IDisposable savesOfScreen=Reads_Saves();
-				Reads_NeedCoverage();
+				Reads_NeedCoverageForEntry();
 				Appointments.ApptTypeMissingProcHelper(_appointment,appointmentType,_listProceduresForAppointment,_patient,
 					canUpdateApptPattern: true,_listPatPlans,_listInsSubs,_listInsPlans,_listBenefits);
 				FillProcedures();

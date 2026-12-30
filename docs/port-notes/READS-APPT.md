@@ -575,4 +575,5 @@ row for a day, the first in any of these types.
 | the reminders beside the schedule | whose inbox, whether it is unread and the notes come with the tasks |
 | L5 and B5 in Edit Appointment | `IsLingualClassV` of the window's procedures |
 | the Task button of Edit Appointment | the tasks of the appointment, as Tasks for Appointment reads them; without an answer no second task is started |
-| Add, Quick Add and the procedures of an appointment type | read the coverage and the fees still: they go when `createProcedures` fills in the fee for every window alike |
+| Quick Add, and the procedures of an appointment type | the code, the tooth, and the provider and clinic that the window shows are sent; the fee and the rest are the API's to fill in ([one way for every window](READS-TP.md#the-buttons), which says when it may be switched on). No coverage and no fee is read |
+| Add | reads the coverage and the fees still: Edit Procedure shows the fee before anything is stored, which is `lookupFee`'s to say; not in the client yet |
