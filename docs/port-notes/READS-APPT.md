@@ -579,4 +579,5 @@ row for a day, the first in any of these types.
 | Add | `lookupFee` says the fee that Edit Procedure shows before anything is stored; the coverage is read by that window, and what was used of the benefits only when the window of an estimate is opened |
 | the turnaround times of Edit Lab Case | the holidays of all days up to the due date in one question (the schedule's rows that are nobody's), not one for each day |
 | Copy Appointment Structure | a new unscheduled appointment through the save of Edit Appointment |
+| Make Appointment for a recall of the ASAP List | the patient and into whom they were merged with one question (`getPatientAppointments`), which needs no Family module; it was three, and the recall and the coverage again |
 | what stands beside the schedule before its first answer | the lab cases and the production goal are empty: the database was asked for them |

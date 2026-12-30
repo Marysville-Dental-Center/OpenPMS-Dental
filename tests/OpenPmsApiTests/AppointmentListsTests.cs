@@ -486,6 +486,31 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual("",rig.TakeAsked());
 			});
 		}
+
+		///<summary>Make Appointment for a recall: the patient, and into whom they were merged, in one question that needs no module of the family; a patient who has died gets no appointment.</summary>
+		[TestMethod]
+		public void AsapList_MakeAppointment_AsksOnceForAPatient() {
+			using Rig rig=new Rig(isApi:true);
+			rig.Practice.DictLists[ListsPractice.RECALLS]=x => MakeRecalls(x,"R1","R2");
+			foreach(long patNum in new[] { _dictRecalls["R1"].PatNum,_dictRecalls["R2"].PatNum }) {
+				JsonObject jsonObject=ListsPractice.FromDatabase(() => MakePatientAppointments(patNum));
+				jsonObject["Patient"]!["PatStatus"]="Deceased";
+				rig.Kit!.Api.Documents[PathOfAppointments(patNum)]=jsonObject;
+			}
+			List<string> listMessages=WindowRig.Run(() => {
+				using FormASAP form=new FormASAP();
+				Assert.AreNotEqual(IntPtr.Zero,form.Handle);
+				WindowRig.Call(form,"FormASAP_Load");
+				WindowRig.Call(form,"FillGridRecalls");
+				GridOD grid=WindowRig.Get<GridOD>(form,"gridRecalls");
+				WaitUntil(() => grid.ListGridRows.Count==2,"the list");
+				grid.SetSelected(0,true);
+				rig.TakeAsked();
+				WindowRig.Call(form,"MakeAppointment_Click");
+				Assert.AreEqual(PathOfAppointments(((Recall)grid.ListGridRows[0].Tag).PatNum),TakePaths(rig));
+			});
+			StringAssert.Contains(listMessages.Single(),"Appointments cannot be scheduled for deceased patients.");
+		}
 		#endregion An open list
 
 		#region Faults, in the database's way to read

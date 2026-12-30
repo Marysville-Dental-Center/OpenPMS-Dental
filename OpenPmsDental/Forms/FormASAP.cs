@@ -572,6 +572,12 @@ namespace OpenPmsDental {
 			using IDisposable saves=_apiListRecalls?.Saves(isSeveral:true);
 			List<Recall> listRecallsSelected=gridRecalls.SelectedIndices.Select(x => (Recall)gridRecalls.ListGridRows[x].Tag).ToList();
 			for(int i=0;i<listRecallsSelected.Count;i++) {
+				if(PatientAppointmentsL.IsReadThroughApi) {
+					if(!TryMakeAppointmentRouted(listRecallsSelected[i])) {
+						return;
+					}
+					continue;
+				}
 				Patient patient=Patients.GetPat(listRecallsSelected[i].PatNum);
 				Patient patientMerged=AppointmentL.GetPatientMergePrompt(patient.PatNum);
 				if(patientMerged!=null) {
@@ -595,6 +601,34 @@ namespace OpenPmsDental {
 				GlobalFormOpenDental.GoToModule(EnumModuleType.Appointments, listPinApptNums:new List<long>() { appointment.AptNum }, patNum:patient.PatNum, dateSelected:DateTime.Today);
 			}
 			FillGridRecalls();
+		}
+
+		///<summary>READS-APPT, part 7 d: the patient, and into whom they were merged, in one question that everybody who makes appointments may ask. The recall, the coverage and whether it is scheduled already the save looks at. False,
+		///having said why, when no appointment was made: the other recalls wait then, as from the database.</summary>
+		private bool TryMakeAppointmentRouted(Recall recall) {
+			AppointmentsOfPatient appointmentsOfPatient=PatientAppointmentsL.Read(this,recall.PatNum);
+			if(appointmentsOfPatient==null) {
+				return false;
+			}
+			Patient patient=appointmentsOfPatient.Patient;
+			Patient patientMerged=AppointmentL.GetPatientMergePrompt(appointmentsOfPatient.ListMergedInto);
+			if(patientMerged!=null) {
+				patient=patientMerged;
+			}
+			if(patient.PatStatus.In(PatientStatus.Archived,PatientStatus.Deceased)) {
+				MsgBox.Show(this,"Appointments cannot be scheduled for "+patient.PatStatus.ToString().ToLower()+" patients.");
+				return false;
+			}
+			Appointment appointment;
+			try {
+				appointment=AppointmentL.CreateRecallRouted(patient,recall.RecallNum,DateTime.MinValue,0).Appointment;
+			}
+			catch(ApplicationException ex) {
+				AppointmentL.ShowRecallRefusal(ex);
+				return false;
+			}
+			GlobalFormOpenDental.GoToModule(EnumModuleType.Appointments,listPinApptNums:new List<long>() { appointment.AptNum },patNum:patient.PatNum,dateSelected:DateTime.Today);
+			return true;
 		}
 		#endregion Recalls Tab
 		
