@@ -1,7 +1,7 @@
 # READS-DEPOSITS: deposits and ERAs, what an answer must carry
 
 Before the windows for deposits and for electronic remittance advice (ERA, X12 835) read through [the OpenPMS API](../specs/api-reads.md#154-the-measure): what they read today, what one answer has to bring in its place, and what is missing in the specification.
-Nothing is switched on. The windows for deposits are built ([READS-INSPAY](READS-INSPAY.md)), and those for ERAs that [section 10](#10-the-era-windows-as-built) names.
+Nothing is switched on. The windows for deposits are built ([READS-INSPAY](READS-INSPAY.md)), and those for ERAs ([section 10](#10-the-era-windows-as-built)).
 
 **Compared:** the program at `e5c67076f` with OpenPMS-Dental-API's specification of 2026-12-27. By reading only: the service's code was not read, and nothing was run or measured. How the ERA windows save through the API is in [claims-move-program.md](../specs/claims-move-program.md); what they do is in [B-ERA.md](B-ERA.md) and [M2-ERA.md](M2-ERA.md). Insurance payments and their windows have their own paper, READS-RD6, and are not repeated here.
 
@@ -217,8 +217,11 @@ Off in this build (`InsurancePaymentReads.IsOn`), where the database is read and
 | Print and preview, of the ERA, a claim or a procedure | `getEraEdit` with `Print` | the numbers of the persons whole, for the paper only |
 | Claim and procedure of an ERA (EOB) | nothing more | the names of the procedures are in the answer |
 | View ERA in Edit Claim and in the insurance payment | `getErasOfClaims` | |
+| The claims that a claim can be matched with | `getEraClaimChoices` | one question for a patient; the API looks for the patient by the name in the ERA |
+| Entering a payment | `previewEraClaim` | nothing more to open it. Before the first row is opened in its own window `getClaimEdit` is asked, for the other columns of the rows and the coverages |
 
-Still read from the database: the claims that a claim of an ERA can be matched with, and the window that enters a payment. The program writes the entry that the list was opened, as before; `Opened` is not sent.
+Whether the credits are larger than the fee is asked when the payment is saved or split (the question of `receiveEraClaim` and `splitEraClaim`), and no longer before a row is opened or the deductible is moved as well. The program writes the
+entry that the list was opened, as before; `Opened` is not sent.
 
 **The trial** ([READS-G10](READS-G10.md)) compares the list with what the program reads, by filter and clinic. One ERA is compared by `EraEditReadTests`: every value that a window shows, from the message and from the answer.
 

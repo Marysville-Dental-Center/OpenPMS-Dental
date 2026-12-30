@@ -4,8 +4,12 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System.Collections.Generic;
+using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ClaimsArea;
+using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ApiOperations=OpenPmsDentalBusiness.Api.ApiOperations;
 
 namespace OpenPmsDental {
 	public partial class FormEtrans835ClaimPay {
@@ -44,7 +48,32 @@ namespace OpenPmsDental {
 				}
 				return false;
 			}
-			ClaimsPaymentRouted.ReadSplitTotals(_claim);
+			if(EraClaimPayRouted!.Facts==null) {//READS-DEPOSITS: else nothing here goes by the claim's totals
+				ClaimsPaymentRouted.ReadSplitTotals(_claim);
+			}
+			return true;
+		}
+
+		private bool _areRowsWhole;
+
+		///<summary>READS-DEPOSITS: read through the OpenPMS API, the rows have what this window shows. Before the first one is opened in its own window the claim is read, for their other columns, and
+		///the coverages. False: it could not be read, which was said.</summary>
+		private bool Reads_CompleteRows() {
+			if(EraClaimPayRouted?.Facts==null || _areRowsWhole) {
+				return true;
+			}
+			ClaimEditData? claimEditData=EraL.Wait(Lan.g(this,"Reading the claim..."),() => ClaimReads.Read(_claim.ClaimNum)
+				??throw new ApiException(ApiOperations.GetClaimEdit.OperationId,404,"not_found","",Lan.g(this,"The claim has been deleted.")));
+			if(claimEditData==null) {
+				return false;
+			}
+			EraClaimPayRouted.Facts.Complete(claimEditData.Claim,claimEditData.LoadData.ListClaimProcs.FindAll(x => x.ClaimNum==_claim.ClaimNum),EraClaimPayRouted.InsPayPlanNum,
+				ListClaimProcs.Concat(_listClaimProcsOld));
+			_listInsPlans=claimEditData.LoadData.ListInsPlans;
+			_listInsSubs=claimEditData.LoadData.ListInsSubs;
+			_listPatPlans=claimEditData.LoadData.ListPatPlans;
+			_family=new Family(claimEditData.ListPeople.ToList());
+			_areRowsWhole=true;
 			return true;
 		}
 	}

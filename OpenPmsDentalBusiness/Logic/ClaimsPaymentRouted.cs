@@ -23,6 +23,8 @@ namespace OpenPmsDentalBusiness {
 		private readonly List<Api.EraLineWithoutRow> _listLinesWithoutRow=new List<Api.EraLineWithoutRow>();
 		///<summary>What of this claim, or of the payment, can't be read in the ERA, with the API's sentences for staff.</summary>
 		public EraRowsNotRead EraRowsNotRead { get; }=new EraRowsNotRead();
+		///<summary>READS-DEPOSITS: with the claims read through the API, what the window shows beside the rows. Null: it reads it from the database.</summary>
+		public EraClaimPayFacts? Facts { get; internal set; }
 		private readonly Dictionary<(string code,string text),string> _dictAnswers=new Dictionary<(string code,string text),string>();
 
 		///<summary>The lines of the ERA that are in the row of no procedure.</summary>
@@ -43,6 +45,61 @@ namespace OpenPmsDentalBusiness {
 		internal void SetAnswers(Dictionary<(string code,string text),string> dictAnswers) {
 			foreach(KeyValuePair<(string code,string text),string> keyValuePair in dictAnswers) {
 				_dictAnswers[keyValuePair.Key]=keyValuePair.Value;
+			}
+		}
+	}
+
+	///<summary>READS-DEPOSITS (docs/port-notes/READS-DEPOSITS.md, section 7): what previewEraClaim answers beside the amounts of the rows.</summary>
+	public sealed class EraClaimPayFacts {
+		private readonly List<EraClaimPreviewRowsItem> _listRows;
+		///<summary>The procedures of the rows, each once: number, code, tooth, area and fee, nothing else.</summary>
+		public List<Procedure> ListProcedures { get; }
+		///<summary>The user may edit the write-off of every row.</summary>
+		public bool IsWriteOffEditable { get; }
+		///<summary>The plan has a fee schedule for allowed amounts: the window begins in that column.</summary>
+		public bool HasAllowedFeeSched { get; }
+		///<summary>The window has the box for write-offs, and how it begins.</summary>
+		public bool CanLeaveOutWriteOffs { get; }
+		public bool IncludeWriteOffs { get; }
+
+		internal EraClaimPayFacts(EraClaimPreview eraClaimPreview) {
+			_listRows=eraClaimPreview.Rows;
+			ListProcedures=_listRows.Where(x => x.ProcNum>0).GroupBy(x => x.ProcNum).Select(x => x.First()).Select(x => new Procedure { ProcNum=x.ProcNum,CodeNum=x.CodeNum??0,ToothNum=x.ToothNum??"",
+				Surf=x.Surf??"",ToothRange=x.ToothRange??"",ProcFee=(double)(x.ProcFeeIfKnown??0),ProcDate=x.Date?.ToDateTime(TimeOnly.MinValue)??DateTime.MinValue }).ToList();
+			IsWriteOffEditable=_listRows.All(x => x.MayEditWriteOff==true);
+			HasAllowedFeeSched=eraClaimPreview.HasAllowedFeeSched==true;
+			CanLeaveOutWriteOffs=eraClaimPreview.CanLeaveOutWriteOffs==true;
+			IncludeWriteOffs=eraClaimPreview.IncludeWriteOffs!=false;
+		}
+
+		///<summary>The stored rows with what is paid in them already.</summary>
+		public List<ClaimProc> GetStored() {
+			return _listRows.Where(x => x.ClaimProcNum>0 && x.Stored!=null).Select(x => new ClaimProc { ClaimProcNum=x.ClaimProcNum,ProcNum=x.ProcNum,InsPayAmt=(double)x.Stored!.InsPayAmt,
+				Status=ClaimProcStatus.Received }).ToList();
+		}
+
+		///<summary>The rows have what the payment window shows. Before one is opened in its own window, each gets its other columns, as if the claim had been read from the start: from its stored row, or
+		///as the program makes a new one. What was typed stays. listClaimProcs: the window's rows, and those it compares with.</summary>
+		public void Complete(Claim claim,List<ClaimProc> listClaimProcsStored,long insPayPlanNum,IEnumerable<ClaimProc> listClaimProcs) {
+			foreach(ClaimProc claimProc in listClaimProcs) {
+				EraClaimPreviewRowsItem? row=_listRows.Find(x => claimProc.ClaimProcNum>0 ? x.ClaimProcNum==claimProc.ClaimProcNum : x.ClaimProcNum==0 && x.RowKey==ClaimsPaymentRouted.GetRowKey(claimProc));
+				if(row==null) {
+					continue;
+				}
+				ClaimProc claimProcWhole=ClaimsPaymentRouted.MakeClaimProc(row,claim,listClaimProcsStored,insPayPlanNum);
+				claimProcWhole.Status=claimProc.Status;
+				claimProcWhole.DedApplied=claimProc.DedApplied;
+				claimProcWhole.AllowedOverride=claimProc.AllowedOverride;
+				claimProcWhole.InsPayAmt=claimProc.InsPayAmt;
+				claimProcWhole.InsPayEst=claimProc.InsPayEst;
+				claimProcWhole.WriteOff=claimProc.WriteOff;
+				claimProcWhole.ClaimPaymentTracking=claimProc.ClaimPaymentTracking;
+				claimProcWhole.Remarks=claimProc.Remarks;
+				claimProcWhole.IsNew=claimProc.IsNew;
+				claimProcWhole.TagOD=claimProc.TagOD;
+				foreach(System.Reflection.FieldInfo fieldInfo in typeof(ClaimProc).GetFields(System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.Instance).Where(x => !x.IsInitOnly)) {
+					fieldInfo.SetValue(claimProc,fieldInfo.GetValue(claimProcWhole));
+				}
 			}
 		}
 	}
@@ -206,8 +263,9 @@ namespace OpenPmsDentalBusiness {
 			};
 			eraClaimPayRouted.SetAnswers(dictAnswers);
 			eraClaimPayRouted.SetLinesWithoutRow(eraClaimPreview.WithoutRow);
+			eraClaimPayRouted.Facts=Api.ClaimsArea.InsurancePaymentReads.IsOn() ? new EraClaimPayFacts(eraClaimPreview) : null;
 			foreach(EraClaimPreviewRowsItem eraClaimPreviewRowsItem in eraClaimPreview.Rows) {
-				ClaimProc claimProc=MakeClaimProc(eraClaimPreviewRowsItem,claim,listClaimProcsForClaim,eraClaimPayRouted.InsPayPlanNum);
+				ClaimProc claimProc=eraClaimPayRouted.Facts!=null ? MakeClaimProcShown(eraClaimPreviewRowsItem,claim) : MakeClaimProc(eraClaimPreviewRowsItem,claim,listClaimProcsForClaim,eraClaimPayRouted.InsPayPlanNum);
 				eraClaimPayRouted.ListClaimProcs.Add(claimProc);
 				eraClaimPayRouted.EraRowsNotRead.SetAmounts(claimProc,eraClaimPreviewRowsItem.UnknownAmounts);
 			}
@@ -263,6 +321,21 @@ namespace OpenPmsDentalBusiness {
 				claimProc.PayPlanNum=insPayPlanNum;
 			}
 			claimProc.ClaimProcNum=claimProcStored?.ClaimProcNum ?? 0;
+			SetAmounts(claimProc,eraClaimPreviewRowsItem);
+			return claimProc;
+		}
+
+		///<summary>READS-DEPOSITS: a row with what the payment window shows of it, from the preview alone (EraClaimPayFacts.Complete makes it whole).</summary>
+		private static ClaimProc MakeClaimProcShown(EraClaimPreviewRowsItem eraClaimPreviewRowsItem,Claim claim) {
+			DateTime date=eraClaimPreviewRowsItem.Date?.ToDateTime(TimeOnly.MinValue)??DateTime.MinValue;
+			ClaimProc claimProc=new ClaimProc { ClaimProcNum=eraClaimPreviewRowsItem.ClaimProcNum,ProcNum=eraClaimPreviewRowsItem.ProcNum,ClaimNum=claim.ClaimNum,PatNum=claim.PatNum,PlanNum=claim.PlanNum,
+				ClinicNum=claim.ClinicNum,ProvNum=eraClaimPreviewRowsItem.ProvNum??0,ProcDate=date,DateCP=date,ClaimPaymentNum=eraClaimPreviewRowsItem.ClaimPaymentNum??0,
+				ClaimPaymentTracking=eraClaimPreviewRowsItem.ClaimPaymentTracking??0,CodeSent="",Status=ClaimProcStatus.Received };
+			SetAmounts(claimProc,eraClaimPreviewRowsItem);
+			return claimProc;
+		}
+
+		private static void SetAmounts(ClaimProc claimProc,EraClaimPreviewRowsItem eraClaimPreviewRowsItem) {
 			if(Enum.TryParse(eraClaimPreviewRowsItem.Status,ignoreCase:false,out ClaimProcStatus claimProcStatus)
 				&& Enum.IsDefined(typeof(ClaimProcStatus),claimProcStatus))
 			{
@@ -290,7 +363,6 @@ namespace OpenPmsDentalBusiness {
 			}
 			claimProc.IsNew=eraClaimPreviewRowsItem.IsNew ?? claimProc.ClaimProcNum==0;
 			claimProc.TagOD=claimProc.ClaimProcNum==0 ? eraClaimPreviewRowsItem.RowKey : null;
-			return claimProc;
 		}
 
 		///<summary>The total row as Etranss.TryImportEraClaimData makes it (amounts set by the caller).</summary>

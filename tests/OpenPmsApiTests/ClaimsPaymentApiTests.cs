@@ -40,6 +40,7 @@ namespace OpenPmsApi.Tests {
 			B.ClaimsNextInsurance.ActionPrintProgram=null;
 			B.ClaimsAreaRouted.FuncReadClaimOverride=null;
 			ApiRouting.FuncIsRoutedOverride=null;
+			ApiRouting.FuncIsReadRoutedOverride=null;
 			ApiClaims.FuncGetSessionOverride=null;
 			_transport.Dispose();
 			_server.Dispose();
@@ -130,6 +131,58 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(40d,claimProcStored.InsPayAmt);
 			Assert.AreEqual("",B.ClaimsPaymentRouted.GetRowKey(claimProcStored),"A stored row is named by its number.");
 			Assert.IsFalse(claimProcStored.IsNew);
+		}
+
+		///<summary>READS-DEPOSITS, section 7: the window opens on the preview alone, without a row of the claim; and what is sent of its rows is the same as when they were read from the database.</summary>
+		[TestMethod]
+		public void PreviewEraClaim_IsEnoughForTheWindow() {
+			using PrefsFilled prefsFilled=new PrefsFilled();
+			EraClaimPreview MakePreviewWhole() {
+				EraClaimPreview eraClaimPreview=MakePreview();
+				eraClaimPreview.HasAllowedFeeSched=true;
+				eraClaimPreview.CanLeaveOutWriteOffs=true;
+				eraClaimPreview.IncludeWriteOffs=false;
+				foreach(EraClaimPreviewRowsItem row in eraClaimPreview.Rows) {
+					row.ProvNum=row.ProcNum==0 ? 3 : 4;
+					row.Date=new DateOnly(2026,11,2);
+					row.MayEditWriteOff=row.ProcNum!=502;
+					row.CodeNum=row.ProcNum==0 ? (long?)null : row.ProcNum+1000;
+					row.ToothNum="3";
+					row.ProcFee=row.ProcNum==0 ? (decimal?)null : 120;
+					row.ClaimPaymentTracking=0;
+					row.ClaimPaymentNum=0;
+				}
+				eraClaimPreview.Rows[2].Stored=new EraClaimPreviewRowsItemStored { InsPayAmt=7,AllowedOverride=-1 };
+				eraClaimPreview.Rows[2].CodeSent="Z0220";
+				eraClaimPreview.Rows[2].FeeBilled=80;
+				return eraClaimPreview;
+			}
+			Fake.AnswerJson("previewEraClaim",MakePreviewWhole());
+			B.EraClaimPayRouted eraClaimPayRoutedDb=B.ClaimsPaymentRouted.PreviewEraClaim(41,7,MakeClaim(),MakeClaimProcs(),x => null,out _)!;
+			Assert.IsNull(eraClaimPayRoutedDb.Facts,"Off, the window reads what it needs beside the rows.");
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Claims;
+			B.Claim claimMatched=new B.Claim { ClaimNum=81,PatNum=5,PlanNum=11,ClinicNum=2,ClaimStatus="R",DateService=new DateTime(2026,11,2) };//as getEraEdit has it
+			B.EraClaimPayRouted eraClaimPayRouted=B.ClaimsPaymentRouted.PreviewEraClaim(41,7,claimMatched,new List<B.ClaimProc>(),x => null,out _)!;
+			B.EraClaimPayFacts eraClaimPayFacts=eraClaimPayRouted.Facts!;
+			Assert.AreEqual((false,true,true,false),(eraClaimPayFacts.IsWriteOffEditable,eraClaimPayFacts.HasAllowedFeeSched,eraClaimPayFacts.CanLeaveOutWriteOffs,eraClaimPayFacts.IncludeWriteOffs));
+			CollectionAssert.AreEqual(new[] { (501L,1501L,"3",120d),(502L,1502L,"3",120d) },eraClaimPayFacts.ListProcedures.Select(x => (x.ProcNum,x.CodeNum,x.ToothNum,x.ProcFee)).ToList());
+			Assert.AreEqual((702L,7d),(eraClaimPayFacts.GetStored().Single().ClaimProcNum,eraClaimPayFacts.GetStored()[0].InsPayAmt));
+			string Show(B.ClaimProc x) => string.Join("|",x.ClaimProcNum,x.ProcNum,x.ClaimNum,x.PatNum,x.PlanNum,x.ClinicNum,x.ProvNum,x.Status,x.CodeSent,x.FeeBilled,x.DedApplied,x.AllowedOverride,x.InsPayAmt,x.WriteOff,x.Remarks,
+				x.ClaimPaymentNum,x.ClaimPaymentTracking,x.IsNew,B.ClaimsPaymentRouted.GetRowKey(x));
+			Assert.AreEqual("702|502|81|5|11|2|4|NotReceived|Z0220|80|0|-1|40|0||0|0|False|",Show(eraClaimPayRouted.ListClaimProcs[2]));
+			string Send(B.EraClaimPayRouted x) => JsonSerializer.Serialize(B.ClaimsPaymentRouted.MakeEraPaymentEntry(x,x.ListClaimProcs,x.ListClaimProcs.Select(y => y.Copy()).ToList()),ApiJson.Options);
+			Assert.AreEqual(Send(eraClaimPayRoutedDb),Send(eraClaimPayRouted));
+			//Before a row is opened: the rest of it, as if the claim had been read from the start. What was typed stays.
+			List<B.ClaimProc> listClaimProcsOld=eraClaimPayRouted.ListClaimProcs.Select(x => x.Copy()).ToList();
+			eraClaimPayRouted.ListClaimProcs[1].InsPayAmt=15;
+			eraClaimPayFacts.Complete(MakeClaim(),MakeClaimProcs(),33,eraClaimPayRouted.ListClaimProcs.Concat(listClaimProcsOld));
+			eraClaimPayRoutedDb.ListClaimProcs[1].InsPayAmt=15;
+			for(int i=0;i<3;i++) {
+				foreach(System.Reflection.FieldInfo fieldInfo in typeof(B.ClaimProc).GetFields().Where(x => !x.IsStatic && !typeof(DateTime).IsAssignableFrom(x.FieldType))) {//new rows have the time at which they were made
+					Assert.AreEqual(fieldInfo.GetValue(eraClaimPayRoutedDb.ListClaimProcs[i]),fieldInfo.GetValue(eraClaimPayRouted.ListClaimProcs[i]),i+" "+fieldInfo.Name);
+				}
+			}
+			Assert.AreEqual((12.5,12L),(listClaimProcsOld[1].InsPayAmt,listClaimProcsOld[0].InsSubNum),"What the rows are compared with is whole too, and not what was typed.");
 		}
 
 		[TestMethod]

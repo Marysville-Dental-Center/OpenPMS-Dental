@@ -8,6 +8,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
 using DbClaim=OpenPmsDentalBusiness.Claim;
+using DbClaimProc=OpenPmsDentalBusiness.ClaimProc;
 using DbEtrans=OpenPmsDentalBusiness.Etrans;
 using DbPatient=OpenPmsDentalBusiness.Patient;
 
@@ -128,6 +129,39 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 		}
 	}
 
+	///<summary>The claims of a patient that a claim of an ERA can be matched with. Made off the window's thread.</summary>
+	public sealed class EraClaimChoicesRead:ClaimAnswer {
+		private readonly Dictionary<long,EraClaimChoicesClaimsItem> _dictItems;
+		///<summary>Null: no patient has the name in the ERA, or several have it.</summary>
+		public DbPatient? Patient { get; }
+		///<summary>The newest first. They have what the window shows and compares.</summary>
+		public IReadOnlyList<DbClaim> ListClaims { get; }
+
+		///<summary>Throws ApiException when something is missing or cannot be read.</summary>
+		public EraClaimChoicesRead(JsonObject jsonObject):base(ApiOperations.GetEraClaimChoices) {
+			long patNum=ReadKey(jsonObject,"PatNum");
+			Patient=patNum==0 ? null : ReadPeople(jsonObject).Find(x => x.PatNum==patNum)??throw MakeInvalid("People");
+			List<EraClaimChoicesClaimsItem> listItems=ReadFacts<List<EraClaimChoicesClaimsItem>>(Need(jsonObject,"Claims"),"Claims");
+			_dictItems=listItems.ToDictionary(x => x.ClaimNum);
+			ListClaims=listItems.ConvertAll(x => new DbClaim { ClaimNum=x.ClaimNum,PatNum=x.PatNum,PlanNum=x.PlanNum,ClaimFee=(double)x.ClaimFee,ClaimStatus=x.ClaimStatus,ClaimType=x.ClaimType,
+				ClinicNum=x.ClinicNum??0,DateService=ToDateTime(x.DateService) });
+		}
+
+		public string GetCarrierName(long claimNum) {
+			return _dictItems[claimNum].CarrierName;
+		}
+
+		public int GetOrdinal(long claimNum) {
+			return _dictItems[claimNum].Ordinal;
+		}
+
+		///<summary>Its procedures, without the totals.</summary>
+		public List<DbClaimProc> GetClaimProcs(long claimNum) {
+			return _dictItems[claimNum].Procedures.ConvertAll(x => new DbClaimProc { ClaimProcNum=x.ClaimProcNum,ClaimNum=claimNum,ProcNum=x.ProcNum,CodeSent=x.CodeSent,FeeBilled=(double)x.FeeBilled,
+				Status=(ClaimProcStatus)(Rows.ApiRowTables._enumClaimProcStatus.GetValue(x.Status)??throw MakeInvalid("Status")) });
+		}
+	}
+
 	///<summary>For callers that wait for the answer. Each throws ApiException.</summary>
 	public static class EraReads {
 		///<summary>Null: the ERA does not exist any more.</summary>
@@ -143,6 +177,19 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 		///<summary>For a caller to whom an ERA that is gone is a failure like any other.</summary>
 		public static ApiException MakeGone() {
 			return new ApiException(ApiOperations.GetEraEdit.OperationId,404,"not_found","",Lans.g("X835","ERA could not be found, it was most likely deleted."));
+		}
+
+		///<summary>patNum: 0 for the one patient with the name in the ERA.</summary>
+		public static EraClaimChoicesRead ReadChoices(EraQuestion eraQuestion,int clpSegmentIndex,long patNum) {
+			List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>> { KeyValuePair.Create("ClpSegmentIndex",clpSegmentIndex.ToString(CultureInfo.InvariantCulture)) };
+			if(eraQuestion.TransactionSet!="") {
+				listQuery.Add(KeyValuePair.Create("TransactionSet",eraQuestion.TransactionSet));
+			}
+			if(patNum>0) {
+				listQuery.Add(KeyValuePair.Create("PatNum",patNum.ToString(CultureInfo.InvariantCulture)));
+			}
+			return new EraClaimChoicesRead(SetupLists.SetupListCalls.Send<JsonObject>(new ApiCall(ApiOperations.GetEraClaimChoices) {
+				PathValues=new Dictionary<string,long> { ["EtransNum"]=eraQuestion.EtransNum },Query=listQuery }).Value!);
 		}
 
 		///<summary>The message as the payer sent it, whole: a window masks what it shows of it.</summary>

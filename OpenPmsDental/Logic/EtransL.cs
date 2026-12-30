@@ -323,10 +323,11 @@ namespace OpenPmsDental {
 				}
 				return;
 			}
-			Family family=Patients.GetFamily(claim.PatNum);
-			List<InsSub> listInsSubs=InsSubs.RefreshForFam(family);
-			List<InsPlan> listInsPlans=InsPlans.RefreshForSubList(listInsSubs);
-			List<PatPlan> listPatPlans=PatPlans.Refresh(claim.PatNum);
+			bool isRead=eraClaimPayRouted.Facts!=null;//READS-DEPOSITS: the window reads the rest when a row is opened
+			Family family=isRead ? null : Patients.GetFamily(claim.PatNum);
+			List<InsSub> listInsSubs=isRead ? new List<InsSub>() : InsSubs.RefreshForFam(family);
+			List<InsPlan> listInsPlans=isRead ? new List<InsPlan>() : InsPlans.RefreshForSubList(listInsSubs);
+			List<PatPlan> listPatPlans=isRead ? new List<PatPlan>() : PatPlans.Refresh(claim.PatNum);
 			using FormEtrans835ClaimPay formEtrans835ClaimPay=new FormEtrans835ClaimPay(x835,hx835_ClaimPaid,claim,patient,family,listInsPlans,listPatPlans,
 				listInsSubs,eraClaimPayRouted.IsSupplemental);
 			formEtrans835ClaimPay.ListClaimProcs=eraClaimPayRouted.ListClaimProcs;

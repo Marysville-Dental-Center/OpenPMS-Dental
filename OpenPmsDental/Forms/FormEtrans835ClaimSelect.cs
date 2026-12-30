@@ -34,7 +34,7 @@ namespace OpenPmsDental {
 			Lan.F(this);
 			_hx835_Claim=hx835_Claim;
 			_patNum=patNum;
-			if(_patNum==0) {
+			if(_patNum==0 && !IsReadThroughApi) {
 				_errorProvider.SetError(butPatFind,Lans.g(this,"Patient not found"));
 			}
 			if(_hx835_Claim.IsReversal) {
@@ -44,7 +44,7 @@ namespace OpenPmsDental {
 				this.Text+=" - "+Lans.g(this,"Pick Original Claim for this Split Claim");
 				labelSplitClaims.Visible=true;
 			}
-			if(_patNum!=0) {//Otherwise a comma and period would show.
+			if(_patNum!=0 && !IsReadThroughApi) {//Otherwise a comma and period would show.
 				textPatient.Text=Patients.GetLim(_patNum).GetNameLF();
 			}
 			decimal claimFee=hx835_Claim.ClaimFee;
@@ -59,6 +59,9 @@ namespace OpenPmsDental {
 		}
 
 		private void FormEtrans835ClaimSelect_Load(object sender,EventArgs e) {
+			if(IsReadThroughApi) {
+				Reads_Ask();
+			}
 			FillGridClaims();
 			HighlightRows();
 		}
@@ -92,12 +95,12 @@ namespace OpenPmsDental {
 			col=new UI.GridColumn("ClaimFee",70,HorizontalAlignment.Right);
 			col.SortingStrategy=UI.GridSortingStrategy.AmountParse;
 			gridClaims.Columns.Add(col);
-			List<Claim> listClaims=Claims.Refresh(_patNum);
+			List<Claim> listClaims=GetClaims();
 			for(int i=0;i<listClaims.Count;i++) {
 				UI.GridRow row=new UI.GridRow();
 				row.Tag=listClaims[i];
 				row.Cells.Add(listClaims[i].DateService.ToShortDateString());//DOS
-				row.Cells.Add(Carriers.GetName(InsPlans.RefreshOne(listClaims[i].PlanNum).CarrierNum));//Carrier
+				row.Cells.Add(GetCarrierName(listClaims[i]));//Carrier
 				ClaimStatus claimStatus=Claims.GetClaimStatusEnumFromCurClaim(listClaims[i]);
 				row.Cells.Add(claimStatus.GetDescription());//Status
 				if(PrefC.HasClinicsEnabled) {//Using clinics
@@ -153,12 +156,9 @@ namespace OpenPmsDental {
 				bool isPlanMatch=true;//Assume true for backwards compatiablity, because older 837s did not send out the Ordinal and PlanNum.
 				bool isBasicMatch=(ynIsFeeMatch==YN.Yes || ynIsDateMatch==YN.Yes) && (ynIsFeeMatch!=YN.No && ynIsDateMatch!=YN.No);//If either match and neither don't match
 				if(isBasicMatch && hx835_Proc!=null && hx835_Proc.PlanNum!=0) {//Consider new 837 REF*6R pattern for values starting with 'x'.
-					if(_listPatPlans==null) {
-						_listPatPlans=PatPlans.GetPatPlansForPat(_patNum);
-					}
 					//Strict PlanNum AND Ordinal match.  Users can manually change ordinals easily after sending claims.
 					//A failure to match here is OK because we will give the user the option to manually select the correct claim from the grid.
-					if(hx835_Proc.PlanNum!=claim.PlanNum || PatPlans.GetOrdinal(claim.InsSubNum,_listPatPlans)!=hx835_Proc.PlanOrdinal) {
+					if(hx835_Proc.PlanNum!=claim.PlanNum || GetOrdinal(claim)!=hx835_Proc.PlanOrdinal) {
 						isPlanMatch=false;
 					}
 				}
@@ -188,8 +188,17 @@ namespace OpenPmsDental {
 				return;
 			}
 			_errorProvider.Clear();
+			long patNumBefore=_patNum;
 			_patNum=frmPatientSelect.PatNumSelected;
-			textPatient.Text=Patients.GetLim(_patNum).GetNameLF();
+			if(IsReadThroughApi) {
+				if(!Reads_Ask()) {
+					_patNum=patNumBefore;
+					return;
+				}
+			}
+			else {
+				textPatient.Text=Patients.GetLim(_patNum).GetNameLF();
+			}
 			FillGridClaims();
 		}
 		
@@ -200,7 +209,7 @@ namespace OpenPmsDental {
 		private void FillClaimDetails(int rowIndex) {
 			Claim claimSelected=(Claim)gridClaims.ListGridRows[rowIndex].Tag;
 			bool isSupplemental=(claimSelected.ClaimStatus=="R");
-			_listClaimProcs=ClaimProcs.RefreshForClaim(claimSelected.ClaimNum)
+			_listClaimProcs=GetClaimProcs(claimSelected)
 				.Where(x => x.ProcNum!=0 && x.Status.In(ClaimProcStatus.Received,ClaimProcStatus.NotReceived,ClaimProcStatus.Preauth))
 				.ToList();
 			gridClaimDetails.BeginUpdate();
@@ -299,6 +308,14 @@ namespace OpenPmsDental {
 
 		private void gridClaims_CellDoubleClick(object sender,UI.ODGridClickEventArgs e) {
 			if(!Security.IsAuthorized(EnumPermType.ClaimView)) {
+				return;
+			}
+			if(IsReadThroughApi) {
+				long claimNum=((Claim)gridClaims.ListGridRows[e.Row].Tag).ClaimNum;
+				using(FormClaimEdit formClaimEditOfApi=ClaimEditL.TryMake(this,claimNum)) {
+					formClaimEditOfApi?.ShowDialog();
+				}
+				Reads_AfterEdit(claimNum);
 				return;
 			}
 			Claim claim=Claims.GetClaim(((Claim)gridClaims.ListGridRows[e.Row].Tag).ClaimNum);//This is the easiest way to determine if the claim was deleted.

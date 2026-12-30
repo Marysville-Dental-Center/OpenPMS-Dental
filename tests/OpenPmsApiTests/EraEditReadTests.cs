@@ -120,6 +120,24 @@ namespace OpenPmsApi.Tests {
 		}
 
 		[TestMethod]
+		public void TheClaimsToMatchWith() {
+			JsonObject MakeAnswer(long? patNum) => new JsonObject { ["PatNum"]=patNum,["People"]=new JsonArray(new JsonObject { ["PatNum"]=7,["LName"]="Exampleton",["FName"]="Pat",["MiddleI"]="",["Preferred"]="" }),
+				["Claims"]=new JsonArray(new JsonObject { ["ClaimNum"]=81,["PatNum"]=7,["PlanNum"]=71,["ClaimFee"]=300.5,["ClaimStatus"]="S",["ClaimType"]="P",["ClinicNum"]=null,["DateService"]="2026-11-01",
+					["CarrierName"]="Sample Dental Plan",["Ordinal"]=2,["IsLikely"]=true,["IsSameFee"]=true,["IsSameDate"]=null,["IsSamePlan"]=null,["Procedures"]=new JsonArray(
+						new JsonObject { ["ClaimProcNum"]=701,["ProcNum"]=901,["CodeSent"]="D0120",["FeeBilled"]=100,["Status"]="NotReceived",["SegmentIndex"]=null }) }) };
+			EraClaimChoicesRead eraClaimChoicesRead=new EraClaimChoicesRead(MakeAnswer(7));
+			OpenPmsDentalBusiness.Claim claim=eraClaimChoicesRead.ListClaims.Single();
+			Assert.AreEqual((81L,7L,71L,300.5,"S",0L,new DateTime(2026,11,1)),(claim.ClaimNum,claim.PatNum,claim.PlanNum,claim.ClaimFee,claim.ClaimStatus,claim.ClinicNum,claim.DateService));
+			Assert.AreEqual(("Sample Dental Plan",2,"Exampleton"),(eraClaimChoicesRead.GetCarrierName(81),eraClaimChoicesRead.GetOrdinal(81),eraClaimChoicesRead.Patient!.LName));
+			OpenPmsDentalBusiness.ClaimProc claimProc=eraClaimChoicesRead.GetClaimProcs(81).Single();
+			Assert.AreEqual((701L,901L,"D0120",100d,ClaimProcStatus.NotReceived),(claimProc.ClaimProcNum,claimProc.ProcNum,claimProc.CodeSent,claimProc.FeeBilled,claimProc.Status));
+			JsonObject jsonObjectNobody=MakeAnswer(null);
+			jsonObjectNobody["Claims"]=new JsonArray();
+			Assert.IsNull(new EraClaimChoicesRead(jsonObjectNobody).Patient);
+			Assert.ThrowsExactly<ApiException>(() => new EraClaimChoicesRead(MakeAnswer(8)),"A patient without a name.");
+		}
+
+		[TestMethod]
 		public void AMessageWithSeveralPayments_HasChoices() {
 			JsonObject jsonObject=EraRig.MakeAnswer(EraRig.Read(EraRig.MESSAGE));
 			jsonObject["Message"]=null;

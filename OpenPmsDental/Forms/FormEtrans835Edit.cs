@@ -28,6 +28,8 @@ namespace OpenPmsDental {
 		private bool _hasPrintPreviewOnLoad=false;
 		///<summary>The ERA was deleted here: closing writes nothing more about it.</summary>
 		private bool _isEraDeleted;
+		///<summary>READS-DEPOSITS: read through the OpenPMS API, the patient of the claim that somebody picked (ClaimSelectionHelper): number and name.</summary>
+		private Patient _patientPicked;
 		///<summary>B-ERA: the columns of gridClaimDetails, from Display Fields (category ERA). Set in FillClaimDetails.</summary>
 		private List<DisplayField> _listDisplayFieldsClaimPaid=new List<DisplayField>();
 
@@ -337,7 +339,7 @@ namespace OpenPmsDental {
 			}
 			//From this point on claim is not null.
 			bool isMatchKnown=hx835_Claim.StateOfApi?.Claim?.ClaimNum==claim.ClaimNum;
-			Patient patient=isMatchKnown ? hx835_Claim.StateOfApi.Patient : Patients.GetPat(claim.PatNum);
+			Patient patient=isMatchKnown ? hx835_Claim.StateOfApi.Patient : IsReadThroughApi ? _patientPicked : Patients.GetPat(claim.PatNum);
 			if(patient==null) {
 				MsgBox.Show(this,Claims.MESSAGE_PATIENT_GONE);
 				return;
@@ -366,6 +368,9 @@ namespace OpenPmsDental {
 					}
 				}
 			}
+			if(IsReadThroughApi && !isMatchKnown && !Reads_WaitForNow()) {//what is entered on the claim that was picked
+				return;
+			}
 			bool isProcessed=hx835_Claim.IsProcessed(_listHx835_ShortClaimProcs,_listEtrans835Attaches);
 			//The rest belongs on another claim: the payment window would enter the same lines on this one again.
 			bool isPartEntered=!isProcessed && EraClaimProcLinks.IsEnteredFromEraClaim(hx835_Claim,_listHx835_ShortClaimProcs,_listEtrans835Attaches);
@@ -382,7 +387,7 @@ namespace OpenPmsDental {
 				isReadOnly=false;
 			}
 			else if(Security.IsAuthorized(EnumPermType.InsPayCreate)) {//Claim found and is not received.  Date not checked here, but it will be checked when actually creating the check.
-				List<ClaimProc> listClaimProcsForClaim=ClaimProcs.RefreshForClaim(claim.ClaimNum);
+				List<ClaimProc> listClaimProcsForClaim=IsReadThroughApi ? new List<ClaimProc>() : ClaimProcs.RefreshForClaim(claim.ClaimNum);
 				EtransL.ImportEraClaimData(_x835,hx835_Claim,claim,patient,listClaimProcsForClaim);
 				RefreshFromDb();//ClaimProcs could have been split, need to refresh both claimProc list and attaches.
 				isReadOnly=false;
@@ -414,19 +419,22 @@ namespace OpenPmsDental {
 		///Sets isAttachNeeded to true if user went through full patient and claim selection logic, claim was not null when provided.
 		///Returns false if user does not select a claim.</summary>
 		private Claim ClaimSelectionHelper(Hx835_Claim hx835_ClaimPaid) {
-			PtTableSearchParams ptTableSearchParams=new PtTableSearchParams(doLimit:false,hx835_ClaimPaid.PatientName.Lname,hx835_ClaimPaid.PatientName.Fname,"","",hideInactive:false,
-				"","","","","",0,guarOnly:false,showArchived:false,DateTime.MinValue,0,"","","","","","","");
-			ptTableSearchParams.RowsMax=2;//only whether it is one patient
-			DataTable tablePts=Patients.GetPtDataTable(ptTableSearchParams);//Mimics FormPatientSelect.cs
 			long selectedPatNum=0;
-			if(tablePts.Rows.Count==1) {
-				selectedPatNum=PIn.Long(tablePts.Rows[0]["PatNum"].ToString());
+			if(!IsReadThroughApi) {//else the OpenPMS API looks for the patient, with the claims
+				PtTableSearchParams ptTableSearchParams=new PtTableSearchParams(doLimit:false,hx835_ClaimPaid.PatientName.Lname,hx835_ClaimPaid.PatientName.Fname,"","",hideInactive:false,
+					"","","","","",0,guarOnly:false,showArchived:false,DateTime.MinValue,0,"","","","","","","");
+				ptTableSearchParams.RowsMax=2;//only whether it is one patient
+				DataTable tablePts=Patients.GetPtDataTable(ptTableSearchParams);//Mimics FormPatientSelect.cs
+				if(tablePts.Rows.Count==1) {
+					selectedPatNum=PIn.Long(tablePts.Rows[0]["PatNum"].ToString());
+				}
 			}
 			using FormEtrans835ClaimSelect formEtrans835ClaimSelect=new FormEtrans835ClaimSelect(selectedPatNum,hx835_ClaimPaid);
 			formEtrans835ClaimSelect.ShowDialog();
 			if(formEtrans835ClaimSelect.DialogResult!=DialogResult.OK) {
 				return null;
 			}
+			_patientPicked=formEtrans835ClaimSelect.PatientShown;
 			Claim claim=formEtrans835ClaimSelect.ClaimSelected; //Set claim so below we can act if a claim was already linked.
 			if(!String.IsNullOrEmpty(hx835_ClaimPaid.ClaimTrackingNumber) && hx835_ClaimPaid.ClaimTrackingNumber!="0") {//Claim was not printed, it is an eclaim.
 				claim.ClaimIdentifier=hx835_ClaimPaid.ClaimTrackingNumber;//Already checked DOS and ClaimFee, update claim identifier to link claims.
@@ -554,6 +562,9 @@ namespace OpenPmsDental {
 				for(int i=0;i<listHx835_ClaimsDetached.Count;i++) {
 					Hx835_Claim hx835_ClaimDetached=listHx835_ClaimsDetached[i];
 					long claimNumMatched=listClaimNums[i];
+					if(IsReadThroughApi && claimNumMatched==0) {//it stays detached
+						continue;
+					}
 					//CLAIMS-MOVE-12 (F10): with the claims area served, stop at the first refusal (shown in the API's words); the matches made before it
 					//are kept, and the grid is filled again from the database.
 					if(!RunEraClaimWrite(() => Etrans835Attaches.CreateForClaim(_x835,hx835_ClaimDetached,claimNumMatched,isNewAttachNeeded:true,_listEtrans835Attaches),

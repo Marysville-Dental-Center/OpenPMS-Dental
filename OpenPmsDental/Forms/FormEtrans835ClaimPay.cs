@@ -84,9 +84,12 @@ namespace OpenPmsDental {
 			for(int i=0;i<ListClaimProcs.Count;i++) {
 				_listClaimProcsOld.Add(ListClaimProcs[i].Copy());
 			}
-			_listClaimProcsDb=ClaimProcs.RefreshForClaims(new List<long> { _claim.ClaimNum });//Open Dental 25.1: the override audit compares with these.
-			_listProcedures=Procedures.Refresh(_patient.PatNum);
-			_isWriteOffEditable=ClaimProcs.IsInsWriteOffEditAuthorizedForAll(ListClaimProcs,_listProcedures);//Open Dental 25.3: 119 also covers created claimprocs.
+			EraClaimPayFacts eraClaimPayFacts=EraClaimPayRouted?.Facts;//READS-DEPOSITS: read through the OpenPMS API
+			_listClaimProcsDb=eraClaimPayFacts!=null ? eraClaimPayFacts.GetStored()
+				: ClaimProcs.RefreshForClaims(new List<long> { _claim.ClaimNum });//Open Dental 25.1: the override audit compares with these.
+			_listProcedures=eraClaimPayFacts!=null ? eraClaimPayFacts.ListProcedures : Procedures.Refresh(_patient.PatNum);
+			_isWriteOffEditable=eraClaimPayFacts!=null ? eraClaimPayFacts.IsWriteOffEditable
+				: ClaimProcs.IsInsWriteOffEditAuthorizedForAll(ListClaimProcs,_listProcedures);//Open Dental 25.3: 119 also covers created claimprocs.
 			butWriteOff.Enabled=_isWriteOffEditable;//Open Dental 25.3: the Write-off button fills the same column, as in FormClaimPayTotal.
 			FillGridClaimAdjustments();
 			FillGridProcedureBreakdown();
@@ -106,8 +109,11 @@ namespace OpenPmsDental {
 			else {
 				textEobInsPayAmt.Text=EraShown.Amount(_listHx835_ClaimsAll,EnumEraAmount.InsPaid);
 			}
-			_insPlan=InsPlans.RefreshOne(_claim.PlanNum);
-			if(_insPlan!=null && _insPlan.PlanType.In("","f")) {
+			_insPlan=eraClaimPayFacts!=null ? null : InsPlans.RefreshOne(_claim.PlanNum);
+			if(eraClaimPayFacts?.CanLeaveOutWriteOffs==true) {
+				checkIncludeWOPercCoPay.Checked=eraClaimPayFacts.IncludeWriteOffs;
+			}
+			else if(_insPlan!=null && _insPlan.PlanType.In("","f")) {
 				checkIncludeWOPercCoPay.Checked=PrefC.GetBool(PrefName.EraIncludeWOPercCoPay);
 			}
 			else {
@@ -122,7 +128,7 @@ namespace OpenPmsDental {
 			if(gridPayments.ListGridRows.Count==0) {//A further payment of a claim that the payer split, and no line of it has a row.
 				return;
 			}
-			InsPlan insPlan=InsPlans.GetPlan(ListClaimProcs[0].PlanNum,_listInsPlans);
+			bool hasAllowedFeeSched=EraClaimPayRouted?.Facts!=null ? EraClaimPayRouted.Facts.HasAllowedFeeSched : InsPlans.GetPlan(ListClaimProcs[0].PlanNum,_listInsPlans).AllowedFeeSched!=0;
 			int selectedIndex=0;
 			if(_hx835_Claim.IsSplitClaim) {
 				//For split claims we show all the procs on a claim 
@@ -136,7 +142,7 @@ namespace OpenPmsDental {
 					}
 				}
 			}
-			if(insPlan.AllowedFeeSched!=0){//allowed fee sched
+			if(hasAllowedFeeSched){//allowed fee sched
 				gridPayments.SetSelected(new Point(7,selectedIndex));//Allowed column of the selected row.
 			}
 			else{
@@ -205,7 +211,7 @@ namespace OpenPmsDental {
 			gridProcedureBreakdown.ListGridRows.Clear();
 			List<Hx835_Proc> listHx835_Procs=_listHx835_ClaimsAll.SelectMany(x => x.ListProcs).ToList();
 			//NAMES-2 (record-names-2.md, section 6.1): each procedure by what it is and its date, not its number.
-			Dictionary<long,string> dictProcTexts=RecordNameReader.ReadProcedureTexts(listHx835_Procs.Select(x => x.ProcNum))??new Dictionary<long,string>();
+			Dictionary<long,string> dictProcTexts=Hx835_Proc.GetProcedureTexts(listHx835_Procs)??new Dictionary<long,string>();
 			for(int i=0;i<listHx835_Procs.Count;i++) {
 				GridRow row=new GridRow();
 				row.Tag=listHx835_Procs[i];
@@ -432,7 +438,8 @@ namespace OpenPmsDental {
 		}
 
 		private void gridMain_CellDoubleClick(object sender,OpenPmsDental.UI.ODGridClickEventArgs e) {
-			if(ClaimL.AreCreditsGreaterThanProcFee(GetListClaimProcHypothetical())) {
+			//READS-DEPOSITS: read through the OpenPMS API, whether the credits are larger than the fee is asked once, when the payment is saved (receiveEraClaim) or split.
+			if(EraClaimPayRouted?.Facts==null && ClaimL.AreCreditsGreaterThanProcFee(GetListClaimProcHypothetical())) {
 				return;
 			}
 			try {
@@ -440,6 +447,9 @@ namespace OpenPmsDental {
 			}
 			catch(ApplicationException ex){
 				MessageBox.Show(ex.Message);
+				return;
+			}
+			if(!Reads_CompleteRows()) {
 				return;
 			}
 			List<ClaimProcHist> listClaimProcHists=null;
@@ -617,7 +627,7 @@ namespace OpenPmsDental {
 				MessageBox.Show(Lan.g(this,"Please select one payment line.  Then click this button to assign the deductible to that line."));
 				return;
 			}
-			if(ClaimL.AreCreditsGreaterThanProcFee(GetListClaimProcHypothetical())) {
+			if(EraClaimPayRouted?.Facts==null && ClaimL.AreCreditsGreaterThanProcFee(GetListClaimProcHypothetical())) {
 				return;
 			}
 			try {
@@ -673,7 +683,7 @@ namespace OpenPmsDental {
 			}
 			//fix later: does not take into account other payments.
 			double amtUnpaid=0;
-			List<Procedure> listProcedures=Procedures.Refresh(_patient.PatNum);
+			List<Procedure> listProcedures=EraClaimPayRouted?.Facts!=null ? _listProcedures : Procedures.Refresh(_patient.PatNum);
 			for(int i=0;i<gridPayments.ListGridRows.Count;i++) {
 				ClaimProc claimProc=(ClaimProc)gridPayments.ListGridRows[i].Tag;
 				if(claimProc.ProcNum==0) {
