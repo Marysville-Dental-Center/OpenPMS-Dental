@@ -111,6 +111,7 @@ namespace ApiTrialTests.Windows {
 
 		public void Run() {
 			WindowCrawlOrder windowCrawlOrder=Prepare();
+			Dictionary<string,HashSet<string>> dictStoredBefore=ReadStored();
 			int countNoProgress=0;
 			while(true) {
 				int countBefore=new CrawlJournal(_folder).Lines.Count(x => x.Kind!=CrawlLineKind.Process);
@@ -131,7 +132,48 @@ namespace ApiTrialTests.Windows {
 					break;
 				}
 			}
+			WriteStored(dictStoredBefore);
 			MakeRows();
+		}
+
+		///<summary>Money, appointments and prescriptions: what a Save sent is held against what the kit's own database has afterwards, where the window cannot be opened again.</summary>
+		private static readonly string[] _arrayStored=new[] { "payment","paysplit","claimpayment","claimproc","adjustment","payplan","payplancharge","installmentplan","creditcard","repeatcharge","appointment","schedule","scheduleop",
+			"reqstudent","labcase","clockevent","timeadjust","rxpat","refattach","procedurelog","etrans","etrans835attach","deposit","discountplan","feesched" };
+
+		///<summary>The rows of these tables as text; the time of the last change is left out.</summary>
+		private Dictionary<string,HashSet<string>> ReadStored() {
+			Dictionary<string,HashSet<string>> dictStored=new Dictionary<string,HashSet<string>>(StringComparer.Ordinal);
+			using MySqlConnection mySqlConnection=_trialDatabaseAddress.Open();
+			foreach(string table in _arrayStored) {
+				HashSet<string> hashSetRows=new HashSet<string>(StringComparer.Ordinal);
+				using MySqlCommand mySqlCommand=new MySqlCommand("SELECT * FROM `"+table+"`",mySqlConnection);
+				using MySqlDataReader mySqlDataReader=mySqlCommand.ExecuteReader();
+				while(mySqlDataReader.Read()) {
+					List<string> listFields=new List<string>();
+					for(int i=0;i<mySqlDataReader.FieldCount;i++) {
+						string name=mySqlDataReader.GetName(i);
+						if(name=="DateTStamp" || name=="SecDateTEdit" || mySqlDataReader.IsDBNull(i)) {
+							continue;
+						}
+						string value=Convert.ToString(mySqlDataReader.GetValue(i),CultureInfo.InvariantCulture)??"";
+						if(value!="" && value!="0") {
+							listFields.Add(name+"="+Regex.Replace(value,@"\s+"," "));
+						}
+					}
+					hashSetRows.Add(string.Join("; ",listFields));
+				}
+				dictStored[table]=hashSetRows;
+			}
+			return dictStored;
+		}
+
+		///<summary>Windows-stored.tsv: each row that this run made or changed, as it is now. All of it is made up.</summary>
+		private void WriteStored(Dictionary<string,HashSet<string>> dictStoredBefore) {
+			List<string> listLines=new List<string>();
+			foreach((string table,HashSet<string> hashSetRows) in ReadStored()) {
+				listLines.AddRange(hashSetRows.Where(x => !dictStoredBefore[table].Contains(x)).Select(x => table+"\t"+x));
+			}
+			File.AppendAllLines(Path.Combine(_folder,"Windows-stored.tsv"),listLines,new UTF8Encoding(false));
 		}
 
 		private string RunProcess(WindowCrawlOrder windowCrawlOrder) {

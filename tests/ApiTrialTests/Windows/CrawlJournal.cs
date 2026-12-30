@@ -61,6 +61,8 @@ namespace ApiTrialTests.Windows {
 		///<summary>Of the run without a database: who in the program asked one since the line before. Each was refused, also where the program said nothing about it.</summary>
 		public List<string> Database { get; set; }=new List<string>();
 		public List<string> Exceptions { get; set; }=new List<string>();
+		///<summary>Of a Save that sent something: every box of the window as it was then, to hold against what is stored (Windows-stored.tsv).</summary>
+		public string Shown { get; set; }="";
 	}
 
 	public sealed class CrawlJournal {

@@ -35,6 +35,7 @@ namespace ApiTrialTests.Windows {
 		///<summary>A window that comes in another form (to pick from instead of to edit, for a row that is new) is gone through again for what is new in it. So often at most.</summary>
 		private const int FORMS=4;
 		private const int LENGTH_TEXT=400;
+		private const int LENGTH_SHOWN=3000;
 		///<summary>Combine asks this before it lets one be picked that the others become. Nothing is done until then, and the pick is not pressed (notpressed.tsv).</summary>
 		private const string QUESTION_COMBINE=" into a single ";
 		///<summary>They only say something: their words are kept, and nothing is pressed in them.</summary>
@@ -359,6 +360,10 @@ namespace ApiTrialTests.Windows {
 			}
 			else if(crawlLine.IsSave && window!=MAIN && crawlLine.IsClosed && crawlLine.Exceptions.Count==0 && isSent) {
 				_newToCheck=(window,changed.name,changed.after,isNew);
+			}
+			if(crawlLine.IsSave && isSent) {
+				string shownAtSave=string.Join("; ",_dictAtSave.Where(x => x.Value!="" && x.Value!="False").OrderBy(x => x.Key,StringComparer.Ordinal).Select(x => x.Key+"="+x.Value));
+				crawlLine.Shown=shownAtSave.Length>LENGTH_SHOWN ? shownAtSave.Substring(0,LENGTH_SHOWN) : shownAtSave;
 			}
 			hwndOpened=PressAgainWhenSlow(hwnd,window,clickable,crawlLine,hwndOpened,listKeep);
 			if(IsTurnedDown(crawlLine) || (crawlLine.IsSave && isNew)) {
