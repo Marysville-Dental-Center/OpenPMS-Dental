@@ -103,7 +103,7 @@ namespace ApiTrialTests.Reads {
 					return visitChart==null ? "" : string.Join("\n",visitChart.ListProcedures.Select(y => y.ProcNum+" "+y.ProcStatus+" "+y.AptNum+" "+y.UserNum+" "+y.Note+" | "+string.Join(",",visitChart.GetGroupNums(y.ProcNum).OrderBy(z => z))
 						+" | "+string.Join(",",visitChart.GetAttached(y.ProcNum).Select(z => z.ProcNum).OrderBy(z => z))));
 				})) };
-			//The program does not ask this yet (GroupNoteRights, FALLBACK): a service without MayChange and MayAppend answers what cannot be used.
+			//A service without MayChange and MayAppend answers what cannot be used.
 			yield return new ReadTrial("Which group notes take text, for a dictation") { Operations=new[] { ApiOperations.ListProcedureGroupNotes },Rights=new[] { EnumPermType.ChartModule },
 				Cases=x => GetGroupNums(x).SelectMany(groupNum => {
 					long patNum=x.GetNums("SELECT PatNum FROM procedurelog WHERE ProcNum="+groupNum).Single();
