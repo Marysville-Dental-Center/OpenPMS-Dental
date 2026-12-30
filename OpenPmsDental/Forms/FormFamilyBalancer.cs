@@ -19,6 +19,7 @@ namespace OpenPmsDental {
 	///the OpenPMS API (runFamilyBalancer), shown here until it ends (getBillingChargeRun); its button stops it (cancelWorkflowRun). The API checks
 	///SecurityAdmin on every run. With the feature not listed the run is refused; the program never balances families itself.</summary>
 	public partial class FormFamilyBalancer:FormODBase {
+		private readonly BackupBefore _backupBefore=new BackupBefore();//READS-SETUP
 		///<summary>Setting this field before loading the window will cause all tools within to perform their functions against the family of this PatNum only.</summary>
 		public long PatNum;
 		///<summary>A detailed log of everything that has happened since this window has been opened. Useful if the user wants to make a log file out of what happened.</summary>
@@ -234,6 +235,15 @@ namespace OpenPmsDental {
 
 		#region Income Transfers
 
+		///<summary>Before transfers are deleted. False when the user goes to make a backup first.</summary>
+		private bool IsBackupDecided() {
+			if(OpenPmsDentalBusiness.Api.SecurityArea.ServerBackups.IsOn()) {//READS-SETUP: the server's backups are looked at
+				return _backupBefore.TryBefore(OpenPmsDentalBusiness.Api.SecurityArea.ServerBackups.StepFamilyBalancer);
+			}
+			return !MsgBox.Show(this,MsgBoxButtons.YesNo,"Data may be deleted due to 'Delete All Transfers' being checked.\r\n"
+				+"Would you like to go make a manual backup first?");
+		}
+
 		private bool IsValidIncomeTransferUI() {
 			//FormIncomeTransferManage requires PaymentCreate to run.
 			//This form requires SecurityAdmin to open, and although rare, a SecuirtyAdmin doesn't have to have PaymentCreate permission.
@@ -242,9 +252,7 @@ namespace OpenPmsDental {
 			}
 			if(checkDeleteTransfers.Checked) {
 				//Purposefully give a warning message that the user has to say No to in order to continue. Make sure they read it and understand.
-				if(MsgBox.Show(this,MsgBoxButtons.YesNo,"Data may be deleted due to 'Delete All Transfers' being checked.\r\n"
-					+"Would you like to go make a manual backup first?"))
-				{
+				if(!IsBackupDecided()) {
 					return false;
 				}
 			}
@@ -306,9 +314,7 @@ namespace OpenPmsDental {
 		private bool IsValidRecreateSplitsUI() {
 			if(checkDeleteTransfersRecreate.Checked) {
 				//Purposefully give a warning message that the user has to say No to in order to continue. Make sure they read it and understand.
-				if(MsgBox.Show(this,MsgBoxButtons.YesNo,"Data may be deleted due to 'Delete All Transfers' being checked.\r\n"
-					+"Would you like to go make a manual backup first?"))
-				{
+				if(!IsBackupDecided()) {
 					return false;
 				}
 			}

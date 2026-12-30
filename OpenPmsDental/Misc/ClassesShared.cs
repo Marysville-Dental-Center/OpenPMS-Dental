@@ -106,6 +106,9 @@ namespace OpenPmsDental {
 			if(DataConnection.DBtype==DatabaseType.Oracle) {
 				return false;//Because MiscData.MakeABackup() is not yet Oracle compatible.
 			}
+			if(!isSilent && OpenPmsDentalBusiness.Api.SecurityArea.ServerBackups.IsOn()) {//READS-SETUP: the server's host makes the backups; the service writes the line
+				return new BackupBefore().TryBefore(OpenPmsDentalBusiness.Api.SecurityArea.ServerBackups.StepDatabaseMaintenance);
+			}
 			if(ODBuild.IsDebug()) {
 				switch(MessageBox.Show("Would you like to make a backup of the DB?","DEBUG ONLY",MessageBoxButtons.YesNoCancel)) {
 					case DialogResult.Cancel:

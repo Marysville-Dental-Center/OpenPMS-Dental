@@ -795,6 +795,25 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(areaKit.TakeRequests()[0],"InstructNums=904","Asked for so, whatever the service leaves out by itself.");
 		}
 
+		///<summary>Computers: another computer's settings by its name, whatever the case; what the service leaves out stays marked as not known, for good: the columns of the removed Suni sensor
+		///among them stay in the table (P262LinksTests, Suni_SupportIsRemoved_ColumnsStay), and no code uses them.</summary>
+		[TestMethod]
+		public void AnotherComputersSettings_KeepWhatIsNotKnown() {
+			AreaKit areaKit=MakeKit();
+			ApiRouting.FuncIsReadRoutedOverride=x => true;
+			foreach((long num,string name) in new[] { (61L,"SAMPLE-1"),(62L,"SAMPLE-2") }) {
+				areaKit.Rows.AddStored(ApiRowTables.Get<ComputerPref>(),ClinicalKit.ToJson(new ComputerPref { ComputerPrefNum=num,ComputerName=name,Zoom=(int)num }));
+			}
+			areaKit.TakeRequests();
+			ComputerPref computerPref=ComputerPrefs.GetForComputer("sample-2");
+			Assert.AreEqual((62L,62),(computerPref.ComputerPrefNum,computerPref.Zoom));
+			foreach(string column in new[] { "SensorType","SensorBinned","SensorPort","SensorExposure" }) {
+				Assert.IsTrue(ApiLeftOut.IsNotKnown(computerPref,column),column);
+			}
+			Assert.IsFalse(ApiLeftOut.IsNotKnown(computerPref,"Zoom"));
+			Assert.AreEqual(1,areaKit.TakeRequests().Count);
+		}
+
 		///<summary>One window, one call.</summary>
 		[TestMethod]
 		public void ProvidersAndDiscountPlans_AreOneCall_AndNoneWithoutTheNumbers() {

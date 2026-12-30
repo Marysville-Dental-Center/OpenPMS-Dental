@@ -33,7 +33,7 @@ namespace UiRefreshTests {
 			"textPayors","label1","listBoxEraBehavior" };
 		private static readonly string[] _arrayFixed=new[] { "textISA07","textISA08","textGS03","textISA15" };
 
-		private static bool IsVisibleSet(Control control) {
+		internal static bool IsVisibleSet(Control control) {
 			Type typeParameter=_methodGetState.GetParameters()[0].ParameterType;
 			object flag=typeParameter.IsEnum ? Enum.ToObject(typeParameter,STATE_VISIBLE) : STATE_VISIBLE;
 			return (bool)_methodGetState.Invoke(control,new[] { flag })!;

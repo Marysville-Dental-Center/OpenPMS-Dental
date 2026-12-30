@@ -83,7 +83,7 @@ the site has replaced them or when the program's own database account is taken a
 **Setup windows that need the practice's own rows (`ClinicNum` 0) in the list of program properties:** PaySimple, CareCredit, PayConnect, Transworld, EdgeExpress and Podium Setup, and the PDMP rows of Edit Program Link copy the practice's value into a clinic's new row. The service leaves out one such row alone,
 XDR's "Location ID", for a user who is limited to clinics, and XDR Setup copes without it. If it ever leaves out another, that window has to be changed first: it would save empty values.
 
-**Not in this piece:** the credentials of program links, users and sign-in, update and backup, the insurance plan's own window, Select Insurance Plan (`FormInsPlanSelectFam`: one read of its own is coming), eRx Setup, alerts and tasks.
+**Not in this piece:** the credentials of program links, users and sign-in, the update, the insurance plan's own window, Select Insurance Plan (`FormInsPlanSelectFam`: one read of its own is coming), eRx Setup, alerts and tasks.
 
 ## Published since
 
@@ -239,6 +239,22 @@ The program asks first and then deletes; between the two another computer can ad
 | `listCanadianOutstanding` | also the term date check, without the country |
 | new | `getMaintBoard`, `getMaintItemWhole`, `getProcedureCodeWhole`, `getReferralWhole`, `getServerInfo`, `countCodeSystemCodes` |
 | `EFormDefs.GetInUseText` | add to "the delete refuses" |
+
+## 11. Backup, and what was left of these windows
+
+[READS-RD9](READS-RD9.md), section 5, and section 9 of the [design](../specs/api-reads.md). Built, switched off (`ServerBackups`, `BackupBefore`, `FormBackup.Reading.cs`). The server's host makes the backups; the program copies no database any more.
+
+| Place | Once it is on |
+|---|---|
+| Manage, Backup | the page Backup says in a sentence how the backups stand and lists what is known of them (`getBackupStatus`). **Back Up Now** is there only where the server can start one (`CanStart`; no server can yet), and waits for its end (`startBackup`). The folders and the restore are gone: a backup is restored on the server |
+| Manage, Backup, Remove Old Data | the Audit Trail, e-mails and the history of tasks; not the wiki's, which has ended, and no optimize and no copy to another database server. It asks before it begins |
+| Before a step that can't be taken back: Remove Old Data, Database Maintenance's tools, Family Balancer when it deletes transfers, Hide Unused in Fee Schedules (`BackupBefore`, one for each window) | where the server can start a backup, a new one; one that ended since the window opened counts as the new one. Where it can't, or the new one failed, the question names the last good backup, once for the window: "The last good backup is of today, 2:15 AM. What was entered since then is not in it ... Go on?" Is that one older than the hours that the server says (`RecentEnoughHours`, 24 unless set otherwise), or did the user not wait for the new one, the user decides, and going on is in the Audit Trail each time (`logStepWithoutBackup`). **Today the program makes a copy itself each time**, or, in Family Balancer, asks the user to make one |
+| Computers, the settings of another computer | `listComputerPrefs` by the computer's name; this computer's own are asked for once after the sign-in ([READS-RD9](READS-RD9.md)). Eight columns are left out on purpose, because no code uses them: `SensorType`, `SensorBinned`, `SensorPort` and `SensorExposure` of the removed Suni sensor, `GraphicsDoubleBuffering` and `PreferredPixelFormatNum` of the old chart, `RecentApptView` and `HelpButtonXAdjustment`. They stay in the table; the program holds them as not known and never saves them |
+
+Without the API nothing changes.
+
+**Not built:** the alert categories of a user (`AlertSubs.GetAllForUser`: Edit User, Copy User, and who is told that a signature was cleared): `listAlertSubs` is in the specification but not in the client yet. Glidewell's accounts (`FormGlidewellSetup`, `FormGlidewellAcctEdit`): the service has no operation for them ([api-appointments.md](../specs/api-appointments.md) plans `listGlidewellAccounts`, `saveGlidewellAccount`, `deleteGlidewellAccount`). The published
+release key in Update Setup goes with the updater ([READS-RD9](READS-RD9.md)).
 
 ## A. What the trial of the reads takes as decided
 

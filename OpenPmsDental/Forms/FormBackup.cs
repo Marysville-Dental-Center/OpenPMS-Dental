@@ -13,6 +13,7 @@ using OpenPmsDental.Bridges;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api.PreferencesArea;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 
 namespace OpenPmsDental {
 	public partial class FormBackup : FormODBase {
@@ -35,6 +36,10 @@ namespace OpenPmsDental {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {//Archive not supported over MT connection. Show warning if Middle Tier is in use.
 				butArchive.Enabled=false;
 				labelWarning.Visible=true;
+			}
+			if(ServerBackups.IsOn()) {//READS-SETUP
+				Reading_Load();
+				return;
 			}
 			#region Backup Tab
 			//usesInternalImages=(PrefC.GetString(PrefName.ImageStore)=="OpenDental.Imaging.SqlStore");
@@ -664,7 +669,12 @@ namespace OpenPmsDental {
 		
 		private void butArchive_Click(object sender,EventArgs e) {
 			#region Validation
-			if(checkSecurityLog.Checked) {
+			if(ServerBackups.IsOn()) {//READS-SETUP: the service refuses entries of the last 12 months
+				if(!Reading_CanRemoveOldData()) {
+					return;
+				}
+			}
+			else if(checkSecurityLog.Checked) {
 				string refusal=SecurityLogs.GetDeleteRefusal(dateTimeArchive.Value,DatabaseTime.Instance);
 				if(refusal!="") {
 					MessageBox.Show(this,refusal);
@@ -783,6 +793,10 @@ namespace OpenPmsDental {
 		}
 
 		private void butSaveArchive_Click(object sender,EventArgs e) {
+			if(ServerBackups.IsOn()) {//READS-SETUP: the date alone
+				Reading_SaveArchive();
+				return;
+			}
 			if(SaveTabPrefs()) {
 				DataValid.SetInvalid(InvalidType.Prefs);
 				MsgBox.Show(this,"Saved");

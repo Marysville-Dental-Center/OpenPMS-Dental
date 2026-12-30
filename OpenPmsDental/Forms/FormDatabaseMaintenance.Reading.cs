@@ -12,9 +12,11 @@ using CodeBase;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.SecurityArea;
 
 namespace OpenPmsDental {
 	public partial class FormDatabaseMaintenance {
+		private readonly BackupBefore _backupBefore=new BackupBefore();
 		private const int DAYS_OF_RUNS=30;
 		private UI.TabPage? _tabRuns;
 		private ODDateRangePicker? _dateRangeRuns;
@@ -140,11 +142,11 @@ namespace OpenPmsDental {
 			}
 			string question=Lan.g(this,"This will clear out the message texts of the electronic transactions from before")+" "+before+".\r\n"
 				+Lan.g(this,"Transactions:")+" "+result.NumberFound+"   "+Lan.g(this,"Texts:")+" "+result.Texts+"\r\n\r\n"
-				+Lan.g(this,"An automatic backup of the database will be created first. This may take a while. Continue?");
+				+Lan.g(this,"What is cleared can't be brought back from here. Continue?");
 			if(MessageBox.Show(question,Lan.g(this,"Etrans"),MessageBoxButtons.OKCancel)!=DialogResult.OK) {
 				return;
 			}
-			if(!ODBuild.IsDebug() && !Shared.MakeABackup(BackupLocation.DatabaseMaintenanceTool)) {
+			if(!_backupBefore.TryBefore(ServerBackups.StepDatabaseMaintenance)) {
 				MsgBox.Show(this,"Etrans message text entries were not altered.  Please try again.");
 				return;
 			}

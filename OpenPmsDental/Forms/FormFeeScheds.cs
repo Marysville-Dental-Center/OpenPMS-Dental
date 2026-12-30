@@ -16,6 +16,7 @@ namespace OpenPmsDental{
 	/// Summary description for FormBasicTemplate.
 	/// </summary>
 	public partial class FormFeeScheds:FormODBase {
+		private readonly BackupBefore _backupBefore=new BackupBefore();//READS-SETUP
 		private FeeSched _feeSchedToMove;
 		private List<FeeSched> _listFeeSchedsForType;
 		private bool _hasChanged=false;
@@ -334,14 +335,21 @@ namespace OpenPmsDental{
 		}
 
 		private void butHideUnused_Click(object sender,EventArgs e) {
-			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Hide fee schedules that are not in use by insurance plans, patients, or providers?\r\n"
+			bool isServerBackup=OpenPmsDentalBusiness.Api.SecurityArea.ServerBackups.IsOn();//READS-SETUP
+			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,isServerBackup ? "Hide fee schedules that are not in use by insurance plans, patients, or providers?"
+				: "Hide fee schedules that are not in use by insurance plans, patients, or providers?\r\n"
 				+"A backup of the database will be made first.")) 
 			{
 				return;
 			}
-			Action actionProgress=ODProgress.Show(startingMessage:Lans.g(this,"Backing up database..."));
+			if(isServerBackup && !_backupBefore.TryBefore(OpenPmsDentalBusiness.Api.SecurityArea.ServerBackups.StepHideUnusedFeeSchedules)) {
+				return;
+			}
+			Action actionProgress=ODProgress.Show(startingMessage:isServerBackup ? Lans.g(this,"Hiding unused fee schedules...") : Lans.g(this,"Backing up database..."));
 			try {
-				MiscData.MakeABackup();
+				if(!isServerBackup) {
+					MiscData.MakeABackup();
+				}
 			} 
 			catch(Exception ex) {
 				actionProgress?.Invoke();
