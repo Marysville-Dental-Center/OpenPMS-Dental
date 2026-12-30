@@ -100,16 +100,10 @@ namespace OpenPmsDental {
 			if(getGrid().SelectedIndices.Length<1) {
 				return;
 			}
-			Payment payment=Payments.GetPayment(getGrid().SelectedTag<CareCreditWebResponse>().PayNum);
-			if(payment==null) {//The payment has been deleted
-				MsgBox.Show(this,"This payment no longer exists.");
-				return;
-			}
-			Patient patient=Patients.GetPat(payment.PatNum);
-			Family family=Patients.GetFamily(patient.PatNum);
-			using FormPayment formPayment=new FormPayment(patient,family,payment,false);
 			using(HoldSaves()) {
-				formPayment.ShowDialog();
+				if(!LedgerL.OpenPayment(this,getGrid().SelectedTag<CareCreditWebResponse>().PayNum)) {
+					return;
+				}
 			}
 			FillGrids();
 		}

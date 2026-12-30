@@ -659,15 +659,11 @@ namespace OpenPmsDental{
 			}
 			else if(gridCharges.ListGridRows[e.Row].Tag.GetType()==typeof(DataRow)) {//Claim payment or bundle.
 				DataRow rowClaimProcBundled=(DataRow)gridCharges.ListGridRows[e.Row].Tag;
-				Claim claim=Claims.GetClaim(PIn.Long(rowClaimProcBundled["ClaimNum"].ToString()));
-				if(claim==null) {
-					MsgBox.Show(this,"The claim has been deleted.");
+				if(!Security.IsAuthorized(EnumPermType.ClaimView)) {
+					return;
 				}
-				else {
-					if(!Security.IsAuthorized(EnumPermType.ClaimView)) {
-						return;
-					}
-					using FormClaimEdit formClaimEdit=new FormClaimEdit(claim,GetPatientWhole(),GetFamilyWhole());//FormClaimEdit inserts and/or updates the claim and/or claimprocs, which could potentially change the bundle.
+				using FormClaimEdit formClaimEdit=ClaimEditL.TryMake(this,PIn.Long(rowClaimProcBundled["ClaimNum"].ToString()));
+				if(formClaimEdit!=null) {//FormClaimEdit inserts and/or updates the claim and/or claimprocs, which could potentially change the bundle.
 					formClaimEdit.IsNew=false;
 					formClaimEdit.ShowDialog();
 					//Cancel from FormClaimEdit does not cancel payment edits, fill grid every time

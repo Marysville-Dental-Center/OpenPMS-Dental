@@ -198,15 +198,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"This payment no longer exists.");
 				return;
 			}
-			Payment payment=Payments.GetPayment(recurringCharge.PayNum);
-			if(payment==null) {//The payment has been deleted
-				MsgBox.Show(this,"This payment no longer exists.");
-				return;
-			}
-			Patient patient=Patients.GetPat(payment.PatNum);
-			Family family=Patients.GetFamily(patient.PatNum);
-			using FormPayment formPayment=new FormPayment(patient,family,payment,false);
-			formPayment.ShowDialog();
+			LedgerL.OpenPayment(this,recurringCharge.PayNum);
 		}
 
 		private void menuItemViewError_Click(object sender,EventArgs e) {

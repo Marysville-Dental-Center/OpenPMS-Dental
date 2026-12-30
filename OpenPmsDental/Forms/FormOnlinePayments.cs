@@ -167,21 +167,16 @@ namespace OpenPmsDental {
 		private void gridMain_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			Payment pay=(Payment)gridMain.ListGridRows[e.Row].Tag;
 			if(_apiList!=null) {
-				pay=Payments.GetPayment(pay.PayNum);//the list has only what it shows
-				if(pay==null) {
-					MsgBox.Show(this,"This payment no longer exists.");
-					return;
+				using(_apiList.Saves()) {//its answer brings the list, which has only what it shows
+					LedgerL.OpenPayment(this,pay.PayNum);
 				}
+				return;
 			}
 			Patient pat=Patients.GetPat(pay.PatNum);
 			Family fam=Patients.GetFamily(pat.PatNum);
 			using FormPayment FormP=new FormPayment(pat,fam,pay,false);
-			using(_apiList?.Saves()) {//its answer brings the list
-				FormP.ShowDialog();
-			}
-			if(_apiList==null) {
-				RefreshPayments();
-			}
+			FormP.ShowDialog();
+			RefreshPayments();
 		}
 
 		private void menuItemGoTo_Click(object sender,EventArgs e) {

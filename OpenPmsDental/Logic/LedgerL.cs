@@ -132,19 +132,15 @@ namespace OpenPmsDental {
 			Payment? payment=null;
 			Patient? patient=null;
 			Family family=new Family();
-			void readFromApi() {
-				payment=ApiRows.Get<Payment>(payNum);
-				patient=payment==null ? null : ApiRows.Get<Patient>(payment.PatNum);
-				if(patient!=null) {
-					family=new Family(ApiRows.List(new PatientFilter { Guarantor=patient.Guarantor }).OrderBy(x => x.PatNum!=x.Guarantor).ThenBy(x => x.IsBirthdateTold ? x.Birthdate : DateTime.MinValue).ToList());
-				}
+			void read() {
+				payment=IsReadThroughApi ? ApiRows.Get<Payment>(payNum) : Payments.GetPayment(payNum);
+				patient=payment==null ? null : Patients.GetPat(payment.PatNum);
+				family=patient==null ? family : Patients.GetFamily(patient.PatNum);//also for who may not see the birth dates
 			}
 			if(!IsReadThroughApi) {
-				payment=Payments.GetPayment(payNum);
-				patient=payment==null ? null : Patients.GetPat(payment.PatNum);
-				family=patient==null ? family : Patients.GetFamily(patient.PatNum);
+				read();
 			}
-			else if(!TrySave(owner,readFromApi)) {
+			else if(!TrySave(owner,read)) {
 				return false;
 			}
 			if(payment==null || patient==null) {//The payment has been deleted

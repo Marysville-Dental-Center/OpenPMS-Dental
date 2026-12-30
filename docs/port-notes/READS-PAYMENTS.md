@@ -60,7 +60,8 @@ Switched off, with [LedgerListsTests](../../tests/OpenPmsApiTests/LedgerListsTes
 - **Recurring Charges** takes the names from the list of what is due.
 - **Finance Charges, Late Charges and Charges Not Finished:** the names of the patients whose charge an undo left come with `getBillingChargeRun`; those of the other rows of Charges Not Finished with `listPatients`, one call for each 500.
   Patients that the user may not see are counted, not named, and the first 500 have a name; from the database all are named.
-- **Still read from the database:** in Card Transactions, the day and amount of a portal payment's own payment and of a payment of an unfinished save, and the patient of an answer that only this computer has; the token of a portal payment when it is given back; the payment that is opened from a list (P6).
+- **A payment that is opened from a list** is read then, by its number (`LedgerL.OpenPayment`): the payment, its patient and the family. So are the payments and patients of an unfinished save or of an answer that only this computer has, in Card Transactions.
+- **Still read from the database:** the token of a portal payment when it is given back.
 - **Patient Portal Transactions** is not changed: with the ledger saved through the API it is not in the menu, and Card Transactions has its rows.
 - **Missing in the specification:** the payments of the saves in `listLedgerSaves`.
 
@@ -102,7 +103,8 @@ Switched off, with [LedgerListsTests.Plans](../../tests/OpenPmsApiTests/LedgerLi
   plans can share a procedure, as before.
 - **The plan's sheet,** printed or signed, takes its schedule and the guarantor from one more answer of the plan, as it is stored then (`PayPlanSheetData`). The saved cards that pay the plan are asked for only when the sheet has their field, for the patient and
   the plan's guarantor.
-- **Still read from the database:** the payment and the claim that are opened from the plan's grid; the patient's row for the texts of a sheet's layout, which every sheet reads.
+- **The payment and the claim that are opened from the plan's grid** are read then, by the plain readers ([PLAIN-READS](PLAIN-READS.md)).
+- **Still read from the database:** what every sheet reads for the texts of its layout.
 - **Taken from the answers when they are there:** the status of a dynamic plan's procedures (`Production.ProcStatus`) and of an older plan's credits (`CreditedProcedures`), the periods without a charge (`PeriodsSkipped`), and whether a plan is
   dynamic (`IsDynamic`, on a plan's charge and in `OnPlans`). An API of before leaves them out. Then the procedures and the plans are a second question (`listProcedures`, `listPayPlans`), and the periods are worked out from the charges and the
   projection, which a closed plan doesn't have.
