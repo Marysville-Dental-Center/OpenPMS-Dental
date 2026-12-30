@@ -67,7 +67,8 @@ namespace OpenPmsApi.Tests {
 		private static readonly HashSet<Type> HashSetSearched=new HashSet<Type> { typeof(OpenPmsDentalBusiness.Snomed),typeof(OpenPmsDentalBusiness.Loinc),typeof(OpenPmsDentalBusiness.RxNorm),
 			typeof(OpenPmsDentalBusiness.Icd10),typeof(OpenPmsDentalBusiness.Cpt),typeof(OpenPmsDentalBusiness.Hcpcs) };
 		///<summary>What a list takes beside its generated filter, which leaves out what no index serves: the program asks for these with a filter of its own.</summary>
-		private static readonly Dictionary<Type,string[]> DictFiltersOfProgram=new Dictionary<Type,string[]> { [typeof(OpenPmsDentalBusiness.LabCase)]=new[] { "PatNum","PlannedAptNum" } };
+		private static readonly Dictionary<Type,string[]> DictFiltersOfProgram=new Dictionary<Type,string[]> { [typeof(OpenPmsDentalBusiness.LabCase)]=new[] { "PatNum","PlannedAptNum" },
+			[typeof(OpenPmsDentalBusiness.EhrMeasureEvent)]=new[] { "EventType","DateStart","DateEnd" } };
 		///<summary>Writes carried out, not counting replays and refusals.</summary>
 		public int CountWrites { get; private set; }
 

@@ -131,6 +131,9 @@ namespace OpenPmsApi.Tests {
 			if(apiRowTable.TypeRow==typeof(OpenPmsDentalBusiness.Schedule) && (filter=="DateStart" || filter=="DateEnd")) {
 				return apiRowTable.Columns.First(x => x.Name=="SchedDate");
 			}
+			if(apiRowTable.TypeRow==typeof(OpenPmsDentalBusiness.EhrMeasureEvent) && (filter=="DateStart" || filter=="DateEnd")) {
+				return apiRowTable.Columns.First(x => x.Name=="DateTEvent");
+			}
 			string column=filter.EndsWith("From",StringComparison.Ordinal) ? filter.Substring(0,filter.Length-4) : filter.EndsWith("To",StringComparison.Ordinal) ? filter.Substring(0,filter.Length-2) : "";
 			return apiRowTable.Columns.FirstOrDefault(x => x.Name==column && (x.Kind==ApiRowKind.Date || x.Kind==ApiRowKind.DateTime));
 		}

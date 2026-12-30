@@ -174,7 +174,9 @@ the area is read through the API (`ApiRouting.IsReadRouted`, `ApiArea.Clinical`)
 |---|---|
 | `EhrNotPerformeds.Refresh` | |
 | `VaccinePats.Refresh`, `VaccineObses.GetForVaccine` | |
-| `EhrMeasureEvents.Refresh` | |
+| `EhrMeasureEvents.Refresh`, `GetAllByTypeFromDB`, `GetLatestInfoByType` | the last two of all patients, by kind and days |
+| `RxPats.GetPermissableForDateRange`, `Procedures.GetProcsRadiologyCpoeForPat`, `ProcNotes.GetProcNotesForPat` | what the EHR window's summary asks beside them: the patient's rows, chosen here |
+| `EhrMeasures.GetInOrder` | asks nothing: the table `ehrmeasure` has one row of each kind of measure and nothing that staff enter, so its rows are made here |
 | `EhrLabs.GetOne`, `GetByGUID`, `GetAllForPat`, `GetAllForPatInDateRange`; `EhrLabResults.GetForLab`, `GetAllForPatient`; `EhrLabImages.Refresh`, `IsWaitingForImages` | the days of a range are compared here, as the database compares the text |
 | `EhrCodes.GetAllFromDb`; `Ucums.GetAll`, `GetAllCodes`, `GetByCode`, `GetBySearchText` | read whole; the EHR codes are then kept in memory, as before |
 | `ReminderRules.GetRemindersForPatient` | `listReminderRulesForPatient`: the service applies the rules, in place of five lists |
@@ -197,4 +199,5 @@ The vital signs, the measure events by their kind and one row of `EhrNotPerforme
 The order is that of the program's question, and the row's number where that leaves it open: the database gives rows of the same day in any order. Compared by `EhrReads` in `tests/ApiTrialTests` (READS-G10).
 
 **Still open before the access to the database ends:** the patient's documents in the window of an order's images
-(`Documents.GetAllWithPat`), which belong with the Images module; and the measures (Measure Calc, and the grid of the EHR window): their calculation moves as a whole, later; nothing of it is given up.
+(`Documents.GetAllWithPat`), which belong with the Images module; the measures of Measure Calc, whose calculation moves as a whole, later, and of which nothing is given up;
+and in the summary of the EHR window, which stays the program's calculation over the rows above, the web mail of Secure Messaging (Modified Stage 2, `EmailMessages.GetWebMailForPat`): no operation finds web mail by the patient it is about.

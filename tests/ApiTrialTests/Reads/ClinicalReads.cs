@@ -80,6 +80,20 @@ namespace ApiTrialTests.Reads {
 				("the newest with height and weight",x => new[] { Vitalsigns.GetOneWithValidHeightAndWeight(x) }.Where(y => y!=null).ToList()));
 			yield return MakeOfPatient<EhrMeasureEvent>("measure events","ehrmeasureevent",new[] { "EhrMeasureEvents.RefreshByType" },("tobacco use",x => EhrMeasureEvents.RefreshByType(x,EhrMeasureEventType.TobaccoUseAssessed)),
 				("medications documented",x => EhrMeasureEvents.RefreshByType(x,EhrMeasureEventType.CurrentMedsDocumented)));
+			yield return new ReadTrial(NAME+"measure events of all patients") { Covers=new[] { "EhrMeasureEvents.GetAllByTypeFromDB","EhrMeasureEvents.GetLatestInfoByType" },Operations=new[] { ApiRowTables.Get<EhrMeasureEvent>().List! },
+				Rights=new[] { EnumPermType.ChartModule },Cases=x => new[] { new ReadCase("all of two years",() => ShowEvents(DateTime.Today.AddYears(-2),DateTime.Today,null)),new ReadCase("all",() => ShowEvents(DateTime.MinValue,DateTime.MaxValue,null)) }
+					.Concat(x.GetNums("SELECT EventType FROM ehrmeasureevent GROUP BY EventType ORDER BY COUNT(*) DESC,EventType LIMIT 4").Append((long)EhrMeasureEventType.PatientList).Distinct()
+						.Select(num => new ReadCase("kind "+num,() => ShowEvents(new DateTime(1900,1,1),DateTime.Today.AddDays(-1),(EhrMeasureEventType)num)+"\nthe newest: "+EhrMeasureEvents.GetLatestInfoByType((EhrMeasureEventType)num)))) };
+			yield return MakeOfPatient<RxPat>("prescriptions that aren't controlled","rxpat",new[] { "RxPats.GetPermissableForDateRange" },("of 20 years",x => RxPats.GetPermissableForDateRange(x,DateTime.Today.AddYears(-20),DateTime.Today)),
+				("of one",x => RxPats.GetPermissableForDateRange(x,DateTime.Today.AddYears(-1),DateTime.Today)));
+			//Two of its three summaries: the third asks for web mail, which no operation finds yet (EmailMessages.GetWebMailForPat).
+			yield return new ReadTrial(NAME+"the EHR window's summary of a patient") { Covers=new[] { "EhrMeasures.GetInOrder","Procedures.GetProcsRadiologyCpoeForPat","ProcNotes.GetProcNotesForPat" },
+				Operations=new[] { ApiRowTables.Get<EhrMeasureEvent>().List!,ApiRowTables.Get<ProcNote>().List!,ApiRowTables.Get<RxPat>().List! },Rights=new[] { EnumPermType.ChartModule },
+				Cases=x => GetPatNumsMedical(x).Concat(x.GetNums("SELECT PatNum FROM procnote WHERE PatNum>0 GROUP BY PatNum ORDER BY MAX(ProcNoteNum) DESC LIMIT 3")).Distinct().Select(patNum => new ReadCase("PatNum "+patNum,() => {
+					Patient patient=Patients.GetPat(patNum);
+					(DateTime dateStart,DateTime dateEnd)=(DateTime.Today.AddYears(-1),DateTime.Today);
+					return ShowMeasures(EhrMeasures.GetMu(patient,dateStart,dateEnd))+"\n"+ShowMeasures(EhrMeasures.GetMu2(patient,dateStart,dateEnd));
+				})) };
 			yield return MakeOne<Vitalsign>("one exam of vital signs","vitalsign","VitalsignNum",new[] { "Vitalsigns.GetOne" },("",x => Vitalsigns.GetOne(x)));
 			yield return MakeOne<EhrNotPerformed>("one reason why something was not done","ehrnotperformed","EhrNotPerformedNum",new[] { "EhrNotPerformeds.GetOne" },("",x => EhrNotPerformeds.GetOne(x)));
 			yield return MakeOne<Disease>("one problem","disease","DiseaseNum",new[] { "Diseases.GetOne" },("",x => Diseases.GetOne(x)));
@@ -119,6 +133,16 @@ namespace ApiTrialTests.Reads {
 		}
 
 		private const string TABLE=ReadResult.NAME+".";
+
+		///<summary>By number: the program's question leaves the order of two of the same moment open.</summary>
+		private static string ShowEvents(DateTime dateStart,DateTime dateEnd,EhrMeasureEventType? ehrMeasureEventType) {
+			return string.Join("\n",EhrMeasureEvents.GetAllByTypeFromDB(dateStart,dateEnd,ehrMeasureEventType??default,isAll:ehrMeasureEventType==null).OrderBy(x => x.EhrMeasureEventNum)
+				.Select(x => x.EhrMeasureEventNum+" "+x.EventType+" "+x.DateTEvent.ToString("yyyy-MM-dd HH:mm:ss",CultureInfo.InvariantCulture)+" "+x.PatNum+" "+x.MoreInfo));
+		}
+
+		private static string ShowMeasures(List<EhrMu> listEhrMus) {
+			return string.Join("\n",listEhrMus.Select(x => x.MeasureType+" "+x.Met+" | "+x.Details+" | "+x.Action+" | "+x.Action2));
+		}
 
 		private static JsonObject Send(ApiCall apiCall) {
 			return ClinicalCalls.GetSession().Send<JsonObject>(apiCall).Value!;

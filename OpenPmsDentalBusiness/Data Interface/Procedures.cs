@@ -691,6 +691,10 @@ namespace OpenPmsDentalBusiness {
 			// office updated past v15.4.1.
 			DateTime dateStart=new DateTime(DateTime.Now.Year,1,1);//January first of this year.
 			DateTime dateEnd=dateStart.AddYears(1).AddDays(-1);//Last day in December of this year.
+			if(Api.Procs.ProcedureRows.IsOn()) {//READS-EHR, part 8
+				return Api.Procs.ProcedureRows.GetOfPatient(patNum).FindAll(x => x.ProcStatus.In(ProcStat.C,ProcStat.TP) && x.IsCpoe && x.DateEntryC.Date>=dateStart && x.DateEntryC.Date<=dateEnd
+					&& ProcedureCodes.GetProcCode(x.CodeNum).IsRadiology);
+			}
 			string command="SELECT procedurelog.* "
 				+"FROM procedurelog "
 				+"INNER JOIN procedurecode ON procedurelog.CodeNum=procedurecode.CodeNum AND procedurecode.IsRadiology=1 "

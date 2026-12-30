@@ -30,6 +30,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<EhrMeasureEvent>>(MethodBase.GetCurrentMethod(),dateStart,dateEnd,measureEventType,isAll);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				return EhrMeasureEventReads.Get(dateStart,dateEnd,isAll ? (EhrMeasureEventType?)null : measureEventType);
+			}
 			string command="SELECT * FROM ehrmeasureevent "
 				+"WHERE DateTEvent >= "+POut.DateT(dateStart)+" "
 				+"AND DateTEvent <= "+POut.DateT(dateEnd)+" ";
@@ -44,6 +47,9 @@ namespace OpenPmsDentalBusiness{
 		public static string GetLatestInfoByType(EhrMeasureEventType measureEventType) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),measureEventType);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				return EhrMeasureEventReads.GetNewest(measureEventType)?.MoreInfo??"";
 			}
 			string command="SELECT * FROM ehrmeasureevent WHERE EventType="+POut.Int((int)measureEventType)
 			+" ORDER BY DateTEvent DESC LIMIT 1";

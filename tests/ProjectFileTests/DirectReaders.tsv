@@ -134,7 +134,7 @@ ehrlabresultscopyto	3	2
 ehrlabspecimen	4	4
 ehrlabspecimencondition	4	2
 ehrlabspecimenrejectreason	4	2
-ehrmeasure	4	4
+ehrmeasure	2	2
 ehrmeasureevent	6	31
 ehrnotperformed	2	1
 ehrpatient	4	4

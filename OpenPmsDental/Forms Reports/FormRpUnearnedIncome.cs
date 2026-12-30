@@ -598,7 +598,7 @@ namespace OpenPmsDental {
 
 		///<summary>tabControl event handler for selected tab.</summary>
 		private void tabControlMain_SelectedIndexChanged(object sender,EventArgs e) {
-			if(tabControlMain.SelectedIndex==1) {//Unearned Allocation
+			if(tabControlMain.SelectedIndex==1 && !ReportRuns.IsByApi("UnearnedIncome")) {//Unearned Allocation; by the API: its server can make it
 				try {
 					Version versionMySQL=new Version(MiscData.GetMySqlVersion());
 					if(versionMySQL <= new Version("5.5.62")) {//highest version possible of MySQL 5.5

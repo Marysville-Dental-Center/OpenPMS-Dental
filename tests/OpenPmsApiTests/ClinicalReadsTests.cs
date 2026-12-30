@@ -236,6 +236,63 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>What the EHR window asks for its summary of a patient (READS-EHR, part 8): the edges of its days, a controlled prescription, a deleted procedure's note, and of two events of a kind the newer.</summary>
+		[TestMethod]
+		public void WhatTheEhrWindowAsks_IsTheSame_BothWays() {
+			int year=DateTime.Today.Year;
+			string[] arrayTables=new[] { "patient","rxpat","procedurelog","procnote","ehrmeasureevent" };
+			string InsertProc(int procNum,string day,int isCpoe,ProcStat procStat) => "INSERT INTO procedurelog (ProcNum,PatNum,CodeNum,ProvNum,ProcStatus,ProcDate,DateEntryC,IsCpoe) SELECT "+procNum+",950,CodeNum,1,"+(int)procStat+",'"+day
+				+"','"+day+"',"+isCpoe+" FROM procedurecode WHERE ProcCode='D0274'";
+			string kind=((int)EhrMeasureEventType.DrugDrugInteractChecking)+"";
+			try {
+				foreach(string command in new[] {
+					"INSERT INTO patient (PatNum,LName,FName,MiddleI,Preferred,Guarantor,PatStatus,AddrNote,FamFinUrgNote) VALUES (950,'Example','Eve','','',950,0,'','')",
+					"INSERT INTO rxpat (RxNum,PatNum,RxDate,Drug,Sig,Disp,Refills,Notes,RxType,IsControlled) VALUES (950,950,'2026-03-01','First day','','','','',0,0),(951,950,'2026-03-31','Last day','','','','',0,0),"
+						+"(952,950,'2026-04-01','After','','','','',0,0),(953,950,'2026-03-05','Controlled','','','','',0,1),(954,950,'2026-03-05','Another type','','','','',1,0)",
+					InsertProc(950,year+"-01-01",1,ProcStat.C),InsertProc(951,year+"-12-31",1,ProcStat.TP),InsertProc(952,(year-1)+"-12-31",1,ProcStat.C),InsertProc(953,year+"-01-01",0,ProcStat.C),InsertProc(954,year+"-01-01",1,ProcStat.D),
+					"INSERT INTO procnote (ProcNoteNum,PatNum,ProcNum,EntryDateTime,UserNum,Note,SigIsTopaz,Signature,Signature2) VALUES (950,950,950,'2026-03-04 10:00:00',7,'Newest of one that is left',0,'SIGNED',''),"
+						+"(951,950,950,'2026-03-03 10:00:00',7,'Earlier',0,'',''),(952,950,954,'2026-03-05 10:00:00',7,'Of a deleted one',0,'',''),(953,950,951,'2026-03-07 10:00:00',7,'After the last day',0,'','')",
+					"INSERT INTO ehrmeasureevent (EhrMeasureEventNum,DateTEvent,EventType,PatNum,MoreInfo,CodeValueEvent,CodeSystemEvent,CodeValueResult,CodeSystemResult) VALUES (950,'"+year+"-01-01 00:00:00',"+kind+",0,'First','','','',''),"
+						+"(951,'"+year+"-12-31 00:00:00',"+kind+",0,'Last','','','',''),(952,'"+year+"-12-31 10:00:00',"+kind+",0,'Newest','','','',''),(953,'"+(year-1)+"-12-31 23:59:59',"+kind+",0,'Before','','','',''),(954,'"+year+"-02-01 08:00:00',"
+						+(int)EhrMeasureEventType.PatientList+",0,'Another kind','','','','')",
+				}) {
+					DataCore.NonQ(command);
+				}
+				string ShowMeasures(EhrMeasureStage ehrMeasureStage) => string.Join("\n",EhrMeasures.GetMeasuresToCalc(ehrMeasureStage).Select(x => x.MeasureType+" "+x.Numerator+" "+x.Denominator));
+				(DateTime dateStart,DateTime dateEnd)=(new DateTime(year,1,1),new DateTime(year,12,31));
+				//The number of rows, and of questions to the API.
+				(string name,int count,int requests,Func<string> func)[] arrayQuestions=new (string,int,int,Func<string>)[] {
+					("prescriptions",2,1,() => Show(RxPats.GetPermissableForDateRange(950,new DateTime(2026,3,1),new DateTime(2026,3,31)))),
+					("radiology ordered through CPOE",2,1,() => Show(Procedures.GetProcsRadiologyCpoeForPat(950).OrderBy(x => x.ProcNum))),
+					("the newest note",1,2,() => Show(new[] { ProcNotes.GetProcNotesForPat(950,new DateTime(2026,3,1),new DateTime(2026,3,6)) })),
+					("events of a kind",2,1,() => Show(EhrMeasureEvents.GetAllByTypeFromDB(dateStart,dateEnd,EhrMeasureEventType.DrugDrugInteractChecking,isAll:false))),
+					("events of every kind",3,1,() => Show(EhrMeasureEvents.GetAllByTypeFromDB(dateStart,dateEnd,default,isAll:true).FindAll(x => x.EhrMeasureEventNum>=950))),
+					("the newest of a kind",1,1,() => EhrMeasureEvents.GetLatestInfoByType(EhrMeasureEventType.DrugDrugInteractChecking)),
+					("the measures of Stage 2",EhrMeasures.GetStageMeasureTypes(EhrMeasureStage.Stage2).Count,0,() => ShowMeasures(EhrMeasureStage.Stage2)),
+					("the measures of Modified Stage 2",EhrMeasures.GetStageMeasureTypes(EhrMeasureStage.ModifiedStage2).Count,0,() => ShowMeasures(EhrMeasureStage.ModifiedStage2)),
+				};
+				string[] arrayExpected=arrayQuestions.Select(x => x.func()).ToArray();
+				StringAssert.Contains(arrayExpected[2],"Newest of one that is left");
+				Assert.AreEqual("Newest",arrayExpected[5]);
+				AreaKit areaKit=MakeKit();
+				ApiRouting.FuncIsReadRoutedOverride=x => true;
+				using(DatabaseGuard.On()) {
+					for(int i=0;i<arrayQuestions.Length;i++) {
+						areaKit.TakeRequests();
+						Assert.AreEqual(arrayExpected[i],arrayQuestions[i].func(),arrayQuestions[i].name);
+						Assert.AreEqual(arrayQuestions[i].count,arrayExpected[i].Split('\n').Length,arrayQuestions[i].name);
+						Assert.AreEqual(arrayQuestions[i].requests,areaKit.TakeRequests().Count,arrayQuestions[i].name);
+					}
+				}
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+				foreach(string table in arrayTables) {
+					DataCore.NonQ("DELETE FROM "+table+" WHERE PatNum=950"+(table=="ehrmeasureevent" ? " OR EhrMeasureEventNum BETWEEN 950 AND 954" : ""));
+				}
+			}
+		}
+
 		///<summary>Reconcile Allergies names the practice's definition that a received allergy is taken for by its UNII alone: by the same rule when the list is saved through the API, which has the UNII too.</summary>
 		[TestMethod]
 		public void AnAllergyKnownByItsUnii_IsFoundBothWays() {

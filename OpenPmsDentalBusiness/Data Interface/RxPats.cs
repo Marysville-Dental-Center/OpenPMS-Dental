@@ -26,6 +26,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<RxPat>>(MethodBase.GetCurrentMethod(),patNum,dateStart,dateStop);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				return GetAllForPat(patNum).FindAll(x => !x.IsControlled && x.RxDate.Date>=dateStart.Date && x.RxDate.Date<=dateStop.Date);
+			}
 			string command="SELECT * FROM rxpat WHERE PatNum="+POut.Long(patNum)+" "
 				+"AND RxDate >= "+POut.Date(dateStart)+" "
 				+"AND RxDate <= "+POut.Date(dateStop)+" "

@@ -115,6 +115,16 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			return procNum<=0 ? null : GetNewestNotes(new[] { procNum }).GetValueOrDefault(procNum);
 		}
 
+		///<summary>The newest that was saved from one moment up to the other, both included, for a procedure that is not deleted. Null when there is none.</summary>
+		public static DbProcNote? GetNewestNoteOfPatient(long patNum,DateTime dateTimeStart,DateTime dateTimeEnd) {
+			List<DbProcNote> listProcNotes=patNum<=0 ? new List<DbProcNote>() : ApiRows.List(new ProcNoteFilter { PatNum=patNum }).FindAll(x => x.EntryDateTime>=dateTimeStart && x.EntryDateTime<=dateTimeEnd);
+			if(listProcNotes.Count==0) {
+				return null;
+			}
+			HashSet<long> hashSetProcNums=GetOfPatient(patNum).Select(x => x.ProcNum).ToHashSet();
+			return listProcNotes.Where(x => hashSetProcNums.Contains(x.ProcNum)).OrderByDescending(x => x.EntryDateTime).ThenByDescending(x => x.ProcNoteNum).FirstOrDefault();
+		}
+
 		///<summary>In the order in which they were saved.</summary>
 		public static List<DbProcNote> GetNotes(long procNum) {
 			return procNum<=0 ? new List<DbProcNote>() : ApiRows.List(new ProcNoteFilter { ProcNum=procNum }).OrderBy(x => x.ProcNoteNum).ToList();

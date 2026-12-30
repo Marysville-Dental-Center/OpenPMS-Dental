@@ -116,6 +116,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<ProcNote>(MethodBase.GetCurrentMethod(),patNum,dateStart,dateEnd);
 			}
+			if(Api.Procs.ProcedureRows.IsOn()) {//READS-EHR, part 8
+				return Api.Procs.ProcedureRows.GetNewestNoteOfPatient(patNum,dateStart.Date,dateEnd.Date);
+			}
 			string query="SELECT procnote.* FROM procnote "
 				+"INNER JOIN procedurelog ON procedurelog.ProcNum=procnote.ProcNum "
 				+"WHERE procnote.PatNum="+POut.Long(patNum)+" "

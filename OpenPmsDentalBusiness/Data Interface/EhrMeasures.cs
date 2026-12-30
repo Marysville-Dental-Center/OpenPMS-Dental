@@ -3015,76 +3015,46 @@ namespace OpenPmsDentalBusiness{
 			return list;
 		}
 
+		///<summary>The measures of these types, in this order. The table has one row of each type and nothing that staff enter (both of its numbers are -1), so where the API is read, which has no list of it, they are made here.</summary>
+		private static List<EhrMeasure> GetInOrder(params EhrMeasureType[] arrayEhrMeasureTypes) {
+			Meth.NoCheckMiddleTierRole();//Private static.
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-EHR, part 8
+				return arrayEhrMeasureTypes.Select(x => new EhrMeasure { MeasureType=x,Numerator=-1,Denominator=-1 }).ToList();
+			}
+			string types=string.Join(",",arrayEhrMeasureTypes.Select(x => POut.Int((int)x)));
+			return Crud.EhrMeasureCrud.SelectMany("SELECT * FROM ehrmeasure WHERE MeasureType IN ("+types+") ORDER BY FIELD(MeasureType,"+types+")");
+		}
+
 		private static List<EhrMeasure> GetMUList() {
 			Meth.NoCheckMiddleTierRole();//Private static.
-			string command="SELECT * FROM ehrmeasure "
-			+"WHERE MeasureType IN ("
-				+POut.Int((int)EhrMeasureType.ProblemList)+","
-				+POut.Int((int)EhrMeasureType.MedicationList)+","
-				+POut.Int((int)EhrMeasureType.AllergyList)+","
-				+POut.Int((int)EhrMeasureType.Demographics)+","
-				+POut.Int((int)EhrMeasureType.Education)+","
-				+POut.Int((int)EhrMeasureType.ElectronicCopyAccess)+","
-				//+POut.Int((int)EhrMeasureType.TimelyAccess)+"," //Deprecated in 2014.  V/D/T (patient portal) now required.  ElectronicCopyAccess used instead.
-				+POut.Int((int)EhrMeasureType.ProvOrderEntry)+","
-				+POut.Int((int)EhrMeasureType.CPOE_MedOrdersOnly)+","
-				+POut.Int((int)EhrMeasureType.CPOE_PreviouslyOrdered)+","
-				+POut.Int((int)EhrMeasureType.Rx)+","
-				+POut.Int((int)EhrMeasureType.VitalSigns)+","
-				+POut.Int((int)EhrMeasureType.VitalSigns2014)+","
-				+POut.Int((int)EhrMeasureType.VitalSignsBMIOnly)+","
-				+POut.Int((int)EhrMeasureType.VitalSignsBPOnly)+","
-				+POut.Int((int)EhrMeasureType.Smoking)+","
-				+POut.Int((int)EhrMeasureType.Lab)+","
-				//+POut.Int((int)EhrMeasureType.ElectronicCopy)+"," //Deprecated in 2014.  V/D/T (patient portal) now required.  ElectronicCopyAccess used instead.
-				+POut.Int((int)EhrMeasureType.ClinicalSummaries)+","
-				+POut.Int((int)EhrMeasureType.Reminders)+","
-				+POut.Int((int)EhrMeasureType.MedReconcile)+","
-				+POut.Int((int)EhrMeasureType.SummaryOfCare)+","
-				+POut.Int((int)EhrMeasureType.DrugDrugInteractChecking)+","
-				+POut.Int((int)EhrMeasureType.DrugFormularyChecking)+","
-				+POut.Int((int)EhrMeasureType.ProtectElectHealthInfo)+","
-				+POut.Int((int)EhrMeasureType.ImmunizationRegistries)+","
-				+POut.Int((int)EhrMeasureType.SyndromicSurveillance)+","
-				+POut.Int((int)EhrMeasureType.PatientList)+","
-				+POut.Int((int)EhrMeasureType.ClinicalInterventionRules)+") ";
-			if(DataConnection.DBtype==DatabaseType.MySql) {
-				command+="ORDER BY FIELD(MeasureType,"
-					+POut.Int((int)EhrMeasureType.ProblemList)+","
-					+POut.Int((int)EhrMeasureType.MedicationList)+","
-					+POut.Int((int)EhrMeasureType.AllergyList)+","
-					+POut.Int((int)EhrMeasureType.Demographics)+","
-					+POut.Int((int)EhrMeasureType.Education)+","
-					+POut.Int((int)EhrMeasureType.ElectronicCopyAccess)+","
-					//+POut.Int((int)EhrMeasureType.TimelyAccess)+","
-					+POut.Int((int)EhrMeasureType.ProvOrderEntry)+","
-					+POut.Int((int)EhrMeasureType.CPOE_MedOrdersOnly)+","
-					+POut.Int((int)EhrMeasureType.CPOE_PreviouslyOrdered)+","
-					+POut.Int((int)EhrMeasureType.Rx)+","
-					+POut.Int((int)EhrMeasureType.VitalSigns)+","
-					+POut.Int((int)EhrMeasureType.VitalSigns2014)+","
-					+POut.Int((int)EhrMeasureType.VitalSignsBMIOnly)+","
-					+POut.Int((int)EhrMeasureType.VitalSignsBPOnly)+","
-					+POut.Int((int)EhrMeasureType.Smoking)+","
-					+POut.Int((int)EhrMeasureType.Lab)+","
-					//+POut.Int((int)EhrMeasureType.ElectronicCopy)+","
-					+POut.Int((int)EhrMeasureType.ClinicalSummaries)+","
-					+POut.Int((int)EhrMeasureType.Reminders)+","
-					+POut.Int((int)EhrMeasureType.MedReconcile)+","
-					+POut.Int((int)EhrMeasureType.SummaryOfCare)+","
-					+POut.Int((int)EhrMeasureType.DrugDrugInteractChecking)+","
-					+POut.Int((int)EhrMeasureType.DrugFormularyChecking)+","
-					+POut.Int((int)EhrMeasureType.ProtectElectHealthInfo)+","
-					+POut.Int((int)EhrMeasureType.ImmunizationRegistries)+","
-					+POut.Int((int)EhrMeasureType.SyndromicSurveillance)+","
-					+POut.Int((int)EhrMeasureType.PatientList)+","
-					+POut.Int((int)EhrMeasureType.ClinicalInterventionRules)+") ";
-			}
-			else {
-				//TODO: Order the measures nicely for Oracle users.
-			}
-			List<EhrMeasure> retVal=Crud.EhrMeasureCrud.SelectMany(command);
-			return retVal;
+			return GetInOrder(
+				EhrMeasureType.ProblemList,
+				EhrMeasureType.MedicationList,
+				EhrMeasureType.AllergyList,
+				EhrMeasureType.Demographics,
+				EhrMeasureType.Education,
+				EhrMeasureType.ElectronicCopyAccess,//in place of TimelyAccess and ElectronicCopy, deprecated in 2014: V/D/T (patient portal) is required now
+				EhrMeasureType.ProvOrderEntry,
+				EhrMeasureType.CPOE_MedOrdersOnly,
+				EhrMeasureType.CPOE_PreviouslyOrdered,
+				EhrMeasureType.Rx,
+				EhrMeasureType.VitalSigns,
+				EhrMeasureType.VitalSigns2014,
+				EhrMeasureType.VitalSignsBMIOnly,
+				EhrMeasureType.VitalSignsBPOnly,
+				EhrMeasureType.Smoking,
+				EhrMeasureType.Lab,
+				EhrMeasureType.ClinicalSummaries,
+				EhrMeasureType.Reminders,
+				EhrMeasureType.MedReconcile,
+				EhrMeasureType.SummaryOfCare,
+				EhrMeasureType.DrugDrugInteractChecking,
+				EhrMeasureType.DrugFormularyChecking,
+				EhrMeasureType.ProtectElectHealthInfo,
+				EhrMeasureType.ImmunizationRegistries,
+				EhrMeasureType.SyndromicSurveillance,
+				EhrMeasureType.PatientList,
+				EhrMeasureType.ClinicalInterventionRules);
 		}
 
 #endregion
@@ -4623,74 +4593,36 @@ namespace OpenPmsDentalBusiness{
 
 		private static List<EhrMeasure> GetMU2List() {
 			Meth.NoCheckMiddleTierRole();//Private static.
-			string command="SELECT * FROM ehrmeasure "
-			+"WHERE MeasureType IN ("
-				+POut.Int((int)EhrMeasureType.CPOE_MedOrdersOnly)+","
-				+POut.Int((int)EhrMeasureType.CPOE_LabOrdersOnly)+","
-				+POut.Int((int)EhrMeasureType.CPOE_RadiologyOrdersOnly)+","
-				+POut.Int((int)EhrMeasureType.Rx)+","
-				+POut.Int((int)EhrMeasureType.Demographics)+","
-				+POut.Int((int)EhrMeasureType.VitalSigns)+","
-				+POut.Int((int)EhrMeasureType.VitalSignsBMIOnly)+","
-				+POut.Int((int)EhrMeasureType.VitalSignsBPOnly)+","
-				+POut.Int((int)EhrMeasureType.Smoking)+","
-				+POut.Int((int)EhrMeasureType.ElectronicCopyAccess)+","
-				+POut.Int((int)EhrMeasureType.ElectronicCopy)+","
-				+POut.Int((int)EhrMeasureType.ClinicalSummaries)+","
-				+POut.Int((int)EhrMeasureType.Lab)+","
-				+POut.Int((int)EhrMeasureType.Reminders)+","
-				+POut.Int((int)EhrMeasureType.Education)+","
-				+POut.Int((int)EhrMeasureType.MedReconcile)+","
-				+POut.Int((int)EhrMeasureType.SummaryOfCare)+","
-				+POut.Int((int)EhrMeasureType.SummaryOfCareElectronic)+","
-				+POut.Int((int)EhrMeasureType.SecureMessaging)+","
-				+POut.Int((int)EhrMeasureType.FamilyHistory)+","
-				+POut.Int((int)EhrMeasureType.ElectronicNote)+","
-				+POut.Int((int)EhrMeasureType.LabImages)+","
-				+POut.Int((int)EhrMeasureType.DrugDrugInteractChecking)+","
-				+POut.Int((int)EhrMeasureType.DrugFormularyChecking)+","
-				+POut.Int((int)EhrMeasureType.ProtectElectHealthInfo)+","
-				+POut.Int((int)EhrMeasureType.ImmunizationRegistries)+","
-				+POut.Int((int)EhrMeasureType.SyndromicSurveillance)+","
-				+POut.Int((int)EhrMeasureType.PatientList)+","
-				+POut.Int((int)EhrMeasureType.ClinicalInterventionRules)+") ";
-			if(DataConnection.DBtype==DatabaseType.MySql) {
-				command+="ORDER BY FIELD(MeasureType,"
-					+POut.Int((int)EhrMeasureType.CPOE_MedOrdersOnly)+","
-					+POut.Int((int)EhrMeasureType.CPOE_LabOrdersOnly)+","
-					+POut.Int((int)EhrMeasureType.CPOE_RadiologyOrdersOnly)+","
-					+POut.Int((int)EhrMeasureType.Rx)+","
-					+POut.Int((int)EhrMeasureType.Demographics)+","
-					+POut.Int((int)EhrMeasureType.VitalSigns)+","
-					+POut.Int((int)EhrMeasureType.VitalSignsBMIOnly)+","
-					+POut.Int((int)EhrMeasureType.VitalSignsBPOnly)+","
-					+POut.Int((int)EhrMeasureType.Smoking)+","
-					+POut.Int((int)EhrMeasureType.ElectronicCopyAccess)+","
-					+POut.Int((int)EhrMeasureType.ElectronicCopy)+","
-					+POut.Int((int)EhrMeasureType.ClinicalSummaries)+","
-					+POut.Int((int)EhrMeasureType.Lab)+","
-					+POut.Int((int)EhrMeasureType.Reminders)+","
-					+POut.Int((int)EhrMeasureType.Education)+","
-					+POut.Int((int)EhrMeasureType.MedReconcile)+","
-					+POut.Int((int)EhrMeasureType.SummaryOfCare)+","
-					+POut.Int((int)EhrMeasureType.SummaryOfCareElectronic)+","
-					+POut.Int((int)EhrMeasureType.SecureMessaging)+","
-					+POut.Int((int)EhrMeasureType.FamilyHistory)+","
-					+POut.Int((int)EhrMeasureType.ElectronicNote)+","
-					+POut.Int((int)EhrMeasureType.LabImages)+","
-					+POut.Int((int)EhrMeasureType.DrugDrugInteractChecking)+","
-					+POut.Int((int)EhrMeasureType.DrugFormularyChecking)+","
-					+POut.Int((int)EhrMeasureType.ProtectElectHealthInfo)+","
-					+POut.Int((int)EhrMeasureType.ImmunizationRegistries)+","
-					+POut.Int((int)EhrMeasureType.SyndromicSurveillance)+","
-					+POut.Int((int)EhrMeasureType.PatientList)+","
-					+POut.Int((int)EhrMeasureType.ClinicalInterventionRules)+") ";//Is always going to be excluded
-			}
-			else {
-				//TODO: Order the measures nicely for Oracle users.
-			}
-			List<EhrMeasure> retVal=Crud.EhrMeasureCrud.SelectMany(command);
-			return retVal;
+			return GetInOrder(
+				EhrMeasureType.CPOE_MedOrdersOnly,
+				EhrMeasureType.CPOE_LabOrdersOnly,
+				EhrMeasureType.CPOE_RadiologyOrdersOnly,
+				EhrMeasureType.Rx,
+				EhrMeasureType.Demographics,
+				EhrMeasureType.VitalSigns,
+				EhrMeasureType.VitalSignsBMIOnly,
+				EhrMeasureType.VitalSignsBPOnly,
+				EhrMeasureType.Smoking,
+				EhrMeasureType.ElectronicCopyAccess,
+				EhrMeasureType.ElectronicCopy,
+				EhrMeasureType.ClinicalSummaries,
+				EhrMeasureType.Lab,
+				EhrMeasureType.Reminders,
+				EhrMeasureType.Education,
+				EhrMeasureType.MedReconcile,
+				EhrMeasureType.SummaryOfCare,
+				EhrMeasureType.SummaryOfCareElectronic,
+				EhrMeasureType.SecureMessaging,
+				EhrMeasureType.FamilyHistory,
+				EhrMeasureType.ElectronicNote,
+				EhrMeasureType.LabImages,
+				EhrMeasureType.DrugDrugInteractChecking,
+				EhrMeasureType.DrugFormularyChecking,
+				EhrMeasureType.ProtectElectHealthInfo,
+				EhrMeasureType.ImmunizationRegistries,
+				EhrMeasureType.SyndromicSurveillance,
+				EhrMeasureType.PatientList,
+				EhrMeasureType.ClinicalInterventionRules);//the last is always going to be excluded
 		}
 
 		///<summary>Only called from FormEHR to load the patient specific MU data and tell the user what action to take to get closer to meeting MU.</summary>
@@ -5402,62 +5334,30 @@ namespace OpenPmsDentalBusiness{
 		#region Meaningful Use 2 Modified
 		private static List<EhrMeasure> GetMU2ModList() {
 			Meth.NoCheckMiddleTierRole();//Private static.
-			string command="SELECT * FROM ehrmeasure "
-			+"WHERE MeasureType IN ("
-				+POut.Int((int)EhrMeasureType.CPOE_MedOrdersOnly)+","
-				+POut.Int((int)EhrMeasureType.CPOE_LabOrdersOnly)+","
-				+POut.Int((int)EhrMeasureType.CPOE_RadiologyOrdersOnly)+","
-				+POut.Int((int)EhrMeasureType.Rx)+","
-				+POut.Int((int)EhrMeasureType.Demographics)+","
-				+POut.Int((int)EhrMeasureType.VitalSigns)+","
-				+POut.Int((int)EhrMeasureType.Smoking)+","
-				+POut.Int((int)EhrMeasureType.ElectronicCopyAccess)+","
-				+POut.Int((int)EhrMeasureType.ElectronicCopy)+","
-				+POut.Int((int)EhrMeasureType.Education)+","
-				+POut.Int((int)EhrMeasureType.MedReconcile)+","
-				+POut.Int((int)EhrMeasureType.SummaryOfCare)+","
-				+POut.Int((int)EhrMeasureType.SummaryOfCareElectronic)+","
-				+POut.Int((int)EhrMeasureType.SecureMessaging)+","
-				+POut.Int((int)EhrMeasureType.DrugDrugInteractChecking)+","
-				+POut.Int((int)EhrMeasureType.DrugFormularyChecking)+","
-				+POut.Int((int)EhrMeasureType.ProtectElectHealthInfo)+","
-				+POut.Int((int)EhrMeasureType.ImmunizationRegistries)+","
-				+POut.Int((int)EhrMeasureType.SyndromicSurveillance)+","
-				+POut.Int((int)EhrMeasureType.ClinicalInterventionRules)+","
-				+POut.Int((int)EhrMeasureType.ProblemList)+","
-				+POut.Int((int)EhrMeasureType.MedicationList)+","
-				+POut.Int((int)EhrMeasureType.AllergyList)+") ";
-			if(DataConnection.DBtype==DatabaseType.MySql) {
-				command+="ORDER BY FIELD(MeasureType,"
-					+POut.Int((int)EhrMeasureType.ProtectElectHealthInfo)+","
-					+POut.Int((int)EhrMeasureType.ClinicalInterventionRules)+","
-					+POut.Int((int)EhrMeasureType.DrugDrugInteractChecking)+","
-					+POut.Int((int)EhrMeasureType.CPOE_MedOrdersOnly)+","
-					+POut.Int((int)EhrMeasureType.CPOE_LabOrdersOnly)+","
-					+POut.Int((int)EhrMeasureType.CPOE_RadiologyOrdersOnly)+","
-					+POut.Int((int)EhrMeasureType.Rx)+","
-					+POut.Int((int)EhrMeasureType.DrugFormularyChecking)+","
-					+POut.Int((int)EhrMeasureType.SummaryOfCare)+","
-					+POut.Int((int)EhrMeasureType.SummaryOfCareElectronic)+","
-					+POut.Int((int)EhrMeasureType.Education)+","
-					+POut.Int((int)EhrMeasureType.MedReconcile)+","
-					+POut.Int((int)EhrMeasureType.ElectronicCopyAccess)+","
-					+POut.Int((int)EhrMeasureType.ElectronicCopy)+","
-					+POut.Int((int)EhrMeasureType.SecureMessaging)+","
-					+POut.Int((int)EhrMeasureType.ImmunizationRegistries)+","
-					+POut.Int((int)EhrMeasureType.SyndromicSurveillance)+","
-					+POut.Int((int)EhrMeasureType.VitalSigns)+","
-					+POut.Int((int)EhrMeasureType.Smoking)+","
-					+POut.Int((int)EhrMeasureType.Demographics)+","
-					+POut.Int((int)EhrMeasureType.ProblemList)+","
-					+POut.Int((int)EhrMeasureType.MedicationList)+","
-					+POut.Int((int)EhrMeasureType.AllergyList)+") ";
-			}
-			else {
-				//TODO: Order the measures nicely for Oracle users.
-			}
-			List<EhrMeasure> retVal=Crud.EhrMeasureCrud.SelectMany(command);
-			return retVal;
+			return GetInOrder(
+				EhrMeasureType.ProtectElectHealthInfo,
+				EhrMeasureType.ClinicalInterventionRules,
+				EhrMeasureType.DrugDrugInteractChecking,
+				EhrMeasureType.CPOE_MedOrdersOnly,
+				EhrMeasureType.CPOE_LabOrdersOnly,
+				EhrMeasureType.CPOE_RadiologyOrdersOnly,
+				EhrMeasureType.Rx,
+				EhrMeasureType.DrugFormularyChecking,
+				EhrMeasureType.SummaryOfCare,
+				EhrMeasureType.SummaryOfCareElectronic,
+				EhrMeasureType.Education,
+				EhrMeasureType.MedReconcile,
+				EhrMeasureType.ElectronicCopyAccess,
+				EhrMeasureType.ElectronicCopy,
+				EhrMeasureType.SecureMessaging,
+				EhrMeasureType.ImmunizationRegistries,
+				EhrMeasureType.SyndromicSurveillance,
+				EhrMeasureType.VitalSigns,
+				EhrMeasureType.Smoking,
+				EhrMeasureType.Demographics,
+				EhrMeasureType.ProblemList,
+				EhrMeasureType.MedicationList,
+				EhrMeasureType.AllergyList);
 		}
 		
 		///<summary>Only called from FormEHR to load the patient specific MU data and tell the user what action to take to get closer to meeting MU.</summary>
