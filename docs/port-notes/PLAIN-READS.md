@@ -116,6 +116,16 @@ Some places read rows for a yes or no that the program or the save has already. 
 | `PaySplits.GetForAdjustments`, `GetForProcs`, `GetForPayPlans` | `listPaySplits` by adjustments, by procedures, by plans | a plan's by date |
 | `PayPlans.GetForPats` | `listPayPlans` by patients, and by guarantor | a plan that is both, once |
 | `Adjustments.GetForProcs`, `Refresh`, `GetPatientData` | `listAdjustments` by procedures, by patient | by date |
+| `Payments.Refresh`, `GetTransfers`, `PaySplits.GetForPats`, `Adjustments.GetAdjustForPats` | `listPayments`, `listPaySplits`, `listAdjustments` by patients | by number. Transfers of all patients, which no window asks for, are still read from the database |
+| `PaySplits.GetForPayment`, `GetForPayPlanCharges`, `Adjustments.GetOne` | the table's list by payment, by plan charges; its get | |
+| `PayPlanCharges.GetOne`, `GetMany`, `GetForPayPlan`, `GetForPayPlans` | the table's get, its list by numbers or by plans | a plan's by date. For the plans of some patients or guarantors the plans are asked for first |
+| `PayPlanLinks.GetListForPayplan`, `GetForPayPlans`, `GetForFKeysAndLinkType` | `listPayPlanLinks` by plans, or by what they are for | the list does not tell the number of a procedure from that of an adjustment, so the kind is looked at here |
+| `PayPlans.GetAmtPaid`, `GetBalance`, `GetDueNow` | the splits of the plan; of an insurance's plan its claim procedures; the charges | |
+| `InstallmentPlans.GetOne`, `GetForFams` | the table's get, its list by patients | of several the first by number |
+| `RepeatCharges.ActiveRepeatChargeExists` | `listRepeatCharges` by patient | today is the server's |
+| `RepeatCharges.GetForErx` | `listRepeatCharges`, all of them | the codes have a form (Z and at least three digits), which no filter knows; asked only for a new charge with the code Z100 |
+| `SalesTaxProcs.GetProcNumsWithSalesTaxAdjustment` | `listAdjustments` by procedures | |
+| `Patients.IsGuarCollections` | `getNewAdjustmentEdit` of the guarantor, which knows what the collection agency was told; without that `getPatient` | asked only where accounts are sent to the agency |
 | `PatientNotes.Refresh` | `getPatientNote` for the patient and for the guarantor | |
 | `Documents.GetByNum` | `getDocumentView`, which every module may ask | what somebody wrote about an image is not known to who opens it only to choose it, and the image itself is never in the row: it is asked for as a file |
 

@@ -78,6 +78,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Adjustment>(MethodBase.GetCurrentMethod(),adjNum);
 			}
+			if(Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS
+				return Api.Ledger.LedgerRows.GetAdjustment(adjNum);
+			}
 			string command=
 				"SELECT * FROM adjustment"
 				+" WHERE AdjNum = "+POut.Long(adjNum);
@@ -103,6 +106,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<Adjustment> GetAdjustForPats(List<long> listPatNums) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Adjustment>>(MethodBase.GetCurrentMethod(),listPatNums);
+			}
+			if(Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS
+				return Api.Ledger.LedgerRows.GetAdjustmentsOfPatients(listPatNums);
 			}
 			string command="SELECT * FROM adjustment "
 				+"WHERE PatNum IN("+String.Join(", ",listPatNums)+") ";

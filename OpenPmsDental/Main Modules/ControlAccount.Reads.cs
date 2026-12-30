@@ -15,6 +15,7 @@ using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.AccountArea;
+using OpenPmsDentalBusiness.Api.Ledger;
 using OpenPmsDentalBusiness.Api.Procs;
 
 namespace OpenPmsDental {
@@ -213,6 +214,40 @@ namespace OpenPmsDental {
 			long patNum=_patient.PatNum;
 			AccountModules.LoadData loadData=_loadData;
 			return formProcEdit => formProcEdit.FuncGetClaimProcHists=() => (GetClaimProcHists(patNum,loadData),new List<ClaimProcHist>());
+		}
+
+		private bool HasDebondProcedure(long orthoCaseNum) {
+			if(_accountModuleData==null) {
+				return OrthoProcLinks.GetByType(orthoCaseNum,OrthoProcType.Debond)!=null;
+			}
+			_accountModuleData.GetOrthoCases(out List<OrthoProcLink> listOrthoProcLinks,out _);
+			return listOrthoProcLinks.Exists(x => x.OrthoCaseNum==orthoCaseNum && x.ProcLinkType==OrthoProcType.Debond);
+		}
+
+		///<summary>Whether one of these procedures of the account belongs to an ortho case. The module's answer says it of the patient; the procedures of somebody else in the family are looked up in what that
+		///patient owes. False when that cannot be read, which is said.</summary>
+		private bool TryGetOrthoLinked(List<long> listProcNums,out bool isAnyLinked) {
+			isAnyLinked=false;
+			if(_accountModuleData==null) {
+				isAnyLinked=OrthoProcLinks.GetManyForProcs(listProcNums).Count>0;
+				return true;
+			}
+			if(_accountModuleData.Question.Has(AccountModuleParts.Ortho)) {
+				_accountModuleData.GetOrthoCases(out List<OrthoProcLink> listOrthoProcLinks,out _);
+				isAnyLinked=listOrthoProcLinks.Exists(x => listProcNums.Contains(x.ProcNum));
+			}
+			if(isAnyLinked) {
+				return true;
+			}
+			List<long> listPatNums=_dataSetMain.Tables["account"]!.Rows.Cast<DataRow>().Where(x => listProcNums.Contains(PIn.Long(x["ProcNum"].ToString()))).Select(x => PIn.Long(x["PatNum"].ToString())).Distinct()
+				.Where(x => x!=_patient.PatNum || !_accountModuleData.Question.Has(AccountModuleParts.Ortho)).ToList();
+			bool isLinked=false;
+			bool isRead=listPatNums.Count==0 || LedgerL.TrySave(this,() => isLinked=listPatNums.Exists(x => {
+				AccountChargeRows accountChargeRows=AccountChargeRows.Read(AccountChargeRows.AskPatient(x,isPlanned:false,isInsuranceOverpaid:false));
+				return listProcNums.Exists(accountChargeRows.IsOrthoLinked);
+			}));
+			isAnyLinked=isLinked;
+			return isRead;
 		}
 
 		///<summary>For an action that means the whole account when no row is selected: false when it can go on now. True when older entries are still on their way: the action runs again once they are here, and

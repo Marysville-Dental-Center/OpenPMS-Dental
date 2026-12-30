@@ -8,7 +8,10 @@ using OpenPmsDentalBusiness.Api.Rows;
 using DbAdjustment=OpenPmsDentalBusiness.Adjustment;
 using DbPayment=OpenPmsDentalBusiness.Payment;
 using DbPayPlan=OpenPmsDentalBusiness.PayPlan;
+using DbPayPlanCharge=OpenPmsDentalBusiness.PayPlanCharge;
+using DbPayPlanLink=OpenPmsDentalBusiness.PayPlanLink;
 using DbPaySplit=OpenPmsDentalBusiness.PaySplit;
+using DbRepeatCharge=OpenPmsDentalBusiness.RepeatCharge;
 
 namespace OpenPmsDentalBusiness.Api.Ledger {
 	///<summary>Each method throws ApiException when the API refuses or does not answer.</summary>
@@ -36,6 +39,69 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			return ListPaySplits(new PaySplitFilter { PayPlanNums=ToKeys(enumerablePayPlanNums) }).OrderBy(x => x.DatePay).ThenBy(x => x.SplitNum).ToList();
 		}
 
+		///<summary>Everything that a patient paid, or that these patients moved with a transfer.</summary>
+		public static List<DbPayment> GetPaymentsOfPatients(IEnumerable<long> enumerablePatNums,long? payType=null) {
+			return ApiRows.List(new PaymentFilter { PatNums=ToKeys(enumerablePatNums),PayType=payType }).OrderBy(x => x.PayNum).ToList();
+		}
+
+		public static List<DbPaySplit> GetPaySplitsOfPayment(long payNum) {
+			return payNum<=0 ? new List<DbPaySplit>() : ListPaySplits(new PaySplitFilter { PayNum=payNum });
+		}
+
+		public static List<DbPaySplit> GetPaySplitsOfPatients(IEnumerable<long> enumerablePatNums) {
+			return ListPaySplits(new PaySplitFilter { PatNums=ToKeys(enumerablePatNums) });
+		}
+
+		public static List<DbPaySplit> GetPaySplitsOfPayPlanCharges(IEnumerable<long> enumerablePayPlanChargeNums) {
+			return ListPaySplits(new PaySplitFilter { PayPlanChargeNums=ToKeys(enumerablePayPlanChargeNums) });
+		}
+
+		///<summary>What was paid on a plan: by a patient, or by the insurance of an insurance's plan.</summary>
+		public static double GetPaidOnPayPlan(DbPayPlan payPlan) {
+			if(payPlan.PlanNum==0) {
+				return (double)GetPaySplitsOfPayPlans(new[] { payPlan.PayPlanNum }).Sum(x => (decimal)x.SplitAmt);
+			}
+			return (double)ApiRows.List(new ClaimProcFilter { PayPlanNum=payPlan.PayPlanNum,Statuses=new[] { ClaimProcStatus.Received,ClaimProcStatus.Supplemental,ClaimProcStatus.CapClaim } }).Sum(x => (decimal)x.InsPayAmt);
+		}
+
+		///<summary>Null when there is none.</summary>
+		public static DbPayPlanCharge? GetPayPlanCharge(long payPlanChargeNum) {
+			return payPlanChargeNum<=0 ? null : ApiRows.Get<DbPayPlanCharge>(payPlanChargeNum);
+		}
+
+		///<summary>In the order of their numbers, each once.</summary>
+		public static List<DbPayPlanCharge> GetPayPlanCharges(IEnumerable<long> enumerablePayPlanChargeNums) {
+			return ApiRows.GetMany<DbPayPlanCharge>(ToKeys(enumerablePayPlanChargeNums));
+		}
+
+		///<summary>By their dates.</summary>
+		public static List<DbPayPlanCharge> GetPayPlanChargesOfPayPlans(IEnumerable<long> enumerablePayPlanNums) {
+			return ApiRows.List(new PayPlanChargeFilter { PayPlanNums=ToKeys(enumerablePayPlanNums) }).OrderBy(x => x.ChargeDate).ThenBy(x => x.PayPlanChargeNum).ToList();
+		}
+
+		///<summary>Of those plans that are not an insurance's and whose patient or guarantor is one of these.</summary>
+		public static List<DbPayPlanCharge> GetPayPlanChargesOfPayPlans(IEnumerable<long> enumerablePayPlanNums,IReadOnlyCollection<long> listPatNums) {
+			return GetPayPlanChargesOfPayPlans(GetPayPlans(enumerablePayPlanNums).Where(x => x.PlanNum==0 && (listPatNums.Contains(x.PatNum) || listPatNums.Contains(x.Guarantor))).Select(x => x.PayPlanNum));
+		}
+
+		public static List<DbPayPlanLink> GetPayPlanLinks(IEnumerable<long> enumerablePayPlanNums) {
+			return ApiRows.List(new PayPlanLinkFilter { PayPlanNums=ToKeys(enumerablePayPlanNums) }).OrderBy(x => x.PayPlanLinkNum).ToList();
+		}
+
+		///<summary>Of procedures or of adjustments. The numbers of the two are not told apart in the question.</summary>
+		public static List<DbPayPlanLink> GetPayPlanLinksOf(IEnumerable<long> enumerableFKeys,PayPlanLinkType payPlanLinkType) {
+			return ApiRows.List(new PayPlanLinkFilter { FKeys=ToKeys(enumerableFKeys) }).Where(x => x.LinkType==payPlanLinkType).OrderBy(x => x.PayPlanLinkNum).ToList();
+		}
+
+		///<summary>By number.</summary>
+		public static List<InstallmentPlan> GetInstallmentPlans(IEnumerable<long> enumerablePatNums) {
+			return ApiRows.List(new InstallmentPlanFilter { PatNums=ToKeys(enumerablePatNums) }).OrderBy(x => x.InstallmentPlanNum).ToList();
+		}
+
+		public static List<DbRepeatCharge> GetRepeatCharges(long patNum) {
+			return patNum<=0 ? new List<DbRepeatCharge>() : ApiRows.List(new RepeatChargeFilter { PatNum=patNum }).OrderBy(x => x.RepeatChargeNum).ToList();
+		}
+
 		///<summary>Null when there is none.</summary>
 		public static DbPayPlan? GetPayPlan(long payPlanNum) {
 			return ApiRows.Get<DbPayPlan>(payPlanNum);
@@ -53,6 +119,15 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				listPayPlans.AddRange(ApiRows.List(new PayPlanFilter { Guarantor=guarantor }));
 			}
 			return listPayPlans.GroupBy(x => x.PayPlanNum).Select(x => x.First()).OrderBy(x => x.PayPlanNum).ToList();
+		}
+
+		///<summary>Null when there is none.</summary>
+		public static DbAdjustment? GetAdjustment(long adjNum) {
+			return adjNum<=0 ? null : ApiRows.Get<DbAdjustment>(adjNum);
+		}
+
+		public static List<DbAdjustment> GetAdjustmentsOfPatients(IEnumerable<long> enumerablePatNums) {
+			return ApiRows.List(new AdjustmentFilter { PatNums=ToKeys(enumerablePatNums) }).OrderBy(x => x.AdjNum).ToList();
 		}
 
 		///<summary>In the order of their numbers, each once.</summary>

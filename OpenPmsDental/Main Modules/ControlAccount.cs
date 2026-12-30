@@ -238,8 +238,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			RefreshOrthoCasesGridRows();
-			OrthoProcLink orthoProcLink=OrthoProcLinks.GetByType(orthoCase.OrthoCaseNum,OrthoProcType.Debond);
-			if(orthoProcLink!=null) {//If link exists debond proc must be complete
+			if(HasDebondProcedure(orthoCase.OrthoCaseNum)) {//If link exists debond proc must be complete
 				MsgBox.Show(this,"The activated Ortho Case has a completed debond procedure. This procedure must be detached before others can be added.");
 			}
 		}
@@ -1857,10 +1856,19 @@ namespace OpenPmsDental {
 				statement.LimitedCustomFamily=EnumLimitedCustomFamily.Family;
 			}
 			listPatients=listPatients.DistinctBy(x=>x.PatNum).ToList();
-			DataSet dataSetSuperFam=AccountModules.GetSuperFamAccount(statement, isComputeAging:false, doIncludePatLName:true, listPatients:listPatients);
-			table=dataSetSuperFam.Tables["account"];
+			if(IsReadThroughApi) {
+				DataTable tableRead=null;
+				if(!LedgerL.TrySave(this,() => tableRead=OpenPmsDentalBusiness.Api.AccountArea.AccountModuleReads.ReadEntriesForStatement(listPatients))) {//said there
+					return;
+				}
+				table=tableRead;
+			}
+			else {
+				table=AccountModules.GetSuperFamAccount(statement,isComputeAging:false,doIncludePatLName:true,listPatients:listPatients).Tables["account"];
+			}
 			using FormLimitedStatementSelect formLimitedStatementSelect=new FormLimitedStatementSelect();
 			formLimitedStatementSelect.TableAccount=table.Copy();
+			formLimitedStatementSelect.ListPatients=IsReadThroughApi ? listPatients : null;
 			formLimitedStatementSelect.ListPayClaimNums=listPayClaimNums??new List<long>();
 			formLimitedStatementSelect.ListAdjNums=listAdjNums??new List<long>();
 			formLimitedStatementSelect.ListPayNums=listPayNums??new List<long>();
@@ -2096,8 +2104,10 @@ namespace OpenPmsDental {
 				}
 				listProcNumsSelected.Add(PIn.Long(table.Rows[listidxs[i]]["ProcNum"].ToString()));
 			}
-			List<OrthoProcLink> listOrthoProcLinks=OrthoProcLinks.GetManyForProcs(listProcNumsSelected);
-			if(listOrthoProcLinks.Count>0) {
+			if(!TryGetOrthoLinked(listProcNumsSelected,out bool isAnyOrthoLinked)) {
+				return;
+			}
+			if(isAnyOrthoLinked) {
 				MsgBox.Show(this,"One or more of the selected procedures cannot be adjusted because it is attached to an ortho case." +
 					" Please deselect these items and try again.");
 				return;
@@ -4948,8 +4958,10 @@ namespace OpenPmsDental {
 				adjustment.PatNum=_patient.PatNum;
 				adjustment.ClinicNum=_patient.ClinicNum;
 				if(gridAccount.SelectedGridRows.Count==1) {
-					OrthoProcLink orthoProcLink=OrthoProcLinks.GetByProcNum(PIn.Long(tableAcct.Rows[gridAccount.SelectedIndices[0]]["ProcNum"].ToString()));
-					if(orthoProcLink!=null) {
+					if(!TryGetOrthoLinked(listProcNumsSelected,out bool isOrthoLinked)) {
+						return;
+					}
+					if(isOrthoLinked) {
 						MsgBox.Show(this,"Procedures linked to ortho cases cannot be adjusted.");
 						return;
 					}

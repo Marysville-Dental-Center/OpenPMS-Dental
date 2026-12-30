@@ -235,6 +235,22 @@ namespace ApiTrialTests.Reads {
 			yield return MakeByKeys("Adjustments.GetMany","adjustment","AdjNum",ApiRowTables.Get<Adjustment>().List!,arrayRights,Adjustments.GetMany);
 			yield return MakeByKeys("Adjustments.GetForProcs","procedurelog","ProcNum",ApiRowTables.Get<Adjustment>().List!,arrayRights,Adjustments.GetForProcs,"AdjNum");
 			yield return MakeByPatient("Adjustments.Refresh","AdjNum",new[] { ApiRowTables.Get<Adjustment>().List! },arrayRights,Adjustments.Refresh);
+			yield return MakeByKey("Adjustments.GetOne","adjustment","AdjNum",ApiRowTables.Get<Adjustment>().Get!,arrayRights,Adjustments.GetOne);
+			yield return MakeByPatient("Adjustments.GetAdjustForPats","AdjNum",new[] { ApiRowTables.Get<Adjustment>().List! },arrayRights,x => Adjustments.GetAdjustForPats(new List<long> { x }).OrderBy(y => y.AdjNum));
+			yield return MakeByPatient("Payments.Refresh","PayNum",new[] { ApiRowTables.Get<Payment>().List! },arrayRights,x => Payments.Refresh(x).OrderBy(y => y.PayNum));
+			yield return MakeByPatient("Payments.GetTransfers","PayNum",new[] { ApiRowTables.Get<Payment>().List! },arrayRights,x => Payments.GetTransfers(new List<long> { x }).OrderBy(y => y.PayNum));
+			yield return MakeByPatient("PaySplits.GetForPats","SplitNum",new[] { ApiRowTables.Get<PaySplit>().List! },arrayRights,x => PaySplits.GetForPats(new List<long> { x }).OrderBy(y => y.SplitNum));
+			yield return MakeByKeys("PaySplits.GetForPayPlanCharges","payplancharge","PayPlanChargeNum",ApiRowTables.Get<PaySplit>().List!,arrayRights,x => PaySplits.GetForPayPlanCharges(x).OrderBy(y => y.SplitNum),"SplitNum");
+			yield return MakeByRow("PaySplits.GetForPayment","paysplit","PayNum",ApiRowTables.Get<PaySplit>().List!,arrayRights,x => PaySplits.GetForPayment(x).OrderBy(y => y.SplitNum),"SplitNum");
+			yield return MakeByKey("PayPlanCharges.GetOne","payplancharge","PayPlanChargeNum",ApiRowTables.Get<PayPlanCharge>().Get!,arrayRights,PayPlanCharges.GetOne);
+			yield return MakeByKeys("PayPlanCharges.GetMany","payplancharge","PayPlanChargeNum",ApiRowTables.Get<PayPlanCharge>().List!,arrayRights,x => PayPlanCharges.GetMany(x).OrderBy(y => y.PayPlanChargeNum));
+			yield return MakeByKeys("PayPlanCharges.GetForPayPlans","payplan","PayPlanNum",ApiRowTables.Get<PayPlanCharge>().List!,arrayRights,
+				x => PayPlanCharges.GetForPayPlans(x).OrderBy(y => y.ChargeDate).ThenBy(y => y.PayPlanChargeNum),"PayPlanChargeNum");
+			yield return MakeByKeys("PayPlanLinks.GetForPayPlans","payplan","PayPlanNum",ApiRowTables.Get<PayPlanLink>().List!,arrayRights,x => PayPlanLinks.GetForPayPlans(x).OrderBy(y => y.PayPlanLinkNum),"PayPlanLinkNum");
+			yield return MakeByKeys("PayPlanLinks.GetForFKeysAndLinkType","procedurelog","ProcNum",ApiRowTables.Get<PayPlanLink>().List!,arrayRights,
+				x => PayPlanLinks.GetForFKeysAndLinkType(x,PayPlanLinkType.Procedure).OrderBy(y => y.PayPlanLinkNum),"PayPlanLinkNum");
+			yield return MakeByKey("InstallmentPlans.GetOne","installmentplan","InstallmentPlanNum",ApiRowTables.Get<InstallmentPlan>().Get!,arrayRights,InstallmentPlans.GetOne);
+			yield return MakeByRow("InstallmentPlans.GetForFams","installmentplan","PatNum",ApiRowTables.Get<InstallmentPlan>().List!,arrayRights,x => InstallmentPlans.GetForFams(new List<long> { x }).Values,"InstallmentPlanNum");
 		}
 		#endregion Ledger
 
@@ -267,6 +283,12 @@ namespace ApiTrialTests.Reads {
 			return new ReadTrial(name) { Covers=arrayCovers,Operations=new[] { apiOperation },Rights=arrayRights,
 				Cases=x => x.GetNums("(SELECT "+key+" FROM "+table+" ORDER BY "+key+" LIMIT 5) UNION (SELECT "+key+" FROM "+table+" ORDER BY "+key+" DESC LIMIT 5)").Append(NOBODY)
 					.Select(y => MakeRowsCase(key+" "+y,key,() => funcRead(y) is T row ? new[] { row } : Array.Empty<T>())) };
+		}
+
+		///<summary>For some that rows of the table name in a column, and nobody.</summary>
+		private static ReadTrial MakeByRow<T>(string name,string table,string column,ApiOperation apiOperation,EnumPermType[] arrayRights,Func<long,IEnumerable<T>> funcRead,string key) where T:TableBase {
+			return new ReadTrial(name) { Operations=new[] { apiOperation },Rights=arrayRights,
+				Cases=x => x.GetNums("SELECT "+column+" FROM "+table+" WHERE "+column+">0 GROUP BY "+column+" ORDER BY COUNT(*) DESC,"+column+" LIMIT 6").Append(NOBODY).Select(y => MakeRowsCase(column+" "+y,key,() => funcRead(y))) };
 		}
 
 		///<summary>More than one question takes, the last first, and nobody among them. keyOfRows: where the rows are another table's than the numbers.</summary>

@@ -196,6 +196,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<RepeatCharge>>(MethodBase.GetCurrentMethod());
 			}
+			if(Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS: the list cannot be asked for codes of a form
+				return Api.Rows.ApiRows.List<RepeatCharge>().Where(x => System.Text.RegularExpressions.Regex.IsMatch(x.ProcCode,"^Z[0-9]{3,}$")).OrderBy(x => x.RepeatChargeNum).ToList();
+			}
 			//Does not need to be Oracle compatible because this is an internal tool only.
 			string command="SELECT * FROM repeatcharge WHERE ProcCode REGEXP '^Z[0-9]{3,}$'";
 			return Crud.RepeatChargeCrud.SelectMany(command);
@@ -228,6 +231,10 @@ namespace OpenPmsDentalBusiness {
 		public static bool ActiveRepeatChargeExists(long patNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),patNum);
+			}
+			if(Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS
+				DateTime dateToday=Api.ServerNow.GetToday();
+				return Api.Ledger.LedgerRows.GetRepeatCharges(patNum).Exists(x => x.DateStart.Year>=1880 && x.DateStart<=dateToday && (x.DateStop.Year<1880 || x.DateStop>=dateToday));
 			}
 			//Counts the number of repeat charges that a patient has with a valid start date in the past and no stop date or a stop date in the future
 			string command="SELECT COUNT(*) FROM repeatcharge "

@@ -160,6 +160,9 @@ namespace OpenPmsDentalBusiness {
 			if(listProcNums.IsNullOrEmpty() || adjType==0) {
 				return new List<long>();
 			}
+			if(Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS
+				return Api.Ledger.LedgerRows.GetAdjustmentsOfProcedures(listProcNums).Where(x => x.AdjType==adjType).Select(x => x.ProcNum).Distinct().ToList();
+			}
 			string command="SELECT DISTINCT ProcNum FROM adjustment WHERE AdjType="+POut.Long(adjType)+" "
 				+"AND ProcNum IN ("+string.Join(",",listProcNums.Select(x => POut.Long(x)))+")";
 			return Db.GetListLong(command);

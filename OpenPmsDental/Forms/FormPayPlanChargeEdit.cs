@@ -45,7 +45,8 @@ namespace OpenPmsDental{
 				labelInterest.Visible=false;
 			}
 			if(payPlan.IsDynamic && dynamicPaymentPlanModuleData==null){
-				dynamicPaymentPlanModuleData=PayPlanEdit.GetDynamicPaymentPlanModuleData(payPlan);
+				dynamicPaymentPlanModuleData=!LedgerL.IsReadThroughApi ? PayPlanEdit.GetDynamicPaymentPlanModuleData(payPlan)
+					: OpenPmsDentalBusiness.Api.Ledger.PayPlanEditData.Read(OpenPmsDentalBusiness.Api.Ledger.PayPlanEditQuestion.For(payPlan)).ToModuleData(payPlan);
 			}
 			_dynamicPaymentPlanModuleData=dynamicPaymentPlanModuleData;
 			if(PayPlanChargeCur.PayPlanChargeNum==0) {

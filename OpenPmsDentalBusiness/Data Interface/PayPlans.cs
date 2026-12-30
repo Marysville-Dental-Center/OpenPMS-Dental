@@ -259,6 +259,9 @@ namespace OpenPmsDentalBusiness{
 			if(payPlan.PayPlanNum==0) {//not stored yet (MA-ROUTE-LEDGER); 0 is every split without a plan
 				return 0;
 			}
+			if(Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS
+				return Api.Ledger.LedgerRows.GetPaidOnPayPlan(payPlan);
+			}
 			string command;
 			if(payPlan.PlanNum==0) {//Patient payment plan
 				command="SELECT SUM(paysplit.SplitAmt) FROM paysplit "
@@ -310,7 +313,7 @@ namespace OpenPmsDentalBusiness{
 				listPayPlanCharges=PayPlanCharges.GetForPayPlan(payPlanNum);
 			}
 			if(listPaySplits==null) {
-				listPaySplits=PaySplits.GetFromBundled(PaySplits.GetForPayPlan(payPlanNum));
+				listPaySplits=payPlanNum==0 ? new List<PaySplit>() : PaySplits.GetForPayPlans(new List<long> { payPlanNum });
 			}
 			foreach(PayPlanCharge chargeCur in listPayPlanCharges) {
 				if(chargeCur.PayPlanNum == payPlanNum
@@ -339,7 +342,7 @@ namespace OpenPmsDentalBusiness{
 				listPayPlanCharges=PayPlanCharges.GetForPayPlan(payPlanNum);
 			}
 			if(listPaySplits==null) {
-				listPaySplits=PaySplits.GetFromBundled(PaySplits.GetForPayPlan(payPlanNum));
+				listPaySplits=payPlanNum==0 ? new List<PaySplit>() : PaySplits.GetForPayPlans(new List<long> { payPlanNum });
 			}
 			foreach(PayPlanCharge chargeCur in listPayPlanCharges) {
 				if(chargeCur.PayPlanNum == payPlanNum

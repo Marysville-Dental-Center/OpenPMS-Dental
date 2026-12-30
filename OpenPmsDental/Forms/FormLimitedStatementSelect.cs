@@ -11,6 +11,8 @@ using OpenPmsDentalBusiness;
 namespace OpenPmsDental {
 	public partial class FormLimitedStatementSelect:FormODBase {
 		public DataTable TableAccount;
+		///<summary>Everybody in TableAccount and their guarantors, when the caller has them. Null: the guarantors are read.</summary>
+		public List<Patient> ListPatients;
 		private List<LimitedRow> _listLimitedRows=new List<LimitedRow>();
 		///<summary>Used for reselecting rows after sorting by column or filling the grid on load etc.</summary>
 		private Lookup<AccountEntryType,long> _lookupSelectedRows;
@@ -153,6 +155,11 @@ namespace OpenPmsDental {
 			return false;
 		}
 
+		private string GetNameGuarantor(long patNum) {
+			Patient patient=ListPatients?.Find(x => x.PatNum==patNum);
+			return ((patient==null ? null : ListPatients.Find(x => x.PatNum==patient.Guarantor))??Patients.GetGuarForPat(patNum)).GetNameLF();
+		}
+
 		private void FillGrid() {
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
@@ -225,7 +232,7 @@ namespace OpenPmsDental {
 							row.Cells.Add(limitedRow.PatientName);
 							break;
 						case "Guarantor":
-							row.Cells.Add(Patients.GetGuarForPat(limitedRow.PatNum).GetNameLF());
+							row.Cells.Add(GetNameGuarantor(limitedRow.PatNum));
 							break;
 						case "Prov":
 							row.Cells.Add(limitedRow.ProvName);

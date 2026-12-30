@@ -46,6 +46,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PayPlanCharge>>(MethodBase.GetCurrentMethod(),payPlanNum);
 			}
+			if(Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS
+				return Api.Ledger.LedgerRows.GetPayPlanChargesOfPayPlans(new[] { payPlanNum });
+			}
 			string command=
 				"SELECT * FROM payplancharge "
 				+"WHERE PayPlanNum="+POut.Long(payPlanNum)
@@ -73,6 +76,9 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PayPlanCharge>>(MethodBase.GetCurrentMethod(),listPayPlanNums);
+			}
+			if(Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS
+				return Api.Ledger.LedgerRows.GetPayPlanChargesOfPayPlans(listPayPlanNums);
 			}
 			string command=
 				"SELECT * FROM payplancharge "
@@ -116,6 +122,9 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PayPlanCharge>>(MethodBase.GetCurrentMethod(),listPayPlans,listPatNums);
+			}
+			if(Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS
+				return Api.Ledger.LedgerRows.GetPayPlanChargesOfPayPlans(listPayPlans,listPatNums);
 			}
 			string command="SELECT payplancharge.* FROM payplan "
 				+"INNER JOIN payplancharge ON payplancharge.PayPlanNum = payplan.PayPlanNum "
@@ -200,6 +209,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<PayPlanCharge>(MethodBase.GetCurrentMethod(),payPlanChargeNum);
 			}
+			if(Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS
+				return Api.Ledger.LedgerRows.GetPayPlanCharge(payPlanChargeNum);
+			}
 			string command=
 				"SELECT * FROM payplancharge "
 				+"WHERE PayPlanChargeNum="+POut.Long(payPlanChargeNum);
@@ -212,6 +224,9 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PayPlanCharge>>(MethodBase.GetCurrentMethod(),listPayPlanChargeNums);
+			}
+			if(Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS
+				return Api.Ledger.LedgerRows.GetPayPlanCharges(listPayPlanChargeNums);
 			}
 			string command=
 				"SELECT * FROM payplancharge "

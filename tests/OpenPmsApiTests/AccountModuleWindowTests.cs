@@ -254,6 +254,71 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>What Limited Statement Select chooses from: two families, one page after the other, with the notes that the practice's statements have.</summary>
+		[TestMethod]
+		[Timeout(240000)]
+		public void TheEntriesForALimitedStatement_AreTheSame_InOneQuestionForEachFamily() {
+			string[] arrayColumns=new[] { "PatNum","patient","DateTime","description","ProcCode","charges","credits","prov","AbbrDesc","signed","ToothNum","colorText","ClinicNum","AdjNum","ProcNum","PayNum","ClaimNum",
+				"ClaimPaymentNum","procsOnObj","adjustsOnObj","paymentsOnObj" };
+			WindowRig.Run(() => {
+				foreach(bool isWithNotes in new[] { false,true }) {
+					List<string>[] arrayRows=new List<string>[2];
+					foreach(bool isApi in new[] { false,true }) {
+						using ModuleRig moduleRig=new ModuleRig(isApi);
+						foreach(B.PrefName prefName in new[] { B.PrefName.StatementShowNotes,B.PrefName.StatementShowAdjNotes }) {
+							B.Prefs.UpdateBoolNoCache(prefName,isWithNotes);
+						}
+						B.Cache.Refresh(B.InvalidType.Prefs);
+						List<B.Patient> listPatients=new List<B.Patient> { _accountDb.Anna,_accountDb.Ben,_accountDb.Olga };
+						System.Data.DataTable table;
+						if(isApi) {
+							moduleRig.Practice!.CountInPage=25;
+							moduleRig.TakeCalls();
+							table=AccountModuleReads.ReadEntriesForStatement(listPatients);
+							Assert.AreEqual(4,moduleRig.TakeCalls().Count,"Olga's 60 entries are three pages.");
+						}
+						else {
+							table=B.AccountModules.GetSuperFamAccount(new B.Statement { StatementType=B.StmtType.NotSet,IsNew=true,PatNum=_accountDb.Anna.PatNum,DateRangeTo=DateTime.Today,
+								LimitedCustomFamily=B.EnumLimitedCustomFamily.Family },isComputeAging:false,doIncludePatLName:true,listPatients:listPatients).Tables["account"]!;
+						}
+						arrayRows[isApi ? 1 : 0]=table.Rows.Cast<System.Data.DataRow>().Select(x => string.Join("|",arrayColumns.Select(y => x[y]))).ToList();
+					}
+					CollectionAssert.AreEqual(arrayRows[0],arrayRows[1],"Database:\n"+string.Join("\n",arrayRows[0].Take(6))+"\nAPI:\n"+string.Join("\n",arrayRows[1].Take(6)));
+					Assert.AreEqual(64,arrayRows[1].Count);
+					Assert.AreEqual(isWithNotes,arrayRows[1].Exists(x => x.Contains("Sample payment note")));
+					Assert.AreEqual(isWithNotes,arrayRows[1].Exists(x => x.Contains("Courtesy")));
+				}
+			});
+		}
+
+		///<summary>The module's answer has the ortho cases of the patient alone; what somebody else in the family owes says it of theirs.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AProcedureOfAnOrthoCase_IsKnownOfEverybodyInTheFamily() {
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				foreach((B.Patient patient,long procNum) in new[] { (_accountDb.Anna,701L),(_accountDb.Ben,702L),(_accountDb.Ben,703L) }) {
+					moduleRig.FactsOf(_accountDb.Anna).Entries.Add(new AccountEntry { Type="Procedure",PatNum=patient.PatNum,ProvNum=_accountDb.ProvNum,Date=DateOnly.FromDateTime(DateTime.Today),Charge=10,
+						Procedure=new AccountEntryProcedure { ProcNum=procNum,CodeNum=B.ProcedureCodes.GetListDeep()[0].CodeNum } });
+				}
+				List<long> listPatNumsAsked=new List<long>();
+				moduleRig.Practice!.FuncGetCharges=patNum => {
+					listPatNumsAsked.Add(patNum);
+					return new AccountCharges { PatNum=patNum,Scope="Patient",Covers=new Covers { PatNums=new List<long> { patNum } },Charges=new[] { 701L,702L,703L }.Select(x => new AccountCharge { Type="Procedure",ProcNum=x,PatNum=patNum,
+						Date=DateOnly.FromDateTime(DateTime.Today),Procedure=new AccountChargeProcedure { ProcStatus="C",IsOrthoLinked=x==703 } }).ToList() };
+				};
+				moduleRig.Show(_accountDb.Anna,isSelectingFamily:true);
+				bool IsLinked(params long[] arrayProcNums) {
+					object?[] arrayArguments={ arrayProcNums.ToList(),false };
+					Assert.IsTrue((bool)moduleRig.Call("TryGetOrthoLinked",arrayArguments)!);
+					return (bool)arrayArguments[1]!;
+				}
+				Assert.IsFalse(IsLinked(702));
+				Assert.IsTrue(IsLinked(701,703));
+				Assert.IsTrue(listPatNumsAsked.Contains(_accountDb.Ben.PatNum));
+			});
+		}
+
 		///<summary>What the window's thread asks the database for one account.</summary>
 		[TestMethod]
 		[Timeout(180000)]

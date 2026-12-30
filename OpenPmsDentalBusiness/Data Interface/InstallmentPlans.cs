@@ -61,6 +61,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<SerializableDictionary<long,InstallmentPlan>>(MethodBase.GetCurrentMethod(),listGuarNums);
 			}
+			if(Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS
+				return Api.Ledger.LedgerRows.GetInstallmentPlans(listGuarNums).GroupBy(x => x.PatNum).ToSerializableDictionary(x => x.Key,y => y.First());
+			}
 			string command="SELECT * FROM installmentplan WHERE PatNum IN("+string.Join(",",listGuarNums.Select(x => POut.Long(x)))+") ";
 			return Crud.InstallmentPlanCrud.SelectMany(command)
 				.GroupBy(x => x.PatNum)
@@ -129,6 +132,9 @@ namespace OpenPmsDentalBusiness{
 		public static InstallmentPlan GetOne(long installmentPlanNum){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetObject<InstallmentPlan>(MethodBase.GetCurrentMethod(),installmentPlanNum);
+			}
+			if(Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS
+				return installmentPlanNum<=0 ? null : Api.Rows.ApiRows.Get<InstallmentPlan>(installmentPlanNum);
 			}
 			return Crud.InstallmentPlanCrud.SelectOne(installmentPlanNum);
 		}

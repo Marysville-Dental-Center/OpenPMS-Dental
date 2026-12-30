@@ -16,6 +16,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List <Payment>>(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS
+				return Api.Ledger.LedgerRows.GetPaymentsOfPatients(new[] { patNum });
+			}
 			string command=
 				"SELECT * from payment"
 				+" WHERE PatNum="+patNum.ToString();
@@ -82,6 +85,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<Payment> GetTransfers(List<long> listPatNums) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List <Payment>>(MethodBase.GetCurrentMethod(),listPatNums);
+			}
+			if(!listPatNums.IsNullOrEmpty() && Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS
+				return Api.Ledger.LedgerRows.GetPaymentsOfPatients(listPatNums,payType:0);
 			}
 			string command="SELECT * FROM payment WHERE PayType=0";
 			if(!listPatNums.IsNullOrEmpty()) {

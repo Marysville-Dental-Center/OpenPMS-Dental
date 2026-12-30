@@ -324,6 +324,13 @@ Where the two ways differ on purpose:
 - A refresh of what is shown costs no call when nothing changed; the Refresh buttons always ask. While an area whose saves the account shows is still saved past the API on this computer (`AccountModuleReads.IsSavedPastApi`), each refresh asks.
 - The insurance history that the procedure's window works with is read when that window opens, not with every account.
 
+**What a click in the module needs besides:**
+
+- **Limited Statement, custom,** lets somebody choose from the entries of the family or the super family: `getAccountModule` for each family, with all its pages (`AccountModuleReads.ReadEntriesForStatement`), shown with last names and with the notes that the practice's statements have. The window with it takes the guarantors' names from there.
+- **Whether a procedure belongs to an ortho case** (Add Adjustment, Sales Tax) is in the module's answer for the patient. For somebody else in the family, and in a practice without orthodontics, `getAccountCharges` of that patient says it, one call at the click.
+- **Edit Payment Plan Charge** of a dynamic plan reads the plan with `getPayPlanEdit`.
+- **Still read from the database:** for Print Statement, since when the balance is not 0 (`Statements.GenerateStatement`, where the practice's statements begin there); before attachments are added at DentalXChange, what a claim lacks (`Claims.GetQueueList`, `Eclaims.GetMissingData`); the fee of a quick procedure (`Procedures.GetProcFee`).
+
 ## 15. Edit Claim Procedure as built
 
 `FormClaimProc.Reads.cs`; `Api/Claims/ClaimProcEditReads.cs`. The row itself is the opener's, who may have changed it already; the answer is what is shown beside it.

@@ -482,6 +482,14 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),guarNum,includeSuspended);
 			}
+			if(Api.Ledger.LedgerRows.IsOn()) {//READS-ACCOUNT: with what the agency was told, an adjustment's window has it; without, it is the guarantor's billing type
+				if(includeSuspended) {
+					return Api.Ledger.AdjustmentReads.Read(Api.Ledger.AdjustmentQuestion.OfNew(guarNum,0)).IsGuarantorInCollections;
+				}
+				Def defCollections=Defs.GetDefsForCategory(DefCat.BillingTypes,true).FirstOrDefault(x => x.ItemValue.ToLower()=="c");
+				Patient patientGuarantor=defCollections==null ? null : GetPat(guarNum);
+				return patientGuarantor!=null && patientGuarantor.PatNum==patientGuarantor.Guarantor && patientGuarantor.BillingType==defCollections.DefNum;
+			}
 			if(includeSuspended && TsiTransLogs.IsGuarSuspended(guarNum)) {
 				return true;
 			}

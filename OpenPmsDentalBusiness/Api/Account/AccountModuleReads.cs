@@ -243,6 +243,15 @@ namespace OpenPmsDentalBusiness.Api.AccountArea {
 			AddOlderCommLog();
 		}
 
+		///<summary>The entries as somebody chooses among them for a statement: with last names, and with the notes that statements have. Only when all entries are here.</summary>
+		public DataTable MakeEntriesForStatement() {
+			DataTable table=AccountModuleTables.MakeEntries(_listEntries,_accountPatientNames,Question.Has(AccountModuleParts.Breakdown),PrefC.GetBool(PrefName.StatementShowNotes),PrefC.GetBool(PrefName.StatementShowAdjNotes));
+			foreach(DataRow dataRow in table.Rows) {
+				dataRow["patient"]=_accountPatientNames.Get((long)dataRow["PatNum"]).GetNameLF();
+			}
+			return table;
+		}
+
 		private void TakeOlderEntries(AccountModule accountModule) {
 			List<AccountEntry> listEntries=Check(accountModule.Entries,"Entries");
 			DateTime dateNext=ApiMaintenance.FromDate(accountModule.EntriesNext);
@@ -328,6 +337,29 @@ namespace OpenPmsDentalBusiness.Api.AccountArea {
 		///<summary>On the caller's thread, for what has no other way. Throws ApiException.</summary>
 		public static AccountModuleData Read(AccountModuleQuestion accountModuleQuestion) {
 			return new AccountModuleData(accountModuleQuestion,AppointmentCalls.Send<JsonObject>(accountModuleQuestion.MakeCall()).Value!);
+		}
+
+		///<summary>With all older entries. Each page is a call.</summary>
+		public static AccountModuleData ReadWhole(AccountModuleQuestion accountModuleQuestion) {
+			AccountModuleData accountModuleData=Read(accountModuleQuestion);
+			while(accountModuleData.IsOlderLeft) {
+				AccountModuleQuestion accountModuleQuestionOlder=accountModuleData.MakeQuestionForOlder();
+				accountModuleData.AddOlder(accountModuleQuestionOlder,AppointmentCalls.Send<JsonObject>(accountModuleQuestionOlder.MakeCall()).Value!);
+			}
+			return accountModuleData;
+		}
+
+		///<summary>What Limited Statement Select chooses from, as AccountModules.GetSuperFamAccount gives it for these patients: up to today, one patient after the other. One question for each family.</summary>
+		public static DataTable ReadEntriesForStatement(IReadOnlyList<Patient> listPatients) {
+			AccountModuleParts accountModuleParts=AccountModuleParts.Signatures | (PrefC.GetBool(PrefName.StatementShowProcBreakdown) ? AccountModuleParts.Breakdown : AccountModuleParts.None);
+			List<DataTable> listTables=listPatients.Select(x => x.Guarantor).Distinct()
+				.Select(x => ReadWhole(new AccountModuleQuestion(x,isFamily:true,dateTo:DateTime.Today) { Parts=accountModuleParts }).MakeEntriesForStatement()).ToList();
+			ILookup<long,DataRow> lookupRows=listTables.SelectMany(x => x.Rows.Cast<DataRow>()).ToLookup(x => (long)x["PatNum"]);
+			DataTable table=AccountModules.MakeAccountTable();
+			foreach(DataRow dataRow in listPatients.Select(x => x.PatNum).Distinct().SelectMany(x => lookupRows[x])) {
+				table.ImportRow(dataRow);
+			}
+			return table;
 		}
 	}
 }

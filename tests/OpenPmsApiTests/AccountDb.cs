@@ -30,6 +30,8 @@ namespace OpenPmsApi.Tests {
 		public int CountInPage=1000;
 		///<summary>While set, the older pages wait for it.</summary>
 		public volatile ManualResetEventSlim? HoldOlder;
+		///<summary>What a patient owes: getAccountCharges.</summary>
+		public Func<long,AccountCharges>? FuncGetCharges;
 
 		public AccountFactsPractice(FakeApiServer fakeApiServer):base(fakeApiServer) {
 		}
@@ -39,6 +41,9 @@ namespace OpenPmsApi.Tests {
 		}
 
 		protected override JsonObject? Make(string path,Dictionary<string,string> dictQuery,JsonObject? jsonObjectSaved) {
+			if(path.EndsWith("/Charges",StringComparison.Ordinal)) {
+				return ToNode(FuncGetCharges!(long.Parse(path.Split('/')[4],CultureInfo.InvariantCulture)));
+			}
 			long patNum=long.Parse(path=="" ? dictQuery["PatNum"] : path.Substring(AccountPractice.PATH.Length),CultureInfo.InvariantCulture);
 			AccountFacts? accountFacts=FuncGetFacts(patNum);
 			if(accountFacts==null) {

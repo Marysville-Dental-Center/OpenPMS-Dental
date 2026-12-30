@@ -27,8 +27,10 @@ namespace OpenPmsDentalBusiness.Api.AccountArea {
 	}
 
 	internal static class AccountModuleTables {
-		///<summary>The table "account", in the order of the answer, which the balance follows. isWithBreakdown: what was paid on an adjustment is shown, as on a procedure.</summary>
-		internal static DataTable MakeEntries(IReadOnlyList<AccountEntry> entries,AccountPatientNames accountPatientNames,bool isWithBreakdown) {
+		///<summary>The table "account", in the order of the answer, which the balance follows. isWithBreakdown: what was paid on an adjustment is shown, as on a procedure. The notes are left out only for a statement.</summary>
+		internal static DataTable MakeEntries(IReadOnlyList<AccountEntry> entries,AccountPatientNames accountPatientNames,bool isWithBreakdown,bool isWithPaymentNotes=true,
+			bool isWithAdjustmentNotes=true)
+		{
 			DataTable table=AccountModules.MakeAccountTable();
 			Dictionary<AccountEntryWords.EnumColor,string> dictColors=new Dictionary<AccountEntryWords.EnumColor,string>();
 			string GetColor(AccountEntryWords.EnumColor enumColor) {
@@ -52,7 +54,7 @@ namespace OpenPmsDentalBusiness.Api.AccountArea {
 						SetAmounts(dataRow,isCharge:(entry.Credit??0)==0,isCredit:(entry.Credit??0)!=0,entry);
 						dataRow["colorText"]=GetColor(AccountEntryWords.EnumColor.Adjustment);
 						//What was paid on it is among the entries of its procedure, when it has one.
-						dataRow["description"]=AccountEntryWords.GetAdjustment(adjustment,isWithPatPaid:isWithBreakdown && !isOfProcedure,isWithNote:true);
+						dataRow["description"]=AccountEntryWords.GetAdjustment(adjustment,isWithPatPaid:isWithBreakdown && !isOfProcedure,isWithNote:isWithAdjustmentNotes);
 						dataRow["ProcCode"]=Lans.g("AccountModule","Adjust");
 						dataRow["procsOnObj"]=isOfProcedure ? Join(entry.ProcNums) : "0";
 						break;
@@ -61,7 +63,7 @@ namespace OpenPmsDentalBusiness.Api.AccountArea {
 						SetAmounts(dataRow,isCharge:false,isCredit:true,entry);
 						dataRow["colorText"]=GetColor(AccountEntryWords.EnumColor.Payment);
 						dataRow["description"]=AccountEntryWords.GetPayment(payment,entry.Credit??0,
-							payment.PatNum==entry.PatNum ? null : accountPatientNames.Get(payment.PatNum).GetNameFirstOrPreferredOrLast(),isWithNote:true);
+							payment.PatNum==entry.PatNum ? null : accountPatientNames.Get(payment.PatNum).GetNameFirstOrPreferredOrLast(),isWithNote:isWithPaymentNotes);
 						dataRow["paymentsOnObj"]=payment.PayNum.ToString();
 						dataRow["PayNum"]=payment.PayNum;
 						dataRow["ProcCode"]=Lans.g("AccountModule",(payment.PayType??0)==0 ? "Txfr" : "Pay");

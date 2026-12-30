@@ -78,6 +78,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PaySplit>>(MethodBase.GetCurrentMethod(),listPayPlanChargeNums);
 			}
+			if(Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS
+				return Api.Ledger.LedgerRows.GetPaySplitsOfPayPlanCharges(listPayPlanChargeNums);
+			}
 			string command=$"SELECT * FROM paysplit WHERE PayPlanChargeNum > 0 AND PayPlanChargeNum IN ({string.Join(",",listPayPlanChargeNums)})";
 			return Crud.PaySplitCrud.SelectMany(command);
 		}
@@ -86,6 +89,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<PaySplit> GetForPayment(long payNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PaySplit>>(MethodBase.GetCurrentMethod(),payNum);
+			}
+			if(Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS
+				return Api.Ledger.LedgerRows.GetPaySplitsOfPayment(payNum);
 			}
 			string command=
 				"SELECT * FROM paysplit "
@@ -252,6 +258,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<PaySplit> GetForPats(List<long> listPatNums) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PaySplit>>(MethodBase.GetCurrentMethod(),listPatNums);
+			}
+			if(Api.Ledger.LedgerRows.IsOn()) {//PLAIN-READS
+				return Api.Ledger.LedgerRows.GetPaySplitsOfPatients(listPatNums);
 			}
 			string command="SELECT * FROM paysplit "
 				+"WHERE PatNum IN("+String.Join(", ",listPatNums)+")";
