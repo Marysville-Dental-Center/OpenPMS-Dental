@@ -35,6 +35,12 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 			return AlertLines.Make(listObjects.Select(ReadItem).ToList(),listObjects.Where(x => x.Get<bool>("IsRead")).Select(x => x.Get<long>("AlertItemNum")),userNum);
 		}
 
+		///<summary>The alerts of a kind that the signed-in user has, as they are now. The API shows nobody the alerts of others. Throws ApiException.</summary>
+		public static List<AlertItem> GetOfType(AlertType alertType) {
+			JsonObject jsonObject=TaskCalls.GetSession().Send<JsonObject>(ToCall(0)).Value!;
+			return new TaskAnswerObject(ApiOperations.GetMyAlertItems,jsonObject).GetObjects("Items").Select(ReadItem).Where(x => x.Type==alertType).ToList();
+		}
+
 		///<summary>What the user may see of Unfinalized Insurance Payments. Throws ApiException, 403 for a user who may not open that report.</summary>
 		public static async System.Threading.Tasks.Task<int> CountUnfinalizedAsync(CancellationToken cancellationToken) {
 			ApiCall apiCall=new ApiCall(ApiOperations.CountUnfinalizedInsPayments) { IsBackground=true,CancellationToken=cancellationToken };

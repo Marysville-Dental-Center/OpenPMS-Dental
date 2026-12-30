@@ -244,5 +244,20 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(PredetLogic.STATE_DECLINED_OPTION,listStates.Single().State,"Still accepted; the answer is DeclinedOption.");
 			Assert.AreEqual(PredetLogic.DECISION_NO,listStates.Single().Decision);
 		}
+
+		///<summary>With the treatment plans read through the API nothing is asked for this: the API's states name the procedures that only declined options hold.</summary>
+		[TestMethod]
+		public void WhatOnlyDeclinedOptionsHold_ComesFromTheStates() {
+			List<WorkflowPredetermination> listStates=new List<WorkflowPredetermination> {
+				new WorkflowPredetermination { PatNum=PatNum,ProcNum=11,State=PredetLogic.STATE_DECLINED_OPTION,Decision=PredetLogic.DECISION_YES },
+				new WorkflowPredetermination { PatNum=PatNum,ProcNum=12,State=PredetLogic.STATE_WAITING,Decision=PredetLogic.DECISION_YES } };
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.TreatmentPlans;
+			try {
+				Assert.AreEqual("11",string.Join(",",PredetPreAuths.GetDeclinedOnly(PatNum,listStates)));
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
+		}
 	}
 }

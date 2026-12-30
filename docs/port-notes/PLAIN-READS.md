@@ -151,6 +151,14 @@ Links of clones have no list of their own: the Family module's answer has them. 
 - **The history of the benefits** is worked out from the coverage that is there. Before, a fill of the history alone was worked out from an empty object and stopped with an error; from the database it was always filled together with the coverage.
 - **Set Complete, Set EO, Set EC for several procedures** read once what they are checked with, not once for each procedure. The API checks every one again when it saves.
 
+## What the predeterminations ask
+
+The run that makes and sends predeterminations (`PredetPreAuths.Run`, also at sign-in) and their column in the windows.
+
+- **Procedures that only declined treatment options hold:** the API's states say it (`DeclinedOption`), so the plans and their declines are not read. The Treatment Plan module has the day of the decline from its own answer.
+- **The alerts that an older version left** (`AlertItems.RefreshForType`): `getMyAlertItems`, those that this user has in the menu.
+- The patient, the coverage, the procedures and the claim procedures come from the readers above, the claim from [READS-RD6](READS-RD6.md).
+
 ## Rights
 
 The operations ask these rights, any one of which is enough. A user without them is refused, where the database gave every user every row:

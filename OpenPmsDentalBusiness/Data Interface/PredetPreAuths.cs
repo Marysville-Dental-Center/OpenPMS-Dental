@@ -67,6 +67,7 @@ namespace OpenPmsDentalBusiness {
 				return predetRunResult;
 			}
 			HashSet<long> hashSetMayHaveGone=new HashSet<long>(listProcNumsMayHaveGone??new List<long>());
+			List<WorkflowPredetermination> listStatesAll=listStates;
 			listStates=listStates.FindAll(x => !hashSetMayHaveGone.Contains(x.ProcNum));
 			listProcNumsRenewed=listProcNumsRenewed.FindAll(x => !hashSetMayHaveGone.Contains(x));
 			List<long> listProcNumsWanted=listStates.Where(PredetLogic.IsToSend).Select(x => x.ProcNum).Union(listProcNumsRenewed).ToList();
@@ -75,14 +76,14 @@ namespace OpenPmsDentalBusiness {
 			}
 			//Design section 8 (F7): a procedure only treatment options the patient declined hold is never made, sent or reported, whatever the API's
 			//state says (an API before specification 0c97d67 still says Waiting) or a renewal asks; the API's own rule is the same.
-			Dictionary<long,DateTime> dictDeclinedOnly=TreatPlanDeclines.GetDeclinedOnlyForPat(patNum);
+			HashSet<long> hashSetDeclinedOnly=GetDeclinedOnly(patNum,listStatesAll);
 			if(hashSetMayHaveGone.Count>0) {
 				predetRunResult.ListProcNumsMayHaveGone.AddRange(Procedures.GetManyProc(hashSetMayHaveGone.ToList(),false)
-					.Where(x => x.PatNum==patNum && x.ProcStatus.In(ProcStat.TP,ProcStat.TPi) && x.ProcNumLab==0 && !dictDeclinedOnly.ContainsKey(x.ProcNum)).Select(x => x.ProcNum));
+					.Where(x => x.PatNum==patNum && x.ProcStatus.In(ProcStat.TP,ProcStat.TPi) && x.ProcNumLab==0 && !hashSetDeclinedOnly.Contains(x.ProcNum)).Select(x => x.ProcNum));
 				Logger.WriteLine("PREDET: "+predetRunResult.ListProcNumsMayHaveGone.Count.ToString(CultureInfo.InvariantCulture)+" procedure(s) of patient "
 					+patNum.ToString(CultureInfo.InvariantCulture)+" left alone: their preauthorization may have been sent.","OpenPmsApi");
 			}
-			int countDeclinedOnly=listProcNumsWanted.RemoveAll(x => dictDeclinedOnly.ContainsKey(x));
+			int countDeclinedOnly=listProcNumsWanted.RemoveAll(hashSetDeclinedOnly.Contains);
 			if(countDeclinedOnly>0) {
 				Logger.WriteLine("PREDET: "+countDeclinedOnly.ToString(CultureInfo.InvariantCulture)+" procedure(s) of patient "
 					+patNum.ToString(CultureInfo.InvariantCulture)+" left out: only declined treatment options hold them.","OpenPmsApi");
@@ -103,7 +104,7 @@ namespace OpenPmsDentalBusiness {
 			List<long> listClaimNums=listClaimProcs.Where(x => x.Status==ClaimProcStatus.Preauth && x.ClaimNum!=0).Select(x => x.ClaimNum).Distinct().ToList();
 			List<Claim> listClaims=Claims.GetClaimsFromClaimNums(listClaimNums);
 			PredetPlan predetPlan=PredetLogic.GetPlan(listStates,listProcNumsRenewed,listProcedures,patPlanPrimary,planNumPrimary,listClaimProcs,listClaims,
-				dictDeclinedOnly.Keys);
+				hashSetDeclinedOnly);
 			if(predetPlan.Reason!="") {
 				AddNotSent(predetRunResult,patNum,0,predetPlan.ListProcNumsBlocked,new PredetCheck(predetPlan.ReasonCode,predetPlan.Reason),0);
 				return predetRunResult;
@@ -149,6 +150,14 @@ namespace OpenPmsDentalBusiness {
 				ClearAlerts(patNum);//Sent: a PREDET-2 alert of this patient still in the Alerts menu is over.
 			}
 			return predetRunResult;
+		}
+
+		///<summary>The procedures that only declined treatment options hold. An API that the program reads the treatment plans from says so in its states.</summary>
+		public static HashSet<long> GetDeclinedOnly(long patNum,List<WorkflowPredetermination> listStates) {
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.TreatmentPlans)) {
+				return listStates.Where(x => x.State==PredetLogic.STATE_DECLINED_OPTION).Select(x => x.ProcNum).ToHashSet();
+			}
+			return TreatPlanDeclines.GetDeclinedOnlyForPat(patNum).Keys.ToHashSet();
 		}
 
 		///<summary>Adds what a check stopped, as the report says it: the reason (Other when the check gave none), the plan (none with NoInsurance), the
@@ -313,7 +322,19 @@ namespace OpenPmsDentalBusiness {
 		///went out or were reported to the API. PREDET-4 raises none: the OpenPMS API's workflow alert says it (the owner, 2026-12-09).</summary>
 		public static void ClearAlerts(long patNum) {
 			Meth.NoCheckMiddleTierRole();
-			List<AlertItem> listAlertItems=AlertItems.RefreshForType(AlertType.PredeterminationNotSent).FindAll(x => x.FKey==patNum);
+			List<AlertItem> listAlertItems;
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.TasksCommlog)) {//PLAIN-READS: those that this user has in the menu
+				try {
+					listAlertItems=Api.TasksArea.MyAlertReads.GetOfType(AlertType.PredeterminationNotSent).FindAll(x => x.FKey==patNum);
+				}
+				catch(ApiException ex) {//They stay in the menu until the next run; what was made and sent is not touched by it.
+					ApiLog.Write("PREDET: the old alerts were not read: "+ex.ToLogLine());
+					return;
+				}
+			}
+			else {
+				listAlertItems=AlertItems.RefreshForType(AlertType.PredeterminationNotSent).FindAll(x => x.FKey==patNum);
+			}
 			if(listAlertItems.Count>0 && Api.TasksArea.TaskCalls.IsOn()) {//MA-ROUTE-TASKS
 				Api.TasksArea.AlertSaves.DeleteBeside(listAlertItems.Select(x => x.AlertItemNum).ToList());
 			}
