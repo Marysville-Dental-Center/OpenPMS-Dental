@@ -120,9 +120,37 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>Whether the answer, or one that came inside it, asks for the claim on paper: its form (G42) is the claim form, and it is no rejection. Null when it cannot be read.</summary>
+		public static bool? IsMailedOnPaper(string messageText) {
+			try {
+				CCDFieldInputter ccdFieldInputter=new CCDFieldInputter(messageText);
+				if(ccdFieldInputter.GetFieldById("G42")?.valuestr=="05" && ccdFieldInputter.GetFieldById("G05")?.valuestr?.ToUpper()!="R") {
+					return true;
+				}
+				string embedded=ccdFieldInputter.GetFieldById("G40")?.valuestr;
+				return string.IsNullOrWhiteSpace(embedded) ? false : IsMailedOnPaper(embedded);
+			}
+			catch(Exception ex) when(ex is ApplicationException || ex is ArgumentException || ex is FormatException || ex is NullReferenceException) {//as CCDFieldInputter ends for a text that is no whole message
+				OpenPmsDentalBusiness.Api.ApiLog.Write("A Canadian payer's answer could not be read: "+ex.GetType().Name);//its text can name a patient
+				return null;
+			}
+		}
+
 		private void Init(){
 			InitializeComponent();
 			InitializeLayoutManager();
+			if(OpenPmsDentalBusiness.Api.ApiRouting.IsReadInThisBuild(OpenPmsDentalBusiness.Api.ApiArea.Claims)) {//READS-INS, piece 9: until the API has the form's operation
+				string text=Lan.g(this,"The form for a Canadian payer's answer isn't available through the OpenPMS API yet. The answer's text is in the window of its transaction.");
+				bool? isMailed=IsMailedOnPaper(_messageText);
+				if(isMailed==true) {
+					text+="\r\n\r\n"+Lan.g(this,"The carrier has requested this claim be sent in the mail using a printed claim form. Print it from the Edit Claim window.");
+				}
+				else if(isMailed==null) {
+					text+="\r\n\r\n"+Lan.g(this,"This answer could not be read. Please look in its text whether the carrier wants the claim in the mail.");
+				}
+				MessageBox.Show(text);
+				return;
+			}
 			_penBreakLine.Width=2;
 			if(_claim==null) {//ex: for eligibility, when there is no claim to overwrite _carrier below.
 				if(_etrans.CarrierNum!=0) {

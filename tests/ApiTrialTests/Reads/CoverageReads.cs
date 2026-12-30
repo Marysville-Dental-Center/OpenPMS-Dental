@@ -2,6 +2,8 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Data;
 using System.Linq;
 using System.Text;
 using OpenPmsDentalBusiness;
@@ -32,6 +34,14 @@ namespace ApiTrialTests.Reads {
 					return new ReadCase("InsPendingNum "+y,() => InsPendingReviewData.ReadForPats(listPatNums));
 				}).Concat(x.GetNums("SELECT PatNum FROM patient WHERE PatNum NOT IN (SELECT PatNum FROM inspending) ORDER BY PatNum LIMIT 1").Select(y =>
 					new ReadCase("PatNum "+y+", without any",() => InsPendingReviewData.ReadForPats(new List<long> { y })))) };
+			yield return new ReadTrial("The plans of Trojan's file") { Covers=new[] { "TrojanQueries.GetPendingDeletion","TrojanQueries.GetPlanWithTrojanID" },
+				Operations=new[] { ApiRowTables.Get<DbInsPlan>().List!,ApiRowTables.Get<DbInsSub>().List!,ApiRowTables.Get<DbPatPlan>().List!,ApiRowTables.Get<DbPatient>().List! },Rights=new[] { EnumPermType.FamilyModule },
+				Cases=x => x.GetNums("(SELECT MIN(PlanNum) FROM insplan WHERE TrojanID!='' GROUP BY TrojanID ORDER BY MIN(PlanNum) LIMIT 3) UNION SELECT 0").Select(y => {
+					string trojanID=y==0 ? "no such ID" : InsPlans.GetPlan(y,null).TrojanID;
+					Collection<string[]> collectionRecords=new Collection<string[]> { new[] { trojanID,"P","","T","","","","" } };
+					return new ReadCase("PlanNum "+y,() => TrojanQueries.GetPlanWithTrojanID(trojanID)?.PlanNum+"\n"+string.Join("\n",TrojanQueries.GetPendingDeletionTable(collectionRecords).Rows.Cast<DataRow>().Select(z =>
+						string.Join("|",z.ItemArray.Where((w,i) => i!=4 && i!=5)))));//without the number and the birth date, which this user may not see
+				}) };
 			yield return new ReadTrial("The plans of a carrier for a pending insurance") { Covers=new[] { "InsPendings.GetPlansForCarrier" },Operations=new[] { ApiRowTables.Get<DbInsPlan>().List! },
 				Rights=new[] { EnumPermType.FamilyModule,EnumPermType.ClaimView,EnumPermType.TPModule },Cases=x => x.GetNums("(SELECT CarrierNum FROM insplan GROUP BY CarrierNum ORDER BY COUNT(*) DESC,CarrierNum LIMIT 2) UNION "
 					+"(SELECT CarrierNum FROM insplan WHERE IsHidden=1 ORDER BY PlanNum LIMIT 1)").Select(y => new ReadCase("CarrierNum "+y,() => InsPendings.GetPlansForCarrier(y))) };

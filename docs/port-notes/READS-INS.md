@@ -13,6 +13,8 @@ The windows that choose, show and change an insurance plan, for package RD-6 of 
 | 5 | Plans for Family, Add Insurance, Select Insurance Plan's list, Move Subscribers, Insurance History, the review of a pending insurance | built |
 | 6 | The Insurance Verification List | built |
 | 7 | The history of benefit requests of a coverage | waits for the API |
+| 8 | Trojan's plan files, read when the program starts | built |
+| 9 | The form for a Canadian payer's answer (`FormCCDPrint`) | waits for the API. Read through the API, the program says that it isn't available yet, and nothing is read or printed. When the payer wants the claim in the mail, it says that too: the paper claim is printed from Edit Claim. Everything else for Canada works |
 
 Insurance Remaining goes with the Treatment Plan's figures ([READS-TP](READS-TP.md)).
 
@@ -155,3 +157,15 @@ These are **compared** by `tests/ApiTrialTests/Reads/CoverageReads.cs`; that eac
 - Lines of the same kind, clinic, time and carrier stand in a fixed order: by the patient's name.
 
 It is **compared** by `tests/ApiTrialTests/Reads/VerifyListReads.cs`; that the window shows the same both ways is in `tests/OpenPmsApiTests/InsuranceVerificationListTests.cs`.
+
+## 7. Trojan's plan files
+
+`TrojanQueries` answers both ways. For the report of the plans that Trojan is about to delete: the plans of each Trojan ID (`listInsPlans`), their subscriptions (`listInsSubs`), who is on them (`listPatPlans`) and the subscribers (`listPatients`). For the note that staff choose: the plan of the ID. How the plans are updated and dropped is in [MA-ROUTE-INS](MA-ROUTE-INS.md).
+
+- **Without an answer** the program says why, and the file stays and is read again at the next start.
+- **A number or birth date that the user may not see** is a mask in the report.
+
+**Corrected on the way,** both ways:
+
+- In a practice without any employer in its list, the report was empty, so nobody heard of the plans before their patients lost them. The same went for a plan whose employer is gone.
+- A birth date that is not known was printed as 1/1/0001. It is left empty.

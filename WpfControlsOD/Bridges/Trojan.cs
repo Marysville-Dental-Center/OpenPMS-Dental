@@ -164,15 +164,21 @@ namespace OpenPmsDental.Bridges {
 			}
 			TrojanDeletedPlans trojanDeletedPlans=TrojanDeletedPlans.Parse(text);
 			Collection<string[]> collectionPatient=trojanDeletedPlans.GetToContact(isTrojan:false);
+			Collection<string[]> collectionTrojan=trojanDeletedPlans.GetToContact(isTrojan:true);
+			DataTable tablePatient=new DataTable();
+			DataTable tableTrojan=new DataTable();
+			if(!InsuranceL.TryRead(() => {
+				tablePatient=TrojanQueries.GetPendingDeletionTable(collectionPatient);
+				tableTrojan=TrojanQueries.GetPendingDeletionTableTrojan(collectionTrojan);
+			})) {
+				return;//the file stays, and is read again at the next start
+			}
 			if(collectionPatient.Count>0){
-				DataTable tablePatient=TrojanQueries.GetPendingDeletionTable(collectionPatient);
 				if(tablePatient.Rows.Count>0){
 					actionPrint(tablePatient,collectionPatient,false);
 				}
 			}
-			Collection<string[]> collectionTrojan=trojanDeletedPlans.GetToContact(isTrojan:true);
 			if(collectionTrojan.Count>0) {
-				DataTable tableTrojan=TrojanQueries.GetPendingDeletionTableTrojan(collectionTrojan);
 				if(tableTrojan.Rows.Count>0) {
 					actionPrint(tableTrojan,collectionTrojan,true);
 				}

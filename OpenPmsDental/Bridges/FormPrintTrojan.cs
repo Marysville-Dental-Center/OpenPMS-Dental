@@ -39,6 +39,16 @@ namespace OpenPmsDental {
 			CheckWindowSize();
 		}
 
+		///<summary>Empty when it is not known; a mask of the OpenPMS API as it is.</summary>
+		public static string GetBirthdateText(object birthdate) {
+			string text=birthdate.ToString();
+			if(text.StartsWith("x")) {
+				return text;
+			}
+			DateTime date=PIn.Date(text);
+			return date.Year<1880 ? "" : date.ToShortDateString();
+		}
+
 		public void PrintDelForPatients(DataTable dataTablePatient,Collection<string[]> collectionStringArraysPatient){
 			Text="Trojan Plans Pending Deletion: Contact Patients";
 			ScrollAmount=10;
@@ -98,7 +108,7 @@ namespace OpenPmsDental {
 					PIn.String(dataTablePatient.Rows[i][0].ToString())+" "+PIn.String(dataTablePatient.Rows[i][1].ToString())+Environment.NewLine+
 					PIn.String(dataTablePatient.Rows[i][2].ToString())+" "+PIn.String(dataTablePatient.Rows[i][3].ToString())+Environment.NewLine+
 					" SSN: "+PIn.String(dataTablePatient.Rows[i][4].ToString())+Environment.NewLine+
-					" Birth: "+PIn.Date(dataTablePatient.Rows[i][5].ToString()).ToShortDateString()+Environment.NewLine+
+					" Birth: "+GetBirthdateText(dataTablePatient.Rows[i][5])+Environment.NewLine+
 					" Group: "+PIn.String(dataTablePatient.Rows[i][6].ToString()),font,Brushes.Black,
 					new RectangleF(20,y+5,215,95));
 				//Pending deletion reason.
@@ -220,7 +230,7 @@ namespace OpenPmsDental {
 					PIn.String(dataTableTrojan.Rows[i][0].ToString())+" "+PIn.String(dataTableTrojan.Rows[i][1].ToString())+Environment.NewLine+
 					PIn.String(dataTableTrojan.Rows[i][2].ToString())+" "+PIn.String(dataTableTrojan.Rows[i][3].ToString())+Environment.NewLine+
 					" SSN: "+PIn.String(dataTableTrojan.Rows[i][4].ToString())+Environment.NewLine+
-					" Birth: "+PIn.Date(dataTableTrojan.Rows[i][5].ToString()).ToShortDateString()+Environment.NewLine+
+					" Birth: "+GetBirthdateText(dataTableTrojan.Rows[i][5])+Environment.NewLine+
 					" Group: "+PIn.String(dataTableTrojan.Rows[i][6].ToString()),font,Brushes.Black,
 					new RectangleF(80,y+5,185,95));
 				//Pending deletion reason.

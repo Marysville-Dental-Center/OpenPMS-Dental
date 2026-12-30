@@ -6,7 +6,9 @@ using System.Data;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
+using OpenPmsDentalBusiness.Api.Rows;
 
 namespace OpenPmsDentalBusiness {
 	///<summary>The Trojan benefit service's queries. The Trojan Express Collect queries (last procedure and payment dates, the export file number)
@@ -33,11 +35,14 @@ namespace OpenPmsDentalBusiness {
 		///every plan that is not Trojan's (api-insurance-setup.md, bug 54).</summary>
 		private static DataTable GetPendingDeletion(Collection<string[]> collectionRecords) {
 			Meth.NoCheckMiddleTierRole();//Private method.
-			List<OdSqlParameter> listParameters=collectionRecords.Select(x => x[TrojanDeletedPlans.IndexTrojanID]).Where(x => TrojanDeletedPlans.IsTrojanID(x)).Distinct()
-				.Select((x,i) => new OdSqlParameter("paramTrojanID"+i,OdDbType.Text,x)).ToList();
-			if(listParameters.Count==0) {
+			List<string> listTrojanIDs=collectionRecords.Select(x => x[TrojanDeletedPlans.IndexTrojanID]).Where(x => TrojanDeletedPlans.IsTrojanID(x)).Distinct(DatabaseText.Comparer).ToList();
+			if(listTrojanIDs.Count==0) {
 				return new DataTable();
 			}
+			if(ApiRouting.IsReadRouted(ApiArea.InsuranceSetup)) {//READS-INS, piece 8
+				return ReadPendingDeletion(listTrojanIDs);
+			}
+			List<OdSqlParameter> listParameters=listTrojanIDs.Select((x,i) => new OdSqlParameter("paramTrojanID"+i,OdDbType.Text,x)).ToList();
 			string command="SELECT DISTINCT "+
 					"p.FName,"+
 					"p.LName,"+
@@ -48,19 +53,49 @@ namespace OpenPmsDentalBusiness {
 					"i.GroupNum,"+
 					"s.SubscriberID,"+
 					"i.TrojanID,"+
-					"CASE i.EmployerNum WHEN 0 THEN '' ELSE e.EmpName END,"+
-					"CASE i.EmployerNum WHEN 0 THEN '' ELSE e.Phone END,"+
+					"COALESCE(e.EmpName,''),"+
+					"COALESCE(e.Phone,''),"+
 					"c.CarrierName,"+
 					"c.Phone "+
-					"FROM patient p,insplan i,employer e,carrier c,inssub s "+
-					"WHERE p.PatNum=s.Subscriber AND "+
-					"i.TrojanID IN ("+string.Join(",",listParameters.Select(x => DbHelper.ParamChar+x.ParameterName))+") AND i.TrojanID!='' AND "+
-					"i.CarrierNum=c.CarrierNum AND "+
-					"s.PlanNum=i.PlanNum AND "+
-					"(i.EmployerNum=e.EmployerNum OR i.EmployerNum=0) AND "+
+					"FROM insplan i "+
+					"INNER JOIN carrier c ON c.CarrierNum=i.CarrierNum "+
+					"INNER JOIN inssub s ON s.PlanNum=i.PlanNum "+
+					"INNER JOIN patient p ON p.PatNum=s.Subscriber "+
+					"LEFT JOIN employer e ON e.EmployerNum=i.EmployerNum "+//a practice without any employer, or a plan whose employer is gone, is reported too
+					"WHERE i.TrojanID IN ("+string.Join(",",listParameters.Select(x => DbHelper.ParamChar+x.ParameterName))+") AND i.TrojanID!='' AND "+
 					"(SELECT COUNT(*) FROM patplan a WHERE a.PatNum=p.PatNum AND a.InsSubNum=s.InsSubNum) > 0 "+
 					"ORDER BY i.TrojanID,p.LName,p.FName";
 			return Db.GetTable(command,listParameters);
+		}
+
+		///<summary>The same through the OpenPMS API, with the same columns: the plans of each ID, their subscriptions, and of these the ones that their own subscriber is on. A number or birth date that the user
+		///may not see is a mask. Throws ApiException.</summary>
+		private static DataTable ReadPendingDeletion(List<string> listTrojanIDs) {
+			List<InsPlan> listInsPlans=listTrojanIDs.SelectMany(x => ApiRows.List(new InsPlanFilter { TrojanID=x })).ToList();
+			List<InsSub> listInsSubs=listInsPlans.SelectMany(x => ApiRows.List(new InsSubFilter { PlanNum=x.PlanNum })).ToList();
+			HashSet<(long,long)> hashSetCovered=listInsSubs.Select(x => x.InsSubNum).Chunk(500).SelectMany(x => ApiRows.List(new PatPlanFilter { InsSubNums=x })).Select(x => (x.InsSubNum,x.PatNum)).ToHashSet();
+			listInsSubs.RemoveAll(x => !hashSetCovered.Contains((x.InsSubNum,x.Subscriber)));
+			Dictionary<long,Patient> dictPatients=ApiRows.GetMany<Patient>(listInsSubs.Select(x => x.Subscriber).Distinct().ToList()).ToDictionary(x => x.PatNum);
+			List<string[]> listRows=new List<string[]>();
+			foreach(InsSub insSub in listInsSubs) {
+				InsPlan insPlan=listInsPlans.Find(x => x.PlanNum==insSub.PlanNum);
+				Carrier carrier=Carriers.GetCarrier(insPlan.CarrierNum);
+				Employer employer=insPlan.EmployerNum==0 ? new Employer() : Employers.GetEmployer(insPlan.EmployerNum);
+				if(!dictPatients.TryGetValue(insSub.Subscriber,out Patient patient) || carrier.CarrierNum==0) {
+					continue;//as from the database
+				}
+				string birthdate=ApiLeftOut.IsNotKnown(patient,nameof(Patient.Birthdate)) ? Patients.GetBirthdateMask() : patient.Birthdate.Year<1880 ? "" : patient.Birthdate.ToString();
+				listRows.Add(new[] { patient.FName,patient.LName,patient.FName,patient.LName,patient.SSN,birthdate,insPlan.GroupNum,insSub.SubscriberID,insPlan.TrojanID,employer.EmpName??"",employer.Phone??"",
+					carrier.CarrierName,carrier.Phone });
+			}
+			DataTable table=new DataTable();
+			foreach(string name in new[] { "FName","LName","FName1","LName1","SSN","Birthdate","GroupNum","SubscriberID","TrojanID","EmpName","EmpPhone","CarrierName","Phone" }) {
+				table.Columns.Add(name);
+			}
+			foreach(string[] arrayValues in listRows.DistinctBy(x => string.Join("|",x)).OrderBy(x => x[8],DatabaseText.Comparer).ThenBy(x => x[1],DatabaseText.Comparer).ThenBy(x => x[0],DatabaseText.Comparer)) {
+				table.Rows.Add(arrayValues);
+			}
+			return table;
 		}
 
 		///<summary>Null when there is none, and for a blank ID, which is that of every plan that is not Trojan's (api-insurance-setup.md, bug 54).</summary>
@@ -71,7 +106,10 @@ namespace OpenPmsDentalBusiness {
 			if(!TrojanDeletedPlans.IsTrojanID(trojanID)) {
 				return null;
 			}
-			string command="SELECT * FROM insplan WHERE TrojanID = '"+POut.String(trojanID)+"' AND TrojanID != ''";
+			if(ApiRouting.IsReadRouted(ApiArea.InsuranceSetup)) {//READS-INS, piece 8
+				return ApiRows.List(new InsPlanFilter { TrojanID=trojanID }).OrderBy(x => x.PlanNum).FirstOrDefault();
+			}
+			string command="SELECT * FROM insplan WHERE TrojanID = '"+POut.String(trojanID)+"' AND TrojanID != '' ORDER BY PlanNum";
 			return Crud.InsPlanCrud.SelectOne(command);
 		}
 

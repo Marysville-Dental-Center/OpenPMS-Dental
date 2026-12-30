@@ -4,6 +4,8 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Collections.ObjectModel;
+using System.Data;
 using System.IO;
 using System.Linq;
 using System.Text.Json.Nodes;
@@ -17,10 +19,12 @@ using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
+using OpenPmsDentalBusiness.Eclaims;
 using OpenPmsDentalBusiness.Api.Rows;
 using static OpenPmsApi.Tests.ListWindowRig;
 using Carrier=OpenPmsDentalBusiness.Carrier;
 using ClaimProc=OpenPmsDentalBusiness.ClaimProc;
+using Etrans=OpenPmsDentalBusiness.Etrans;
 using CodeGroup=OpenPmsDentalBusiness.CodeGroup;
 using Crud=OpenPmsDentalBusiness.Crud;
 using InsPending=OpenPmsDentalBusiness.InsPending;
@@ -427,5 +431,73 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 		#endregion The review of a pending insurance
+
+		///<summary>Until the API has an operation for it: it says so, and reads nothing from the database.</summary>
+		[TestMethod]
+		public void TheFormOfACanadianAnswer_SaysThatItIsNotThereYet() {
+			using ListWindowRig rig=MakeRig(isApi:true);
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Claims;
+			string[] arrayMessages={ MakeAcknowledgement(formId:"03",status:"A"),MakeAcknowledgement(formId:"05",status:"A"),MakeAcknowledgement(formId:"05",status:"R"),"No message" };
+			List<string> listShown=WindowRig.Run(() => {
+				foreach(string message in arrayMessages) {
+					using FormCCDPrint formCCDPrint=new FormCCDPrint(new Etrans { PatNum=_patNum },message,false);
+				}
+			});
+			Assert.AreEqual(4,listShown.Count);
+			Assert.IsTrue(listShown.TrueForAll(x => x.Contains("isn't available through the OpenPMS API yet")));
+			const string mailed="The carrier has requested this claim be sent in the mail using a printed claim form. Print it from the Edit Claim window.";
+			CollectionAssert.AreEqual(new[] { false,true,false,false },listShown.Select(x => x.Contains(mailed)).ToArray(),"a rejected claim is not mailed");
+			StringAssert.Contains(listShown[3],"could not be read");
+			Assert.AreEqual("",rig.TakeAsked());
+		}
+
+		///<summary>The answer to a claim (version 04, transaction 11) with nothing in it but the form it asks for and its status.</summary>
+		private static string MakeAcknowledgement(string formId,string status) {
+			CCDFieldInputter ccdFieldInputter=new CCDFieldInputter();
+			Dictionary<string,string> dictValues=new Dictionary<string,string> { ["A02"]="000001",["A03"]="04",["A04"]="11",["G05"]=status,["G06"]="00",["G31"]="00",["G42"]=formId };
+			return string.Concat(new[] { "A01","A02","A03","A04","A05","A07","A11","B01","B02","G01","G05","G06","G07","G04","G27","G31","G39","G42" }
+				.Select(x => dictValues.GetValueOrDefault(x,"").PadRight(new CCDField(x,"11",false).GetRequiredLength(ccdFieldInputter),'0')));
+		}
+
+		#region Trojan
+		///<summary>The report of the plans that Trojan is about to delete, with those whose subscriber is on the plan, and the plan whose note staff choose.</summary>
+		[TestMethod]
+		public void PlansOfTrojansFile_AreTheSame_BothWays() {
+			DataCore.NonQ("UPDATE insplan SET TrojanID='T77' WHERE PlanNum="+_planNum);
+			DataCore.NonQ("UPDATE insplan SET TrojanID='T78' WHERE PlanNum="+_planNumOther);//nobody is on it
+			DataCore.NonQ("UPDATE patient SET SSN='000123456',Birthdate='1980-02-03' WHERE PatNum="+_patNum);
+			try {
+				Collection<string[]> collectionRecords=new Collection<string[]>(new[] { "T77","t77 ","T78","T79","" }.Select(x => new[] { x,"P","","T","","","","The group ended" }).ToList());
+				string[] arrayTexts=new string[2];
+				for(int i=0;i<2;i++) {
+					using ListWindowRig rig=MakeRig(isApi:i==1);
+					if(i==1) {
+						Serve<InsPlan>(rig,"insplans","SELECT * FROM insplan WHERE TrojanID='",x => x["TrojanID"]+"'");
+						Serve<InsSub>(rig,"inssubs","SELECT * FROM inssub WHERE PlanNum=",x => x["PlanNum"]);
+						Serve<Patient>(rig,"patients","SELECT * FROM patient WHERE PatNum IN(",x => x["PatNums"]+")");
+						rig.Practice.DictLists[API+"/patients/"+_patNum]=_ => ApiRowValues.ToJson(ApiRowTables.Get<Patient>(),Crud.PatientCrud.SelectOne(_patNum));
+					}
+					using DataTable table=TrojanQueries.GetPendingDeletionTable(collectionRecords);
+					arrayTexts[i]=string.Join("\n",table.Rows.Cast<DataRow>().Select(x => string.Join("|",x.ItemArray)))+"\n"+TrojanQueries.GetPlanWithTrojanID("T77").PlanNum+" "+(TrojanQueries.GetPlanWithTrojanID("T79")==null)
+						+" "+string.Join(",",table.Columns.Cast<DataColumn>().Take(6).Select(x => x.ColumnName));
+				}
+				StringAssert.StartsWith(arrayTexts[0],"Sam|Sampleton|Sam|Sampleton|000123456|");
+				StringAssert.Contains(arrayTexts[0],"|G7|S1|T77|||Covered Example|\n"+_planNum+" True FName,LName,");
+				Assert.AreEqual(arrayTexts[0],arrayTexts[1]);
+			}
+			finally {
+				DataCore.NonQ("UPDATE insplan SET TrojanID=''");
+				DataCore.NonQ("UPDATE patient SET SSN='',Birthdate='0001-01-01' WHERE PatNum="+_patNum);
+			}
+		}
+
+		[TestMethod]
+		public void ABirthdateInTrojansReport_IsADate_AMask_OrEmpty() {
+			Assert.AreEqual(new DateTime(1980,2,3).ToShortDateString(),FormPrintTrojan.GetBirthdateText(new DateTime(1980,2,3)));
+			Assert.AreEqual("",FormPrintTrojan.GetBirthdateText(DateTime.MinValue));
+			Assert.AreEqual("",FormPrintTrojan.GetBirthdateText(""));
+			Assert.AreEqual(Patients.GetBirthdateMask(),FormPrintTrojan.GetBirthdateText(Patients.GetBirthdateMask()));
+		}
+		#endregion Trojan
 	}
 }
