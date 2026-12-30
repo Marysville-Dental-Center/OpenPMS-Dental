@@ -429,10 +429,7 @@ namespace OpenPmsDental {
 				line="";
 				for(int j = 0;j<_gridResults.Columns.Count;j++) {
 					cell=_gridResults.ListGridRows[i].Cells[j].Text;
-					cell=cell.Replace("\r","");
-					cell=cell.Replace("\n","");
-					cell=cell.Replace("\t","");
-					cell=cell.Replace("\"","");
+					cell=GridODExport.GetReportCell(cell);
 					if(delimiter=="," && cell.Contains(",")) {
 						cell='"'+cell+'"';//Surround with quotes so Excel does not split into two cells
 					}

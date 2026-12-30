@@ -1113,10 +1113,7 @@ namespace OpenPmsDental.ReportingComplex {
 								displayText=listString[0];
 							}
 							cell=displayText;
-							cell=cell.Replace("\r","");
-							cell=cell.Replace("\n","");
-							cell=cell.Replace("\t","");
-							cell=cell.Replace("\"","");
+							cell=GridODExport.GetReportCell(cell);
 							line+=cell;
 							if(query.ArrDataFields.IndexOf(reportObj.DataField)<query.ArrDataFields.Count-1) {
 								line+="\t";

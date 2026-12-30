@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using ForkMigrationTests;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDental.UI;
 
@@ -75,6 +76,34 @@ namespace BPRINTTests {
 				gridOD.ListGridRows.Add(new GridRow("Lee","a,b"));
 				Assert.AreEqual("Name,Note\r\nJones,\"first\r\nsecond\"\r\nLee,\"a,b\"\r\n",GridODExport.BuildText(gridOD,GridExportFormat.Csv));
 				Assert.AreEqual("Name\tNote\r\nJones\tfirst second\r\nLee\ta,b\r\n",GridODExport.BuildText(gridOD,GridExportFormat.Txt));
+			}
+		}
+
+		///<summary>Every report with an Export of its own keeps a row on one line: its cells go through GridODExport.GetReportCell, by themselves or by WriteReport.</summary>
+		[TestMethod]
+		public void ReportExport_ARowStaysARow() {
+			using GridOD gridOD=new GridOD();
+			foreach(string heading in _listHeadings) {
+				gridOD.Columns.Add(new GridColumn(heading,50));
+			}
+			foreach(string text in new[] { "Example Dental\r\nPO Box 1","a\nb\rc\td","14\" composite" }) {
+				GridRow gridRow=new GridRow();
+				gridRow.Cells.Add("01/02/2026");
+				gridRow.Cells.Add(text);
+				gridRow.Cells.Add("12.50");
+				gridOD.ListGridRows.Add(gridRow);
+			}
+			using StringWriter stringWriter=new StringWriter();
+			GridODExport.WriteReport(stringWriter,gridOD);
+			Assert.AreEqual("Date\tDescription\tAmount\t\r\n01/02/2026\tExample Dental PO Box 1\t12.50\r\n01/02/2026\ta b c d\t12.50\r\n01/02/2026\t14 composite\t12.50\r\n",stringWriter.ToString());
+			string folder=Path.GetDirectoryName(TestDb.FindRepoFile("OpenDental.sln"));
+			List<string> listFiles=Directory.EnumerateFiles(Path.Combine(folder,"OpenPmsDental"),"*.cs",SearchOption.AllDirectories)
+				.Where(x => x.Contains(Path.DirectorySeparatorChar+"Forms Reports"+Path.DirectorySeparatorChar) || x.Contains(Path.DirectorySeparatorChar+"ReportingComplex"+Path.DirectorySeparatorChar))
+				.Where(x => File.ReadAllText(x).Contains("new StreamWriter(")).ToList();
+			Assert.IsTrue(listFiles.Count>=6,"Reports that write a file: "+listFiles.Count);
+			foreach(string file in listFiles) {
+				string source=File.ReadAllText(file);
+				Assert.IsTrue(source.Contains("GridODExport.WriteReport(") || source.Contains("GridODExport.GetReportCell("),Path.GetFileName(file)+": Export has to keep each row on one line.");
 			}
 		}
 

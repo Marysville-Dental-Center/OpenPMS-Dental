@@ -254,10 +254,7 @@ namespace OpenPmsDental{
 							else {
 								cell=ODNumberText.ToStringNetFxIfNumber(_reportSimpleGrid.TableQ.Rows[i][j]);
 							}
-							cell=cell.Replace("\r","");
-							cell=cell.Replace("\n","");
-							cell=cell.Replace("\t","");
-							cell=cell.Replace("\"","");
+							cell=OpenPmsDental.UI.GridODExport.GetReportCell(cell);
 							line+=cell;
 							if(j<_reportSimpleGrid.TableQ.Columns.Count-1){
 								line+="\t";

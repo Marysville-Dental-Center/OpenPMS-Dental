@@ -1227,6 +1227,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 
 ([port note](../port-notes/BUGS-REPORTS.md))
 
+- **Export of Outstanding Insurance Claims, Unfinalized Insurance Payments and Insurance Payment Plans Past Due:** a line break in a cell, such as in a claim's note, no longer breaks the row in the file.
+- **Export of the other reports:** a line break or a tab in a cell is a blank in the file. It was left out, so that two words ran together.
 - **A search text with an apostrophe works** (can't, O'Test) in Patient Notes, Patients - Raw, Referrals - Raw, Insurance Aging, the laser labels for insurance companies and the EHR patient list. % and _ stand for any text and any
   character, as before.
 - **Production and Income, daily,** has the clinics in the order of their numbers, what has no clinic first. Clinic 10 came before clinic 2.
@@ -1281,6 +1283,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 
 ([port note](../port-notes/BUGS-TIME.md))
 
+- **Manage Time Cards, Export ADP: look at the names of your employees.** With a comma in the name ("Smith, Jr.") and the name in the file (Time Card Setup, "ADP export includes employee name"), the hours behind it were one column too
+  far to the right. The name is now written with a blank in its place. The names themselves are not changed.
 - **Edit Transaction** opens when the reconcile that an old transaction belongs to no longer exists; the reconcile's date is blank. Before, the window ended in an error.
 - **Time cards: check your overtime.** Hours entered by hand with "Overtime Adjustment" were counted a second time by Calc Weekly. Example: 46 hours worked, 5 of them moved to overtime by hand: the program paid 11 hours of overtime and
   35 regular, and now 6 and 40. Overtime entered on the clock event itself was right.

@@ -863,21 +863,7 @@ namespace OpenPmsDental {
 
 		///<summary>What Export writes into the file.</summary>
 		private void WriteExport(TextWriter textWriter) {
-			string line="";
-			for(int i=0;i<gridMain.Columns.Count;i++) {
-				line+=gridMain.Columns[i].Heading+"\t";
-			}
-			textWriter.WriteLine(line);
-			for(int i=0;i<gridMain.ListGridRows.Count;i++) {
-				line="";
-				for(int j=0;j<gridMain.Columns.Count;j++) {
-					line+=gridMain.ListGridRows[i].Cells[j].Text;
-					if(j<gridMain.Columns.Count-1) {
-						line+="\t";
-					}
-				}
-				textWriter.WriteLine(line);
-			}
+			GridODExport.WriteReport(textWriter,gridMain);
 		}
 
 		private void butZeroClaims_Click(object sender,EventArgs e) {

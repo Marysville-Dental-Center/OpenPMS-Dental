@@ -267,6 +267,12 @@ namespace OpenPmsDentalBusiness{
 			return (employee.FName+" "+employee.MiddleI+" "+employee.LName);
 		}
 
+		///<summary>The name as GetNameFL has it, for a line of ADP's payroll file: it has commas between its values and no quotation marks, so a comma in the name would move the hours behind it to another column.</summary>
+		public static string GetNameForPayrollFile(Employee employee) {
+			Meth.NoCheckMiddleTierRole();
+			return GetNameFL(employee).Replace(',',' ');
+		}
+
 		///<summary>The first name with "(hidden)", for a list without the hidden employees that has to show one who was chosen before. Empty when there's no such employee.</summary>
 		public static string GetNameHidden(long employeeNum) {
 			Meth.NoCheckMiddleTierRole();

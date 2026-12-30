@@ -138,6 +138,19 @@ namespace OpenPmsDental.UI {
 			return BuildText(GetHeadings(gridOD),GetRows(gridOD),gridExportFormat);
 		}
 
+		///<summary>A cell of a report's Export (tab-separated text): line breaks and tabs become a blank, so that a row stays a row, and quotation marks are left out, as a spreadsheet program could take one at the start for the start of a longer text.</summary>
+		public static string GetReportCell(string value) {
+			return (value??"").Replace("\r\n"," ").Replace('\r',' ').Replace('\n',' ').Replace('\t',' ').Replace("\"","");
+		}
+
+		///<summary>The Export of a report whose rows are those of its grid: the headings, each with a tab behind it, then a line for each row.</summary>
+		public static void WriteReport(TextWriter textWriter,GridOD gridOD) {
+			textWriter.WriteLine(string.Concat(GetHeadings(gridOD).Select(x => GetReportCell(x)+"\t")));
+			foreach(IList<string> listCells in GetRows(gridOD)) {
+				textWriter.WriteLine(string.Join("\t",listCells.Take(gridOD.Columns.Count).Select(x => GetReportCell(x))));
+			}
+		}
+
 		///<summary>Writes the text as UTF-8 with a byte order mark. Throws if the file cannot be written.</summary>
 		public static void WriteFile(string filePath,string text) {
 			File.WriteAllText(filePath,text,new UTF8Encoding(encoderShouldEmitUTF8Identifier:true));

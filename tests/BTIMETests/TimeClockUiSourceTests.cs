@@ -5,6 +5,7 @@ using System;
 using System.IO;
 using System.Linq;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness;
 using ProjectFileTests;
 
 namespace BTIMETests {
@@ -23,6 +24,16 @@ namespace BTIMETests {
 
 		private static string ReadRepoFile(params string[] arrayParts) {
 			return File.ReadAllText(Path.Combine(new[] { GetRepoRoot() }.Concat(arrayParts).ToArray()));
+		}
+
+		///<summary>ADP's payroll file has commas between its values and no quotation marks: with a comma in a name, the hours behind it were in another column.</summary>
+		[TestMethod]
+		public void AdpFile_ACommaInANameMovesNoHours() {
+			string name=Employees.GetNameForPayrollFile(new Employee { FName="Avery",MiddleI="J",LName="Example, Jr." });
+			Assert.AreEqual("Avery J Example  Jr.",name);
+			string source=ReadRepoFile("OpenPmsDental","Forms","FormTimeCardManage.cs");
+			Assert.IsTrue(source.Contains("employeeName=Employees.GetNameForPayrollFile("));
+			Assert.IsFalse(source.Contains("employeeName=Employees.GetNameFL("));
 		}
 
 		[TestMethod]

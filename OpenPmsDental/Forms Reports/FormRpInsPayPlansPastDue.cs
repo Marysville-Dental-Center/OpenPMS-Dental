@@ -287,21 +287,7 @@ namespace OpenPmsDental {
 				using(StreamWriter sw=new StreamWriter(filePath,false))
 				//new FileStream(,FileMode.Create,FileAccess.Write,FileShare.Read)))
 				{
-					String line="";
-					for(int i = 0;i<gridMain.Columns.Count;i++) {
-						line+=gridMain.Columns[i].Heading+"\t";
-					}
-					sw.WriteLine(line);
-					for(int i = 0;i<gridMain.ListGridRows.Count;i++) {
-						line="";
-						for(int j = 0;j<gridMain.Columns.Count;j++) {
-							line+=gridMain.ListGridRows[i].Cells[j].Text;
-							if(j<gridMain.Columns.Count-1) {
-								line+="\t";
-							}
-						}
-						sw.WriteLine(line);
-					}
+					GridODExport.WriteReport(sw,gridMain);
 				}
 			}
 			catch {

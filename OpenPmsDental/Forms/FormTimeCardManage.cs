@@ -1154,7 +1154,7 @@ namespace OpenPmsDental {
 				}
 				long employeeNum = PIn.Long(_tableMain.Rows[i]["EmployeeNum"].ToString(),hasExceptions:false);
 				if (employeeNum!=0) {
-					employeeName=Employees.GetNameFL(Employees.GetEmp(employeeNum));
+					employeeName=Employees.GetNameForPayrollFile(Employees.GetEmp(employeeNum));
 				}
 				string r1hours	=(PIn.TSpan(_tableMain.Rows[i]["rate1Hours"  ].ToString())).TotalHours.ToStringNetFx("F2");//adp allows 2 digit precision
 				if(r1hours=="0.00"){//Was changing Exactly 80.00 hours with 8 hours.
