@@ -528,11 +528,15 @@ namespace OpenPmsApi.Tests {
 			for(int signIn=1;signIn<=2;signIn++) {
 				rig.Host.Start();
 				for(int i=0;i<2;i++) {
-					rig.Host.Dictate(new FakeNotePlace(DictationHostRig.GroupNote()));
-					rig.Host.Dictate(new FakeNotePlace(DictationHostRig.GroupNote()));
+					FakeNotePlace place=new FakeNotePlace(DictationHostRig.GroupNote());
+					rig.Host.AddPlace(place);
+					rig.Host.Dictate(place);
+					rig.Host.Dictate(place);//stops, and sends it with its prompt
+					rig.Transcribe(TextDictated);
+					Assert.AreEqual("",rig.Desk.Window.Options.FuncAddToNote(TextDictated));
+					Assert.AreEqual(signIn,rig.CountTermsRead,"sign-in "+signIn+", dictation "+(i+1));
 				}
 				rig.Host.Stop();
-				Assert.AreEqual(signIn,rig.CountTermsRead);
 			}
 		}
 
