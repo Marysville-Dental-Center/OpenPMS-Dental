@@ -42,12 +42,45 @@ namespace OpenPmsDentalBusiness.Pearl {
 			}
 		}
 
-		///<summary>With the program link's own client ID and secret, which are read only when a new token is needed (READS-SETUP: the OpenPMS API is asked for the secret then).</summary>
-		private void RefreshAuthTokenOfLink() {
-			if(DateTime_.Now<_dateTimeLastAuthTokenRefresh) {
-				return;
+		///<summary>A call to Pearl with the program link's token. With the client secret known here, this computer signs in, as ever. Else the OpenPMS API does and answers the token (READS-SETUP), which is kept
+		///in this client alone, until an hour before its end; when Pearl refuses it, another one is asked for, once, and the call is made again: Pearl did nothing the first time.</summary>
+		private T CallWithToken<T>(Func<T> funcCall) {
+			if(VendorDirect.ProgramLinks.ProgramLinkSecrets.TryGetPearlClientSecret(out string clientSecret)) {
+				RefreshAuthTokenIfNeeded(ProgramProperties.GetPropVal(ProgramName.Pearl,Bridges.Pearl.PEARL_CLIENT_ID_PROPERTY),clientSecret);
+				return funcCall();
 			}
-			RefreshAuthTokenIfNeeded(ProgramProperties.GetPropVal(ProgramName.Pearl,Bridges.Pearl.PEARL_CLIENT_ID_PROPERTY),VendorDirect.ProgramLinks.ProgramLinkSecrets.GetPearlClientSecret());
+			AskServerForTokenIfNeeded(httpClientRefused:null);
+			HttpClient httpClientUsed=_httpPearlClient;
+			try {
+				return funcCall();
+			}
+			catch(HttpRequestException ex) when((ex.StatusCode??(ex.InnerException as HttpRequestException)?.StatusCode)==System.Net.HttpStatusCode.Unauthorized) {
+				AskServerForTokenIfNeeded(httpClientUsed);
+				return funcCall();
+			}
+		}
+
+		///<summary>httpClientRefused: the client whose token Pearl refused, null for none. When another thread has a newer one by now, nobody is asked. Throws ODException with words for the user.</summary>
+		private static void AskServerForTokenIfNeeded(HttpClient httpClientRefused) {
+			lock(_lockAuthToken) {
+				bool wasRefused=httpClientRefused!=null && ReferenceEquals(httpClientRefused,_httpPearlClient);
+				if(!wasRefused && DateTime_.Now<_dateTimeLastAuthTokenRefresh) {
+					return;
+				}
+				Api.ProgramLinkToken programLinkToken;
+				try {
+					programLinkToken=Api.SetupLists.ProgramLinkCredentialCalls.AskForToken(Programs.GetCur(ProgramName.Pearl).ProgramNum,wasRefused);
+				}
+				catch(Api.ApiException ex) {
+					Api.ApiLog.Write("READS-L1: no token for Pearl: "+ex.ToLogLine());
+					throw new ODException(Api.SetupLists.ProgramLinkCredentialCalls.GetText(ex));
+				}
+				HttpClient httpClientTemp=new HttpClient(PearlLog.CreateHttpHandler(isPresignedUpload:false));
+				httpClientTemp.BaseAddress=new Uri("https://native-integration-prod.hellopearl.com");
+				httpClientTemp.DefaultRequestHeaders.Authorization=new AuthenticationHeaderValue(string.IsNullOrEmpty(programLinkToken.TokenType) ? "Bearer" : programLinkToken.TokenType,programLinkToken.Token);
+				_httpPearlClient=httpClientTemp;
+				_dateTimeLastAuthTokenRefresh=programLinkToken.ExpiresAt.LocalDateTime.AddHours(-1);
+			}
 		}
 
 		///<summary>PLAIN-READS: Pearl gets the birth date from every user, as each program link sends what it sends (owner, 2026-12-28).</summary>
@@ -66,8 +99,7 @@ namespace OpenPmsDentalBusiness.Pearl {
 			PearlRequest pearlRequest=new PearlRequest();
 			pearlRequest.RequestId=requestId;
 			pearlRequest.DocNum=docNum;
-			RefreshAuthTokenOfLink();
-			ImageResponse imageResponse=GetAwsPresignedUrlInfo(new ImageRequest() {
+			ImageRequest imageRequest=new ImageRequest() {
 				request_id=requestId,
 				extension=".jpg",//ImageFormat.Jpeg below for temp image path
 				patient_id=patient.PatNum.ToString(),
@@ -76,7 +108,8 @@ namespace OpenPmsDentalBusiness.Pearl {
 				patient_dob=GetPatientForLink(patient).Birthdate.ToString("yyyy-MM-dd"),
 				office_id=officeId,
 				organization_id=organizationId
-			});
+			};
+			ImageResponse imageResponse=CallWithToken(() => GetAwsPresignedUrlInfo(imageRequest));
 			if(imageResponse==null || !(imageResponse is ImageResponse)) {
 				throw new ApplicationException("A presigned url was not valid.");
 			}
@@ -105,8 +138,7 @@ namespace OpenPmsDentalBusiness.Pearl {
 			}
 			string organizationId=ProgramProperties.GetPropVal(ProgramName.Pearl,Bridges.Pearl.PEARL_ORGANIZATION_ID_PROPERTY);
 			//V-PEARL1: a request polled again (timed out, processing failed) may not have been uploaded in this session, so there may be no token yet.
-			RefreshAuthTokenOfLink();
-			Result result=GetImageByRequestId(organizationId,requestId).result;
+			Result result=CallWithToken(() => GetImageByRequestId(organizationId,requestId)).result;
 			return result;
 		}
 

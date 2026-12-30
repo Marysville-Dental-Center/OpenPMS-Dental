@@ -1917,6 +1917,7 @@
         "getDepositQuickBooksOnlineSend",
         "getPostcardCheck",
         "getPostcards",
+        "getProgramLinkToken",
         "getProgramStatus",
         "getProgramWhole",
         "getQuickBooksOnline",

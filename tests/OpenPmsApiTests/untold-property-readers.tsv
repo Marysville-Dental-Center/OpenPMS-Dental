@@ -48,7 +48,7 @@ Podium.cs	1	none	the setting's name; the invitations are a job of the server
 PostcardManiaProgram.cs	19	server	its calls are the server's; the setup says "saved" (SecretReadResult)
 PreXion.cs	1	server	showProgramLinkCredentials for each start (ProgramLinkCredentialsL)
 ProgramLinkSave.cs	6	asks	sends nothing of one that was neither told nor typed
-ProgramLinkSecrets.cs	12	server	callPhoneNumber in DentalTek's place (PhoneCallCalls); showProgramLinkCredentials for DemandForce's file and Pearl; blank for CallFire and Divvy, whose connections are still to be rebuilt and send nothing
+ProgramLinkSecrets.cs	13	server	callPhoneNumber in DentalTek's place (PhoneCallCalls); getProgramLinkToken in Pearl's (PearlApiClient); showProgramLinkCredentials for DemandForce's file; blank for CallFire and Divvy, whose connections are still to be rebuilt and send nothing
 ProgramProperties.cs	25	asks	IsValueTold; X-Web's key and PaySimple's stop only whoever makes the call by itself
 QboSettings.cs	15	server	its calls are the server's; the setup says whether it is connected (SecretReadResult)
 QboTokenManager.cs	2	server	the next token is stored with rotateProgramLinkSecret

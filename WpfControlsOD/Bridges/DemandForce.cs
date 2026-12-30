@@ -74,7 +74,7 @@ namespace OpenPmsDental.Bridges {
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
 				OpenPmsDentalBusiness.Api.ApiLog.Write("READS-LINKS: the DemandForce file was not made: "+ex.ToLogLine());
-				return OpenPmsDentalBusiness.Api.SetupLists.SetupListRefusal.GetText(ex);
+				return OpenPmsDentalBusiness.Api.SetupLists.ProgramLinkCredentialCalls.GetText(ex);
 			}
 			catch(Exception ex) {
 				Logger.WriteLine("The DemandForce file was not made: "+ex.GetType().Name,"DemandForce");

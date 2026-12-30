@@ -188,8 +188,9 @@
 # To 486bbf0 with the search for an opening, the patients for Demand Force, the Trophy folders in use, the patient dashboard in one read, what a patient's appointments say beside their dates, and the dates of an answer about benefits; a message that is printed is entered by the server; and what the windows of payments still asked for.
 # To the state with a claim's identifier as it was prepared, the health record of a program link, the names of a patient's races, the preferences by name and the tasks of a document.
 # To the state with an eForm's own import among the lines of the Audit Trail (logAuditLines, EFormImported), and a telephone number that the server dials.
+# To the state with a token for Pearl, the license key of DemandForce, the token of one saved card at X-Charge, and since when Edit Claim has seen each of its procedures (SecDateTEdit in saveClaimEdit).
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=8da00842dcd5d100e8c0f138fc593f0156a08cad
+commit=11455dbbd6d000455e55a1756cafc3c68a7754ed
 version=1.0.0-draft
-bundle-sha256=2ac4f09aa6e1d7004f8ca379a72a16f9c9b1be54991db8885c35059957b99b24
+bundle-sha256=bafe1767d7fa7f37264547cc82f4c6b5cfc85688fa03bc433d7679cd63cc79e7

@@ -40,9 +40,11 @@ namespace OpenPmsDentalBusiness.VendorDirect.ProgramLinks {
 			return ReadOrBlank(ProgramName.Divvy,DescDivvyPassword);
 		}
 
-		///<summary>As GetDemandForceLicenseKey: for the sign-in at Pearl, which lasts some days.</summary>
-		public static string GetPearlClientSecret() {
-			return ReadOrAsk(ProgramName.Pearl,Bridges.Pearl.PEARL_CLIENT_SECRET_PROPERTY);
+		///<summary>False when it was not told: the OpenPMS API signs in at Pearl then and answers a token (ProgramLinkCredentialCalls.AskForToken), and nobody asks for the secret.</summary>
+		public static bool TryGetPearlClientSecret(out string clientSecret) {
+			bool isTold=!IsNotTold(ProgramName.Pearl,Bridges.Pearl.PEARL_CLIENT_SECRET_PROPERTY,out _);
+			clientSecret=isTold ? Read(ProgramName.Pearl,Bridges.Pearl.PEARL_CLIENT_SECRET_PROPERTY) : "";
+			return isTold;
 		}
 
 		private static string Read(ProgramName programName,string desc) {

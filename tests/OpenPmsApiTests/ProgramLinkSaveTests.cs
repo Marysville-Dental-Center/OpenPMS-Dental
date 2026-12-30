@@ -631,7 +631,7 @@ namespace OpenPmsApi.Tests {
 				(ProgramName.DentalTekSmartOfficePhone,"Enter your API Token",() => ProgramLinkSecrets.TryGetDentalTekApiToken(out string apiToken) ? apiToken : "not told"),
 				(ProgramName.Divvy,"API Key",ProgramLinkSecrets.GetDivvyApiKey),
 				(ProgramName.Divvy,"Password",ProgramLinkSecrets.GetDivvyPassword),
-				(ProgramName.Pearl,"Client Secret",ProgramLinkSecrets.GetPearlClientSecret),
+				(ProgramName.Pearl,"Client Secret",() => ProgramLinkSecrets.TryGetPearlClientSecret(out string clientSecret) ? clientSecret : "not told"),
 				(ProgramName.PayConnect,"Patient Portal Payments Token",() => {
 					ProgramProperties.GetPayConnectPatPortalCreds(0,out PayConnect.WebPaymentProperties webPaymentProperties);
 					return webPaymentProperties.Token;

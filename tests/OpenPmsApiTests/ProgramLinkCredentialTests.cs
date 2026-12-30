@@ -345,7 +345,6 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		public void KeysThatAreHiddenByTheirName_AreAskedForWhenThisComputerMakesTheCall() {
 			AddLink(B.ProgramName.DemandForce,ProgramLinkSecrets.DescDemandForceLicenseKey);
-			AddLink(B.ProgramName.Pearl,B.Bridges.Pearl.PEARL_CLIENT_SECRET_PROPERTY);
 			AddLink(B.ProgramName.CallFire,ProgramLinkSecrets.DescCallFireKey);
 			B.Program programDivvy=AddLink(B.ProgramName.Divvy,ProgramLinkSecrets.DescDivvyApiKey);
 			_listProperties.Add(UntoldSettings.Make(_listProperties.Count+1,programDivvy.ProgramNum,ProgramLinkSecrets.DescDivvyPassword,0));
@@ -353,14 +352,96 @@ namespace OpenPmsApi.Tests {
 			_kit.Api.Serve(ApiOperations.ShowProgramLinkCredentials,call => new JsonObject { ["ProgName"]="Any",["ClinicNum"]=0,["ApiKey"]=SECRET });
 			_kit.TakeRequests();
 			Assert.AreEqual(SECRET,ProgramLinkSecrets.GetDemandForceLicenseKey());
-			Assert.AreEqual(SECRET,ProgramLinkSecrets.GetPearlClientSecret());
-			CollectionAssert.AreEqual(new[] { "POST /programs/1/Credentials","POST /programs/2/Credentials" },_kit.TakeRequests());
+			CollectionAssert.AreEqual(new[] { "POST /programs/1/Credentials" },_kit.TakeRequests());
 			Assert.AreEqual("||",ProgramLinkSecrets.GetCallFireKey()+"|"+ProgramLinkSecrets.GetDivvyApiKey()+"|"+ProgramLinkSecrets.GetDivvyPassword());
 			Assert.AreEqual(0,_kit.TakeRequests().Count);
 			//A service that doesn't hand them out yet: the caller tells staff why.
 			_kit.Api.Serve(ApiOperations.ShowProgramLinkCredentials,call => throw new FakeSetupListsApi.Refusal(409,"by_server","This link has no credentials here."));
-			Assert.AreEqual("by_server",Assert.ThrowsExactly<ApiException>(() => ProgramLinkSecrets.GetDemandForceLicenseKey()).Code);
+			ApiException apiException=Assert.ThrowsExactly<ApiException>(() => ProgramLinkSecrets.GetDemandForceLicenseKey());
+			Assert.AreEqual("by_server",apiException.Code);
+			StringAssert.Contains(ProgramLinkCredentialCalls.GetText(apiException),"has to be updated first");
+			StringAssert.Contains(ProgramLinkCredentialCalls.GetText(new ApiException("showProgramLinkCredentials",409,"link_off","","The link is off.")),"The link is off.");
 		}
+
+		#region Pearl
+		///<summary>In place of Pearl: which token each call came with. The tokens of ListRefused are answered with 401.</summary>
+		private sealed class PearlStandIn:B.WebBridges.IApiRequest {
+			public readonly List<string> ListCalls=new List<string>();
+			public readonly List<string> ListRefused=new List<string>();
+
+			public T SendRequest<T>(string urlEndpoint,System.Net.Http.HttpMethod method,System.Net.Http.Headers.AuthenticationHeaderValue authHeaderVal,string body,B.HttpContentType contentType=B.HttpContentType.Json,
+				System.Net.Http.HttpClient? clientOverride=null,List<string>? queryParameters=null,Newtonsoft.Json.JsonSerializerSettings? deserializeSettings=null)
+			{
+				string token=clientOverride!.DefaultRequestHeaders.Authorization!.ToString();
+				ListCalls.Add(method+" "+token);
+				if(ListRefused.Contains(token)) {
+					throw new System.Net.Http.HttpRequestException("refused",new System.Net.Http.HttpRequestException("401",null,System.Net.HttpStatusCode.Unauthorized));
+				}
+				return (T)(object)new B.Pearl.ImageRequestIdResponse { result=new B.Pearl.Result() };
+			}
+
+			public T SendRequest<T,U>(string urlEndpoint,System.Net.Http.HttpMethod method,System.Net.Http.Headers.AuthenticationHeaderValue authHeaderVal,U body,B.HttpContentType contentType=B.HttpContentType.Json,
+				System.Net.Http.HttpClient? clientOverride=null,List<string>? queryParameters=null,Newtonsoft.Json.JsonSerializerSettings? deserializeSettings=null) => throw new NotSupportedException();
+
+			public System.Threading.Tasks.Task<T> GetRequestAsync<T>(string urlEndpoint,System.Net.Http.HttpClient? clientOverride=null) => throw new NotSupportedException();
+
+			public System.Threading.Tasks.Task<T> PostRequestAsync<T>(string urlEndpoint,string body,B.HttpContentType contentType=B.HttpContentType.Json,System.Net.Http.HttpClient? clientOverride=null) => throw new NotSupportedException();
+
+			public System.Threading.Tasks.Task<T> SendRequestAsync<T,U>(string urlEndpoint,System.Net.Http.HttpMethod method,System.Net.Http.Headers.AuthenticationHeaderValue authHeaderVal,U body,
+				B.HttpContentType contentType=B.HttpContentType.Json,System.Net.Http.HttpClient? clientOverride=null,List<string>? queryParameters=null,Newtonsoft.Json.JsonSerializerSettings? deserializeSettings=null) => throw new NotSupportedException();
+		}
+
+		///<summary>The server signs in at Pearl. The token is asked for once and serves every call until an hour before its end; when Pearl refuses it, once more; the client secret is never asked for. No call
+		///leaves this computer.</summary>
+		[TestMethod]
+		public void Pearl_TheServersTokenServesManyCalls_AndIsAskedForOnceMoreWhenRefused() {
+			AddLink(B.ProgramName.Pearl,B.Bridges.Pearl.PEARL_CLIENT_SECRET_PROPERTY,(B.Bridges.Pearl.PEARL_ORGANIZATION_ID_PROPERTY,"org-1"));
+			System.Reflection.FieldInfo fieldInfoEnd=typeof(B.Pearl.PearlApiClient).GetField("_dateTimeLastAuthTokenRefresh",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic)!;
+			System.Reflection.FieldInfo fieldInfoClient=typeof(B.Pearl.PearlApiClient).GetField("_httpPearlClient",System.Reflection.BindingFlags.Static|System.Reflection.BindingFlags.NonPublic)!;
+			object? endBefore=fieldInfoEnd.GetValue(null);
+			object? clientBefore=fieldInfoClient.GetValue(null);
+			B.WebBridges.IApiRequest apiRequestBefore=B.APIRequest.Inst;
+			PearlStandIn pearlStandIn=new PearlStandIn();
+			B.APIRequest.Inst=pearlStandIn;
+			List<string> listAsked=new List<string>();
+			DateTimeOffset dateTimeEnd=DateTimeOffset.Now.AddDays(7);
+			_kit.Api.Serve(ApiOperations.GetProgramLinkToken,call => {
+				listAsked.Add(call.Body.ToJsonString());
+				return new JsonObject { ["Token"]=TOKEN+listAsked.Count,["TokenType"]="Bearer",["ExpiresAt"]=dateTimeEnd.ToString("yyyy-MM-ddTHH:mm:sszzz",System.Globalization.CultureInfo.InvariantCulture) };
+			});
+			try {
+				fieldInfoEnd.SetValue(null,DateTime.MinValue);
+				B.Pearl.PearlApiClient pearlApiClient=new B.Pearl.PearlApiClient();
+				_kit.TakeRequests();
+				Assert.IsNotNull(pearlApiClient.GetOneImageFromPearl("request-1"));
+				pearlApiClient.GetOneImageFromPearl("request-1");
+				CollectionAssert.AreEqual(new[] { "{}" },listAsked);
+				CollectionAssert.AreEqual(new[] { "GET Bearer "+TOKEN+"1","GET Bearer "+TOKEN+"1" },pearlStandIn.ListCalls);
+				Assert.AreEqual(dateTimeEnd.LocalDateTime.AddHours(-1).ToString("s"),((DateTime)fieldInfoEnd.GetValue(null)!).ToString("s"));
+				//Refused: another one, and the call once more
+				pearlStandIn.ListRefused.Add("Bearer "+TOKEN+"1");
+				pearlStandIn.ListCalls.Clear();
+				pearlApiClient.GetOneImageFromPearl("request-1");
+				Assert.AreEqual("{\"WasRefused\":true}",listAsked.Last());
+				CollectionAssert.AreEqual(new[] { "GET Bearer "+TOKEN+"1","GET Bearer "+TOKEN+"2" },pearlStandIn.ListCalls);
+				//The new one is refused too, and so is the next: no third try
+				pearlStandIn.ListRefused.AddRange(new[] { "Bearer "+TOKEN+"2","Bearer "+TOKEN+"3" });
+				pearlStandIn.ListCalls.Clear();
+				Assert.ThrowsExactly<System.Net.Http.HttpRequestException>(() => pearlApiClient.GetOneImageFromPearl("request-1"));
+				Assert.AreEqual((2,3),(pearlStandIn.ListCalls.Count,listAsked.Count));
+				Assert.IsTrue(_kit.TakeRequests().All(x => x=="POST /programs/1/Token"),"The client secret is not asked for.");
+				//A server that doesn't have it yet
+				fieldInfoEnd.SetValue(null,DateTime.MinValue);
+				_kit.Api.Serve(ApiOperations.GetProgramLinkToken,call => throw new FakeSetupListsApi.Refusal(409,"no_token","This link has no token."));
+				StringAssert.Contains(Assert.ThrowsExactly<CodeBase.ODException>(() => pearlApiClient.GetOneImageFromPearl("request-1")).Message,"has to be updated first");
+			}
+			finally {
+				B.APIRequest.Inst=apiRequestBefore;
+				fieldInfoEnd.SetValue(null,endBefore);
+				fieldInfoClient.SetValue(null,clientBefore);
+			}
+		}
+		#endregion Pearl
 
 		#region DentalTek dials
 		private const string PHONE="5550100";

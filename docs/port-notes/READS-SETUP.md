@@ -335,7 +335,8 @@ A list in memory from the API is without passwords, keys and some numbers ([READ
 | The setups of X-Charge, Global Payments V1, PayConnect and PaySimple | stopped when they opened, at the password or key | "(not shown)", as in section 12: blank keeps what is stored, and it counts as filled in |
 | Data Paths with images on an SFTP server | stopped at the password | "(not shown)"; Clear, then type another one. Nothing is checked when the folder is as it was; for another one the password is typed again |
 | DentalTek: a click on a telephone number | stopped at the token, whose row has no mark: the service hides it by its name | the server dials (`callPhoneNumber`); this computer only without a token or with "premise". The click doesn't wait for the answer |
-| DemandForce, Pearl | stopped at the key, whose row has no mark: the service hides it by its name | the service is asked for it for each call (each sign-in at Pearl); while it doesn't hand it out, staff read why |
+| DemandForce | stopped at the license key, whose row has no mark: the service hides it by its name | the service is asked for it for each file; one that is too old for it: staff read that it has to be updated first |
+| Pearl | stopped at the client secret, for the same reason | the server signs in and answers a token (`getProgramLinkToken`), which serves every image until an hour before its end |
 | CallFire, Divvy | stopped at the key | the message that nothing was sent, as before: both connections are still to be rebuilt |
 | XVWeb | stopped at the password | the server signs in (`getProgramLinkToken`); without a token the viewer opens and asks for its own sign-in |
 

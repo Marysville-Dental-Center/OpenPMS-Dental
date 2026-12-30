@@ -21,7 +21,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		}
 
 		///<summary>The credentials, for the call that is made with them right after. Not on the window's thread. X-Charge, EdgeExpress and PaySimple need the card transaction that was started
-		///(cardTransactionNum), or X-Charge the saved card (creditCardNum); PreXion, Dental Studio and Clerri neither. The other links' calls are the server's own. Throws ApiException.</summary>
+		///(cardTransactionNum), or X-Charge the saved card (creditCardNum); PreXion, Dental Studio, Clerri and DemandForce neither. The other links' calls are the server's own. Throws ApiException.</summary>
 		public static ProgramLinkCredentials Show(long programNum,long clinicNum,long cardTransactionNum=0,long creditCardNum=0) {
 			ShowProgramLinkCredentialsRequest showProgramLinkCredentialsRequest=new ShowProgramLinkCredentialsRequest { ClinicNum=clinicNum };
 			if(cardTransactionNum!=0) {
@@ -36,7 +36,20 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 
 		///<summary>XVWeb: the server signs in there and answers the token for the address that is opened right after. Not on the window's thread. Throws ApiException.</summary>
 		public static string GetToken(long programNum) {
-			return SetupListCalls.Send<ProgramLinkToken>(new ApiCall(ApiOperations.GetProgramLinkToken) { PathValues=SetupListCalls.Path("ProgramNum",programNum),IsAnswerSecret=true }).Value!.Token;
+			return AskForToken(programNum,wasRefused:false).Token;
+		}
+
+		///<summary>Pearl: a token for some days, with its type and its end. The caller keeps it in memory alone, until an hour before its end. wasRefused: Pearl didn't take the one that was answered before.
+		///As GetToken else.</summary>
+		public static ProgramLinkToken AskForToken(long programNum,bool wasRefused) {
+			return SetupListCalls.Send<ProgramLinkToken>(new ApiCall(ApiOperations.GetProgramLinkToken) { PathValues=SetupListCalls.Path("ProgramNum",programNum),IsAnswerSecret=true,
+				Body=new GetProgramLinkTokenRequest { WasRefused=wasRefused ? true : (bool?)null } }).Value!;
+		}
+
+		///<summary>For the user: a server from before this link got its credentials there says that it has none; else the server's own words.</summary>
+		public static string GetText(ApiException apiException) {
+			return apiException.Status==404 || (apiException.Status==409 && (apiException.Code=="by_server" || apiException.Code=="no_token"))
+				? Lans.g("ProgramLinks","The OpenPMS API server doesn't know this program link's credentials yet. It has to be updated first.") : SetupListRefusal.GetText(apiException);
 		}
 	}
 }
