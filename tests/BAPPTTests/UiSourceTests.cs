@@ -100,7 +100,9 @@ namespace BAPPTTests {
 			Assert.IsFalse(Regex.IsMatch(chart,@"\{\s*if\(!Security\.IsAuthorized\(EnumPermType\.AppointmentMove\)\)"),"No up-front Appointment Move check.");
 			string other=GetMethodBody(Read("OpenPmsDental","Forms","FormApptsOther.cs"),"private void butPin_Click(");
 			StringAssert.Contains(other,"ApptPermissionRules.IsMoveNeededToPin(apptOther.AptStatus) && !Security.IsAuthorized(EnumPermType.AppointmentMove)");
-			StringAssert.Contains(other,"PatRestrictionL.IsRestricted(","The patient restriction stays.");
+			StringAssert.Contains(other,"if(IsRestricted()) {","The patient restriction stays.");
+			StringAssert.Contains(GetMethodBody(Read("OpenPmsDental","Forms","FormApptsOther.Reads.cs"),"private bool IsRestricted("),
+				"_patientAppointments==null ? PatRestrictionL.IsRestricted(_patient.PatNum,PatRestrict.ApptSchedule) : PatRestrictionL.Tell(_patientAppointments.IsScheduleRestricted,");
 			string edit=GetMethodBody(Read("OpenPmsDental","Forms","FormApptEdit.cs"),"private void butPin_Click(");
 			StringAssert.Contains(edit,"ApptPermissionRules.IsMoveNeededToPin(_appointment.AptStatus) && !Security.IsAuthorized(EnumPermType.AppointmentMove)");
 		}

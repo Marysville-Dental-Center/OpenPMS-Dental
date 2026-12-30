@@ -16,6 +16,7 @@ namespace BCLAIMTests {
 		///<summary>The methods that open Edit Claim without asking, by file and method, each with its reason.</summary>
 		private static readonly Dictionary<string,string> _dictionaryReasons=new Dictionary<string,string> {
 			{ "BesideProgramWindows.cs ShowClaimEdit","shows the window; its callers ask, and are looked at here" },
+			{ "ClaimEditL.cs TryMake","makes the window; its callers ask, and are looked at here" },
 			{ "ClaimL.cs ShowNewClaim",NewClaim },
 			{ "ControlTreat.cs ToolBarMainPreAuthRouted",NewClaim+" (ToolBarMainPreAuth_Click)" },
 			{ "FormClaimEdit.BesideProgram.cs butLockEditNow_Click","Edit Claim itself, on the claim it shows" },
@@ -31,7 +32,7 @@ namespace BCLAIMTests {
 				string[] arrayLines=File.ReadAllText(file).Replace("\r\n","\n").Split('\n');
 				for(int i=0;i<arrayLines.Length;i++) {
 					string code=GetCode(arrayLines[i]);
-					if(!Regex.IsMatch(code,@"\bnew FormClaimEdit\b|\bShowClaimEdit\(") || code.Contains("static void ShowClaimEdit(")) {
+					if(!Regex.IsMatch(code,@"\bnew FormClaimEdit\b|\bShowClaimEdit\(|\bClaimEditL\.TryMake\(") || code.Contains("static void ShowClaimEdit(")) {
 						continue;
 					}
 					countWays++;

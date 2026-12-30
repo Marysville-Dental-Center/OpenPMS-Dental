@@ -179,7 +179,7 @@ namespace M2NOTESTests {
 			StringAssert.DoesNotMatch(partial,new Regex(@"FormClosed\s*\+="));
 			Assert.AreEqual(1,Regex.Matches(partial,@"AlertItems\.Insert\(").Count);
 			Assert.AreEqual(1,Regex.Matches(partial,@"SecurityLogs\.MakeLogEntry\(").Count);
-			StringAssert.Contains(partial,"ProcNotes.GetNewestForProc(_procedure.ProcNum)");
+			StringAssert.Contains(partial,"ProcedureReads.GetNoteNewest(_procedure.ProcNum,_procedure.PatNum,out isTheirsSigned)");
 			StringAssert.Contains(partial,"ProcNoteMerges.IsMergeNeeded(_procNoteNewestAtLoad,procNoteNow,isNoteRowWritten)");
 			StringAssert.Contains(partial,"bool isNoteRowWritten=ProcNoteMerges.IsNoteRowWritten(_procedure,_procedureOld,textNotes.Text,_signatureChanged);");
 			StringAssert.DoesNotMatch(partial,new Regex(@"isNoteRowWritten=ProcNoteMerges\.IsNoteTextChanged"));

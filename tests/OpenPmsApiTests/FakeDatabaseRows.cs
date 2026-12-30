@@ -23,7 +23,7 @@ namespace OpenPmsApi.Tests {
 			if(!IsPlain(path) || string.IsNullOrEmpty(DataConnection.GetDatabaseName())) {
 				return null;
 			}
-			using MySqlConnection mySqlConnection=new MySqlConnection(DataConnection.GetCurrentConnectionString());
+			using MySqlConnection mySqlConnection=new MySqlConnection(DevDbTls.Apply(DataConnection.GetCurrentConnectionString()));
 			try {
 				mySqlConnection.Open();
 				return Answer(mySqlConnection,path,dictQuery,_ => true);

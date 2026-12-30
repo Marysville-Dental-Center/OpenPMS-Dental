@@ -126,7 +126,7 @@ namespace ToothChartImageTests {
 			//all inside the dashboard's guard, so a closed dashboard asks for nothing; then the event, at once.
 			SourceText.AssertInOrder(fill,"ControlChart.FillToothChart's dashboard image",
 				"PatientDashboardDataEventArgs patientDashboardDataEventArgs=new PatientDashboardDataEventArgs();",
-				"if(dateLimit==DateTime.Today && FormOpenDental.IsDashboardVisible) {",
+				"if(dateLimit==DateTime.Today && FormOpenDental.IsDashboardVisible && !OpenPmsDentalBusiness.Api.PatientsArea.DashboardReads.IsOn()) {",
 				"patientDashboardDataEventArgs.ImageToothChartRequest=_toothChartRelay.RequestBitmapInBackground();",
 				"if(patientDashboardDataEventArgs.ImageToothChartRequest==null) {",
 				"patientDashboardDataEventArgs.ImageToothChart=_toothChartRelay.GetBitmap();",

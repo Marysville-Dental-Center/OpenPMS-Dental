@@ -324,7 +324,7 @@ namespace ReleaseFlowTests {
 			StringAssert.Contains(StripComments(TestPaths.ReadSource("OpenPmsDentalBusiness","Data Interface","CentralConnections.cs")),
 				"Security.LogInWeb(username,password,\"\",ForkVersions.CompatVersion.ToString(4),useEcwAlgorithm)");
 			StringAssert.Contains(StripComments(TestPaths.ReadSource("WpfControlsOD","Bridges","DemandForce.cs")),
-				"string versionCur=ForkVersions.CompatVersion.ToString();");
+				"GetDemandForceLicenseKey(),ForkVersions.CompatVersion.ToString(),");
 			StringAssert.Contains(StripComments(TestPaths.ReadSource("OpenPmsDental","Forms","FormUpdateSetup.cs")),
 				"Version versionCurrent=ForkVersions.CompatVersion;");
 			StringAssert.Contains(StripComments(TestPaths.ReadSource("OpenPmsDentalHL7","ServiceHL7.cs")),

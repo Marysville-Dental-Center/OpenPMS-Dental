@@ -177,7 +177,7 @@ namespace BPERIOTests {
 		public void GraphicalPerio_PrintsTheBirthdateBetweenNameAndExamDate() {
 			string code=TestDb.ReadRepoFile("OpenPmsDental","Forms","FormPerioGraphical.cs");
 			int indexName=code.IndexOf("string patNameStr=_patient.GetNameFLFormal();",StringComparison.Ordinal);
-			int indexBirthdate=code.IndexOf("PerioMeasures.GetBirthdateForPrint(patient.Birthdate)",StringComparison.Ordinal);
+			int indexBirthdate=code.IndexOf("PerioMeasures.GetBirthdateForPrint(patient)",StringComparison.Ordinal);
 			int indexExamDate=code.IndexOf("string examDateStr=_perioExam.ExamDate.ToShortDateString();",StringComparison.Ordinal);
 			Assert.IsTrue(indexName>0,"patient name line");
 			Assert.IsTrue(indexBirthdate>indexName,"The birthdate line comes after the patient name.");

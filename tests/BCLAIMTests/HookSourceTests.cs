@@ -82,8 +82,8 @@ namespace BCLAIMTests {
 			//Open Dental 25.3: 119 also covers creating claimprocs, and manual ERA posting creates (supplemental) or receives them.
 			string source=Read("OpenPmsDental","Forms","FormEtrans835ClaimPay.cs");
 			string load=GetMethodBody(source,"private void FormEtrans835ClaimPay_Load(");
-			int indexProcedures=load.IndexOf("_listProcedures=Procedures.Refresh(_patient.PatNum);",StringComparison.Ordinal);
-			int indexPermission=load.IndexOf("_isWriteOffEditable=ClaimProcs.IsInsWriteOffEditAuthorizedForAll(ListClaimProcs,_listProcedures);",
+			int indexProcedures=load.IndexOf("_listProcedures=eraClaimPayFacts!=null ? eraClaimPayFacts.ListProcedures : Procedures.Refresh(_patient.PatNum);",StringComparison.Ordinal);
+			int indexPermission=load.IndexOf(": ClaimProcs.IsInsWriteOffEditAuthorizedForAll(ListClaimProcs,_listProcedures);",
 				StringComparison.Ordinal);
 			int indexFill=load.IndexOf("FillGridProcedures();",StringComparison.Ordinal);
 			Assert.IsTrue(indexProcedures>=0 && indexPermission>indexProcedures && indexFill>indexPermission,
@@ -177,7 +177,8 @@ namespace BCLAIMTests {
 			//ListClaimProcs already holds the 835 allowed amounts when FormEtrans835ClaimPay loads, so its old copies cannot show the change.
 			string source=Read("OpenPmsDental","Forms","FormEtrans835ClaimPay.cs");
 			string load=GetMethodBody(source,"private void FormEtrans835ClaimPay_Load(");
-			StringAssert.Contains(load,"_listClaimProcsDb=ClaimProcs.RefreshForClaims(new List<long> { _claim.ClaimNum });");
+			StringAssert.Contains(load,"_listClaimProcsDb=eraClaimPayFacts!=null ? eraClaimPayFacts.GetStored()");
+			StringAssert.Contains(load,": ClaimProcs.RefreshForClaims(new List<long> { _claim.ClaimNum });");
 			string save=GetMethodBody(source,"private void butSave_Click(");
 			int indexReceive=save.IndexOf("Etranss.ReceiveEraPayment(",StringComparison.Ordinal);
 			int indexAudit=save.IndexOf("ClaimProcs.CreateAuditTrailEntriesForOverrides(ListClaimProcs,_listClaimProcsDb);",StringComparison.Ordinal);
