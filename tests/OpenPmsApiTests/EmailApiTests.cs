@@ -226,6 +226,49 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(_server.GetRequests().Any(x => x.Method=="PUT" && x.GetHeader("If-Match")=="\"m1\""),"The ETag read first.");
 		}
 
+		///<summary>As the message's window: what it shows and the state it saves with are of one answer, and what somebody else saved since stays.</summary>
+		[TestMethod]
+		public void ADraftOfAWindow_ChangedByAnotherSinceItWasOpened_IsNeitherWrittenOverNorDeleted() {
+			B.EmailMessage emailMessage=NewMessage();
+			B.EmailMessages.Insert(emailMessage);
+			EmailMessage emailMessageStored=Fake.DictMessages[emailMessage.EmailMessageNum];
+			emailMessageStored.Subject="Changed before it was opened";
+			ApiEmail.Open(emailMessage);
+			Assert.AreEqual("Changed before it was opened",emailMessage.Subject);
+			emailMessage.Subject="The first change here";
+			B.EmailMessages.Update(emailMessage,isAttachmentSyncNeeded:false);
+			emailMessage.Subject="The second change here";
+			B.EmailMessages.Update(emailMessage,isAttachmentSyncNeeded:false);
+			Assert.AreEqual("The second change here",emailMessageStored.Subject,"Its own save is no change of somebody else.");
+			emailMessageStored.Subject="Changed by the other one";
+			Fake.DictMessageVersions[emailMessage.EmailMessageNum]++;
+			emailMessage.BodyText="See you on Monday.";
+			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => B.EmailMessages.Update(emailMessage));
+			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => B.EmailMessages.Delete(emailMessage));
+			Assert.AreEqual("Changed by the other one: See you soon.",emailMessageStored.Subject+": "+emailMessageStored.BodyText);
+		}
+
+		///<summary>Of a message whose text is closed only its place is saved. That somebody read it meanwhile is nothing against that.</summary>
+		[TestMethod]
+		public void ThePlaceOfAReceivedMessage_ChangedByAnotherSinceItWasOpened_IsNotWrittenOver() {
+			B.EmailMessage emailMessage=NewMessage();
+			B.EmailMessages.Insert(emailMessage);
+			EmailMessage emailMessageStored=Fake.DictMessages[emailMessage.EmailMessageNum];
+			emailMessageStored.SentOrReceived="Read";
+			emailMessage.SentOrReceived=B.EmailSentOrReceived.Read;
+			Fake.ListRequests.Clear();
+			ApiEmail.Open(emailMessage);
+			Assert.AreEqual(0,Fake.ListRequests.Count,"Nothing is asked for it.");
+			Fake.DictMessageVersions[emailMessage.EmailMessageNum]++;
+			emailMessage.HideIn=B.HideInFlags.EmailInbox;
+			B.EmailMessages.Update(emailMessage);
+			CollectionAssert.AreEqual(new[] { "EmailInbox" },emailMessageStored.HideIn);
+			emailMessage.HideInOpened=B.HideInFlags.None;
+			emailMessage.HideIn=B.HideInFlags.AccountCommLog;
+			StringAssert.StartsWith(Assert.ThrowsExactly<ApiPreconditionFailedException>(() => B.EmailMessages.Update(emailMessage)).Message,"This message was changed on another computer.");
+			CollectionAssert.AreEqual(new[] { "EmailInbox" },emailMessageStored.HideIn);
+		}
+
 		///<summary>A saved draft is changed by the fields sent, so what the message has no more is said.</summary>
 		[TestMethod]
 		public void Send_OfASavedDraft_SaysWhatItHasNoMore_ANewMessageDoesNot() {

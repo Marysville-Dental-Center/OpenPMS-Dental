@@ -9,7 +9,6 @@ A message to something that is no address	Value	emailmessage	FailReason	Sent fai
 A message to something that is no address	Said	said	6	Messages of the patient: SendFailed: 1	Messages of the patient: Neither: 1	EMAIL 6
 The program closes while a received message is open and changed	Value	emailmessage	BodyText	Text of message.*	Text of message.	EMAIL 7
 Where a received message is shown is saved in its window	Value	emailmessage	BodyText	Text of message.*	Text of message.	EMAIL 7
-A received message of a patient is hidden with Delete in its window	Value	emailmessage	BodyText	Text of received.*	Text of received.	EMAIL 7
 A template is deleted	Deleted	emailattach			*EmailTemplateNum=*	EMAIL 8
 A template is deleted	File	emailattach	ActualFileName	deleted	left	EMAIL 8
 *	Signal	signalod			FKeyType=Undefined, IType=76	EMAIL 9
@@ -26,24 +25,13 @@ A draft that was sent on another computer meanwhile is saved	Value	emailmessage	
 A draft that was sent on another computer meanwhile is saved	Value	emailmessage	Subject	About draft	Sent on another computer	EMAIL 11
 A draft that was sent on another computer meanwhile is saved	Value	emailmessage	BodyText	Dear Robin,*	*	EMAIL 11
 A draft that was sent on another computer meanwhile is saved	Value	emailmessage	SentOrReceived	0	1	EMAIL 11
-A draft that was sent on another computer meanwhile is saved	Signal	signalod		FKeyType=Undefined, IType=76		EMAIL 11
-A draft that was sent on another computer meanwhile is saved	Said	said	2	Typed: *	*A sent or received message's text and addresses do not change*	EMAIL 11
-A draft that was sent on another computer meanwhile is saved	Said	said	3	Closed with: OK	Typed: *	EMAIL 11
-A draft that was sent on another computer meanwhile is saved	Said	said	4	Changed: True	Closed with: Cancel	EMAIL 11
-A draft that was sent on another computer meanwhile is saved	Said	said	5		Changed: False	EMAIL 11
 One changes a draft while another sends it	Value	emailmessage	SentOrReceived	1	0	EMAIL 11
 One changes a draft while another sends it	Added	securitylog		PermType=85,*LogText=Email Sent,*		EMAIL 11
-One changes a draft while another sends it	Said	said	1	*Messages sent: 1; Stored as draft: Sent, "Changed by the other one"*	*This item was changed on another computer. Close it and open it again to see the change. -> OK; Messages of the patient: Neither: 1; Messages sent: 0; Stored as draft: Neither, "Changed by the other one"*	EMAIL 11
-One changes a draft while another sends it	Said	said	1	*Not possible: textSubject is off in EmailPreviewControl; Stored as draft: Sent, "About draft"*	*This item was changed on another computer. Close it and open it again to see the change. -> OK;*Messages sent: 1; Stored as draft: Sent, "About draft"*	EMAIL 11
-One changes a draft while another sends it	Said	said	1	*Not possible: textSubject is off in EmailPreviewControl; Stored as draft: Sent, "About draft"*	*A sent or received message's text and addresses do not change -> OK;*Messages sent: 1; Stored as draft: Sent, "About draft"*	EMAIL 11
 One marks a message read while another hides it	Value	emailmessage	HideIn	23	0	EMAIL 11
 One marks a message read while another hides it	Said	said	1	*Stored as first: Read, "About first", hidden in: EmailInbox, ApptEdit, ChartProgNotes, AccountCommLog,*	Message [OK]: This item was changed on another computer. Close it and open it again to see the change. -> OK;*Stored as first: Read, "About first", hidden in: None,*	EMAIL 11
 Two send one draft	Said	said		Neither order of the two gives*		EMAIL 11
-Two send one draft	Said	said	1	*Messages sent: 1; Not possible: Send is not in FormEmailMessageEdit;*	*Closed with: Cancel; Closed with: OK*Message [OK]: This item was changed on another computer. Close it and open it again to see the change. -> OK*Messages of the patient: Sent: 1; Messages sent: 1;*	EMAIL 11
-Two send one draft	Said	said	1	*Messages sent: 1; Not possible: Send is not in FormEmailMessageEdit;*	*Closed with: Cancel; Closed with: OK*Message [OK]: A sent or received message's text and addresses do not change -> OK*Messages of the patient: Sent: 1; Messages sent: 1;*	EMAIL 11
 Two send one draft	Said	said	1	*Messages sent: 1; Not possible: Send is not in FormEmailMessageEdit;*	*Failure: Failed to send email.;*Messages of the patient: Sent: 1; Messages sent: 1;*	EMAIL 11
 One deletes a draft while another sends it	Said	said		Neither order of the two gives*		EMAIL 11
-One deletes a draft while another sends it	Said	said	1	*Messages sent: 0; Not opened: draft is gone; Stored as draft: nothing;*	*Closed with: Cancel; Closed with: OK*Message [OK]: Not found -> OK*Messages sent: 0; Stored as draft: nothing;*	EMAIL 11
 One deletes a draft while another sends it	Said	said	1	*Messages sent: 0; Not opened: draft is gone; Stored as draft: nothing;*	*Failure: Failed to send email.;*Messages sent: 0; Stored as draft: nothing;*	EMAIL 11
 One deletes a draft while another sends it	Said	said	1	*Message [OK]: Sent -> OK*Messages sent: 1; Stored as draft: nothing;*	*Message [OK]: Sent -> OK*Message [OK]: This item was changed on another computer. Close it and open it again to see the change. -> OK*Messages of the patient: Sent: 1; Messages sent: 1; Stored as draft: Sent, *	EMAIL 11
 One deletes a draft while another sends it	Added	emailmessage			*Subject=About draft,*SentOrReceived=1,*	EMAIL 11
@@ -56,9 +44,55 @@ One hides a message while another deletes it	Said	said	1	*Not possible: The inbo
 A message in doubt is sent again to another address	Value	emailmessage	ToAddress	taken@example.com	doubt@example.com	EMAIL 15
 A message in doubt is sent again to another address	Value	emailmessage	SentOrReceived	1	17	EMAIL 15
 A message in doubt is sent again to another address	Added	securitylog		PermType=85,*LogText=Email Sent,*		EMAIL 15
-A message in doubt is sent again to another address	Said	said	4	Message [OK]: Sent -> OK	Window: FrmFriendlyException	EMAIL 15
-A message in doubt is sent again to another address	Said	said	5	Closed with: OK	Failure: Failed to send email.	EMAIL 15
-A message in doubt is sent again to another address	Said	said	6	Changed: True	Closed with: Cancel	EMAIL 15
-A message in doubt is sent again to another address	Said	said	7	Messages of the patient: Sent: 1	Changed: True	EMAIL 15
-A message in doubt is sent again to another address	Said	said	8		Messages of the patient: SendFailed: 1	EMAIL 15
 A message in doubt is sent again to another address	File	mail		*Delivery.Outcome: taken; Delivery.To: taken@example.com;*	no message	EMAIL 15
+A new message breaks off, and may have arrived	Said	said	2	Window: FrmFriendlyException	Message [OK]: This message may have been sent, to some or all of its recipients.*	EMAIL 14
+A new message breaks off, and may have arrived	Said	said	3	Failure: Failed to send email.	Closed with: Cancel	EMAIL 14
+A new message breaks off, and may have arrived	Said	said	4	Closed with: Cancel	Changed: True	EMAIL 14
+A new message breaks off, and may have arrived	Said	said	5	Changed: True	Messages of the patient: SendFailed: 1	EMAIL 14
+A new message breaks off, and may have arrived	Said	said	6	Messages of the patient: SendFailed: 1		EMAIL 14
+A message with two files and a copy breaks off, and may have arrived	Said	said	2	Window: FrmFriendlyException	Message [OK]: This message may have been sent, to some or all of its recipients.*	EMAIL 14
+A message with two files and a copy breaks off, and may have arrived	Said	said	3	Failure: Failed to send email.	Closed with: Cancel	EMAIL 14
+A message with two files and a copy breaks off, and may have arrived	Said	said	4	Closed with: Cancel	Changed: True	EMAIL 14
+A message with two files and a copy breaks off, and may have arrived	Said	said	5	Changed: True	Messages of the patient: SendFailed: 1	EMAIL 14
+A message with two files and a copy breaks off, and may have arrived	Said	said	6	Messages of the patient: SendFailed: 1		EMAIL 14
+A reply breaks off, and may have arrived	Said	said	2	Window: FrmFriendlyException	Message [OK]: This message may have been sent, to some or all of its recipients.*	EMAIL 14
+A reply breaks off, and may have arrived	Said	said	3	Failure: Failed to send email.	Closed with: Cancel	EMAIL 14
+A reply breaks off, and may have arrived	Said	said	4	Closed with: Cancel	Changed: True	EMAIL 14
+A reply breaks off, and may have arrived	Said	said	5	Changed: True	Messages of the patient: Read: 1, SendFailed: 1	EMAIL 14
+A reply breaks off, and may have arrived	Said	said	6	Messages of the patient: Read: 1, SendFailed: 1		EMAIL 14
+A draft that is sent breaks off, and may have arrived	Said	said	2	Window: FrmFriendlyException	Message [OK]: This message may have been sent, to some or all of its recipients.*	EMAIL 14
+A draft that is sent breaks off, and may have arrived	Said	said	3	Failure: Failed to send email.	Closed with: Cancel	EMAIL 14
+A draft that is sent breaks off, and may have arrived	Said	said	4	Closed with: Cancel	Changed: True	EMAIL 14
+A draft that is sent breaks off, and may have arrived	Said	said	5	Changed: True	Messages of the patient: SendFailed: 1	EMAIL 14
+A draft that is sent breaks off, and may have arrived	Said	said	6	Messages of the patient: SendFailed: 1	Stored as draft: SendFailed, "Changed before it was sent", hidden in: None, files: 0	EMAIL 14
+A draft that is sent breaks off, and may have arrived	Said	said	7	Stored as draft: SendFailed, "Changed before it was sent", hidden in: None, files: 0		EMAIL 14
+A message in doubt is sent again to another address	Said	said	2	Window: FrmFriendlyException	Message [OK]: This message may have been sent, to some or all of its recipients.*	EMAIL 14
+A message in doubt is sent again to another address	Said	said	3	Failure: Failed to send email.	Not possible: textToAddress is off in EmailPreviewControl	EMAIL 15
+A message in doubt is sent again to another address	Said	said	4	Message [OK]: Sent -> OK	Closed with: Cancel	EMAIL 15
+A message in doubt is sent again to another address	Said	said	5	Closed with: OK	Changed: True	EMAIL 15
+A message in doubt is sent again to another address	Said	said	6	Changed: True	Messages of the patient: SendFailed: 1	EMAIL 15
+A message in doubt is sent again to another address	Said	said	7	Messages of the patient: Sent: 1		EMAIL 15
+After a refusal the text is changed and the message is sent again	Value	emailmessage	FailReason	Sent failed with error: *5.1.1 there is no such mailbox*		EMAIL 16
+*	Value	emailmessage	ToAddress		NULL	EMAIL 17
+*	Value	emailmessage	FromAddress		NULL	EMAIL 17
+*	Value	emailmessage	Subject		NULL	EMAIL 17
+*	Value	emailmessage	MsgDateTime	0001-01-01 00:00:00	0000-00-00 00:00:00	EMAIL 17
+A draft that was sent on another computer meanwhile is saved	Added	emailmessage			*Subject=About draft,*Tuesday at 10:00 instead.*	EMAIL 11
+A draft that was sent on another computer meanwhile is saved	Said	said	2	Typed: *	Message [Yes, No]: This message was sent on another computer*-> Yes	EMAIL 11
+A draft that was sent on another computer meanwhile is saved	Said	said	3	Closed with: OK	Window: FormEmailMessageEdit	EMAIL 11
+A draft that was sent on another computer meanwhile is saved	Said	said	4	Changed: True	Typed: *	EMAIL 11
+A draft that was sent on another computer meanwhile is saved	Said	said	5		Typed: *	EMAIL 11
+A draft that was sent on another computer meanwhile is saved	Said	said	6		Closed with: OK	EMAIL 11
+A draft that was sent on another computer meanwhile is saved	Said	said	7		Changed: True	EMAIL 11
+One changes a draft while another sends it	Said	said		Neither order of the two gives*		EMAIL 11
+One changes a draft while another sends it	Added	emailmessage			*Subject=Changed by the other one,*	EMAIL 11
+One changes a draft while another sends it	Added	emailmessage			*Subject=About draft,*SentOrReceived=1,*	EMAIL 11
+One changes a draft while another sends it	Said	said	1	*Not possible: textSubject is off in EmailPreviewControl; Stored as draft: Sent, "About draft"*	*Yours was neither saved nor sent.*-> Yes*Messages of the patient: Neither: 1, Sent: 1; Messages sent: 1; Stored as draft: Sent, "About draft"*	EMAIL 11
+One changes a draft while another sends it	Said	said	1	*Messages sent: 1; Stored as draft: Sent, "Changed by the other one"*	*Yours was neither saved nor sent.*-> Yes*Messages of the patient: Neither: 1, Sent: 1; Messages sent: 1; Stored as draft: Neither, "Changed by the other one"*	EMAIL 11
+Two send one draft	Added	emailmessage			*Subject=About draft,*SentOrReceived=1,*	EMAIL 11
+Two send one draft	Added	securitylog			PermType=85,*LogText=Email Sent,*	EMAIL 11
+Two send one draft	Said	said	1	*Messages sent: 1; Not possible: Send is not in FormEmailMessageEdit;*	*Yours was neither saved nor sent.*-> Yes*Messages of the patient: Sent: 2; Messages sent: 2;*	EMAIL 11
+One deletes a draft while another sends it	Added	securitylog			PermType=85,*LogText=Email Sent,*	EMAIL 11
+One deletes a draft while another sends it	Said	said	1	*Messages sent: 0; Not opened: draft is gone; Stored as draft: nothing;*	*Yours was neither saved nor sent.*-> Yes*Messages sent: 1; Stored as draft: nothing;*	EMAIL 11
+An old message is opened, and its place is changed	Added	emailmessage		PatNum=#, MsgDateTime=#-#-# #:#:#, SentOrReceived=1, HideIn=2, SecDateTEdit=#-#-# #:#:#, MsgType=Undefined		EMAIL 17
+An old message is opened, and its place is changed	Added	emailmessage			PatNum=#, MsgDateTime=#-#-# #:#:#, SentOrReceived=1, HideIn=2, SecDateTEdit=#-#-# #:#:#	EMAIL 17

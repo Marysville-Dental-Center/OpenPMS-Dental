@@ -76,6 +76,13 @@ namespace OpenPmsDentalBusiness {
 		///tells it; false without it. Its text can't be changed any more, and it is sent again only when the user says so.</summary>
 		[CrudColumn(IsNotDbColumn=true)]
 		public bool IsSendInDoubt;
+		///<summary>Not a database column.  Through the OpenPMS API: the state of the draft that a window shows (the ETag it was opened with). It goes with the save, so what somebody else changed since is
+		///not written over. Empty where nobody looks at the message: the save reads the state itself then.</summary>
+		[CrudColumn(IsNotDbColumn=true)]
+		public string ETagOpened;
+		///<summary>Not a database column.  Where the message was hidden when a window opened it, for a message whose text is closed. Null where nobody looks at it.</summary>
+		[CrudColumn(IsNotDbColumn=true)]
+		public HideInFlags? HideInOpened;
 		///<summary>Timestamp automatically generated and user not allowed to change.  The actual date of entry.</summary>
 		[CrudColumn(SpecialType=CrudSpecialColType.DateTEntry)]
 		public DateTime SecDateTEntry;

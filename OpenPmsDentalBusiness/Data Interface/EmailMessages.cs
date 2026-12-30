@@ -530,7 +530,8 @@ namespace OpenPmsDentalBusiness {
 				return;//this prevents deletion of all commlog entries if something goes wrong.
 			}
 			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
-				Api.Email.ApiEmail.DeleteMessage(emailMessage.EmailMessageNum);
+				bool isDraft=emailMessage.SentOrReceived==EmailSentOrReceived.Neither || emailMessage.SentOrReceived==EmailSentOrReceived.SendFailed;
+				Api.Email.ApiEmail.DeleteMessage(emailMessage.EmailMessageNum,isDraft ? emailMessage.ETagOpened : null);
 				return;
 			}
 			string command="DELETE FROM emailmessage WHERE EmailMessageNum="+POut.Long(emailMessage.EmailMessageNum);
@@ -3552,6 +3553,7 @@ namespace OpenPmsDentalBusiness {
 			emailMessageNew.SentOrReceived=EmailSentOrReceived.Neither;
 			emailMessageNew.FailReason="";
 			emailMessageNew.IsSendInDoubt=false;
+			emailMessageNew.ETagOpened="";
 			emailMessageNew.HideIn=HideInFlags.None;
 			emailMessageNew.Attachments.RemoveAll(x => string.Equals(x.DisplayedFileName,"smime.p7s",StringComparison.OrdinalIgnoreCase));//the signature of the other message
 			emailMessageNew.Attachments.ForEach(x => {

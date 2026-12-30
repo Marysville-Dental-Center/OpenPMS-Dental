@@ -12,7 +12,10 @@ using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Microsoft365;
 using ApiConfirmDeclinedException=OpenPmsDentalBusiness.Api.SetupLists.ApiConfirmDeclinedException;
+using ApiArea=OpenPmsDentalBusiness.Api.ApiArea;
+using ApiEmail=OpenPmsDentalBusiness.Api.Email.ApiEmail;
 using ApiException=OpenPmsDentalBusiness.Api.ApiException;
+using ApiRouting=OpenPmsDentalBusiness.Api.ApiRouting;
 using EmailApiClient=OpenPmsDentalBusiness.Api.Email.EmailApiClient;
 using EmailSendInDoubtException=OpenPmsDentalBusiness.Api.Email.EmailSendInDoubtException;
 
@@ -40,6 +43,8 @@ namespace OpenPmsDental {
 		public bool HasAutograph;
 		///<summary>Sends the message again as it was sent from this window. Set once it may have been sent (EmailMessage.IsSendInDoubt); the window is closed for changes then.</summary>
 		private Action _actionSendAgain;
+		///<summary>A draft that could not be read from the OpenPMS API: to look at only, since nobody could say what somebody else changed meanwhile.</summary>
+		private bool _isLookOnly;
 		private long _clinicNum;
 		private Patient _patient;
 		///<summary>List of any "short URLs" that were originally found in the email body. When saving, we will allow these through, but the user will not be able to add other short URLs.</summary>
@@ -207,9 +212,15 @@ namespace OpenPmsDental {
 			if(_emailMessage.PatNum==0) {
 				butSave.Enabled=false;
 			}
+			Cursor=Cursors.WaitCursor;
+			if(!IsNew && !EmailSaveL.TrySave(this,OpenThroughApi)) {
+				_isLookOnly=true;
+				butSave.Enabled=false;
+				butDelete.Enabled=false;
+				toolBarSend.Enabled=false;
+			}
 			_isRawHtml=_emailMessage.HtmlType==EmailType.RawHtml;
 			_isPlainText=_emailMessage.HtmlType==EmailType.Regular;
-			Cursor=Cursors.WaitCursor;
 			_listShortURLsAllowed=PrefC.GetListShortURLs(_emailMessage.BodyText);
 			RefreshAll();
 			SetDefaultAutograph();
@@ -218,12 +229,27 @@ namespace OpenPmsDental {
 			Plugins.HookAddCode(this,"FormEmailMessageEdit_Load_end",_emailMessage,emailPreview);
 		}
 
+		private void OpenThroughApi() {
+			if(ApiRouting.IsRouted(ApiArea.Email)) {
+				ApiEmail.Open(_emailMessage);
+			}
+		}
+
+		///<summary>The window stays open after its own save or send.</summary>
+		private void GoOnAfterOwnSave() {
+			if(ApiRouting.IsRouted(ApiArea.Email)) {
+				ApiEmail.OpenAgain(_emailMessage);
+			}
+		}
+
 		private void EmailSaveEvent_Fired(ODEventArgs e) {
-			if(e.EventType!=ODEventType.EmailSave) {
+			if(e.EventType!=ODEventType.EmailSave || _isLookOnly) {
 				return;
 			}
 			//save email
-			EmailSaveL.TrySave(this,SaveMsg);//I think this is all we need
+			if(EmailSaveL.TrySave(this,SaveMsg)) {//I think this is all we need
+				GoOnAfterOwnSave();
+			}
 		}
 
 		private void RefreshAll() {
@@ -752,6 +778,7 @@ namespace OpenPmsDental {
 				if(_emailMessage.SentOrReceived==EmailSentOrReceived.SentDirect) {
 					_emailMessage.SentOrReceived=emailMessageOld;//Not recorded as sent (a refused request); a failed send is recorded SendFailed.
 				}
+				GoOnAfterOwnSave();
 				Cursor=Cursors.Default;
 				string errMsg=Lan.g(this,"Failed to send email.")+"\r\n"+Lan.g(this, "Click Details to see the error message from the Email Client.");
 				FriendlyException.Show(errMsg, ex);
@@ -791,10 +818,12 @@ namespace OpenPmsDental {
 		}
 
 		#region A message that may have been sent
-		///<summary>EmailSaveL.TrySave. The OpenPMS API refuses another text for a message that may have been sent (the program got no answer to an earlier Send): a new message with it is
+		///<summary>EmailSaveL.TrySave. The OpenPMS API refuses another text for a message that may have been sent (the program got no answer to an earlier Send), and any for a draft that
+		///somebody else changed, sent or deleted since this window opened it: a new message with it is
 		///offered then, and the window stays open with what was typed.</summary>
 		private bool TrySave(Action actionSave) {
 			bool isSendInDoubt=false;
+			bool isChangedElsewhere=false;
 			bool isSaved=EmailSaveL.TrySave(this,() => {
 				try {
 					actionSave();
@@ -802,7 +831,15 @@ namespace OpenPmsDental {
 				catch(ApiException ex) when(ex.Code==EmailApiClient.CodeSendInDoubt) {
 					isSendInDoubt=true;
 				}
+				catch(ApiException ex) when(emailPreview.IsComposing && ApiEmail.IsChangedElsewhere(ex)) {
+					isChangedElsewhere=true;
+				}
 			});
+			if(isChangedElsewhere) {
+				Cursor=Cursors.Default;
+				OfferNewMessage(ApiEmail.GetTextOfChange(_emailMessage.EmailMessageNum),MessageBoxDefaultButton.Button2);//so that Enter does not send it twice
+				return false;
+			}
 			if(isSendInDoubt) {
 				OfferNewMessage();
 				return false;
@@ -868,8 +905,12 @@ namespace OpenPmsDental {
 		}
 
 		private void OfferNewMessage() {
-			if(ShowMessage(Lan.g(this,"This message may have been sent, to some or all of its recipients, so it can't be changed any more.")+"\r\n\r\n"
-				+Lan.g(this,"Open a new message with your changes?"),MessageBoxButtons.YesNo)==DialogResult.Yes)
+			OfferNewMessage(Lan.g(this,"This message may have been sent, to some or all of its recipients, so it can't be changed any more."));
+		}
+
+		private void OfferNewMessage(string reason,MessageBoxDefaultButton messageBoxDefaultButton=MessageBoxDefaultButton.Button1) {
+			if(ShowMessage(reason+"\r\n\r\n"
+				+Lan.g(this,"Open a new message with your changes?"),MessageBoxButtons.YesNo,messageBoxDefaultButton)==DialogResult.Yes)
 			{
 				OpenNewMessage();
 			}
@@ -1042,6 +1083,7 @@ namespace OpenPmsDental {
 				//sending again afterwards can't duplicate it.
 				Cursor=Cursors.Default;
 				_emailMessage.SentOrReceived=emailSentOrReceivedOld;
+				GoOnAfterOwnSave();
 				if(MsgBox.Show(this,MsgBoxButtons.YesNo,ex.Message+"\r\n\r\n"+Lan.g(this,"Open the address's setup to sign in or type the password now?"))
 					&& OpenAddressSetup(emailAddress))
 				{
@@ -1055,6 +1097,7 @@ namespace OpenPmsDental {
 				if(_emailMessage.SentOrReceived==EmailSentOrReceived.Sent) {
 					_emailMessage.SentOrReceived=emailSentOrReceivedOld;//Not recorded as sent (a refused request); a failed send is recorded SendFailed.
 				}
+				GoOnAfterOwnSave();
 				string errMsg=Lan.g(this,"Failed to send email.")+"\r\n"+Lan.g(this, "Click Details to see the error message from the Email Client.");
 				FriendlyException.Show(errMsg, ex);
 				toolBarSend.Enabled=true;

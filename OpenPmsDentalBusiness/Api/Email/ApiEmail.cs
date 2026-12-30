@@ -223,20 +223,99 @@ namespace OpenPmsDentalBusiness.Api.Email {
 			return emailMessage.EmailMessageNum;
 		}
 
-		///<summary>EmailMessages.Update: every field of a draft or of a message whose sending failed (updateEmailMessage, the ETag read first: the
-		///program saved over another computer's change before too), then the attachments when isAttachmentSyncNeeded (setEmailMessageAttachments). Of a
+		///<summary>A message that can still be changed: a draft, or one whose sending failed.</summary>
+		private static bool IsEditable(EmailSentOrReceived emailSentOrReceived) {
+			return emailSentOrReceived==EmailSentOrReceived.Neither || emailSentOrReceived==EmailSentOrReceived.SendFailed;
+		}
+
+		///<summary>For the window that opens a draft: the message as it is stored now, with the state that its save names (DbEmailMessage.ETagOpened). What the window shows and that state are of one answer.
+		///Nothing is asked for a message whose text is closed, or one that was read through the API already.</summary>
+		public static void Open(DbEmailMessage emailMessage) {
+			emailMessage.HideInOpened=emailMessage.HideIn;
+			if(emailMessage.EmailMessageNum==0 || !IsEditable(emailMessage.SentOrReceived) || !string.IsNullOrEmpty(emailMessage.ETagOpened)) {
+				return;
+			}
+			ApiResponse<EmailMessage> apiResponse=GetClient().GetMessage(emailMessage.EmailMessageNum);
+			EmailMessage emailMessageApi=apiResponse.Value!;
+			emailMessage.SentOrReceived=ParseEnum(emailMessageApi.SentOrReceived,emailMessage.SentOrReceived);
+			emailMessage.IsSendInDoubt=emailMessageApi.IsSendInDoubt??false;
+			emailMessage.FailReason=emailMessageApi.FailReason??"";
+			emailMessage.FromAddress=emailMessageApi.FromAddress??"";
+			emailMessage.ToAddress=emailMessageApi.ToAddress??"";
+			emailMessage.CcAddress=emailMessageApi.CcAddress??"";
+			emailMessage.BccAddress=emailMessageApi.BccAddress??"";
+			emailMessage.Subject=emailMessageApi.Subject??"";
+			emailMessage.BodyText=emailMessageApi.BodyText??"";
+			emailMessage.HtmlType=ParseEnum(emailMessageApi.HtmlType,emailMessage.HtmlType);
+			emailMessage.HideIn=FromHideIn(emailMessageApi.HideIn);
+			emailMessage.HideInOpened=emailMessage.HideIn;
+			emailMessage.PatNum=emailMessageApi.PatNum??0;
+			emailMessage.PatNumSubj=emailMessageApi.PatNumSubj??0;
+			emailMessage.AptNum=emailMessageApi.AptNum??0;
+			emailMessage.ETagOpened=apiResponse.ETag;
+		}
+
+		///<summary>For a window that stays open after its own save or send, which changed the message: the state from which its next save starts. Without an answer that save reads the state itself.</summary>
+		public static void OpenAgain(DbEmailMessage emailMessage) {
+			emailMessage.ETagOpened="";
+			if(emailMessage.EmailMessageNum==0) {
+				return;
+			}
+			try {
+				emailMessage.ETagOpened=GetClient().GetMessage(emailMessage.EmailMessageNum).ETag;
+			}
+			catch(ApiException) {
+				//The next save says so, if it still holds.
+			}
+		}
+
+		///<summary>After a refused save of a draft: what somebody else did with it since the window opened it, in the user's words. Never the other one's text.</summary>
+		public static string GetTextOfChange(long emailMessageNum) {
+			try {
+				EmailMessage emailMessageApi=GetClient().GetMessage(emailMessageNum).Value!;
+				if(emailMessageApi.IsSendInDoubt==true) {//so it stands while the server hands it over, too
+					return Lans.g("FormEmailMessageEdit","This message is being sent on another computer, or may have been sent. Yours was neither saved nor sent.");
+				}
+				if(!IsEditable(ParseEnum(emailMessageApi.SentOrReceived,EmailSentOrReceived.Neither))) {
+					return Lans.g("FormEmailMessageEdit","This message was sent on another computer since you opened it. Yours was neither saved nor sent.");
+				}
+			}
+			catch(ApiException ex) when(ex.Status==404) {
+				return Lans.g("FormEmailMessageEdit","This message was deleted on another computer since you opened it. Yours was neither saved nor sent.");
+			}
+			catch(ApiException) {
+				//That it was changed is known.
+			}
+			return Lans.g("FormEmailMessageEdit","This message was changed on another computer since you opened it. Yours was neither saved nor sent.");
+		}
+
+		///<summary>Whether a save was refused because somebody else changed, sent or deleted the draft since a window opened it.</summary>
+		public static bool IsChangedElsewhere(ApiException apiException) {
+			return apiException is ApiPreconditionFailedException || (apiException.Status==404 && (apiException.OperationId==ApiOperations.UpdateEmailMessage.OperationId
+				|| apiException.OperationId==ApiOperations.GetEmailMessage.OperationId));
+		}
+
+		///<summary>EmailMessages.Update: every field of a draft or of a message whose sending failed (updateEmailMessage), then the attachments when isAttachmentSyncNeeded (setEmailMessageAttachments).
+		///From a window with the ETag of its opening (ETagOpened): what somebody else changed since is refused (ApiPreconditionFailedException), never written over. Otherwise the ETag is read first. Of a
 		///message that was sent or received only where it is hidden: the API refuses its text, addresses, state and attachments (422
 		///message_not_editable). isOnlyHiding: nothing else was changed, so nothing else is sent; the Email Inbox holds only the start of the text.
 		///The text of a message that may have been sent is closed in its window too.</summary>
 		public static void UpdateMessage(DbEmailMessage emailMessage,bool isAttachmentSyncNeeded,bool isOnlyHiding=false) {
 			EmailApiClient emailApiClient=GetClient();
-			ApiResponse<EmailMessage> apiResponse=emailApiClient.GetMessage(emailMessage.EmailMessageNum);
-			if(isOnlyHiding || emailMessage.IsSendInDoubt || (emailMessage.SentOrReceived!=EmailSentOrReceived.Neither && emailMessage.SentOrReceived!=EmailSentOrReceived.SendFailed)) {
+			if(isOnlyHiding || emailMessage.IsSendInDoubt || !IsEditable(emailMessage.SentOrReceived)) {
+				ApiResponse<EmailMessage> apiResponse=emailApiClient.GetMessage(emailMessage.EmailMessageNum);
+				//Its state changes when it is read, so what is compared is the one field that is saved.
+				HideInFlags hideInFlagsStored=FromHideIn(apiResponse.Value!.HideIn);
+				if(emailMessage.HideInOpened!=null && hideInFlagsStored!=FromHideIn(ToHideIn(emailMessage.HideInOpened.Value)) && hideInFlagsStored!=FromHideIn(ToHideIn(emailMessage.HideIn))) {
+					throw new ApiPreconditionFailedException(ApiOperations.UpdateEmailMessage.OperationId,"precondition_failed","","message");
+				}
 				emailApiClient.UpdateMessage(emailMessage.EmailMessageNum,apiResponse.ETag,new EmailMessageUpdate { HideIn=ToHideIn(emailMessage.HideIn) });
 				return;
 			}
 			EmailMessageUpdate emailMessageUpdate=ToUpdate(emailMessage,out List<string> listNullFields);
-			emailApiClient.UpdateMessage(emailMessage.EmailMessageNum,apiResponse.ETag,emailMessageUpdate,listNullFields);
+			string eTag=string.IsNullOrEmpty(emailMessage.ETagOpened) ? emailApiClient.GetMessage(emailMessage.EmailMessageNum).ETag : emailMessage.ETagOpened;
+			eTag=emailApiClient.UpdateMessage(emailMessage.EmailMessageNum,eTag,emailMessageUpdate,listNullFields).ETag;
+			emailMessage.ETagOpened=isAttachmentSyncNeeded ? "" : eTag;
 			if(isAttachmentSyncNeeded) {
 				MoveUnallocatedAttaches(emailApiClient,emailMessage.Attachments);
 				emailApiClient.SetAttachments(emailMessage.EmailMessageNum,ToAttachSources(emailMessage.Attachments));
@@ -257,18 +336,12 @@ namespace OpenPmsDentalBusiness.Api.Email {
 			GetClient().SetPatient(emailMessage.EmailMessageNum,emailMessage.PatNum);
 		}
 
-		///<summary>EmailMessages.Delete (deleteEmailMessage). A message already gone is not an error, as the program's DELETE was not.</summary>
-		public static void DeleteMessage(long emailMessageNum) {
+		///<summary>EmailMessages.Delete (deleteEmailMessage). A message already gone is not an error, as the program's DELETE was not. eTagOpened: of the window that shows a draft; one that
+		///somebody else changed since is refused.</summary>
+		public static void DeleteMessage(long emailMessageNum,string? eTagOpened=null) {
 			EmailApiClient emailApiClient=GetClient();
-			ApiResponse<EmailMessage> apiResponse;
 			try {
-				apiResponse=emailApiClient.GetMessage(emailMessageNum);
-			}
-			catch(ApiException ex) when(ex.Status==404) {
-				return;
-			}
-			try {
-				emailApiClient.DeleteMessage(emailMessageNum,apiResponse.ETag);
+				emailApiClient.DeleteMessage(emailMessageNum,string.IsNullOrEmpty(eTagOpened) ? emailApiClient.GetMessage(emailMessageNum).ETag : eTagOpened);
 			}
 			catch(ApiException ex) when(ex.Status==404) {
 				//Deleted meanwhile.

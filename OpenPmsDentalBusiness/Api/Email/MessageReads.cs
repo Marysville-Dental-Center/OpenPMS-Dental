@@ -44,7 +44,9 @@ namespace OpenPmsDentalBusiness.Api.Email {
 			}
 			DbEmailMessage emailMessage;
 			try {
-				emailMessage=ToMessage((await TaskCalls.GetSession().SendAsync<EmailMessage>(apiCall).ConfigureAwait(false)).Value!);
+				ApiResponse<EmailMessage> apiResponse=await TaskCalls.GetSession().SendAsync<EmailMessage>(apiCall).ConfigureAwait(false);
+				emailMessage=ToMessage(apiResponse.Value!);
+				emailMessage.ETagOpened=apiResponse.ETag;
 			}
 			catch(ApiException ex) {
 				if(taskAttaches!=null) {

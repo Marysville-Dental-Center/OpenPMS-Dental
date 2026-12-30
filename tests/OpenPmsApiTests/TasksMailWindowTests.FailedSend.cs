@@ -21,7 +21,7 @@ namespace OpenPmsApi.Tests {
 		private readonly FakeEmailApi _emailApi=new FakeEmailApi();
 
 		///<summary>Edit Email with a new message, far off the screen, through the stand-in's e-mail area. Returns what the message boxes said, which are closed as their X does.</summary>
-		private List<string> InEditEmail(int percent,Action<FormEmailMessageEdit,EmailPreviewControl> action) {
+		private List<string> InEditEmail(int percent,Action<FormEmailMessageEdit,EmailPreviewControl> action,bool isStored=false) {
 			ApiRouting.FuncIsReadRoutedOverride=null;
 			_kit.Server.FuncRaw=null;
 			_kit.Server.Email=_emailApi;
@@ -38,8 +38,12 @@ namespace OpenPmsApi.Tests {
 				return WindowRig.Run(() => {
 					B.EmailMessage emailMessage=new B.EmailMessage { PatNum=_patient.PatNum,FromAddress=MAILBOX,ToAddress="pat.example@example.com",Subject="Your visit",BodyText="See you soon.",
 						SentOrReceived=B.EmailSentOrReceived.Neither,HtmlType=B.EmailType.Regular,MsgType=B.EmailMessageSource.Manual };
+					if(isStored) {
+						B.EmailMessages.Insert(emailMessage);
+						_actionBeforeOpening?.Invoke();
+					}
 					using FormEmailMessageEdit formEmailMessageEdit=new FormEmailMessageEdit(emailMessage,B.EmailAddresses.GetFirstOrDefault(x => x.EmailUsername==MAILBOX));
-					formEmailMessageEdit.IsNew=true;
+					formEmailMessageEdit.IsNew=!isStored;
 					formEmailMessageEdit.StartPosition=FormStartPosition.Manual;
 					formEmailMessageEdit.Location=new Point(-9000,0);
 					formEmailMessageEdit.ShowInTaskbar=false;
@@ -52,6 +56,90 @@ namespace OpenPmsApi.Tests {
 				ApiEmail.FuncGetSessionOverride=null;
 				EmailSaveL.ActionShowOverride=null;
 			}
+		}
+
+		private Action? _actionBeforeOpening;
+
+		private void ChangeAsAnother(string subject) {
+			long num=_emailApi.DictMessages.Keys.Single();
+			_emailApi.DictMessages[num].Subject=subject;
+			_emailApi.DictMessageVersions[num]++;
+		}
+
+		///<summary>MA-ROUTE-EMAIL row 11: of two people at one draft the second is told, nothing is sent, and what they typed stays in the window.</summary>
+		[TestMethod]
+		[Timeout(300000)]
+		public void ADraftThatAnotherChangedMeanwhile_IsNeitherSavedNorSent_AndTheTextIsKept() {
+			_actionBeforeOpening=() => ChangeAsAnother("Changed before it was opened");
+			List<string> listAsked=new List<string>();
+			InEditEmail(100,(form,emailPreview) => {
+				form.FuncShowMessageOverride=(text,messageBoxButtons) => {
+					listAsked.Add(messageBoxButtons+": "+text);
+					return DialogResult.No;
+				};
+				Assert.AreEqual("Changed before it was opened",emailPreview.Subject,"The window shows what is stored now.");
+				ChangeAsAnother("Changed by the other one");
+				emailPreview.BodyText="See you on Monday.";
+				string what="changed";
+				foreach(string method in new[] { "butSave_Click","butSend_Click" }) {
+					listAsked.Clear();
+					WindowRig.Call(form,method);
+					Assert.AreEqual("YesNo: This message was "+what+" on another computer since you opened it. Yours was neither saved nor sent.\r\n\r\nOpen a new message with your changes?",listAsked.Single());
+					Assert.IsTrue(form.Visible);
+					Assert.AreEqual("See you on Monday.",emailPreview.BodyText);
+					what="sent";
+					_emailApi.DictMessages.Values.Single().SentOrReceived="Sent";
+				}
+				EmailMessage emailMessageSent=_emailApi.DictMessages.Values.Single();
+				(emailMessageSent.SentOrReceived,emailMessageSent.IsSendInDoubt)=("SendFailed",true);
+				Assert.AreEqual("This message is being sent on another computer, or may have been sent. Yours was neither saved nor sent.",ApiEmail.GetTextOfChange(emailMessageSent.EmailMessageNum!.Value));
+				_emailApi.DictMessages.Clear();
+				listAsked.Clear();
+				WindowRig.Call(form,"butSend_Click");
+				StringAssert.StartsWith(listAsked.Single(),"YesNo: This message was deleted on another computer since you opened it.");
+				Assert.AreEqual(0,_emailApi.DictMessages.Count);
+				_emailApi.DictMessages[emailMessageSent.EmailMessageNum!.Value]=emailMessageSent;
+				form.Close();
+			},isStored:true);
+			Assert.AreEqual(0,_emailApi.CountSends);
+			Assert.AreEqual("Changed by the other one: See you soon.",_emailApi.DictMessages.Values.Single().Subject+": "+_emailApi.DictMessages.Values.Single().BodyText);
+		}
+
+		///<summary>The window's own save and send are no change of somebody else; what follows them is.</summary>
+		[TestMethod]
+		[Timeout(300000)]
+		public void AfterAFailedSend_AnothersChange_IsNotWrittenOver() {
+			_emailApi.SendFailReason="Sent failed with error: synthetic";
+			int countAsked=0;
+			InEditEmail(100,(form,emailPreview) => {
+				form.FuncShowMessageOverride=(text,messageBoxButtons) => {
+					countAsked++;
+					return DialogResult.No;
+				};
+				WindowRig.Call(form,"butSend_Click");
+				WindowRig.Call(form,"butSend_Click");
+				Assert.AreEqual((2,0),(_emailApi.CountSends,countAsked));
+				ChangeAsAnother("Changed by the other one");
+				WindowRig.Call(form,"butSave_Click");
+				Assert.AreEqual(1,countAsked);
+				form.Close();
+			},isStored:true);
+			Assert.AreEqual("Changed by the other one",_emailApi.DictMessages.Values.Single().Subject);
+		}
+
+		///<summary>Deleted by somebody else between the click and the window: it says so and is there to look at only.</summary>
+		[TestMethod]
+		[Timeout(300000)]
+		public void ADraftThatCannotBeRead_IsThereToLookAtOnly() {
+			_actionBeforeOpening=() => _emailApi.DictMessages.Clear();
+			InEditEmail(100,(form,emailPreview) => {
+				Assert.AreEqual("See you soon.",emailPreview.BodyText);
+				Assert.AreEqual((false,false,false),(WindowRig.Get<Control>(form,"butSave").Enabled,WindowRig.Get<Control>(form,"butDelete").Enabled,WindowRig.Get<Control>(form,"toolBarSend").Enabled));
+				CodeBase.ODEvent.Fire(CodeBase.ODEventType.EmailSave);//the program closes
+				form.Close();
+			},isStored:true);
+			Assert.AreEqual(1,_kit.ListShown.Count,string.Join(" | ",_kit.ListShown));
+			Assert.IsFalse(_emailApi.ListRequests.Any(x => x.StartsWith("PUT",StringComparison.Ordinal)));
 		}
 
 		[TestMethod]

@@ -118,7 +118,7 @@ namespace OpenPmsApi.Tests {
 				}
 				EmailMessage emailMessage=new EmailMessage { EmailMessageNum=++_numLast,PatNum=emailMessageWithAttachments.PatNum,
 					Subject=emailMessageWithAttachments.Subject,SentOrReceived=emailMessageWithAttachments.SentOrReceived,
-					ToAddress=emailMessageWithAttachments.ToAddress,BodyText=emailMessageWithAttachments.BodyText };
+					FromAddress=emailMessageWithAttachments.FromAddress,ToAddress=emailMessageWithAttachments.ToAddress,BodyText=emailMessageWithAttachments.BodyText };
 				DictMessages[emailMessage.EmailMessageNum.Value]=emailMessage;
 				DictMessageVersions[emailMessage.EmailMessageNum.Value]=1;
 				return WithETag(FakeApiServer.Json(201,emailMessage),ETagMessage(1));
@@ -238,7 +238,7 @@ namespace OpenPmsApi.Tests {
 			}
 			CountSends++;
 			EmailMessage emailMessage=new EmailMessage { EmailMessageNum=emailMessageSend.EmailMessageNum??++_numLast,PatNum=emailMessageSend.PatNum,
-				Subject=emailMessageSend.Subject,ToAddress=emailMessageSend.ToAddress,BodyText=emailMessageSend.BodyText,UserNum=7,
+				Subject=emailMessageSend.Subject,FromAddress=emailMessageSend.FromAddress,ToAddress=emailMessageSend.ToAddress,BodyText=emailMessageSend.BodyText,UserNum=7,
 				MsgDateTime=new DateTimeOffset(2026,12,12,9,30,0,TimeSpan.Zero) };
 			if(IsSendInDoubt) {
 				emailMessage.SentOrReceived="SendFailed";
@@ -253,7 +253,7 @@ namespace OpenPmsApi.Tests {
 				emailMessage.SentOrReceived=emailMessageSend.Direct==true ? "SentDirect" : "Sent";
 			}
 			DictMessages[emailMessage.EmailMessageNum.Value]=emailMessage;
-			DictMessageVersions[emailMessage.EmailMessageNum.Value]=1;
+			DictMessageVersions[emailMessage.EmailMessageNum.Value]=DictMessageVersions.TryGetValue(emailMessage.EmailMessageNum.Value,out int versionBefore) ? versionBefore+1 : 1;
 			return IsSendInDoubt && IsSendAnswerLost ? FakeApiServer.Problem(503,"unavailable","No answer (synthetic)") : FakeApiServer.Json(200,emailMessage);
 		}
 		#endregion Messages

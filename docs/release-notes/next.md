@@ -302,6 +302,8 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 - **An e-mail that may have been sent is called that, not failed**, when the mail server took it without a clear end, or refused one of several recipients. Its window says so and
   closes the text; New Message takes the text along, and Send Again asks first. Before, Send could send it twice.
 - The window of a sent or received e-mail: From can no longer be typed in, like the other addresses, and the names beside Username and Sent/Received are not cut below.
+- **Two people at one draft: nobody's change is lost without a word.** When somebody else changed, sent or deleted the draft since you opened it, Save and Send say which and do neither. Your text stays in the window, and
+  a new message can take it along. Before, the later one wrote over the other.
 - What the OpenPMS API refuses for an e-mail, or no answer from it, is said in the Email Inbox and in the message's window, which stays open. Without an answer the inbox opens too, with a question mark in the column Sig of signed messages.
 - **Deleting an e-mail asks for a permission of its own, Email Delete** (Setup, Users and Security, Security, under Main Toolbar, after Email Send). The update gives it to
   every user group, so nothing changes until an administrator takes it from a group. It is asked in the Email Inbox and in the message's own window, for messages that were

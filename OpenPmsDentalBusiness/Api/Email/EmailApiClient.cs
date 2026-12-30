@@ -252,13 +252,13 @@ namespace OpenPmsDentalBusiness.Api.Email {
 			return Send<EmailMessage>(new ApiCall(ApiOperations.CreateEmailMessage) { Body=emailMessageWithAttachments }).Value!;
 		}
 
-		public EmailMessage UpdateMessage(long emailMessageNum,string eTag,EmailMessageUpdate emailMessageUpdate,IReadOnlyCollection<string>? listNullFields=null) {
+		public ApiResponse<EmailMessage> UpdateMessage(long emailMessageNum,string eTag,EmailMessageUpdate emailMessageUpdate,IReadOnlyCollection<string>? listNullFields=null) {
 			return Send<EmailMessage>(new ApiCall(ApiOperations.UpdateEmailMessage) {
 				PathValues=Path("EmailMessageNum",emailMessageNum),
 				IfMatch=eTag,
 				Body=emailMessageUpdate,
 				NullFields=listNullFields!=null && listNullFields.Count>0 ? listNullFields : null,
-			}).Value!;
+			});
 		}
 
 		public void DeleteMessage(long emailMessageNum,string eTag) {
