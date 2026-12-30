@@ -154,6 +154,11 @@ namespace OpenPmsDental {
 			return isMount ? Lan.g("ContrImages","Mount was previously deleted.") : Lan.g("ContrImages","Document was previously deleted.");
 		}
 
+		///<summary>What staff read when something of the images didn't work: of the OpenPMS API its reason after the program's own sentence, never alone. Anything else says it itself, as it always did.</summary>
+		public static string GetTextAfter(string textOwn,Exception ex) {
+			return ex is ApiException apiException ? apiException.GetMessageAfter(textOwn) : ex.Message;
+		}
+
 		private static string GetTextNotNow(ApiException? apiException) {
 			return Lan.g("ControlImageDisplay","The image cannot be shown now.")+"\r\n"+(apiException?.Message??Lan.g("ControlImageDisplay","The answer of the OpenPMS API cannot be used."));
 		}

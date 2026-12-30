@@ -1480,7 +1480,7 @@ namespace OpenPmsDental{
 					ODFileUtils.ShellOpen(filePath);
 				}
 				catch(Exception ex) {
-					MessageBox.Show(ex.Message);
+					MessageBox.Show(ControlImageDisplay.GetTextAfter(Lan.g(this,"The file cannot be opened now."),ex));
 				}
 			}
 			else {//Cloud
@@ -1949,7 +1949,7 @@ namespace OpenPmsDental{
 				doc=ImageStore.ImportForm(formName,GetCurrentCategory(),_patient);
 			}
 			catch(Exception ex) {
-				MessageBox.Show(ex.Message);
+				MessageBox.Show(ControlImageDisplay.GetTextAfter(Lan.g(this,"The form was not added."),ex));
 				return;
 			}
 			FillImageSelector(false);

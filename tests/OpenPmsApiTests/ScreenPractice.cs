@@ -49,6 +49,9 @@ namespace OpenPmsApi.Tests {
 		protected abstract JsonObject? Make(string path,Dictionary<string,string> dictQuery,JsonObject? jsonObjectSaved);
 
 		private static FakeRawAnswer MakeProblem(int status,string code) {
+			if(status==503 && code=="") {//as the service answers while its database is away; the pictures show it
+				return new FakeRawAnswer { Status=503,ContentType="application/problem+json",Body=Encoding.UTF8.GetBytes("{\"type\":\"about:blank\",\"title\":\"The database cannot be reached\",\"status\":503,\"code\":\"database_unavailable\"}") };
+			}
 			return new FakeRawAnswer { Status=status,ContentType="application/problem+json",
 				Body=Encoding.UTF8.GetBytes(new JsonObject { ["type"]="about:blank",["title"]="Not now.",["status"]=status,["code"]=code=="" ? null : code }.ToJsonString()) };
 		}

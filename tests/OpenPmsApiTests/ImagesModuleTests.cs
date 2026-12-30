@@ -504,6 +504,20 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		[Timeout(180000)]
+		public void WhatTheServiceSays_ComesAfterASentenceOfTheProgram() {
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(this,isApi:true);
+				moduleRig.Show(_imagesDb.Anna);
+				moduleRig.Practice!.IsDown=true;
+				string refusal=(string)typeof(ControlImages).GetMethod("GetGroupRefusal",FLAGS)!.Invoke(moduleRig.Module,new object[] { new List<long> { _imagesDb.Photo.DocNum } })!;
+				Assert.AreEqual("The images cannot be regrouped now.\r\nThe database cannot be reached",refusal);
+			});
+			ApiException apiException=new ApiException("deleteDocuments",409,"conflict","","It changed.");
+			Assert.AreEqual("The image was not deleted.\r\nIt changed.",ControlImageDisplay.GetTextAfter("The image was not deleted.",apiException));
+			Assert.AreEqual("The file is open.",ControlImageDisplay.GetTextAfter("The image was not deleted.",new IOException("The file is open.")),"as it always was");
+		}
+
+		[TestMethod]
 		public void AFileThatIsMissing_OrCannotBeGivenNow_IsToldApart() {
 			List<string> listMessages=WindowRig.Run(() => {
 				using ModuleRig moduleRig=new ModuleRig(this,isApi:true);

@@ -126,7 +126,7 @@ namespace OpenPmsDental {
 				document.MountItemNum=MountSaves.Drop(mount.MountNum,document,0,null,x => ImageStore.GetImageSize(x));
 			}
 			catch(ApiException ex) {
-				SetupListsL.ShowRefusal(ex);//it is a single image, which shows
+				SetupListsL.Tell(ControlImageDisplay.GetTextAfter(Lan.g(this,"The image is kept, but not in the mount."),ex));//it is a single image, which shows
 			}
 			return document;
 		}

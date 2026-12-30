@@ -397,7 +397,7 @@ Here is the desired behavior:
 				return Statements.GetDocNumsToDetach(documents.Select(x => x.DocNum));
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
-				MessageBox.Show(this,ex.Message);
+				MessageBox.Show(this,GetTextAfter(Lan.g(this,"Nothing can be deleted now."),ex));
 				return null;
 			}
 		}
@@ -479,7 +479,7 @@ Here is the desired behavior:
 				ImageStore.DeleteDocuments(documentArray,PatFolder,isCancelled:!isVerbose && !doSecurityCheck);//without both: Item Info of a new document was closed without saving
 			}
 			catch(Exception ex) {  //Image could not be deleted, in use.
-				MessageBox.Show(this,ex.Message);
+				MessageBox.Show(this,GetTextAfter(Lan.g(this,"The image was not deleted."),ex));
 				DetachFromStatements(listDocNumsOfStatements);//of a pair the other image may be gone
 				EventFillTree?.Invoke(this,true);
 				return;//it is still there, and stays on the screen
@@ -2760,7 +2760,7 @@ Here is the desired behavior:
 					}
 				}
 				catch(Exception ex) {  //Image could not be deleted, in use.
-					MessageBox.Show(this,ex.Message);
+					MessageBox.Show(this,GetTextAfter(Lan.g(this,"The mount was not deleted."),ex));
 					DetachFromStatements(listDocNumsOfStatements);//those that are gone
 					return;
 				}

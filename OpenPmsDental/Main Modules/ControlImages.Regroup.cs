@@ -58,7 +58,7 @@ namespace OpenPmsDental{
 					document=ImageRecords.GetDocument(docNum,_patient.PatNum);
 				}
 				catch(ApiException ex){//READS-IMAGES
-					return ex.Message;
+					return ControlImageDisplay.GetTextAfter(Lans.g(this,"The images cannot be regrouped now."),ex);
 				}
 				if(document==null){
 					return Lans.g(this,"An image was deleted on another computer.");
