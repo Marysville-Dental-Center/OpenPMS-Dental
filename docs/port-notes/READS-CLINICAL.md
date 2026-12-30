@@ -151,6 +151,10 @@ patient's links to group notes, the day's procedures, these with their group not
 **Through the API** these are five questions too: the patient's group notes with what they cover (`listProcedureGroupNotes`), the day's procedures, the others that belong to them, the notes and the appointments.
 A deleted procedure counts for nothing, whatever group note it is still attached to.
 
+**The note of a day, and how one opens again** (`DictationRecords.GetVisitNoteOf`, `GetOpenAs`) need less: which group notes take text from this user. `listProcedureGroupNotes` says it of each, by the service's own rules: the text can be
+changed, or added to where the note is locked. That is one question in place of five and of three (`GroupNoteRights`). It waits for the client that has these members; until then the rules are worked out from the day's procedures.
+Only where staff read why a note takes no text, the program works out the reason itself.
+
 *BUG, fixed:* `Procedures.GetManyProc` left out the user and the signature of a note without a text.
 
 ## 9. Vital signs, and records by themselves

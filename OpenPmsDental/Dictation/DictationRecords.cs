@@ -8,6 +8,7 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Procs;
 using OpenPmsDentalBusiness.Api.Speech;
 
 namespace OpenPmsDental {
@@ -91,6 +92,10 @@ namespace OpenPmsDental {
 			if(DictationListKinds.IsForList(dictationTarget.Kind)) {
 				return DictationOpenAs.ExamList;
 			}
+			if(GroupNoteRights.IsOn() && dictationTarget.ProcNum>0) {//READS-CLINICAL: a procedure's own note, a deleted one and another patient's are not among them
+				GroupNoteRight? groupNoteRight=GroupNoteRights.Read(dictationTarget.PatNum).Find(x => x.ProcNum==dictationTarget.ProcNum);
+				return dictationTarget.GetOpenAs(isRecordThere:groupNoteRight?.TakesText==true,isNoteLocked:groupNoteRight?.MayChange==false);
+			}
 			return GetOpenAs(dictationTarget,GetProcedure(dictationTarget),listProcStatsGroup:null);
 		}
 
@@ -162,6 +167,10 @@ namespace OpenPmsDental {
 		}
 
 		public DictationTarget? GetVisitNoteOf(long patNum,DateTime date) {
+			if(GroupNoteRights.IsOn()) {//READS-CLINICAL: one question
+				return DictationVisitNote.Choose(null,GroupNoteRights.Read(patNum,date).Where(x => x.TakesText)
+					.Select(x => new DictationTarget(DictationPlaceKind.GroupNote,patNum,x.ProcNum)).ToList(),Array.Empty<DictationTarget>());
+			}
 			VisitChart visitChart=VisitChart.Read(patNum,date);
 			List<DictationTarget> listGroupNotes=visitChart.ListProcedures.Where(ProcNoteEditing.IsGroupNote)
 				.Select(x => new DictationTarget(DictationPlaceKind.GroupNote,patNum,x.ProcNum))

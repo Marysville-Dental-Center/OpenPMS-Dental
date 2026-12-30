@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
 using System.Threading;
@@ -86,9 +87,26 @@ namespace ApiTrialTests.Reads {
 					return visitChart==null ? "" : string.Join("\n",visitChart.ListProcedures.Select(y => y.ProcNum+" "+y.ProcStatus+" "+y.AptNum+" "+y.UserNum+" "+y.Note+" | "+string.Join(",",visitChart.GetGroupNums(y.ProcNum).OrderBy(z => z))
 						+" | "+string.Join(",",visitChart.GetAttached(y.ProcNum).Select(z => z.ProcNum).OrderBy(z => z))));
 				})) };
+			//The program does not ask this yet (GroupNoteRights, FALLBACK): a service without MayChange and MayAppend answers what cannot be used.
+			yield return new ReadTrial("Which group notes take text, for a dictation") { Operations=new[] { ApiOperations.ListProcedureGroupNotes },Rights=new[] { EnumPermType.ChartModule },
+				Cases=x => GetGroupNums(x).SelectMany(groupNum => {
+					long patNum=x.GetNums("SELECT PatNum FROM procedurelog WHERE ProcNum="+groupNum).Single();
+					DateTime date=x.GetDates("SELECT ProcDate FROM procedurelog WHERE ProcNum="+groupNum).Single();
+					return new[] { (DateTime?)null,date }.Select(day => new ReadCase("PatNum "+patNum+(day==null ? "" : ", "+day.Value.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)),
+						() => ShowRights(x.GetNums("SELECT ProcNum FROM procedurelog INNER JOIN procedurecode ON procedurecode.CodeNum=procedurelog.CodeNum WHERE procedurecode.ProcCode='"+ProcedureCodes.GroupProcCode
+							+"' AND PatNum="+patNum+" AND ProcStatus!="+(int)ProcStat.D+(day==null ? "" : " AND ProcDate="+POut.Date(day.Value))).Select(ProcNoteEditing.LoadProcedure).OfType<DbProcedure>().Select(y => {
+								ProcNoteEditCheck procNoteEditCheck=ProcNoteEditing.CanEdit(y,isAuditMode:false);
+								return new GroupNoteRight(y.ProcNum,procNoteEditCheck.CanEdit,procNoteEditCheck.CanAppend);
+							})),
+						() => ShowRights(GroupNoteRights.Read(patNum,day))));
+				}).DistinctBy(y => y.Name) };
 			yield return new ReadTrial("The procedures of a note, for an auto note") { Covers=new[] { "AutoNoteProcedures.GetProceduresForNote" },Operations=new[] { ApiOperations.GetProcedureGroupNote },Rights=new[] { EnumPermType.ChartModule },
 				Cases=x => GetGroupNums(x).Concat(GetProcNumsThere(x).Take(3)).Distinct().Select(procNum => new ReadCase("ProcNum "+procNum,
 					() => string.Join(",",AutoNoteProcedures.GetProceduresForNote(procNum).Select(y => y.ProcNum+" "+y.ProcStatus).OrderBy(y => y,StringComparer.Ordinal)))) };
+		}
+
+		private static string ShowRights(IEnumerable<GroupNoteRight> enumerableRights) {
+			return string.Join("\n",enumerableRights.OrderBy(x => x.ProcNum).Select(x => x.ProcNum+(x.MayChange ? " is typed in" : "")+(x.MayAppend ? " is added to" : "")));
 		}
 
 		///<summary>The newest that are not deleted: the list of the API leaves deleted ones out.</summary>
