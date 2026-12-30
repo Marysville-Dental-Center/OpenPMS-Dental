@@ -18,6 +18,11 @@ namespace OpenPmsDental {
 		private string _htmlRendered;
 		///<summary>The line shown above the document, for example that the stylesheet that came with it was not run. Can be empty.</summary>
 		private string _note;
+		///<summary>PII-MASK: what the window shows in place of the document to a user who may not see all of it; the page it was given was made of this. Null: the document itself. The reconcile buttons read the
+		///document, and take neither value from it.</summary>
+		public string XmlShown;
+		///<summary>With XmlShown: the page for paper, whole. It never stands in the window.</summary>
+		public Func<string> FuncGetHtmlPrint;
 
 		///<summary>xmlCcd is the text of the CCD (or CCR), not a file. htmlRendered is the page the program's own stylesheet made of it, or null:
 		///the window then shows the XML. Patient can be null.  If null, or if PatNum is 0, reconciles will not be available.
@@ -91,12 +96,13 @@ namespace OpenPmsDental {
 				//No stylesheet runs in the program: the page was made by the stylesheet child (EhrStylesheetStarter), or the document is shown as XML.
 				//A stylesheet that came with an email never runs: it could recurse without end, and the stack overflow would end the program whatever
 				//catches it, or loop for ever.
-				html=BuildPage(_xmlCcd,_htmlRendered,_note);
+				html=BuildPage(XmlShown??_xmlCcd,_htmlRendered,_note);
 			}
 			catch(Exception ex) {
 				html=HtmlPage.BuildText(Lan.g(this,"The document could not be shown.")+"\r\n"+ex.Message);
 			}
 			webViewMain.LinkClicked+=webViewMain_LinkClicked;
+			webViewMain.KeyDown+=webViewMain_KeyDown;
 			try {
 				//The document can come with a received email: the page loads no file but its own and nothing from the web.
 				webViewMain.NavigateToHtml(html);
@@ -182,7 +188,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butShowXml_Click(object sender,EventArgs e) {
-			string strCcd=_xmlCcd;
+			string strCcd=XmlShown??_xmlCcd;
 			//Reformat to add newlines after each element to make more readable.
 			strCcd=strCcd.Replace("\r\n","").Replace("\n","").Replace("\r","");//Remove existsing newlines.
 			strCcd=strCcd.Replace(">",">\r\n");
@@ -190,7 +196,42 @@ namespace OpenPmsDental {
 			msgbox.ShowDialog();
 		}
 
+		///<summary>Ctrl+P of the browser prints what it shows: as the button when that is not all.</summary>
+		private void webViewMain_KeyDown(object sender,KeyEventArgs e) {
+			if(FuncGetHtmlPrint==null || !e.Control || e.KeyCode!=Keys.P) {
+				return;
+			}
+			e.Handled=true;
+			BeginInvoke((Action)PrintWhole);//not within the browser's own event
+		}
+
+		private async void PrintWhole() {
+			try {
+				using PrintDialog printDialog=new PrintDialog { AllowSomePages=true,UseEXDialog=true };
+				printDialog.PrinterSettings.FromPage=1;
+				printDialog.PrinterSettings.ToPage=1;
+				if(printDialog.ShowDialog(this)!=DialogResult.OK) {
+					return;
+				}
+				if(!await CodeBase.Controls.ODWebView2.PrintHtmlAsync(FuncGetHtmlPrint(),printDialog.PrinterSettings)) {
+					MsgBox.Show(this,"The printer did not take the page. Nothing was printed.");
+					return;
+				}
+				DidPrint=true;
+			}
+			catch(CodeBase.Controls.ODWebView2InitException ex) {
+				ex.DoNothing();//Init told the user what is missing.
+			}
+			catch(Exception ex) {
+				FriendlyException.Show(Lan.g(this,"The page could not be printed."),ex);
+			}
+		}
+
 		private void butPrint_Click(object sender,EventArgs e) {
+			if(FuncGetHtmlPrint!=null) {
+				PrintWhole();
+				return;
+			}
 			if(webViewMain.CoreWebView2==null) {
 				return;
 			}

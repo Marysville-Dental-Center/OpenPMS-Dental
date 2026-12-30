@@ -263,8 +263,8 @@ namespace LibWebTests {
 			int indexFormLoad=sourceForm.IndexOf("return EhrStylesheetStarter.LoadXmlDocument(_xmlCcd);");
 			Assert.IsTrue(indexFormLimits>=0 && indexFormLoad>indexFormLimits,"The reconcile buttons check the limits first.");
 			Assert.IsFalse(Regex.IsMatch(sourceForm,@"\.LoadXml\("),"FormEhrSummaryCcdEdit uses LoadXml.");
-			StringAssert.Contains(sourceForm,"string strCcd=_xmlCcd;");
-			StringAssert.Contains(sourceForm,"html=BuildPage(_xmlCcd,_htmlRendered,_note);");
+			StringAssert.Contains(sourceForm,"string strCcd=XmlShown??_xmlCcd;");
+			StringAssert.Contains(sourceForm,"html=BuildPage(XmlShown??_xmlCcd,_htmlRendered,_note);");
 			//DisplayCCD hands the window the document and the page and writes them nowhere; it deletes only what an older version left.
 			string sourceDisplay=GetDisplayCcdSource(TestPaths.ReadSource("OpenPmsDental","Forms","FormEhrSummaryOfCare.cs"));
 			foreach(string text in new[] { "File.","WriteAll","GetTempFolderPath","GetRandomTempFile","FileStream","StreamWriter" }) {

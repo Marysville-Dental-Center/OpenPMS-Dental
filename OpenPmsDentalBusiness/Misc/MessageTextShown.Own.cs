@@ -27,6 +27,11 @@ namespace OpenPmsDentalBusiness {
 			return shown;
 		}
 
+		///<summary>These values wherever they stand in the text, however they are written (HealthRecordShown).</summary>
+		internal static string MaskValues(string text,HashSet<string> hashSetNumbers,HashSet<DateTime> hashSetDates) {
+			return MaskOwnDates(MaskOwnNumbers(text,hashSetNumbers),hashSetDates);
+		}
+
 		///<summary>Also with dashes, points or spaces, and within other digits, as the fields of a CDAnet message have no separators.</summary>
 		private static string MaskOwnNumbers(string text,HashSet<string> hashSetNumbers) {
 			if(hashSetNumbers.Count==0) {

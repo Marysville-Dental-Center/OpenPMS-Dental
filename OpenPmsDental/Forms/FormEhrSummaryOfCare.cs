@@ -124,6 +124,10 @@ namespace OpenPmsDental {
 			if(reasonLimits!=null) {
 				string noteLimits=Lan.g("FormEhrSummaryOfCare","The document is not shown with the program's stylesheet")+": "+reasonLimits;
 				using FormEhrSummaryCcdEdit formLimits=new FormEhrSummaryCcdEdit(strXmlCCD,null,null,noteLimits);
+				if(HealthRecordShown.IsHidden()) {//PII-MASK: the window shows it without what this user may not see, and paper has it whole
+					formLimits.XmlShown=HealthRecordShown.GetTextShown(strXmlCCD);
+					formLimits.FuncGetHtmlPrint=() => FormEhrSummaryCcdEdit.BuildPage(strXmlCCD,null,noteLimits);
+				}
 				formLimits.ShowDialog();
 				return formLimits.DidPrint;
 			}
@@ -141,7 +145,7 @@ namespace OpenPmsDental {
 			bool isCcr=rootName=="continuityofcarerecord" || rootName=="ccr:continuityofcarerecord";
 			if(!isCcd && !isCcr) {
 				MessageBox.Show("This is not a valid CCD, CCDA, CCR, or C32 message.  Only the raw text will be shown");
-				MessageBox.Show(strXmlCCD);
+				MessageBox.Show(HealthRecordShown.GetTextShown(strXmlCCD));
 				return false;
 			}
 			bool isStylesheetAttached=isCcd && !string.IsNullOrEmpty(strAlterateFilPathXslCCD);
@@ -149,7 +153,9 @@ namespace OpenPmsDental {
 			//stylesheet that recurses without end overflows the stack, which ends the process whatever catches it, and one that loops never returns.
 			//A stylesheet that came with an email is never run (E-14).
 			Cursor.Current=Cursors.WaitCursor;
-			string htmlRendered=EhrStylesheetStarter.Render(isCcr ? EhrRenderKind.Ccr : EhrRenderKind.Ccd,strXmlCCD,out string reasonRender);
+			EhrRenderKind ehrRenderKind=isCcr ? EhrRenderKind.Ccr : EhrRenderKind.Ccd;
+			string xmlShown=HealthRecordShown.IsHidden() ? HealthRecordShown.GetShown(strXmlCCD) : null;//PII-MASK
+			string htmlRendered=EhrStylesheetStarter.Render(ehrRenderKind,xmlShown??strXmlCCD,out string reasonRender);
 			Cursor.Current=Cursors.Default;
 			string note="";
 			if(htmlRendered!=null && isStylesheetAttached) {
@@ -168,6 +174,10 @@ namespace OpenPmsDental {
 			//A CCR gets no reconcile buttons, as before, when it showed as raw text only.
 			Patient patReconcile=GetPatientReconcile(isCcr,patCur);
 			using FormEhrSummaryCcdEdit formESCD=new FormEhrSummaryCcdEdit(doc.InnerXml,htmlRendered,patReconcile,note);
+			if(xmlShown!=null) {
+				formESCD.XmlShown=xmlShown;
+				formESCD.FuncGetHtmlPrint=() => FormEhrSummaryCcdEdit.BuildPage(doc.InnerXml,EhrStylesheetStarter.Render(ehrRenderKind,strXmlCCD,out string _),note);
+			}
 			formESCD.ShowDialog();
 			return formESCD.DidPrint;
 		}

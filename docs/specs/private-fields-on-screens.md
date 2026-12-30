@@ -45,6 +45,11 @@ Raw Message, Send Claims' history, eligibility, the HL7 windows and a collection
   word, below the heading of its column, or in the line below its word. **Print** (and Ctrl+P) prints the page itself, from a browser that no window shows (`FormWebView.FuncGetHtmlPrint`, `ODWebView2.PrintHtmlAsync`). A user with both rights sees and prints the page as before.
 - **A date that is masked** in a claim status response or an eligibility response is shown as it stands (xxxxxxxx); no date is made of it (`X12Parse.IsMasked`).
 
+## 2b. A clinical document
+
+A CCD or CCR opens in a window of its own (`FormEhrSummaryOfCare.DisplayCCD`, for a document that was received and for one that the program makes). For a user without the right it is shown without the birth date or the Social Security number (`HealthRecordShown`): in the places that the document has for them, where the page says "Masked", and wherever the same values stand in its texts and in Show XML. One that is too large or not well-formed is shown as text and masked by pattern.
+**Print** (and Ctrl+P) prints the whole page, from a browser that no window shows. What is stored, e-mailed or saved as a file is whole, and the reconcile buttons read the document itself.
+
 ## 3. The places
 
 | Screen | Masked | View |
@@ -67,9 +72,10 @@ Raw Message, Send Claims' history, eligibility, the HL7 windows and a collection
 | Audit Trail, the audit trail of one item, the orthodontic chart's, and their prints | the lines "birthdate changed from ... to ..." and "SSN changed from ... to ...", by the right alone | no |
 | The windows, lists and messages of electronic EOBs (ERAs): the person's identification with the qualifier 34, a Social Security number | number, for everybody, also with the right | no: the message may have no patient whose Audit Trail could take the look |
 | A message or a report as its text: Raw Message of an ERA and of a claim status answer, Send Claims' history, Show Request and Show Response of eligibility, the benefits page of a clearinghouse, HL7 Message Edit, MedLab's Show HL7, TSI Message History | both, by the right alone (section 2a) | no |
+| A clinical document (CCD, CCR), and its Show XML | both, by the right alone (section 2b) | no |
 | Central Manager's lists of patients | both | no: the look would be in the Audit Trail of the wrong database |
 
-**As they were** (owner, 2026-12-27, and their like): the banner of an X-ray capture or a camera, merging patients, matching a contact or an insurance company's member, what a patient wrote in a form, a new family's own entries, report pages (but for the number in Capitation Utilization, section 3b) and the window of the report Outstanding Insurance Claims, a patient's clinical documents (CCD) and the laboratory message made for a public health agency, also as text to copy, an e-mail as it was received, a User
+**As they were** (owner, 2026-12-27, and their like): the banner of an X-ray capture or a camera, merging patients, matching a contact or an insurance company's member, what a patient wrote in a form, a new family's own entries, report pages (but for the number in Capitation Utilization, section 3b) and the window of the report Outstanding Insurance Claims, the laboratory message made for a public health agency, also as text to copy, an e-mail as it was received, a User
 Query, the texts on a mount of images; and people who are not patients: providers, referral sources that are not patients, contacts, children of a daycare, an anonymous screening.
 
 ## 3a. Fields that staff choose
@@ -98,5 +104,6 @@ value stays masked. (`OutstandingInsClaims` was planned as one; that window mask
 
 ## 6. Tests
 
+`tests/EhrTests/HealthRecordShownTests.cs`: a clinical document and the page made of it.
 `tests/BPROCTests/PrivateFieldsDbTests.cs`: the rule; a grid on the screen, on paper and in a file; the box; each window that saves, opened with a mask and saved without a change; the texts; each wording of the Audit Trail; the sweep of the sources.
 `PrivateFieldsGallery.cs` draws the windows that got View.
