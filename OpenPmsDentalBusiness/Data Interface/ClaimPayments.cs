@@ -221,12 +221,18 @@ namespace OpenPmsDentalBusiness{
 			if(claimPayment.Note==null) {
 				return null;
 			}
-			string note=VendorDirect.CardNote.WithoutCardNumbers(claimPayment.Note,claimPayment.ProcessorNote,claimPayment.CheckNum);
+			string note=GetNoteOfNew(claimPayment);
 			if(note==claimPayment.Note || claimPayment.ClaimPaymentNum==0) {
 				return note;
 			}
 			return VendorDirect.CardNote.WithoutCardNumbers(claimPayment.Note,claimPayment.ProcessorNote+"\n"+GetOne(claimPayment.ClaimPaymentNum)?.Note,
 				GetNumbersOfRows(claimPayment.ClaimPaymentNum).Append(claimPayment.CheckNum).ToArray());
+		}
+
+		///<summary>GetNoteToStore for a payment that is not saved yet: nothing of it is stored, so nothing is looked up.</summary>
+		public static string GetNoteOfNew(ClaimPayment claimPayment) {
+			Meth.NoCheckMiddleTierRole();
+			return claimPayment.Note==null ? null : VendorDirect.CardNote.WithoutCardNumbers(claimPayment.Note,claimPayment.ProcessorNote,claimPayment.CheckNum);
 		}
 
 		///<summary>The check or trace number of an electronic remittance advice, which can be longer than the payment's column: the payment then has its beginning, as always, and

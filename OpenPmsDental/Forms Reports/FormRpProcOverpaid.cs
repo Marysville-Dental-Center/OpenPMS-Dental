@@ -169,7 +169,7 @@ namespace OpenPmsDental {
 					tableOverpaidProcs=new DataTable();//when the window opens: an empty list
 				}
 			}
-			else if(hasValidationPassed) {
+			else if(!ReportRuns.IsByApi("ProcOverpaid") && hasValidationPassed) {
 				tableOverpaidProcs=RpProcOverpaid.GetOverPaidProcs(_patNum,listSelectedProvNums,ReportAnswerL.GetClinicNumsOfQuery(comboBoxMultiClinics),_myReportDateFrom,_myReportDateTo,
 					checkExcludeOverpaidWithIns.Checked);
 			}

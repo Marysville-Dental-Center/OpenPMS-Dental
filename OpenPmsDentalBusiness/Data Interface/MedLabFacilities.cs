@@ -45,16 +45,17 @@ namespace OpenPmsDentalBusiness{
 		///So each ID could link to multiple facilities.  We will re-number the facilities so that each will have a unique number for this report.</summary>
 		public static List<MedLabFacility> GetFacilityList(List<MedLab> listMedLabs,out List<MedLabResult> listMedLabResults) {
 			Meth.NoCheckMiddleTierRole();
-			listMedLabResults=GetResultsShown(listMedLabs);
+			listMedLabResults=GetResultsShown(listMedLabs.SelectMany(x => x.ListMedLabResults));
 			List<MedLabFacAttach> listMedLabFacAttaches=MedLabFacAttaches.GetAllForResults(listMedLabResults.Select(x => x.MedLabResultNum).Distinct().ToList());
 			//Usually one.  Two when the message has two laboratories with the footnote ID of the result.
 			return NumberFacilities(listMedLabResults,x => listMedLabFacAttaches.FindAll(y => y.MedLabResultNum==x).OrderBy(y => y.MedLabFacAttachNum).Select(y => y.MedLabFacilityNum).ToList(),GetOne);
 		}
 
-		///<summary>The results that the window and the printed report show, of all reports of a specimen.  Reads nothing when each lab has its results.</summary>
-		public static List<MedLabResult> GetResultsShown(List<MedLab> listMedLabs) {
+		///<summary>The results that the window and the printed report show, of all reports of a specimen.  Reads nothing.</summary>
+		///<param name="enumerableMedLabResults">Report by report.</param>
+		public static List<MedLabResult> GetResultsShown(IEnumerable<MedLabResult> enumerableMedLabResults) {
 			Meth.NoCheckMiddleTierRole();
-			List<MedLabResult> listMedLabResults=listMedLabs.SelectMany(x => x.ListMedLabResults).ToList();
+			List<MedLabResult> listMedLabResults=enumerableMedLabResults.ToList();
 			//A row that only has an embedded file (MessageParserMedLab.InsertResultForFile) is no result: it has no line, and must not take the heading of its order or the place of a result.
 			listMedLabResults.RemoveAll(x => x.DocNum>0 && x.ObsID=="" && x.ObsText=="" && x.ObsValue=="" && x.Note=="");
 			for(int i=listMedLabResults.Count-1;i>-1;i--) {//loop through backward and only keep the most final/most recent result

@@ -464,7 +464,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			DataTable tableDailyProd=new DataTable();
-			if(reportAnswer==null) {
+			if(!ReportRuns.IsByApi("ProductionIncome")) {
 				DataSet dataSetDailyProd=RpProdInc.GetDailyData(dateFrom,dateTo,listProvs,listClinics,checkAllProv.Checked,hasAllClinics
 					,checkClinicBreakdown.Checked,checkClinicInfo.Checked,checkUnearned.Checked,GetWriteoffType());
 				tableDailyProd=dataSetDailyProd.Tables["DailyProd"];//Includes multiple clinics that will get separated out later.
@@ -806,7 +806,7 @@ namespace OpenPmsDental {
 			}
 			DataTable dt=new DataTable();
 			DataTable dtClinic=new DataTable();
-			if(reportAnswer==null) {
+			if(!ReportRuns.IsByApi("ProductionIncome")) {
 				DataSet ds=RpProdInc.GetMonthlyData(dateFrom,dateTo,listProvs,listClinics,radioWriteoffPay.Checked,checkAllProv.Checked,hasAllClinics
 					,radioWriteoffBoth.Checked,checkUnearned.Checked);
 				dt=ds.Tables["Total"];
@@ -1009,7 +1009,7 @@ namespace OpenPmsDental {
 			}
 			DataTable dt=new DataTable();
 			DataTable dtClinic=new DataTable();
-			if(reportAnswer==null) {
+			if(!ReportRuns.IsByApi("ProductionIncome")) {
 				DataSet ds=RpProdInc.GetAnnualData(dateFrom,dateTo,listProvs,listClinics,radioWriteoffPay.Checked,checkAllProv.Checked,hasAllClinics
 					,radioWriteoffBoth.Checked,checkUnearned.Checked);
 				dt=ds.Tables["Total"];
@@ -1195,7 +1195,7 @@ namespace OpenPmsDental {
 			}
 			DataTable dt=new DataTable();
 			DataTable dtClinic=new DataTable();
-			if(reportAnswer==null) {
+			if(!ReportRuns.IsByApi("ProductionIncome")) {
 				DataSet ds=RpProdInc.GetProviderDataForClinics(dateFrom,dateTo,listProvs,listClinics,checkAllProv.Checked,hasAllClinics
 					,checkUnearned.Checked,GetWriteoffType());
 				if(PrefC.HasClinicsEnabled) {

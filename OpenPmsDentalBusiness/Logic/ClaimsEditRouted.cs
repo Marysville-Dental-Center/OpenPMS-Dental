@@ -181,7 +181,10 @@ namespace OpenPmsDentalBusiness {
 		///<summary>The API takes card numbers out of a changed note as the program does (updateClaimPayment), and knows itself which numbers are the payment's own. So with the claims read there, a stored payment's note
 		///goes as it was typed, and those numbers are not looked up here. A new payment has none to look up.</summary>
 		private static string GetNoteToSend(ClaimPayment claimPayment) {
-			return claimPayment.ClaimPaymentNum!=0 && ApiRouting.IsReadInThisBuild(ApiArea.Claims) ? claimPayment.Note : ClaimPayments.GetNoteToStore(claimPayment);
+			if(ApiRouting.IsReadInThisBuild(ApiArea.Claims)) {
+				return claimPayment.ClaimPaymentNum!=0 ? claimPayment.Note : ClaimPayments.GetNoteOfNew(claimPayment);
+			}
+			return ClaimPayments.GetNoteToStore(claimPayment);
 		}
 		#endregion The rows as the API's update bodies
 

@@ -153,7 +153,7 @@ namespace OpenPmsDental{
 			gridMain.ListGridRows.Clear();
 			Cursor=Cursors.WaitCursor;
 			List<long> listClinicNums=comboClinics.ListClinicNumsToShow;
-			using(DataTable table=tableAnswered ?? RpTreatmentFinder.GetTreatmentFinderList(checkIncludeNoIns.Checked,checkIncludePatsWithApts.Checked,monthStart,dateFrom,dateTo,
+			using(DataTable table=ReportRuns.IsByApi("TreatmentFinder") ? tableAnswered : RpTreatmentFinder.GetTreatmentFinderList(checkIncludeNoIns.Checked,checkIncludePatsWithApts.Checked,monthStart,dateFrom,dateTo,
 				aboveAmount,comboBoxMultiProv.IsAllSelected ? new List<long>() : comboBoxMultiProv.GetSelectedProvNums(),
 				comboBoxMultiBilling.IsAllSelected ? new List<long>() : comboBoxMultiBilling.GetListSelected<Def>().Select(x => x.DefNum).ToList(),codeRangeFilter.StartRange,codeRangeFilter.EndRange,
 				listClinicNums,checkBenefitAssumeGeneral.Checked,checkUseTreatingProvider.Checked))

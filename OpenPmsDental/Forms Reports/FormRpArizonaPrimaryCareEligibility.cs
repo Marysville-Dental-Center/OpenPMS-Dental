@@ -43,6 +43,11 @@ namespace OpenPmsDental {
 			ODClipboard.SetClipboard(textLog.Text);
 		}
 
+		///<summary>Null where the file is made from the answer of the OpenPMS API: no query is run then.</summary>
+		private static DataTable GetTable(string command) {
+			return ReportRuns.IsByApi("EligibilityFile") ? null : Reports.GetTable(command);
+		}
+
 		private void butRun_Click(object sender,EventArgs e) {
 			if(!FormReportsMore.IsAuthorizedForBirthdateFile()) {
 				return;
@@ -79,7 +84,7 @@ namespace OpenPmsDental {
 			}
 			//Locate the payment definition number for copayments of patients using the Arizona Primary Care program.
 			command="SELECT DefNum FROM definition WHERE Category="+POut.Long((int)DefCat.PaymentTypes)+" AND IsHidden=0 AND LOWER(TRIM(ItemName))='noah'";
-			DataTable copayDefNumTab=tableByApi==null ? Reports.GetTable(command) : null;
+			DataTable copayDefNumTab=tableByApi==null ? GetTable(command) : null;
 			if(isSetupMissing || (copayDefNumTab!=null && copayDefNumTab.Rows.Count!=1)) {
 				MessageBox.Show("You must define exactly one payment type with the name 'NOAH' before running this report. "+
 					"This payment type must be used on payments made by Arizona Primary Care patients.");
@@ -93,7 +98,7 @@ namespace OpenPmsDental {
 				DbHelper.BetweenDates("(SELECT MAX(a.AptDateTime) FROM appointment a WHERE a.PatNum=p.PatNum AND a.AptStatus="+((int)ApptStatus.Complete)+")",
 					dateTimeFrom.Value.Date,dateTimeTo.Value.Date)
 				+Clinics.GetAndInClinics("p.ClinicNum",Clinics.GetClinicNumsOfAll(Security.CurUser));
-			DataTable primaryCarePatients=tableByApi??Reports.GetTable(command);
+			DataTable primaryCarePatients=tableByApi??GetTable(command);
 			for(int i=0;i<primaryCarePatients.Rows.Count;i++) {
 				string patNum=POut.Long(PIn.Long(primaryCarePatients.Rows[i][0].ToString()));
 				command="SELECT "+
@@ -126,7 +131,7 @@ namespace OpenPmsDental {
 						"LOWER(f.FieldName)=LOWER('"+statusStr+"') "+DbHelper.LimitAnd(1)+")) CareStatus "+//Status
 					"FROM patient p WHERE "+
 					"p.PatNum="+patNum;
-				DataTable primaryCareReportRow=tableByApi==null ? Reports.GetTable(command) : PrimaryCareFileRows.GetOne(tableByApi,i);
+				DataTable primaryCareReportRow=tableByApi==null ? GetTable(command) : PrimaryCareFileRows.GetOne(tableByApi,i);
 				if(primaryCareReportRow.Rows.Count!=1) {
 					//Either the results are ambiguous or for some reason, the patient number listed in the patfield table
 					//does not actually exist. In either of these cases, it makes the most sense to just skip this patient

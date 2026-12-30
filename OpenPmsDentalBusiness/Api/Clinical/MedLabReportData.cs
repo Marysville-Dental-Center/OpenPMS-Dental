@@ -92,7 +92,7 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 
 		///<summary>As MedLabFacilities.GetFacilityList from the database.</summary>
 		public List<DbMedLabFacility> GetFacilityList(out List<DbMedLabResult> listMedLabResults) {
-			listMedLabResults=MedLabFacilities.GetResultsShown(MedLabs);
+			listMedLabResults=MedLabFacilities.GetResultsShown(MedLabs.SelectMany(x => _listMedLabResults.FindAll(y => y.MedLabNum==x.MedLabNum)));
 			return MedLabFacilities.NumberFacilities(listMedLabResults,x => _dictFacilityNums[x],x => _dictFacilities[x]);
 		}
 

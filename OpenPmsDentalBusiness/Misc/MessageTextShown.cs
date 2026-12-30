@@ -61,9 +61,9 @@ namespace OpenPmsDentalBusiness {
 			return Regex.Replace(text,"(?<![A-Za-z0-9])REF"+Regex.Escape(separator.ToString())+"4A"+Regex.Escape(separator.ToString())+"(?<value>[^"+end+"]*)",x => ReplaceValue(x,Hide));
 		}
 
-		///<summary>The text for this user.</summary>
+		///<summary>The text for this user, of no transaction: no persons are looked up.</summary>
 		public static string GetShown(string? text) {
-			return GetShown(text,null);
+			return GetShown(text,!Security.IsAuthorized(EnumPermType.PatientDOBView,true),!Security.IsAuthorized(EnumPermType.PatientSSNView,true));
 		}
 
 		///<summary>With the transaction, the patient's and the subscribers' own values are masked wherever they stand. An acknowledgment or a report has the persons of the claims that it answers (Etranss.GetPersons).</summary>

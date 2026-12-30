@@ -42,6 +42,11 @@ namespace OpenPmsDental {
 			ODClipboard.SetClipboard(textLog.Text);
 		}
 
+		///<summary>Null where the file is made from the answer of the OpenPMS API: no query is run then.</summary>
+		private static DataTable GetTable(string command) {
+			return ReportRuns.IsByApi("EncounterFile") ? null : Reports.GetTable(command);
+		}
+
 		private void butRun_Click(object sender,EventArgs e) {
 			//The encounter file is a list of all of the appointments provided for Arizona Primary Care patients within the specified
 			//date range. Since each encounter/appointment is reimbursed by the local government at a flat rate, we only need to report
@@ -79,7 +84,7 @@ namespace OpenPmsDental {
 			}
 			//Locate the payment definition number for payments of patients using the Arizona Primary Care program.
 			command="SELECT DefNum FROM definition WHERE Category="+POut.Long((int)DefCat.PaymentTypes)+" AND IsHidden=0 AND LOWER(TRIM(ItemName))='noah'";
-			DataTable payDefNumTab=tableByApi==null ? Reports.GetTable(command) : null;
+			DataTable payDefNumTab=tableByApi==null ? GetTable(command) : null;
 			if(isSetupMissing || (payDefNumTab!=null && payDefNumTab.Rows.Count!=1)) {
 				MessageBox.Show("You must define exactly one payment type with the name 'NOAH' before running this report. "+
 					"This payment type must be used on payments made by Arizona Primary Care patients.");
@@ -99,7 +104,7 @@ namespace OpenPmsDental {
 			command="SELECT DISTINCT p.PatNum FROM patplan pp,inssub,insplan i,patient p,carrier c "+
 				"WHERE p.PatNum=pp.PatNum AND inssub.InsSubNum=pp.InsSubNum AND inssub.PlanNum=i.PlanNum AND i.CarrierNum=c.CarrierNum "+
 				"AND LOWER(TRIM(c.CarrierName))='noah'";
-			DataTable primaryCarePatients=tableByApi??Reports.GetTable(command);//through the API a row for each visit
+			DataTable primaryCarePatients=tableByApi??GetTable(command);//through the API a row for each visit
 			for(int i=0;i<primaryCarePatients.Rows.Count;i++) {
 				string patNum=POut.Long(PIn.Long(primaryCarePatients.Rows[i][0].ToString()));
 				//Now that we have an Arizona Primary Care patient's patNum, we need to see if there are any appointments
@@ -109,7 +114,7 @@ namespace OpenPmsDental {
 					DbHelper.BetweenDates("a.AptDateTime",dateTimeFrom.Value.Date,dateTimeTo.Value.Date)+" AND "+
 					"(SELECT COUNT(*) FROM procedurelog pl,procedurecode pc WHERE pl.AptNum=a.AptNum AND pl.ProcStatus="+POut.Int((int)ProcStat.C)+" AND pc.CodeNum=pl.CodeNum AND "+
 					"pc.ProcCode IN ("+billableProcedures+") "+DbHelper.LimitAnd(1)+")>0";
-				DataTable appointmentList=tableByApi==null ? Reports.GetTable(command) : PrimaryCareFileRows.GetOne(tableByApi,i).DefaultView.ToTable(false,"AptNum");
+				DataTable appointmentList=tableByApi==null ? GetTable(command) : PrimaryCareFileRows.GetOne(tableByApi,i).DefaultView.ToTable(false,"AptNum");
 				for(int j=0;j<appointmentList.Rows.Count;j++){
 					string aptNum=POut.Long(PIn.Long(appointmentList.Rows[j][0].ToString()));
 					string datesql="CURDATE()";
@@ -186,7 +191,7 @@ namespace OpenPmsDental {
 							"WHERE ap.AptNum="+aptNum+" AND pr.ProvNum=ap.ProvNum "+DbHelper.LimitAnd(1)+") PhysicianLName "+//Physician's last name
 						"FROM patient p WHERE "+
 						"p.PatNum="+patNum;
-					DataTable primaryCareReportRow=tableByApi==null ? Reports.GetTable(command) : PrimaryCareFileRows.GetOne(tableByApi,i);
+					DataTable primaryCareReportRow=tableByApi==null ? GetTable(command) : PrimaryCareFileRows.GetOne(tableByApi,i);
 					string outputRow="";
 					string rowErrors="";
 					string rowWarnings="";

@@ -233,7 +233,7 @@ namespace OpenPmsDental{
 		}
 
 		private void butGenerateQuery_Click(object sender,EventArgs e) {
-			if(!Validation()) {
+			if(IsByApi() || !Validation()) {//hidden then: there is no query of this computer
 				return;
 			}
 			string queryStr=RpAging.GetQueryString(GetParamsFromForm());

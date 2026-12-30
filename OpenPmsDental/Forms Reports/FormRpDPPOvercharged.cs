@@ -217,7 +217,7 @@ namespace OpenPmsDental {
 					return;//cancelled, or the user was told; the list stays
 				}
 			}
-			else if(hasValidationPassed) {
+			else if(!ReportRuns.IsByApi("DynamicPayPlanOvercharged") && hasValidationPassed) {
 				ProgressWin progressOD=new ProgressWin();
 				progressOD.ActionMain=() => { 
 					tableOverchargedDPP=RpDPPOvercharged.GetDPPOvercharged(_dateFrom,_dateTo,ReportAnswerL.GetClinicNumsOfQuery(comboBoxMultiClinics),
