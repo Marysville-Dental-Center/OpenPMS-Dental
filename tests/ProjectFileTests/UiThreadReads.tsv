@@ -20,6 +20,11 @@
 # Added on purpose since (batches 124 and 125): ClaimL reads which claims nobody knows of behind its progress window; FormClaimEdit and FormClaimPayTotal ask what else was written off through ClaimPayEntry.GetRowsError; FormClaimEdit also looks for the claim's newest transaction and for its payments with a scan; FormExamSheets, FormPayPlanChargeEdit and StatementEmailL have the question to the OpenPMS API beside the program's own; FormRecallList puts a patient's name together with Patients.GetNameFL, which shares its name with a read; FormRpProcNotBilledIns makes its claims through the API; CaptureChecksRouted reads a device's lines of the Audit Trail, as its window did; EmailReadsL has two reads that stood in the windows of e-mail.
 # Added on purpose since (IMG-16ALL): FormEhrLabImageEdit asks which images are the 16-bit original of another, once, while it reads the database; through the OpenPMS API its list leaves them out itself.
 # Counted anew: a region with a bracket in its name (#region Rules (no database)) hid the name of the method below it. The reads were there before; 14 windows have one or two more, or one less, by the right names.
+# Added on purpose since (batch 127, new names): ControlAccount asks for a statement through Statements.GenerateStatementFirstDayByApi, ControlAppt and ControlApptPanel for the blockouts in the way through Schedules.GetDayList and GetAllForDateAndType, FormMaintRecordEdit through MaintAttachments.CanAdd, PatientL.GetForGoTo for the patient of a row, FormProcEdit.GetHistsLoopOfPatient for the planned procedures that Edit Appointment reads, and FormEhrAmendmentEdit for the amendment after a scan: each a read that the window, or what it called, did itself before.
+# Added on purpose since (batch 127, behind a progress window): EmailAttachL waits for the file of an attachment, EtransL reads the files of the ERAs that say 0 to see whether the amount could be read, StatementRunL asks for the names of the patients whose statements were not sent.
+# Added on purpose since (batch 127, no read): ControlAppt asks whether patients are read through the OpenPMS API, FormApptEdit makes the description out of what it has, FormClearinghouseEdit and FrmPatientAddAll save.
+# Added on purpose since (batch 127): FormEhrLabOrders counts, after it has saved an order that was another patient's, the images that stay with that patient; it goes with the database's way.
+# Added on purpose since (batch 127, READS-SETUP): the lists in memory from the OpenPMS API are without payroll and tax numbers, so FormEmployeeSelect, FormSetupWizard and the Setup Wizard's pages for employees and providers read the rows whole, under a progress window.
 AccountChargeRunL	2
 AiDental	1
 Allocator	2
@@ -49,9 +54,9 @@ ComboBoxClinicPicker	1
 ComboClinic	1
 CommlogL	2
 ContrPerio	6
-ControlAccount	64
-ControlAppt	45
-ControlApptPanel	9
+ControlAccount	65
+ControlAppt	47
+ControlApptPanel	10
 ControlCameraSession	6
 ControlChart	81
 ControlFamily	43
@@ -60,7 +65,7 @@ ControlImageDisplay	37
 ControlImageEnhance	4
 ControlImages	29
 ControlManage	7
-ControlTreat	54
+ControlTreat	53
 ControlVideoPlayer	3
 CrmHost	3
 CrmTextPictureSave	2
@@ -84,10 +89,10 @@ DictationVisitNoteWriter	2
 DocumentWindows	8
 EdgeExpressL	1
 EdsValidationL	8
-EmailAttachL	7
+EmailAttachL	8
 EmailPreviewControl	14
 EmailReadsL	2
-EtransL	30
+EtransL	31
 FeeL	5
 FeeSchedSetup	1
 FileAtoZ	2
@@ -109,13 +114,13 @@ FormAllergySetup	2
 FormAllocationsSetup	1
 FormApptBreak	1
 FormApptConflicts	1
-FormApptEdit	51
+FormApptEdit	52
 FormApptProcs	8
 FormApptSearchAdvanced	3
 FormApptTypeEdit	1
 FormApptViewEdit	1
 FormApptsOther	19
-FormArManager	8
+FormArManager	7
 FormAudit	2
 FormAutoNoteEdit	2
 FormAutoNotes	1
@@ -123,7 +128,7 @@ FormBackup	9
 FormBenefitEdit	1
 FormBenefitElectHistory	2
 FormBenefitFrequencyEdit	1
-FormBilling	8
+FormBilling	7
 FormBillingDefaults	3
 FormBillingOptions	8
 FormBillingTypeMerge	1
@@ -156,7 +161,7 @@ FormClaimAttachSnipDXC	2
 FormClaimAttachment	6
 FormClaimCreate	3
 FormClaimCustomTrackingUpdate	1
-FormClaimEdit	57
+FormClaimEdit	56
 FormClaimFormEdit	2
 FormClaimOverpay	2
 FormClaimPayBatch	10
@@ -170,7 +175,7 @@ FormClaimProc	29
 FormClaimReports	1
 FormClaimsHeld	2
 FormClaimsSend	15
-FormClearinghouseEdit	2
+FormClearinghouseEdit	3
 FormClearinghousePayerEdit	1
 FormClearinghousePayers	1
 FormClearinghouses	4
@@ -200,7 +205,7 @@ FormDatabaseMaintenance	13
 FormDatabaseMaintenancePat	5
 FormDefEditImages	1
 FormDentalSchoolSetup	1
-FormDepositEdit	14
+FormDepositEdit	13
 FormDeposits	3
 FormDiscountPlanEdit	3
 FormDiscountPlanSubEdit	4
@@ -221,20 +226,20 @@ FormEdgeExpressSetup	1
 FormEdsValidation	2
 FormEduResourceEdit	1
 FormEduResourceSetup	2
-FormEhrAmendmentEdit	2
+FormEhrAmendmentEdit	3
 FormEhrAmendments	1
 FormEhrAptObsEdit	5
 FormEhrAptObses	4
 FormEhrCarePlanEdit	1
 FormEhrCarePlans	2
-FormEhrClinicalSummary	5
+FormEhrClinicalSummary	4
 FormEhrEduResourcesPat	4
 FormEhrElectronicCopy	3
 FormEhrGrowthCharts	3
 FormEhrLabImageEdit	6
 FormEhrLabOrderEdit2014	9
 FormEhrLabOrderImport	8
-FormEhrLabOrders	6
+FormEhrLabOrders	7
 FormEhrLabPanelEdit	2
 FormEhrLabPanelImport	4
 FormEhrLabPanels	2
@@ -262,9 +267,10 @@ FormEligibilityResponseDisplay	1
 FormEmailAddressEdit	1
 FormEmailAddresses	1
 FormEmailEdit	4
-FormEmailInbox	8
+FormEmailInbox	7
 FormEmailMessageEdit	10
-FormEmailTemplateEdit	3
+FormEmailTemplateEdit	2
+FormEmployeeSelect	1
 FormEmployers	2
 FormEncounterEdit	4
 FormEncounterTool	2
@@ -322,7 +328,7 @@ FormImageCatMerge	2
 FormImagePickerDXC	8
 FormImagePickerPatient	5
 FormImageSelect	1
-FormImageSelectClaimAttach	9
+FormImageSelectClaimAttach	8
 FormImages	6
 FormImagingSetup	1
 FormIncomeTransferManage	7
@@ -362,7 +368,7 @@ FormLoincs	1
 FormMaintBoard	7
 FormMaintHistory	7
 FormMaintItemEdit	8
-FormMaintRecordEdit	4
+FormMaintRecordEdit	5
 FormMaintWorkDays	1
 FormMaterialsUsed	7
 FormMedLabEdit	10
@@ -378,7 +384,7 @@ FormMedicationReconcile	7
 FormMedications	2
 FormMultiVisitGroup	1
 FormOIDRegistryInternal	2
-FormOnlinePayments	4
+FormOnlinePayments	3
 FormOpenDental	56
 FormOpenL	2
 FormOperatories	3
@@ -433,7 +439,7 @@ FormProcCodeEdit	3
 FormProcCodeEditMore	1
 FormProcCodes	5
 FormProcCodesOther	1
-FormProcEdit	50
+FormProcEdit	52
 FormProcEditAll	18
 FormProcGroup	9
 FormProcLockTool	1
@@ -458,7 +464,6 @@ FormQuestionDefs	1
 FormQuickBooksOnlineSetup	2
 FormQuickBooksSetup	1
 FormRadOrderList	2
-FormReactivationEdit	2
 FormRecallList	21
 FormRecallListUndo	2
 FormRecallTypeEdit	4
@@ -561,7 +566,7 @@ FormScreenEdit	2
 FormScreenGroupEdit	9
 FormScreenGroups	2
 FormSecurity	2
-FormSetupWizard	1
+FormSetupWizard	2
 FormSetupWizardProgress	1
 FormSheetDefEdit	2
 FormSheetDefs	1
@@ -570,7 +575,7 @@ FormSheetFieldCheckBox	2
 FormSheetFieldComboBox	1
 FormSheetFieldEditPatImage	5
 FormSheetFieldImage	2
-FormSheetFillEdit	15
+FormSheetFillEdit	14
 FormSheetImport	19
 FormSheetOutputFormat	1
 FormSheetProcSelect	1
@@ -580,7 +585,7 @@ FormSnomeds	7
 FormSoftphoneSettings	1
 FormSshHostKeys	1
 FormStateAbbrs	1
-FormStatementOptions	18
+FormStatementOptions	17
 FormSubscriberMove	2
 FormSubscriberSelect	2
 FormSubscribersList	1
@@ -615,7 +620,7 @@ FormTasks	2
 FormTasksForAppt	2
 FormTerminal	3
 FormTerminalManager	5
-FormTestLatency	2
+FormTestLatency	1
 FormTimeAdjustEdit	1
 FormTimeCard	5
 FormTimeCardManage	3
@@ -625,7 +630,7 @@ FormTransactionEdit	7
 FormTranslation	1
 FormTranslationCat	1
 FormTransworldSetup	1
-FormTreatPlanAddProcs	2
+FormTreatPlanAddProcs	1
 FormTreatPlanCurEdit	7
 FormTreatPlanEdit	6
 FormTreatmentPlanDiscount	1
@@ -711,7 +716,7 @@ FrmMountGroup	1
 FrmMountItemEdit	2
 FrmMountLayoutEdit	1
 FrmPatFieldPickItem	1
-FrmPatientAddAll	8
+FrmPatientAddAll	9
 FrmPatientRaceEthnicity	1
 FrmPatientSelect	9
 FrmPopupAudit	1
@@ -727,7 +732,7 @@ FrmSites	1
 FrmStandardTemplates	1
 FrmStatementSendSetup	1
 FrmTaskFilter	1
-FrmTestCapture	2
+FrmTestCapture	1
 FrmUserPick	1
 FrmWikiRename	1
 FrmWikiSetup	7
@@ -761,10 +766,10 @@ OtherEntryConvertL	5
 PORTRAY	1
 PandaPerio	2
 PandaPerioAdvanced	4
-PaperlessTechnology	6
+PaperlessTechnology	5
 PatFieldL	1
 PatRestrictionL	1
-PatientL	3
+PatientL	4
 PayPlanL	6
 PinBoard	7
 PluginLoader	1
@@ -795,8 +800,8 @@ SheetPrintingJob	3
 SheetUtilL	3
 Shining3D	1
 Sirona	1
-StatementEmailL	2
-StatementRunL	2
+StatementEmailL	1
+StatementRunL	3
 Tesia_statements	1
 TigerView	3
 ToothChartPaintProc	1
@@ -818,9 +823,10 @@ UserControlSchedulingRelease	1
 UserControlSecurityUserGroup	1
 UserControlServerConnections	1
 UserControlSetupWizClinic	1
+UserControlSetupWizEmployee	1
 UserControlSetupWizFeatures	1
 UserControlSetupWizPrinter	1
-UserControlSetupWizProvider	1
+UserControlSetupWizProvider	2
 UserControlSetupWizSchedule	1
 UserControlTasks	46
 UserControlTreatPlanGeneral	2

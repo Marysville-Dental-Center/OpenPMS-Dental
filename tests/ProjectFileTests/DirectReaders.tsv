@@ -9,6 +9,7 @@
 # Added on purpose since: etrans, one SQL read (Database Maintenance, Etrans): a text whose transaction is still to come is kept. It is the API's maintenance operation when the area is routed.
 # Added on purpose since: benefit and benefityearlymax, six SQL reads (YEARLY-MAX): what staff decided about a limit and the yearly maximum, read with the benefits as long as they are read directly, and Database Maintenance's two checks of it. They go with insurance setup.
 # Not to be moved: child, childparent, childparentlink, childroom and childroomlog. Only Open Dental's own in-house database has them (SchemaVerifier.ArrayHqOnlyTables), so no practice's program asks for them (docs/specs/api-reads.md, 10).
+# Added on purpose since: schedule, one call (READS-APPT): the holidays of a range of days are read once, in place of a count for each day (Schedules.GetHolidays); it is the database's own way and goes with it.
 (name at run time)	0	68
 account	1	15
 accountingautopay	1	1
@@ -104,7 +105,7 @@ diseasedef	4	18
 displayfield	1	1
 displayreport	2	2
 dispsupply	2	2
-document	8	36
+document	8	35
 documentadjust	2	2
 documentmisc	7	8
 documentpair	0	2
@@ -282,7 +283,7 @@ payplancharge	14	54
 payplanlink	7	19
 payplanperiodskipped	0	1
 payplantemplate	2	2
-paysplit	16	113
+paysplit	16	112
 paysuitepayment	0	3
 payterminal	4	4
 pearlrequest	4	3
@@ -343,7 +344,7 @@ rxalert	1	4
 rxdef	2	1
 rxnorm	7	9
 rxpat	7	16
-schedule	8	48
+schedule	9	48
 scheduledprocess	3	2
 scheduleop	4	28
 schoolclass	1	2
