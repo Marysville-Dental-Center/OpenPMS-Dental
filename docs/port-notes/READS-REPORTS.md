@@ -232,7 +232,7 @@ Beside the saves, which move with their areas:
 
 | Window | Question | Moves with |
 |---|---|---|
-| Outstanding Insurance Claims, Claims Not Sent, Insurance Pending Supplementals, Procedures Not Billed, Procedures, Incomplete Procedure Notes | the patient of a row, to go to the Account or Chart | one read for "go to this patient", which about 40 windows need |
+| Outstanding Insurance Claims, Claims Not Sent, Insurance Pending Supplementals, Procedures Not Billed, Procedures, Incomplete Procedure Notes | the patient of a row, to go to the Account or Chart | the plain read of a patient (`getPatient`), the same for all windows that go to a patient |
 | Procedures Not Billed | New Claims reads each procedure, its plans and its claims | the claims |
 | Unfinalized Insurance Payments | Create Check and Delete EOB read the claim's payment | the claims |
 | Treatment Finder | the letters, filled from the patient's data | the forms |
@@ -241,13 +241,13 @@ Beside the saves, which move with their areas:
 
 The name of the patient chosen in Procedures Overpaid, Payment Plans Overcharged and Laser Labels comes through `NamesOfPatients`. Outstanding Insurance Claims no longer reads who works on which claim beside its report.
 
-**Beside the reports, not built yet,** as the client has no operation for them:
+**Beside the reports, not built yet.** None needs an operation of its own:
 
 | Part | What it reads | What it waits for |
 |---|---|---|
 | Patient Dashboard | the patient's texts, picture, insurance, appointments and tooth chart, each with questions of its own | one read of a dashboard for a patient. The two insurance boxes take their coverages from the same answer, not each by itself |
-| Dictation, where a dictation is stored | the patient's name, who speaks, today's visit and its group notes, and which of them the user may change | one read of the places for a note |
-| Manage module, messages and lights | the messages since a time, and those not acknowledged | `listSigMessages` |
+| Dictation, where a dictation is stored | the patient's name, who speaks, today's visit and its group notes, and which of them the user may change | `listProcedureGroupNotes`, with a filter for the day and, for each note, whether the user may change it; the patient and the day's visits by the plain reads of their tables |
+| Manage module, messages and lights | the messages since a time, and those not acknowledged | the plain list of the table, `listSigMessages`, which the specification has and the client not yet |
 
 **Dictation, the practice's own terms** (`SpeechPrompt.ReadTerms`: the abbreviations of the codes completed most often) are read, switched off, by `getSpeechTranscriber` with `PracticeTerms=true`: once for each sign-in, and only where
 `/speech/transcriber` lists the feature `PracticeTerms`. Elsewhere, or when it does not answer, the prompt has no terms, and the database is not asked. Tests: `DictationRulesTests`, `DictationHostTests`.
