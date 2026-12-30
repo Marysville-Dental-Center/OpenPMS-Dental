@@ -148,7 +148,6 @@ namespace ApiTrialTests.Reads {
 				"AppointmentCalls.IsPlainReadOn");
 			yield return MakeByPatient("Appointments.GetForPat","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },Appointments.GetForPat);
 			yield return MakeByPatient("Appointments.GetPatientData","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },Appointments.GetPatientData);
-			yield return MakeByPatient("Appointments.GetAppointmentsForPat","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },x => Appointments.GetAppointmentsForPat(x));
 			yield return MakeByPatient("Appointments.GetFutureSchedApts","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },x => Appointments.GetFutureSchedApts(x));
 			yield return MakeByPatient("Appointments.GetTodaysApptsForPat","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },Appointments.GetTodaysApptsForPat);
 			yield return MakeByPatient("Appointments.GetUnschedApptsForPat","AptNum",new[] { ApiRowTables.Get<Appointment>().List! },new[] { EnumPermType.AppointmentsModule },Appointments.GetUnschedApptsForPat);

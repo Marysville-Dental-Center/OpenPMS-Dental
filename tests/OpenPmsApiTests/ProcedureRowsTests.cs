@@ -202,7 +202,7 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(new[] { today },Appointments.GetTodaysApptsForPat(PATIENT).Select(x => x.AptNum).ToList());
 			CollectionAssert.AreEqual(new[] { unscheduled },Appointments.GetUnschedApptsForPat(PATIENT).Select(x => x.AptNum).ToList());
 			CollectionAssert.AreEqual(new[] { past,next },Appointments.GetAppointmentsForProcs(new List<Procedure> { new Procedure { AptNum=next,PlannedAptNum=past },new Procedure() }).Select(x => x.AptNum).ToList());
-			CollectionAssert.AreEqual(new[] { unscheduled,past,today,next },Appointments.GetAppointmentsForPat(PATIENT).Select(x => x.AptNum).ToList());
+			CollectionAssert.AreEqual(new[] { unscheduled,past,today,next },Appointments.GetPatientData(PATIENT).Select(x => x.AptNum).ToList());
 			Assert.AreEqual(5,_kit.TakeRequests().Count);
 		}
 

@@ -370,9 +370,6 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Appointment>>(MethodBase.GetCurrentMethod(),patNumArray);
 			}
-			if(Api.AppointmentsArea.AppointmentCalls.IsPlainReadOn()) {//PLAIN-READS
-				return Api.AppointmentsArea.AppointmentRows.GetOfPatients(patNumArray);
-			}
 			string command="SELECT * FROM appointment WHERE PatNum IN("+string.Join(",",patNumArray.Select(x => POut.Long(x)))+") ORDER BY AptDateTime";
 			return Crud.AppointmentCrud.TableToList(Db.GetTable(command));
 		}
