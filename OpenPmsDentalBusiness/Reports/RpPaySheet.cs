@@ -80,7 +80,8 @@ namespace OpenPmsDentalBusiness {
 			if(isGroupedByPatient) {
 				queryIns+=",patient.PatNum";
 			}
-			queryIns+=" ORDER BY claimpayment.PayType,claimproc.DateCP,lfname";
+			queryIns+=" ORDER BY claimpayment.PayType,claimproc.DateCP,lfname,claimproc.ClaimPaymentNum,carrier.CarrierName"//the parts of one check always in the same order
+				+(hasClinicsEnabled ? ",claimproc.ClinicNum" : "")+(doShowProvSeparate ? ",provider.ProvNum" : "")+(isGroupedByPatient ? ",patient.PatNum" : "");
 			if(!hasInsuranceTypes && listInsuranceTypes.Count==0) {
 				queryIns=DbHelper.LimitOrderBy(queryIns,0);
 			}
@@ -156,7 +157,8 @@ namespace OpenPmsDentalBusiness {
 			if(isGroupedByPatient) {
 				queryPat+=",patient.PatNum ";
 			}
-			queryPat+="ORDER BY payment.PayType,payment.PayDate,lfname";
+			queryPat+="ORDER BY payment.PayType,payment.PayDate,lfname,payment.PayNum"//the parts of one payment always in the same order
+				+(hasClinicsEnabled ? ",MIN(paysplit.ClinicNum)" : "")+(doShowProvSeparate ? ",provider.ProvNum" : "");
 			if(!hasPatientTypes && listPatientTypes.Count==0) {
 				queryPat=DbHelper.LimitOrderBy(queryPat,0);
 			}

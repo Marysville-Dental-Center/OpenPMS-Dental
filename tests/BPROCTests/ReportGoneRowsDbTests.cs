@@ -220,6 +220,40 @@ namespace BPROCTests {
 			}
 		}
 
+		///<summary>By clinic, then by provider, whatever was entered first; the names of the clinics and the numbers of the providers go the other way round.</summary>
+		[TestMethod]
+		public void Payments_ThePartsOfOnePayment_StandByClinicThenProvider() {
+			Prefs.UpdateBool(PrefName.EasyNoClinics,false);
+			string end=Unique("y");
+			long clinicNum1=ClinicT.CreateClinic("Z"+end).ClinicNum;
+			long clinicNum2=ClinicT.CreateClinic("A"+end).ClinicNum;
+			long provNum1=ProviderT.CreateProvider("Q1"+end);
+			long provNum2=ProviderT.CreateProvider("Q2"+end);
+			Assert.IsTrue(clinicNum1<clinicNum2 && provNum1<provNum2);
+			Patient patient=PatientT.CreatePatient(lName:"Parts"+end,fName:"Ann");
+			InsPlan insPlan=InsPlanT.CreateInsPlan(CarrierT.CreateCarrier(Unique("Parts Mutual ")).CarrierNum);
+			long insSubNum=InsSubT.CreateInsSub(patient.PatNum,insPlan.PlanNum).InsSubNum;
+			Payment payment=new Payment { PatNum=patient.PatNum,PayDate=TODAY,PayAmt=60,PayType=Defs.GetDefsForCategory(DefCat.PaymentTypes,true)[0].DefNum };
+			payment.PayNum=OpenPmsDentalBusiness.Crud.PaymentCrud.Insert(payment);
+			ClaimPayment claimPayment=new ClaimPayment { CheckDate=TODAY,CheckAmt=60,CheckNum="7",CarrierName="Parts",PayType=Defs.GetDefsForCategory(DefCat.InsurancePaymentType,true)[0].DefNum };
+			claimPayment.ClaimPaymentNum=OpenPmsDentalBusiness.Crud.ClaimPaymentCrud.Insert(claimPayment);
+			foreach((long clinicNum,long provNum,double amount) in new[] { (clinicNum2,provNum1,30.0),(clinicNum1,provNum2,20.0),(clinicNum1,provNum1,10.0) }) {
+				OpenPmsDentalBusiness.Crud.PaySplitCrud.Insert(new PaySplit { PayNum=payment.PayNum,PatNum=patient.PatNum,DatePay=TODAY,SplitAmt=amount,ClinicNum=clinicNum,ProvNum=provNum });
+				Procedure procedure=ProcedureT.CreateProcedure(patient,_procCode,ProcStat.C,"",100,TODAY);
+				ClaimProcT.CreateClaimProc(patient.PatNum,procedure.ProcNum,insPlan.PlanNum,insSubNum,TODAY,cps:ClaimProcStatus.Received);
+				DataCore.NonQ("UPDATE claimproc SET DateCP="+POut.Date(TODAY)+",InsPayAmt="+POut.Double(amount)+",ClaimPaymentNum="+POut.Long(claimPayment.ClaimPaymentNum)+",ClinicNum="+POut.Long(clinicNum)
+					+",ProvNum="+POut.Long(provNum)+" WHERE ProcNum="+POut.Long(procedure.ProcNum));
+			}
+			string Show(DataTable table) => string.Join(";",table.Rows.Cast<DataRow>().Where(x => x["lfname"].ToString()!.Contains(end)).Select(x => Convert.ToDouble(x["amt"],CultureInfo.InvariantCulture)
+				.ToString("0",CultureInfo.InvariantCulture)));
+			foreach(bool isByPatient in new[] { false,true }) {
+				Assert.AreEqual("10;20;30",Show(RpPaySheet.GetPatTable(TODAY,TODAY,NONE,NONE,NONE,true,true,true,isByPatient,true,true,true)),"patients, by patient: "+isByPatient);
+				Assert.AreEqual("10;20;30",Show(RpPaySheet.GetInsTable(TODAY,TODAY,NONE,NONE,NONE,NONE,true,true,true,true,isByPatient,true)),"insurance, by patient: "+isByPatient);
+				Assert.AreEqual("30;30",Show(RpPaySheet.GetPatTable(TODAY,TODAY,NONE,NONE,NONE,true,true,true,isByPatient,true,false,true)),"patients, providers together");
+				Assert.AreEqual("30;30",Show(RpPaySheet.GetInsTable(TODAY,TODAY,NONE,NONE,NONE,NONE,true,true,true,true,isByPatient,false)),"insurance, providers together");
+			}
+		}
+
 		///<summary>It has no amount, but its note is still missing. Without its patient nobody can write it.</summary>
 		[TestMethod]
 		public void IncompleteProcedureNotes_AProcedureWhoseCodeIsGone_IsListedWithItsDate() {
