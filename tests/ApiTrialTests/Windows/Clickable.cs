@@ -703,7 +703,7 @@ namespace ApiTrialTests.Windows {
 		#endregion The text that is changed before a Save
 
 		///<summary>A double click begins with a click, and some windows note the row there.</summary>
-		private static void SelectRow(GridOD gridOD,int row) {
+		internal static void SelectRow(GridOD gridOD,int row) {
 			if(gridOD.SelectionMode==OpenPmsDental.UI.GridSelectionMode.OneCell) {
 				gridOD.SetSelected(new System.Drawing.Point(0,row));
 			}

@@ -49,3 +49,11 @@ FormMaintItemEdit	textAnchor	{today}
 FormEhrVaccinePatEdit	comboVaccine	#0
 FormMedicationEdit	butRxNormSelect	pick
 FormEhrLabOrderEdit2014	butServicePicker	pick
+InputBox	textBox0	25.00
+InputBox	textBox1	25.00
+FormApptEdit	textNote	{word}
+FormApptEdit	comboProvHyg	#1
+FormRxEdit	textNotes	{word}
+FormRxEdit	comboProv	#1
+FrmRefAttachEdit	textNote	{word}
+FrmRefAttachEdit	comboProvNum	#1

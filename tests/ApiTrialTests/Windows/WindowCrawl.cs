@@ -10,6 +10,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Windows.Forms;
 using CodeBase;
+using OpenPmsDental.UI;
 using OpenPmsDental;
 using OpenPmsDentalBusiness;
 using WindowChecksTests;
@@ -55,8 +56,10 @@ namespace ApiTrialTests.Windows {
 		private readonly string[] _arrayWords;
 		private readonly DateTime _dateTimeLimit;
 		private readonly long _patNum;
+		private readonly string _folder;
 
-		public WindowCrawl(Ui ui,CrawlJournal crawlJournal,RequestRecorder? requestRecorder,List<NotPressed> listNotPressed,string words,DateTime dateTimeLimit,long patNum) {
+		public WindowCrawl(Ui ui,CrawlJournal crawlJournal,RequestRecorder? requestRecorder,List<NotPressed> listNotPressed,string words,DateTime dateTimeLimit,long patNum,string folder="") {
+			_folder=folder;
 			_ui=ui;
 			_crawlJournal=crawlJournal;
 			_requestRecorder=requestRecorder;
@@ -72,6 +75,9 @@ namespace ApiTrialTests.Windows {
 
 		///<summary>True when nothing is left; false when the time is up.</summary>
 		public bool Run() {
+			if(_arrayWords.Contains(SomebodyElse.WORD) && !_crawlJournal.Lines.Any(x => x.Window==SomebodyElse.WORD)) {
+				RunSomebodyElse();
+			}
 			foreach(CrawlLine crawlLine in _crawlJournal.GetUnfinished().Where(x => x.Window!=MAIN)) {
 				if(IsTimeUp) {
 					return false;
@@ -128,6 +134,87 @@ namespace ApiTrialTests.Windows {
 			}
 			return result;
 		}
+
+		#region Somebody else in between
+		///<summary>Two records are opened here, changed by somebody else, and saved here: with No to the question, and once more with Yes.</summary>
+		private void RunSomebodyElse() {
+			void Note(string what,string expected,string found,CrawlLine crawlLinePress) {
+				_crawlJournal.Add(new CrawlLine { Kind=CrawlLineKind.SaveChecked,Window=SomebodyElse.WORD,Key=what,Text=expected,Why=found==expected ? CrawlJournal.KEPT : "NOT AS EXPECTED: "+found,
+					Messages=crawlLinePress.Messages,Requests=crawlLinePress.Requests,Exceptions=crawlLinePress.Exceptions });
+			}
+			ChoosePatient();
+			PressMain("module:TreatPlan");
+			long treatPlanNum=Ask(() => {
+				ControlTreat controlTreat=Ui.AllControls(Control.FromHandle(GetMain())).OfType<ControlTreat>().First();
+				GridOD gridPlans=(GridOD)Ui.GetField(controlTreat,"gridPlans");
+				TextBoxBase textNote=(TextBoxBase)Ui.GetField(controlTreat,"textNote");
+				for(int i=0;i<gridPlans.ListGridRows.Count;i++) {
+					Clickables.SelectRow(gridPlans,i);
+					if(!textNote.ReadOnly) {
+						return ((List<TreatPlan>)Ui.GetField(controlTreat,"_listTreatPlans"))[i].TreatPlanNum;
+					}
+				}
+				return 0;
+			});
+			WaitUntilQuiet(Stopwatch.StartNew());
+			foreach(bool isYes in new[] { false,true }) {
+				if(treatPlanNum==0) {
+					Note("the note of a treatment plan","a plan whose note can be typed","none",new CrawlLine());
+					break;
+				}
+				string mine="Typed here, "+(isYes ? "Yes" : "No"),theirs="Somebody else's, "+(isYes ? "Yes" : "No");
+				CrawlLine crawlLine=new CrawlLine();
+				Ask(() => {
+					TextBoxBase textNote=(TextBoxBase)Ui.GetField(Ui.AllControls(Control.FromHandle(GetMain())).OfType<ControlTreat>().First(),"textNote");
+					textNote.Focus();
+					textNote.Text=mine;
+					return true;
+				});
+				SomebodyElse.Ask(_folder,SomebodyElse.NOTE,treatPlanNum,theirs);
+				IsAnsweredYes=isYes;
+				Press(GetMain(),MAIN,new Clickable { Key="the note is left",Press=() => Ui.AllControls(Control.FromHandle(GetMain())).OfType<ControlTreat>().First().UpdateTPNoteIfNeeded() },crawlLine,out _);
+				IsAnsweredYes=false;
+				Note("the note of a treatment plan, answered "+(isYes ? "Yes" : "No")+": stored",isYes ? mine : theirs,SomebodyElse.Ask(_folder,SomebodyElse.NOTE_STORED,treatPlanNum),crawlLine);
+				Note("the note of a treatment plan, answered "+(isYes ? "Yes" : "No")+": shown",isYes ? mine : theirs,
+					Ask(() => ((TextBoxBase)Ui.GetField(Ui.AllControls(Control.FromHandle(GetMain())).OfType<ControlTreat>().First(),"textNote")).Text),new CrawlLine());
+				CloseAll();
+			}
+			PressMain("module:Account");
+			List<IntPtr> listKeep=GetWindows();
+			foreach(bool isYes in new[] { false,true }) {
+				Clickable? clickableRow=FindAgain(GetMain(),MAIN,"ControlAccount/gridAutoOrtho:first row");
+				CrawlLine crawlLine=new CrawlLine();
+				IntPtr hwnd=clickableRow==null ? IntPtr.Zero : Press(GetMain(),MAIN,clickableRow,crawlLine,out _);
+				if(hwnd==IntPtr.Zero) {
+					Note("the fee of Auto Ortho","its window","none",crawlLine);
+					break;
+				}
+				long patPlanNum=Ask(() => ((PatPlan)Ui.GetField(Control.FromHandle(hwnd),"_patPlan")).PatPlanNum);
+				string mine=isYes ? "72" : "71",theirs=isYes ? "62" : "61";
+				AskTyping(crawlLine,() => Clickables.Type(Control.FromHandle(hwnd),"textFee",mine));
+				SomebodyElse.Ask(_folder,SomebodyElse.FEE,patPlanNum,theirs);
+				CrawlLine crawlLineSave=new CrawlLine();
+				IsAnsweredYes=isYes;
+				Clickable? clickableSave=FindIn(hwnd).FirstOrDefault(x => x.Kind==ClickKind.Save);
+				IntPtr hwndAfter=clickableSave==null ? IntPtr.Zero : Press(hwnd,"FormOrthoPat",clickableSave,crawlLineSave,out _);
+				IsAnsweredYes=false;
+				string stored=SomebodyElse.Ask(_folder,SomebodyElse.FEE_STORED,patPlanNum);
+				Note("the fee of Auto Ortho, answered "+(isYes ? "Yes" : "No")+": stored",isYes ? mine : theirs,stored.Split(' ')[0],crawlLineSave);
+				if(!isYes) {
+					Note("the fee of Auto Ortho, answered No: the window comes again with what was typed","71",hwndAfter==IntPtr.Zero ? "no window" : Ask(() => Clickables.ReadText(Control.FromHandle(hwndAfter),"textFee"))??"",new CrawlLine());
+				}
+				CloseBut(listKeep);
+			}
+		}
+
+		private void PressMain(string key) {
+			Clickable? clickable=FindIn(GetMain()).FirstOrDefault(x => x.Key==key);
+			if(clickable!=null) {
+				Press(GetMain(),MAIN,clickable,new CrawlLine(),out _);
+			}
+			CloseAll();
+		}
+		#endregion Somebody else in between
 
 		///<summary>Instead of Run: the windows that no run reached, one after the other (DirectOpen). True when nothing is left.</summary>
 		public bool RunDirect(List<Clickable> listClickables) {
@@ -204,7 +291,7 @@ namespace ApiTrialTests.Windows {
 						_crawlJournal.Add(new CrawlLine { Kind=CrawlLineKind.NotPressed,Window=window,Key=clickable.Key,Text=clickable.Text,Why=why });
 					}
 				}
-				Clickable? clickableNext=listClickables.Where(x => !_hashSetDone.Contains(CrawlJournal.GetName(window,x.Key)) && IsWanted(window,x)).OrderBy(x => x.Kind).ThenBy(GetOrderOfClinic).FirstOrDefault();
+				Clickable? clickableNext=listClickables.Where(x => !_hashSetDone.Contains(CrawlJournal.GetName(window,x.Key)) && IsWanted(window,x)).OrderBy(x => _regexFewerRows.IsMatch(x.Key) ? ClickKind.Tab : x.Kind).ThenBy(GetOrderOfClinic).FirstOrDefault();
 				if(clickableNext!=null && clickableNext.Kind==ClickKind.Save && GetHidden(window,listClickables)!=null) {
 					clickableNext=null;//what other tabs have comes before the save
 				}
@@ -242,6 +329,9 @@ namespace ApiTrialTests.Windows {
 		}
 
 		///<summary>Of the main window, in a run that was asked for only some.</summary>
+		///<summary>They leave out rows of the Account: only after its rows.</summary>
+		private static readonly Regex _regexFewerRows=new Regex(@"^ControlAccount/but(Today|\d+days)$",RegexOptions.CultureInvariant);
+
 		private bool IsWanted(string window,Clickable clickable) {
 			return window!=MAIN || _arrayWords.Length==0 || clickable.Kind==ClickKind.Tab || _arrayWords.Any(x => clickable.Key.Contains(x,StringComparison.OrdinalIgnoreCase));
 		}
@@ -415,12 +505,17 @@ namespace ApiTrialTests.Windows {
 			if(_saveToCheck.window!="" && _saveToCheck.window==crawlLine.Opened) {
 				CheckSave(hwnd,window,clickable,listKeep);
 			}
-			if(_newToCheck.window!="" && _newToCheck.window==crawlLine.Opened) {
-				CheckNew(hwnd,window,clickable,listRowsBefore,listKeep);
+			//A small box or a list that asked something first is gone by now: the window before it has the new row.
+			if(_newToCheck.window!="" && (_newToCheck.window==crawlLine.Opened || _isNewForWindowBefore)) {
+				_isNewForWindowBefore=!Native.IsWindowVisible(hwnd) && listWay.Count>0;
+				if(!_isNewForWindowBefore) {
+					CheckNew(hwnd,window,clickable,listRowsBefore,listKeep);
+				}
 			}
 		}
 
 		///<summary>A window whose Save closed it with a new record, or with another name, until the one that opened it was looked through for its row.</summary>
+		private bool _isNewForWindowBefore;
 		private (string window,string name,string after,bool isNew) _newToCheck=("","","",false);
 		///<summary>Every box of the window whose Save was pressed last, as it was sent.</summary>
 		private Dictionary<string,string> _dictAtSave=new Dictionary<string,string>();
@@ -510,10 +605,7 @@ namespace ApiTrialTests.Windows {
 			}
 			else {
 				string? shown=ReadShown();
-				string others=Ask(() => ReadOthers(hwndOpened,name));
-				List<string> listOthers=others.Split('|').ToList();
-				string different=string.Join(", ",_othersAtSave.Split('|').Where(x => !x.EndsWith("=",StringComparison.Ordinal) && !listOthers.Contains(x)).Select(x => x.Split('=')[0]+": "+Shorten(x.Substring(x.IndexOf('=')+1))
-					+" -> "+Shorten(listOthers.FirstOrDefault(y => y.Split('=')[0]==x.Split('=')[0])?.Split('=').Last()??"not shown")).Take(6));
+				string different=DescribeDifferent(dictAtSave,ReadEverything(hwndOpened),name);
 				crawlLine.Why=name!="" && !Clickables.IsSame(shown,after) ? "NOT KEPT in the new record"+(listNew.Count>1 ? " (or in "+(Math.Min(listNew.Count,NEW_ROWS)-1)+" other new rows)" : "")+", it shows: "+Shorten(shown??"nothing") : different=="" ? CrawlJournal.KEPT : name!="" ? CrawlJournal.KEPT+", but other fields differ: "+different
 					: "opens; fields differ: "+different;
 			}
@@ -644,10 +736,11 @@ namespace ApiTrialTests.Windows {
 			CrawlLine crawlLineAgain=new CrawlLine();
 			IntPtr hwndOpened=PressChosen(hwnd,window,clickableAgain,crawlLineAgain);
 			string? shown=hwndOpened==IntPtr.Zero || GetTypeName(hwndOpened)!=saved ? null : Ask(() => Control.FromHandle(hwndOpened) is Control control ? Clickables.ReadTextAgain(control,name) : null);
+			string different=shown==null ? "" : DescribeDifferent(_dictAtSave,ReadEverything(hwndOpened),name);
 			string others=shown==null ? "" : Ask(() => Control.FromHandle(hwndOpened) is Control control ? Clickables.ReadOtherTexts(control,name) : "");
 			_crawlJournal.Add(new CrawlLine { Kind=CrawlLineKind.SaveChecked,Window=saved,Key=name,Text=after,Requests=crawlLineAgain.Requests,Messages=crawlLineAgain.Messages,
 				Way=new List<CrawlStep> { new CrawlStep { Window=window,Key=clickableAgain.ToString() } },
-				Why=Clickables.IsSame(shown,after) ? CrawlJournal.KEPT : shown==null ? (hwndOpened==IntPtr.Zero ? "did not open again" : "opened again without the box in which it was typed") : crawlLineAgain.Requests.Any(x => x.StartsWith("getNew",StringComparison.Ordinal) || x.StartsWith("fill",StringComparison.Ordinal))
+				Why=Clickables.IsSame(shown,after) ? CrawlJournal.KEPT+(different=="" ? "" : ", but other fields differ: "+different) : shown==null ? (hwndOpened==IntPtr.Zero ? "did not open again" : "opened again without the box in which it was typed") : crawlLineAgain.Requests.Any(x => x.StartsWith("getNew",StringComparison.Ordinal) || x.StartsWith("fill",StringComparison.Ordinal))
 					? "a new one opened, not the saved one" : shown==before ? (others==_othersAtSave ? "NOT KEPT, it shows what was there before" : "other fields are different too, so perhaps another record") : "another text, so perhaps another record: "+Shorten(shown) });
 			CloseBut(listKeep);
 		}
@@ -749,6 +842,11 @@ namespace ApiTrialTests.Windows {
 				IntPtr hwndOpened=PressChosen(hwnd,window,clickableAgain,new CrawlLine());
 				return hwndOpened!=IntPtr.Zero && GetTypeName(hwndOpened)==saved ? hwndOpened : IntPtr.Zero;
 			}
+		}
+
+		///<summary>Of the boxes that are there both times, lists and marks too: what was sent, and what is shown.</summary>
+		private static string DescribeDifferent(Dictionary<string,string> dictAtSave,Dictionary<string,string> dictAgain,string name) {
+			return string.Join(", ",dictAtSave.Where(x => x.Key!=name && x.Value!="" && dictAgain.TryGetValue(x.Key,out string? again) && !Clickables.IsSame(again,x.Value)).Select(x => x.Key+": "+Shorten(x.Value)+" -> "+Shorten(dictAgain[x.Key])).Take(8));
 		}
 
 		///<summary>A long list, as of codes, shows nothing until somebody searches.</summary>

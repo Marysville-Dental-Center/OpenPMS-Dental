@@ -112,6 +112,7 @@ namespace ApiTrialTests.Windows {
 		public void Run() {
 			WindowCrawlOrder windowCrawlOrder=Prepare();
 			Dictionary<string,HashSet<string>> dictStoredBefore=ReadStored();
+			using SomebodyElse? somebodyElse=Words.Contains(SomebodyElse.WORD,StringComparison.Ordinal) ? new SomebodyElse(_trialDatabaseAddress,_folder) : null;
 			int countNoProgress=0;
 			while(true) {
 				int countBefore=new CrawlJournal(_folder).Lines.Count(x => x.Kind!=CrawlLineKind.Process);
@@ -138,7 +139,7 @@ namespace ApiTrialTests.Windows {
 
 		///<summary>Money, appointments and prescriptions: what a Save sent is held against what the kit's own database has afterwards, where the window cannot be opened again.</summary>
 		private static readonly string[] _arrayStored=new[] { "payment","paysplit","claimpayment","claimproc","adjustment","payplan","payplancharge","installmentplan","creditcard","repeatcharge","appointment","schedule","scheduleop",
-			"reqstudent","labcase","clockevent","timeadjust","rxpat","refattach","procedurelog","etrans","etrans835attach","deposit","discountplan","feesched" };
+			"reqstudent","patplan","treatplan","labcase","clockevent","timeadjust","rxpat","refattach","procedurelog","etrans","etrans835attach","deposit","discountplan","feesched" };
 
 		///<summary>The rows of these tables as text; the time of the last change is left out.</summary>
 		private Dictionary<string,HashSet<string>> ReadStored() {
@@ -240,7 +241,7 @@ namespace ApiTrialTests.Windows {
 				+"UPDATE preference SET ValueString='0' WHERE PrefName IN('EasyHideCapitation','EasyHideMedicaid','EasyHidePublicHealth','EasyHideDentalSchools','EasyHideHospitals','EasyHideInsurance',"
 				+"'EasyHideClinical','EasyHideRepeatCharges','EasyBasicModules');"
 				+"UPDATE preference SET ValueString='1' WHERE PrefName IN('ShowFeatureEhr','ShowFeatureMedicalInsurance','ShowFeatureSuperfamilies','ShowFeaturePatientClone','ShowFeatureEnterprise',"
-				+"'ShowFeatureReactivations','ShowFeeSchedGroups','EraShowControlIdFilter');"
+				+"'ShowFeatureReactivations','ShowFeeSchedGroups','EraShowControlIdFilter','OrthoEnabled');"
 				//Its tables are not in the schema: every window of it stops there.
 				+"UPDATE preference SET ValueString='0' WHERE PrefName='ChildDaycare'",mySqlConnection);
 			mySqlCommand.Parameters.AddWithValue("@password",Authentication.GenerateLoginDetails(PASSWORD,HashTypes.SHA3_512).ToString());
@@ -293,6 +294,10 @@ namespace ApiTrialTests.Windows {
 			mySqlCommandClone.Parameters.AddWithValue("@clone",(int)PatientLinkType.Clone);
 			mySqlCommandClone.ExecuteNonQuery();
 			GiveCodes(mySqlConnection);
+			using(MySqlCommand mySqlCommandOrtho=new MySqlCommand("UPDATE patplan SET OrthoAutoFeeBilledOverride=50 WHERE PatNum=@patNum",mySqlConnection)) {//a fee of the patient's own can be typed over
+				mySqlCommandOrtho.Parameters.AddWithValue("@patNum",patNum);
+				mySqlCommandOrtho.ExecuteNonQuery();
+			}
 			GiveEraWithTwoPayments(mySqlConnection);
 		}
 

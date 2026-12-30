@@ -230,7 +230,7 @@ namespace ApiTrialTests.Windows {
 			crawlJournal.Add(crawlLine);
 			try {
 				WindowCrawl windowCrawl=new WindowCrawl(_programDriver.UiCur,crawlJournal,_requestRecorder,NotPressed.ReadFile(_windowCrawlOrder.PathNotPressed),_windowCrawlOrder.Words,_windowCrawlOrder.Limit,
-					_windowCrawlOrder.PatNum);
+					_windowCrawlOrder.PatNum,_windowCrawlOrder.Folder);
 				if(_windowCrawlOrder.Direct!=null) {
 					return windowCrawl.RunDirect(_programDriver.UiCur.Invoke(() => DirectOpen.Find(_windowCrawlOrder.Direct,_windowCrawlOrder.PatNum),60000)) ? ANSWER_DONE : ANSWER_TIME;
 				}
