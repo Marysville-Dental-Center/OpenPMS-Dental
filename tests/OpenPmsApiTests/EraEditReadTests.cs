@@ -41,7 +41,8 @@ namespace OpenPmsApi.Tests {
 		public void TheWindowsShowTheSame() {
 			AssertSame(EraRig.MESSAGE);
 			List<string> listLines=EraRig.Show(EraRig.Read(EraRig.MESSAGE).X835);
-			Assert.IsTrue(listLines.Count>40,"The message has everything that is compared: "+listLines.Count);
+			//The ERA 4, the adjustments of the provider 2, four claims 8, their five lines 10, adjustments 9 (one of 0 is not shown), amounts and remarks 3
+			Assert.AreEqual(36,listLines.Count,"The message has everything that is compared:\r\n"+string.Join("\r\n",listLines));
 		}
 
 		[TestMethod]
