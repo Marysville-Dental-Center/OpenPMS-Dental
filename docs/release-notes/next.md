@@ -1464,6 +1464,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 ([port note](../port-notes/BUGS-CHART.md))
 
 - **Chart, Progress Notes:** on a screen at 125% or more, a description or note could lose its last line. Every line is shown now.
+- **Chart, Progress Notes, with a zoom other than 100%:** after printing, or after the zoom was changed, descriptions and notes could lose lines, or have empty space below them, until the list was filled again. The printout has the
+  same pages at every zoom.
 - **Database Maintenance, Notes White Space and Spec Char** no longer change signed procedure notes and commlogs, which made their signatures show as invalid. The log names the signed ones that were left as they are. Signatures
   an earlier run has broken are not repaired; an administrator can list them ([how](../port-notes/BUGS-SIGNED-NOTES.md#signatures-already-broken)).
 - Database Maintenance: zero dates are now repaired everywhere. In commlogs, payments, prescriptions and a dozen other places they came back after each Fix. A signed entry keeps its date and is named in the log.

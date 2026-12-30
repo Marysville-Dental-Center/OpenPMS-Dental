@@ -248,6 +248,90 @@ namespace UiRefreshTests {
 			});
 		}
 
+		private static int[] GetHeights(GridOld gridOld) {
+			return gridOld.ListGridRows.Select(x => x.State.HeightMain*10000+x.State.HeightNote).ToArray();
+		}
+
+		///<summary>As the list does by itself, with the letters that it has now.</summary>
+		private static void MeasureOnTheScreen(GridOld gridOld) {
+			using Graphics g=gridOld.CreateGraphics();
+			Call(gridOld,"ComputeRows",g);
+		}
+
+		///<summary>Another zoom, and back: the rows are at once what they are after the list is filled again. They were measured in the letters of the zoom before.</summary>
+		[TestMethod]
+		public void AnotherZoom_MeasuresTheRowsInItsOwnLetters() {
+			IconRendererTests.RunSta(() => {
+				foreach(float scale in new[] { 1f,1.5f }) {
+					using GridOld gridOld=NewProgressNotes(scale,300,60);
+					int[] arrayHeightsBefore=null!;
+					foreach(float zoom in new[] { 1.2f,0.8f,1f,1.4f }) {
+						gridOld.SetScaleAndFont(scale,zoom);
+						int[] arrayHeights=GetHeights(gridOld);
+						if(arrayHeightsBefore!=null) {
+							CollectionAssert.AreNotEqual(arrayHeightsBefore,arrayHeights,"the zoom counts");
+						}
+						MeasureOnTheScreen(gridOld);
+						CollectionAssert.AreEqual(GetHeights(gridOld),arrayHeights,"scale "+scale+", zoom "+zoom);
+						arrayHeightsBefore=arrayHeights;
+					}
+				}
+			});
+		}
+
+		///<summary>The first printout and one more of the same list, whose heights are those that the first one left. isAsTheChart: the size and letters of 100% before each page, and its own again
+		///after it, as the Chart does; else the list sees to it itself, and has the width of 100% all along, for its last column takes what is left.</summary>
+		private static string PrintTwice(GridOld gridOld,float scale,float zoom,bool isAsTheChart) {
+			using MemoryStream memoryStream=new MemoryStream();
+			string pages="";
+			for(int i=0;i<2;i++) {
+				int yPos=-1;
+				for(int page=0;yPos==-1;page++) {
+					Assert.IsTrue(page<20,"the printout ends");
+					using Bitmap bitmap=new Bitmap(850,1100);
+					bitmap.SetResolution(100,100);
+					Size size=gridOld.Size;
+					if(isAsTheChart) {
+						gridOld.Size=new Size(WIDTH,300);
+						gridOld.SetScaleAndFont(1f,1f);
+					}
+					using(Graphics g=Graphics.FromImage(bitmap)) {
+						g.Clear(Color.White);
+						yPos=gridOld.PrintPage(g,page,new Rectangle(50,50,750,1000),100,true);
+					}
+					if(isAsTheChart) {
+						gridOld.Size=size;
+						gridOld.SetScaleAndFont(scale,zoom);
+					}
+					bitmap.Save(memoryStream,ImageFormat.Png);
+					pages+=yPos==-1 ? "+" : yPos+" ";
+				}
+			}
+			return pages+Convert.ToBase64String(System.Security.Cryptography.SHA256.HashData(memoryStream.ToArray()));
+		}
+
+		///<summary>Every page is measured as at 100%. The pages after the first one were measured in the letters of the zoom, or on the screen in place of the paper.</summary>
+		[TestMethod]
+		public void ThePrintout_IsTheSame_AtEveryZoom_OnEveryPage() {
+			IconRendererTests.RunSta(() => {
+				List<string> listPrintouts=new List<string>();
+				foreach((float scale,float zoom) in new[] { (1f,1f),(1f,1.2f),(1f,0.8f),(1.5f,1f),(1.5f,1.2f) }) {
+					foreach(bool isAsTheChart in new[] { false,true }) {
+						using GridOld gridOld=NewProgressNotes(scale,300,60);
+						gridOld.Size=isAsTheChart ? new Size((int)(WIDTH*scale*zoom),(int)(300*scale*zoom)) : new Size(WIDTH,300);
+						gridOld.SetScaleAndFont(scale,zoom);
+						Call(gridOld,"ComputeColumns");
+						MeasureOnTheScreen(gridOld);
+						int[] arrayHeights=GetHeights(gridOld);
+						listPrintouts.Add(PrintTwice(gridOld,scale,zoom,isAsTheChart));
+						CollectionAssert.AreEqual(arrayHeights,GetHeights(gridOld),"the rows on the screen after the printout, scale "+scale+", zoom "+zoom);
+					}
+				}
+				StringAssert.StartsWith(listPrintouts[0],"+","more than one page");
+				Assert.AreEqual(1,listPrintouts.Distinct().Count(),string.Join("\n",listPrintouts));
+			});
+		}
+
 		///<summary>At 100% nothing about the measuring has changed, so its time is the time from before. The time is written into the test's output.</summary>
 		[TestMethod]
 		public void ManyNotes_AreMeasured_AsFastAsAt100() {

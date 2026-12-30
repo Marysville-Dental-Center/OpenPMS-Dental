@@ -38,7 +38,7 @@ Tests: `UiPixelsTests` in `UiRefreshTests` sets both resolutions itself, so it s
 
 **The Chart's Progress Notes lost the last line of a description or a note** (`GridOld`), found on 2026-12-29 by a test, not in the photographs. The list measured its texts in the letters of 100% in columns of the screen's scale, so a text that just fitted into its lines there
 had one line too few on the screen, and what belonged on it was not shown. Short texts and clearly longer ones were right, and so were group notes, whose lines come from their typing box. It measures in the letters it paints with now, as `GridOD` always has; at 100%, and on paper, nothing
-changes. `ProgressNotesRowTests` (`UiRefreshTests`) paints the list at 100, 125, 150 and 175% and compares each text with the same text painted alone. The Chart's Progress Notes are the only list of the program that is a `GridOld`.
+changes. `ProgressNotesRowTests` (`UiRefreshTests`) paints the list at 100, 125, 150 and 175% and compares each text with the same text painted alone. The Chart's Progress Notes are the only list of the program that is a `GridOld`. With another zoom the list measured its rows before it made the letters of that zoom (`SetScaleAndFont`); that is corrected too, and every page of its printout is measured as at 100%.
 
 ## Every place
 

@@ -162,6 +162,8 @@ namespace OpenPmsDental.UI {
 		private bool _isPrinting;
 		///<summary>True when the row heights were last computed with the print fonts (a printout, a sheet), false when with the screen fonts.</summary>
 		private bool _areRowHeightsForPrint;
+		///<summary>The first page of this printout was measured with the paper's Graphics, not the screen's (a grid printed again).</summary>
+		private bool _isPrintoutMeasuredOnPaper;
 		///<summary>The links added to the ContextMenuStrip the last time it opened, removed before the next links are added.</summary>
 		private List<ToolStripItem> _listToolStripItemLinks;
 		///<summary>The grid's own right-click menu, made on the first right click when no caller set a menu. Disposed with the grid.</summary>
@@ -2832,6 +2834,7 @@ namespace OpenPmsDental.UI {
 			if(Width==0 || Height==0){
 				return;
 			}
+			SetFonts();
 			//The screen's title and header heights follow the font tokens (UI-5); a multiline header grows from it below.
 			if(_titleVisible) {
 				_heightTitle=GridScreenLook.GetHeightTitle96();
@@ -2914,6 +2917,10 @@ namespace OpenPmsDental.UI {
 			//patient with a shorter insurance grid did not properly update the vertical scroll position, resulting in a seemingly blank insurance grid 
 			//until the user scrolls vertically.  This made it seem like the second patient did not have insurance.
 			ScrollValue=vScroll.Value;
+		}
+
+		///<summary>The fonts for the zoom that the grid has now. Whatever is measured with them comes after it: the rows and a header of several lines.</summary>
+		private void SetFonts() {
 			_fontCell?.Dispose();
 			_fontCellBold?.Dispose();
 			_fontUnderline?.Dispose();
@@ -3641,8 +3648,13 @@ namespace OpenPmsDental.UI {
 			float scaleMS=_scaleMS;
 			float zoomLocal=_zoomLocal;
 			SetScaleAndFont(1,1);
-			if(_printedRows==0) {
-				//set row heights 4% larger when printing:
+			bool areScreenHeightsBack=scaleMS!=1 || zoomLocal!=1 || !_areRowHeightsForPrint;//since the page before: the heights are not that page's
+			bool isMeasuredOnPaper=_printedRows==0 || (pageNumber>0 && _isPrintoutMeasuredOnPaper);
+			if(pageNumber==0) {
+				_isPrintoutMeasuredOnPaper=isMeasuredOnPaper;
+			}
+			if(_printedRows==0 || (isMeasuredOnPaper && areScreenHeightsBack)) {
+				//set row heights 4% larger when printing. Every page of a printout is measured alike, at each scale and zoom as at 100%:
 				ComputeRows(g);
 			}
 			else if(!_areRowHeightsForPrint && !AreScreenFontsThePrintFonts()) {
@@ -3974,6 +3986,7 @@ namespace OpenPmsDental.UI {
 			}
 			_scaleMS = scaleMS;
 			_zoomLocal=zoomLocal;
+			SetFonts();//before the rows: measured in the letters of the zoom before, they were too low for their text, or too high
 			ComputeColumns();
 			using Graphics g=this.CreateGraphics();
 			ComputeRows(g);
