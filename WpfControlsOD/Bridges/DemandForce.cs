@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.Text;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
-using System.Xml;
+using OpenPmsDentalBusiness.Api.ProgramLinks;
 using System.Collections.Generic;
 using System.Threading;
 using CodeBase;
@@ -30,12 +30,17 @@ namespace OpenPmsDental.Bridges {
 			if(MessageBox.Show(Lang.g("DemandForce","This may take 20 minutes or longer")+".  "+Lang.g("DemandForce","Continue")+"?","",MessageBoxButtons.OKCancel)!=DialogResult.OK) {
 				return;
 			}
+			string error=null;
 			ProgressWin progressWin=new ProgressWin();
-			progressWin.ActionMain=() => InstanceBridgeExport();
+			progressWin.ActionMain=() => error=InstanceBridgeExport();
 			progressWin.ShowDialog();
 			if(progressWin.IsCancelled){
 				MessageBox.Show(Lang.g("DemandForce","Export cancelled")+". "+Lang.g("DemandForce","Partially created file has been deleted")+".");
 				CheckCreatedFile(CodeBase.ODFileUtils.CombinePaths(Path.GetDirectoryName(_path),"extract.xml"));
+				return;
+			}
+			if(error!=null) {//without the file the other program would take over nothing, or an old one
+				MessageBox.Show(Lang.g("DemandForce","Export file creation failed")+". "+error);
 				return;
 			}
 			MessageBox.Show(Lang.g("DemandForce","Export complete")+". "+Lang.g("DemandForce","Press OK to launch DemandForce")+".");
@@ -48,171 +53,36 @@ namespace OpenPmsDental.Bridges {
 		}
 
 
-		private static void InstanceBridgeExport() {
-			string dir=Path.GetDirectoryName(_path);
-			string extract=CodeBase.ODFileUtils.CombinePaths(dir,"extract.xml");
+		///<summary>Null when the file is there, else why not.</summary>
+		private static string InstanceBridgeExport() {
+			string extract=CodeBase.ODFileUtils.CombinePaths(Path.GetDirectoryName(_path),"extract.xml");
 			CheckCreatedFile(extract);
-			double linesProcessedCount=0;
-			string licenseKey=OpenPmsDentalBusiness.VendorDirect.ProgramLinks.ProgramLinkSecrets.GetDemandForceLicenseKey();
-			//The management system version DemandForce reads: the Open Dental compatibility version, not the release version ("0.0").
-			string versionCur=ForkVersions.CompatVersion.ToString();
-			string extractDateTime=DateTime.Now.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffK");
-			Dictionary<long,DateTime> dateLastVisit=Appointments.GetDateLastVisit();
-			Dictionary<long,List<Appointment>> allPatApts=Appointments.GetAptsForPats(DateTime.Now.ToUniversalTime(),DateTime.Now.AddDays(210).ToUniversalTime());//appointments from todays date forward 210 days
-			Dictionary<long,List<long>> allAptProcNums=Appointments.GetCodeNumsAllApts();
-			long[] arrayPatNums=Patients.GetAllPatNums(false);
-			Patient patient;
-			Appointment apt;
-			List<Appointment> listApts;
-			List<long> listProcNums;
-			double totalLines=CalculateTotalLinesOfCode(arrayPatNums,allAptProcNums,allPatApts);
 			ODEvent.Fire(ODEventType.ProgressBar,"Executing the bridge to DemandForce");
+			string extractPart=extract+".part";//under its own name only when it is whole
 			try {
-				StringBuilder strb=new StringBuilder();
-				XmlWriterSettings settings=new XmlWriterSettings();
-				settings.Encoding=Encoding.UTF8;
-				settings.Indent=true;
-				settings.IndentChars="   ";
-				settings.NewLineChars="\r\n";
-				settings.OmitXmlDeclaration=true;
-				XmlWriter writer=XmlWriter.Create(strb,settings);
-				writer.WriteRaw("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\r\n");
-				writer.WriteStartElement("DemandForce");
-				writer.WriteAttributeString("licenseKey",licenseKey);
-				writer.WriteAttributeString("scope","full");
-				writer.WriteStartElement("Business");
-				writer.WriteStartElement("Extract");
-				writer.WriteAttributeString("extractDateTime",extractDateTime);
-				writer.WriteAttributeString("managementSystemName","Open Dental");
-				writer.WriteAttributeString("managementSystemVersion",versionCur);
-				writer.WriteEndElement();//Extract
-				for(int i=0;i<arrayPatNums.Length;i++) {
-					patient=Patients.GetPat(arrayPatNums[i]);
-					writer.WriteStartElement("Customer");
-					writer.WriteAttributeString("id",patient.PatNum.ToString());
-					if(patient.ChartNumber!="") {
-						writer.WriteAttributeString("chartId",patient.ChartNumber);
-					}
-					if(dateLastVisit.ContainsKey(patient.PatNum)) {//Need input. Will it ever be null? Or will it check empty string? 
-						writer.WriteAttributeString("lastVisit",dateLastVisit[patient.PatNum].ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffK"));
-					}
-					else {
-						writer.WriteAttributeString("lastVisit",PIn.DateT("0001-01-01 00:00:00").ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffK"));
-					}
-					writer.WriteStartElement("Demographics");
-					if(patient.FName!="") {
-						writer.WriteAttributeString("firstName",patient.FName);
-					}
-					else {
-						writer.WriteAttributeString("firstName","X");//need input on what to do with patients who don't have a FName.
-					}
-					writer.WriteAttributeString("lastName",patient.LName);
-					if(patient.Gender.ToString()=="Female") {
-						writer.WriteAttributeString("gender","Female");
-					}
-					else {
-						writer.WriteAttributeString("gender","Male");
-					}
-					if(patient.Birthdate.Year>1880) {
-						writer.WriteAttributeString("birthday",patient.Birthdate.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffK"));
-					}
-					if(patient.Address!="") {
-						writer.WriteAttributeString("address1",patient.Address);
-					}
-					if(patient.City!="") {
-						writer.WriteAttributeString("city",patient.City);
-					}
-					if(patient.State!="") {
-						writer.WriteAttributeString("State",patient.State);
-					}
-					if(patient.Zip!="") {
-						writer.WriteAttributeString("Zip",patient.Zip);
-					}
-					if(patient.Email!="") {
-						writer.WriteAttributeString("Email",patient.Email);
-					}
-					writer.WriteEndElement();//Demographics
-					if(allPatApts.ContainsKey(patient.PatNum)) {
-						listApts=allPatApts[patient.PatNum];
-						for(int j=0;j<listApts.Count;j++) {
-							apt=listApts[j];
-							writer.WriteStartElement("Appointment");
-							writer.WriteAttributeString("id",apt.AptNum.ToString());
-							if(apt.AptStatus.ToString()=="Complete") {
-								writer.WriteAttributeString("status","1");
-							}
-							else {
-								writer.WriteAttributeString("status","3");
-							}
-							if(Defs.GetDef(DefCat.ApptConfirmed,apt.Confirmed).ItemName.ToLower()=="unconfirmed") {
-								writer.WriteAttributeString("confirmed","0");
-							}
-							else {
-								writer.WriteAttributeString("confirmed","1");
-							}
-							writer.WriteAttributeString("date",apt.AptDateTime.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fffK"));
-							writer.WriteAttributeString("duration",(apt.Pattern.Length*5).ToString());
-							if(allAptProcNums.ContainsKey(apt.AptNum)) {
-								listProcNums=allAptProcNums[apt.AptNum];
-								string codes="";
-								for(int k=0;k<listProcNums.Count;k++) {
-									codes+=ProcedureCodes.GetStringProcCode(listProcNums[k]);
-									if(k<listProcNums.Count-1) {
-										codes+=", ";
-									}
-									if(linesProcessedCount<totalLines) {//this avoids setting progress bar to max, which would close the dialog.
-										string strProg="Creating export file: "
-											+(linesProcessedCount/totalLines*100).ToStringNetFx("f")
-											+" % of 100 % completed";
-										ODEvent.Fire(ODEventType.ProgressBar,strProg);
-									}
-									linesProcessedCount+=2;
-								}
-								if(codes!="") {
-									writer.WriteAttributeString("code",codes);
-								}
-							}
-							writer.WriteEndElement();//Appointment
-							if(linesProcessedCount<totalLines) {//this avoids setting progress bar to max, which would close the dialog.
-								string strProg="Creating export file: "
-									+(linesProcessedCount/totalLines*100).ToStringNetFx("f")
-									+" % of 100 % completed";
-								ODEvent.Fire(ODEventType.ProgressBar,strProg);
-							}
-							linesProcessedCount+=12;
-						}
-					}
-					writer.WriteEndElement();//Customer
-					if(linesProcessedCount<totalLines) {//this avoids setting progress bar to max, which would close the dialog.
-						string strProg="Creating export file: "
-							+(linesProcessedCount/totalLines*100).ToStringNetFx("f")
-							+" % of 100 % completed";
-						ODEvent.Fire(ODEventType.ProgressBar,strProg);
-					}
-					linesProcessedCount+=20;
-				}
-				writer.WriteEndElement();//Business
-				writer.WriteEndElement();//DemandForce
-				writer.Flush();
-				writer.Close();
+				//The management system version DemandForce reads: the Open Dental compatibility version, not the release version ("0.0").
+				string text=DemandForceExport.MakeFile(OpenPmsDentalBusiness.VendorDirect.ProgramLinks.ProgramLinkSecrets.GetDemandForceLicenseKey(),ForkVersions.CompatVersion.ToString(),DateTime.Now,
+					count => ODEvent.Fire(ODEventType.ProgressBar,Lang.g("DemandForce","Creating export file, patients:")+" "+count));
 				//The user cancelled: SendData deletes the file, so it is not written after that (S3a-1b).
 				ODCancellation.ThrowIfCancellationRequested();
-				string extractPart=extract+".part";//under its own name only when it is whole
-				try {
-					ODFileUtils.WriteAllText(extractPart,strb.ToString());
-					File.Move(extractPart,extract,overwrite:true);
-				}
-				finally {
-					CheckCreatedFile(extractPart);
-				}
+				ODFileUtils.WriteAllText(extractPart,text);
+				File.Move(extractPart,extract,overwrite:true);
+				return null;
 			}
 			catch(OperationCanceledException) {
 				throw;//The user cancelled (a progress event or the check above): no "failed" message from the worker thread, no file.
 			}
-			catch {
-				MessageBox.Show(Lang.g("DemandForce","Export file creation failed")+". "+Lang.g("DemandForce","User may not have sufficient permissions")+".");
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				OpenPmsDentalBusiness.Api.ApiLog.Write("READS-LINKS: the DemandForce file was not made: "+ex.ToLogLine());
+				return OpenPmsDentalBusiness.Api.SetupLists.SetupListRefusal.GetText(ex);
 			}
-			MsgBox.Show("Done");
+			catch(Exception ex) {
+				Logger.WriteLine("The DemandForce file was not made: "+ex.GetType().Name,"DemandForce");
+				return Lang.g("DemandForce","User may not have sufficient permissions")+".";
+			}
+			finally {
+				CheckCreatedFile(extractPart);
+			}
 		}
 
 		///<summary>Checks to see if the file about to be created/recreated already exists and deletes it if it does exist.</summary>
@@ -227,50 +97,5 @@ namespace OpenPmsDental.Bridges {
 			}
 		}
 
-		///<summary>Calculates how many total lines of code the program will go through when creating the export.xml file.</summary>
-		private static double CalculateTotalLinesOfCode(long[] patNums,Dictionary<long,List<long>> allAptProcNums,Dictionary<long,List<Appointment>> allPatApts) {
-			double totalLines=0;
-			Patient patient;
-			Appointment apt;
-			List<Appointment> listApts;
-			List<long> procNums;
-			for(int i=0;i<patNums.Length;i++) {
-				patient=Patients.GetPat(patNums[i]);
-				if(allPatApts.ContainsKey(patient.PatNum)) {
-					listApts=allPatApts[patient.PatNum];
-					for(int j=0;j<listApts.Count;j++) {
-						apt=listApts[j];
-						if(allAptProcNums.ContainsKey(apt.AptNum)) {
-							procNums=allAptProcNums[apt.AptNum];
-							for(int k=0;k<procNums.Count;k++) {
-								totalLines+=2;
-							}
-						}
-					}
-					totalLines+=12;
-				}
-				totalLines+=20;
-			}
-			return totalLines;
-		}
-
-		///<summary>Removes semicolons and spaces.</summary>
-		private static string Tidy(string input) {
-			string retVal=input.Replace(";","");//get rid of any semicolons.
-			retVal=retVal.Replace(" ","");
-			return retVal;
-		}
-
-		//private static void PassPercentProgressToDialog(double currentVal,string displayText,double maxVal,string errorMessage) {
-		//	_formProg.CurrentVal=currentVal;
-		//	_formProg.DisplayText=displayText;
-		//	_formProg.MaxVal=maxVal;
-		//	_formProg.ErrorMessage=errorMessage;
-		//}
-
-		//private delegate void PassPercentProgressDelegate(double newCurVal,string newDisplayText,double newMaxVal,string errorMessage);
-
 	}
 }
-
-

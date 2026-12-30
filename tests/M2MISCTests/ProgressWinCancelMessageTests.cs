@@ -267,8 +267,9 @@ namespace M2MISCTests {
 			Assert.IsTrue(Regex.IsMatch(formBackup,@"ODCancellation\.ThrowIfCancellationRequested\(\);\s*if\(!MsgBox\.Show\(MsgBoxButtons\.YesNo, ""Your AtoZ images folder"),
 				"FormBackup: no question from the worker after a cancel.");
 			string demandForce=TestDb.ReadRepoFile("WpfControlsOD","Bridges","DemandForce.cs");
-			Assert.IsTrue(Regex.IsMatch(demandForce,@"catch\(OperationCanceledException\) \{\s*throw;[^\n]*\n\s*\}\s*catch \{\s*MessageBox\.Show\(Lang\.g\(""DemandForce"",""Export file creation failed"""),
-				"DemandForce (S3a-1b): the cancel is rethrown before the catch that shows the error.");
+			Assert.IsTrue(Regex.IsMatch(demandForce,@"catch\(OperationCanceledException\) \{\s*throw;[^\n]*\n\s*\}\s*catch\(OpenPmsDentalBusiness\.Api\.ApiException ex\)"),
+				"DemandForce (S3a-1b): the cancel is rethrown before what becomes the error.");
+			AssertBefore(demandForce,"public static void SendData(","if(progressWin.IsCancelled){","\"Export file creation failed\"","DemandForce");
 			string quickBooksOnline=TestDb.ReadRepoFile("OpenPmsDentalBusiness","Bridges","QuickBooksOnline","QuickBooksOnline.cs");
 			Assert.IsTrue(Regex.IsMatch(quickBooksOnline,@"catch\(OperationCanceledException\) when\(ODCancellation\.IsCancellationRequested\) \{\s*throw;\s*\}\s*catch\(Exception ex\) \{\s*return ex;"),
 				"QuickBooksOnline.RunForWindow throws the cancel.");

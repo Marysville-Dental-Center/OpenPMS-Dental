@@ -25,14 +25,9 @@ A program link starts another program with the patient, or reads what that progr
 | PandaPerio, PandaPerioAdvanced | the referrals; the guarantor |
 | Dexis Integrator | the next patient, when another is selected while the connection is open. Without an answer the connection is closed and the user told: Dexis would stay with the patient before |
 | HouseCalls | the scheduled appointments of the days with their patients, now read before the file is begun. A user who is limited to clinics gets those of their clinics |
+| DemandForce (`DemandForceExport`) | the whole practice in one file, by `listPatientsForDemandForce`: all pages in one go, by the cursor of the page before; when the run is over (409 `run_over`) once more from the beginning, then it is said. A user who is limited to clinics is refused, as half of a practice's file would be wrong where it is read |
+| Trophy (enhanced) | a patient without a folder: which of the folders another patient has, by `listTrophyFoldersInUse`, all names in one question |
 | Dr. Ceph | nothing: the link only says that it is not available, and no code opens its window (`FormDrCeph`) |
-
-## What still asks the database
-
-| What | Needs |
-|---|---|
-| DemandForce: the whole practice in one file | `listPatientsForDemandForce`, once the program's client has it. All pages in one go, by the cursor of the page before; when the run is over (409 `run_over`) once more from the beginning, then it is said. A user who is limited to clinics is refused, as half of a practice's file would be wrong where it is read |
-| Trophy (enhanced), a patient without a folder: which of the folders another patient has | `listTrophyFoldersInUse`, the same; up to 500 names in one question |
 
 ## Corrected on the way
 
@@ -42,6 +37,7 @@ A program link starts another program with the patient, or reads what that progr
 
 | Trophy (enhanced) passed over a folder with a _ or % in its name when a similar one was in use | `TrophyFolderDbTests` |
 | DemandForce wrote its file under the name that is read, so a stop left half a file there. It is written under another name and put in place at the end | |
+| DemandForce said "Export complete" and started the other program also after the file could not be made | |
 
 ## Tests
 

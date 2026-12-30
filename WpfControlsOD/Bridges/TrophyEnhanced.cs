@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -148,6 +149,8 @@ namespace OpenPmsDental.Bridges{
 			string datafilePath;
 			string[] datafileLines;
 			string date;
+			HashSet<string> hashSetInUse=OpenPmsDentalBusiness.Api.ProgramLinks.BridgeReads.GetTrophyFoldersInUse(
+				dirArray.Where(x => File.Exists(ODFileUtils.CombinePaths(x.FullName,"FILEDATA.txt"))).Select(x => x.Name).ToList());
 			//loop through each folder.
 			for(int i=0;i<dirArray.Length;i++) {
 				if(String.Compare(dirArray[i].Name,maxFolderName) > 0) {//eg, if G0000035 > G0000024
@@ -158,7 +161,7 @@ namespace OpenPmsDental.Bridges{
 					continue;//fail silently.
 				}
 				//if this folder is already in use by some other patient, then skip
-				if(Patients.IsTrophyFolderInUse(dirArray[i].Name)) {
+				if(hashSetInUse.Contains(dirArray[i].Name)) {
 					continue;
 				}
 				folder=new TrophyFolder();

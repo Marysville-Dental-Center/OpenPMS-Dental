@@ -69,9 +69,9 @@ DashToothChart	4
 DashboardCacheAR	2
 DashboardCacheWithQuery	1
 DefL	2
-DemandForce	5
+DemandForce	1
 DesignerUtility	3
-DexisIntegrator	1
+DexisIntegrator	2
 DictationDesk	1
 DictationRecords	8
 DictationSetupWindowData	4
@@ -750,9 +750,9 @@ OdRadiographStore	3
 OdStandardTemplateStore	2
 OtherEntryConvertL	5
 PORTRAY	1
-PandaPerio	1
-PandaPerioAdvanced	3
-PaperlessTechnology	9
+PandaPerio	2
+PandaPerioAdvanced	4
+PaperlessTechnology	6
 PatFieldL	1
 PatRestrictionL	1
 PatientL	3
@@ -767,7 +767,7 @@ PredetL	2
 PrefL	5
 ProcedureL	6
 ProgramEntry	1
-ProgramL	4
+ProgramL	5
 QueryObject	2
 RadiographProvider	1
 ReadData	1

@@ -31,6 +31,8 @@ namespace OpenPmsDentalBusiness.Api.ProgramLinks {
 			"RayBridge","Romexis","Scanora","Sirona","SOTACloud","ThreeShape","TigerView","Triana","TrophyEnhanced","Tscan","Vipersoft","visOra","VisionX","VistaDent","XDR",
 			"XVWeb","ZImage"
 		};
+		///<summary>The most names in one question.</summary>
+		private const int COUNT_FOLDERS=500;
 		private static readonly string[] _arrayTagsPrivate=new[] { "[SSN]","[Birthdate" };
 
 		public static bool IsOn() {
@@ -114,6 +116,15 @@ namespace OpenPmsDentalBusiness.Api.ProgramLinks {
 		public static DbDisease? GetProblem(long patNum,long diseaseDefNum) {
 			return IsOn() ? ApiRows.List(new DiseaseFilter { PatNum=patNum,DiseaseDefNum=diseaseDefNum }).OrderBy(x => x.DiseaseNum).FirstOrDefault()
 				: Diseases.GetSpecificDiseaseForPatient(patNum,diseaseDefNum);
+		}
+
+		///<summary>Which of these folders of the Trophy bridge a patient has already, whatever the patient's status.</summary>
+		public static HashSet<string> GetTrophyFoldersInUse(IReadOnlyCollection<string> folderNames) {
+			if(!IsOn()) {
+				return folderNames.Where(x => Patients.IsTrophyFolderInUse(x)).ToHashSet(StringComparer.Ordinal);
+			}
+			return folderNames.Distinct(StringComparer.Ordinal).Chunk(COUNT_FOLDERS).SelectMany(x => SetupListCalls.Send<TrophyFoldersInUse>(new ApiCall(ApiOperations.ListTrophyFoldersInUse) {
+				Body=new ListTrophyFoldersInUseRequest { FolderNames=x.ToList() } }).Value!.FolderNames).ToHashSet(StringComparer.Ordinal);
 		}
 
 		///<summary>As HouseCallsQueries.GetHouseCalls, through the OpenPMS API: the scheduled appointments of the days with their patients, by time.</summary>

@@ -224,7 +224,7 @@ namespace OpenPmsDentalBusiness.Api {
 					break;
 				case ApiArea.Patients://READS-S1, S3 and EDITPAT; READS-RECALLS, part 7; from listRecordUses on READS-SETUP
 					arrayOperationIds=new[] { "searchPatients","showPatientField","getFamilyModule","getPatientEdit","getNextChartNumber","getPatientReferrals","listReceivableAccounts","listPatientsForStatus","listPatientsForMailing",
-						"getPatient","getPatientForProgramLink","listRefAttaches","listPatPlans","getInsSub","getInsPlan","listDiseases","listCreditCards","listAppointments","getPatientDashboard","listPopups","listPatientsForExport","listRecordUses","listPatFields","getPatientsToMerge","getReferralWhole","listCommlogs","listReferralClinicLinks","listPatients","listFamilyPopups","listTransworldHistory","getTransworldMessage" };
+						"listRefAttachs","listPatientsForDemandForce","listTrophyFoldersInUse","getPatient","getPatientForProgramLink","listPatPlans","getInsSub","getInsPlan","listDiseases","listCreditCards","listAppointments","getPatientDashboard","listPopups","listPatientsForExport","listRecordUses","listPatFields","getPatientsToMerge","getReferralWhole","listCommlogs","listReferralClinicLinks","listPatients","listFamilyPopups","listTransworldHistory","getTransworldMessage" };
 					break;
 				case ApiArea.Reports://RD-8
 					arrayOperationIds=new[] { "runReport","getReportRun","listReportRunRows","cancelReportRun" };

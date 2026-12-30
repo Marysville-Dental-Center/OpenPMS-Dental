@@ -3,6 +3,7 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
 using System.Runtime.CompilerServices;
@@ -90,6 +91,27 @@ namespace OpenPmsApi.Tests {
 			finally {
 				B.RecordNameReader.FuncAskApi=null;
 			}
+		}
+
+		///<summary>The lights at the start, one that an event named, and the Manage module's list.</summary>
+		[TestMethod]
+		public void TheMessagesOfTheLights_AreAskedForAsEachPlaceNeedsThem() {
+			B.SigMessage sigMessage=new B.SigMessage { SigMessageNum=7,ToUser="Front",MessageDateTime=new DateTime(2026,9,1,9,0,0),ButtonText="",FromUser="",SigText="" };
+			AddRow(sigMessage);
+			Assert.AreEqual("Front",B.SigMessages.GetSigMessages(new List<long> { 7 }).Single().ToUser);
+			CollectionAssert.AreEqual(new[] { "GET /sigmessages?SigMessageNums=7&Limit=1000" },_kit.TakeRequests());
+			Assert.AreEqual(0,B.SigMessages.GetSigMessages(new List<long>()).Count);
+			List<string> listAsked=new List<string>();
+			_kit.Server.FuncRaw=x => {
+				listAsked.Add(Uri.UnescapeDataString(x.PathAndQuery.Substring("/api/v1".Length)));
+				return new FakeRawAnswer { Body=Encoding.UTF8.GetBytes(new JsonObject { ["Items"]=new JsonArray(),["Next"]=null,["ServerDateTime"]="2026-09-01T10:00:00-07:00" }.ToJsonString()),
+					DictHeaders={ ["Openpms-As-Of"]="s1.1" } };
+			};
+			B.SigMessages.RefreshCurrentButState();
+			B.SigMessages.GetSigMessagesSinceDateTime(new DateTime(2026,9,1));
+			StringAssert.Contains(listAsked[0],"Acknowledged=false");
+			StringAssert.Contains(listAsked[1],"OpenOrSince=2026-09-01T00:00:00");
+			Assert.AreEqual(2,listAsked.Count);
 		}
 
 		[TestMethod]

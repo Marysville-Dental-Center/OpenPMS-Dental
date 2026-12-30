@@ -20,7 +20,7 @@ A refresh signal is a row in `signalod` that says what changed; every program as
 | `schedule.*`, `scheduleop.*` | `Schedules` |
 | `emailmessage.*` | `EmailMessages`: an open Email Inbox |
 | `frontdesk.kiosk.*` | `Kiosk`: the kiosk and Kiosk Manager |
-| `sigmessage.*` | the message itself is read, the light goes on or off, its sound is played |
+| `sigmessage.*` | the message itself is read (`listSigMessages`), the light goes on or off, its sound is played |
 
 - **What this program saved itself** is drawn by the window that saved it, as before, and not told a second time.
 - **A click on a light** acknowledges the messages up to the newest one that this computer has shown. With signals it was the time of the last one.
@@ -49,7 +49,6 @@ A task or an alert whose patient or appointment is gone says so; going there end
 
 ## Still to come
 
-- `SigMessages` reads the messages from the database until the program's client has `listSigMessages`.
 - **The names of records** in refusals, alerts and texts ("claim #456"): `RecordNameReader` asks once for all names of a screen (`FuncAskApi`) as soon as the client has `getRecordNames`; what an answer names itself (alerts, runs, refusals, tasks) is used first. It is shown as it comes: a name that is withheld as "the claim", one that is gone as "a deleted claim". Until then its readers ask the database.
 
 ## Tests

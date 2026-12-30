@@ -33,6 +33,9 @@ namespace ApiTrialTests.Reads {
 				: x.GetNums("SELECT TaskListNum FROM tasklist ORDER BY (SELECT COUNT(*) FROM task WHERE task.TaskListNum=tasklist.TaskListNum) DESC,TaskListNum LIMIT 5").Select(taskListNum =>
 					new ReadCase("TaskListNum "+taskListNum,() => ShowContents(TaskClickReads.GetContents(taskListNum))) {
 						Rules=new ReadRules { Keys={ [ReadResult.NAME]="Kind,Num" },TablesWithoutOrder=new[] { ReadResult.NAME } } }) };
+			yield return new ReadTrial("Tasks, the messages of the lights") { Operations=new[] { OpenPmsDentalBusiness.Api.Rows.ApiRowTables.Get<SigMessage>().List! },Cases=x => new[] { new ReadCase("not acknowledged",() => SigMessages.RefreshCurrentButState()),
+				new ReadCase("since yesterday",() => SigMessages.GetSigMessagesSinceDateTime(DateTime.Today.AddDays(-1))),
+				new ReadCase("some",() => SigMessages.GetSigMessages(x.GetNums("SELECT SigMessageNum FROM sigmessage ORDER BY SigMessageNum LIMIT 3"))) } };
 			yield return new ReadTrial("Tasks, Search") { Operations=new[] { ApiOperations.SearchTasks },Cases=x => GetSearches(x).Select(y => new ReadCase(y.name,() => ReadSearch(y.make()),() => AskSearch(y.make())) {
 				Rules=new ReadRules { Keys={ [ReadResult.NAME]="TaskNum" } } }) };
 			yield return new ReadTrial("Tasks of an appointment") { Operations=new[] { ApiOperations.GetTaskView },Cases=x => x.GetNums("SELECT KeyNum FROM task WHERE ObjectType=2 AND KeyNum>0 GROUP BY KeyNum "

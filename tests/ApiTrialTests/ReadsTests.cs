@@ -236,7 +236,8 @@ INSERT INTO refattach (RefAttachNum,ReferralNum,PatNum,ItemOrder,RefDate,RefType
   (8000001,8000001,8000009,0,@month,0,1,'Sample note',8000001,'0001-01-01'),(8000002,8000002,8000010,0,@month,0,0,'',8000002,'0001-01-01'),
   (8000003,8000001,8000011,0,@month + INTERVAL 1 DAY,0,1,'',8000003,'0001-01-01'),(8000004,8000002,8000009,1,@month + INTERVAL 2 DAY,0,3,'',8000004,@month + INTERVAL 3 DAY);
 INSERT INTO userodapptview (UserNum,ClinicNum,ApptViewNum) VALUES (6000001,0,2),(6000001,6000001,3),(6000005,6000001,4);
-UPDATE program SET Enabled=1 WHERE ProgName IN ('DentalStudio','PreXionViewer');
+UPDATE program SET Enabled=1 WHERE ProgName IN ('DentalStudio','PreXionViewer','DemandForce');
+UPDATE patient SET TrophyFolder='S.rvg\\S0000001' WHERE PatNum=8000002;
 UPDATE programproperty SET PropertyValue='sample-1' WHERE PropertyDesc='UserPassword' AND ProgramNum=(SELECT ProgramNum FROM program WHERE ProgName='DentalStudio');
 INSERT INTO patient (PatNum,LName,FName,Guarantor,PriProv,ClinicNum,SSN,Birthdate,ChartNumber,EmployerNum,ResponsParty) VALUES
   (8000012,'Example','Gus',8000012,1,6000001,'000000002','1975-03-04','41',(SELECT MIN(EmployerNum) FROM employer),0),(8000013,'Example','Hal',8000012,1,6000001,'','2018-03-04','',0,8000012);
@@ -246,6 +247,9 @@ INSERT INTO referral (ReferralNum,LName,FName,PatNum,SSN,IsDoctor) VALUES (80000
 INSERT INTO refattach (RefAttachNum,ReferralNum,PatNum,ItemOrder,RefDate,RefType,Note) VALUES (8000011,8000011,8000012,1,'2026-02-01',0,'Sample note'),(8000012,8000012,8000013,1,'2026-02-02',1,''),
   (8000013,8000011,8000013,2,'2026-02-03',0,'');
 INSERT INTO referralcliniclink (ReferralClinicLinkNum,ReferralNum,ClinicNum) VALUES (8000001,8000011,6000001),(8000002,8000011,6000002);
+INSERT INTO sigmessage (SigMessageNum,ButtonText,ButtonIndex,SynchIcon,FromUser,ToUser,MessageDateTime,AckDateTime,SigText,SigElementDefNumUser,SigElementDefNumExtra,SigElementDefNumMsg) VALUES
+  (8000001,'',0,0,'Desk','Front',NOW() - INTERVAL 3 DAY,'0001-01-01','Sample',0,0,0),(8000002,'',0,0,'','Front',NOW() - INTERVAL 4 DAY,NOW() - INTERVAL 1 HOUR,'',0,0,0),
+  (8000003,'',0,0,'','Front',NOW() - INTERVAL 5 DAY,NOW() - INTERVAL 4 DAY,'',0,0,0);
 INSERT INTO commlog (CommlogNum,PatNum,CommDateTime,Note,ReferralNum,UserNum) VALUES (8000001,0,'2026-02-04 10:00:00','Sample note',8000011,6000001);
 INSERT INTO lettermerge (LetterMergeNum,Description,TemplateName,DataFileName) VALUES (8000001,'Sample merge with every field','sample.docx','sample.txt');
 INSERT INTO lettermergefield (FieldNum,LetterMergeNum,FieldName) VALUES
@@ -552,7 +556,7 @@ INSERT INTO deposit (DepositNum,DateDeposit,BankAccountInfo,Amount,Memo,Batch,De
 				ApiOperations.GetSupplyMaterials,ApiOperations.ListSupplyProcPendingsShown,ApiOperations.ListDispSuppliesShown,ApiOperations.ListAccountChoices,
 				ApiOperations.GetAccountRegister,ApiOperations.GetNextCheckNumber,ApiOperations.GetTransactionEdit,ApiOperations.GetTransactionInvoice,ApiOperations.ListReconcilesShown,ApiOperations.GetReconcileEdit,
 				ApiOperations.GetClockEventTimecard,ApiOperations.ListTimeCardsManaged,ApiOperations.ListClockStates,ApiRowTables.Get<ClockEvent>().List!,
-				ApiOperations.GetEmailMessage,ApiOperations.ListEmailAttaches,ApiOperations.ListCreditCards,ApiRowTables.Get<Appointment>().List!,ApiRowTables.Get<OpenPmsDentalBusiness.Recall>().List!,//MessageReadTests, AppointmentListsRestTests
+				ApiRowTables.Get<RefAttach>().List!,ApiRowTables.Get<SigMessage>().List!,ApiOperations.ListPatientsForDemandForce,ApiOperations.ListTrophyFoldersInUse,ApiOperations.GetEmailMessage,ApiOperations.ListEmailAttaches,ApiOperations.ListCreditCards,ApiRowTables.Get<Appointment>().List!,ApiRowTables.Get<OpenPmsDentalBusiness.Recall>().List!,//MessageReadTests, AppointmentListsRestTests
 				ApiOperations.GetAccountModule };//the last is only timed
 			//The reports' answers: BPROCTests, ReportsByApi*DbTests; that the windows ask the service and show its answer is tried here with Adjustments and Referred Procedure Tracking
 			string[] arrayReportsElsewhere=ReportReads.Get().Select(x => x.Name).Where(x => x!=ReportReads.ADJUSTMENTS && x!=ReportReads.REFERRED).ToArray();

@@ -9,6 +9,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Ledger;
 using OpenPmsDentalBusiness.Api.ProgramLinks;
+using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.SetupLists;
 using OpenPmsDentalBusiness.PostcardMania;
 using OpenPmsDentalBusiness.VendorDirect;
@@ -38,9 +39,10 @@ namespace ApiTrialTests.Reads {
 		public static IEnumerable<ReadTrial> Get() {
 			yield return new ReadTrial("Program link credentials, for one start of the other program") { Operations=new[] { ApiOperations.ShowProgramLinkCredentials },
 				Writes=new[] { EnumPermType.Setup },IsLineEachTime=true,Cases=GetLinks };
-			yield return new ReadTrial("Program links, the patient that one sends") { Covers=new[] { "BridgeReads.IsOn" },Operations=new[] { ApiOperations.GetPatientForProgramLink },
-				Rights=new[] { EnumPermType.FamilyModule },Cases=GetPatientsSent };
-			yield return new ReadTrial("Program links, what is sent beside the patient") { Operations=Array.Empty<ApiOperation>(),Rights=new[] { EnumPermType.FamilyModule },Cases=x =>
+			yield return new ReadTrial("Program links, the patient that one sends") { Covers=new[] { "BridgeReads.IsOn" },Operations=new[] { ApiRowTables.Get<Patient>().Get! },
+				Rights=new[] { EnumPermType.FamilyModule,EnumPermType.AppointmentsModule,EnumPermType.ChartModule,EnumPermType.AccountModule,EnumPermType.TPModule },Cases=GetPatientsSent };
+			yield return new ReadTrial("Program links, what is sent beside the patient") { Operations=new[] { ApiRowTables.Get<RefAttach>().List!,ApiRowTables.Get<PatPlan>().List!,ApiRowTables.Get<InsSub>().Get!,
+				ApiRowTables.Get<InsPlan>().Get! },Rights=new[] { EnumPermType.FamilyModule },Cases=x =>
 				x.GetNums("SELECT PatNum FROM refattach WHERE RefType=1 GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT "+COUNT)
 					.Concat(x.GetNums("SELECT PatNum FROM patplan GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT "+COUNT)).Distinct().Select(patNum =>
 						new ReadCase("PatNum "+patNum,() => {
@@ -49,8 +51,13 @@ namespace ApiTrialTests.Reads {
 								Doctors=string.Join(",",Referrals.GetIsDoctorReferralsForPat(patNum,BridgeReads.GetRefAttaches(patNum)).Select(y => y.ReferralNum)),
 								Subscriber=insSub?.Subscriber??0,GroupName=insPlan?.GroupName??"",GroupNum=insPlan?.GroupNum??"",CarrierNum=insPlan?.CarrierNum??0,EmployerNum=insPlan?.EmployerNum??0 } };
 						})) };
+			//Not for a user who is limited to clinics: the API refuses, as the file is the whole practice's (READS-LINKS.md).
+			yield return new ReadTrial("DemandForce, its file") { Operations=new[] { ApiOperations.ListPatientsForDemandForce },Cases=x => x.User.ClinicIsRestricted || !Programs.IsEnabled(ProgramName.DemandForce)
+				? Array.Empty<ReadCase>() : new[] { new ReadCase("the whole practice",() => DemandForceExport.MakeFile("","",new DateTime(2026,9,1),y => { }).Split("\r\n").Select((y,i) => new { Name="Lines",Line=i,Text=y }).ToArray()) } };
+			yield return new ReadTrial("Trophy, the folders that patients have") { Operations=new[] { ApiOperations.ListTrophyFoldersInUse },Cases=x => new[] { new ReadCase("three",() =>
+				BridgeReads.GetTrophyFoldersInUse(new[] { "S0000001","S_000001","S%" }).OrderBy(y => y).Select(y => new { Name="Folder",Folder=y }).ToArray()) } };
 			//Not for a user who is limited to clinics: the API gives the appointments of theirs (READS-LINKS.md).
-			yield return new ReadTrial("HouseCalls, the appointments of its file") { Operations=Array.Empty<ApiOperation>(),Rights=new[] { EnumPermType.AppointmentsModule },Cases=x => x.User.ClinicIsRestricted
+			yield return new ReadTrial("HouseCalls, the appointments of its file") { Operations=new[] { ApiRowTables.Get<Appointment>().List!,ApiRowTables.Get<Patient>().List! },Rights=new[] { EnumPermType.AppointmentsModule },Cases=x => x.User.ClinicIsRestricted
 				? Array.Empty<ReadCase>() : x.GetDates("SELECT DATE(AptDateTime) FROM appointment WHERE AptStatus=1 GROUP BY DATE(AptDateTime) ORDER BY COUNT(*) DESC,DATE(AptDateTime) LIMIT "+COUNT).Select(date =>
 					new ReadCase(date.ToString("yyyy-MM-dd"),() => { System.Data.DataTable table=HouseCallsQueries.GetHouseCalls(date,date.AddDays(1));table.TableName="Calls";return table; }) {
 						Rules=new ReadRules { Keys={ ["Calls"]="AptDateTime,PatNum" },TablesWithoutOrder=new[] { "Calls" } } }) };

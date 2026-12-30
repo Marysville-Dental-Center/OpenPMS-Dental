@@ -67,7 +67,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		private static FakeRawAnswer Answer(int status,JsonObject jsonObject) {
-			return new FakeRawAnswer { Status=status,ContentType=status==200 ? "application/json" : "application/problem+json",Body=Encoding.UTF8.GetBytes(jsonObject.ToJsonString()) };
+			return new FakeRawAnswer { Status=status,ContentType=status==200 ? "application/json" : "application/problem+json",Body=Encoding.UTF8.GetBytes(jsonObject.ToJsonString()),DictHeaders={ ["Openpms-As-Of"]="s1.1" } };
 		}
 
 		private static B.Patient MakePatient(long patNum,string lName,string fName,long guarantor) {
@@ -89,6 +89,7 @@ namespace OpenPmsApi.Tests {
 
 		private string Start(string template) {
 			AddLink(template);
+			File.Delete(_fileOut);
 			ProgramL.Execute(31,5,() => throw new InvalidOperationException("The database was asked."));
 			return File.Exists(_fileOut) ? File.ReadAllText(_fileOut) : "(none) "+string.Join(" ",_listTold);
 		}
@@ -162,6 +163,71 @@ namespace OpenPmsApi.Tests {
 		private static JsonObject MakeCard(long creditCardNum,string number,decimal chargeAmt,string source,string? dateStop=null) {
 			return new JsonObject { ["CreditCardNum"]=creditCardNum,["PatNum"]=5,["ItemOrder"]=0,["HasToken"]=true,["CCSource"]=source,["CCNumberMasked"]=number,["CCExpiration"]="2029-05-31",["ChargeAmt"]=chargeAmt,
 				["DateStop"]=dateStop };
+		}
+
+		#region DemandForce
+		private static JsonObject MakeDemandForcePage(string? nextCursor,params long[] arrayPatNums) {
+			return new JsonObject { ["NextCursor"]=nextCursor,["Items"]=new JsonArray(arrayPatNums.Select(x => (JsonNode?)new JsonObject { ["PatNum"]=x,["ChartNumber"]="",["LName"]="Sampleton",["FName"]="",
+				["Gender"]="Female",["Birthdate"]="1980-02-10",["Address"]="",["City"]="",["State"]="",["Zip"]="",["Email"]="sample@example.com",["LastVisit"]=null,["Appointments"]=x!=5 ? new JsonArray() : new JsonArray(
+					new JsonObject { ["AptNum"]=8,["AptStatus"]="Complete",["Confirmed"]=201,["AptDateTime"]="2026-09-01T10:00:00-07:00",["Pattern"]="/XX/",["CodeNums"]=new JsonArray(31,32) }) }).ToArray()) };
+		}
+
+		private string MakeDemandForceFile(Func<string,FakeRawAnswer> funcAnswer) {
+			TasksKit.FillDefs(new B.Def { DefNum=201,Category=B.DefCat.ApptConfirmed,ItemName="Unconfirmed" });
+			B.ProcedureCodes.FillCacheFromTable(B.Crud.ProcedureCodeCrud.ListToTable(new List<B.ProcedureCode> { new B.ProcedureCode { CodeNum=31,ProcCode="D0120" },new B.ProcedureCode { CodeNum=32,ProcCode="D1110" } },
+				"ProcedureCode"));
+			_kit.Server.FuncRaw=x => funcAnswer(x.PathAndQuery.Substring("/api/v1/patients/ForDemandForce".Length));
+			PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(ApiPracticeTime.FromName("America/Los_Angeles").TimeZone,true);
+			try {
+				return DemandForceExport.MakeFile("synthetic","26.2",new DateTime(2026,9,1,0,0,0,DateTimeKind.Utc),x => { });
+			}
+			finally {
+				PracticeClock.FuncGetPracticeTimeOverride=null;
+			}
+		}
+
+		[TestMethod]
+		public void DemandForce_TheFileHasEveryPage_AndIsWrittenAsBefore() {
+			string text=MakeDemandForceFile(x => Answer(200,x=="" ? MakeDemandForcePage("c1",5) : x=="?Cursor=c1" ? MakeDemandForcePage(null,6) : throw new InvalidOperationException(x)));
+			string date=new DateTime(2026,9,1,10,0,0).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fff")+"Z";
+			string birthday=new DateTime(1980,2,10).ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fff")+"Z";
+			string lastVisit=DateTime.MinValue.ToUniversalTime().ToString("yyyy-MM-ddTHH:mm:ss.fff")+"Z";
+			Assert.AreEqual("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\r\n<DemandForce licenseKey=\"synthetic\" scope=\"full\">\r\n   <Business>\r\n"
+				+"      <Extract extractDateTime=\"2026-09-01T00:00:00.000Z\" managementSystemName=\"Open Dental\" managementSystemVersion=\"26.2\" />\r\n"
+				+"      <Customer id=\"5\" lastVisit=\""+lastVisit+"\">\r\n         <Demographics firstName=\"X\" lastName=\"Sampleton\" gender=\"Female\" birthday=\""+birthday+"\" Email=\"sample@example.com\" />\r\n"
+				+"         <Appointment id=\"8\" status=\"1\" confirmed=\"0\" date=\""+date+"\" duration=\"20\" code=\"D0120, D1110\" />\r\n      </Customer>\r\n"
+				+"      <Customer id=\"6\" lastVisit=\""+lastVisit+"\">\r\n         <Demographics firstName=\"X\" lastName=\"Sampleton\" gender=\"Female\" birthday=\""+birthday+"\" Email=\"sample@example.com\" />\r\n"
+				+"      </Customer>\r\n   </Business>\r\n</DemandForce>",text);
+		}
+
+		///<summary>The run is good for an hour: once more from the first patient, then it is said.</summary>
+		[TestMethod]
+		public void DemandForce_ARunThatIsOver_IsBegunOnceMore() {
+			int countOver=0;
+			FakeRawAnswer Over() {
+				countOver++;
+				return Answer(409,new JsonObject { ["type"]="about:blank",["title"]="The run is over.",["status"]=409,["code"]="run_over" });
+			}
+			string text=MakeDemandForceFile(x => x=="" ? Answer(200,MakeDemandForcePage("c1",5)) : countOver==0 ? Over() : Answer(200,MakeDemandForcePage(null,6)));
+			Assert.AreEqual(2,text.Split("<Customer ").Length-1,"Each patient once.");
+			countOver=0;
+			Assert.AreEqual("run_over",Assert.ThrowsExactly<ApiException>(() => MakeDemandForceFile(x => x=="" ? Answer(200,MakeDemandForcePage("c1",5)) : Over())).Code);
+			Assert.AreEqual(2,countOver);
+		}
+		#endregion DemandForce
+
+		[TestMethod]
+		public void TrophyFolders_AreAskedForTogether() {
+			List<string> listBodies=new List<string>();
+			_kit.Server.FuncRaw=x => {
+				listBodies.Add(x.Body);
+				return Answer(200,new JsonObject { ["FolderNames"]=new JsonArray("S_1") });
+			};
+			string[] arrayNames=Enumerable.Range(0,501).Select(x => "S_"+x).ToArray();
+			CollectionAssert.AreEqual(new[] { "S_1" },BridgeReads.GetTrophyFoldersInUse(arrayNames).ToArray());
+			CollectionAssert.AreEqual(new[] { 500,1 },listBodies.Select(x => JsonNode.Parse(x)!["FolderNames"]!.AsArray().Count).ToArray());
+			Assert.AreEqual(0,BridgeReads.GetTrophyFoldersInUse(Array.Empty<string>()).Count);
+			Assert.AreEqual(2,listBodies.Count);
 		}
 
 		[TestMethod]
