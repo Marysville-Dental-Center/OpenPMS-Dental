@@ -34,6 +34,8 @@ namespace BPAYTests {
 		private static int _seconds;
 		///<summary>So many answers more are lost.</summary>
 		public int CountToLose;
+		///<summary>Of this operation; "" for whichever comes first.</summary>
+		public string OperationToLose="";
 		///<summary>What is sent is done only by Finish, as by a server that was cut off and goes on later.</summary>
 		public bool IsLate;
 		private readonly List<Action> _listLate=new List<Action>();
@@ -122,7 +124,7 @@ namespace BPAYTests {
 						action();
 					}
 				}
-				if(CountToLose>0) {
+				if(CountToLose>0 && (OperationToLose=="" || OperationToLose==call.OperationId)) {
 					CountToLose--;
 					return new FakeAnswer { IsAbort=true };
 				}
@@ -184,6 +186,7 @@ namespace BPAYTests {
 		///<summary>Waits.</summary>
 		private long _claimProcNumCrown;
 		private ClaimServer _claimServer=null!;
+		private bool _isSplitAutoWas;
 
 		[TestInitialize]
 		public void TestInitialize() {
@@ -199,12 +202,22 @@ namespace BPAYTests {
 			_claimProcNumCrown=listClaimProcs.Single(x => x.ProcNum==procedureCrown.ProcNum).ClaimProcNum;
 			ClaimServer.PayElsewhere(_claimProcNumFilling,300);
 			DataCore.NonQ("UPDATE claim SET ClaimStatus='S',DateSent=CURDATE() WHERE ClaimNum="+POut.Long(_claimNum));
+			_isSplitAutoWas=PrefC.GetBool(PrefName.ClaimPayByTotalSplitsAuto);
+			SetSplitAuto(false);//By Total makes its total row
 			_claimServer=new ClaimServer(_claimNum);
+		}
+
+		private static void SetSplitAuto(bool isSplitAuto) {
+			Prefs.UpdateBool(PrefName.ClaimPayByTotalSplitsAuto,isSplitAuto);
+			Cache.Refresh(InvalidType.Prefs);
 		}
 
 		[TestCleanup]
 		public void TestCleanup() {
-			_claimServer?.Dispose();
+			if(_claimServer!=null) {
+				_claimServer.Dispose();
+				SetSplitAuto(_isSplitAutoWas);
+			}
 		}
 
 		#region The window
@@ -239,6 +252,7 @@ namespace BPAYTests {
 				}
 				if(form is FormClaimProc) {
 					Rig.Get<Control>(form,"textInsPayAmt").Text=amount.ToString("F2",CultureInfo.InvariantCulture);
+					Rig.Call(form,"textInsPayAmt_Leave");
 					Rig.Call(form,"butSave_Click");
 					return form.DialogResult==DialogResult.OK;
 				}
@@ -429,6 +443,7 @@ namespace BPAYTests {
 			DefT.CreateDefinition(DefCat.InsurancePaymentType,"Check "+_patient.PatNum);
 			Cache.Refresh(InvalidType.Defs);
 			_claimServer.CountToLose=2;
+			_claimServer.OperationToLose="createClaimPaymentBatch";//the claim is saved before it
 			long claimPaymentNumOpened=0;
 			int countChecksListed=0;
 			List<string> listMessages=Rig.Run(() => {
@@ -528,6 +543,7 @@ namespace BPAYTests {
 					}
 					if(formClaimPayEdit.DialogResult!=DialogResult.OK) {
 						Assert.IsTrue(formClaimPayEdit.IsMaybeSaved,"The list behind it is read again.");
+						formClaimPayEdit.DialogResult=DialogResult.Cancel;//as its X does when it is shown as a dialog
 						formClaimPayEdit.Close();
 					}
 				});
