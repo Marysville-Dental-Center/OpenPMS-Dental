@@ -8,6 +8,9 @@ Routed, a save makes no direct write, signals nothing and writes no log line tha
 Windows still read the database. What a window saves is compared with what the API has at that moment: someone else's change of the same thing stops the save.
 Edit Insurance Plan whose Save got no answer, or stopped part way, sends that same request with its key once more before any other check when Save is pressed again (`InsPlanEditCalls.SaveAgain`): the plan looks changed by then, by the
 window itself. What was changed in the window in between is not in it, which is said.
+New insurance whose Save got no answer is taken back when the window is closed instead, as any new insurance that is cancelled; staff read first that it may have been stored.
+**Left open:** when the second try is refused for another reason, for example a permission, its key is gone. If the first one had stopped after it made a plan of its own and before the subscription moved to it, that plan stays, on
+nobody, and the next Save makes another.
 
 ## Tables and saves
 
