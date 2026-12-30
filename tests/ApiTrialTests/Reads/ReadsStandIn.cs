@@ -462,6 +462,9 @@ namespace ApiTrialTests.Reads {
 			if(apiReferenceList.Name=="Prefs") {
 				where+=" AND "+columnName+" NOT IN ("+Quote(ApiReferenceLists.Get(ListsInMemory.PREFS_OF_JOBS).OnlyRows)+")";
 			}
+			if(apiReferenceList.Name==nameof(Clearinghouses)) {
+				where+=" AND ClinicNum=0";//the clinics' own rows are asked for when a window needs them
+			}
 			if(apiReferenceList.Name==nameof(ProcMultiVisits)) {
 				where+=" AND IsInProcess=1";
 			}
