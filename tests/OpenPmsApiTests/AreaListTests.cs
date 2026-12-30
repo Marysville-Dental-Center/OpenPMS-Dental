@@ -43,11 +43,11 @@ namespace OpenPmsApi.Tests {
 				string area=(string)jsonNode!["area"]!;
 				Assert.IsTrue(jsonNode["saves"]!.AsArray().Count>0 || jsonNode["reads"]!.AsArray().Count>0,area);
 			}
-			JsonNode ledger=jsonArray.Single(x => (string)x!["area"]!=="Ledger")!;
+			JsonNode ledger=jsonArray.Single(x => (string)x!["area"]! =="Ledger")!;
 			Assert.AreEqual("/payments LedgerArea",(string)ledger["path"]!+" "+(string)ledger["feature"]!);
 			CollectionAssert.AreEqual(new[] { "/workflow/jobs FinanceCharges","/workflow/jobs LateCharges" },ledger["jobs"]!.AsArray().Select(x => (string)x!["path"]!+" "+(string)x!["feature"]!).ToArray());
-			Assert.AreEqual(ApiRouting.GetReadFeatures(ApiArea.ReferenceData).Count,jsonArray.Single(x => (string)x!["area"]!=="ReferenceData")!["readFeatures"]!.AsArray().Count);
-			Assert.IsNull(jsonArray.Single(x => (string)x!["area"]!=="Maintenance")!["feature"]);
+			Assert.AreEqual(ApiRouting.GetReadFeatures(ApiArea.ReferenceData).Count,jsonArray.Single(x => (string)x!["area"]! =="ReferenceData")!["readFeatures"]!.AsArray().Count);
+			Assert.IsNull(jsonArray.Single(x => (string)x!["area"]! =="Maintenance")!["feature"]);
 		}
 
 		///<summary>One operation on a line, so that a difference names it.</summary>

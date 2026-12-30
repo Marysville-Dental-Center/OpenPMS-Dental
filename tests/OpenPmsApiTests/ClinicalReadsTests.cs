@@ -480,7 +480,7 @@ namespace OpenPmsApi.Tests {
 					+string.Join(",",Cvxs.GetAll().Where(x => x.CvxCode.StartsWith("T0",StringComparison.Ordinal)).Select(x => x.CvxCode).Order(StringComparer.Ordinal));
 				Assert.AreEqual("Other vaccine, Sample vaccine, True, TrueFalse, True, T01,T02",DescribeOne());
 				AreaKit areaKit=MakeKit();
-				areaKit.Api.Serve(ApiOperations.ListCvxs,call => new JsonObject { ["Items"]=new JsonArray(new[] { ("T01","Sample vaccine"),("T02","Other vaccine") }.Where(x => string.Equals(call.Query.GetValueOrDefault("CvxCode",x.Item1),x.Item1,StringComparison.OrdinalIgnoreCase)
+				areaKit.Api.Serve(ApiOperations.ListCvxs,call => new JsonObject { ["Items"]=new JsonArray(new[] { ("T01","Sample vaccine"),("T02","Other vaccine") }.Where(x => string.Equals(call.Query.GetValueOrDefault("CvxCode",x.Item1),x.Item1,StringComparison.OrdinalIgnoreCase))
 					.Select((x,i) => (JsonNode)new JsonObject { ["CvxNum"]=i+1,["CvxCode"]=x.Item1,["Description"]=x.Item2,["IsActive"]="" }).ToArray()),["Next"]=null,["ServerDateTime"]="2026-03-04T10:00:00-08:00" });
 				ApiRouting.FuncIsReadRoutedOverride=x => true;
 				areaKit.TakeRequests();
