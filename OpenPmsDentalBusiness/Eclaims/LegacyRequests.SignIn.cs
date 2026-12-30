@@ -139,10 +139,10 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				clearinghouse.ClientProgram=legacyConnection.ClientProgram??"";
 				clearinghouse.ISA08=legacyConnection.ISA08??"";
 				clearinghouse.ISA15=legacyConnection.ISA15??"";
-				clearinghouse.IsClaimExportAllowed=legacyConnection.IsClaimExportAllowed??clearinghouse.IsClaimExportAllowed;
+				clearinghouse.IsClaimExportAllowed=legacyConnection.IsClaimExportAllowed;
 				clearinghouse.IsEraDownloadAllowed=ReadName(legacyConnection.IsEraDownloadAllowed,clearinghouse.IsEraDownloadAllowed);
-				clearinghouse.IsAttachmentSendAllowed=legacyConnection.IsAttachmentSendAllowed??clearinghouse.IsAttachmentSendAllowed;
-				clearinghouse.EnableXConnect=legacyConnection.EnableXConnect??false;
+				clearinghouse.IsAttachmentSendAllowed=legacyConnection.IsAttachmentSendAllowed;
+				clearinghouse.EnableXConnect=legacyConnection.EnableXConnect;
 				clearinghouse.SetColumnsKnown(nameof(Clearinghouse.ClientProgram),nameof(Clearinghouse.EnableXConnect));
 			}
 			if(legacySignIn!=null) {//"" too is an answer: the practice has stored none
