@@ -30,7 +30,7 @@ namespace ApiTrialTests.Reads {
 			yield return MakeOfPatient<FamilyHealth>("family health","familyhealth",new[] { "FamilyHealths.GetFamilyHealthForPat" },("all",x => FamilyHealths.GetFamilyHealthForPat(x)));
 			yield return new ReadTrial(NAME+"the patient dashboard") { Operations=new[] { ApiOperations.GetPatientDashboard },Rights=new[] { EnumPermType.DashboardWidget },
 				Cases=x => x.GetNums("SELECT SheetDefNum FROM sheetdef WHERE SheetType="+(int)SheetTypeEnum.PatientDashboardWidget+" ORDER BY SheetDefNum DESC LIMIT 3").SelectMany(sheetDefNum =>
-					x.GetNums("SELECT PatNum FROM patient WHERE PatNum IN(8000012,8000021,8000031) OR PatNum IN(SELECT * FROM (SELECT PatNum FROM patplan ORDER BY PatPlanNum DESC LIMIT 3) insured) ORDER BY PatNum")
+					WithNotes(x.GetNums("SELECT PatNum FROM patient WHERE PatNum IN(8000012,8000021,8000031) OR PatNum IN(SELECT * FROM (SELECT PatNum FROM patplan ORDER BY PatPlanNum DESC LIMIT 3) insured) ORDER BY PatNum"))
 						.Select(patNum => new ReadCase("SheetDefNum "+sheetDefNum+", PatNum "+patNum,() => ShowDashboard(DashboardFacts.Read(Patients.GetPat(patNum),SheetDefs.GetSheetDef(sheetDefNum)),sheetDefNum),() => {
 							DashboardQuestion dashboardQuestion=new DashboardQuestion(patNum,sheetDefNum,0);
 							return ShowDashboard(DashboardReads.Read(dashboardQuestion,ClinicalCalls.GetSession().Send<JsonObject>(dashboardQuestion.MakeCall()).Value!),sheetDefNum);

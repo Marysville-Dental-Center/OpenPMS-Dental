@@ -90,7 +90,7 @@ namespace ApiTrialTests {
 				if(readRules.ColumnsLeftOutBy.TryGetValue(column,out string? columnSays)) {
 					CheckLeftOutBy(readTableRouted,positionRouted,columnSays,readComparison);
 				}
-				else if(readTableRouted.Rows.Any(x => x[positionRouted]==ReadTable.NOT_KNOWN)) {
+				else if(IsNotKnownIn(readTableRouted,positionRouted) && !IsNotKnownIn(readTableDirect,positionDirect)) {//a read that hides it from this user on its own side too is compared row by row
 					if(readRules.ColumnsLeftOut.Contains(column)) {
 						readComparison.LeftOut.Add(name+"."+column);
 						listColumns.Add((column,positionDirect,-1));
@@ -109,13 +109,17 @@ namespace ApiTrialTests {
 				foreach((string column,int positionDirect,int positionRouted) in listColumns.Where(x => x.routed>=0)) {
 					string? valueDirect=readTableDirect.Rows[direct][positionDirect];
 					string? valueRouted=readTableRouted.Rows[routed][positionRouted];
-					if(valueDirect==valueRouted || valueRouted==ReadTable.NOT_KNOWN || IsNumberWithoutName(readTableDirect.Columns[positionDirect],valueDirect,valueRouted) || IsToldAsGiven(readTableRouted,routed,column,readRules) || (readRules.NumberColumns.Contains(column) && AreSameNumber(valueDirect,valueRouted))) {
+					if(valueDirect==valueRouted || (valueRouted==ReadTable.NOT_KNOWN && !IsNotKnownIn(readTableDirect,positionDirect)) || IsNumberWithoutName(readTableDirect.Columns[positionDirect],valueDirect,valueRouted) || IsToldAsGiven(readTableRouted,routed,column,readRules) || (readRules.NumberColumns.Contains(column) && AreSameNumber(valueDirect,valueRouted))) {
 						continue;
 					}
 					listDifferences.Add(new Difference(DifferenceKind.Value,name,column,GetKey(readTableDirect,direct,arrayKeys),GetKey(readTableRouted,routed,arrayKeys),valueDirect,valueRouted,
 						GetHint(valueDirect,valueRouted)));
 				}
 			}
+		}
+
+		private static bool IsNotKnownIn(ReadTable readTable,int position) {
+			return readTable.Rows.Any(x => x[position]==ReadTable.NOT_KNOWN);
 		}
 
 		private static void CheckLeftOutBy(ReadTable readTableRouted,int position,string columnSays,ReadComparison readComparison) {

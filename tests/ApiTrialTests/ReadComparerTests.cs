@@ -244,6 +244,20 @@ namespace ApiTrialTests {
 			AssertNone(Compare(MakeProviders(),MakeProviders(),readRules));
 		}
 
+		///<summary>A read whose own side hides a field from the user, too: the same rows have to be without it. One more is a difference, and one that is given all the same.</summary>
+		[TestMethod]
+		public void AFieldThatBothSidesHide() {
+			static List<Provider> Make(bool isFirstKnown,bool isSecondKnown) {
+				List<Provider> listProviders=new List<Provider> { MakeProviders(isFirstKnown ? new string[0] : new[] { "SSN" })[0],MakeProviders(isSecondKnown ? new string[0] : new[] { "SSN" })[0] };
+				listProviders[1].ProvNum=2;
+				return listProviders;
+			}
+			AssertNone(Compare(Make(false,false),Make(false,false),new ReadRules()));
+			AssertNone(Compare(Make(false,true),Make(false,true),new ReadRules()));
+			AssertOne(Compare(Make(false,true),Make(false,false),new ReadRules()),DifferenceKind.Value,"SSN");
+			AssertOne(Compare(Make(false,false),Make(false,true),new ReadRules()),DifferenceKind.Value,"SSN");
+		}
+
 		///<summary>A setting of a program link that holds a credential has no value, and its row says so.</summary>
 		[TestMethod]
 		public void ColumnLeftOutByTheRow() {
