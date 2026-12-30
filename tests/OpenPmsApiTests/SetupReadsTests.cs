@@ -65,7 +65,7 @@ namespace OpenPmsApi.Tests {
 				"INSERT INTO screenpat (ScreenPatNum,PatNum,ScreenGroupNum,SheetNum,PatScreenPerm) VALUES (904,999,901,0,2)",
 				"INSERT INTO hieclinic (ClinicNum,SupportedCarrierFlags,PathExportCCD,TimeOfDayExportCCD,IsEnabled) VALUES (0,1,'',0,1),(801,1,'C:/sample',36000000000,1),(802,1,'C:/other',0,0)",
 				"INSERT INTO reminderrule (ReminderCriterion,CriterionFK,CriterionValue,Message) VALUES (2,901,'','Sample message'),(3,0,'<30','Young')",
-				"INSERT INTO reqneeded (ReqNeededNum,Descript,SchoolCourseNum,SchoolClassNum) VALUES (901,'Two samples',901,901),(902,'one sample',901,901)",
+				"INSERT INTO reqneeded (ReqNeededNum,Descript,SchoolCourseNum,SchoolClassNum) VALUES (901,'Two samples',901,901),(902,'one sample',901,901),(903,'Of no class',0,0),(904,'Of no course',0,901)",
 				"INSERT INTO reqstudent (ReqNeededNum,Descript,SchoolCourseNum,ProvNum,DateCompleted) VALUES (901,'Two samples',901,903,'2031-02-03'),(901,'Two samples',901,902,'0001-01-01'),(902,'one sample',901,902,'2031-02-04')",
 				"INSERT INTO contact (LName,FName,WkPhone,Fax,Category,Notes) VALUES ('zeta','Ann','555-0101','',901,'n'),('Émile','Bob','555-0102','',901,''),('Fox','Bob','555-0103','',901,''),('Other','Bob','','',902,'')",
 				"INSERT INTO county (CountyName,CountyCode) VALUES ('Sample','01'),('sampleton','02'),('Élan','03'),('Elbow','')",
@@ -282,7 +282,7 @@ namespace OpenPmsApi.Tests {
 			("clock events of a period",() => Show(ClockEvents.GetAllForPeriod(new DateTime(2031,3,2),new DateTime(2031,3,9)).OrderBy(x => x.ClockEventNum))),
 			("requirements of a student",() => Show(ReqStudents.RefreshOneStudent(902),"appointment","course","done","patient","ReqStudentNum","requirement")),
 			("requirements of an appointment",() => Show(ReqStudents.GetForAppt(901))+"/"+Show(ReqStudents.GetForAppt(999))+"/"+Show(ReqStudents.GetForCourseClass(901,901),"Descript","ReqNeededNum")+"/"
-				+Show(ReqStudents.GetForCourseClass(902,901),"Descript","ReqNeededNum")+Show(ReqStudents.GetForCourseClass(0,901),"Descript","ReqNeededNum")),
+				+Show(ReqStudents.GetForCourseClass(902,901),"Descript","ReqNeededNum")+Show(ReqStudents.GetForCourseClass(0,901),"Descript","ReqNeededNum")+"/"+Show(ReqStudents.GetForCourseClass(0,0),"Descript","ReqNeededNum")),
 			("evaluations of the students",() => string.Join("\n/",new[] { ("2031-03-01","2031-03-04","","",0L,0L,0L),("2031-03-02","2031-03-02","","",0L,0L,0L),("2031-01-01","2031-12-31","ZET","",0L,0L,0L),("2031-01-01","2031-12-31","emile","a",0L,0L,0L),
 				("2031-01-01","2031-12-31","","",902L,0L,0L),("2031-01-01","2031-12-31","","",0L,901L,0L),("2031-01-01","2031-12-31","","",0L,999L,0L),("2031-01-01","2031-12-31","","",0L,0L,901L),("2030-01-01","2030-12-31","","",0L,0L,0L) }
 				.Select(x => Show(Evaluations.GetFilteredList(DateTime.Parse(x.Item1,CultureInfo.InvariantCulture),DateTime.Parse(x.Item2,CultureInfo.InvariantCulture),x.Item3,x.Item4,x.Item5,x.Item6,x.Item7),

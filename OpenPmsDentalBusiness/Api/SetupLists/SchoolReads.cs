@@ -34,12 +34,10 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			return ApiRows.List(new ReqStudentFilter { AptNum=aptNum }).OrderBy(x => x.ProvNum).ThenBy(x => x.Descript,DatabaseText.Comparer).ThenBy(x => x.ReqStudentNum).ToList();
 		}
 
-		///<summary>ReqStudents.GetForCourseClass and ReqNeededs.Refresh. Without a class or a course there are none.</summary>
+		///<summary>ReqStudents.GetForCourseClass. 0: those of no class, or of no course, for which the list has no filter; an old row can be so, and a window without a class or a course shows it.</summary>
 		public static List<ReqNeeded> GetNeeded(long schoolClassNum,long schoolCourseNum) {
-			if(schoolClassNum==0 || schoolCourseNum==0) {
-				return new List<ReqNeeded>();
-			}
-			return ApiRows.List(new ReqNeededFilter { SchoolClassNum=schoolClassNum,SchoolCourseNum=schoolCourseNum }).OrderBy(x => x.Descript,DatabaseText.Comparer).ThenBy(x => x.ReqNeededNum).ToList();
+			List<ReqNeeded> listReqNeededs=ApiRows.List(new ReqNeededFilter { SchoolClassNum=schoolClassNum==0 ? (long?)null : schoolClassNum,SchoolCourseNum=schoolCourseNum==0 ? (long?)null : schoolCourseNum });
+			return listReqNeededs.FindAll(x => x.SchoolClassNum==schoolClassNum && x.SchoolCourseNum==schoolCourseNum).OrderBy(x => x.Descript,DatabaseText.Comparer).ThenBy(x => x.ReqNeededNum).ToList();
 		}
 
 		///<summary>ReqStudents.RefreshManyStudents: each student of the class with how many requirements of the course they have, and have done.</summary>
@@ -132,7 +130,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			table.Columns.Add("CourseID");
 			table.Columns.Add("InstructorName");
 			table.Columns.Add("EvalTitle");
-			table.Columns.Add("ScaleType",typeof(int));
+			table.Columns.Add("ScaleType",typeof(sbyte));//as the database gives it
 			table.Columns.Add("OverallGradeShowing");
 			table.Columns.Add("OverallGradeNumber",typeof(float));
 			List<Evaluation> listEvaluations=ApiRows.List(new EvaluationFilter { DateStart=dateStart,DateEnd=dateEnd,SchoolCourseNums=schoolCourseNums,InstructNums=instructNums });
@@ -144,7 +142,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			foreach((Joined joined,string name) in Join(listEvaluations).Where(x => hashSetStudents.Contains(x.Evaluation.StudentNum) && dictScales.ContainsKey(x.Evaluation.GradingScaleNum))
 				.Select(x => (x,GetNameLF(x.Student))).OrderBy(x => x.Item2,DatabaseText.Comparer).ThenBy(x => x.x.Evaluation.DateEval).ThenBy(x => x.x.Evaluation.EvaluationNum))
 			{
-				table.Rows.Add(name,joined.Evaluation.DateEval,joined.CourseID,GetNameLF(joined.Instructor),joined.Evaluation.EvalTitle,(int)dictScales[joined.Evaluation.GradingScaleNum],
+				table.Rows.Add(name,joined.Evaluation.DateEval,joined.CourseID,GetNameLF(joined.Instructor),joined.Evaluation.EvalTitle,(sbyte)dictScales[joined.Evaluation.GradingScaleNum],
 					joined.Evaluation.OverallGradeShowing,joined.Evaluation.OverallGradeNumber);
 			}
 			return table;

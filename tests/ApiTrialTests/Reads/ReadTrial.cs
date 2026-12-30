@@ -112,9 +112,12 @@ namespace ApiTrialTests.Reads {
 			Name=name;
 		}
 
+		///<summary>What the window asks of the user beside a permission, as the specification has it for the operations: to be a provider, say. The API must refuse whoever is not.</summary>
+		public Func<bool>? IsForUser { get; set; }
+
 		///<summary>For something of today: some rights (DepositSlips) are refused without a day, and a user whose rights are limited in days has them today.</summary>
 		public bool IsAllowed() {
-			return Rights.Length==0 || Rights.Any(x => Security.IsAuthorized(x,DateTime.Today,true));
+			return (IsForUser==null || IsForUser()) && (Rights.Length==0 || Rights.Any(x => Security.IsAuthorized(x,DateTime.Today,true)));
 		}
 	}
 

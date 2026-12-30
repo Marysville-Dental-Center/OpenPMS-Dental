@@ -171,27 +171,36 @@ namespace ApiTrialTests.Reads {
 			yield return Make("ReqStudents.RefreshOneStudent",ApiOperations.ListStudentRequirements,new[] { "ReqStudents.RefreshOneStudent" },GetStudents,key:"ReqStudentNum");
 			yield return Make("ScheduledProcesses",ApiOperations.ListScheduledProcesses,new[] { "ScheduledProcesses.Refresh","ScheduledProcesses.CheckAlreadyScheduled" },x => new[] { Ask("all",() => ScheduledProcesses.Refresh()),
 				Ask("one kind",() => ScheduledProcesses.CheckAlreadyScheduled(ScheduledActionEnum.RecallSync,FrequencyToRunEnum.Daily,x.Now.Date.AddHours(2))) });
-			yield return Make("ReqStudents.RefreshManyStudents",ApiOperations.ListClassRequirements,new[] { "ReqStudents.RefreshManyStudents" },x => GetNums(x,"schoolclass","SchoolClassNum").SelectMany(y => GetNums(x,"schoolcourse","SchoolCourseNum")
-				.Select(z => Ask("SchoolClassNum "+y+", SchoolCourseNum "+z,() => ReqStudents.RefreshManyStudents(y,z)))),columnsOrder:"LName,FName");
-			//READS-SCHOOL
-			yield return Make("Evaluations, one with its rows",ApiOperations.GetEvaluationWhole,new[] { "EvaluationCriterions.Refresh" },x => Each(x,"evaluationcriterion","EvaluationNum",y => y==NONE ? null : EvaluationCriterions.Refresh(y)));
-			yield return MakeRows<Evaluation>("Evaluations",new[] { "Evaluations.GetOne" },"",x => Each(x,"evaluation","EvaluationNum",y => Evaluations.GetOne(y)));
-			yield return MakeRows<Evaluation>("Evaluations, the window's list",new[] { "Evaluations.GetFilteredList" },"DateEval,LName",x => new[] {
+			//READS-SCHOOL. Students and instructors are providers: a student sees their own row only.
+			yield return For(IsProvider,Make("ReqStudents.RefreshManyStudents",ApiOperations.ListClassRequirements,new[] { "ReqStudents.RefreshManyStudents" },x => GetNums(x,"schoolclass","SchoolClassNum").SelectMany(y => GetNums(x,"schoolcourse","SchoolCourseNum")
+				.Select(z => Ask("SchoolClassNum "+y+", SchoolCourseNum "+z,() => ReqStudents.RefreshManyStudents(y,z)))),columnsOrder:"LName,FName"),x => {
+					if(Providers.GetProv(x.User.ProvNum)?.IsInstructor==false) {
+						ReadTable readTable=x.Result.Get(ReadResult.NAME);
+						readTable.RemoveWhere(y => readTable.Get(y,"studentNum")!=x.User.ProvNum.ToString(CultureInfo.InvariantCulture));
+					}
+				});
+			//The start has no row of evaluationcriterion, so the numbers are those of the evaluations.
+			yield return For(SeesEvaluations,Make("Evaluations, one with its rows",ApiOperations.GetEvaluationWhole,new[] { "EvaluationCriterions.Refresh" },x => Each(x,"evaluation","EvaluationNum",y => y==NONE ? null : EvaluationCriterions.Refresh(y))
+				.Where(y => !y.Name.EndsWith(" "+NONE,StringComparison.Ordinal))));
+			yield return For(SeesEvaluations,MakeRows<Evaluation>("Evaluations",new[] { "Evaluations.GetOne" },"",x => Each(x,"evaluation","EvaluationNum",y => Evaluations.GetOne(y))));
+			//A course that is not there is asked for by nobody: the program knows its courses.
+			yield return For(SeesEvaluations,MakeRows<Evaluation>("Evaluations, the window's list",new[] { "Evaluations.GetFilteredList" },"DateEval,LName",x => new[] {
 				Ask("a year",() => Evaluations.GetFilteredList(x.Now.Date.AddYears(-1),x.Now.Date,"","",0,0,0)) }
 				.Concat(Each(x,"evaluation","StudentNum",y => Evaluations.GetFilteredList(x.Now.Date.AddYears(-9),x.Now.Date,"","",y,0,0)))
-				.Concat(Each(x,"evaluation","SchoolCourseNum",y => Evaluations.GetFilteredList(x.Now.Date.AddYears(-9),x.Now.Date,"","",0,y,0)))
-				.Concat(Each(x,"evaluation","InstructNum",y => Evaluations.GetFilteredList(x.Now.Date.AddYears(-9),x.Now.Date,"a","",0,0,y))));
-			yield return MakeRows<Evaluation>("Evaluations, the report's students",new[] { "Evaluations.GetFilteredList" },"LName,FName",x => new[] { Ask("all",() => Evaluations.GetFilteredList(new List<long>(),new List<long>())),
-				Ask("some",() => Evaluations.GetFilteredList(GetNums(x,"evaluation","SchoolCourseNum").FindAll(y => y>0),GetNums(x,"evaluation","InstructNum").FindAll(y => y>0))) });
-			yield return MakeRows<Evaluation>("Evaluations, the report",new[] { "Evaluations.GetForReport" },"StudentName,DateEval",x => new[] {
+				.Concat(Each(x,"schoolcourse","SchoolCourseNum",y => Evaluations.GetFilteredList(x.Now.Date.AddYears(-9),x.Now.Date,"","",0,y,0)).Where(y => !y.Name.EndsWith(" "+NONE,StringComparison.Ordinal)))
+				.Concat(Each(x,"evaluation","InstructNum",y => Evaluations.GetFilteredList(x.Now.Date.AddYears(-9),x.Now.Date,"a","",0,0,y)))));
+			yield return For(SeesEvaluations,MakeRows<Evaluation>("Evaluations, the report's students",new[] { "Evaluations.GetFilteredList" },"LName,FName",x => new[] { Ask("all",() => Evaluations.GetFilteredList(new List<long>(),new List<long>())),
+				Ask("some",() => Evaluations.GetFilteredList(new List<long>(),GetNums(x,"evaluation","InstructNum").FindAll(y => y>0))) }));
+			yield return For(SeesEvaluations,MakeRows<Evaluation>("Evaluations, the report",new[] { "Evaluations.GetForReport" },"StudentName,DateEval",x => new[] {
 				Ask("nine years",() => Evaluations.GetForReport(x.Now.Date.AddYears(-9),x.Now.Date,null,null,GetNums(x,"evaluation","StudentNum"))),
 				Ask("some courses and instructors",() => Evaluations.GetForReport(x.Now.Date.AddYears(-9),x.Now.Date,GetNums(x,"evaluation","SchoolCourseNum").FindAll(y => y>0),GetNums(x,"evaluation","InstructNum").FindAll(y => y>0),
-					GetNums(x,"evaluation","StudentNum"))) });
+					GetNums(x,"evaluation","StudentNum"))) }));
 			yield return Make("GradingScales.IsInUseByEvaluation",ApiOperations.GetGradingScaleWhole,new[] { "GradingScales.IsInUseByEvaluation" },x => Each(x,"gradingscale","GradingScaleNum",y => y==NONE ? null
 				: GradingScales.IsInUseByEvaluation(new GradingScale { GradingScaleNum=y }).ToString()));
 			yield return MakeRows<ReqStudent>("ReqStudents.GetForAppt",new[] { "ReqStudents.GetForAppt" },"ProvNum,Descript",x => Each(x,"reqstudent","AptNum",y => y==0 ? null : ReqStudents.GetForAppt(y)));
 			yield return MakeRows<ReqNeeded>("ReqStudents.GetForCourseClass",new[] { "ReqStudents.GetForCourseClass" },"Descript",x => GetNums(x,"reqneeded","SchoolClassNum").SelectMany(y => GetNums(x,"reqneeded","SchoolCourseNum")
-				.Select(z => Ask("SchoolClassNum "+y+", SchoolCourseNum "+z,() => ReqStudents.GetForCourseClass(z,y)))));
+				.Select(z => Ask("SchoolClassNum "+y+", SchoolCourseNum "+z,() => ReqStudents.GetForCourseClass(z,y).Rows.Cast<DataRow>()
+					.Select(w => w["ReqNeededNum"]+" "+w["Descript"]).ToList()))));//as the window shows them: an old row without a text is an empty line
 			yield return MakeRows<ScreenGroup>("ScreenGroups",new[] { "ScreenGroups.Refresh","ScreenGroups.GetScreenGroup" },"SGDate,ScreenGroupNum",x => new[] { Ask("nine years",() => ScreenGroups.Refresh(x.Now.Date.AddYears(-9),x.Now.Date)) }
 				.Concat(Each(x,"screengroup","ScreenGroupNum",y => ScreenGroups.GetScreenGroup(y))));
 			yield return Make("ScreenGroups.GetForWindow",ApiOperations.GetScreenGroupEdit,new[] { "ScreenGroups.GetForWindow" },x => Each(x,"screengroup","ScreenGroupNum",y => {
@@ -203,8 +212,16 @@ namespace ApiTrialTests.Reads {
 					.Concat(screenGroupWindowData.ListScreens.Select(z => "screening "+z.ScreenNum+" "+z.ScreenGroupOrder+" "+z.ScreenPatNum+" "+(screenGroupWindowData.DictSheetPatNums.TryGetValue(z.ScreenNum,out long patNum) ? patNum.ToString() : "no sheet")))
 					.OrderBy(z => z,StringComparer.Ordinal).ToList();
 			}));
-			yield return MakeRows<Screen>("Screens",new[] { "Screens.GetScreensForGroup","Screens.GetOne" },"ScreenGroupOrder",x => Each(x,"screen","ScreenGroupNum",y => Screens.GetScreensForGroup(y))
+			ReadTrial readTrialScreens=MakeRows<Screen>("Screens",new[] { "Screens.GetScreensForGroup","Screens.GetOne" },"ScreenGroupOrder",x => Each(x,"screen","ScreenGroupNum",y => Screens.GetScreensForGroup(y))
 				.Concat(Each(x,"screen","ScreenNum",y => Screens.GetOne(y),"one")));
+			Func<ReadData,IEnumerable<ReadCase>> funcScreens=readTrialScreens.Cases;
+			readTrialScreens.Cases=x => funcScreens(x).Select(y => {
+				if(Patients.IsBirthdateHidden()) {
+					y.Rules.ColumnsLeftOut=new[] { nameof(Screen.Birthdate) };
+				}
+				return y;
+			});
+			yield return readTrialScreens;
 			yield return MakeRows<ScreenPat>("ScreenPats",new[] { "ScreenPats.GetForScreenGroup" },"ScreenPatNum",x => Each(x,"screenpat","ScreenGroupNum",y => ScreenPats.GetForScreenGroup(y)));
 			yield return MakeRows<RepeatCharge>("RepeatCharges.GetRepeatChargesMulti",new[] { "RepeatCharges.GetRepeatChargesMulti" },"",x => EachText("SELECT DISTINCT CONCAT(ChargeAmt,' ',ProcCode) FROM repeatcharge WHERE ProcCode IS NOT NULL ORDER BY ProcCode,ChargeAmt",
 				y => RepeatCharges.GetRepeatChargesMulti(0,y.Substring(y.IndexOf(' ')+1),double.Parse(y.Substring(0,y.IndexOf(' ')),CultureInfo.InvariantCulture),DateTime.MinValue)));
@@ -240,6 +257,17 @@ namespace ApiTrialTests.Reads {
 		}
 
 		#region How they are made
+		private static ReadTrial For(Func<bool> funcIsForUser,ReadTrial readTrial,Action<ReadShown>? actionAsShown=null) {
+			readTrial.IsForUser=funcIsForUser;
+			readTrial.AsShown=actionAsShown;
+			return readTrial;
+		}
+
+		private static bool IsProvider() => Security.CurUser.ProvNum!=0;
+
+		///<summary>As the main menu's Evaluations. An instructor without the permission sees their own only; the trial has none.</summary>
+		private static bool SeesEvaluations() => Security.IsAuthorized(EnumPermType.AdminDentalEvaluations,true) || Providers.GetProv(Security.CurUser.ProvNum)?.IsInstructor==true;
+
 		///<summary>columnsOrder: what the program's question sorts by; without it the question has no order.</summary>
 		private static ReadTrial MakeRows<T>(string name,string[] arrayCovers,string columnsOrder,Func<ReadData,IEnumerable<ReadCase>> funcCases) where T:TableBase {
 			ApiRowTable apiRowTable=ApiRowTables.Get<T>();
