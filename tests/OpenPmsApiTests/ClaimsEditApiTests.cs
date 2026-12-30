@@ -388,8 +388,9 @@ namespace OpenPmsApi.Tests {
 			List<string> listHeaders=new List<string>();
 			_server.FuncScreen=(header,recordedRequest,answer) => {
 				listHeaders.Add(Uri.UnescapeDataString(header));
-				JsonNode jsonNodeItem=System.Text.Json.JsonSerializer.SerializeToNode(new ClaimToSend { ClaimNum=81,PatNum=12,PatName="Sample, Anna",ClaimStatus="W",MedType="Dental",NoSendElect="SendElect",
-					CanSendElect=true,Ordinal=1,ClinicNum=2,SecDateTEdit=new DateTimeOffset(new DateTime(2026,11,5,9,0,0)) },ApiJson.Options)!;
+				JsonObject jsonNodeItem=ScreenPractice.ToNode(new ClaimToSend {//with its members that are null, as the API sends them: the client wants each of them
+					ClaimNum=81,PatNum=12,PatName="Sample, Anna",ClaimStatus="W",MedType="Dental",NoSendElect="SendElect",
+					CanSendElect=true,Ordinal=1,ClinicNum=2,SecDateTEdit=new DateTimeOffset(new DateTime(2026,11,5,9,0,0)) });
 				jsonNodeItem["Validation"]=validation?.DeepClone();
 				return new JsonObject { ["Operation"]="getClaimsToSend",["Result"]=result,["AsOf"]="s1.5",["Body"]=result=="There" ? new JsonObject { ["Items"]=new JsonArray(jsonNodeItem) } : null }.ToJsonString();
 			};
