@@ -727,14 +727,19 @@ namespace OpenPmsDental {
 
 		///<summary>emailType is the kind of the template's body; the subject is plain.</summary>
 		public void LoadTemplate(string subject,string bodyText,EmailType emailType,List<EmailAttach> attachments) {
-			List<Appointment> listApts=Appointments.GetFutureSchedApts(_patNum);
-			Appointment aptNext=null;
-			if(listApts.Count > 0){
-				aptNext=listApts[0]; //next sched appt. If none, null.
+			string subjectFilled="";
+			string bodyFilled="";
+			bool isFilled=EmailReadsL.TryRead(FindForm(),() => {
+				Appointment aptNext=Appointments.GetFutureSchedApts(_patNum).FirstOrDefault();//next sched appt. If none, null.
+				Clinic clinic=Clinics.GetClinic(_clinicNum);
+				subjectFilled=ReplaceTemplateFields(subject,_patient,aptNext,clinic);
+				bodyFilled=ReplaceTemplateFields(bodyText,_patient,aptNext,clinic,emailType);
+			});
+			if(!isFilled) {
+				return;//said; the message is as it was
 			}
-			Clinic clinic=Clinics.GetClinic(_clinicNum);
-			Subject=ReplaceTemplateFields(subject,_patient,aptNext,clinic);
-			BodyText=ReplaceTemplateFields(bodyText,_patient,aptNext,clinic,emailType);
+			Subject=subjectFilled;
+			BodyText=bodyFilled;
 			_emailMessage.Attachments.AddRange(attachments);
 			_hasMessageTextChanged=true;
 			FillAttachments();

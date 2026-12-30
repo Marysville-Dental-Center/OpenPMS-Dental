@@ -37,7 +37,8 @@ namespace OpenPmsDental {
 			return TryRead(owner,() => listEmailAttaches=EmailAttaches.GetForTemplate(emailTemplateNum)) ? listEmailAttaches : null;
 		}
 
-		private static bool TryRead(Form? owner,Action action) {
+		///<summary>False, having said why, when the OpenPMS API doesn't answer or refuses. action: nothing that belongs to a window, since it runs under the progress window.</summary>
+		public static bool TryRead(Form? owner,Action action) {
 			if(MessageReads.IsOn() && owner!=null) {
 				return ApiListWindow.TryRead(owner,action);
 			}

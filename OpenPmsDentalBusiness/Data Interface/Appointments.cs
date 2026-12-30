@@ -2481,6 +2481,9 @@ namespace OpenPmsDentalBusiness{
 			if(nextAptNum==0) {
 				return null;
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Appointments)) {//READS-APPT-LISTS
+				return Api.Rows.ApiRows.List(new Api.Rows.AppointmentFilter { NextAptNum=nextAptNum }).FirstOrDefault();
+			}
 			string command="SELECT * FROM appointment "
 				+"WHERE NextAptNum = '"+POut.Long(nextAptNum)+"'";
 			return Crud.AppointmentCrud.SelectOne(command);
@@ -2498,6 +2501,11 @@ namespace OpenPmsDentalBusiness{
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Appointment>>(MethodBase.GetCurrentMethod(),listPatNums);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Appointments)) {//READS-APPT-LISTS
+				DateTime dateTimeNow=Api.PracticeClock.FromApi(DateTimeOffset.Now);
+				return Api.Rows.ApiRows.List(new Api.Rows.AppointmentFilter { PatNums=listPatNums,AptStatus=ApptStatus.Scheduled,DateStart=dateTimeNow })
+					.Where(x => x.AptDateTime>dateTimeNow).OrderBy(x => x.AptDateTime).ToList();
 			}
 			string command="SELECT * FROM appointment "
 				+"WHERE PatNum IN ("+string.Join(",",listPatNums.Select(x => POut.Long(x)))+") "

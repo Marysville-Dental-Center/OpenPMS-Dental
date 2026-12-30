@@ -306,6 +306,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetString(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Ledger)) {//READS-APPT-LISTS
+				return Api.Ledger.CreditCardReads.GetMonthlyCardsOnFile(patNum);
+			}
 			string result="";
 			string command="SELECT * FROM creditcard WHERE PatNum="+POut.Long(patNum)
 				+" AND ("+DbHelper.Year("DateStop")+"<1880 OR DateStop>"+DbHelper.Now()+") "//Recurring card is active.

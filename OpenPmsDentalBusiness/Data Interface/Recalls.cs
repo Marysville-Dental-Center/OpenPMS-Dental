@@ -90,6 +90,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Recall>>(MethodBase.GetCurrentMethod(),listPatNums);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Recalls)) {//READS-APPT-LISTS
+				return Api.Rows.ApiRows.List(new Api.Rows.RecallFilter { PatNums=listPatNums });
+			}
 			string command="SELECT * FROM recall WHERE recall.PatNum IN ("+string.Join(",",listPatNums)+")";
 			return Crud.RecallCrud.SelectMany(command);
 		}
@@ -1122,6 +1125,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Recall>>(MethodBase.GetCurrentMethod(),listRecallNums);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Recalls)) {//READS-APPT-LISTS
+				return Api.Rows.ApiRows.GetMany<Recall>(listRecallNums);
 			}
 			string command=$"SELECT * FROM recall WHERE RecallNum IN ({string.Join(",",listRecallNums)})";
 			return Crud.RecallCrud.SelectMany(command);

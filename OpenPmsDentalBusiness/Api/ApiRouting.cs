@@ -216,7 +216,7 @@ namespace OpenPmsDentalBusiness.Api {
 					arrayOperationIds=new[] { "getBillingList","getStatementEdit","listStatementMailings" };
 					break;
 				case ApiArea.Recalls://READS-RECALLS, sections 1 to 3; READS-SETUP
-					arrayOperationIds=new[] { "listRecallList","listRecallReminders","listReactivationList","getRecallUndoCount","listCommlogs","listRecordUses" };
+					arrayOperationIds=new[] { "listRecallList","listRecallReminders","listReactivationList","getRecallUndoCount","listCommlogs","listRecordUses","listRecalls" };
 					break;
 				case ApiArea.Security://READS-SETUP, from countPatientsBy on
 					arrayOperationIds=new[] { "getAuditTrail","getRecordAuditTrail","countPatientsBy","countProviderUses","reassignPrimaryProviders","getProviderWhole","getClinicWhole",
@@ -242,7 +242,7 @@ namespace OpenPmsDentalBusiness.Api {
 					arrayOperationIds=new[] { "getClaimEdit","getClaimsToSend","getClaimHistory","getClaimPaymentEdit","listInsurancePayments","listOutstandingClaims" };
 					break;
 				case ApiArea.Ledger://READS-ACCOUNT and READS-INSPAY; READS-SETUP
-					arrayOperationIds=new[] { "getAccountModule","getDepositList","getDepositWhole","getNewDepositEdit","listPayPlanTemplates","listPayTerminals","listRepeatCharges" };
+					arrayOperationIds=new[] { "getAccountModule","getDepositList","getDepositWhole","getNewDepositEdit","listPayPlanTemplates","listPayTerminals","listRepeatCharges","listCreditCards" };
 					break;
 				case ApiArea.Clinical://READS-CHART; from getAllergyDef on READS-SETUP; READS-SCHOOL; from listAllergies on READS-CLINICAL
 					arrayOperationIds=new[] { "getChartModule","getPerioChart","getAllergyDef","listAllergyDefs","listCDSPermissions","listDiseases","listEduResources","listEhrProvKeys","listEhrTriggers",

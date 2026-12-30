@@ -182,8 +182,6 @@ INSERT INTO adjustment (AdjNum,AdjDate,AdjAmt,PatNum,AdjType,ProvNum,AdjNote,Pro
   (8000004,@month + INTERVAL 1 DAY,4.1,8000009,@adjtype,1,'',@month,@month,-1),
   (8000005,@month + INTERVAL 2 DAY,-1,8000002,@adjtype+1,1,'',@month,@month,6000001),
   (8000006,@month + INTERVAL 2 DAY,-2,8000001,@adjtype,1,'',@month,@month,6000003);
-INSERT INTO emailmessage (EmailMessageNum,PatNum,ToAddress,FromAddress,Subject,BodyText,MsgDateTime,SentOrReceived,RecipientAddress,RawEmailIn,ProvNumWebMail,PatNumSubj,CcAddress,BccAddress,HideIn,AptNum,UserNum,HtmlType,FailReason,MsgType) VALUES
-  (8000001,8000001,'ann@example.com','office@example.com','Crown','The whole text',@day,0,'','',0,0,'','',0,0,0,0,'','Manual');
 INSERT INTO emailtemplate (EmailTemplateNum,Subject,BodyText,Description) VALUES (8000001,'Your visit','See you soon','Sample reminder');
 INSERT INTO emailattach (EmailAttachNum,EmailMessageNum,DisplayedFileName,ActualFileName,EmailTemplateNum) VALUES (8000001,8000001,'letter.pdf','Out\\sample_letter.pdf',0),(8000002,0,'map.pdf','Out\\sample_map.pdf',8000001);
 INSERT INTO computerpref (ComputerName,GraphicsSimple,ScanDocResolution,ScanDocQuality,TaskKeepListHidden,TaskDock,TaskX,TaskY,Zoom,ClinicNum) VALUES ('SAMPLE-STATION-1',1,150,40,0,1,700,500,120,6000001),('SAMPLE-STATION-2',0,300,80,1,0,900,625,0,0);
@@ -546,6 +544,7 @@ INSERT INTO deposit (DepositNum,DateDeposit,BankAccountInfo,Amount,Memo,Batch,De
 				ApiOperations.GetSupplyMaterials,ApiOperations.ListSupplyProcPendingsShown,ApiOperations.ListDispSuppliesShown,ApiOperations.ListAccountChoices,
 				ApiOperations.GetAccountRegister,ApiOperations.GetNextCheckNumber,ApiOperations.GetTransactionEdit,ApiOperations.GetTransactionInvoice,ApiOperations.ListReconcilesShown,ApiOperations.GetReconcileEdit,
 				ApiOperations.GetClockEventTimecard,ApiOperations.ListTimeCardsManaged,ApiOperations.ListClockStates,ApiRowTables.Get<ClockEvent>().List!,
+				ApiOperations.GetEmailMessage,ApiOperations.ListEmailAttaches,ApiOperations.ListCreditCards,ApiRowTables.Get<Appointment>().List!,ApiRowTables.Get<OpenPmsDentalBusiness.Recall>().List!,//MessageReadTests, AppointmentListsRestTests
 				ApiOperations.GetAccountModule };//the last is only timed
 			//The reports' answers: BPROCTests, ReportsByApi*DbTests; that the windows ask the service and show its answer is tried here with Adjustments and Referred Procedure Tracking
 			string[] arrayReportsElsewhere=ReportReads.Get().Select(x => x.Name).Where(x => x!=ReportReads.ADJUSTMENTS && x!=ReportReads.REFERRED).ToArray();

@@ -53,11 +53,11 @@ namespace ApiTrialTests.Reads {
 			yield return new ReadTrial("Email Inbox, a box") { Operations=new[] { ApiOperations.SearchEmailMessages },Cases=x => GetBoxes(x).Select(y => new ReadCase(y.name,
 				() => ReadBox(y.emailAddress,y.isSent,y.withHidden),() => AskBox(y.emailAddress,y.isSent,y.withHidden)) {
 				Rules=new ReadRules { Keys={ [ReadResult.NAME]="EmailMessageNum" },OrderColumns={ [ReadResult.NAME]="MsgDateTime" } } }) };
-			yield return new ReadTrial("E-mail, one message") { Covers=new[] { "EmailMessages.GetOne" },Operations=new[] { ApiOperations.GetEmailMessage,ApiOperations.ListEmailAttaches },
+			yield return new ReadTrial("E-mail, one message") { Covers=new[] { "EmailMessages.GetOne" },Operations=new[] { ApiOperations.GetEmailMessage,ApiOperations.ListEmailAttaches },Rights=new[] { EnumPermType.EmailSend,EnumPermType.ChartModule },
 				Cases=x => x.GetNums("SELECT EmailMessageNum FROM emailmessage ORDER BY EmailMessageNum DESC LIMIT 12").SelectMany(y => new[] {
 					new ReadCase("EmailMessageNum "+y,() => ShowMessage(EmailMessages.GetOne(y))),
 					new ReadCase("EmailMessageNum "+y+", attachments",() => EmailMessages.GetOne(y).Attachments) { Rules=new ReadRules { TablesWithoutOrder=new[] { ReadResult.NAME } } } }) };
-			yield return new ReadTrial("E-mail, a template's attachments") { Covers=new[] { "EmailAttaches.GetForTemplate" },Operations=new[] { ApiOperations.ListEmailAttaches },
+			yield return new ReadTrial("E-mail, a template's attachments") { Covers=new[] { "EmailAttaches.GetForTemplate" },Operations=new[] { ApiOperations.ListEmailAttaches },Rights=new[] { EnumPermType.EmailSend,EnumPermType.ChartModule },
 				Cases=x => EmailTemplates.GetDeepCopy().Take(12).Select(y => new ReadCase("EmailTemplateNum "+y.EmailTemplateNum,() => EmailAttaches.GetForTemplate(y.EmailTemplateNum)) {
 					Rules=new ReadRules { TablesWithoutOrder=new[] { ReadResult.NAME } } }) };
 		}
