@@ -97,7 +97,7 @@ namespace OpenPmsDental{
 				UserodCur=userod;
 				_userodOld=userod.Copy();
 				textBadgeId.PlaceholderText=hasBadge ? Lan.g(this,"(set)") : "";
-				_toolTipBadge.SetToolTip(textBadgeId,Lan.g(this,"The number of a badge is not shown. Blank keeps it as it is. To take a badge away: Setup, Security Badges."));
+				_toolTipBadge.SetToolTip(textBadgeId,Lan.g(this,"The number of a badge is not shown. Blank keeps it as it is. To take a badge away: Setup, Users and Security, Security Badges."));
 			}
 			_userOdPrefLogOffAfterMinutes=UserOdPrefs.GetByUserAndFkeyType(UserodCur.UserNum,UserOdFkeyType.LogOffTimerOverride).FirstOrDefault();
 			_logOffAfterMinutesInitialValue=_userOdPrefLogOffAfterMinutes?.ValueString??"";
