@@ -135,7 +135,7 @@ Designed in [api-reads.md](api-reads.md) (2026-12-27, with the owner's answers a
   permissions, questions and texts. Each difference found has one of three verdicts in the area's port note: **a bug of the program** that the move fixes (named, with its number in the design's section 9), **a decision of the
   owner** (linked), or **to close**, by the API or by the program. "Different when routed" without a verdict is not one. An area with a row "to close" is not switched on.
 
-  Compared with the service at `c591d7e` on 2026-12-23, difference by difference, and what was to close by the API again with its code at `842ec40dd` and `527b3abb` on 2026-12-24; every area but the ledger was read again at `b716e25c`, 2026-12-25 (read, not run):
+  Compared with the service at `c591d7e` on 2026-12-23, difference by difference, and what was to close by the API again with its code at `842ec40dd` and `527b3abb` on 2026-12-24; every area but the ledger was read again at `b716e25c`, 2026-12-25 (read, not run). The table is of that day: **what it counts as to close by the API is closed, in every area (read in the service's code, 2026-12-29)**, and each row of the port notes says so:
 
   | Area | Differences | Bugs of the program | The owner's | To close by the API | To close by the program |
   |---|---|---|---|---|---|

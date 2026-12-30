@@ -69,9 +69,9 @@ The owner wants the routed area to do what the program does, unless that is a bu
 | 11 | Save TP after the note, the type or the responsible party was changed elsewhere | saves the old one the module had read | saves what is stored | BUG 5 |
 | 12 | The PDF cannot be made after signing | an error; the signature is stored, and "Sign TP" is not logged | signed and logged; the API files its own drawing of the plan | BUG 25 |
 | 13 | Database Maintenance: rows of plan number 0 | a new plan under another number at every run | left | BUG 26 |
-| 14 | An electronic signature, on a computer whose program is translated | its words in that language | English; the date and the time have the computer's form | CLOSE (API), 2 |
-| 15 | Images kept in the database or in cloud storage | the PDF is filed there | none is filed, and a message says so after each signature | CLOSE (API), 3 |
-| 17 | Save TP, a lingual Class V | `L5` | as the other lingual surfaces at `b716e25c` | CLOSE (API), 4: written since, to be read |
+| 14 | An electronic signature, on a computer whose program is translated | its words in that language | English; the date and the time have the computer's form | CLOSED (API), 2 |
+| 15 | Images kept in the database or in cloud storage | the PDF is filed there | none is filed, and a message says so after each signature | CLOSED (API), 3 |
+| 17 | Save TP, a lingual Class V | `L5` | as the other lingual surfaces at `b716e25c` | CLOSED (API), 4: written since, to be read |
 | 18 | Save TP on a computer whose clock is more than a day off | saved with that date | refused, with the reason | BUG 27 |
 | 20 | An amount of a saved plan's row with more than two decimals, stored by an earlier version, when something else of the row is changed | becomes the two decimals that the window shows, though nobody typed one | stays as it is stored | BUG 30, found by the [trial](API-TRIAL.md) |
 
@@ -84,6 +84,8 @@ and their date limits, the refusals' words, the log lines of saved plans, their 
 - **Texts longer than their column** are cut before they are sent, as the database cuts what the program writes.
 
 ## To close by the API
+
+**All of these are closed** (2026-12-29, the service's code read once more). The list stays for what each one asked and for the numbers in the table.
 
 1. Closed with the service `527b3abb`: the line of a changed fee has the computer's decimal separator (`crates/api/src/routes/core/tp_rows.rs`, by `crates/core/src/wording.rs:58`).
 2. `signTreatPlan`: the words of an electronic signature ("Digitally Signed by", "Date Signed") as the person saw them, where the program is translated. At `527b3abb` they are English on purpose (`tp_sign.rs:323`): what is signed says them. Nothing is built for it; if they stay English, that is a decision like that for the log's lines.

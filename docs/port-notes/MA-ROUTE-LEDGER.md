@@ -115,27 +115,27 @@ Each is a **bug** the move fixes (its number in section 9 of the [design](../spe
 | 22 | A deposit made or deleted | logged only with an accounting transaction; never | always | BUG 57, 58 |
 | 23 | Adjustment, Delete, when a split was added meanwhile | the split loses its adjustment | refused | BUG 18 |
 | 24 | A stored payment changed to an income transfer without splits | deleted without a line | deleted, with its line | BUG 20 |
-| 25 | A charge deleted, or moved to another date, on its own day | stays so: its period is skipped (number 75) | made again: the API doesn't write or read the table yet | CLOSE (API) 15 |
-| 26 | A dynamic plan that waits for treatment, with an item that is gone | each item by its own status | by its neighbour's | CLOSE (API) 19 |
-| 27 | An older plan is closed with a procedure of an inactive treatment plan on it | not owed | owed | CLOSE (API) 20 |
-| 28 | A new charge of an older plan whose guarantor is in the patient's family | stands with the patient | with the guarantor | CLOSE (API) 21 |
-| 29 | A new dynamic plan with a rate, a down payment and a first payment that is due already | interest without the down payment | with it | CLOSE (API) 22 |
-| 30 | A charge of a closed dynamic plan is changed, deleted or zeroed | done | refused until the plan is open | CLOSE (API) 23 |
-| 31 | A payment outside the plan on an adjustment since it was put on the plan, when the plan is saved or closed | not taken off its share | taken off | CLOSE (API) 24 |
-| 32 | Apply to Recurring Charge, checked on a stored payment | joined to the card that is chosen (number 90) | marked only: the card is charged again | CLOSE (API) 25 |
-| 33 | Unearned money with a provider, where prepayments have none by the preference: transferred, refunded or voided | stays unearned | loses its unearned type, or is refused | CLOSE (API) 26 |
-| 34 | Add Refund for work not performed, of a payment that covers another patient of the family | an adjustment for each patient | refused | CLOSE (API) 27 |
-| 35 | Audit Trail, a changed split | "amount changed from '50.00' to '60.00'" | "changed back to '50.00' from '60.00'" | CLOSE (API) 28 |
-| 36 | The Transfer button's own splits, with manual income transfers limited | not limited | limited like typed ones | CLOSE (API) 29 |
-| 37 | Add Refund for work not performed: its adjustments | the window's checks | the checks of an adjustment that somebody types: refused for older work, an adjustment's split, a hidden type | CLOSE (API) 30 |
-| 38 | A card run for a payment whose clinic is not one of the user's | run | refused | CLOSE (API) 31 |
+| 25 | A charge deleted, or moved to another date, on its own day | stays so: its period is skipped (number 75) | made again: the API doesn't write or read the table yet | CLOSED (API) 15 |
+| 26 | A dynamic plan that waits for treatment, with an item that is gone | each item by its own status | by its neighbour's | CLOSED (API) 19 |
+| 27 | An older plan is closed with a procedure of an inactive treatment plan on it | not owed | owed | CLOSED (API) 20 |
+| 28 | A new charge of an older plan whose guarantor is in the patient's family | stands with the patient | with the guarantor | CLOSED (API) 21 |
+| 29 | A new dynamic plan with a rate, a down payment and a first payment that is due already | interest without the down payment | with it | CLOSED (API) 22 |
+| 30 | A charge of a closed dynamic plan is changed, deleted or zeroed | done | refused until the plan is open | CLOSED (API) 23 |
+| 31 | A payment outside the plan on an adjustment since it was put on the plan, when the plan is saved or closed | not taken off its share | taken off | CLOSED (API) 24 |
+| 32 | Apply to Recurring Charge, checked on a stored payment | joined to the card that is chosen (number 90) | marked only: the card is charged again | CLOSED (API) 25 |
+| 33 | Unearned money with a provider, where prepayments have none by the preference: transferred, refunded or voided | stays unearned | loses its unearned type, or is refused | CLOSED (API) 26 |
+| 34 | Add Refund for work not performed, of a payment that covers another patient of the family | an adjustment for each patient | refused | CLOSED (API) 27 |
+| 35 | Audit Trail, a changed split | "amount changed from '50.00' to '60.00'" | "changed back to '50.00' from '60.00'" | CLOSED (API) 28 |
+| 36 | The Transfer button's own splits, with manual income transfers limited | not limited | limited like typed ones | CLOSED (API) 29 |
+| 37 | Add Refund for work not performed: its adjustments | the window's checks | the checks of an adjustment that somebody types: refused for older work, an adjustment's split, a hidden type | CLOSED (API) 30 |
+| 38 | A card run for a payment whose clinic is not one of the user's | run | refused | CLOSED (API) 31 |
 | 39 | A split without a provider and without an unearned type that the window made itself | saved | the same, but one that is on nothing is refused | none, CLOSED 32 |
 | 40 | An insurer's card approved for a user without the Account module | recorded | the same | none, CLOSED 33 |
 | 41 | A new dynamic plan whose first payment is dated in the past | charged from the first period on or after today | the same; periods that a server missed because it was down are still charged | OWNER ("Only from today on", 2026-12-25; [number 91](../specs/api-ledger.md#9-bugs-found), and the rule for [missed periods](../decisions/owner-questions.md#payplan-proj-a-dynamic-plans-missed-periods-and-nth-weekday-plans-2026-12-13)) |
-| 42 | Money paid ahead is given back after the work was completed | the work is owed again (number 89) | the account says it is paid | CLOSE (API) 34 |
+| 42 | Money paid ahead is given back after the work was completed | the work is owed again (number 89) | the account says it is paid | CLOSED (API) 34 |
 | 43 | A plan's rebalance, when the payment's save stops after it | stays | the API does it last | BUG 21 |
 | 44 | An older plan whose charges have a clinic number below 0 (rows of earlier versions and imports), saved while no clinic is chosen | each charge keeps its number | the plan has one clinic for all its charges: 0, none | none, CLOSED: no effect, both show no clinic |
-| 45 | A payment for a family with a payment plan whose procedure was deleted, while an adjustment on that procedure is left | the payment window broke off while it opened; corrected: only a procedure counts as the plan's work ([number 93](../specs/api-ledger.md#9-bugs-found)) | does not break off, but takes the adjustment for the procedure | CLOSE (API) 35 |
+| 45 | A payment for a family with a payment plan whose procedure was deleted, while an adjustment on that procedure is left | the payment window broke off while it opened; corrected: only a procedure counts as the plan's work ([number 93](../specs/api-ledger.md#9-bugs-found)) | does not break off, but takes the adjustment for the procedure | CLOSED (API) 35: a dynamic plan that still links a deleted procedure counts its fee with its adjustments, as the program does |
 | 46 | Aging, when a guarantor has another guarantor (old rows) | the run for all families stores what the guarantor's dependants owe, the account of one family and a list of families set it to 0 or leave it | stored in every way of aging | BUG 94, corrected in the API only |
 | 47 | Audit Trail: a split that the payment window made itself; each charge of an older plan's schedule that is made anew or reduced; a plan locked, or its signature made invalid by another schedule; the transfer that pays a repeating charge from unearned money; the payments that Detach Invalid Payment Plan Payments takes off | no line; the line of a plan that Close Payment Plans closed is without the plan's number | a line for each, with the plan's number | BUG, found by the trial |
 | 48 | Audit Trail, the order of one save's lines | as the window wrote them, a split's before the payment's | the payment's first, then its splits' | FOLLOWS FROM 47: the API writes all lines of a save together |
@@ -148,15 +148,15 @@ Each is a **bug** the move fixes (its number in section 9 of the [design](../spe
 | 55 | A split's amount is changed in its window, and the payment is closed without a save | the Audit Trail says that the split was changed | no line | BUG, found by the trial |
 | 56 | Database Maintenance makes a payment for splits whose payment is gone | entered today, though the check means the splits' day of entry | the splits' day of entry | BUG, found by the trial |
 | 57 | Detach Invalid Payment Plan Payments: its list | in no order | by the patient's number, and "Patient # 12" with the space in both parts | BUG, found by the trial |
-| 58 | An adjustment whose type was hidden later is saved with another note | saved, the type stays | refused: "Please select a type first." | CLOSE (API) 36 |
-| 59 | Audit Trail, a procedure taken off a dynamic plan | "Tx Completed Amt changed from ... to ..." | no line | CLOSE (API) 37 |
-| 60 | A dynamic plan with a stored link without type and key, because its procedure is gone, is saved | saved | refused for that link | CLOSE (API) 38 |
+| 58 | An adjustment whose type was hidden later is saved with another note | saved, the type stays | refused: "Please select a type first." | CLOSED (API) 36 |
+| 59 | Audit Trail, a procedure taken off a dynamic plan | "Tx Completed Amt changed from ... to ..." | no line | CLOSED (API) 37 |
+| 60 | A dynamic plan with a stored link without type and key, because its procedure is gone, is saved | saved | refused for that link | CLOSED (API) 38 |
 | 61 | A payment plan is signed | the drawing in the box of the plan's sheet | the same | none, CLOSED 39: the trial had drawn in a box of another size |
 | 62 | Audit Trail: a dynamic plan's terms are changed with Save Terms, then the plan is saved | "Payment Plan note changed." twice, for one change | once | BUG, found by the trial |
 | 63 | Add Refund for work not performed: the day of the work on its adjustments | empty (0001-01-01) | the procedure's | BUG, found by the trial |
 | 64 | An old payment whose clinic is below 0, which means none, is saved | keeps the number | has 0 | none, CLOSED: no effect, both show none |
 | 65 | Two payments of one family at once, each window opened before the other was saved, for the same work | both saved, and the work is overpaid without a word | the later one is asked: "Remaining amount is negative.  Continue?", as when somebody types such a split | BUG, found by the trial |
-| 66 | Where the medical history export is switched on: a repeating charge is saved with a new billing day; an 834 file changes a patient or brings a new one; an eForm brings a new patient (the subscriber of its insurance, a member of its list of patients); a patient is saved outside Edit Patient (`Patients.Update`), as with the smoking status | only the patient is written | the patient is put into the export's queue (`hiequeue`) too | CLOSE (API) |
+| 66 | Where the medical history export is switched on: a repeating charge is saved with a new billing day; an 834 file changes a patient or brings a new one; an eForm brings a new patient (the subscriber of its insurance, a member of its list of patients); a patient is saved outside Edit Patient (`Patients.Update`), as with the smoking status | only the patient is written | the patient is put into the export's queue (`hiequeue`) too | CLOSED (API). Two other places stay as in the program: a scheduling request that is edited, withdrawn, declined or closed queues nobody, and a stop between a change and its row in the queue loses the row until the next change |
 
 Done another way, with the same rows: a saved card's renewed number or expiration is written with the payment, not before it; cards with gaps in their order are numbered by the next save, not when the list opens; a plan's
 closing charges are worked out by the API, by the same rule; what a plan's overpayment becomes is a payment of the overpaying payment's
@@ -228,6 +228,8 @@ Every operation above waits for the service's commit: they are specified at `7e0
 
 ## To close by the API
 
+**All of these are closed** (2026-12-29, the service's code read once more). The list stays for what each one asked and for the numbers in the table.
+
 15. A charge of a dynamic plan that is deleted, or moved to another date, on its own day skips its period, and nothing makes a charge for a skipped one: not when the plan is opened, not in the nightly run, not in what is still to come.
     While the table can't be read, the nightly run charges no plan and raises one alert (`payment_plans_not_charged`).
 19. A dynamic plan that waits for treatment looks at each item's own procedure, also when another item's procedure is gone.
@@ -246,7 +248,7 @@ Every operation above waits for the service's commit: they are specified at `7e0
 30. The adjustments of a refund have the checks of the refund's own window and no more.
 31. The clinic of a card transaction need not be one of the user's, as for a check: only that it exists.
 34. Work that was paid ahead with a hidden unearned type is owed again when the money is given back after its completion ([number 89](../specs/api-ledger.md#9-bugs-found)): `recordCardTransactionResult`, `refundPayment`, `deletePayment` and
-    `savePayment` write the transfer with their own rows. The program's windows say so before the save, with the area on too, so the area can't be switched on before this is closed.
+    `savePayment` write the transfer with their own rows. The program's windows say so before the save, with the area on too.
 35. The work of a payment plan is looked for among all entries of the account that have the procedure's number. When the procedure is deleted, an adjustment on it is found instead and taken for the work. Only a procedure may be found, for both kinds of plans: [number 93](../specs/api-ledger.md#9-bugs-found).
 36. `updateAdjustment` keeps a type that was hidden after the adjustment was made: only a type that somebody chooses must be one of the list.
 37. `removePayPlanProduction` stores what the plan's completed work comes to now, and writes the line "Tx Completed Amt changed from ... to ..." for it: the save after it finds no change any more.

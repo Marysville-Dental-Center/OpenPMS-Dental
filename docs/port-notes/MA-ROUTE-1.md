@@ -50,7 +50,7 @@ None of it is seen by staff:
 
 For the whole area, [part 2](MA-ROUTE-2.md) included. Read through save by save on 2026-12-23: the program's own path, the routed one, and the service's code (`c591d7e`, specification `831d0d4`; the rows
 to close by the API again at `a8e55bd`, specification `c8f097b`, at `842ec40dd` and at `527b3abb`,
-where 15 is still open, and once more at `b716e25c` on 2026-12-25, where 15, 33 and 34 are open). Each difference has the verdict the
+where 15 was still open, and once more at `b716e25c` on 2026-12-25, where 15, 33 and 34 were open; all three are served since). Each difference has the verdict the
 [plan](../specs/api-migration.md) asks for. Service files are under `crates/api/src/routes/core/` of the API's service; BI/ is
 `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`, M/ `OpenPmsDental/Main Modules/`. With the area off nothing differs.
 
@@ -71,7 +71,7 @@ where 15 is still open, and once more at `b716e25c` on 2026-12-25, where 15, 33 
 | 13 | Every list | The other computers are told at each save. The program tells them when the list window closes, so until then, or for good when it ends first, they work with the old list; HL7 Definitions also tells them of the preferences at every close, though none changed | BUG 24 of part 2 |
 | 15 | Edit Auto Note: new, changed, deleted, dragged | The same: served since 2026-12-26. The note and its procedure codes (`ProcCodes`, the table `autonoteproccode`) are one save. Compared action by action | Closed |
 | 33 | Database Maintenance, dates of zeros, and Spec Char for the names of definitions | Served since 2026-12-26 (`runSetupMaintenanceCheck`). The dates of zeros, compared action by action, are the same. Spec Char is not compared yet | To compare: Spec Char |
-| 34 | Every save | **Refused** until the service lists `SetupListsArea` on `/definitions` | CLOSE (API), with the specification |
+| 34 | Every save | **Refused** until the service lists `SetupListsArea` on `/definitions` | CLOSED (API): the area is listed where it is switched on |
 | 35 | Up and Down of the questionnaire, the elements of the signals and the imaging devices | Every place is counted from 0, in the order shown. The program raises one place and lowers the other, so with one place twice, or a gap, a row jumps past another or lands on a taken place | BUG 26 of [part 2](../specs/api-setup-lists-2.md#9-bugs-found) |
 | 36 | Quick Paste Notes, Save | The places are counted from 0 category by category, not over all notes in the order they had: the same order in every category, other numbers | SAME FOR STAFF, for the list the owner sees before the release |
 | 37 | Chart view, Save | Only the columns that change are written; the program deletes them all and adds them again: the same columns in the same order, other keys, which nothing else keeps | SAME FOR STAFF, for the list the owner sees before the release |

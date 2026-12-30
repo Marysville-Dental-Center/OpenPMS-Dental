@@ -83,12 +83,14 @@ Each is a **bug** the move fixes (its number in [section 6](../specs/api-prefere
 | 15 | A record somebody hid or deleted while the window was open | saved | refused, in the API's words; one that is stored already stays | the same: no window offers a hidden one |
 | 16 | An amount typed with a comma ("1,000") in Billing Options or Finance Charges | stored as typed until bug 23 | refused as no number | Closed: it is sent as a plain number |
 | 17 | Strong passwords are no longer asked for, and every user's mark is taken off | the other computers hear of the setting alone, and keep the users' marks as they read them (`Userods.ResetStrongPasswordFlags`, `Data Interface/Userods.cs:1407`, called by `SecuritySettings.UpdateBool`, `Misc/SecuritySettings.cs:30`: neither signals) | they hear of the users too (signal `Security`) | bug 25 |
-| 19 | Billing Defaults saved by a user with Billing and without Setup | saved: the window opens from Billing Options and asks for no other permission | refused as a whole, 403: `BillingShowTransSinceBalZero` needs Setup | CLOSE (API): Setup or Billing |
-| 20 | The accounts of Electronic Billing saved by a user with Billing and without Setup | saved: the window opens from Billing and asks for no other permission | the settings are saved, then the accounts are refused, 403: `createEbill` and `updateEbill` need Setup | CLOSE (API): Setup or Billing |
+| 19 | Billing Defaults saved by a user with Billing and without Setup | saved: the window opens from Billing Options and asks for no other permission | refused as a whole, 403: `BillingShowTransSinceBalZero` needs Setup | CLOSED (API): Setup or Billing |
+| 20 | The accounts of Electronic Billing saved by a user with Billing and without Setup | saved: the window opens from Billing and asks for no other permission | the settings are saved, then the accounts are refused, 403: `createEbill` and `updateEbill` need Setup | CLOSED (API): Setup or Billing |
 
-Ten differences: seven bugs of the program (2, 9, 16 with 20, 22 to 25), one decision, and two to close by the API (19, 20). The rows marked "the same" end as before. Rows 8, 17, 19 and 20 were found by the [trial](API-TRIAL.md).
+Ten differences: seven bugs of the program (2, 9, 16 with 20, 22 to 25), one decision, and two closed by the API (19, 20). The rows marked "the same" end as before. Rows 8, 17, 19 and 20 were found by the [trial](API-TRIAL.md).
 
 ## To close by the API
+
+**All of these are closed** (2026-12-29, the service's code read once more). The list stays for what each one asked and for the numbers in the table.
 
 1. The capabilities name no feature for the area (nor at `527b3abb`): the program expects `PreferencesArea` on `/preferences`.
 2. Row 19: `savePreferences` takes `BillingShowTransSinceBalZero` with Setup or with Billing. The list said Setup alone, from the page Enterprise - Account, and is corrected. The window's other ten settings were compared with the service's list

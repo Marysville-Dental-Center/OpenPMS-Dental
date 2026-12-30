@@ -69,7 +69,7 @@ Every method that writes one of them is routed or starts with `ImagesCalls.Check
 
 ## Parity
 
-Every difference from the program, each a **BUG** the move fixes (its number in section 9 of the [design](../specs/api-images-forms.md#9-bugs-found)), **OWNER**, a decision of the owner, **CLOSE (API)** (its
+Every difference from the program, each a **BUG** the move fixes (its number in section 9 of the [design](../specs/api-images-forms.md#9-bugs-found)), **OWNER**, a decision of the owner, **CLOSED (API)** (its
 number in the list below), or **CLOSE (program)**.
 
 | # | What | The program | Routed | Verdict |
@@ -94,16 +94,16 @@ number in the list below), or **CLOSE (program)**.
 | 18 | The EOB of an insurance payment that stays, deleted | Insurance Payment Edit for the payment's date, and a line | the same | OWNER (2026-12-24) |
 | 19 | The EOBs of a new payment that is cancelled | deleted with it, files too, without a permission of their own | the same, in one request; the payment's line says how many went; a file in use stops it, and the message says so | closed, 1 |
 | 20 | A file over 16 MB: a scanned EOB of many pages, a letter with pictures | saved | saved, up to what the server's store takes (1,024 MB unless it is set otherwise) | closed, 4 |
-| 21 | A layout that is used, deleted | the program's words for each use | the API's words with the names | CLOSE (API), 5 |
+| 21 | A layout that is used, deleted | the program's words for each use | the API's words with the names | CLOSED (API), 5: the refusal has each kind of use with its count, and the program makes its sentences of them (`GetTextInUse`) |
 | 22 | Sheets sent to the kiosk: the order of their rows | fields, then parameters | parameters first, as in Fill Sheet | no effect: the signature is made later, over the order stored |
 | 23 | An empty signature box of an eForm | stored as `0` | stored empty; both read as not signed | Decision of the move's lead (2026-12-26), on the list of intended differences that the owner sees before the release |
 | 24 | Save of an eForm nobody changed, the first time after it was made | written again without the seconds of its date, with a line that it was edited | read, and nothing is saved or logged | BUG 68 |
 | 25 | A chart letter's version when who opened it may no longer edit it (hidden, locked out, the permission or its date limit gone since) | stored: the permission is asked at opening alone | refused, and the edit is kept | BUG 69 |
 | 26 | A screening group saved on one computer after another one added a patient to it, or removed one | the added patient stays, the removed one stops nothing | the added one was taken off the list, a removed one kept the group from being saved | closed by the program: what this window added, changed and removed is put on top of the list as it is stored |
-| 27 | A sheet that gets a number in "Show Order In Kiosk" by hand | the kiosk shows it at once | not before the patient is loaded there again | CLOSE (API), 9 |
-| 28 | The second Save of a new exam sheet by a user without Sheet Edit | saved | refused | CLOSE (API), 10 |
+| 27 | A sheet that gets a number in "Show Order In Kiosk" by hand | the kiosk shows it at once | not before the patient is loaded there again | CLOSED (API), 9 |
+| 28 | The second Save of a new exam sheet by a user without Sheet Edit | saved | refused | CLOSED (API), 10: who made the sheet may save it again for 12 hours (one hour until the next build of the service) |
 | 29 | A layout from which every field was removed | saved | refused | no effect |
-| 30 | A Social Security number on an eForm outside of the United States | not checked | checked as one of the United States | CLOSE (API), 11 |
+| 30 | A Social Security number on an eForm outside of the United States | not checked | checked as one of the United States | CLOSED (API), 11 |
 | 31 | A new chart letter made again after a lost answer | (the database is there) | there were two letters | closed by the program: the same letter made again on that day is found. One that the word processor merges (`.doc`, `.dot`) is another file each time, and there are two |
 | 32 | A sheet that is deleted: `DateTSheetEdited` | stays, so who has it open is not told | the time of the delete | BUG 60 |
 | 33 | OK in a sheet that nobody changed | writes `DateTSheetEdited`, so who has it open is asked about a change that nobody made | nothing is written | BUG 94 |
@@ -117,7 +117,7 @@ number in the list below), or **CLOSE (program)**.
 | 41 | A sheet layout whose delete is refused, because it is in use | other computers read the layouts again, though nothing changed | they do not | Decision of the move's lead (2026-12-26), on the list of intended differences that the owner sees before the release |
 | 42 | To Kiosk in a sheet, or UnDelete of a deleted one, by somebody without Sheet Edit | nothing is saved and the kiosk gets nothing, but the Audit Trail got the line of a change | the same, without the line | BUG 101, fixed in the program |
 
-42 rows: 19 bugs of the program, 7 of the owner, 5 decisions of the move's lead, 4 to close by the API, 3 without effect, 4 closed, two of them by the program.
+42 rows: 19 bugs of the program, 7 of the owner, 5 decisions of the move's lead, 4 closed by the API (2026-12-29), 3 without effect, 4 closed, two of them by the program.
 
 The same, although it is done another way:
 
@@ -127,6 +127,8 @@ The same, although it is done another way:
 - **Deleting a sheet or an eForm** asks what it asked, and the queue of the kiosk closes up.
 
 ## To close by the API
+
+**All of these are closed** (2026-12-29, the service's code read once more). The list stays for what each one asked and for the numbers in the table.
 
 1. **`deleteClaimPayment`: take the EOBs of a new payment that is cancelled along**, files too, all checks (the deposit) before anything is deleted, without Insurance Payment Edit: a parameter for that cancel. The
    delete of a payment that stays goes on refusing one with EOBs.

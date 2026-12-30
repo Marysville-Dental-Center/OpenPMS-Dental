@@ -1,6 +1,6 @@
 # Port note: MA-ROUTE-APPT, appointments and schedules through the OpenPMS API, switched off
 
-Design: [api-appointments.md](../specs/api-appointments.md) (7.1 says how it was built), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A feature of the fork's own. Specification: OpenPMS-Dental-API `7c43fd0`, the client's too; compared with the service `db3b082`, the rows to close by the API with `842ec40dd` and `527b3abb`: 14 is still open there (`on_arrival` in the service writes nothing).
+Design: [api-appointments.md](../specs/api-appointments.md) (7.1 says how it was built), part of the [migration plan](../specs/api-migration.md); rows go through the [adapter](API-ROWS.md). A feature of the fork's own. Specification: OpenPMS-Dental-API `7c43fd0`, the client's too; compared with the service `db3b082`, the rows to close by the API with `842ec40dd` and `527b3abb`: 14 was still open there and is closed since (2026-12-29).
 **The program is unchanged:** `ApiArea.Appointments` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. It is switched on together with procedures and treatment plans, and only when no `AppointmentCalls.KeepDirect` is left:
 the API says so itself, by listing `AppointmentsArea` once its second round (lab cases inside Edit Appointment, the maintenance checks, HL7, the operatory tools) is served, as it is at `db3b082` but for the feature itself.
 
@@ -84,7 +84,7 @@ What the program does beside the API's part, always after it:
 ## Parity
 
 Read through save by save on 2026-12-23: the program's own path, the routed one, and the service's code (`c591d7e`, specification `831d0d4`); again with `db3b082` and `7c43fd0`, its round two; the rows to close once more against the
-service at `842ec40dd` (2026-12-24), whose code is read, not run; what it takes the program sends already, tested on the stand-in (`AppointmentsRoundThreeTests`). The service was read again at `b716e25c` on 2026-12-25 (read, not run): 14 is still open. Each difference has the verdict the
+service at `842ec40dd` (2026-12-24), whose code is read, not run; what it takes the program sends already, tested on the stand-in (`AppointmentsRoundThreeTests`). The service was read again at `b716e25c` on 2026-12-25 (read, not run): 14 was still open; it is closed since, with the other rows of the API (2026-12-29). Each difference has the verdict the
 [plan](../specs/api-migration.md) asks for. Service files are under `crates/api/src/routes/core/` of the API's service; BI/ is
 `OpenPmsDentalBusiness/Data Interface/`, F/ `OpenPmsDental/Forms/`, M/ `OpenPmsDental/Main Modules/`. With the area off nothing differs.
 
@@ -101,9 +101,9 @@ service at `842ec40dd` (2026-12-24), whose code is read, not run; what it takes 
 | 9 | Deleting a laboratory | Its turnaround times go with it | BUG 21 |
 | 10 | A blockout replaced by another | Its deletion is logged | BUG 29 |
 | 11 | A drag that resets the confirmation | The missing space in the line | BUG 30 |
-| 14 | Arrival, by any path | **The visit's group note is not made** (BI/Appointments.cs:3417) | CLOSE (API): **not specified**: no operation that sets the arrival says that it makes the visit's group note, and `autonoteproccode` is not among its tables (the service's `on_arrival`) |
-| 43 | Save of a new appointment that was stored as its window opened | Edit Appointment is asked beside Create Appointment | CLOSE (API): Create alone for the user's own draft (`appt_edit.rs`, `Input::read`) |
-| 44 | A new appointment dropped from the pinboard; one of the Unscheduled List put where the schedule was double clicked | Move Appointment is asked; the program asks Create Appointment | CLOSE (API) |
+| 14 | Arrival, by any path | **The visit's group note is not made** (BI/Appointments.cs:3417) | CLOSED (API): **not specified**: no operation that sets the arrival says that it makes the visit's group note, and `autonoteproccode` is not among its tables (the service's `on_arrival`) |
+| 43 | Save of a new appointment that was stored as its window opened | Edit Appointment is asked beside Create Appointment | CLOSED (API): Create alone for the user's own draft (`appt_edit.rs`, `Input::read`) |
+| 44 | A new appointment dropped from the pinboard; one of the Unscheduled List put where the schedule was double clicked | Move Appointment is asked; the program asks Create Appointment | CLOSED (API) |
 | 31 | HL7 messages | Not taken: the HL7 service and its readers stop. `importHl7Appointment` is served | OWNER: [a practice with HL7 stays on the version before](../decisions/owner-questions.md#hl7-messages-and-the-orthodontic-charts-trace-2026-12-23) until the API exchanges them ([design](../specs/api-hl7.md#5-steps), step 4; 5 for the older eClinicalWorks formats). Everywhere else there are none ([HL7-GUARD](HL7-GUARD.md)) |
 | 33 | A provider hidden, an employee deleted | The other computers read the schedule again; the employee's certifications go too, and nobody reports to the employee any more | BUG 35 |
 | 34 | A resize that ends at the length there was (the lower edge clicked, or dragged back) | Nothing is written; the program writes a row of the appointment's history and the line "Appointment resized from the appointment module." (`ControlApptPanel.cs:1250`) | BUG 37 |
@@ -114,7 +114,7 @@ service at `842ec40dd` (2026-12-24), whose code is read, not run; what it takes 
 | 39 | Database Maintenance corrects the order of planned appointments | The maintenance log calls it an update; the program calls it an insert (BI/DatabaseMaintenances.cs, `AppointmentPlannedDuplicateItemOrderPlanned`) | BUG, found by the trial |
 | 40 | The schedule window (Setup, Schedules) is closed after something was pasted, repeated or cleared | Each change has its line in the Audit Trail. The program adds one without a text when the window closes (F/FormSchedule.cs, `FormSchedule_FormClosing`) | BUG, found by the trial |
 | 41 | The first row of a planned appointment's history | The times arrived, seated and dismissed are the appointment's day at midnight, as those of any new appointment; the program leaves them empty in that row (`AppointmentL.CreatePlannedAppt`). No window shows them | BUG, found by the trial |
-| 42 | A new appointment | The program writes a row of `entrylog` beside the Audit Trail's line (BI/SecurityLogs.cs, `MakeLogEntry`); the API writes none | CLOSE (API), found by the trial |
+| 42 | A new appointment | The program writes a row of `entrylog` beside the Audit Trail's line (BI/SecurityLogs.cs, `MakeLogEntry`); the API writes none | CLOSED (API), found by the trial |
 
 Closed by the program on 2026-12-23, each with a test on the stand-in (`ParityAppointmentsTests`): 27, the message about completed procedures of another provider is shown once; 28, a refused break offers the broken procedure's window again with what was
 typed (when someone else changed the appointment meanwhile, its notes are shown to copy); 29, Combine Operatories, Update Provs on Future Appts and the 15 fixes of Database Maintenance go through `mergeOperatories`,

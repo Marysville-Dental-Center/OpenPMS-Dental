@@ -95,26 +95,26 @@ below) or by the program. There is none to close by the program.
 | 20 | Accounting, Lock, saved without a change | "Accounting Lock Changed" in the log | no line | BUG 35 |
 | 21 | A transaction or reconcile without a date | was stored on 1/1/0001, where no journal shows it | refused in the window, in either way of saving | BUG 41 |
 | 22 | An entry without an amount, or with a debit and a credit, beside others | was stored | refused in the window, in either way of saving | BUG 42 |
-| 23 | Accounting Setup: an account twice in a list, or a second list for a payment type | stored; the second is never used | Save is refused, also for one that is stored already and that nobody touched | CLOSE, API 2 |
-| 24 | An order is placed by the user it is stored with (Create Orders keeps who made it), or by nobody | that user, or nobody | whoever saves it | CLOSE, API 3 |
-| 25 | **No Materials** in Awaiting Materials after inventory tracking was turned off | the procedures leave the list | refused | CLOSE, API 4 |
-| 26 | **No Materials** or **Materials** for more than 100 procedures at once | done | refused | CLOSE, API 5 |
-| 27 | A needed supply added without a date | stored without | today's | CLOSE, API 6 |
-| 28 | A new reconcile is locked, and one of its entries gets another amount in the same moment | the lock is stored with the old sum | the save is refused, but the reconcile stays stored, open; pressed again, Save finds its entries taken by it | CLOSE, API 7 |
+| 23 | Accounting Setup: an account twice in a list, or a second list for a payment type | stored; the second is never used | Save is refused, also for one that is stored already and that nobody touched | CLOSED (API) 2 |
+| 24 | An order is placed by the user it is stored with (Create Orders keeps who made it), or by nobody | that user, or nobody | whoever saves it | CLOSED (API) 3 |
+| 25 | **No Materials** in Awaiting Materials after inventory tracking was turned off | the procedures leave the list | refused | CLOSED (API) 4 |
+| 26 | **No Materials** or **Materials** for more than 100 procedures at once | done | refused | CLOSED (API) 5 |
+| 27 | A needed supply added without a date | stored without | today's | CLOSED (API) 6 |
+| 28 | A new reconcile is locked, and one of its entries gets another amount in the same moment | the lock is stored with the old sum | the save is refused, but the reconcile stays stored, open; pressed again, Save finds its entries taken by it | CLOSED (API) 7 |
 | 29 | The Audit Trail's line of a punch (`securitylog.FKey`) | 0, though the lines of a changed and of a deleted clock event have its number (`FormClockEventEdit`) | the clock event's number; the API finds the line of a punch that was cut short by it | BUG, found by the [trial](API-TRIAL.md) |
 | 30 | A pay period or a time card rule is added, changed or deleted in Time Card Setup | the window tells the other computers of the employees, the options and the rules together when it closes, whichever changed (`FormTimeCardSetup`) | they are told of the list that changed only; nobody sees a difference | BUG, found by the [trial](API-TRIAL.md) |
 | 31 | Database Maintenance corrects clock events in the future, rules of an employee who is gone, and supervisors who are gone | the other computers are told when the window closes, as in row 38 of [MA-ROUTE-APPT.md](MA-ROUTE-APPT.md) | they are told with the correction: of the rules for the rules, of the employees' list for the other two (a clock event is on no list a computer keeps) | BUG, found by the [trial](API-TRIAL.md) |
 | 32 | Only the note of a clock event is changed, and its clock-out has no time entered (a row of an earlier version) | the present time is stored as the time entered, though nobody entered a time (`FormClockEventEdit`, `butSave_Click`) | the time entered stays empty; a clock-out that is typed in where there was none gets the present time, as in the program | BUG, found by the [trial](API-TRIAL.md) |
-| 33 | A clock event is changed, and nobody's status with it | the other computers are told of the employees only when a status changed | they are told every time, and read the employees again | CLOSE, API 8 |
-| 34 | The line of a changed clock event that has no clock-in time (a row of an earlier version) | "Clock-in: none." | "Clock-in: 1/1/0001 12:00:00 AM." | CLOSE, API 9 |
-| 35 | Supplies are received; the materials of procedures are confirmed | "Received. Stock is updated."; the window closes | done as in the program, but the answer lacks what the specification requires, so staff are told that it was saved, and to look at it | CLOSE, API 10 |
-| 36 | A supply is saved whose place number is not its position in the category (a gap, or two with one place) | it stays where it is in the list | it moves: its number is taken for the position, so it can go to the end of the category | CLOSE, API 11 |
+| 33 | A clock event is changed, and nobody's status with it | the other computers are told of the employees only when a status changed | they are told every time, and read the employees again | CLOSED (API) 8 |
+| 34 | The line of a changed clock event that has no clock-in time (a row of an earlier version) | "Clock-in: none." | "Clock-in: 1/1/0001 12:00:00 AM." | CLOSED (API) 9 |
+| 35 | Supplies are received; the materials of procedures are confirmed | "Received. Stock is updated."; the window closes | done as in the program, but the answer lacks what the specification requires, so staff are told that it was saved, and to look at it | CLOSED (API) 10 |
+| 36 | A supply is saved whose place number is not its position in the category (a gap, or two with one place) | it stays where it is in the list | it moves: its number is taken for the position, so it can go to the end of the category | CLOSED (API) 11 |
 | 37 | A supply is hidden | it goes to the first place of its category, among the shown ones (`FormSupplyEdit`: "not perfect. Hidden get intermingled with the first item"), and the shown ones move | it goes behind the shown ones, which stay | BUG, found by the [trial](API-TRIAL.md) |
-| 38 | The clock-out of a clock event is corrected, and it has no time entered (a row of an earlier version) | the present time is stored as the time entered | the time entered stays empty: only a clock-out typed in where there was none gets it, so nobody sees that this one was entered later | CLOSE, API 12 |
-| 39 | The note of a time adjustment without a date (a row of an earlier version) is changed | the adjustment keeps no date | it is stored one minute after the first moment of the year 1, and the Audit Trail names that as a change of the date | CLOSE, API 13 |
-| 40 | Calculate or clear in Manage Time Cards, with a user's own card closed to them (time card security) and their card among those selected | all are done, theirs too | refused, for everyone | CLOSE, API 14 |
-| 41 | Entries left out of a stored transaction, and a stop before they are deleted | out of balance until somebody sees it | out of balance until the save is finished; a reconcile that clears one of them just then keeps it so | CLOSE, API 15 |
-| 42 | The Audit Trail's line of a changed payee that had a card number | masked | quoted as it was stored | CLOSE, API 16 |
+| 38 | The clock-out of a clock event is corrected, and it has no time entered (a row of an earlier version) | the present time is stored as the time entered | the time entered stays empty: only a clock-out typed in where there was none gets it, so nobody sees that this one was entered later | CLOSED (API) 12 |
+| 39 | The note of a time adjustment without a date (a row of an earlier version) is changed | the adjustment keeps no date | it is stored one minute after the first moment of the year 1, and the Audit Trail names that as a change of the date | CLOSED (API) 13 |
+| 40 | Calculate or clear in Manage Time Cards, with a user's own card closed to them (time card security) and their card among those selected | all are done, theirs too | refused, for everyone | CLOSED (API) 14 |
+| 41 | Entries left out of a stored transaction, and a stop before they are deleted | out of balance until somebody sees it | out of balance until the save is finished; a reconcile that clears one of them just then keeps it so | CLOSED (API) 15 |
+| 42 | The Audit Trail's line of a changed payee that had a card number | masked | quoted as it was stored | CLOSED (API) 16 |
 | 43 | Accounting Setup saved with a change of the deposits' accounts or the income account only | the other computers are told of the payment types' pick lists as well (`FormAccountingSetup`, `butSave_Click`) | they are told of what changed only; nobody sees a difference | BUG, found by the [trial](API-TRIAL.md) |
 | 44 | The stock of a supply is typed in its window (tracking off) while somebody else changes the stock, or a delivery is received | the later save wins | the same: a supply's version leaves out what is on hand, so a delivery does not refuse an open window. Any other field that both changed is refused | Decision of the move's lead (2026-12-29), on the list of intended differences that the owner sees before the release |
 
@@ -127,6 +127,8 @@ Done another way, and seen by nobody: the program waits a second after each punc
 shows in the same order; a reconcile that is unlocked and deleted in one sitting is two calls, so a stop between them leaves it unlocked, and the Audit Trail has a line for the lock.
 
 ## To close by the API
+
+**All of these are closed** (2026-12-29, the service's code read once more). The list stays for what each one asked and for the numbers in the table.
 
 Read at `9cc367a98`, and all again at `b716e25c` on 2026-12-25, where 2 to 7 are open; the files are under `crates/api/src/routes/core/`. The API takes 2 to 16 by these rules; `deleteSupply` and `deleteSupplier` get `UsedBy` and the count with their 409 `in_use` as well, their sentences unchanged
 (the program goes by the kinds when they are there, else by the words).

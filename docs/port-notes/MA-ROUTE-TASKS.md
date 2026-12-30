@@ -94,7 +94,7 @@ permissions and preferences have no such operation and keep the program's fix.
 
 ## Parity
 
-Every difference from the program, each a **BUG** the move fixes (its number in section 9 of the [design](../specs/api-tasks-commlog.md#9-bugs-found)), **OWNER**, a decision of the owner, **CLOSE (API)** (its
+Every difference from the program, each a **BUG** the move fixes (its number in section 9 of the [design](../specs/api-tasks-commlog.md#9-bugs-found)), **OWNER**, a decision of the owner, **CLOSED (API)** (its
 number in the list below), or **CLOSE (program)**.
 
 | # | What | The program | Routed | Verdict |
@@ -120,12 +120,12 @@ number in the list below), or **CLOSE (program)**.
 | 21 | Setup > Alert Categories opened and closed | a line in the Audit Trail | a line for each save, none for looking | BUG 45 |
 | 22 | Some alert windows closed (e-mail addresses, CareCredit) | a signal for a service that is gone | none | BUG 46 |
 | 23 | Alert subscriptions someone else changed since Edit User was opened | mixed with these | refused, the rest of the user is saved | OWNER, as 1 |
-| 25 | What may stand between a word for a card's code (CVV, CID) and the code | up to five signs of any kind | up to three spaces, colons and # | CLOSE (API) 2 |
-| 26 | An ID whose digits stand in several runs with dashes or spaces between them (`30569309025904-01`), typed only with one of them | stays | masked; a signed entry is refused, with a message | CLOSE (API) 3 |
-| 27 | A new task of the kind Patient without a patient, as the toolbar's Tasks makes it when none is selected | saved | refused | CLOSE (API) 4 |
-| 29 | The alert for a medical lab with another name or birth date, while labs are imported by the program | raised | lost, a line in the log | CLOSE (API) 5 |
-| 33 | Copy User: categories subscribed to at different clinics | copied as they are | every category at every clinic | CLOSE (API) 7 |
-| 34 | A list with a list put into it meanwhile, deleted | "child lists" | "child tasks" | CLOSE (API) 6 |
+| 25 | What may stand between a word for a card's code (CVV, CID) and the code | up to five signs of any kind | up to three spaces, colons and # | CLOSED (API) 2 |
+| 26 | An ID whose digits stand in several runs with dashes or spaces between them (`30569309025904-01`), typed only with one of them | stays | masked; a signed entry is refused, with a message | CLOSED (API) 3 |
+| 27 | A new task of the kind Patient without a patient, as the toolbar's Tasks makes it when none is selected | saved | refused | CLOSED (API) 4 |
+| 29 | The alert for a medical lab with another name or birth date, while labs are imported by the program | raised | lost, a line in the log | CLOSED (API) 5 |
+| 33 | Copy User: categories subscribed to at different clinics | copied as they are | every category at every clinic | CLOSED (API) 7 |
+| 34 | A list with a list put into it meanwhile, deleted | "child lists" | "child tasks" | CLOSED (API) 6 |
 | 35 | A repeating task sent to a list that does not repeat | stored there; it repeats nowhere and cannot be done in its window | refused | BUG 53 |
 | 36 | A new task with an empty Date/Time Entry | none stored; the window shows the time of opening | the time of saving | BUG 54 |
 | 37 | An attachment saved without a change | its description goes over a newer one of the document | the document stays | BUG 55 |
@@ -133,7 +133,7 @@ number in the list below), or **CLOSE (program)**.
 | 39 | A task done, or given another priority, in its list or from the reminders of the Appointments module | the other computers are told of the task only, so its list is still counted as before in the list above | its list too, as after a save in its window | BUG 57, found by the [trial](API-TRIAL.md) |
 | 40 | Two lists moved at the same moment, each below the other | both can end below each other, where nobody finds them (read, not run) | one after the other; both moves are answered with 200, the second leaves one list at the top, and only makes the computers read again | BUG, found by the [trial](API-TRIAL.md) |
 
-33 differences (7, 19, 24, 28 and 30 to 32 are closed): 22 bugs of the program, 5 of the owner, 6 to close by the API (read again at `b716e25c` on 2026-12-25 (read, not run)). Bug 42 (a dated tab copied a finished repeating task again) is fixed in the program's direct code, so it is no difference any more. Everything else was compared and is the same: rows and their defaults, the finished time, priorities,
+33 differences (7, 19, 24, 28 and 30 to 32 are closed): 22 bugs of the program, 5 of the owner, 6 closed by the API (read again on 2026-12-29 (read, not run)). Bug 42 (a dated tab copied a finished repeating task again) is fixed in the program's direct code, so it is no difference any more. Everything else was compared and is the same: rows and their defaults, the finished time, priorities,
 the reminders' next ones, who gets a mark and a pop-up for each button, permissions and the date limit, the questions and refusals' words, what a paste does in each tab, the inbox rules.
 
 Closed by the program on 2026-12-25:
@@ -144,6 +144,8 @@ Closed by the program on 2026-12-25:
 - 32: Paste of a task, Move of a list and Copy of an alert category pressed again after a lost answer are the same save.
 
 ## To close by the API
+
+**All of these are closed** (2026-12-29, the service's code read once more). The list stays for what each one asked and for the numbers in the table.
 
 Of the typed notes, read at `b716e25c`:
 

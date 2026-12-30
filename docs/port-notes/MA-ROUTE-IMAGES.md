@@ -131,7 +131,7 @@ texts (`runImagesMaintenanceCheck`). Everything else asks Image Create in the pr
 
 ## Parity
 
-Each difference is a **BUG** the move fixes (section 9 of the [design](../specs/api-images-forms.md#9-bugs-found)), **OWNER**, a decision of the owner, **CLOSE (API)** (its number below), or **CLOSE (program)**.
+Each difference is a **BUG** the move fixes (section 9 of the [design](../specs/api-images-forms.md#9-bugs-found)), **OWNER**, a decision of the owner, **CLOSED (API)** (its number below), or **CLOSE (program)**.
 
 | # | What | The program | Routed | Verdict |
 |---|---|---|---|---|
@@ -160,8 +160,8 @@ Each difference is a **BUG** the move fixes (section 9 of the [design](../specs/
 | 23 | An image that the TigerView bridge files | no line in the Audit Trail | the line of a new image | words only |
 | 24 | An answer of the analysis with a finding that has no points | one without its list stopped the whole answer, an empty one kept the X-ray from being drawn | left out, by the program and by the API | BUG 74 |
 | 25 | An X-ray that was deleted from the chart, filed again from the copies on the computer | filed | was refused, because its key was used | closed by the program: a person's filing gets the next key made from the old one |
-| 26 | Hidden files in a patient's folder: the `~$` file of an open Word document, `desktop.ini` | left out | recorded as documents | CLOSE (API), 1 |
-| 27 | Flip of an image at 90 or 270 degrees whose crop is off its centre | flipped | refused: the crop has to be removed first | CLOSE (API), 2 |
+| 26 | Hidden files in a patient's folder: the `~$` file of an open Word document, `desktop.ini` | left out | recorded as documents | CLOSED (API), 1 |
+| 27 | Flip of an image at 90 or 270 degrees whose crop is off its centre | flipped | refused: the crop has to be removed first | CLOSED (API), 2 |
 | 28 | An X-ray whose save was repeated after a lost answer, in a category for automatic analysis | sent | was not sent | closed by the program: it is sent then, once. Not yet a 16-bit one that `FileWaiting` finds in its slot: Send to Pearl sends it |
 | 29 | A slot added to a layout, of a mount or of Setup, and left above it, where Add puts it | stored there, where nobody sees it whole | not stored: the message names the slot and asks to drag it into the mount | BUG 80 |
 | 30 | The answer of the analysis for an image whose size the API cannot read from the file | drawn | was not stored | closed by the program: the size is given then, as with a turn |
@@ -171,10 +171,10 @@ Each difference is a **BUG** the move fixes (section 9 of the [design](../specs/
 | 34 | A mount that is deleted | its own drawings and scale stay in the database | they go with it | BUG 4 |
 | 35 | The line of a new image that is pasted, copied with its mount or from a chart letter, a video, a 16-bit original or an unassigned capture | written before its description and its type are stored: "Photo Created", without a description, for a radiograph | says what is stored | BUG 78 |
 | 36 | The line of a signed image whose Item Info was changed | has the description from before, beside a line with the new one | both have the new one | BUG 79 |
-| 37 | `ExternalSource` of a new document | "None" | empty | CLOSE (API), 4 |
-| 38 | Item Info of a pasted image, closed without Save, by a user without Image Delete | the copy is taken back | refused, the copy stays | CLOSE (API), 5 |
-| 39 | `DateTPrevious` in the lines of an image dragged to a category, deleted, or changed or deleted while it is signed | when it was changed last | empty | CLOSE (API), 6 |
-| 40 | The lines of the Audit Trail about an image that is deleted, of its changes and of the delete | their key becomes 0 | they keep the number of the document that is gone | CLOSE (API), 7 |
+| 37 | `ExternalSource` of a new document | "None" | empty | CLOSED (API), 4 |
+| 38 | Item Info of a pasted image, closed without Save, by a user without Image Delete | the copy is taken back | refused, the copy stays | CLOSED (API), 5 |
+| 39 | `DateTPrevious` in the lines of an image dragged to a category, deleted, or changed or deleted while it is signed | when it was changed last | empty | CLOSED (API), 6 |
+| 40 | The lines of the Audit Trail about an image that is deleted, of its changes and of the delete | their key becomes 0 | they keep the number of the document that is gone | CLOSED (API), 7 |
 | 41 | An X-ray, a photo or an unassigned capture for a slot that another computer filled meanwhile | two images in one slot, of which the mount shows one | beside the mount, unmounted, with the description "Recovered: Slot ..." | BUG 99 |
 | 42 | A file that an interface left in a document's note, when it is opened and in Database Maintenance | a new document, and the old one deleted | the same document gets its file | BUG 3 |
 | 43 | An image whose file is gone, or that never had one, deleted | no line in the Audit Trail | the line of the delete | BUG 5 |
@@ -184,10 +184,12 @@ Each difference is a **BUG** the move fixes (section 9 of the [design](../specs/
 | 47 | A text of a mount, changed after a double click by somebody without Image Edit for the mount's date | stored: only the way over Layout asked | refused, with the reason | OWNER (2026-12-27: "Yes, require it"): the program asks too, what Layout asks, before the window opens (bug 102) |
 | 48 | A document kept by somebody without the Imaging module: the letter, the sheet or the chart of a window that lets them keep it | kept | was refused: `getDocumentStore`, which the program asks for the largest file, needs the Imaging module | closed by the program: refused that, the file is sent, and the server says whether it is too large (bug 103) |
 
-48 rows: 18 bugs of the program, 8 of the owner, 2 decisions of the move's lead, 9 without effect or none, 5 closed by the program, 6 to close by the API. Rows 33 to 48 were found by
+48 rows: 18 bugs of the program, 8 of the owner, 2 decisions of the move's lead, 9 without effect or none, 5 closed by the program, 6 closed by the API. Rows 33 to 48 were found by
 the trial against the real service.
 
 ## To close by the API
+
+**All of these are closed** (2026-12-29, the service's code read once more). The list stays for what each one asked and for the numbers in the table.
 
 1. **`adoptPatientFiles`: leave out names that begin with `~$`, and `desktop.ini`.** The program leaves out files with the attribute Hidden, which is not seen from another system.
 2. **`updateDocument` with `Flip`**: an image at 90 or 270 degrees is flipped as it is, also with a crop that is off its centre; only the three rotations ask for the crop to be removed.

@@ -97,7 +97,7 @@ or a reload there, as today between two computers.
 
 ## Every difference from the program
 
-Each is a **bug** the move fixes (its number in section 9 of the [design](../specs/api-chart-clinical.md#9-bugs-found)), a **decision** of the owner, or **to close**, by the API (its number in the list below). The service was read again at `b716e25c` on 2026-12-25 (read, not run); what is to close by the API is written since, to be read again.
+Each is a **bug** the move fixes (its number in section 9 of the [design](../specs/api-chart-clinical.md#9-bugs-found)), a **decision** of the owner, or **to close**, by the API (its number in the list below). The service was read again at `b716e25c` on 2026-12-25 (read, not run); what was to close by the API is closed, read again on 2026-12-29.
 
 | # | What | The program | Routed | Verdict |
 |---|---|---|---|---|
@@ -127,24 +127,24 @@ Each is a **bug** the move fixes (its number in section 9 of the [design](../spe
 | 24 | A CPT import that is stopped | part of the codes, and their year counts as imported | nothing is imported; once the codes are on their way to the API it is finished | bug 65 |
 | 25 | CPT codes updated, the number shown | also texts that were left alone | what changed | bug 66 |
 | 26 | A CPT code without a year | gets `2026` | the same | closed: bug 67, fixed in the program too |
-| 27 | A medical lab with files moved to another patient or deleted, where the images are in Dropbox or on an SFTP server (F/FormMedLabEdit.cs:470) | the files are moved and deleted there | refused, before anything is written (409 `store_not_folder`) | to close, by the API (6) |
+| 27 | A medical lab with files moved to another patient or deleted, where the images are in Dropbox or on an SFTP server (F/FormMedLabEdit.cs:470) | the files are moved and deleted there | refused, before anything is written (409 `store_not_folder`) | CLOSED (API) (6) |
 | 28 | `OrthoChartLoggingOn`: the window's own trace (load, lock, timer) | in `orthochartlog` | not written; the API traces what it saves | the owner's: "Yes, let it go" ([2026-12-23](../decisions/owner-questions.md#hl7-messages-and-the-orthodontic-charts-trace-2026-12-23)) |
 | 29 | Audit Trail, every line | the words in the computer's language | English; dates and money have the computer's format | decision ([2026-12-23](../decisions/owner-questions.md#the-language-of-the-audit-trails-lines-2026-12-23)) |
 | 30 | Deleting a vaccine or an amendment | no log line | one line, under `EhrMeasureEventEdit` | decision ([2026-12-22](../decisions/owner-questions.md#the-questions-of-wave-3-the-wiki-and-image-storage-2026-12-22)) |
 | 31 | Deleting a counted event from a list of an EHR window | one line | the same | closed: bug 83, fixed in the program too |
-| 32 | The seven kinds of event that belong to no patient: counted when Decision Support is closed or a patient list is opened, and the explanations of five measures | stored without a patient | refused: `PatNum` is required | to close, by the API (7) |
-| 33 | Giving a sent summary of care its referral | goes with the Chart, on purpose | asks for Edit EHR Event | to close, by the API (8) |
-| 34 | The observations of an appointment | asks no permission | asks for the Chart Module, also from the Appointments module | to close, by the API (9) |
-| 35 | Scan in a new amendment without words | the amendment is stored | the service refuses one without words | to close, by the API (10) |
-| 36 | A vaccine's amount, such as 0.125 | as typed | rounded to two decimal places: served as money | to close, by the API (12) |
-| 37 | Database Maintenance, `SummaryOfCaresWithoutReferralsAttached` | run by the program | through `runClinicalMaintenanceCheck`, which does not know it yet | to close, by the API (13) |
-| 38 | The text of a provider's EHR key | stored as typed | the service does not know it yet | to close, by the API (13) |
-| 39 | Deleting a grading scale that forms and evaluations use | the message names each kind | names the first | to close, by the API (14) |
+| 32 | The seven kinds of event that belong to no patient: counted when Decision Support is closed or a patient list is opened, and the explanations of five measures | stored without a patient | refused: `PatNum` is required | CLOSED (API) (7) |
+| 33 | Giving a sent summary of care its referral | goes with the Chart, on purpose | asks for Edit EHR Event | CLOSED (API) (8) |
+| 34 | The observations of an appointment | asks no permission | asks for the Chart Module, also from the Appointments module | CLOSED (API) (9) |
+| 35 | Scan in a new amendment without words | the amendment is stored | the service refuses one without words | CLOSED (API) (10) |
+| 36 | A vaccine's amount, such as 0.125 | as typed | rounded to two decimal places: served as money | CLOSED (API) (12) |
+| 37 | Database Maintenance, `SummaryOfCaresWithoutReferralsAttached` | run by the program | through `runClinicalMaintenanceCheck`, which does not know it yet | CLOSED (API) (13) |
+| 38 | The text of a provider's EHR key | stored as typed | the service does not know it yet | CLOSED (API) (13) |
+| 39 | Deleting a grading scale that forms and evaluations use | the message names each kind | names the first | CLOSED (API) (14) |
 | 40 | Deleting an evaluation | its rows stay, and its grading scale can never be deleted | with its rows | bug 15 |
-| 44 | Import of an eForm: an allergy or problem typed in other capitals than the patient's entry under Other | the patient has it already | added a second time | to close, by the API (15) |
-| 45 | Import of an eForm: a problem typed in more than 255 characters | stored | the import is refused | to close, by the API (16) |
-| 46 | A perio exam set to a day before the user's limit | saved | refused | to close, by the API (17) |
-| 47 | NewCrop: whom eRx was opened for | found by the time | mostly not found, so the first provider with that NPI | to close, by the API (18) |
+| 44 | Import of an eForm: an allergy or problem typed in other capitals than the patient's entry under Other | the patient has it already | added a second time | CLOSED (API) (15) |
+| 45 | Import of an eForm: a problem typed in more than 255 characters | stored | the import is refused | CLOSED (API) (16) |
+| 46 | A perio exam set to a day before the user's limit | saved | refused | CLOSED (API) (17) |
+| 47 | NewCrop: whom eRx was opened for | found by the time | mostly not found, so the first provider with that NPI | CLOSED (API) (18) |
 | 48 | Orthodontic chart: a signed row that another person edits | also "Signature modified." | that line only when the signature changed | bug 89 |
 | 49 | Orthodontic chart: today's only value emptied, then Cancel | the row is deleted | nothing changes | bug 90 |
 | 41 | A student's requirement the course no longer has | cannot be deleted; one it has can | both can | bug 17 |
@@ -171,6 +171,8 @@ matched, which lab message is older, the counts and texts of the value-set impor
 - **A new medication that is hidden** gets its `hidden.` line from the program; the API writes one only for a change.
 
 ## To close by the API
+
+**All of these are closed** (2026-12-29, the service's code read once more). The list stays for what each one asked and for the numbers in the table.
 
 3 and 4 are closed (service `842ec40dd`), below.
 
