@@ -1055,6 +1055,19 @@ namespace OpenPmsDental {
 			_=ClaimPrintL.FollowAsync(claimPrintJob);
 		}
 		
+		///<summary>Prints or sends the claims of the next insurance, after the save that asked for them. That the claims cannot be read now is no refusal of that save: it is said here, and not thrown to whoever
+		///saved, whose window would stay open as if nothing were saved.</summary>
+		public static void CarryOutNextInsurance(IReadOnlyList<long> listClaimNums,Action<IReadOnlyList<long>> action) {
+			try {
+				action(listClaimNums);
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				ApiLog.Write("CLAIMS-MOVE: the claims of the next insurance were not all printed or sent: "+ex.ToLogLine());
+				MessageBox.Show(Lan.g("ClaimL","What you entered is saved, but the claims of the next insurance could not be printed or sent now. Those that still wait are in the Manage Module, Send Claims.")
+					+"\r\n"+ClaimsAreaRouted.GetUserText(ex));
+			}
+		}
+
 		///<summary>CLAIMS-MOVE-5 follow-up (G15): with the claims area served, the claims a next insurance question's Print answer named (set waiting
 		///to send by the API), printed as PromptForPrimaryOrSecondaryClaim prints them; each print recorded by markClaimsPrinted without asking again
 		///(the API receives it as no payment when needed, as the program's ReceiveAsNoPaymentIfNeeded after it). Registered at start-up

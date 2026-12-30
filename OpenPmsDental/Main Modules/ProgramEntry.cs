@@ -125,8 +125,8 @@ namespace OpenPmsDental {
 			CrashReport.FuncAppState=() => GetCrashAppState(formOpenDental);
 			//CLAIMS-MOVE-5 follow-up (G15): who answers the OpenPMS API's next insurance question during a send or print, and prints what it chose.
 			OpenPmsDentalBusiness.ClaimsNextInsurance.FuncAskProgram=ClaimsApiQuestionL.Ask;
-			OpenPmsDentalBusiness.ClaimsNextInsurance.ActionPrintProgram=ClaimL.PrintClaimsChosenByQuestion;
-			OpenPmsDentalBusiness.ClaimsNextInsurance.ActionSendProgram=ClaimL.SendClaimsChosenByQuestion;//LEGACY-SEND: while the program sends
+			OpenPmsDentalBusiness.ClaimsNextInsurance.ActionPrintProgram=x => ClaimL.CarryOutNextInsurance(x,ClaimL.PrintClaimsChosenByQuestion);
+			OpenPmsDentalBusiness.ClaimsNextInsurance.ActionSendProgram=x => ClaimL.CarryOutNextInsurance(x,ClaimL.SendClaimsChosenByQuestion);//LEGACY-SEND: while the program sends
 			OpenPmsDentalBusiness.Api.Ledger.MoneySaves.ActionTellEarlier=text => MessageBox.Show(text);
 			//READS-FILES: what shows on a window's thread while the OpenPMS API is asked for one of the practice's files.
 			OpenPmsDentalBusiness.Api.ImagesArea.PracticeFiles.ActionWait=PracticeFilesL.Wait;

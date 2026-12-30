@@ -391,6 +391,7 @@ namespace OpenPmsDental{
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//CLAIMS-MOVE-7: detachClaimsFromClaimPayment refused (a payment on a deposit)
 				OpenPmsDentalBusiness.Api.ApiLog.Write("CLAIMS-MOVE: detachClaimsFromClaimPayment for payment "+_claimPayment.ClaimPaymentNum+": "+ex.ToLogLine());
 				MessageBox.Show(this,ClaimsAreaRouted.GetUserText(ex));
+				_isSaved=false;
 				return;
 			}
 			_listDetachedClaims.AddRange(listClaimPaySplits);
@@ -432,65 +433,11 @@ namespace OpenPmsDental{
 		}
 
 		private void butUp_Click(object sender,EventArgs e) {
-			if(gridAttached.SelectedIndices.Length==0) {
-				MsgBox.Show(this,"Please select an item in the grid first.");
-				return;
-			}
-			int[] selectedIndices=new int[gridAttached.SelectedIndices.Length];//remember the selected rows so that we can reselect them
-			for(int i=0;i<gridAttached.SelectedIndices.Length;i++) {
-				selectedIndices[i]=gridAttached.SelectedIndices[i];
-			}
-			if(selectedIndices[0]==0) {//can't go up
-				return;
-			}
-			using ApiSaveScope apiSaveScope=Reads_BeginSaves();
-			for(int i=0;i<selectedIndices.Length;i++) {
-				ClaimPaySplit claimPaySplitAbove=(ClaimPaySplit)gridAttached.ListGridRows[selectedIndices[i]-1].Tag;
-				ClaimPaySplit claimPaySplitSelected=(ClaimPaySplit)gridAttached.ListGridRows[selectedIndices[i]].Tag;
-				//In the db, move the one above down to the current pos
-				ClaimProcs.SetPaymentRow(claimPaySplitAbove.ClaimNum,_claimPayment.ClaimPaymentNum,selectedIndices[i]+1);
-				//and move this row up one
-				ClaimProcs.SetPaymentRow(claimPaySplitSelected.ClaimNum,_claimPayment.ClaimPaymentNum,selectedIndices[i]);
-			}
-			_isChanged=true;
-			FillGrids(false);
-			if(IsReadThroughApi) {
-				return;//the claims that were moved stay selected
-			}
-			for(int i=0;i<selectedIndices.Length;i++) {
-				gridAttached.SetSelected(selectedIndices[i]-1,true);
-			}
+			MoveAttached(isUp:true);
 		}
 
 		private void butDown_Click(object sender,EventArgs e) {
-			if(gridAttached.SelectedIndices.Length==0) {
-				MsgBox.Show(this,"Please select an item in the grid first.");
-				return;
-			}
-			int[] selectedIndices=new int[gridAttached.SelectedIndices.Length];
-			for(int i=0;i<gridAttached.SelectedIndices.Length;i++) {
-				selectedIndices[i]=gridAttached.SelectedIndices[i];
-			}
-			if(selectedIndices[selectedIndices.Length-1]==gridAttached.ListGridRows.Count-1) {//already at the bottom
-				return;
-			}
-			using ApiSaveScope apiSaveScope=Reads_BeginSaves();
-			for(int i=selectedIndices.Length-1;i>=0;i--) {//go backwards
-				ClaimPaySplit claimPaySplitBelow=(ClaimPaySplit)gridAttached.ListGridRows[selectedIndices[i]+1].Tag;
-				ClaimPaySplit claimPaySplitSelected=(ClaimPaySplit)gridAttached.ListGridRows[selectedIndices[i]].Tag;
-				//In the db, move the one below up to the current pos
-				ClaimProcs.SetPaymentRow(claimPaySplitBelow.ClaimNum,_claimPayment.ClaimPaymentNum,selectedIndices[i]+1);
-				//and move this row down one
-				ClaimProcs.SetPaymentRow(claimPaySplitSelected.ClaimNum,_claimPayment.ClaimPaymentNum,selectedIndices[i]+2);
-			}
-			_isChanged=true;
-			FillGrids(false);
-			if(IsReadThroughApi) {
-				return;
-			}
-			for(int i=0;i<selectedIndices.Length;i++) {
-				gridAttached.SetSelected(selectedIndices[i]+1,true);
-			}
+			MoveAttached(isUp:false);
 		}
 
 		private void gridOut_CellDoubleClick(object sender,ODGridClickEventArgs e) {

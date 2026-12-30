@@ -2366,6 +2366,10 @@ namespace OpenPmsDental{
 		}
 
 		private void butSplit_Click(object sender, System.EventArgs e) {
+			if(PayInPlace_IsAnyTyped(gridProc.SelectedTags<ClaimProc>())) {//it would be gone with the row, without a word
+				MsgBox.Show(this,"Some of the selected procedures have a payment that was typed and is not saved yet. Click Save Payment first, or select only procedures without a payment.");
+				return;
+			}
 			if(!ClaimIsValid()){
 				return;
 			}

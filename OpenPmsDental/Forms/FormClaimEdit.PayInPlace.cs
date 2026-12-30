@@ -106,6 +106,11 @@ namespace OpenPmsDental {
 			return PayInPlace_Save();
 		}
 
+		///<summary>Whether one of these rows has a payment that was typed and is not saved.</summary>
+		private bool PayInPlace_IsAnyTyped(List<ClaimProc> listClaimProcs) {
+			return listClaimProcs.Any(x => _dictPayStaged.ContainsKey(x.ClaimProcNum));
+		}
+
 		///<summary>Closing without Save with typed payments: save them, discard them, or go back. False to stay open.</summary>
 		private bool PayInPlace_CanClose() {
 			if(_dictPayStaged.Count==0) {

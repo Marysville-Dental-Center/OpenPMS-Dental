@@ -995,6 +995,40 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>Split Claim takes the selected rows off the claim, and a payment that was typed in one of them would be gone.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ASplit_OfARowWithATypedPayment_IsNotMade() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ClaimRig claimRig=new ClaimRig(isApi:true);
+				claimRig.Show(_claimEditDb.ClaimNumSent);
+				typeof(FormClaimEdit).GetMethod("PayInPlace_StageReceiving",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(claimRig.Window,null);
+				OpenPmsDental.UI.GridOD gridProc=WindowRig.Get<OpenPmsDental.UI.GridOD>(claimRig.Window,"gridProc");
+				Dictionary<long,ClaimProc> dictStaged=WindowRig.Get<Dictionary<long,ClaimProc>>(claimRig.Window,"_dictPayStaged");
+				int countTyped=dictStaged.Count;
+				Assert.IsTrue(countTyped>0);
+				gridProc.SetAll(false);
+				gridProc.SetSelected(gridProc.ListGridRows.FindIndex(x => x.Tag is ClaimProc claimProc && dictStaged.ContainsKey(claimProc.ClaimProcNum)),true);
+				claimRig.TakeCalls();
+				WindowRig.Call(claimRig.Window,"butSplit_Click");
+				Assert.IsFalse(claimRig.TakeCalls().Any(x => !x.StartsWith("GET ",StringComparison.Ordinal)),"Nothing is saved or split.");
+				Assert.AreEqual(countTyped,dictStaged.Count,"What was typed is there.");
+			});
+			Assert.IsTrue(listMessages.Any(x => x.Contains("typed and is not saved yet",StringComparison.Ordinal)),string.Join(" | ",listMessages));
+		}
+
+		///<summary>The payment is saved, and then the claims of the next insurance cannot be read to be printed: that is said, and not thrown to the save, which would call it a refusal.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void TheNextInsurancesClaims_ThatCannotBePrintedNow_AreSaid() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ClaimRig claimRig=new ClaimRig(isApi:true);
+				claimRig.Practice!.IsDown=true;
+				ClaimL.CarryOutNextInsurance(new List<long> { _claimEditDb.ClaimNumSecond },ClaimL.PrintClaimsChosenByQuestion);
+			});
+			Assert.IsTrue(listMessages.Any(x => x.Contains("What you entered is saved",StringComparison.Ordinal)),string.Join(" | ",listMessages));
+		}
+
 		///<summary>CLICKS: Save closes the window. The claim before it is the one shown, with its version; nothing is asked until a save goes out.</summary>
 		[TestMethod]
 		[Timeout(180000)]

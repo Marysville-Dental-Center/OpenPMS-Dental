@@ -354,6 +354,61 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>Two claims that stand together are moved together. Before, they also changed places with each other, and two claims had the same number.</summary>
+		[TestMethod]
+		[Timeout(240000)]
+		public void TwoClaimsMovedTogether_KeepTheirOrder() {
+			foreach(bool isApi in new[] { false,true }) {
+				Run(() => {
+					using Rig rig=new Rig(isApi);
+					rig.ShowPayment(_db.PaymentPartial);
+					Rig.Select(rig.GridOut,_db.ClaimWaiting);
+					rig.Do(() => WindowRig.Call(rig.WindowShown!,"butAttach_Click"),() => Rig.ClaimsOf(rig.GridAttached).Count==3 && !Rig.ClaimsOf(rig.GridOut).Contains(_db.ClaimWaiting),"attached");
+					List<long> listBefore=Rig.ClaimsOf(rig.GridAttached);
+					rig.GridAttached.SetAll(false);
+					rig.GridAttached.SetSelected(1,true);
+					rig.GridAttached.SetSelected(2,true);
+					rig.Do(() => WindowRig.Call(rig.WindowShown!,"butUp_Click"),() => Rig.ClaimsOf(rig.GridAttached)[2]==listBefore[0],"moved up");
+					CollectionAssert.AreEqual(new[] { listBefore[1],listBefore[2],listBefore[0] },Rig.ClaimsOf(rig.GridAttached));
+					CollectionAssert.AreEqual(new[] { 1,2,3 },rig.GridAttached.ListGridRows.Select(x => ((ClaimPaySplit)x.Tag).PaymentRow).ToList());
+					CollectionAssert.AreEquivalent(new[] { listBefore[1],listBefore[2] },Rig.SelectedOf(rig.GridAttached));
+					rig.Do(() => WindowRig.Call(rig.WindowShown!,"butDown_Click"),() => Rig.ClaimsOf(rig.GridAttached)[0]==listBefore[0],"moved down");
+					CollectionAssert.AreEqual(listBefore,Rig.ClaimsOf(rig.GridAttached));
+					Rig.Select(rig.GridAttached,_db.ClaimWaiting);
+					rig.Do(() => WindowRig.Call(rig.WindowShown!,"butDetach_Click"),() => Rig.ClaimsOf(rig.GridAttached).Count==2,"detached");
+				});
+			}
+		}
+
+		///<summary>The order was not saved: it is said, and the claims stay where they are. Before, it was only in the log.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AMoveThatIsRefused_IsSaid() {
+			List<string> listTexts=Run(() => {
+				using Rig rig=new Rig(isApi:true);
+				rig.ShowPayment(_db.PaymentPartial);
+				FakeClaimsApi fakeClaimsApi=rig.Kit!.Server.Claims=new FakeClaimsApi();
+				fakeClaimsApi.AnswerProblem("setClaimPaymentRowOrder",409,"synthetic","The payment is on a deposit.",null,"The payment is on a deposit.");
+				ApiClaims.FuncGetSessionOverride=OpenPmsDentalBusiness.Api.Rows.ApiRows.FuncGetSessionOverride;
+				Func<ApiArea,bool>? funcIsRoutedBefore=ApiRouting.FuncIsRoutedOverride;
+				try {
+					ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Claims;
+					List<long> listBefore=Rig.ClaimsOf(rig.GridAttached);
+					Rig.Select(rig.GridAttached,listBefore[1]);
+					WindowRig.Call(rig.WindowShown!,"butUp_Click");
+					rig.Pump(100);
+					CollectionAssert.AreEqual(listBefore,Rig.ClaimsOf(rig.GridAttached));
+					Assert.AreEqual(1,fakeClaimsApi.Calls.Count(x => x.OperationId=="setClaimPaymentRowOrder"),"The whole order is one call.");
+					Assert.IsFalse(WindowRig.Get<bool>(rig.WindowShown!,"_isChanged"));
+				}
+				finally {
+					ApiRouting.FuncIsRoutedOverride=funcIsRoutedBefore;
+					ApiClaims.FuncGetSessionOverride=null;
+				}
+			});
+			Assert.IsTrue(listTexts.Any(x => x.Contains("The payment is on a deposit.",StringComparison.Ordinal)),string.Join(" | ",listTexts));
+		}
+
 		///<summary>After Attach the payment and the list below are asked for at the same time.</summary>
 		[TestMethod]
 		[Timeout(240000)]
