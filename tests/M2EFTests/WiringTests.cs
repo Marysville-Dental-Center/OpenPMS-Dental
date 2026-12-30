@@ -40,7 +40,8 @@ namespace M2EFTests {
 			StringAssert.Contains(sourceImport,"FillRowsPatFields();");
 			StringAssert.Contains(sourceImport,"ImportPatFieldRows();");
 			string sourceImportPatFields=Read(@"OpenPmsDental\Forms\FormSheetImport.PatFields.cs");
-			StringAssert.Contains(sourceImportPatFields,"EFormPatFields.GetImports(EFormCur)");
+			StringAssert.Contains(sourceImportPatFields,"_formImportRecords.GetPatFieldImports(EFormCur)");
+			StringAssert.Contains(Read(@"OpenPmsDentalBusiness\Api\Patients\FormImportRecords.cs"),"return EFormPatFields.GetImports(eForm);");//from the database, or with what the OpenPMS API answered
 			StringAssert.Contains(sourceImportPatFields,"importRow.DoImport=eFormPatFieldImport.IsChange() && !eFormPatFieldImport.IsClearing();");
 			StringAssert.Contains(sourceImportPatFields,"EFormPatFields.Import(_patient.PatNum,listImports,");
 			ProgramProject().AssertCompiles(@"Forms\FormSheetImport.PatFields.cs");
