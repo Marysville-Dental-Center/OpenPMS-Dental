@@ -21,6 +21,8 @@ namespace OpenPmsApi.Tests {
 		public const string PathGrants="/grouppermissions";
 		private readonly PrefsFilled _prefsFilled=new PrefsFilled();
 		private readonly B.Userod? _userodWas=B.Security.CurUser;
+		///<summary>What SetPref changed, as it was before: put back at the end.</summary>
+		private static readonly List<(B.PrefName prefName,string value)> _listPrefsWere=new List<(B.PrefName,string)>();
 		public ApiTransport Transport { get; }
 		public ApiSession Session { get; private set; }
 		public FakeApiServer Server { get; }
@@ -64,6 +66,10 @@ namespace OpenPmsApi.Tests {
 			B.Programs.ClearCache();
 			B.ProgramProperties.ClearCache();
 			B.UserOdPrefs.ClearCache();
+			foreach((B.PrefName prefName,string value) in Enumerable.Reverse(_listPrefsWere)) {//the list of preferences can be another test's, which goes on with it
+				B.Prefs.UpdateValueForKey(new B.Pref { PrefName=prefName.ToString(),ValueString=value });
+			}
+			_listPrefsWere.Clear();
 			_prefsFilled.Dispose();
 			Transport.Dispose();
 			Server.Dispose();
@@ -86,6 +92,7 @@ namespace OpenPmsApi.Tests {
 
 		///<summary>Sets a preference for as long as the kit is used.</summary>
 		public static void SetPref(B.PrefName prefName,string value) {
+			_listPrefsWere.Add((prefName,B.PrefC.GetRawFilled(prefName.ToString(),"")));
 			B.Prefs.UpdateValueForKey(new B.Pref { PrefName=prefName.ToString(),ValueString=value });
 		}
 

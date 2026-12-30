@@ -100,8 +100,7 @@ namespace OpenPmsApi.Tests {
 				return dateTimeDatabase;
 			});
 			SecurityKit.SetGrants(new GroupPermission { GroupPermNum=1,UserGroupNum=SecurityKit.GroupMine,PermType=EnumPermType.AdjustmentEdit,NewerDays=9 });
-			SecurityKit.SetPref(PrefName.SecurityLockDate,"");
-			SecurityKit.SetPref(PrefName.SecurityLockDays,"3");
+			SetLock(days:3);
 			bool IsAuthorized(DateTime date) => Security.IsAuthorized(EnumPermType.AdjustmentEdit,date,suppressMessage:true);
 			for(int i=0;i<300;i++) {
 				Assert.IsTrue(IsAuthorized(new DateTime(2031,6,13)));
@@ -121,19 +120,38 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(3,countTrips,"The computer slept");
 		}
 
+		///<summary>All that the lock goes by; the kit puts it back.</summary>
+		private static void SetLock(int days) {
+			SecurityKit.SetPref(PrefName.SecurityLockDate,"");
+			SecurityKit.SetPref(PrefName.SecurityLockDays,days.ToString(System.Globalization.CultureInfo.InvariantCulture));
+			SecurityKit.SetPref(PrefName.SecurityLockIncludesAdmin,"1");
+		}
+
+		///<summary>A lock that another test left is no part of this one, and this one leaves none.</summary>
+		[TestMethod]
+		public void TheLock_IsPutBack() {
+			using PrefsFilled prefsFilled=new PrefsFilled();
+			string valueWas=PrefC.GetRawFilled(nameof(PrefName.SecurityLockDays),"");
+			using(SecurityKit securityKit=new SecurityKit()) {
+				SetLock(days:3);
+				SetLock(days:4);
+				Assert.AreEqual("4",PrefC.GetRawFilled(nameof(PrefName.SecurityLockDays),""));
+			}
+			Assert.AreEqual(valueWas,PrefC.GetRawFilled(nameof(PrefName.SecurityLockDays),""));
+		}
+
 		///<summary>The permission's days and the lock's go by the server's date, here one that is years from today.</summary>
 		[TestMethod]
 		public void TheDateLimits_GoByTheServersDay() {
 			using SecurityKit securityKit=new SecurityKit();
+			SetLock(days:0);//whatever a test before this one left
 			_apiServerClock.Note(_noon);
 			SecurityKit.SetGrants(new GroupPermission { GroupPermNum=1,UserGroupNum=SecurityKit.GroupMine,PermType=EnumPermType.AdjustmentEdit,NewerDays=5 });
 			bool IsAuthorized(DateTime date) => Security.IsAuthorized(EnumPermType.AdjustmentEdit,date,suppressMessage:true);
 			Assert.IsTrue(IsAuthorized(new DateTime(2031,6,12)));
 			Assert.IsFalse(IsAuthorized(new DateTime(2031,6,8)));
 			Assert.IsFalse(IsAuthorized(DateTime.Today),"Long ago for the server");
-			SecurityKit.SetPref(PrefName.SecurityLockDate,"");
-			SecurityKit.SetPref(PrefName.SecurityLockDays,"3");
-			SecurityKit.SetPref(PrefName.SecurityLockIncludesAdmin,"1");
+			SetLock(days:3);
 			Assert.IsTrue(IsAuthorized(new DateTime(2031,6,13)));
 			Assert.IsFalse(IsAuthorized(new DateTime(2031,6,12)));
 			Assert.IsTrue(Security.IsGlobalDateLock(EnumPermType.AdjustmentEdit,DateTime.Today,suppressMsgBox:true));
