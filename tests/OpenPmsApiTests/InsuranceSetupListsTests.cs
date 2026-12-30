@@ -453,7 +453,7 @@ namespace OpenPmsApi.Tests {
 		public void EditClearinghouse_WhatHasToBeEnteredAgain_IsSaidByItsName() {
 			ServeStoredClearinghouse();
 			_kit.Lists.Serve(ApiOperations.SaveClearinghouse,call => throw new FakeSetupListsApi.Refusal(409,"secret_needed_again","Enter them again.",x => x["errors"]=new JsonArray(
-				new[] { "Password","ISA02","LocationID.1","Password.1","Password.2" }.Select(y => (JsonNode?)new JsonObject { ["field"]=y,["message"]="needed again" }).ToArray())),call => "/clearinghouses/14/Edit");
+				new[] { "Password","ISA02","LocationID.1","Password.1","Password.2" }.Select(y => (JsonNode?)new JsonObject { ["field"]=y,["code"]="needed_again",["message"]="needed again" }).ToArray())),call => "/clearinghouses/14/Edit");
 			(Clearinghouse clearinghouseOld,List<Clearinghouse> listClinicsOld)=ClearinghouseCalls.GetEdit(14);
 			Clearinghouse clearinghouse=clearinghouseOld.Copy();
 			clearinghouse.CommBridge=EclaimsCommBridge.EDS;
@@ -462,6 +462,7 @@ namespace OpenPmsApi.Tests {
 			StringAssert.EndsWith(text,"\r\n- Password\r\n- ISA02\r\n- Location ID, North\r\n- Password, North\r\n- Password, a clinic that you can't open\r\n\r\nSomebody who works in all clinics has to make this change.");
 			Assert.IsFalse(ClearinghouseCalls.GetTextNeededAgain(ex,"Location ID",x => true,x => "North").Contains("Somebody"));
 			Assert.AreEqual("",ClearinghouseCalls.GetTextNeededAgain(new ApiException("saveClearinghouse",409,"in_use","",""),"Location ID",x => true,x => "North"));
+			Assert.AreEqual("",ClearinghouseCalls.GetTextNeededAgain(new ApiException("saveClearinghouse",409,ClearinghouseCalls.CodeNeededAgain,"",""),"Location ID",x => true,x => "North"),"No list without a line.");
 			//The window shows it once and stays open
 			List<string> listMessages=WindowRig.Run(() => {
 				using OpenPmsDental.FormClearinghouseEdit formClearinghouseEdit=new OpenPmsDental.FormClearinghouseEdit { ClearinghouseHq=clearinghouse,ClearinghouseHqOld=clearinghouseOld,

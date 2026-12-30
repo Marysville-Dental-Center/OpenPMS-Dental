@@ -903,6 +903,9 @@ namespace OpenPmsDental{
 				}
 				catch(ApiException ex) when(ex.Code==ClearinghouseCalls.CodeNeededAgain) {
 					textNeededAgain=ClearinghouseCalls.GetTextNeededAgain(ex,label2.Text,x => ListClinics.Exists(y => y.ClinicNum==x),x => Clinics.GetAbbr(x));
+					if(textNeededAgain=="") {
+						throw;//it names no value: the API's own words are shown
+					}
 				}
 			});
 			if(textNeededAgain!="") {

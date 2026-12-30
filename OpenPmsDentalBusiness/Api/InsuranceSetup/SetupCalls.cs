@@ -306,7 +306,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 			}
 		}
 
-		///<summary>What the save asks to be entered again because the clearinghouse was changed to another connection, one line for each value; "" for any other refusal. The API names the practice's
+		///<summary>What the save asks to be entered again because the clearinghouse was changed to another connection, one line for each value; "" for any other refusal, and for one that names no value. The API names the practice's
 		///by the field, a clinic's by the field and the clinic's number. funcIsClinicOpen: whether the user may work in the clinic; funcGetClinic: its name.</summary>
 		public static string GetTextNeededAgain(ApiException apiException,string locationName,Func<long,bool> funcIsClinicOpen,Func<long,string> funcGetClinic) {
 			if(apiException.Code!=CodeNeededAgain) {
@@ -325,6 +325,9 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 				if(!listLines.Contains(line)) {
 					listLines.Add(line);
 				}
+			}
+			if(listLines.Count==0) {
+				return "";
 			}
 			return Lans.g(LAN,"Nothing was saved. Another connection was chosen, so what is stored for the one before is not used for it. Enter again, or clear:")+"\r\n"+string.Join("\r\n",listLines.Select(x => "- "+x))
 				+(isOtherClinic ? "\r\n\r\n"+Lans.g(LAN,"Somebody who works in all clinics has to make this change.") : "");
