@@ -170,6 +170,34 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			return MakeTable(patientSearchRows.Rows,patientSearchRows.HasMore);
 		}
 
+		///<summary>READS-CLINICAL: behind Patients.GetListPatNumsByNameAndBirthday, with its rule: the whole last name, the whole first name (or a part of it), capitals, accents and the kind of apostrophe do not count; no
+		///archived or deleted patient. The names go in the body, not in the address. Throws ApiException.</summary>
+		public static List<long> FindByNameAndBirthday(string lName,string fName,DateTime birthdate,bool isPreferredMatch,bool isExactMatch,long clinicNum) {
+			static string Straighten(string? name) => (name??"").Replace('\u2018','\'').Replace('\u2019','\'');
+			static string? ToStart(string name) {//Names are searched for by their start, and an apostrophe can be stored as either kind.
+				string start=name.Split('\'')[0].TrimEnd();
+				return start=="" ? null : start.Replace("\\","\\\\").Replace("%","\\%").Replace("_","\\_");//else they stand for any text
+			}
+			if(birthdate.Year<1880) {//nobody is found by a birthday that is not known
+				return new List<long>();
+			}
+			lName=Straighten(lName);
+			fName=Straighten(fName);
+			PatientSearch patientSearch=new PatientSearch { LName=ToStart(lName),FName=isExactMatch ? ToStart(fName) : null,Birthdate=DateOnly.FromDateTime(birthdate),LNameAnywhere=false,AllClinics=true,
+				IncludeInactive=true,IncludeArchived=true,IncludeMerged=true,Limit=ROWS_MANY,Offset=0 };
+			List<long> listPatNums=new List<long>();
+			while(true) {
+				PatientSearchResult patientSearchResult=SetupListCalls.Send<PatientSearchResult>(new ApiCall(ApiOperations.SearchPatients) { Body=patientSearch }).Value!;
+				bool IsFirstName(string? name) => isExactMatch ? DatabaseText.IsSame(Straighten(name),fName) : DatabaseText.Contains(Straighten(name),fName);
+				listPatNums.AddRange(patientSearchResult.Items.Where(x => x.PatStatus!=nameof(PatientStatus.Archived)/*the deceased come with them*/ && DatabaseText.IsSame(Straighten(x.LName),lName) && (IsFirstName(x.FName) || isPreferredMatch && IsFirstName(x.Preferred))
+					&& (clinicNum<0 || (x.ClinicNum??0)==clinicNum)).Select(x => x.PatNum));
+				if(!patientSearchResult.HasMore || patientSearchResult.Items.Count==0) {
+					return listPatNums.Distinct().OrderBy(x => x).ToList();
+				}
+				patientSearch.Offset+=patientSearchResult.Items.Count;
+			}
+		}
+
 		///<summary>READS-MAIN: for another program that names a patient by the Social Security number. Of several the one with the lowest number; null for none. Throws ApiException.</summary>
 		public static Patient? FindBySsn(string ssn) {
 			PatientSearch patientSearch=new PatientSearch { SSN=ssn,AllClinics=true,IncludeArchived=true,IncludeInactive=true,Limit=ROWS_PAGE };

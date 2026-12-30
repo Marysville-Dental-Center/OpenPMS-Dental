@@ -225,3 +225,16 @@ Not moved yet: the histories for the window of an estimate, which that window wo
 Edit Prescription Template takes its alerts from the template's own answer (`getRxDefWhole`); one that names none is refused, since the template would be saved without them. The list of automatic ortho claims asks for the chosen patients once instead of
 one by one, and no longer for their notes where the service moves the date of the next claim. Encounters, interventions, the triggers of clinical decision support, reminder rules, pharmacies, vaccine definitions, referrals and the reconciliations read
 nothing but lists and answers that are routed already.
+
+## 13. The summary of care
+
+`EhrCCD` makes the document of a patient's whole record (summary of care, clinical summary, electronic copy, patient export) and reads a received one. It reads each list of the patient once, through the readers that the windows use; what was asked row by row is asked at once:
+
+- **Codes.** SNOMED CT, LOINC and ICD-10 codes of a section are asked for in one call before they are looked up, and a code that several places name is asked for once in a document (`CodeSystemReads.Remember`, `Prepare`). CPT and HCPCS have no question for several codes.
+- **Laboratory results** take their orders from one list, and the list of units is read once instead of for each number.
+- **Vaccine codes** come from `listCvxs`.
+- **The patient of a received document** is found by `searchPatients`, with the program's own rule afterwards: the whole last and first name and the birthday; capitals, accents and the kind of apostrophe do not count, and an archived patient is not taken. The names stand in the body of
+  the question, never in an address.
+
+**Not to be switched on before `listPatientRaces` names each race** (`Description`, `HeirarchicalCode`) and is open to somebody with the Chart alone (`PatientRaceReads`, `FALLBACK until`): until then the answer is refused as incomplete, so that no document says that a patient has no race on record.
+Rights and the lines of the audit trail are as before; Social Security number and birthday come unmasked only by the way that writes who saw them (`PatientRows.WithHiddenValues`).

@@ -223,7 +223,7 @@ namespace OpenPmsDentalBusiness.Api {
 						"listProviderOpenClaims","getSshHostKey","listSshHostKeys","getProviderClinic","listProviderClinics","listCareCreditMerchants" };
 					break;
 				case ApiArea.Patients://READS-S1, S3 and EDITPAT; READS-RECALLS, part 7; from listRecordUses on READS-SETUP
-					arrayOperationIds=new[] { "getPatientFormImport","searchPatients","showPatientField","getFamilyModule","getPatientEdit","getNextChartNumber","getPatientReferrals","listReceivableAccounts","listPatientsForStatus","listPatientsForMailing",
+					arrayOperationIds=new[] { "getPatientFormImport","listPatientRaces","searchPatients","showPatientField","getFamilyModule","getPatientEdit","getNextChartNumber","getPatientReferrals","listReceivableAccounts","listPatientsForStatus","listPatientsForMailing",
 						"listRefAttachs","listPatientsForDemandForce","listTrophyFoldersInUse","getPatient","getPatientForProgramLink","listPatPlans","getInsSub","getInsPlan","listDiseases","listCreditCards","listAppointments","getPatientDashboard","listPopups","listPatientsForExport","listRecordUses","listPatFields","getPatientsToMerge","getReferralWhole","listCommlogs","listReferralClinicLinks","listPatients","listFamilyPopups","listTransworldHistory","getTransworldMessage","listGuardians","getPatientMergedInto","getPatientFamily","listPayorTypes","listPatRestrictions","getPatField","listInsPendings" };
 					break;
 				case ApiArea.Reports://RD-8

@@ -348,6 +348,80 @@ namespace OpenPmsApi.Tests {
 			Assert.ThrowsExactly<ApiException>(() => ProcedureReads.GetWhatKeepsProvider(new List<long> { 903 }));
 		}
 
+		///<summary>For a received record: the whole name and the birthday, whatever the capitals, the accents and the kind of apostrophe. An archived patient is nobody's match, a deceased one is.</summary>
+		[TestMethod]
+		public void ThePatientOfAName_IsTheSame_BothWays_AndTheNameIsInNoAddress() {
+			(string lName,string fName,string preferred,PatientStatus patStatus)[] arrayPatients={ ("O'Sample","Ann","",PatientStatus.Patient),("O\u2019SAMPLE","\u00C1nn","",PatientStatus.Deceased),("O'Sampleton","Ann","",PatientStatus.Patient),
+				("O'Sample","Ann","",PatientStatus.Archived),("O'Sample","Annabel","Ann",PatientStatus.Patient) };
+			for(int i=0;i<arrayPatients.Length;i++) {
+				DataCore.NonQ("INSERT INTO patient (PatNum,LName,FName,Preferred,PatStatus,Birthdate,ClinicNum,Guarantor,AddrNote,FamFinUrgNote) VALUES ("+(931+i)+",'"+POut.String(arrayPatients[i].lName)+"','"+POut.String(arrayPatients[i].fName)+"','"
+					+arrayPatients[i].preferred+"',"+(int)arrayPatients[i].patStatus+",'1980-02-03',"+(i==1 ? 2 : 0)+","+(931+i)+",'','')");
+			}
+			DateTime birthdate=new DateTime(1980,2,3);
+			string Get() => string.Join(" | ",new[] { Patients.GetListPatNumsByNameAndBirthday("o\u2019sample","ann",birthdate),Patients.GetListPatNumsByNameAndBirthday("O'Sample","Ann",birthdate,isPreferredMatch:true),
+				Patients.GetListPatNumsByNameAndBirthday("O'Sample","nna",birthdate,isExactMatch:false),Patients.GetListPatNumsByNameAndBirthday("O'Sample","Ann",birthdate,clinicNum:2),
+				Patients.GetListPatNumsByNameAndBirthday("O'Sample","Ann",birthdate.AddDays(1)),Patients.GetListPatNumsByNameAndBirthday("O_S%","Ann",birthdate) }.Select(x => string.Join(",",x.Order())));
+			try {
+				const string EXPECTED="931,932 | 931,932,935 | 935 | 932 |  | ";
+				Assert.AreEqual(EXPECTED,Get());
+				AreaKit areaKit=MakeKit();
+				List<Patient> listPatients=Crud.PatientCrud.SelectMany("SELECT * FROM patient WHERE PatNum BETWEEN 931 AND 935 ORDER BY PatNum");
+				//As the search of the window: names by their start, an escaped sign by itself, the first name or the preferred one.
+				static bool IsStart(string? start,string name) => start==null || DatabaseText.StartsWith(name,start.Replace("\\_","_").Replace("\\%","%"));
+				areaKit.Api.Serve(ApiOperations.SearchPatients,call => new JsonObject { ["Items"]=new JsonArray(listPatients.FindAll(x => IsStart((string?)call.Body["LName"],x.LName)
+						&& (IsStart((string?)call.Body["FName"],x.FName) || IsStart((string?)call.Body["FName"],x.Preferred)) && (string?)call.Body["Birthdate"]==x.Birthdate.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture))
+					.Select(x => (JsonNode)new JsonObject { ["PatNum"]=x.PatNum,["LName"]=x.LName,["FName"]=x.FName,["Preferred"]=x.Preferred,["PatStatus"]=x.PatStatus.ToString(),["ClinicNum"]=x.ClinicNum,["Guarantor"]=x.PatNum }).ToArray()),
+					["HasMore"]=false,["ServerDateTime"]="2026-03-04T10:00:00-08:00" });
+				ApiRouting.FuncIsReadRoutedOverride=x => true;
+				areaKit.TakeRequests();
+				using(DatabaseGuard.On()) {
+					Assert.AreEqual(EXPECTED,Get());
+				}
+				CollectionAssert.AreEqual(Enumerable.Repeat("POST /patients/Search",6).ToList(),areaKit.TakeRequests());
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+				DataCore.NonQ("DELETE FROM patient WHERE PatNum BETWEEN 931 AND 935");
+			}
+		}
+
+		///<summary>Each race with its name, and which of them is an ethnicity. While the service does not name them, that is not taken for no race.</summary>
+		[TestMethod]
+		public void RacesOfAPatient_AreTheSame_BothWays_AndAMissingNameIsRefused() {
+			DataCore.NonQ("INSERT INTO cdcrec (CdcrecCode,HeirarchicalCode,Description) VALUES ('T-1','R9.01','Sample race'),('T-2','E9','Sample ethnicity')");
+			DataCore.NonQ("INSERT INTO patientrace (PatientRaceNum,PatNum,CdcrecCode) VALUES (901,901,'T-1'),(902,901,'T-2'),(903,901,'"+PatientRace.DECLINE_SPECIFY_ETHNICITY_CODE+"'),(904,902,'T-1')");
+			string Get() => string.Join(" | ",PatientRaces.GetForPatient(901).OrderBy(x => x.PatientRaceNum).Select(x => x.PatientRaceNum+" "+x.PatNum+" "+x.CdcrecCode+" "+x.Description+" "+x.IsEthnicity+" "+x.HeirarchicalCode));
+			try {
+				string expected=Get();
+				StringAssert.StartsWith(expected,"901 901 T-1 Sample race False R9.01 | 902 901 T-2 Sample ethnicity True E9 | 903 901 ");
+				AreaKit areaKit=MakeKit();
+				bool isNamed=true;
+				areaKit.Api.Serve(PatientRaceReads.ListPatientRaces,call => {
+					JsonObject MakeRace(long patientRaceNum,string code,string name,string heirarchicalCode) {
+						JsonObject jsonObject=new JsonObject { ["PatientRaceNum"]=patientRaceNum,["PatNum"]=long.Parse(call.Query["PatNum"]),["CdcrecCode"]=code };
+						if(isNamed) {
+							jsonObject["Description"]=name;
+							jsonObject["HeirarchicalCode"]=heirarchicalCode;
+						}
+						return jsonObject;
+					}
+					return new JsonObject { ["Items"]=new JsonArray(MakeRace(901,"T-1","Sample race","R9.01"),MakeRace(902,"T-2","Sample ethnicity","E9"),MakeRace(903,PatientRace.DECLINE_SPECIFY_ETHNICITY_CODE,"","")),["Next"]=null,
+						["ServerDateTime"]="2026-03-04T10:00:00-08:00" };
+				});
+				ApiRouting.FuncIsReadRoutedOverride=x => true;
+				using(DatabaseGuard.On()) {
+					Assert.AreEqual(expected,Get());
+					isNamed=false;
+					Assert.ThrowsExactly<ApiException>(() => Get());
+				}
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+				DataCore.NonQ("DELETE FROM patientrace");
+				DataCore.NonQ("DELETE FROM cdcrec WHERE CdcrecCode IN('T-1','T-2')");
+			}
+		}
+
 		///<summary>What was charted at a visit, with the group notes that belong to it: one of the other appointment of the day, and one with a procedure of another day. A deleted procedure counts for nothing.</summary>
 		[TestMethod]
 		public void VisitChart_IsTheSame_BothWays_InFiveQuestions() {
@@ -400,8 +474,11 @@ namespace OpenPmsApi.Tests {
 					.Select(x => string.Join(",",CodedRows.GetNames("CVX",x).OrderBy(y => y.Key,StringComparer.Ordinal).Select(y => y.Key+"="+y.Value))));
 				string expected=Describe();
 				Assert.AreEqual("T01=Sample vaccine; T01=Sample vaccine,T02=Other vaccine; ; ",expected);
+				string DescribeOne() => Cvxs.GetByCode("T02").Description+", "+Cvxs.GetOneFromDb("t01").Description+", "+(Cvxs.GetByCode("T99")==null)+", "+Cvxs.CodeExists("T01")+Cvxs.CodeExists("T99")+", "+Cvxs.HasCodes()+", "
+					+string.Join(",",Cvxs.GetAll().Where(x => x.CvxCode.StartsWith("T0",StringComparison.Ordinal)).Select(x => x.CvxCode).Order(StringComparer.Ordinal));
+				Assert.AreEqual("Other vaccine, Sample vaccine, True, TrueFalse, True, T01,T02",DescribeOne());
 				AreaKit areaKit=MakeKit();
-				areaKit.Api.Serve(ApiOperations.ListCvxs,call => new JsonObject { ["Items"]=new JsonArray(new[] { ("T01","Sample vaccine"),("T02","Other vaccine") }.Where(x => call.Query.GetValueOrDefault("CvxCode",x.Item1)==x.Item1)
+				areaKit.Api.Serve(ApiOperations.ListCvxs,call => new JsonObject { ["Items"]=new JsonArray(new[] { ("T01","Sample vaccine"),("T02","Other vaccine") }.Where(x => string.Equals(call.Query.GetValueOrDefault("CvxCode",x.Item1),x.Item1,StringComparison.OrdinalIgnoreCase)
 					.Select((x,i) => (JsonNode)new JsonObject { ["CvxNum"]=i+1,["CvxCode"]=x.Item1,["Description"]=x.Item2,["IsActive"]="" }).ToArray()),["Next"]=null,["ServerDateTime"]="2026-03-04T10:00:00-08:00" });
 				ApiRouting.FuncIsReadRoutedOverride=x => true;
 				areaKit.TakeRequests();
@@ -409,6 +486,9 @@ namespace OpenPmsApi.Tests {
 					Assert.AreEqual(expected,Describe());
 				}
 				Assert.AreEqual(3,areaKit.TakeRequests().Count);
+				using(DatabaseGuard.On()) {
+					Assert.AreEqual("Other vaccine, Sample vaccine, True, TrueFalse, True, T01,T02",DescribeOne());
+				}
 			}
 			finally {
 				DataCore.NonQ("DELETE FROM cvx WHERE CvxCode IN('T01','T02')");

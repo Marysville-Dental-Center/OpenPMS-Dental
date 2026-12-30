@@ -15,6 +15,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PatientRace>>(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Patients)) {//READS-CLINICAL
+				return Api.PatientsArea.PatientRaceReads.Read(patNum);
+			}
 			string command=@"SELECT patientrace.*,COALESCE(cdcrec.Description,'') Description,
 				(CASE WHEN cdcrec.HeirarchicalCode LIKE 'E%' THEN 1 ELSE 0 END) IsEthnicity,
 				COALESCE(cdcrec.HeirarchicalCode,'') HeirarchicalCode

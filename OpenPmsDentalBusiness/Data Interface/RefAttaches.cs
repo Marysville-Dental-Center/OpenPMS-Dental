@@ -149,6 +149,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<RefAttach>>(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Patients)) {//READS-CLINICAL
+				return Refresh(patNum).FindAll(x => x.RefType==ReferralType.RefTo && x.IsTransitionOfCare && x.ProvNum!=0).OrderBy(x => x.ItemOrder).ToList();
+			}
 			string command="SELECT * FROM refattach "
 				+"WHERE PatNum = "+POut.Long(patNum)+" "
 				+"AND RefType="+POut.Int((int)ReferralType.RefTo)+" "

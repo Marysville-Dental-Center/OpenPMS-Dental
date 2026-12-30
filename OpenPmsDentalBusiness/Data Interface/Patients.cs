@@ -3582,6 +3582,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<long>>(MethodBase.GetCurrentMethod(),lName,fName,birthdate,isPreferredMatch,isExactMatch,clinicNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Patients)) {//READS-CLINICAL
+				return Api.PatientsArea.PatientSearches.FindByNameAndBirthday(lName,fName,birthdate,isPreferredMatch,isExactMatch,clinicNum);
+			}
 			//B47528, starting in iOS 11, the iOS keyboard has the Smart Punctuation feature. It enters a curly single quote when the single quote key is pressed.
 			//This is counter to the straight single quote that the vast majority of operating systems use. So, when an iOS user enters "O’Brien",
 			//it will fail to match "O'Brien" in the DB. It is also possible for the name in the DB to contain a curly quote.

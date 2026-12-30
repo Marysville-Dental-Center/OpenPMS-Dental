@@ -110,6 +110,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Cvx>>(MethodBase.GetCurrentMethod());
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-CLINICAL
+				return ListApi(null);
+			}
 			string command="SELECT * FROM cvx";			
 			return Crud.CvxCrud.SelectMany(command);
 		}
@@ -146,29 +149,50 @@ namespace OpenPmsDentalBusiness{
 		///<summary>One code is asked for by itself; of several the whole list is read, which has a few hundred.</summary>
 		private static Dictionary<string,string> GetNamesApi(List<string> listCodes) {
 			Meth.NoCheckMiddleTierRole();
+			return ListApi(listCodes.Count==1 ? listCodes[0] : null).Where(x => listCodes.Contains(x.CvxCode)).GroupBy(x => x.CvxCode).ToDictionary(x => x.Key,x => x.First().Description);
+		}
+
+		///<summary>READS-CLINICAL: by their numbers. Null for every code. rowsMax: no more than so many.</summary>
+		private static List<Cvx> ListApi(string cvxCode,int rowsMax=int.MaxValue) {
+			Meth.NoCheckMiddleTierRole();
 			const int countPage=1000;
-			List<Api.ApiCvx> listCvxs=new List<Api.ApiCvx>();
-			for(int offset=0;;offset+=countPage) {
-				List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>> { KeyValuePair.Create("Limit",countPage.ToString()) };
+			List<Cvx> listCvxs=new List<Cvx>();
+			for(int offset=0;listCvxs.Count<rowsMax;offset+=countPage) {
+				List<KeyValuePair<string,string>> listQuery=new List<KeyValuePair<string,string>> { KeyValuePair.Create("Limit",Math.Min(countPage,rowsMax).ToString()) };
 				if(offset>0) {
 					listQuery.Add(KeyValuePair.Create("Offset",offset.ToString()));
 				}
-				if(listCodes.Count==1) {
-					listQuery.Add(KeyValuePair.Create("CvxCode",listCodes[0]));
+				if(cvxCode!=null) {
+					listQuery.Add(KeyValuePair.Create("CvxCode",cvxCode));
 				}
 				Api.CvxList cvxList=Api.SetupLists.SetupListCalls.Send<Api.CvxList>(new Api.ApiCall(Api.ApiOperations.ListCvxs) { Query=listQuery }).Value;
-				listCvxs.AddRange(cvxList.Items);
+				listCvxs.AddRange(cvxList.Items.Select(x => new Cvx { CvxNum=x.CvxNum??0,CvxCode=x.CvxCode??"",Description=x.Description??"" }));
 				if(string.IsNullOrEmpty(cvxList.Next) || cvxList.Items.Count==0) {
 					break;
 				}
 			}
-			return listCvxs.Where(x => listCodes.Contains(x.CvxCode??"")).GroupBy(x => x.CvxCode??"").ToDictionary(x => x.Key,x => x.OrderBy(y => y.CvxNum).First().Description??"");
+			return listCvxs.OrderBy(x => x.CvxNum).ToList();
+		}
+
+		///<summary>Null without a code, for which nobody is asked.</summary>
+		private static Cvx GetByCodeApi(string cvxCode) {
+			Meth.NoCheckMiddleTierRole();
+			return string.IsNullOrWhiteSpace(cvxCode) ? null : ListApi(cvxCode.TrimEnd()).Find(x => DatabaseText.IsSame(x.CvxCode,cvxCode));
+		}
+
+		///<summary>Whether the practice's list has any.</summary>
+		public static bool HasCodes() {
+			Meth.NoCheckMiddleTierRole();
+			return Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical) ? ListApi(null,rowsMax:1).Count>0 : GetCodeCount()>0;
 		}
 
 		///<summary>Gets one Cvx object directly from the database by CodeValue.  If code does not exist, returns null.</summary>
 		public static Cvx GetByCode(string cvxCode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Cvx>(MethodBase.GetCurrentMethod(),cvxCode);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-CLINICAL
+				return GetByCodeApi(cvxCode);
 			}
 			string command="SELECT * FROM cvx WHERE CvxCode='"+POut.String(cvxCode)+"'";
 			return Crud.CvxCrud.SelectOne(command);
@@ -179,6 +203,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Cvx>(MethodBase.GetCurrentMethod(),cvxCode);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-CLINICAL
+				return GetByCodeApi(cvxCode);
+			}
 			string command="SELECT * FROM cvx WHERE CvxCode='"+POut.String(cvxCode)+"'";
 			return Crud.CvxCrud.SelectOne(command);
 		}
@@ -187,6 +214,9 @@ namespace OpenPmsDentalBusiness{
 		public static bool CodeExists(string cvxCode) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),cvxCode);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-CLINICAL
+				return GetByCodeApi(cvxCode)!=null;
 			}
 			string command="SELECT COUNT(*) FROM cvx WHERE CvxCode='"+POut.String(cvxCode)+"'";
 			string count=Db.GetCount(command);

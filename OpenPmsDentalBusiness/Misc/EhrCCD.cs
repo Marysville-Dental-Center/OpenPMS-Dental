@@ -90,6 +90,8 @@ namespace OpenPmsDentalBusiness {
 		private HashSet<string> _hashCcdIds;
 		///<summary>Instantiated each time GenerateCCD() is called. Used to generate unique "id" element "root" attribute identifiers. The Ids in this list are random GUIDs which are 36 characters in length.</summary>
 		private HashSet<string> _hashCcdGuids;
+		///<summary>Read when the first number with a unit is written.</summary>
+		private HashSet<string> _hashSetUcumCodes;
 
 		#region Private Constructor
 
@@ -136,6 +138,7 @@ namespace OpenPmsDentalBusiness {
 			bool hasPlanOfCare,bool hasProblem,bool hasProcedure,bool hasReferral,bool hasResult,bool hasSocialHistory,bool hasVitalSign,string instructions,
 			DateTime date,out string warnings,bool canValidate=true) 
 		{
+			using IDisposable disposableCodes=Api.SetupLists.CodeSystemReads.Remember();//READS-CLINICAL
 			Medications.RefreshCache();
 			pat=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(pat,OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Message);
 			string strErrors="";
@@ -1485,7 +1488,6 @@ Medications
 =====================================================================================================
 Care Plan
 =====================================================================================================");
-			List<EhrCarePlan> listEhrCarePlansAll=EhrCarePlans.Refresh(_patOutCcd.PatNum);
 			List<EhrCarePlan> listEhrCarePlansFiltered;
 			if(!hasPlanOfCare) {
 				listEhrCarePlansFiltered=new List<EhrCarePlan>();
@@ -1946,12 +1948,13 @@ Laboratory Test Results
 				EhrLabResult labR=new EhrLabResult();
 				listLabResultFiltered.Add(labR);
 			}
+			List<EhrLab> listEhrLabs=listLabResultFiltered.Exists(x => x.EhrLabNum!=0) ? EhrLabs.GetAllForPat(_patOutCcd.PatNum) : new List<EhrLab>();//the results are the patient's
 			for(int i=0;i<listLabResultFiltered.Count;i++) {
 				if(listLabResultFiltered[i].EhrLabNum==0) {
 					labPanel=new EhrLab();
 				}
 				else {
-					labPanel=EhrLabs.GetOne(listLabResultFiltered[i].EhrLabNum)??new EhrLab();
+					labPanel=listEhrLabs.Find(x => x.EhrLabNum==listLabResultFiltered[i].EhrLabNum)??new EhrLab();
 				}
 				Loinc labLoinc=Loincs.GetByCode(listLabResultFiltered[i].ObservationIdentifierID);
 				Start("entry","typeCode","DRIV");
@@ -2118,7 +2121,7 @@ Laboratory Test Results
 				return;
 			}
 			if(ehrLabResult.ValueType==EhrLaboratories.HL70125.NM && !double.IsNaN(ehrLabResult.ObservationValueNumeric) && !double.IsInfinity(ehrLabResult.ObservationValueNumeric)
-				&& unit!="" && Ucums.GetAllCodes().Contains(unit))
+				&& unit!="" && (_hashSetUcumCodes??=Ucums.GetAllCodes().ToHashSet()).Contains(unit))
 			{
 				Start("value");
 				_w.WriteAttributeString("xsi","type",null,"PQ");
@@ -2697,7 +2700,7 @@ Vital Signs
 				}
 				strErrors+="Missing SNOMED codes.  Go to Setup | Chart | EHR | Code System Importer to download.";
 			}
-			if(Cvxs.GetCodeCount()==0) {
+			if(!Cvxs.HasCodes()) {
 				//TODO: We need to replace this check with a more extensive check which validates the CVX codes that will actually go out on the CCD to ensure they are in our database.
 				//One way a CVX code could get into the patinet record without being in the snomed table, would be via an imported CCD. We might get around this issue by simply
 				//exporting the code without the description, because the descriptions are usually optional.
@@ -3008,6 +3011,21 @@ Vital Signs
 			}
 		}
 
+		///<summary>READS-CLINICAL: through the OpenPMS API the codes of a section are asked for at once, before each is looked up.  The other code systems have no such question, and are asked code by code.</summary>
+		private static void PrepareCodes(IEnumerable<(string codeSystem,string code)> codes) {
+			if(!Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {
+				return;
+			}
+			ILookup<string,string> lookupCodes=codes.ToLookup(x => x.codeSystem??"",x => x.code);
+			Api.SetupLists.CodeSystemReads.Prepare<Snomed>(lookupCodes["SNOMEDCT"],x => new Api.Rows.SnomedFilter { SnomedCodes=x },x => x.SnomedCode);
+			Api.SetupLists.CodeSystemReads.Prepare<Loinc>(lookupCodes["LOINC"],x => new Api.Rows.LoincFilter { LoincCodes=x },x => x.LoincCode);
+			Api.SetupLists.CodeSystemReads.Prepare<Icd10>(lookupCodes["ICD10CM"],x => new Api.Rows.Icd10Filter { Icd10Codes=x },x => x.Icd10Code);
+		}
+
+		private static void PrepareCodes(List<Disease> listDiseases) {
+			PrepareCodes(listDiseases.ConvertAll(x => ("SNOMEDCT",GetProblemCode(x))).Concat(listDiseases.ConvertAll(x => ("ICD10CM",DiseaseDefs.GetItem(x.DiseaseDefNum)?.Icd10Code))));
+		}
+
 		///<summary>The code's name in the practice's list of that code system.  "" when it is not there.</summary>
 		private static string GetCodeDescription(string codeSystem,string code) {
 			string description=null;
@@ -3245,6 +3263,7 @@ Vital Signs
 		private static void FilterAllergy(Patient patCur) {
 			_listAllergiesFiltered=Allergies.Refresh(patCur.PatNum);
 			_listAllergyDefsFiltered=AllergyDefs.GetMultAllergyDefs(_listAllergiesFiltered.ConvertAll(x => x.AllergyDefNum));
+			PrepareCodes(_listAllergiesFiltered.ConvertAll(x => ("SNOMEDCT",x.SnomedReaction)));
 		}
 
 		///<summary>Does validation on the filtered list. NEEDS TO BE ENHANCED.
@@ -3271,6 +3290,7 @@ Vital Signs
 				listEncountersFiltered.Add(listEncountersAll[i]);
 			}
 			_listEncountersFiltered=listEncountersFiltered;
+			PrepareCodes(listEncountersFiltered.ConvertAll(x => (x.CodeSystem,x.CodeValue)));
 		}
 
 		///<summary>Does validation on the filtered list. NEEDS TO BE ENHANCED.
@@ -3292,6 +3312,7 @@ Vital Signs
 				listProblemsFiltered.Add(listProblemsAll[i]);
 			}
 			_listProblemsFuncFiltered=listProblemsFiltered;
+			PrepareCodes(listProblemsFiltered);
 		}
 
 		///<summary>Does validation on the filtered list. NEEDS TO BE ENHANCED.
@@ -3360,6 +3381,7 @@ Vital Signs
 				listEhrCarePlansFiltered.Add(listEhrCarePlansAll[i]);
 			}
 			_listEhrCarePlansFiltered=listEhrCarePlansFiltered;
+			PrepareCodes(listEhrCarePlansFiltered.ConvertAll(x => ("SNOMEDCT",x.SnomedEducation)));
 		}
 
 		///<summary>Does validation on the filtered list. NEEDS TO BE ENHANCED.
@@ -3398,6 +3420,7 @@ Vital Signs
 				listProblemsFiltered.Add(listProblemsAll[i]);
 			}
 			_listProblemsFiltered=listProblemsFiltered;
+			PrepareCodes(listProblemsFiltered);
 		}
 
 		///<summary>Does validation on the filtered list. NEEDS TO BE ENHANCED.
@@ -3433,6 +3456,7 @@ Vital Signs
 				listProcsFiltered.Add(listProcsAll[i]);
 			}
 			_listProcsFiltered=listProcsFiltered;
+			PrepareCodes(listProcsFiltered.ConvertAll(x => ("SNOMEDCT",x.SnomedBodySite)));
 		}
 
 		///<summary>Does validation on the filtered list. NEEDS TO BE ENHANCED.
@@ -3456,6 +3480,7 @@ Vital Signs
 				listLabResultFiltered.Add(listLabResultAll[i]);
 			}
 			_listLabResultFiltered=listLabResultFiltered;
+			PrepareCodes(listLabResultFiltered.ConvertAll(x => ("LOINC",x.ObservationIdentifierID)));
 		}
 
 		///<summary>Does validation on the filtered list. NEEDS TO BE ENHANCED.
@@ -3469,6 +3494,7 @@ Vital Signs
 		///<summary>The smoking assessments that have a result.  The others are named in listWarnings.</summary>
 		private static void FilterSocialHistory(Patient patCur,List<string> listWarnings) {
 			List<EhrMeasureEvent> listEhrMeasureEventsAll=EhrMeasureEvents.Refresh(patCur.PatNum);
+			PrepareCodes(listEhrMeasureEventsAll.FindAll(x => x.EventType==EhrMeasureEventType.TobaccoUseAssessed).ConvertAll(x => (x.CodeSystemResult,x.CodeValueResult)));
 			List<EhrMeasureEvent> listEhrMeasureEventsFiltered=new List<EhrMeasureEvent>();
 			for(int i=0;i<listEhrMeasureEventsAll.Count;i++) {
 				if(listEhrMeasureEventsAll[i].EventType!=EhrMeasureEventType.TobaccoUseAssessed) {

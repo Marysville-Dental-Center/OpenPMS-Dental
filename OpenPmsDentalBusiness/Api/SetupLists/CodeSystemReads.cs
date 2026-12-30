@@ -12,9 +12,54 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		///<summary>Of the words that the service searches for.</summary>
 		public const int SearchLengthMax=255;
 
+		///<summary>What this thread has asked while somebody remembers; null else.</summary>
+		[ThreadStatic]
+		private static Dictionary<(Type,string),TableBase?>? _dictRemembered;
+
+		///<summary>READS-CLINICAL: until it is disposed, this thread asks for each code once, also for one that does not exist: for a document that names the same codes in several places.</summary>
+		public static IDisposable Remember() {
+			Dictionary<(Type,string),TableBase?>? dictBefore=_dictRemembered;
+			_dictRemembered??=new Dictionary<(Type,string),TableBase?>();
+			return new Remembering(() => _dictRemembered=dictBefore);
+		}
+
+		private sealed class Remembering:IDisposable {
+			private readonly Action _action;
+
+			public Remembering(Action action) {
+				_action=action;
+			}
+
+			public void Dispose() {
+				_action();
+			}
+		}
+
+		///<summary>Asks for all of them in one call, for the calls of GetByCode that follow. Nothing while nobody remembers.</summary>
+		public static void Prepare<T>(IEnumerable<string?> codes,Func<List<string>,ApiRowFilter<T>> funcFilter,Func<T,string> funcCode) where T:TableBase {
+			Dictionary<(Type,string),TableBase?>? dictRemembered=_dictRemembered;
+			if(dictRemembered==null) {
+				return;
+			}
+			List<string> listCodes=Clean(codes).Distinct(StringComparer.Ordinal).Where(x => !dictRemembered.ContainsKey((typeof(T),x))).ToList();
+			if(listCodes.Count==0) {
+				return;
+			}
+			List<T> listRows=GetByCodes(listCodes,funcFilter);
+			listCodes.ForEach(x => dictRemembered[(typeof(T),x)]=listRows.Find(y => DatabaseText.IsSame(funcCode(y),x)));
+		}
+
 		///<summary>The first row of the code; null when there is none, or no code.</summary>
 		public static T? GetByCode<T>(string? code,Func<string,ApiRowFilter<T>> funcFilter) where T:TableBase {
-			return GetAllOfCode(code,funcFilter).FirstOrDefault();
+			string? codeClean=_dictRemembered==null ? null : Clean(new[] { code }).FirstOrDefault();
+			if(codeClean!=null && _dictRemembered!.TryGetValue((typeof(T),codeClean),out TableBase? row)) {
+				return (T?)row;
+			}
+			T? rowRead=GetAllOfCode(code,funcFilter).FirstOrDefault();
+			if(codeClean!=null) {
+				_dictRemembered![(typeof(T),codeClean)]=rowRead;
+			}
+			return rowRead;
 		}
 
 		public static List<T> GetAllOfCode<T>(string? code,Func<string,ApiRowFilter<T>> funcFilter) where T:TableBase {

@@ -5,8 +5,10 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
+using DataConnectionBase;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Clinical;
@@ -35,6 +37,24 @@ namespace ApiTrialTests.Reads {
 							DashboardQuestion dashboardQuestion=new DashboardQuestion(patNum,sheetDefNum,0);
 							return ShowDashboard(DashboardReads.Read(dashboardQuestion,ClinicalCalls.GetSession().Send<JsonObject>(dashboardQuestion.MakeCall()).Value!),sheetDefNum);
 						}))) };
+			yield return new ReadTrial(NAME+"vaccine codes one by one") { Covers=new[] { "Cvxs.GetByCode","Cvxs.GetOneFromDb","Cvxs.CodeExists","Cvxs.HasCodes","Cvxs.GetAll" },Operations=new[] { ApiOperations.ListCvxs },
+				Cases=x => {
+					using DataTable table=new DataConnection().GetTable("SELECT CvxCode FROM cvx WHERE CvxCode!='' ORDER BY CvxCode LIMIT 2");
+					string[] arrayCodes=table.Rows.Cast<DataRow>().Select(y => y[0].ToString()!).Append("NOCODE").ToArray();
+					return new[] { new ReadCase("all",() => string.Join(",",Cvxs.GetAll().Select(y => y.CvxNum).Order())+" "+Cvxs.HasCodes()) }.Concat(arrayCodes.Select(code => new ReadCase(code,
+						() => Cvxs.GetByCode(code)?.Description+" "+Cvxs.GetOneFromDb(code)?.CvxNum+" "+Cvxs.CodeExists(code))));
+				} };
+			yield return new ReadTrial(NAME+"races and ethnicities") { Covers=new[] { "PatientRaces.GetForPatient" },Operations=new[] { PatientRaceReads.ListPatientRaces },Rights=new[] { EnumPermType.FamilyModule,EnumPermType.ChartModule },
+				Cases=x => x.GetNums("SELECT DISTINCT PatNum FROM patientrace WHERE PatNum>0 ORDER BY PatNum LIMIT 3").Select(patNum => new ReadCase("PatNum "+patNum,
+					() => string.Join("\n",PatientRaces.GetForPatient(patNum).OrderBy(y => y.PatientRaceNum).Select(y => y.PatientRaceNum+" "+y.CdcrecCode+" "+y.Description+" "+y.IsEthnicity+" "+y.HeirarchicalCode)))) };
+			yield return new ReadTrial(NAME+"the patients of a name and a birthday") { Covers=new[] { "Patients.GetListPatNumsByNameAndBirthday" },Operations=new[] { ApiOperations.SearchPatients },
+				Cases=x => x.GetNums("SELECT PatNum FROM patient WHERE LName!='' AND FName!='' AND Birthdate>'1880-01-01' ORDER BY PatNum DESC LIMIT 5").Select(patNum => {
+					using DataTable table=new DataConnection().GetTable("SELECT LName,FName,Birthdate FROM patient WHERE PatNum="+patNum);//told by its number alone
+					(string lName,string fName,DateTime birthdate)=(table.Rows[0][0].ToString()!,table.Rows[0][1].ToString()!,Convert.ToDateTime(table.Rows[0][2],CultureInfo.InvariantCulture));
+					return new ReadCase("as PatNum "+patNum,() => string.Join(" | ",new[] { Patients.GetListPatNumsByNameAndBirthday(lName,fName,birthdate),Patients.GetListPatNumsByNameAndBirthday(lName.ToUpperInvariant(),fName,birthdate,isPreferredMatch:true),
+						Patients.GetListPatNumsByNameAndBirthday(lName,fName.Substring(1),birthdate,isExactMatch:false) }.Select(y => string.Join(",",y.Order()))));
+				}) };
+			yield return MakeOfPatient<RefAttach>("referrals with a summary of care","refattach",new[] { "RefAttaches.GetRefAttachesForSummaryOfCareForPat" },("all",x => RefAttaches.GetRefAttachesForSummaryOfCareForPat(x)));
 			yield return new ReadTrial("Clinical, names of vaccine codes") { Covers=new[] { "Cvxs.GetNames" },Operations=new[] { ApiOperations.ListCvxs },Rights=new EnumPermType[0],Cases=x => new[] { 1,3 }.Select(count =>
 				new ReadCase(count+" codes",() => string.Join(",",Cvxs.GetNames(new List<string> { "20","115","999999" }.Take(count).ToList()).OrderBy(y => y.Key,StringComparer.Ordinal).Select(y => y.Key+"="+y.Value)))) };
 			yield return new ReadTrial(NAME+"pop-ups of a family") { Covers=new[] { "FamilyPopupList.Get" },Operations=new[] { ApiOperations.ListFamilyPopups },
