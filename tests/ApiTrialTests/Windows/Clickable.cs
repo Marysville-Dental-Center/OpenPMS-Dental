@@ -234,8 +234,171 @@ namespace ApiTrialTests.Windows {
 					set(before);
 				}
 			}
+			//Without such a text: an amount, else a box to check.
+			foreach(ValidDouble validDouble in Ui.AllControls(root).OfType<ValidDouble>().Where(x => x.Visible && x.Enabled && !x.ReadOnly)) {
+				if(!double.TryParse(validDouble.Text,out double amount)) {
+					continue;
+				}
+				string before=CleanText(validDouble.Text);
+				validDouble.Focus();
+				validDouble.Text=(amount+1).ToString("n");
+				return (validDouble.Name,before,CleanText(validDouble.Text));
+			}
+			foreach((string name,Func<bool> get,Action<bool> set) in FindChecks(root).Where(x => !_regexNotCheck.IsMatch(x.name))) {
+				bool isBefore=get();
+				set(!isBefore);
+				if(get()!=isBefore) {
+					return (name,isBefore.ToString(),(!isBefore).ToString());
+				}
+			}
 			return ("","","");
 		}
+
+		///<summary>What would take the record out of its list, or lock it.</summary>
+		private static readonly Regex _regexNotCheck=new Regex("Hid|Inactive|Delet|Lock|Disab|Exclude|Default|Active|Enabled|All",RegexOptions.CultureInvariant|RegexOptions.IgnoreCase);
+
+		private static List<(string name,Func<bool> get,Action<bool> set)> FindChecks(Control root) {
+			List<(string name,Func<bool> get,Action<bool> set)> listChecks=new List<(string name,Func<bool> get,Action<bool> set)>();
+			foreach(Control control in Ui.AllControls(root).Where(x => x.Visible && x.Enabled).ToList()) {
+				if(control is OpenPmsDental.UI.CheckBox checkBoxOD) {
+					listChecks.Add((control.Name,() => checkBoxOD.Checked,x => checkBoxOD.Checked=x));
+				}
+				else if(control is System.Windows.Forms.CheckBox checkBox && checkBox.AutoCheck) {
+					listChecks.Add((control.Name,() => checkBox.Checked,x => checkBox.Checked=x));
+				}
+				else if(control is ElementHost elementHost && elementHost.Child!=null) {
+					foreach(WpfControls.UI.CheckBox checkBoxWpf in GetWpf(elementHost.Child).OfType<WpfControls.UI.CheckBox>()) {
+						listChecks.Add((checkBoxWpf.Name,() => checkBoxWpf.Checked==true,x => checkBoxWpf.Checked=x));
+					}
+				}
+			}
+			return listChecks.Where(x => x.name!="").ToList();
+		}
+
+		///<summary>Those that are shown and on.</summary>
+		private static IEnumerable<System.Windows.DependencyObject> GetWpf(System.Windows.DependencyObject dependencyObject) {
+			if(dependencyObject is System.Windows.UIElement uIElement && (!uIElement.IsVisible || !uIElement.IsEnabled)) {
+				yield break;
+			}
+			yield return dependencyObject;
+			for(int i=0;i<System.Windows.Media.VisualTreeHelper.GetChildrenCount(dependencyObject);i++) {
+				foreach(System.Windows.DependencyObject child in GetWpf(System.Windows.Media.VisualTreeHelper.GetChild(dependencyObject,i))) {
+					yield return child;
+				}
+			}
+		}
+
+		private static readonly Regex _regexLeaveEmpty=new Regex("Url|Path|Password|Phone|Email|Fax|SSN|Token|Secret|Server|Search|Filter",RegexOptions.CultureInvariant|RegexOptions.IgnoreCase);
+
+		///<summary>Whatever a new record still lacks, by the kind of the box: an amount, a day, a number, a word, the first entry of a list. True when something was filled in.</summary>
+		public static bool FillEverything(Control root) {
+			bool isFilled=false;
+			ShowFirstTabs(root);
+			string GetText(Type type,string name) {
+				switch(type.Name) {
+					case "ValidDouble": case "TextVDouble":
+						return "12.34";
+					case "ValidDate": case "TextVDate":
+						return DateTime.Today.ToShortDateString();
+					case "ValidNum": case "TextVInt":
+						return "1";
+					case "ValidTime": case "TextVTime":
+						return DateTime.Today.AddHours(9).ToShortTimeString();
+				}
+				return Regex.IsMatch(name,"Date") ? DateTime.Today.ToShortDateString() : Regex.IsMatch(name,"Hours|Minutes|Time") ? "1:00" : Regex.IsMatch(name,"Year") ? DateTime.Today.Year.ToString()
+					: Regex.IsMatch(name,"Zip") ? "98101" : Regex.IsMatch(name,"Amount|Amt|Fee") ? "12.34" : "Trial"+DateTime.Now.ToString("HHmmss",System.Globalization.CultureInfo.InvariantCulture);
+			}
+			foreach(Control control in Ui.AllControls(root).Where(x => x.Visible && x.Enabled).ToList()) {
+				switch(control) {
+					case TextBoxBase textBoxBase when !textBoxBase.ReadOnly && string.IsNullOrWhiteSpace(textBoxBase.Text) && !_regexLeaveEmpty.IsMatch(control.Name):
+						string text=GetText(control.GetType(),control.Name);
+						textBoxBase.Focus();
+						textBoxBase.Text=textBoxBase.MaxLength>0 && text.Length>textBoxBase.MaxLength ? text.Substring(text.Length-textBoxBase.MaxLength) : text;
+						isFilled=true;
+						break;
+					case OpenPmsDental.UI.ComboBox comboBox when !comboBox.SelectionModeMulti && comboBox.SelectedIndex<=0 && comboBox.Items.Count>1:
+						comboBox.SelectedIndex=1;//the first one is often "none"
+						isFilled=true;
+						break;
+					case OpenPmsDental.UI.ListBox listBox when listBox.SelectionMode!=OpenPmsDental.UI.SelectionMode.None && listBox.SelectedIndices.Count==0 && listBox.Items.Count>0:
+						listBox.SetSelected(0,true);
+						isFilled=true;
+						break;
+					case ElementHost elementHost when elementHost.Child!=null:
+						foreach(System.Windows.DependencyObject dependencyObject in GetWpf(elementHost.Child).ToList()) {
+							isFilled|=FillWpf(dependencyObject,GetText);
+						}
+						break;
+				}
+			}
+			return isFilled;
+		}
+
+		private static bool FillWpf(System.Windows.DependencyObject dependencyObject,Func<Type,string,string> funcGetText) {
+			string name=(dependencyObject as System.Windows.FrameworkElement)?.Name??"";
+			switch(dependencyObject) {
+				case WpfControls.UI.ComboBox comboBox when comboBox.SelectedIndex<=0 && comboBox.Items.Count>1:
+					comboBox.SelectedIndex=1;
+					return true;
+				case WpfControls.UI.ListBox listBox when listBox.SelectedIndices.Count==0 && listBox.Items.Count>0 && listBox.SelectionMode!=WpfControls.UI.SelectionMode.None:
+					listBox.SetSelected(0,true);
+					return true;
+				case WpfControls.UI.TextBox textBox when textBox.ReadOnly:
+					return false;
+				case WpfControls.UI.TextBox _: case WpfControls.UI.TextVDouble _: case WpfControls.UI.TextVDate _: case WpfControls.UI.TextVInt _: case WpfControls.UI.TextVTime _:
+					System.Reflection.PropertyInfo propertyInfo=dependencyObject.GetType().GetProperty("Text")!;
+					if(!string.IsNullOrWhiteSpace(propertyInfo.GetValue(dependencyObject) as string) || _regexLeaveEmpty.IsMatch(name)) {
+						return false;
+					}
+					propertyInfo.SetValue(dependencyObject,funcGetText(dependencyObject.GetType(),name));
+					return true;
+			}
+			return false;
+		}
+
+		#region The row of a new record
+		private const int MAX_ROWS_READ=2000;
+
+		private static IEnumerable<(string row,Action press)> GetRows(Control root) {
+			foreach(Control control in Ui.AllControls(root).Where(x => x.Visible).ToList()) {
+				if(control is GridOD gridOD && Ui.GetField(gridOD,"CellDoubleClick")!=null) {
+					for(int i=0;i<Math.Min(gridOD.ListGridRows.Count,MAX_ROWS_READ);i++) {
+						int row=i;
+						yield return (gridOD.Name+"|"+string.Join("|",gridOD.ListGridRows[i].Cells.Select(x => x.Text)),() => DoubleClickRow(gridOD,row));
+					}
+				}
+				else if(control is ElementHost elementHost && elementHost.Child!=null) {
+					foreach(WpfControls.UI.Grid grid in GetWpf(elementHost.Child).OfType<WpfControls.UI.Grid>().Where(x => Ui.GetField(x,"CellDoubleClick")!=null).ToList()) {
+						for(int i=0;i<Math.Min(grid.ListGridRows.Count,MAX_ROWS_READ);i++) {
+							int row=i;
+							yield return (grid.Name+"|"+string.Join("|",grid.ListGridRows[i].Cells.Select(x => x.Text)),() => {
+								if(grid.SelectionMode!=WpfControls.UI.GridSelectionMode.None) {
+									grid.SetSelected(row,true);
+								}
+								Raise(grid,"CellDoubleClick",new WpfControls.UI.GridClickEventArgs(0,row,System.Windows.Input.MouseButton.Left));
+							});
+						}
+					}
+				}
+			}
+		}
+
+		///<summary>The rows of its grids that can be opened, as they are shown.</summary>
+		public static List<string> ReadRows(Control root) {
+			return GetRows(root).Select(x => x.row).ToList();
+		}
+
+		///<summary>The first row that was not there before; null for none.</summary>
+		public static Clickable? FindNewRow(Control root,List<string> listRowsBefore) {
+			List<string> listLeft=listRowsBefore.ToList();
+			foreach((string row,Action press) in GetRows(root)) {
+				if(!listLeft.Remove(row)) {
+					return new Clickable { Key="the new row of "+row.Split('|')[0],Kind=ClickKind.Row,Press=press };
+				}
+			}
+			return null;
+		}
+		#endregion The row of a new record
 
 		private static readonly Regex _regexName=new Regex("^text(Box)?(User|Carrier|Clinic|Item|Employer|Contact|Supplier|Lab|Pharm|Store|School|Site|County|Zip)?(Name|LName|FName|Desc|Descr|Descript|Description|Title|Abbr|Carrier|City|State|Subject|Drug|Manufacturer|Category|Emp|MedName|GenericName|County|Site)$",
 			RegexOptions.CultureInvariant|RegexOptions.IgnoreCase);
@@ -255,7 +418,11 @@ namespace ApiTrialTests.Windows {
 		///<summary>Null when the window does not have it.</summary>
 		public static string? ReadText(Control root,string name) {
 			(string name,Func<string> get,Action<string> set,int maxLength) found=FindTexts(root).FirstOrDefault(x => x.name==name);
-			return found.get==null ? null : CleanText(found.get());
+			if(found.get==null) {
+				(string name,Func<bool> get,Action<bool> set) check=FindChecks(root).FirstOrDefault(x => x.name==name);
+				return check.get?.Invoke().ToString();
+			}
+			return CleanText(found.get());
 		}
 
 		///<summary>What stands in the window's other boxes, by which one record is told from another.</summary>
