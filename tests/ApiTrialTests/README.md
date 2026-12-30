@@ -163,6 +163,7 @@ yield return new ReadTrial("Recalls.GetList") { Covers=new[] { "Recalls.GetList"
 A report is a line in `Reads/ReportReads.cs`, `ReportReadsMore.cs`, `ReportReadsLists.cs` or `ReportReadsRaw.cs`: its entry in the Reports menu, its window, and what is chosen there before OK is pressed. What the page shows is taken from it by itself.
 
 2. Give the scratch database rows for it in `ReadsTests.SQL_START`: patients of their own, as the stand-in's answers for the schedule know no insurance and no procedures.
+   Their numbers come from the ranges at the head of `ReadsTests.cs`; a number given twice stops the class at its start, with both rows named.
    Give the stand-in its answer in `Reads/ReadsStandIn.cs` (`Answer` chooses by the operation), made with its own SQL and not with the program's method: else both ways are the same by themselves.
    Only when another suite tries the answer already, name the operation in `arrayOperationsElsewhere` (`ReadsTests`), with that suite.
    A test that changes the answer shows that the read finds it (`AssertFound`). Then run `ReadsTests`, `ReadComparerTests` and `ReadTrialTests`; they need the tests' MariaDB and no service.

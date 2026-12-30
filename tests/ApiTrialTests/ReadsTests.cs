@@ -1,5 +1,15 @@
 // READS-G10: the trial of the reads by itself (docs/port-notes/READS-G10.md): on two scratch databases of the tests' MariaDB, the program's own way against itself, and through what stands in for the service
 // (Reads/ReadsStandIn.cs), without a fault and with one of each kind. Synthetic data only.
+// Numbers of the made-up rows, by area; within a table each is given once (Reads/MadeUpRows.cs says at the start which is not). A new area takes the next free hundred, from 80006xx.
+//   SQL_START     80000xx, shared by several areas: appointments 8000001 to 8000016, their procedures and log entries 8000031 to 8000034; Family 8000009 to 8000013; Images 8000021;
+//                 Chart and Medical: patient 8000031, procedures 8000041 to 8000044
+//   SQL_PAYMENTS  80003xx, insurance payments and deposits: 8000321 to 8000330; its claims' procedures 8000123 to 8000129 are meant to be missing
+//   SQL_ACCOUNT   80003xx, adjustments, splits and recurring charges: 8000321 to 8000335; procedures 8000121 and 8000122
+//   SQL_PLANS     80003xx, payment plans: patient 8000341, the rest 8000322 to 8000344; procedures 8000131 to 8000135
+//   SQL_ORTHO     80004xx
+//   SQL_OFFICE    80000xx, in tables of its own: supplies, time cards, accounting
+//   ReportReadsRows.cs  80005xx, the reports
+//   8000099, 8000997, 8000998 and 8000999 are never given: rows point at them whose record is gone.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -25,6 +35,9 @@ namespace ApiTrialTests {
 		private const int COUNT_DATABASES=AssemblySetup.WORKERS;
 		private static ScratchPair? _scratchPair;
 		private static readonly BlockingCollection<TrialDatabaseAddress> _blockingCollectionFree=new BlockingCollection<TrialDatabaseAddress>();
+		///<summary>The made-up rows, in the order in which they are written.</summary>
+		private static readonly (string Name,string Sql)[] _arrayRows=new[] { ("ReadsTests.SQL_START",SQL_START),("ReadsTests.SQL_PAYMENTS",SQL_PAYMENTS),("ReadsTests.SQL_ACCOUNT",SQL_ACCOUNT),
+			("ReadsTests.SQL_PLANS",SQL_PLANS),("ReadsTests.SQL_ORTHO",SQL_ORTHO),("ReadsTests.SQL_OFFICE",SQL_OFFICE),("ReportReadsRows.SQL",ReportReadsRows.SQL) };
 		public TestContext TestContext { get; set; }=null!;
 
 		[ClassInitialize]
@@ -34,9 +47,13 @@ namespace ApiTrialTests {
 			}
 			ApiTestKit.MakeCertificates();
 			_scratchPair=new ScratchPair(COUNT_DATABASES-2);
+			using(MySqlConnection mySqlConnection=_scratchPair.Addresses.First().Open()) {
+				List<string> listTwice=MadeUpRows.FindTwice(_arrayRows,MadeUpRows.ReadPrimaryKeys(mySqlConnection));
+				Assert.IsTrue(listTwice.Count==0,"Two made-up rows have the same number; the head of ReadsTests.cs says which area has which:\r\n"+string.Join("\r\n",listTwice));
+			}
 			foreach(TrialDatabaseAddress trialDatabaseAddress in _scratchPair.Addresses) {
 				using MySqlConnection mySqlConnection=trialDatabaseAddress.Open();
-				using MySqlCommand mySqlCommand=new MySqlCommand(SQL_START+ReportReadsRows.SQL,mySqlConnection);
+				using MySqlCommand mySqlCommand=new MySqlCommand(string.Concat(_arrayRows.Select(x => x.Sql)),mySqlConnection);
 				mySqlCommand.ExecuteNonQuery();
 				_blockingCollectionFree.Add(trialDatabaseAddress);
 			}
@@ -235,7 +252,7 @@ INSERT INTO document (DocNum,Description,DateCreated,DocCategory,PatNum,FileName
 INSERT INTO creditcard (CreditCardNum,PatNum,Address,Zip,XChargeToken,CCNumberMasked,CCExpiration,ItemOrder,ChargeAmt,Note,PayPlanNum,PayConnectToken,Procedures,CCSource,ClinicNum,ExcludeProcSync,PaySimpleToken,
   ChargeFrequency,CanChargeWhenNoBal,PaymentType,IsRecurringActive,Nickname,CardHolderName) VALUES
   (8000001,8000001,'','','sample-token-1','XXXXXXXXXXXX1111','2029-05-31',0,0,'',0,'','',1,0,0,'','',0,0,0,'',''),
-  (8000002,8000002,'','','','XXXXXXXXXXXX2222','2029-06-30',0,0,'',0,'sample-token-2','',4,0,0,'','',0,0,0,'','');"+SQL_PAYMENTS;
+  (8000002,8000002,'','','','XXXXXXXXXXXX2222','2029-06-30',0,0,'',0,'sample-token-2','',4,0,0,'','',0,0,0,'','');";
 
 		///<summary>Insurance payments: one that is not finished, with claims of two patients whose numbers have a gap and one of which has another clinic than its procedures; one on a deposit of its own, with an EOB, whose work
 		///has a claim to a further insurance; and others. Claims that were sent, received with an amount on no payment, and a pre-authorization. Deposits: of two clinics with an accounting transaction, one without a payment,
@@ -291,7 +308,7 @@ INSERT INTO payment (PayNum,PayType,PayDate,PayAmt,CheckNum,BankBranch,PatNum,Cl
 INSERT INTO account (AccountNum,Description,AcctType,BankNumber) VALUES (8000321,'Sample checking',"+ASSET+@",''),(8000322,'Sample income',"+INCOME+@",'');
 INSERT INTO transaction (TransactionNum,DateTimeEntry,UserNum,DepositNum) VALUES (8000321,NOW(),6000001,8000322);
 INSERT INTO journalentry (JournalEntryNum,TransactionNum,AccountNum,DateDisplayed,DebitAmt,CreditAmt,Memo,Splits,CheckNumber) VALUES
-  (8000321,8000321,8000322,CURDATE() - INTERVAL 3 DAY,0,103,'','',''),(8000322,8000321,8000321,CURDATE() - INTERVAL 3 DAY,103,0,'','','');"+SQL_ACCOUNT;
+  (8000321,8000321,8000322,CURDATE() - INTERVAL 3 DAY,0,103,'','',''),(8000322,8000321,8000321,CURDATE() - INTERVAL 3 DAY,103,0,'','','');";
 
 		///<summary>Adjustments: on a procedure of two units with insurance, a payment and others; on a payment, on a payment plan, of a discount plan and alone. Recurring charges of each status, of three clinics and none, by a
 		///person and by the automatic run; one of a patient who is gone, and one whose payment is.</summary>
@@ -315,7 +332,7 @@ INSERT INTO payplanlink (PayPlanLinkNum,PayPlanNum,LinkType,FKey) VALUES (800032
 INSERT INTO recurringcharge (RecurringChargeNum,PatNum,ClinicNum,DateTimeCharge,ChargeStatus,FamBal,PayPlanDue,TotalDue,RepeatAmt,ChargeAmt,UserNum,PayNum,CreditCardNum,ErrorMsg) VALUES
   (8000321,8000321,6000001,NOW() - INTERVAL 1 DAY,1,150.5,0,150.5,50,50,6000001,8000321,8000001,''),(8000322,8000322,6000002,NOW() - INTERVAL 1 DAY,3,80,20.25,100.25,60,60,0,0,8000002,'Sample: declined'),
   (8000323,8000322,0,NOW() - INTERVAL 2 DAY,2,80,0,80,60,60,0,0,8000002,'Sample: no answer'),(8000324,8000999,6000001,NOW() - INTERVAL 3 DAY,1,10,0,10,10,10,0,8000322,8000001,''),
-  (8000325,8000321,6000003,NOW() - INTERVAL 4 DAY,0,10,0,10,10,10,6000001,0,8000001,''),(8000326,8000321,6000001,NOW() - INTERVAL 100 DAY,1,45,0,45,45,45,0,8000998,8000001,'');"+SQL_PLANS+SQL_ORTHO;
+  (8000325,8000321,6000003,NOW() - INTERVAL 4 DAY,0,10,0,10,10,10,6000001,0,8000001,''),(8000326,8000321,6000001,NOW() - INTERVAL 100 DAY,1,45,0,45,45,45,0,8000998,8000001,'');";
 
 		///<summary>Older payment plans: a patient's with a planned procedure, payments and a guarantor of another family; a closed one; an insurance's with a payment that is on no check yet.</summary>
 		private const string SQL_PLANS=@"
@@ -383,7 +400,7 @@ INSERT INTO orthochartrow (OrthoChartRowNum,PatNum,DateTimeService,UserNum,ProvN
   (8000402,8000401,CURDATE() - INTERVAL 70 DAY + INTERVAL 10 HOUR,0,2,''),(8000403,8000401,CURDATE() - INTERVAL 70 DAY + INTERVAL 10 HOUR,0,0,''),(8000404,8000402,CURDATE() - INTERVAL 20 DAY,0,1,'');
 INSERT INTO orthochart (OrthoChartNum,PatNum,DateService,FieldName,FieldValue,UserNum,ProvNum,OrthoChartRowNum) VALUES (8000401,8000401,CURDATE() - INTERVAL 40 DAY,'Wire','Sample 16',0,0,8000401),
   (8000402,8000401,CURDATE() - INTERVAL 40 DAY,'Elastics','Sample',0,0,8000401),(8000403,8000401,CURDATE() - INTERVAL 70 DAY,'Wire','Sample 14',0,0,8000402),(8000404,8000402,CURDATE() - INTERVAL 20 DAY,'Wire','Sample 18',0,0,8000404);
-INSERT INTO patfield (PatNum,FieldName,FieldValue) VALUES (8000401,'Sample field','violet'),(8000401,'Another field','2');"+SQL_OFFICE;
+INSERT INTO patfield (PatNum,FieldName,FieldValue) VALUES (8000401,'Sample field','violet'),(8000401,'Another field','2');";
 
 		///<summary>Supplies with lots, a stock count and materials, time cards, and accounting with entries on both sides of a year's end, two reconciles and a document; a transaction whose deposit and payment are gone.</summary>
 		private const string SQL_OFFICE=@"

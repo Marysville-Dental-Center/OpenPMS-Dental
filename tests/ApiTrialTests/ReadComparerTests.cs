@@ -15,6 +15,22 @@ namespace ApiTrialTests {
 	[TestClass]
 	[DoNotParallelize]
 	public class ReadComparerTests {
+		///<summary>Two areas chose the same number for a made-up row: both rows are named, wherever the key stands among the columns. What only looks like the same number is not: another table, a number within a text, a
+		///column that is no key, a table whose key has two columns, and a number that the database works out.</summary>
+		[TestMethod]
+		public void AMadeUpNumberGivenTwice_IsNamedWithBothRows() {
+			Dictionary<string,string> dictPrimaryKeys=new Dictionary<string,string> { ["procedurelog"]="ProcNum",["patient"]="PatNum",["preference"]="PrefName",["patfield"]="PatFieldNum" };
+			(string Name,string Sql)[] arrayParts=new[] {
+				("One.SQL","SET @day=CURDATE();\r\nINSERT INTO procedurelog (ProcNum,PatNum,CodeNum,Note) VALUES (8000031,8000001,(SELECT MIN(CodeNum) FROM procedurecode WHERE LaymanTerm<>''),'a),(8000032; it''s'),\r\n"
+					+"  (8000033,8000001,2,'');\r\nINSERT INTO patient (PatNum,LName) VALUES (8000031,'Example');INSERT INTO patfield (PatNum,FieldName) VALUES (8000001,'A'),(8000001,'B');"),
+				("Two.SQL","INSERT INTO procedurelog (PatNum,ProcNum) VALUES (8000033,8000032),(8000002,8000031);INSERT INTO patient (PatNum,LName) VALUES (@next,'Example'),(@next,'Example');"
+					+"INSERT INTO twokeys (ANum,BNum) VALUES (1,1),(1,2);INSERT INTO preference (PrefName,ValueString) VALUES ('Sample',''),('Sample','1');") };
+			List<string> listTwice=MadeUpRows.FindTwice(arrayParts,dictPrimaryKeys);
+			Assert.AreEqual(2,listTwice.Count,string.Join("\r\n",listTwice));
+			Assert.AreEqual("procedurelog.ProcNum 8000031 is given twice: in One.SQL, (8000031,8000001,(SELECT MIN(CodeNum) FROM procedurecode WHE... and in Two.SQL, (8000002,8000031)",listTwice[0]);
+			Assert.AreEqual("preference.PrefName 'Sample' is given twice: in Two.SQL, ('Sample','') and in Two.SQL, ('Sample','1')",listTwice[1]);
+		}
+
 		///<summary>What decides whether a read of the program's own is looked at for writing: in doubt it is.</summary>
 		[TestMethod]
 		public void AStatementThatMayWrite_IsLookedAt() {
