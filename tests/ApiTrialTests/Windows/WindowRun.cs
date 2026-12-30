@@ -175,6 +175,8 @@ namespace ApiTrialTests.Windows {
 				.Select(x => x.Name).Distinct().OrderBy(x => x,StringComparer.Ordinal).ToList();
 		}
 
+		///<summary>What the specification has for "not as things are now": the window says why, and that is right. They stand in the list of presses.</summary>
+		private static readonly string[] _arrayRefusals=new[] { "409","412","422" };
 		private static readonly Regex _regexStatus=new Regex(@"^(?:[A-Z]+ )?(\S+) (\d{3})(?: |$)",RegexOptions.CultureInvariant);
 
 		private void MakeRows() {
@@ -188,10 +190,10 @@ namespace ApiTrialTests.Windows {
 			}
 			List<string> GetErrors(CrawlLine crawlLine) => crawlLine.Exceptions.Concat(crawlLine.Requests.Where(x => {
 				Match match=_regexStatus.Match(x);
-				return !match.Success || int.Parse(match.Groups[2].Value,CultureInfo.InvariantCulture)>=400;
+				return !match.Success || int.Parse(match.Groups[2].Value,CultureInfo.InvariantCulture)>=400 && !_arrayRefusals.Contains(match.Groups[2].Value);
 			}).Select(x => (_regexStatus.Match(x) is Match match && match.Success && dictUnserved.TryGetValue(match.Groups[1].Value,out string? word) ? "["+word+"] " : "")+x)).ToList();
 			ILookup<string,string[]> lookupDatabase=(Directory.Exists(_folderWatch) ? Directory.GetFiles(_folderWatch,"*.tsv") : Array.Empty<string>()).SelectMany(File.ReadAllLines)
-				.Select(x => x.Split('\t')).Where(x => x.Length>3 && (x[0]=="Window" || x[0]=="Thread")).ToLookup(x => x[1]);
+				.Select(x => x.Split('\t')).Where(x => x.Length>3 && (x[0]=="Window" || x[0]=="Thread")).ToLookup(x => x[1].Split('.')[0]);
 			List<CrawlLine> listPresses=crawlJournal.Lines.Where(x => x.Kind==CrawlLineKind.PressEnds).ToList();
 			List<CrawlLine> listLost=crawlJournal.Lines.Where(x => x.Kind==CrawlLineKind.Lost).ToList();
 			foreach(string name in GetWindowNames()) {

@@ -46,7 +46,7 @@ What isn't reached this way: drawings that are clicked (the tooth chart, an imag
 
 | Verdict | Meaning |
 |---|---|
-| error | an exception, an answer 400 or above, or no answer, when it opened or when something in it was pressed: with the operation, status and request ID |
+| error | an exception, an answer 400 or above (but 409, 412 and 422, by which the service says that it can't be done as things are now), or no answer, when it opened or when something in it was pressed: with the operation, status and request ID |
 | still asks the database | the watch has a row of kind `Window` or `Thread` for it: with the method and the tables |
 | says something | a message box came when it opened: its words |
 | works | none of these |

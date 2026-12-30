@@ -8,4 +8,6 @@
 .*	\b(merge|combine|delete|remove|clear|purge|reset|discard|butdelete\w*|butremove\w*|butclear\w*)\b	takes something away
 .*	keyboard|calculator	starts another program
 .*	\b(log ?off|log ?out|sign ?out|lock)\b	ends the session
+FormOpenDental	Choose Database	goes to another database
+FormUserPassword	.	changes the password that the next process signs in with
 .*	menu:.*> (exit|new window)$	ends the program or begins another
