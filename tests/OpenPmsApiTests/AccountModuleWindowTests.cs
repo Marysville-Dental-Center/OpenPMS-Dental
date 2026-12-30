@@ -286,6 +286,26 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(listMessages.All(x => x.Contains("was deleted meanwhile")),string.Join(" | ",listMessages));
 		}
 
+		///<summary>A payment plan's charge that is still in the account's list is deleted elsewhere: Edit Charge ended the program. It says so, and the account is read again.</summary>
+		[TestMethod]
+		[Timeout(240000)]
+		public void APayPlanChargeDeletedElsewhere_EditSaysSo_AndTheAccountIsReadAgain() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:false);
+				moduleRig.Show(_accountDb.Anna);
+				System.Data.DataTable table=((System.Data.DataSet)moduleRig.GetField("_dataSetMain")!).Tables["account"]!;
+				Assert.IsTrue(table.Rows.Count>0);
+				table.Rows[0]["PayPlanChargeNum"]="987654";//no such charge
+				moduleRig.Grid("gridAccount").SetAll(false);
+				moduleRig.Grid("gridAccount").SetSelected(0,true);
+				moduleRig.Call("menuItemEditPayPlanCharge_Click",null,EventArgs.Empty);
+				moduleRig.WaitShown();
+				table=((System.Data.DataSet)moduleRig.GetField("_dataSetMain")!).Tables["account"]!;
+				Assert.IsFalse(table.Rows.Cast<System.Data.DataRow>().Any(x => x["PayPlanChargeNum"].ToString()=="987654"),"read again");
+			});
+			StringAssert.Contains(listMessages.Single(),"This payment plan charge no longer exists.");
+		}
+
 		///<summary>What Limited Statement Select chooses from: two families, one page after the other, with the notes that the practice's statements have.</summary>
 		[TestMethod]
 		[Timeout(240000)]

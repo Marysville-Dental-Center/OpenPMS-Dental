@@ -507,10 +507,39 @@ namespace OpenPmsApi.Tests {
 			jsonArray.Add(new JsonObject { ["RepeatChargeNum"]=61,["PatNum"]=_patient.PatNum,["IsEnabled"]=true,
 				["PatientName"]=ScreenPractice.ToNode(new PatientNames { PatNum=_patient.PatNum,LName="Sampleton",FName="Dora" }) });
 			rig.TakeAsked();
-			StringAssert.Contains(Run().Single(),"This cannot be undone.");
+			string question=Run().Single();
+			foreach(string part in new[] { "will be changed: 1.","$45.00 becomes $50.00","This cannot be undone." }) {
+				StringAssert.Contains(question,part);
+			}
 			Assert.AreEqual("POST /repeatcharges/ChangeAmounts",rig.TakeAsked());
 			rig.Kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(422,"validation_failed","SuperFamilyHead is no patient.");
 			Assert.AreEqual(1,Run().Count);
+		}
+
+		///<summary>A mistyped amount counted as 0: every charge of the code would have become free. A mistyped date counted as every date, and letters for the super family's head ended the program.</summary>
+		[TestMethod]
+		public void ManyRepeatingCharges_WithSomethingMistyped_AreNotLookedFor() {
+			using Rig rig=new Rig(isApi:true);
+			rig.Kit!.Api.Serve(ApiOperations.UpdateRepeatChargeAmounts,call => new JsonObject { ["Changed"]=new JsonArray(),["LedgerSaveNum"]=0 });
+			foreach((string control,string text,string said) in new[] { ("textChargeAmount","45..0","Please fix data entry errors first."),("textChargeAmountNew","5O","Please fix data entry errors first."),
+				("textDateStart","13/45/2026","Please fix data entry errors first."),("textPatNumSuperFamilyHead","12a","Please enter a valid PatNum.") })
+			{
+				rig.TakeAsked();
+				List<string> listMessages=WindowRig.Run(() => {
+					using FormRepeatChargeEditMulti form=new FormRepeatChargeEditMulti();
+					Assert.AreNotEqual(IntPtr.Zero,form.Handle);
+					WindowRig.Call(form,"FormRepeatChargeEditMulti_Load");
+					GetControl(form,"textProcCode").Text=CODE;
+					GetControl(form,"textChargeAmount").Text="45";
+					GetControl(form,"textChargeAmountNew").Text="50";
+					GetControl(form,control).Text=text;
+					WindowRig.Call(form,"butRun_Click");
+					WaitUntil(() => form.Enabled,"the answer");
+					Pump();
+				});
+				StringAssert.Contains(listMessages.Single(),said,control);
+				Assert.AreEqual("",rig.TakeAsked(),control);
+			}
 		}
 		#endregion Edit Multiple Repeating Charges
 	}

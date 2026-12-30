@@ -471,6 +471,9 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - **A dynamic payment plan takes off the account exactly what it charges,** also with payments of another family, on adjustments, and with a guarantor of another family.
 - Recalculating a plan with a down payment spreads the rest over the right number of payments. Printing before OK no longer adjusts the account twice.
 - **Overcharged Payment Plans** lists only plans that charged too much, and Fix no longer takes back a charge that was right. **Close Payment Plans** closes a plan that is paid to the cent, with its recurring card charge.
+- **Edit Multiple Repeating Charges** does nothing with an amount or a date that is mistyped. Such an amount counted as 0, so every charge of the code could become free. The question before it now says how many charges change, and from which amount to which.
+- Billing/Finance Charges does not start with a billing charge or a number of days that is mistyped. The charge counted as 0.
+- A payment plan's charge that somebody else has just deleted: Edit in the Account says so. The program ended.
 - **Money that is on no charge** pays the same open charges on every computer.
 - **A second card charge or a refund** is a payment of its own. It replaced the first one.
 - **A card company's error is no longer taken for a no,** and an approval of a part of the amount no longer for a decline.

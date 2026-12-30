@@ -45,6 +45,14 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please enter both Charge Amounts.");
 				return;
 			}
+			if(!textChargeAmount.IsValid() || !textChargeAmountNew.IsValid() || !textDateStart.IsValid()) {//else a mistyped amount counts as 0, and a mistyped date as every date
+				MsgBox.Show(this,"Please fix data entry errors first.");
+				return;
+			}
+			if(textPatNumSuperFamilyHead.Text.Trim()!="" && !long.TryParse(textPatNumSuperFamilyHead.Text,out long _)) {
+				MsgBox.Show(this,"Please enter a valid PatNum.");
+				return;
+			}
 			if(PIn.Double(textChargeAmount.Text)<0 || PIn.Double(textChargeAmountNew.Text)<0) {
 				MsgBox.Show(this,"Please enter a Charge Amount greater than zero.");
 				return;
@@ -122,7 +130,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"There are no repeat charges to update for given criteria.");
 				return;
 			}
-			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"This cannot be undone. Do you wish to continue?")) {
+			if(MessageBox.Show(this,GetQuestion(_listRepeatCharges.Count),"",MessageBoxButtons.OKCancel)!=DialogResult.OK) {
 				return;
 			}
 			if(LedgerCalls.IsOn()) {//MA-ROUTE-LEDGER: the amounts, the commlogs and the log lines, in one save
@@ -148,6 +156,12 @@ namespace OpenPmsDental {
 				RepeatCharges.Update(_listRepeatCharges[i]);
 			}
 			WriteToDesktop();
+		}
+
+		///<summary>How many charges, and from which amount to which: a mistyped one is seen here.</summary>
+		private string GetQuestion(int countCharges) {
+			return string.Format(Lan.g(this,"Repeating charges that will be changed: {0}. Their amount of {1} becomes {2}."),countCharges,PIn.Double(textChargeAmount.Text).ToStringNetFx("c"),
+				PIn.Double(textChargeAmountNew.Text).ToStringNetFx("c"))+"\r\n\r\n"+Lan.g(this,"This cannot be undone. Do you wish to continue?");
 		}
 
 		private Commlog MakeCommlog(RepeatCharge repeatChargeOld) {

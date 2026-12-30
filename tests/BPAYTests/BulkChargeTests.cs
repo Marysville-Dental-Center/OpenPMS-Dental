@@ -65,6 +65,17 @@ namespace BPAYTests {
 				("textDateRangeEnd","0"),("textDateRangeStart","30")));
 		}
 
+		///<summary>A mistyped billing charge counted as 0, and mistyped days ended the program.</summary>
+		[TestMethod]
+		public void FinanceCharges_WithSomethingMistyped_DoNotStart() {
+			foreach((string control,string text) in new[] { ("textBillingCharge","2,5x"),("textDaysInsPendingExclude","3o") }) {
+				List<string> listMessages=Press(() => new FormFinanceCharges(),"butRun_Click",("textDate",DateTime.Today.ToShortDateString()),("textAPR","10"),("textAtLeast","0"),("textOver","0"),
+					("textExcludeLessThan","0"),(control,text));
+				Assert.AreEqual(1,listMessages.Count,control+": "+string.Join("\n",listMessages));
+				StringAssert.Contains(listMessages[0],"Please fix data entry errors first.",control);
+			}
+		}
+
 		///<summary>The charges of a run in locked time stay, whoever asks to undo them; those of an open day are deleted.</summary>
 		[TestMethod]
 		public void Undo_OfARunInLockedTime_IsRefused() {

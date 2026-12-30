@@ -1285,7 +1285,12 @@ namespace OpenPmsDental {
 				return;
 			}
 			PayPlanCharge payPlanCharge = PayPlanCharges.GetOne(payPlanChargeNum);
-			PayPlan payPlan = PayPlans.GetOne(payPlanCharge.PayPlanNum);
+			PayPlan payPlan = payPlanCharge==null ? null : PayPlans.GetOne(payPlanCharge.PayPlanNum);
+			if(payPlan==null) {
+				MsgBox.Show(this,"This payment plan charge no longer exists.");
+				ModuleSelected(_patient.PatNum);
+				return;
+			}
 			PayPlanCharge payPlanChargeOld=payPlanCharge.Copy();
 			using FormPayPlanChargeEdit formPayPlanChargeEdit = new FormPayPlanChargeEdit(payPlanCharge, payPlan);
 			formPayPlanChargeEdit.ShowDialog();

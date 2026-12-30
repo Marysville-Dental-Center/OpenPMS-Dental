@@ -262,7 +262,9 @@ namespace OpenPmsDental{
 				|| !textAtLeast.IsValid()
 				|| !textOver.IsValid()
 				|| !textExcludeLessThan.IsValid()
-				|| !textExcludeNotBilledSince.IsValid())
+				|| !textExcludeNotBilledSince.IsValid()
+				|| !textBillingCharge.IsValid()
+				|| !textDaysInsPendingExclude.IsValid())
 			{
 				MsgBox.Show(this,"Please fix data entry errors first.");
 				return;
