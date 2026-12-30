@@ -38,6 +38,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.Clinical;
 using OpenPmsDentalBusiness.Api.Ledger;
 using OpenPmsDentalBusiness.Api.ImagesArea;
 using OpenPmsDentalBusiness.Api.TasksArea;
@@ -6948,9 +6949,30 @@ namespace OpenPmsDental{
 			}
 		}
 
+		private void OpenMedLabThroughApi(long medLabNum) {
+			if(!FormMedLabEdit.TryRead(this,medLabNum,out MedLabReportData medLabReportData)) {
+				return;
+			}
+			if(medLabReportData.Patient!=null) {
+				if(!FormMedLabEdit.TryGetPatient(this,medLabReportData.Patient.PatNum,out Patient patient)) {
+					return;
+				}
+				if(patient!=null) {
+					GlobalFormOpenDental.PatientSelected(patient,false);
+				}
+			}
+			using FormMedLabEdit formMedLabEdit=new FormMedLabEdit();
+			formMedLabEdit.SetReport(medLabReportData);
+			formMedLabEdit.ShowDialog();
+		}
+
 		///<summary>The lab of an alert, with the other orders of its specimen, and its patient selected, as Medical Labs opens it.</summary>
 		private void OpenMedLab(long medLabNum) {
 			if(!Security.IsAuthorized(EnumPermType.ChartModule)) {
+				return;
+			}
+			if(MedLabReads.IsOn()) {
+				OpenMedLabThroughApi(medLabNum);
 				return;
 			}
 			MedLab medLab=MedLabs.GetOne(medLabNum);

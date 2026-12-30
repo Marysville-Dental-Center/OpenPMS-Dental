@@ -69,9 +69,14 @@ namespace OpenPmsDentalBusiness.HL7 {
 					listPatients.Add(patientMerged);
 				}
 			}
+			return GetDifferenceAmong(medLabMessagePatient,listPatients);
+		}
+
+		///<summary>GetDifference with the patient and the charts merged into theirs at hand. A birth date that is not known, as it is hidden from this user, is not compared.</summary>
+		public static string GetDifferenceAmong(MedLabMessagePatient medLabMessagePatient,List<Patient> listPatients) {
 			bool isName=listPatients.Any(x => IsSameName(medLabMessagePatient.LName,x.LName,25,isFirstName:false)
 				&& (IsSameName(medLabMessagePatient.FName,x.FName,15,isFirstName:true) || (!string.IsNullOrEmpty(x.Preferred) && IsSameName(medLabMessagePatient.FName,x.Preferred,15,isFirstName:true))));
-			bool isBirthdate=listPatients.Any(x => (medLabMessagePatient.Birthdate.Year<1880 && x.Birthdate.Year<1880) || medLabMessagePatient.Birthdate.Date==x.Birthdate.Date);
+			bool isBirthdate=listPatients.Any(x => Api.Rows.ApiLeftOut.IsNotKnown(x,nameof(Patient.Birthdate)) || (medLabMessagePatient.Birthdate.Year<1880 && x.Birthdate.Year<1880) || medLabMessagePatient.Birthdate.Date==x.Birthdate.Date);
 			if(isName) {
 				return isBirthdate ? "" : "birth date";
 			}
@@ -86,6 +91,9 @@ namespace OpenPmsDentalBusiness.HL7 {
 			}
 			string shown=MessageTextShown.GetBirthdateShown(birthdateInMessage.ToShortDateString());
 			if(patient==null || Security.IsAuthorized(EnumPermType.PatientDOBView,true)) {
+				return shown;
+			}
+			if(Api.Rows.ApiLeftOut.IsNotKnown(patient,nameof(Patient.Birthdate))) {//neither "same" nor "different"
 				return shown;
 			}
 			return shown+" ("+(birthdateInMessage.Date==patient.Birthdate.Date ? Lans.g("MedLabs","same") : Lans.g("MedLabs","different"))+")";

@@ -191,8 +191,17 @@ namespace OpenPmsDental {
 		private void gridMain_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			MedLabOrderShown medLabOrderShown=(MedLabOrderShown)gridMain.ListGridRows[e.Row].Tag;
 			using FormMedLabEdit formMedLabEdit=new FormMedLabEdit();
-			formMedLabEdit.PatCur=Patients.GetPat(medLabOrderShown.PatNum);//could be null if PatNum=0
-			formMedLabEdit.ListMedLabs=MedLabs.GetForPatAndSpecimen(medLabOrderShown.PatNum,medLabOrderShown.SpecimenID,medLabOrderShown.SpecimenIDFiller);
+			if(IsReadThroughApi) {
+				if(!FormMedLabEdit.TryRead(this,medLabOrderShown.MedLabNum,out MedLabReportData medLabReportData)) {
+					FillGridAgain();
+					return;
+				}
+				formMedLabEdit.SetReport(medLabReportData);
+			}
+			else {
+				formMedLabEdit.PatCur=Patients.GetPat(medLabOrderShown.PatNum);//could be null if PatNum=0
+				formMedLabEdit.ListMedLabs=MedLabs.GetForPatAndSpecimen(medLabOrderShown.PatNum,medLabOrderShown.SpecimenID,medLabOrderShown.SpecimenIDFiller);
+			}
 			using(Reads_BeginSaves()) {
 				formMedLabEdit.ShowDialog();
 			}

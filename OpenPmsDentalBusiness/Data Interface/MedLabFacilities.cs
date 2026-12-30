@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Reflection;
@@ -44,7 +45,16 @@ namespace OpenPmsDentalBusiness{
 		///So each ID could link to multiple facilities.  We will re-number the facilities so that each will have a unique number for this report.</summary>
 		public static List<MedLabFacility> GetFacilityList(List<MedLab> listMedLabs,out List<MedLabResult> listMedLabResults) {
 			Meth.NoCheckMiddleTierRole();
-			listMedLabResults=listMedLabs.SelectMany(x => x.ListMedLabResults).ToList();
+			listMedLabResults=GetResultsShown(listMedLabs);
+			List<MedLabFacAttach> listMedLabFacAttaches=MedLabFacAttaches.GetAllForResults(listMedLabResults.Select(x => x.MedLabResultNum).Distinct().ToList());
+			//Usually one.  Two when the message has two laboratories with the footnote ID of the result.
+			return NumberFacilities(listMedLabResults,x => listMedLabFacAttaches.FindAll(y => y.MedLabResultNum==x).OrderBy(y => y.MedLabFacAttachNum).Select(y => y.MedLabFacilityNum).ToList(),GetOne);
+		}
+
+		///<summary>The results that the window and the printed report show, of all reports of a specimen.  Reads nothing when each lab has its results.</summary>
+		public static List<MedLabResult> GetResultsShown(List<MedLab> listMedLabs) {
+			Meth.NoCheckMiddleTierRole();
+			List<MedLabResult> listMedLabResults=listMedLabs.SelectMany(x => x.ListMedLabResults).ToList();
 			//A row that only has an embedded file (MessageParserMedLab.InsertResultForFile) is no result: it has no line, and must not take the heading of its order or the place of a result.
 			listMedLabResults.RemoveAll(x => x.DocNum>0 && x.ObsID=="" && x.ObsText=="" && x.ObsValue=="" && x.Note=="");
 			for(int i=listMedLabResults.Count-1;i>-1;i--) {//loop through backward and only keep the most final/most recent result
@@ -57,16 +67,21 @@ namespace OpenPmsDentalBusiness{
 			}
 			listMedLabResults.OrderBy(x => x.MedLabNum).ThenBy(x => x.MedLabResultNum);
 			//listResults will now only contain the most recent or most final/corrected results, sorted by the order inserted in the db
-			List<MedLabFacAttach> listMedLabFacAttaches=MedLabFacAttaches.GetAllForResults(listMedLabResults.Select(x => x.MedLabResultNum).Distinct().ToList());
+			return listMedLabResults;
+		}
+
+		///<summary>Gives each result the numbers of its laboratories on this report, and returns the laboratories in the order of these numbers.</summary>
+		///<param name="funcGetFacilityNums">By MedLabResultNum: the laboratories of a result, in the order of their attachment.</param>
+		public static List<MedLabFacility> NumberFacilities(List<MedLabResult> listMedLabResults,Func<long,List<long>> funcGetFacilityNums,Func<long,MedLabFacility> funcGetFacility) {
+			Meth.NoCheckMiddleTierRole();
 			List<MedLabFacility> listMedLabFacilities=new List<MedLabFacility>();
 			for(int i=0;i<listMedLabResults.Count;i++) {
 				long medLabResultNum=listMedLabResults[i].MedLabResultNum;
-				//Usually one.  Two when the message has two laboratories with the footnote ID of the result.
-				List<long> listFacilityNums=listMedLabFacAttaches.FindAll(x => x.MedLabResultNum==medLabResultNum).OrderBy(x => x.MedLabFacAttachNum).Select(x => x.MedLabFacilityNum).Distinct().ToList();
+				List<long> listFacilityNums=funcGetFacilityNums(medLabResultNum).Distinct().ToList();
 				List<string> listFacilityIds=new List<string>();
 				foreach(long facilityNum in listFacilityNums) {
 					if(!listMedLabFacilities.Exists(x => x.MedLabFacilityNum==facilityNum)) {
-						listMedLabFacilities.Add(MedLabFacilities.GetOne(facilityNum));
+						listMedLabFacilities.Add(funcGetFacility(facilityNum));
 					}
 					listFacilityIds.Add((listMedLabFacilities.FindIndex(x => x.MedLabFacilityNum==facilityNum)+1).ToString().PadLeft(2,'0'));
 				}

@@ -8,6 +8,8 @@ using OpenPmsDentalBusiness;
 namespace OpenPmsDental {
 	public partial class FormMedLabHL7MsgText:FormODBase {
 		public List<string[]> ListFileNamesDatesMod; 
+		///<summary>Read through the OpenPMS API, in place of the files (READS-EHR, part 6). Null when the files are read here.</summary>
+		public List<OpenPmsDentalBusiness.Api.Clinical.MedLabMessageShown> ListMessages;
 
  		public FormMedLabHL7MsgText() {
 			InitializeComponent();
@@ -16,6 +18,11 @@ namespace OpenPmsDental {
 		}
 
 		private void FormMedLabHL7MsgText_Load(object sender,EventArgs e) {
+			if(ListMessages!=null) {
+				ListMessages.ForEach(x => listFileNames.Items.Add(x.DateTimeModified.ToString()+"  -  "+x.FileName));
+				listFileNames.SelectedIndex=0;
+				return;
+			}
 			for(int i=0;i<ListFileNamesDatesMod.Count;i++) {
 				string dateAndName="";
 				if(ListFileNamesDatesMod[i][1]!="") {
@@ -28,6 +35,15 @@ namespace OpenPmsDental {
 		}
 
 		private void listFileNames_SelectedIndexChanged(object sender,EventArgs e) {
+			if(ListMessages!=null) {
+				textMain.Clear();
+				if(ListMessages[listFileNames.SelectedIndex].Reason!="") {
+					MsgBox.Show(this,ListMessages[listFileNames.SelectedIndex].Reason);
+					return;
+				}
+				textMain.Text=MessageTextShown.GetShown(ListMessages[listFileNames.SelectedIndex].Text);//PII-MASK
+				return;
+			}
 			Cursor=Cursors.WaitCursor;
 			textMain.Clear();
 			string msgText="";

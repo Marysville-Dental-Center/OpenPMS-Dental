@@ -1,5 +1,5 @@
 // READS-EHR, part 6 (docs/port-notes/READS-EHR.md): the list of Medical Labs read through the OpenPMS API: asked for in the background, in all its pages. Off in this build, where the database answers; the rows are drawn
-// by the same code either way. So far the lab itself is opened from the database.
+// by the same code either way.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;

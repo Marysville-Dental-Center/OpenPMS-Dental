@@ -186,7 +186,10 @@ namespace OpenPmsDental {
 			if(PatientCur!=null && PatientCur.PatNum==frmPatientSelect.PatNumSelected) {
 				return;
 			}
-			PatientCur=Patients.GetPat(frmPatientSelect.PatNumSelected);
+			if(!FormMedLabEdit.TryGetPatient(this,frmPatientSelect.PatNumSelected,out Patient patient) || patient==null) {
+				return;
+			}
+			PatientCur=patient;
 			textName.Text=PatientCur.GetNameFL();
 			FillGridPatInfo();//whether the birth date is this patient's
 			labelExistingLab.Visible=true;

@@ -41,7 +41,7 @@ namespace OpenPmsDental {
 			}
 			//list of MedLabFacilityNums used by all results, the position in the list will be the facility id
 			//also fills the classwide variable _listResults used in FillGridResults
-			_listMedlabFacilities=MedLabFacilities.GetFacilityList(ListMedLabs,out _listMedlabResults);
+			_listMedlabFacilities=GetFacilities();
 			SetFields();
 		}
 
@@ -147,7 +147,7 @@ namespace OpenPmsDental {
 					continue;
 				}
 				string obsDescript="";
-				MedLab medLab=MedLabs.GetOne(_listMedlabResults[i].MedLabNum);
+				MedLab medLab=ListMedLabs.Find(x => x.MedLabNum==_listMedlabResults[i].MedLabNum);//the results are those of ListMedLabs
 				//Only dipslay full medLabCur.ObsTestDescript if different than previous Descript.
 				if(_listMedlabResults[i].MedLabNum!=medLabNumPrev) {
 					medLabNumPrev=_listMedlabResults[i].MedLabNum;
@@ -257,6 +257,7 @@ namespace OpenPmsDental {
 		private void gridResults_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			using FormMedLabResultHist formMedLabResultHist=new FormMedLabResultHist();
 			formMedLabResultHist.PatientCur=PatCur;
+			formMedLabResultHist.MedLabReportDataCur=_medLabReportData;
 			formMedLabResultHist.MedLabResultCur=(MedLabResult)gridResults.ListGridRows[e.Row].Tag;
 			formMedLabResultHist.ShowDialog();
 		}
@@ -285,9 +286,12 @@ namespace OpenPmsDental {
 				}
 			}
 			else {
-				MedLabMessagePatient medLabMessagePatient=listMedLabMessagePatients.Find(x => MedLabPatientCheck.GetDifference(x,PatCur)!="");
-				if(medLabMessagePatient!=null) {
-					text=GetTextAnother(medLabMessagePatient,MedLabPatientCheck.GetDifference(medLabMessagePatient,PatCur));
+				int index=Enumerable.Range(0,ListMedLabs.Count).Where(x => GetDifference(ListMedLabs[x],listMedLabMessagePatients[x])!="").DefaultIfEmpty(-1).First();
+				if(index!=-1) {
+					text=GetTextAnother(listMedLabMessagePatients[index],GetDifference(ListMedLabs[index],listMedLabMessagePatients[index]));
+				}
+				else if(IsBirthdateNotCompared(listMedLabMessagePatients)) {
+					text=Lan.g(this,"The chart's birth date is hidden, so it was not compared with the laboratory's message.");
 				}
 			}
 			SetMessagePatient(text,isAnother:PatCur!=null);
@@ -321,7 +325,7 @@ namespace OpenPmsDental {
 			textPatFName.Text=PatCur.FName;
 			textPatMiddleI.Text=PatCur.MiddleI;
 			textPatSSN.Text="****-**-"+PatCur.SsnShown.PadLeft(4,' ').Substring(PatCur.SsnShown.PadLeft(4,' ').Length-4,4);//mask all but the last 4 digits. Ex: ****-**-1234
-			_patientFieldBoxBirthdate.Set(PatientFieldShown.Birthdate(PatCur,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.MedLabEdit));
+			_patientFieldBoxBirthdate.Set(GetBirthdateShown(PatCur));
 			textGender.Text=Lan.g("enumPatientGender",PatCur.Gender.ToString());
 		}
 
@@ -365,6 +369,9 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
+			if(!TryGetPatient(this,_medLab.PatNum,out Patient patientOfLab)) {
+				return;
+			}
 			Cursor=Cursors.WaitCursor;
 			SheetDef sheetDef=SheetUtil.GetMedLabResultsSheetDef();
 			Sheet sheet=SheetUtil.CreateSheet(sheetDef,_medLab.PatNum);
@@ -383,7 +390,7 @@ namespace OpenPmsDental {
 			//create doc--------------------------------------------------------------------------------------
 			OpenPmsDentalBusiness.Document document=null;
 			try {
-				document=ImageStore.Import(tempPath,category,Patients.GetPat(_medLab.PatNum),actionFields:x => {
+				document=ImageStore.Import(tempPath,category,patientOfLab,actionFields:x => {
 					x.Description=Lan.g(this,"MedLab Result");
 					x.DateCreated=DateTime.Now;
 				},documentOrigin:DocumentOrigin.MedLab);
@@ -405,7 +412,7 @@ namespace OpenPmsDental {
 			}
 			string filePathAndName="";
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
-				string patFolder=ImageStore.GetPatientFolder(Patients.GetPat(_medLab.PatNum),ImageStore.GetPreferredAtoZpath());
+				string patFolder=ImageStore.GetPatientFolder(patientOfLab,ImageStore.GetPreferredAtoZpath());
 				filePathAndName=StoredFiles.GetPath(patFolder,document);//named just now, by the import
 			}
 			else if(CloudStorage.IsCloudStorage) {
@@ -413,7 +420,7 @@ namespace OpenPmsDental {
 				progressWin.StartingMessage="Downloading...";
 				byte[] byteArray=null;
 				progressWin.ActionMain=() => {
-					byteArray=CloudStorage.Download(ImageStore.GetPatientFolder(Patients.GetPat(_medLab.PatNum),ImageStore.GetPreferredAtoZpath()),document.FileName);
+					byteArray=CloudStorage.Download(ImageStore.GetPatientFolder(patientOfLab,ImageStore.GetPreferredAtoZpath()),document.FileName);
 				};
 				progressWin.ShowDialog();
 				if(byteArray==null || byteArray.Length==0){
@@ -431,6 +438,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butShowHL7_Click(object sender,EventArgs e) {
+			if(ShowMessagesFromApi()) {
+				return;
+			}
 			Cursor=Cursors.WaitCursor;
 			List<string[]> listFileNamesDateMod=new List<string[]>();
 			for(int i=0;i<ListMedLabs.Count;i++) {

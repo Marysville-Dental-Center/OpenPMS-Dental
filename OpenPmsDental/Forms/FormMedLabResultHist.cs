@@ -8,6 +8,8 @@ namespace OpenPmsDental {
 	public partial class FormMedLabResultHist:FormODBase {
 		public Patient PatientCur;
 		public MedLabResult MedLabResultCur;
+		///<summary>Null when the database is read. Else it has all results of the specimen, and nothing is asked (READS-EHR, part 6).</summary>
+		public OpenPmsDentalBusiness.Api.Clinical.MedLabReportData MedLabReportDataCur;
 
 		public FormMedLabResultHist() {
 			InitializeComponent();
@@ -19,8 +21,12 @@ namespace OpenPmsDental {
 			FillGridResultHist();
 		}
 
+		private MedLab GetMedLab(long medLabNum) {
+			return MedLabReportDataCur==null ? MedLabs.GetOne(medLabNum) : MedLabReportDataCur.MedLabs.Find(x => x.MedLabNum==medLabNum);
+		}
+
 		private void FillGridResultHist() {
-			MedLab medLab=MedLabs.GetOne(MedLabResultCur.MedLabNum);
+			MedLab medLab=GetMedLab(MedLabResultCur.MedLabNum);
 			if(medLab==null) {//should never happen, but we must have a MedLab object to fill the grid
 				return;
 			}
@@ -47,7 +53,7 @@ namespace OpenPmsDental {
 			if(PatientCur!=null) {
 				patNum=PatientCur.PatNum;
 			}
-			List<MedLabResult> listMedLabResults=MedLabResults.GetResultHist(MedLabResultCur,patNum,medLab.SpecimenID,medLab.SpecimenIDFiller);
+			List<MedLabResult> listMedLabResults=MedLabReportDataCur==null ? MedLabResults.GetResultHist(MedLabResultCur,patNum,medLab.SpecimenID,medLab.SpecimenIDFiller) : MedLabReportDataCur.GetHistory(MedLabResultCur);
 			for(int i=0;i<listMedLabResults.Count;i++) {
 				row=new GridRow();
 				string obsVal=listMedLabResults[i].ObsText;
@@ -60,7 +66,7 @@ namespace OpenPmsDental {
 				row.Cells.Add(obsVal);
 				row.Cells.Add(MedLabResults.GetAbnormalFlagDescript(listMedLabResults[i].AbnormalFlag));
 				row.Cells.Add(listMedLabResults[i].ObsUnits);
-				medLab=MedLabs.GetOne(listMedLabResults[i].MedLabNum);
+				medLab=GetMedLab(listMedLabResults[i].MedLabNum);
 				string dateReported="";
 				if(medLab!=null) {
 					dateReported=medLab.DateTimeReported.ToString("MM/dd/yyyy hh:mm tt");//DT format matches LabCorp examples (US only company)
