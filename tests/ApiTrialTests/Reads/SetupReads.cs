@@ -43,15 +43,18 @@ namespace ApiTrialTests.Reads {
 				.Concat(Each(x,"certemployee","CertNum",y => CertEmployees.GetAllForCert(y).Select(z => CertEmployees.GetOne(y,z.EmployeeNum).CertNum+" "+z.EmployeeNum).ToList(),"one of each").Where(IsOfARecord)));
 			yield return MakeRows<SupplySetting>("SupplySettings",new[] { "SupplySettings.GetForSupplies","SupplySettings.GetAll" },"",x => new[] { Ask("all",() => SupplySettings.GetAll()),
 				Ask("some",() => SupplySettings.GetForSupplies(GetNums(x,"supplysetting","SupplyNum"))) }.Concat(Each(x,"supplysetting","SupplyNum",y => SupplySettings.GetForSupplies(new List<long> { y }))));
-			//Everybody may read the list of users, but only who has the right to the window gets the accounts of others with it
-			yield return MakeRows<Userod>("Users, with their Windows accounts",new[] { "WindowsAccountList.GetUserods" },"",x => new[] {
-				Ask("the account of each",() => WindowsAccountList.GetUserods().Select(y => y.UserNum+(Security.IsAuthorized(EnumPermType.SecurityAdmin,true) ? " "+y.DomainUser : "")).ToList()) });
+			//Everybody may read the list of users, but only who has the right to the window gets the accounts of others with it, and the window doesn't open for anybody else
+			yield return MakeRows<Userod>("Users, with their Windows accounts",new[] { "WindowsAccountList.GetUserods" },"",x => !Security.IsAuthorized(EnumPermType.SecurityAdmin,true) ? Array.Empty<ReadCase>() : new[] {
+				Ask("the account of each",() => WindowsAccountList.GetUserods().Select(y => y.UserNum+" "+y.DomainUser).ToList()) });
 			yield return MakeRows<OpenPmsDentalBusiness.Dunning>("Dunnings",new[] { "Dunnings.Refresh" },nameof(OpenPmsDentalBusiness.Dunning.ClinicNum)+","+nameof(OpenPmsDentalBusiness.Dunning.BillingType),x => new[] { Ask("all",() => Dunnings.Refresh(null)) }
 				.Concat(EachClinic(x,y => Dunnings.Refresh(new List<long> { y,-2 }))));
 			yield return MakeRows<Disease>("Diseases, patients of a problem",new[] { "DiseaseDefs.GetPatientCount" },"",x => Each(x,"disease","DiseaseDefNum",y => DiseaseDefs.GetPatientCount(y).ToString()));
 			//without the operatories, which the Setup Wizard does not show
-			yield return Make("Schedules, two years",ApiRowTables.Get<Schedule>().List!,new[] { "Schedules.GetTwoYearPeriod" },x => new[] { Ask("since a year",() => Schedules.GetTwoYearPeriod(x.Now.Date.AddYears(-1))) },
-				columnsLeftOut:ApiRowTables.Get<Schedule>().NotServed.Keys.Append(nameof(Schedule.Ops)).ToList());
+			yield return MakeRows<Schedule>("Schedules, two years",new[] { "Schedules.GetTwoYearPeriod" },"",x => new[] { Ask("since a year",() => {
+				List<Schedule> listSchedules=Schedules.GetTwoYearPeriod(x.Now.Date.AddYears(-1));
+				listSchedules.ForEach(y => y.Ops=new List<long>());
+				return listSchedules;
+			}) });
 			yield return MakeRows<Schedule>("Schedules, holidays",new[] { "Schedules.GetHolidays" },"",x => new[] { 0L }.Concat(GetNums(x,"clinic","ClinicNum")).Select(y => Ask("two years, clinic "+y,() =>
 				string.Join(",",Schedules.GetHolidays(x.Now.Date.AddYears(-1),x.Now.Date.AddYears(1),y).OrderBy(z => z).Select(z => z.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture))))));
 			yield return MakeRows<CDSPermission>("CDSPermissions",new[] { "CDSPermissions.GetAll","CDSPermissions.GetForUser" },"",x => After(() => CDSPermissions.GetAll(),Ask("all",() => CDSPermissions.GetAll()))

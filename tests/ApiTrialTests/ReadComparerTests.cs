@@ -422,6 +422,17 @@ namespace ApiTrialTests {
 		#endregion Times
 
 		#region The table of the reads
+		///<summary>What -Action of Run-ApiTrial.ps1 says for the reads.</summary>
+		[TestMethod]
+		public void IsAskedFor_ByWords_AndWithoutThoseAfterAnExclamationMark() {
+			string Ask(string words) => string.Join("|",new[] { "Report, Payments","Setup, Certs","Select Patient" }.Where(x => ReadLists.IsAskedFor(x,words)));
+			Assert.AreEqual("Report, Payments|Setup, Certs|Select Patient",Ask(""));
+			Assert.AreEqual("Report, Payments|Setup, Certs",Ask("report, ;;certs"));
+			Assert.AreEqual("Setup, Certs|Select Patient",Ask("!report, "));
+			Assert.AreEqual("Select Patient",Ask("!report, ;;!Setup, "));
+			Assert.AreEqual("Setup, Certs",Ask("S;;!patient;;!Report"));
+		}
+
 		///<summary>What OPMS_TRIAL_READS says.</summary>
 		[TestMethod]
 		public void Choose_ByPartsOfTheNames_AndAPartThatNoReadHasIsAnError() {

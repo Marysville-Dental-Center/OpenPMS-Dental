@@ -152,6 +152,13 @@ namespace ApiTrialTests.Reads {
 			return All.Single(x => x.Name==name);
 		}
 
+		///<summary>Whether the name has one of the words, separated by ";;", and none of those after "!": "!Report, " is every read but the reports. "": every name.</summary>
+		public static bool IsAskedFor(string name,string words) {
+			bool Has(string word) => name.Contains(word,StringComparison.OrdinalIgnoreCase);
+			ILookup<bool,string> lookupWords=words.Split(";;",StringSplitOptions.RemoveEmptyEntries).ToLookup(x => x.StartsWith('!'));
+			return !lookupWords[true].Any(x => Has(x.Substring(1))) && (!lookupWords[false].Any() || lookupWords[false].Any(Has));
+		}
+
 		///<summary>Those of listReadTrials whose name has one of the parts, which | separates; all when there is no part. A part that no read at all has is most likely a slip, so it is an error.</summary>
 		public static List<ReadTrial> Choose(IEnumerable<ReadTrial> listReadTrials,string? parts) {
 			string[] arrayParts=(parts??"").Split('|').Select(x => x.Trim()).Where(x => x!="").ToArray();

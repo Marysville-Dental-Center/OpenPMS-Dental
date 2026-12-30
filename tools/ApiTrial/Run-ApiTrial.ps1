@@ -33,7 +33,8 @@ The areas, comma-separated. Reads: what the program reads, both ways compared (t
 Clicks: the start of the program and the clicks that staff do most, each five times, with the requests and the milliseconds of each (the same document, "The clicks").
 
 .PARAMETER Action
-Only the actions (or reads) with these words in their names; several are separated by ;;. Such a run never counts as a pass.
+Only the actions (or reads) with these words in their names; several are separated by ;;. Of the reads, those with a word after ! are left out: "!Report, " is every read but
+the reports. Such a run never counts as a pass.
 
 .PARAMETER User
 A user of the start, trial.dayslimit for example, who does everything. Without it each action has its own user.
