@@ -136,8 +136,8 @@ namespace OpenPmsDental {
 			if(!PatientCalls.IsSsnMask(_patientOld.SsnShown)) {
 				return;
 			}
-			_patientOld.SSN=ssn;
-			Patient.SSN=ssn;
+			PatientEditReads.TellSsn(_patientOld,ssn);
+			PatientEditReads.TellSsn(Patient,ssn);
 		}
 
 		private void KeepShownBirthdate(DateTime birthdate) {

@@ -106,7 +106,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 				patientCopy.AgeTold=null;
 			}
 			if(patient.IsSsnMasked && patientWhole.SSN!=null) {//else this purpose does not need it, and it stays an error to read
-				patientCopy.SSN=patientWhole.SSN;
+				PatientEditReads.TellSsn(patientCopy,patientWhole.SSN);
 			}
 			return patientCopy;
 		}
