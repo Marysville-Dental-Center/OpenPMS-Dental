@@ -228,6 +228,40 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>The plan of a claim whose subscriber is of another family and that covers the patient no more is another family's; while it covers the patient it is not.</summary>
+		[TestMethod]
+		[Timeout(240000)]
+		public void APlanOfAnotherFamily_IsNamedAsThat_AsFromTheDatabase() {
+			ScratchDb.Connect(_dbName);
+			Claim claim=Claims.GetClaim(_claimEditDb.ClaimNumSent);
+			Assert.AreEqual(-1,Patients.GetFamily(claim.PatNum).GetIndex(InsSubs.GetOne(claim.InsSubNum).Subscriber),"Of another family.");
+			PatPlan patPlan=PatPlans.Refresh(claim.PatNum).Single(x => x.InsSubNum==claim.InsSubNum);
+			List<string> ReadTexts() {
+				List<string> listTexts=new List<string>();
+				WindowRig.Run(() => {
+					foreach(bool isApi in new[] { false,true }) {
+						using ClaimRig claimRig=new ClaimRig(isApi);
+						claimRig.Show(claim.ClaimNum);
+						listTexts.Add(WindowRig.Get<Control>(claimRig.Window,"textPlan").Text+" | "+WindowRig.Get<Control>(claimRig.Window,"textPlan2").Text);
+					}
+				});
+				return listTexts;
+			}
+			List<string> listCovered=ReadTexts();
+			Assert.AreEqual(listCovered[0],listCovered[1]);
+			Assert.IsFalse(listCovered[1].Contains("(other fam):",StringComparison.Ordinal),listCovered[1]);
+			DataCore.NonQ("DELETE FROM patplan WHERE PatPlanNum="+POut.Long(patPlan.PatPlanNum));
+			try {
+				List<string> listDropped=ReadTexts();
+				Assert.AreEqual("(other fam):"+listCovered[0],listDropped[0]);
+				Assert.AreEqual(listDropped[0],listDropped[1]);
+			}
+			finally {
+				ScratchDb.Connect(_dbName);
+				OpenPmsDentalBusiness.Crud.PatPlanCrud.Insert(patPlan,true);
+			}
+		}
+
 		///<summary>A row of the claim whose procedure was deleted: the API's answer has the procedure. The window shows the row without a tooth and with a procedure fee of 0 either way.
 		///In Canada a click on it, which looks for its labs, closed the program with an error.</summary>
 		[TestMethod]
@@ -741,8 +775,7 @@ namespace OpenPmsApi.Tests {
 				using ManualResetEventSlim holdReads=new ManualResetEventSlim();
 				claimRig.Practice!.HoldReads=holdReads;
 				claimRig.Open(_claimEditDb.ClaimNumSent);
-				claimRig.Pump(700);
-				Assert.AreEqual(ScreenLoadNoticeKind.Loading,claimRig.Notice.Kind);
+				claimRig.WaitUntil(() => claimRig.Notice.Kind==ScreenLoadNoticeKind.Loading,"the notice, which comes after a moment");
 				Assert.AreEqual("Loading...",claimRig.Notice.Text);
 				Assert.IsFalse(WindowRig.Get<Control>(claimRig.Window,"butSave").Enabled);
 				claimRig.Window.Close();

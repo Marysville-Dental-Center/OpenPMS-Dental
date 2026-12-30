@@ -281,7 +281,7 @@ namespace OpenPmsApi.Tests {
 			claimEditFacts.OtherClaimProcs=listClaimProcs.FindAll(x => x.ClaimNum!=claimNum && listProcNums.Contains(x.ProcNum));
 			claimEditFacts.Procedures=Crud.ProcedureCrud.SelectMany("SELECT * FROM procedurelog WHERE PatNum="+claim.PatNum+" ORDER BY ProcNum").FindAll(x => listProcNums.Contains(x.ProcNum));
 			claimEditFacts.PatPlans=Crud.PatPlanCrud.SelectMany("SELECT * FROM patplan WHERE PatNum="+claim.PatNum+" ORDER BY Ordinal");
-			claimEditFacts.InsSubs=claimEditFacts.PatPlans.Select(x => Crud.InsSubCrud.SelectOne(x.InsSubNum)).ToList();
+			claimEditFacts.InsSubs=claimEditFacts.PatPlans.Select(x => x.InsSubNum).Append(claim.InsSubNum).Append(claim.InsSubNum2).Where(x => x!=0).Distinct().Select(x => Crud.InsSubCrud.SelectOne(x)).ToList();
 			claimEditFacts.InsPlans=claimEditFacts.InsSubs.Select(x => Crud.InsPlanCrud.SelectOne(x.PlanNum)).ToList();
 			claimEditFacts.People=new[] { claim.PatNum }.Concat(claimEditFacts.InsSubs.Select(x => x.Subscriber)).Distinct().Select(x => Crud.PatientCrud.SelectOne(x)).ToList();
 			claimEditFacts.Payments=claimEditFacts.ClaimProcs.Select(x => x.ClaimPaymentNum).Where(x => x!=0).Distinct().Select(x => Crud.ClaimPaymentCrud.SelectOne(x)).ToList();

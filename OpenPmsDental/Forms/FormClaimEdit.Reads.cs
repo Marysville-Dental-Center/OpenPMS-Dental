@@ -415,7 +415,8 @@ namespace OpenPmsDental {
 				string carrierName=_insPlanChoiceOther.CarrierName;
 				return (carrierName.Length>20 ? carrierName.Substring(0,20)+"..." : carrierName)+" ("+_insPlanChoiceOther.SubscriberName+")";
 			}
-			return InsPlans.GetDescript(planNum,_family,_listInsPlans,insSubNum,_listInsSubs,x => _listPeople.FirstOrDefault(y => y.PatNum==x)??new Patient());
+			return InsPlans.GetDescript(planNum,_family,_listInsPlans,insSubNum,_listInsSubs,x => _listPeople.FirstOrDefault(y => y.PatNum==x)??new Patient(),
+				InsPlans.IsOfFamily(planNum,_family,_listInsSubs,_listPatPlans));
 		}
 
 		///<summary>For the Enter Payment windows. Null: they read the patient's procedures themselves.</summary>

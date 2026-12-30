@@ -305,7 +305,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Gets a description of the specified plan, including carrier name and subscriber.
 		///It's fastest if you supply a plan list that contains the plan, but it also works just fine if it can't initally locate the plan in the list.  You can supply an array of length 0 for both family and listInsPlans.</summary>
-		public static string GetDescript(long planNum,Family family,List<InsPlan> listInsPlans,long insSubNum,List<InsSub> listInsSubs,Func<long,Patient> funcGetPatient=null) {
+		public static string GetDescript(long planNum,Family family,List<InsPlan> listInsPlans,long insSubNum,List<InsSub> listInsSubs,Func<long,Patient> funcGetPatient=null,bool? isOfFamily=null) {
 			Meth.NoCheckMiddleTierRole();
 			if(planNum==0) {
 				return "";
@@ -332,7 +332,7 @@ namespace OpenPmsDentalBusiness {
 					//retStr += (i+1).ToString()+": ";
 				}
 			}
-			if(otherFam) {//retStr=="")
+			if(isOfFamily==null ? otherFam : !isOfFamily.Value) {//retStr=="")
 				retStr="(other fam):";
 			}
 			Carrier carrier=Carriers.GetCarrier(insPlan.CarrierNum);
@@ -343,6 +343,14 @@ namespace OpenPmsDentalBusiness {
 			retStr+=carrierName;
 			retStr+=" ("+subscriber+")";
 			return retStr;
+		}
+
+		///<summary>For GetDescript, where the plans are not all those of the family: whether the family has the plan, by the subscription of a member or a coverage of the patient (listPatPlans). A claim's answer
+		///has the claim's plan in any case. FALLBACK until getClaimEdit and getClaimProcEdit say it (IsOfFamily, as getPayPlanEdit does): a plan of another family's subscriber that covers only somebody else of the
+		///family is taken for another family's.</summary>
+		public static bool IsOfFamily(long planNum,Family family,List<InsSub> listInsSubs,List<PatPlan> listPatPlans) {
+			Meth.NoCheckMiddleTierRole();
+			return listInsSubs.Exists(x => x.PlanNum==planNum && (family.GetIndex(x.Subscriber)>=0 || listPatPlans.Exists(y => y.InsSubNum==x.InsSubNum)));
 		}
 
 		///<summary>Used in Ins lines in Account module and in Family module.</summary>
