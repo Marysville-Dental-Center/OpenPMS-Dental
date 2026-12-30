@@ -194,6 +194,33 @@ namespace BPROCTests {
 		}
 
 		[TestMethod]
+		public void RowsThatAreEqualByWhatTheReportSortsBy_StandInTheOrderOfTheNames() {
+			Carrier carrier=CarrierT.CreateCarrier(Unique("Order Mutual "));
+			InsPlan insPlan=InsPlanT.CreateInsPlan(carrier.CarrierNum);
+			string end=Unique("x");
+			//in the order in which nobody wants them
+			foreach((string lName,string fName) in new[] { ("Oates"+end,"Ann"),("Oates"+end,"Zoe"),("O'Brien"+end,"Zoe"),("O'Brien"+end,"Bob"),("O'Brien"+end,"Ann") }) {
+				Patient patient=PatientT.CreatePatient(lName:lName,fName:fName,birthDate:new DateTime(1990,3,4));
+				long insSubNum=InsSubT.CreateInsSub(patient.PatNum,insPlan.PlanNum).InsSubNum;
+				PatPlanT.CreatePatPlan(1,patient.PatNum,insSubNum);
+				Procedure procedure=ProcedureT.CreateProcedure(patient,_procCode,ProcStat.C,"",100,TODAY);
+				ClaimProcT.CreateClaimProc(patient.PatNum,procedure.ProcNum,insPlan.PlanNum,insSubNum,TODAY,cps:ClaimProcStatus.NotReceived);
+				DataCore.NonQ("UPDATE claimproc SET InsPayEst=20 WHERE ProcNum="+POut.Long(procedure.ProcNum));
+			}
+			string Show(DataTable table,string column) => string.Join(";",table.Rows.Cast<DataRow>().Select(x => x[column].ToString()!).Where(x => x.Contains(end)).Select(x => x.Replace(end,"").Trim()));
+			DataTable tableBirthdays=RpBirthday.GetBirthdayTable(new DateTime(2031,3,4),new DateTime(2031,3,4));
+			tableBirthdays.Columns.Add("Name");
+			tableBirthdays.Rows.Cast<DataRow>().ToList().ForEach(x => x["Name"]=x["LName"]+", "+x["FName"]);
+			const string expected="O'Brien, Ann;O'Brien, Bob;O'Brien, Zoe;Oates, Ann;Oates, Zoe";
+			Assert.AreEqual(expected,Show(tableBirthdays,"Name"),"Birthdays");
+			Assert.AreEqual(expected,Show(RpInsCo.GetInsCoTable(carrier.CarrierName),"SubscriberName"),"Insurance Plans");
+			foreach(bool isDetailed in new[] { false,true }) {
+				RpAgingParamObject rpAgingParamObject=new RpAgingParamObject { IsForInsAging=true,IsIncludeInsNoBal=true,IsIncludeNeg=true,IsInsPayWoCombined=false,IsDetailedBreakdown=isDetailed,GroupByCarrier=isDetailed };
+				Assert.AreEqual(expected,Show(RpInsAging.GetInsAgingTable(rpAgingParamObject),"PatName"),"Insurance Aging, by carrier: "+isDetailed);
+			}
+		}
+
+		[TestMethod]
 		public void Adjustments_ATypeThatIsGone_Stays() {
 			SetClinics(false);
 			List<(string report,Func<DataTable> funcTable)> listReports=GetReportsOfPatients().FindAll(x => x.report=="Adjustments, all types");

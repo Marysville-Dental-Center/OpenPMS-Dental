@@ -40,7 +40,7 @@ namespace OpenPmsDentalBusiness {
 				+"FROM patient " 
 				+"WHERE "+GetSqlHasBirthday(dateFrom,dateTo)+" "
 				+"AND PatStatus=0 "+Clinics.GetAndInClinics("patient.ClinicNum",listClinicNums)
-				+"ORDER BY "+orderByClause;
+				+"ORDER BY "+orderByClause+",LName,FName,PatNum";
 			DataTable table=ReportsComplex.RunFuncOnReportServer(() => ReportsComplex.GetTable(command));
 			table.Columns.Add("Age");
 			for(int i=0;i<table.Rows.Count;i++) {

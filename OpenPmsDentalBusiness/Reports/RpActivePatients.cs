@@ -63,10 +63,10 @@ namespace OpenPmsDentalBusiness {
 					,patient.Address,patient.Address2,patient.City,patient.State,patient.Zip,patient.ClinicNum";
 			}
 			if(!hasClinicsEnabled) {
-				command+=" ORDER BY provider.Abbr,patient.LName,patient.FName";
+				command+=" ORDER BY provider.Abbr,patient.LName,patient.FName,patient.PatNum";
 			}
 			else {//Using clinics
-				command+=" ORDER BY patient.ClinicNum,provider.Abbr,patient.LName,patient.FName";
+				command+=" ORDER BY patient.ClinicNum,provider.Abbr,patient.LName,patient.FName,patient.PatNum";
 			}
 			DataTable raw=ReportsComplex.RunFuncOnReportServer(() => ReportsComplex.GetTable(command));
 			Patient pat;

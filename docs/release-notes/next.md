@@ -1139,6 +1139,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Payment Plans Overcharged** opens also when the code of a procedure on a dynamic payment plan no longer exists.
 - **Recall List, E-Cards (Divvy):** in a practice without clinics, or without a key in the program link, the button says that these postcards cannot be sent yet; it ended in an error.
 - **Hidden PaySplits:** two splits of one patient and day always stand in the same order.
+- **Birthdays, Insurance Plans, Insurance Aging, Active Patients, Appointments and Claims Not Sent:** rows that are equal by what the report sorts by always stand in the same order; birthdays of one day and
+  the insured of one last name by their names. In Insurance Aging, O'Brien stands before Oates, as in every other list.
 - **Laser Labels:** the patients whose middle initial was never filled in have their labels. They were left out.
 - **Payment Plans** report: a guarantor without a middle initial or a preferred name had those of the patient in their name.
 - **Eligibility File and Encounter File** (Arizona Primary Care): the address of a patient whose second line was never filled in, as in some old records, is written. It was empty.

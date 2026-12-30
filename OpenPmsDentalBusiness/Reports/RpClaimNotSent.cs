@@ -79,7 +79,7 @@ namespace OpenPmsDentalBusiness {
 			if(DataConnection.DBtype==DatabaseType.Oracle) {
 				command+=",claim.Status,patient.LName,patient.FName,patient.MiddleI,carrier.CarrierName,claim.ClaimFee,claim.ClaimNum,claim.PatNum";
 			}
-			command+=" ORDER BY claim.DateService";
+			command+=" ORDER BY claim.DateService,claim.ClaimNum";
 			return ReportsComplex.RunFuncOnReportServer(() => Db.GetTable(command));
 		}
 	}

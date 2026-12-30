@@ -49,7 +49,7 @@ namespace OpenPmsDentalBusiness {
 				TRIM(CONCAT(CONCAT(CONCAT(CONCAT(CONCAT("+DbHelper.NamePart("patient","LName")+@",', '),CASE WHEN LENGTH(patient.Preferred) > 0 THEN CONCAT(CONCAT('(',patient.Preferred),') ') ELSE '' END),"+DbHelper.NamePart("patient","FName")+@"), ' '),"+DbHelper.NamePart("patient","MiddleI")+@")) PatName,
 				patient.Birthdate,
 				appointment.AptDateTime,
-				LENGTH(appointment.Pattern)*5 AptLength,
+				LENGTH(COALESCE(appointment.Pattern,''))*5 AptLength,
 				appointment.ProcDescript,
 				patient.HmPhone,
 				patient.WkPhone,
@@ -70,11 +70,11 @@ namespace OpenPmsDentalBusiness {
 				+whereConfStatus;
 			if(sortBy==SortAndFilterBy.SecDateTEntry) {
 				command+=" "+DbHelper.BetweenDates("appointment.SecDateTEntry",dateStart,dateEnd)
-					+" ORDER BY appointment.ClinicNum,appointment.SecDateTEntry,PatName";
+					+" ORDER BY appointment.ClinicNum,appointment.SecDateTEntry,PatName,appointment.AptNum";
 			}
 			else if(sortBy==SortAndFilterBy.AptDateTime) {
 				command+=" "+DbHelper.BetweenDates("appointment.AptDateTime",dateStart,dateEnd)
-					+" ORDER BY appointment.ClinicNum,appointment.AptDateTime,PatName";
+					+" ORDER BY appointment.ClinicNum,appointment.AptDateTime,PatName,appointment.AptNum";
 			}
 			DataTable table=ReportsComplex.RunFuncOnReportServer(() => ReportsComplex.GetTable(command));
 			return table;

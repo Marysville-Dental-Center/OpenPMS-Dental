@@ -47,7 +47,7 @@ namespace OpenPmsDental {
 				ReportAnswerTable reportAnswerTable=reportAnswer?.GetTable("Subscriptions");
 				QueryObject query=reportAnswerTable==null ? report.AddQuery(table,Lan.g(this,"Date")+": "+DateTime.Today.ToString("d")) : report.AddQuery(reportAnswerTable,Lan.g(this,"Date")+": "+DateTime.Today.ToString("d"));
 				ReportAnswerL.AddColumn(query,reportAnswerTable,"Description",190,"Description",FieldValueType.String,fontMain);
-				ReportAnswerL.AddColumn(query,reportAnswerTable,"FeeSched",145,x => FeeScheds.GetDescription(x.GetNum("FeeSchedNum")),fontMain);
+				ReportAnswerL.AddColumn(query,reportAnswerTable,"FeeSched",145,x => FeeScheds.GetFirstOrDefault(y => y.FeeSchedNum==x.GetNum("FeeSchedNum"))?.Description??"",fontMain);
 				ReportAnswerL.AddColumn(query,reportAnswerTable,"AdjType",145,x => Defs.GetName(DefCat.AdjTypes,x.GetNum("AdjType")),fontMain);
 				ReportAnswerL.AddColumn(query,reportAnswerTable,"DateEffective",75,"DateEffective",FieldValueType.Date,fontMain);
 				ReportAnswerL.AddColumn(query,reportAnswerTable,"DateTerm",75,"DateTerm",FieldValueType.Date,fontMain);

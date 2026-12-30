@@ -77,7 +77,7 @@ namespace OpenPmsDentalBusiness {
 					OR ABS(guarAging.InsPayEst_61_90) > 0.005
 					OR ABS(guarAging.InsPayEst_90) > 0.005
 					OR ABS(guarAging.InsPayEst_Total) > 0.005)
-				ORDER BY guarAging.LName,guarAging.FName";
+				ORDER BY guarAging.LName,guarAging.FName,guarAging.PatNum"+(rpo.IsDetailedBreakdown ? ",guarAging.CarrierName,guarAging.GroupName" : "");
 			ODEvent.Fire(ODEventType.ReportComplex,Lans.g("ReportComplex","Running Insurance Estimate Query..."));
 			DataTable insTable = ReportsComplex.RunFuncOnReportServer(() => Db.GetTable(command));
 			#endregion Insurance Aging
@@ -160,7 +160,7 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			#endregion Add Regular Aging Rows and Apply Insurance Estimates to Dictionary
-			dictPatInsAgingRows=dictPatInsAgingRows.OrderBy(x => x.Value["PatName"]).ToDictionary(x => x.Key,x => x.Value);
+			dictPatInsAgingRows=dictPatInsAgingRows.OrderBy(x => x.Value["PatName"].ToString(),DatabaseText.Comparer).ThenBy(x => x.Key).ToDictionary(x => x.Key,x => x.Value);
 			#endregion Merge Insurance and Regular Aging
 			#region Add Rows to Table Filtered by Age
 			if(rpo.IsDetailedBreakdown) {//Remove patient columns for detailed breakdown

@@ -22,7 +22,7 @@ namespace OpenPmsDentalBusiness {
 				//+"AND patplan.Ordinal=1 "
 				+"AND carrier.CarrierNum=insplan.CarrierNum "
 				+"AND carrier.CarrierName LIKE '"+POut.String(carrier)+"%' "+Clinics.GetAndInClinics("patient.ClinicNum",listClinicNums)
-				+"ORDER BY carrier.CarrierName,patient.LName";
+				+"ORDER BY carrier.CarrierName,patient.LName,patient.FName,inssub.InsSubNum";
 			return ReportsComplex.RunFuncOnReportServer(() => ReportsComplex.GetTable(query));
 		}	
 	}
