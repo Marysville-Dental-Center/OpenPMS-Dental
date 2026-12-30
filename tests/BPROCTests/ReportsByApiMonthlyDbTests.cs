@@ -318,9 +318,10 @@ namespace BPROCTests {
 			ReportStandInTable table;
 			switch(GetOption(reportRunRequest,"View","")) {
 				case "Accounts":
+					//with a type that is gone, which has no name
 					table=new ReportStandInTable("Accounts","","GuarantorName:Text","UnearnedTypes:Definition:List","ClinicNum:Clinic","Amount:Money:Sum");
 					foreach(DataRow row in RpUnearnedIncome.GetUnearnedAccountData(listClinicNums).Rows) {
-						table.Add(row[0].ToString(),row[1].ToString()!.Split(new[] { ',' },StringSplitOptions.RemoveEmptyEntries).Select(NumOfType).ToList(),ClinicNumOf(row[2].ToString()!),PIn.Decimal(row[3].ToString()));
+						table.Add(row[0].ToString(),row[1].ToString()!.Split(new[] { ',' },StringSplitOptions.RemoveEmptyEntries).Select(NumOfType).Append(999999999).ToList(),ClinicNumOf(row[2].ToString()!),PIn.Decimal(row[3].ToString()));
 					}
 					return ReportStandIn.MakeRun(report,new[] { table });
 				case "Net":
@@ -523,6 +524,7 @@ namespace BPROCTests {
 				PaySplits.Insert(new PaySplit { PatNum=patient.PatNum,PayNum=payment.PayNum,PayPlanNum=payPlanNum,ProvNum=ProvNumOf(patient),ClinicNum=patient.ClinicNum,SplitAmt=50.1,DatePay=DATE.AddDays(3) });
 				DataCore.NonQ("UPDATE patient SET BalTotal=12.5,InsEst=0 WHERE PatNum="+POut.Long(patient.PatNum));
 			}
+			DataCore.NonQ("UPDATE payplan SET Guarantor=999999999 WHERE PayPlanNum="+POut.Long(MakePayPlan(_listPatients[0])));//gone: no name and no balance
 			foreach((bool hasFamilyBalance,string radio) in new[] { (false,"radioBoth"),(true,"radioPatient") }) {
 				List<(ReportRunRequest reportRunRequest,string file)> listAnswers=CompareForEach("PaymentPlans",() => new FormRpPayPlans(),"FormRpPayPlans_Load",form => {
 					Check(form,"checkHasDateRange");

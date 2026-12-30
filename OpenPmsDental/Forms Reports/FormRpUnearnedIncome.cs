@@ -555,7 +555,7 @@ namespace OpenPmsDental {
 
 		///<summary>RD-8: the names of a family's types, as the query writes them: "Prepayment,Retainer".</summary>
 		private static string GetUnearnedTypeNames(ReportAnswerRow row) {
-			return string.Join(",",row.GetNums("UnearnedTypes").Select(x => Defs.GetName(DefCat.PaySplitUnearnedType,x)).Distinct().OrderBy(x => x,StringComparer.CurrentCultureIgnoreCase));
+			return string.Join(",",row.GetNums("UnearnedTypes").Select(x => Defs.GetName(DefCat.PaySplitUnearnedType,x)).Where(x => x!="").Distinct().OrderBy(x => x,StringComparer.CurrentCultureIgnoreCase));
 		}
 
 		///<summary>RD-8: the table of GetUnearnedAllocationData from the answer: a family's rows (one, or one for each provider), and below them its procedures.</summary>

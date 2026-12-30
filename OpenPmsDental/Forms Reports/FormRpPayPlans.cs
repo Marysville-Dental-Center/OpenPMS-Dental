@@ -248,7 +248,7 @@ namespace OpenPmsDental
 					query.GetColumnDetail("Bal Not Due").ContentAlignment=ContentAlignment.MiddleRight;
 				}
 				if(checkShowFamilyBalance.Checked) {
-					ReportAnswerL.AddColumn(query,reportAnswerTable,"Fam Balance",100,x => x.GetMoney("FamBalance").ToString("F"),font);
+					ReportAnswerL.AddColumn(query,reportAnswerTable,"Fam Balance",100,x => x.GetText("GuarantorFullName")=="" ? "" : x.GetMoney("FamBalance").ToString("F"),font);
 					query.GetColumnHeader("Fam Balance").ContentAlignment=ContentAlignment.MiddleRight;
 					query.GetColumnDetail("Fam Balance").ContentAlignment=ContentAlignment.MiddleRight;
 					query.GetColumnDetail("Fam Balance").SuppressIfDuplicate=true;
