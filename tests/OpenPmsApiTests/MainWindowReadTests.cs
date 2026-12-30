@@ -114,6 +114,19 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(2,listAsked.Count);
 		}
 
+		///<summary>The data layer's own readers, for an alert and for every window that has only the number.</summary>
+		[TestMethod]
+		public void APaymentOrADepositByItsNumber_IsOneQuestion_AndNullWhenItIsGone() {
+			AddRow(new B.Payment { PayNum=61,PatNum=5,PayAmt=12.5,PayDate=new DateTime(2026,9,1),CheckNum="100",BankBranch="",PayNote="",Receipt="",ExternalId="" });
+			AddRow(new B.Deposit { DepositNum=71,DateDeposit=new DateTime(2026,9,1),Amount=80,BankAccountInfo="",Memo="Synthetic",Batch="" });
+			Assert.AreEqual(12.5,B.Payments.GetPayment(61).PayAmt);
+			Assert.AreEqual("Synthetic",B.Deposits.GetOne(71).Memo);
+			Assert.IsNull(B.Payments.GetPayment(62));
+			Assert.IsNull(B.Payments.GetPayment(0));
+			Assert.IsNull(B.Deposits.GetOne(72));
+			CollectionAssert.AreEqual(new[] { "GET /payments/61","GET /deposits/71","GET /payments/62","GET /deposits/72" },_kit.TakeRequests());
+		}
+
 		[TestMethod]
 		public void AppointmentsOfAPatient_AreInTheirOrder() {
 			AddRow(new B.Appointment { AptNum=1,PatNum=5,AptDateTime=new DateTime(2026,9,2,9,0,0),AptStatus=B.ApptStatus.Scheduled });

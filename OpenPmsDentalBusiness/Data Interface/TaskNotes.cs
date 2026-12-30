@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 using System.Reflection;
 using System.Text;
 
@@ -22,6 +23,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<TaskNote> GetForTask(long taskNum){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<TaskNote>>(MethodBase.GetCurrentMethod(),taskNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.TasksCommlog)) {//READS-TASKS
+				return taskNum<=0 ? new List<TaskNote>() : Api.TasksArea.TaskClickReads.AskTask(taskNum)?.Notes.ToList()??new List<TaskNote>();
 			}
 			string command="SELECT * FROM tasknote WHERE TaskNum = "+POut.Long(taskNum)+" ORDER BY DateTimeNote";
 			return Crud.TaskNoteCrud.SelectMany(command);

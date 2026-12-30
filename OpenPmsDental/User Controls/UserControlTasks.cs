@@ -2838,7 +2838,7 @@ namespace OpenPmsDental {
 					menuItemSendToMe.Enabled=false;
 					menuItemSendAndGoto.Enabled=false;
 					menuItemDone.Enabled=Tasks.IsFinishAllowed(task);
-					if(Tasks.IsAuthorizedOrOwner(task)
+					if(Tasks.IsAuthorizedOrOwner(task,TaskReads.IsOn() ? () => _listTaskNotes.FindAll(x => x.TaskNum==task.TaskNum) : (Func<List<TaskNote>>)null)
 						|| (Security.CurUser.TaskListInBox!=0 && task.TaskListNum==Security.CurUser.TaskListInBox))//a task in no list is in nobody's inbox
 					{
 						menuItemSendToMe.Enabled=true;

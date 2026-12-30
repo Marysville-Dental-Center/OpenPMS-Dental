@@ -127,6 +127,10 @@ namespace OpenPmsDentalBusiness{
 				task.IsUnread=Meth.GetBool(MethodBase.GetCurrentMethod(),userNum,task);
 				return task.IsUnread;
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.TasksCommlog) && userNum==Security.CurUser?.UserNum) {//READS-TASKS
+				task.IsUnread=Tasks.GetOne(task.TaskNum)?.IsUnread??false;
+				return task.IsUnread;
+			}
 			task.IsUnread=true;
 			string command="SELECT COUNT(*) FROM taskunread WHERE UserNum = "+POut.Long(userNum)+" "
 				+"AND TaskNum = "+POut.Long(task.TaskNum);

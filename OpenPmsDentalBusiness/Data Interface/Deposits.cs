@@ -77,6 +77,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Deposit>(MethodBase.GetCurrentMethod(),depositNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Ledger)) {//READS-SIGNALS
+				return Api.Rows.ApiRows.Get<Deposit>(depositNum);
+			}
 			return Crud.DepositCrud.SelectOne(depositNum);
 		}
 

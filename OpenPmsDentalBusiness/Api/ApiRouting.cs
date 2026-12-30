@@ -243,7 +243,7 @@ namespace OpenPmsDentalBusiness.Api {
 						"getEraList","getEraAutoProcessedReport","getEraEdit","getEraClaimChoices","getEtransEdit","listEtrans" };
 					break;
 				case ApiArea.Ledger://READS-ACCOUNT and READS-INSPAY; READS-SETUP
-					arrayOperationIds=new[] { "getAccountModule","getDepositList","getDepositWhole","getNewDepositEdit","listPayPlanTemplates","listPayTerminals","listRepeatCharges","listCreditCards" };
+					arrayOperationIds=new[] { "getPayment","getDeposit","getAccountModule","getDepositList","getDepositWhole","getNewDepositEdit","listPayPlanTemplates","listPayTerminals","listRepeatCharges","listCreditCards" };
 					break;
 				case ApiArea.Clinical://READS-CHART; from getAllergyDef on READS-SETUP; READS-SCHOOL; from listAllergies on READS-CLINICAL
 					arrayOperationIds=new[] { "getChartModule","getPerioChart","getAllergyDef","listAllergyDefs","listCDSPermissions","listDiseases","listEduResources","listEhrProvKeys","listEhrTriggers",

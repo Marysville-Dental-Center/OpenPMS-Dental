@@ -38,6 +38,11 @@ namespace ApiTrialTests.Reads {
 			yield return new ReadTrial("Commlogs.GetOne") { Operations=new[] { OpenPmsDentalBusiness.Api.Rows.ApiRowTables.Get<Commlog>().Get! },
 				Rights=new[] { EnumPermType.FamilyModule,EnumPermType.ChartModule,EnumPermType.AccountModule,EnumPermType.AppointmentsModule,EnumPermType.TPModule },
 				Cases=x => MakeByNumber(x,"commlog","CommlogNum",Commlogs.GetOne) };
+			//The main window's alerts, and the windows of payments
+			yield return new ReadTrial("Payments.GetPayment") { Operations=new[] { OpenPmsDentalBusiness.Api.Rows.ApiRowTables.Get<OpenPmsDentalBusiness.Payment>().Get! },Rights=new[] { EnumPermType.AccountModule },
+				Cases=x => MakeByNumber(x,"payment","PayNum",Payments.GetPayment) };
+			yield return new ReadTrial("Deposits.GetOne") { Operations=new[] { OpenPmsDentalBusiness.Api.Rows.ApiRowTables.Get<OpenPmsDentalBusiness.Deposit>().Get! },Rights=new[] { EnumPermType.DepositSlips },
+				Cases=x => MakeByNumber(x,"deposit","DepositNum",Deposits.GetOne) };
 			yield return new ReadTrial("Tasks, the messages of the lights") { Operations=new[] { OpenPmsDentalBusiness.Api.Rows.ApiRowTables.Get<SigMessage>().List! },Cases=x => new[] { new ReadCase("not acknowledged",() => SigMessages.RefreshCurrentButState()),
 				new ReadCase("since yesterday",() => SigMessages.GetSigMessagesSinceDateTime(DateTime.Today.AddDays(-1))),
 				new ReadCase("some",() => SigMessages.GetSigMessages(x.GetNums("SELECT SigMessageNum FROM sigmessage ORDER BY SigMessageNum LIMIT 3"))) } };

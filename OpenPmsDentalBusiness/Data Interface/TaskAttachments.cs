@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 using System.Reflection;
 
 namespace OpenPmsDentalBusiness{
@@ -138,6 +139,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<TaskAttachment> GetManyByTaskNum(long taskNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<TaskAttachment>>(MethodBase.GetCurrentMethod(),taskNum);
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.TasksCommlog)) {//READS-TASKS
+				return taskNum<=0 ? new List<TaskAttachment>() : Api.TasksArea.TaskClickReads.AskTask(taskNum)?.Attachments.Select(x => x.TaskAttachment).ToList()??new List<TaskAttachment>();
 			}
 			string command="SELECT * FROM taskattachment WHERE TaskNum = "+POut.Long(taskNum);
 			return Crud.TaskAttachmentCrud.SelectMany(command);

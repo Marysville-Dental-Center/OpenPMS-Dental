@@ -27,6 +27,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Payment>(MethodBase.GetCurrentMethod(),payNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Ledger)) {//READS-SIGNALS
+				return Api.Rows.ApiRows.Get<Payment>(payNum);
+			}
 			string command=
 				"SELECT * from payment"
 				+" WHERE PayNum = '"+payNum+"'";

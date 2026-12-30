@@ -41,6 +41,7 @@ A refresh signal is a row in `signalod` that says what changed; every program as
 | a patient is chosen: the pop-ups that come up | `listFamilyPopups`, where no module brings them |
 | whether the patient is of a clinic that the user may not see | `listAppointments` of the patient, beside the patient |
 | another program names a patient by chart number or Social Security number | `listPatients`, `searchPatients`. A deleted chart is no longer found |
+| an alert names a payment or a deposit | `getPayment`, `getDeposit`, in the data layer (`Payments.GetPayment`, `Deposits.GetOne`), so for every other window that has only the number too |
 | the program's own settings (`ForkSettings.GetValue`, `GetValues`): the CRM's refresh, the user's choices for dictation | nothing: the list in memory, which an event keeps up to date. What this computer saves is in it at once, and a save that another computer was before reads the list again |
 | the program closes | nothing: the end of its session takes it from the list of open copies |
 

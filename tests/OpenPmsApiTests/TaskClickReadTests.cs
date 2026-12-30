@@ -98,7 +98,7 @@ namespace OpenPmsApi.Tests {
 			task.ObjectType=B.TaskObjectType.Patient;
 			task.KeyNum=5;
 			_kit.Server.FuncRaw=x => x.PathAndQuery!="/api/v1/tasks/31/Edit" ? null
-				: new FakeRawAnswer { Body=System.Text.Encoding.UTF8.GetBytes(FakeTasksApi.MakeEdit(task,null,5).ToJsonString()),DictHeaders=new Dictionary<string,string> { ["Openpms-As-Of"]="s1.1" } };
+				: new FakeRawAnswer { Body=System.Text.Encoding.UTF8.GetBytes(FakeTasksApi.MakeEdit(task,null,5,new B.TaskNote { TaskNoteNum=51,TaskNum=31,UserNum=TasksKit.UserNumMe,DateTimeNote=_day,Note="First" }).ToJsonString()),DictHeaders=new Dictionary<string,string> { ["Openpms-As-Of"]="s1.1" } };
 			_kit.Store(new B.Commlog { CommlogNum=41,PatNum=5,CommDateTime=_day,Note="Synthetic",Signature="" });
 			Assert.AreEqual("Synthetic 31",B.Tasks.GetOne(31).Descript);
 			Assert.IsTrue(B.Tasks.IsStoredForPatient(31,5));
@@ -109,6 +109,12 @@ namespace OpenPmsApi.Tests {
 			Assert.IsNull(B.Commlogs.GetOne(42));
 			Assert.IsNull(B.Commlogs.GetOne(0));
 			_kit.AssertRequests("GET /tasks/31/Edit","GET /tasks/31/Edit","GET /tasks/31/Edit","GET /tasks/32/Edit","GET /commlogs/41","GET /commlogs/42");
+			Assert.AreEqual("First",B.TaskNotes.GetForTask(31).Single().Note);
+			Assert.AreEqual(0,B.TaskNotes.GetForTask(32).Count);
+			Assert.AreEqual(0,B.TaskAttachments.GetManyByTaskNum(31).Count);
+			Assert.AreEqual(0,B.TaskNotes.GetForTask(0).Count);
+			Assert.IsTrue(B.TaskUnreads.IsUnread(TasksKit.UserNumMe,task));
+			_kit.AssertRequests("GET /tasks/31/Edit","GET /tasks/32/Edit","GET /tasks/31/Edit","GET /tasks/31/Edit");
 		}
 
 		///<summary>A reminder that is due later comes on the tab of the reminders alone. Without it a list that holds nothing else would look empty.</summary>
