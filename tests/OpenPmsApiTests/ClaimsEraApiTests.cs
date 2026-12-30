@@ -164,7 +164,7 @@ namespace OpenPmsApi.Tests {
 		public void EraWindow_Wiring_ADeletedEraIsNotSavedAtTheClose() {
 			string source=ClaimsReviewFailureTests.ReadSource("OpenPmsDental","Forms","FormEtrans835Edit.cs");
 			ClaimsReviewFailureTests.AssertBefore(ClaimsReviewFailureTests.MethodBody(source,"private void butDelete_Click("),"EtransL.TryDeleteEra(","_isEraDeleted=true;");
-			ClaimsReviewFailureTests.AssertBefore(ClaimsReviewFailureTests.MethodBody(source,"private void FormEtrans835Edit_FormClosing("),"if(_isEraDeleted || _x835==null) {","if(CloseRouted()) {");
+			ClaimsReviewFailureTests.AssertBefore(ClaimsReviewFailureTests.MethodBody(source,"private void FormEtrans835Edit_FormClosing("),"if(_isEraDeleted || _x835==null) {","if(CloseRouted(out bool isRefused)) {");
 		}
 
 		[TestMethod]

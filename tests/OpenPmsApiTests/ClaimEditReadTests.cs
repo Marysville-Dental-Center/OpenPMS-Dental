@@ -933,6 +933,17 @@ namespace OpenPmsApi.Tests {
 		[TestMethod]
 		[Timeout(180000)]
 		public void APaymentTypedAfterASaveWithoutTheApi_IsSaved_AndARealChangeIsStillRefused() {
+			//The stand-in's rows stay as they were, so after the payment the window asks whether all are to be marked received. Its box has no X, as every one with Yes and No.
+			bool PressNo(Form form) {
+				IEnumerable<Control> ListAll(Control control) => control.Controls.Cast<Control>().SelectMany(x => ListAll(x).Prepend(x));
+				List<Control> listControls=ListAll(form).ToList();
+				System.Windows.Forms.Button? button=listControls.OfType<System.Windows.Forms.Button>().FirstOrDefault(x => x.Text.Replace("&","")=="No");
+				if(button==null || !listControls.Any(x => x.Text.Contains("mark them all as received",StringComparison.Ordinal))) {
+					return false;
+				}
+				form.BeginInvoke(new Action(() => button.PerformClick()));
+				return true;
+			}
 			foreach(bool isChanged in new[] { false,true }) {
 				List<string> listMessages=WindowRig.Run(() => {
 					using ClaimRig claimRig=new ClaimRig(isApi:true);
@@ -979,7 +990,7 @@ namespace OpenPmsApi.Tests {
 						ApiRouting.FuncIsRoutedOverride=funcIsRoutedBefore;
 						ApiClaims.FuncGetSessionOverride=null;
 					}
-				});
+				},PressNo);
 				Assert.AreEqual(isChanged,listMessages.Any(x => x.Contains("Another user changed this claim's procedures",StringComparison.Ordinal)),string.Join(" | ",listMessages));
 			}
 		}
