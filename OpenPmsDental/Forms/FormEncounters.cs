@@ -54,6 +54,7 @@ namespace OpenPmsDental {
 
 		private void gridMain_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			using FormEncounterEdit formEncounterEdit=new FormEncounterEdit(_listEncounters[e.Row]);
+			formEncounterEdit.PatientNameLF=PatientCur.GetNameLF();
 			formEncounterEdit.ShowDialog();
 			FillGrid();
 		}
@@ -65,6 +66,7 @@ namespace OpenPmsDental {
 			encounter.DateEncounter=DateTime.Today;
 			encounter.IsNew=true;
 			using FormEncounterEdit formEncounterEdit=new FormEncounterEdit(encounter);
+			formEncounterEdit.PatientNameLF=PatientCur.GetNameLF();
 			formEncounterEdit.ShowDialog();
 			FillGrid();
 		}
