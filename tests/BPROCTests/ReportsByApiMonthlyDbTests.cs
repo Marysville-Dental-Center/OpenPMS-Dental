@@ -561,6 +561,59 @@ namespace BPROCTests {
 			}
 		}
 
+		///<summary>Of each kind of money one row dated 0001-01-01 and one 0000-00-00: the balance of every day has them, as the aging has.</summary>
+		[DataTestMethod]
+		[DataRow(PayPlanVersions.DoNotAge,51)]
+		[DataRow(PayPlanVersions.AgeCreditsAndDebits,57)]
+		public void ReceivablesBreakdown_MoneyWithoutADate_IsFromBeforeTheFirstDay(PayPlanVersions payPlanVersions,double expected) {
+			int versionWas=PrefC.GetInt(PrefName.PayPlansVersion);
+			try {
+				Prefs.UpdateInt(PrefName.PayPlansVersion,(int)payPlanVersions);
+				List<decimal> GetBalances(string radio) {
+					OpenPmsDentalBusiness.Api.ApiRouting.FuncIsReadRoutedOverride=null;
+					RunWindow(() => {
+						using Form form=new FormRpReceivablesBreakdown();
+						WindowRig.Call(form,"FormRpReceivablesBreakdown_Load");
+						SetDay(form,"date1",DATE.AddDays(20));
+						SetRadio(form,radio);
+						WindowRig.Call(form,"butOK_Click");
+					});
+					DataTable table=_listTablesPrinted.Single();
+					return table.Rows.Cast<DataRow>().Select(x => PIn.Decimal(x[table.Columns.Count-1].ToString())).ToList();
+				}
+				string[] arrayRadios={ "radioWriteoffPay","radioWriteoffProc" };
+				List<decimal> listBefore=arrayRadios.SelectMany(GetBalances).ToList();
+				Patient patient=_listPatients[0];
+				foreach(string empty in new[] { "0001-01-01","0000-00-00" }) {
+					long procNum=MakeProcedure(patient,"D0150",ProcStat.C,100,DATE).ProcNum;
+					DataCore.NonQ("UPDATE procedurelog SET ProcDate='"+empty+"' WHERE ProcNum="+POut.Long(procNum));
+					long adjNum=AdjustmentT.MakeAdjustment(patient.PatNum,10,DATE,DATE,provNum:ProvNumOf(patient)).AdjNum;
+					DataCore.NonQ("UPDATE adjustment SET AdjDate='"+empty+"',ProcDate='"+empty+"' WHERE AdjNum="+POut.Long(adjNum));
+					Payment payment=PaymentT.MakePaymentNoSplits(patient.PatNum,7,DATE);
+					PaySplits.Insert(new PaySplit { PatNum=patient.PatNum,PayNum=payment.PayNum,ProvNum=ProvNumOf(patient),SplitAmt=7,DatePay=DATE });
+					DataCore.NonQ("UPDATE paysplit SET DatePay='"+empty+"' WHERE PayNum="+POut.Long(payment.PayNum));
+					foreach((ClaimProcStatus claimProcStatus,double insPayAmt,double writeOff) in new[] { (ClaimProcStatus.Received,44.0,3.0),(ClaimProcStatus.CapComplete,0,5) }) {
+						ClaimProc claimProc=ClaimProcT.CreateClaimProc(patient.PatNum,procNum,MakePlan("").PlanNum,0,DATE,cps:claimProcStatus);
+						DataCore.NonQ("UPDATE claimproc SET InsPayAmt="+POut.Double(insPayAmt)+",WriteOff="+POut.Double(writeOff)+",DateCP='"+empty+"',ProcDate='"+empty+"' WHERE ClaimProcNum="+POut.Long(claimProc.ClaimProcNum));
+					}
+					long payPlanNum=PayPlans.Insert(new PayPlan { PatNum=patient.PatNum,Guarantor=patient.PatNum,PayPlanDate=DATE,DatePayPlanStart=DATE,CompletedAmt=15,Note="" });
+					foreach((PayPlanChargeType payPlanChargeType,double principal,double interest) in new[] { (PayPlanChargeType.Debit,20.0,1.0),(PayPlanChargeType.Credit,15.0,0.0) }) {
+						PayPlanCharges.Insert(new PayPlanCharge { PayPlanNum=payPlanNum,PatNum=patient.PatNum,Guarantor=patient.PatNum,ChargeDate=DATE,Principal=principal,Interest=interest,ProvNum=ProvNumOf(patient),
+							ChargeType=payPlanChargeType,Note="" });
+					}
+					DataCore.NonQ("UPDATE payplancharge SET ChargeDate='"+empty+"' WHERE PayPlanNum="+POut.Long(payPlanNum));
+				}
+				List<decimal> listAfter=arrayRadios.SelectMany(GetBalances).ToList();
+				Assert.AreEqual(2*22,listBefore.Count);
+				CollectionAssert.AreEqual(listBefore.Select(x => x+2*(decimal)expected).ToList(),listAfter);
+				Ledgers.ComputeAging(patient.PatNum,DateTime.Today);
+				Assert.AreEqual(2*expected,Patients.GetPat(patient.PatNum).BalTotal,0.001,"The aging.");
+			}
+			finally {
+				Prefs.UpdateInt(PrefName.PayPlansVersion,versionWas);
+			}
+		}
+
 		[TestMethod]
 		public void UnearnedIncome_InItsFourViews_IsTheSame() {
 			long unearnedType=DefT.CreateDefinition(DefCat.PaySplitUnearnedType,Unique("Retainer ")).DefNum;

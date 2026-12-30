@@ -38,7 +38,7 @@ namespace BPROCTests {
 		protected readonly List<(string report,ReportRunRequest reportRunRequest)> _listAsked=new List<(string,ReportRunRequest)>();
 		///<summary>The tables of the page that was printed last from the database: for a report whose window makes its table itself.</summary>
 		protected List<DataTable> _listTablesDb=new List<DataTable>();
-		private static List<DataTable> _listTablesPrinted=new List<DataTable>();
+		protected static List<DataTable> _listTablesPrinted=new List<DataTable>();
 		///<summary>The rows that FillRowsShown read from a window's grid.</summary>
 		protected List<string[]> _listRowsShown=new List<string[]>();
 

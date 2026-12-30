@@ -135,7 +135,7 @@ namespace OpenPmsDental {
 			//
 			for(int j = 0;j <= 1;j++) {
 				if(j == 0) {
-					bDate = "0001-01-01";
+					bDate = "";//everything before the month, also what has no date
 					eDate = wDate;
 				}
 				else {

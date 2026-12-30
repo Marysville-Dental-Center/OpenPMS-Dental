@@ -6,7 +6,7 @@ using System.Reflection;
 
 namespace OpenPmsDentalBusiness {
 	public class RpReceivablesBreakdown {
-		///<summary>listClinicNums (Clinics.GetClinicNumsOfAll): only what belongs to these clinics. Empty means no limit.</summary>
+		///<summary>bDate: the first day; blank for everything before eDate. listClinicNums (Clinics.GetClinicNumsOfAll): only what belongs to these clinics. Empty means no limit.</summary>
 		public static DataTable GetRecvBreakdownTable(DateTime dateStart,List<long> listProvNums,bool isWriteoffPay,bool isPayPlan2,string wDate
 			,string eDate,string bDate,string tableName,List<long> listClinicNums=null)
 		{
@@ -19,6 +19,8 @@ namespace OpenPmsDentalBusiness {
 				Defs.GetDefsNoCache(DefCat.PaySplitUnearnedType).FindAll(x => !string.IsNullOrEmpty(x.ItemValue)).Select(x => x.DefNum).ToList()
 			);
 			bool isAgingProcLifo=ReportsComplex.RunFuncOnReportServer(() => Prefs.GetYNNoCache(PrefName.AgingProcLifo));
+			//Money without a date (0001-01-01, or 0000-00-00 in old rows) is from before the first day, as in Ledgers.GetTransQueryString.
+			string From(string column) => bDate=="" ? "" : column+" >= '"+bDate+"' AND ";
 			string query="";
 			string andClinics=Clinics.GetAndInClinics("ClinicNum",listClinicNums);
 			string whereProv="";//used as the clinic and provider portion of the where clauses.
@@ -38,8 +40,8 @@ namespace OpenPmsDentalBusiness {
 										+ "SELECT procedurelog.ProcDate TranDate, "
 										+ "SUM(procedurelog.ProcFee*GREATEST(1,procedurelog.UnitQty+procedurelog.BaseUnits)) Amt "
 										+ "FROM procedurelog "
-										+ "WHERE procedurelog.ProcDate >= '" + bDate + "' "
-										+ "AND procedurelog.ProcDate < '" + eDate + "' "
+										+ "WHERE "+From("procedurelog.ProcDate")
+										+ "procedurelog.ProcDate < '" + eDate + "' "
 										+ "AND procedurelog.ProcStatus = "+POut.Int((int)ProcStat.C)+" "
 										+ whereProv
 										+ "GROUP BY procedurelog.ProcDate ";
@@ -47,8 +49,8 @@ namespace OpenPmsDentalBusiness {
 										+ "SELECT payplancharge.ChargeDate TranDate, "
 										+ "-SUM(payplancharge.Principal) Amt "
 										+ "FROM payplancharge "
-										+ "WHERE payplancharge.ChargeDate >= '" + bDate + "' "
-										+ "AND payplancharge.ChargeDate < '" + eDate + "' "
+										+ "WHERE "+From("payplancharge.ChargeDate")
+										+ "payplancharge.ChargeDate < '" + eDate + "' "
 										+ "AND payplancharge.ChargeType = "+POut.Int((int)PayPlanChargeType.Credit)+" "
 										+ whereProv
 										+ "GROUP BY payplancharge.ChargeDate ";
@@ -57,8 +59,8 @@ namespace OpenPmsDentalBusiness {
 											+"SELECT credit.ProdDate TranDate, "
 											+"-SUM(CASE WHEN credit.AmountOverride!=0 THEN credit.AmountOverride ELSE credit.Fee END) Amt "
 											+"FROM ("+AccountModules.GetDynamicPayPlanCreditsString("")+") AS credit "
-											+"WHERE credit.ProdDate >= '" + bDate + "' "
-											+"AND credit.ProdDate < '" + eDate + "' "
+											+"WHERE "+From("credit.ProdDate")
+											+"credit.ProdDate < '" + eDate + "' "
 											+whereCredit
 											+whereProv
 											+"GROUP By credit.ProdDate ";
@@ -76,8 +78,8 @@ namespace OpenPmsDentalBusiness {
 						query="SELECT payplancharge.ChargeDate, SUM(payplancharge.Principal + payplancharge.Interest) Amt "
 						+ "FROM payplancharge "
 						+ "WHERE payplancharge.ChargeType = " +POut.Int((int)PayPlanChargeType.Debit) +" "
-						+ "AND payplancharge.ChargeDate >= '" + bDate + "' "
-						+ "AND payplancharge.ChargeDate < '" + eDate + "' "
+						+ "AND "+From("payplancharge.ChargeDate")
+						+ "payplancharge.ChargeDate < '" + eDate + "' "
 						+ whereProv
 						+ "GROUP BY payplancharge.ChargeDate "
 						+ "ORDER BY payplancharge.ChargeDate ";
@@ -91,8 +93,8 @@ namespace OpenPmsDentalBusiness {
 					if(isWriteoffPay) {
 						query = "SELECT DateCP, "
 											+ "SUM(WriteOff) FROM claimproc WHERE "
-											+ "DateCP >= '" + bDate + "' "
-											+ "AND DateCP < '" + eDate + "' "
+											+ From("DateCP")
+											+ "DateCP < '" + eDate + "' "
 											+ "AND Status = '7' "//CapComplete
 											+ whereProv
 											+ " GROUP BY DateCP "
@@ -101,8 +103,8 @@ namespace OpenPmsDentalBusiness {
 					else {
 						query = "SELECT ProcDate, "
 											+ "SUM(WriteOff) FROM claimproc WHERE "
-											+ "ProcDate >= '" + bDate + "' "
-											+ "AND ProcDate < '" + eDate + "' "
+											+ From("ProcDate")
+											+ "ProcDate < '" + eDate + "' "
 											+ "AND Status = '7' "//CapComplete
 											+ whereProv
 											+ " GROUP BY ProcDate "
@@ -117,8 +119,8 @@ namespace OpenPmsDentalBusiness {
 					if(isWriteoffPay) {
 						query = "SELECT DateCP, "
 											+ "SUM(WriteOff) FROM claimproc WHERE "
-											+ "DateCP >= '" + bDate + "' "
-											+ "AND DateCP < '" + eDate + "' "
+											+ From("DateCP")
+											+ "DateCP < '" + eDate + "' "
 											+ "AND Status IN (1,4,5) "//Received, supplemental, capclaim. Otherwise, it's only an estimate. 7-CapCompl handled above.
 											+ whereProv
 											+ " GROUP BY DateCP "
@@ -127,8 +129,8 @@ namespace OpenPmsDentalBusiness {
 					else {
 						query = "SELECT ProcDate, "
 											+ "SUM(WriteOff) FROM claimproc WHERE "
-											+ "ProcDate >= '" + bDate + "' "
-											+ "AND ProcDate < '" + eDate + "' "
+											+ From("ProcDate")
+											+ "ProcDate < '" + eDate + "' "
 											+ "AND Status IN (0,1,4,5) " //Notreceived, received, supplemental, capclaim. 7-CapCompl handled above.
 											+ whereProv
 											+ " GROUP BY ProcDate "
@@ -141,8 +143,8 @@ namespace OpenPmsDentalBusiness {
 						whereProv+=" AND paysplit.ProvNum IN("+string.Join(",",listProvNums)+") ";
 					}
 					query="SELECT paysplit.DatePay,SUM(paysplit.splitamt) FROM paysplit "
-							+ "WHERE paysplit.DatePay >= '" + bDate + "' "
-							+ "AND paysplit.DatePay < '" + eDate + "' ";
+							+ "WHERE "+From("paysplit.DatePay")
+							+ "paysplit.DatePay < '" + eDate + "' ";
 							if(listHiddenUnearnedDefNums.Count>0) {
 								query+=$"AND paysplit.UnearnedType NOT IN ({string.Join(",",listHiddenUnearnedDefNums)}) ";
 							}
@@ -160,8 +162,8 @@ namespace OpenPmsDentalBusiness {
 					query = "SELECT DateCP,SUM(InsPayamt) "
 									+ "FROM claimproc WHERE "
 									+ "Status IN (1,4,5,7) "//Received, supplemental, capclaim, capcomplete.
-									+ "AND DateCP >= '" + bDate + "' "
-									+ "AND DateCP < '" + eDate + "' ";
+									+ "AND "+From("DateCP")
+									+ "DateCP < '" + eDate + "' ";
 									if(!isPayPlan2) {
 										query+= "AND claimproc.PayPlanNum=0 ";
 									}
@@ -175,6 +177,8 @@ namespace OpenPmsDentalBusiness {
 						whereProv+=" AND ProvNum IN("+string.Join(",",listProvNums)+") ";
 					}
 					//This report should do the same thing as aging since our manual gives instructions on "Matching Receivables Breakdown and Aging of A/R Totals".
+					string fromAdjDate=From("AdjDate");
+					string fromProcDate=From("ProcDate");
 					if(isAgingProcLifo) {
 						//Aging will utilize the ProcDate column when a ProcNum value is set.
 						//Union two separate sub-queries together instead of using a complicated conditional where clause for speed purposes.
@@ -183,8 +187,7 @@ namespace OpenPmsDentalBusiness {
 								SELECT AdjDate TranDate, SUM(AdjAmt) Amt
 								FROM adjustment
 								WHERE ProcNum = 0
-								AND AdjDate >= '{bDate}'
-								AND AdjDate < '{eDate}'
+								AND {fromAdjDate}AdjDate < '{eDate}'
 								{whereProv}
 								GROUP BY AdjDate
 							UNION ALL 
@@ -192,8 +195,7 @@ namespace OpenPmsDentalBusiness {
 								FROM adjustment
 								where ProcNum != 0
 								AND AdjAmt >= 0
-								AND AdjDate >= '{bDate}'
-								AND AdjDate < '{eDate}'
+								AND {fromAdjDate}AdjDate < '{eDate}'
 								{whereProv}
 								GROUP BY AdjDate
 							UNION ALL 
@@ -201,8 +203,7 @@ namespace OpenPmsDentalBusiness {
 								FROM adjustment
 								WHERE ProcNum != 0
 								AND AdjAmt < 0
-								AND ProcDate >= '{bDate}'
-								AND ProcDate < '{eDate}'
+								AND {fromProcDate}ProcDate < '{eDate}'
 								{whereProv}
 								GROUP BY ProcDate
 							) tranadjustment
@@ -213,8 +214,7 @@ namespace OpenPmsDentalBusiness {
 						//Aging will utilize the AdjDate column regardless if it is associated with a ProcNum.
 						query=$@"SELECT AdjDate TranDate, SUM(AdjAmt)
 							FROM adjustment
-							WHERE  AdjDate >= '{bDate}'
-							AND AdjDate < '{eDate}'
+							WHERE  {fromAdjDate}AdjDate < '{eDate}'
 							{whereProv}
 							GROUP BY AdjDate
 							ORDER BY AdjDate";
@@ -230,8 +230,8 @@ namespace OpenPmsDentalBusiness {
 						+"SELECT procedurelog.ProcDate TranDate, "
 						+"SUM(procedurelog.ProcFee*GREATEST(1,procedurelog.UnitQty+procedurelog.BaseUnits)) Amt "
 						+"FROM procedurelog "
-						+"WHERE procedurelog.ProcDate >= '" + bDate + "' "
-						+"AND procedurelog.ProcDate < '" + eDate + "' "
+						+"WHERE "+From("procedurelog.ProcDate")
+						+"procedurelog.ProcDate < '" + eDate + "' "
 						+"AND procedurelog.ProcStatus = "+POut.Int((int)ProcStat.C)+" "
 						+whereProv
 						+"GROUP BY procedurelog.ProcDate "
@@ -247,8 +247,8 @@ namespace OpenPmsDentalBusiness {
 					query="SELECT payplancharge.ChargeDate TranDate, "
 						+"SUM(payplancharge.Principal) Amt "
 						+"FROM payplancharge "
-						+"WHERE payplancharge.ChargeDate >= '" + bDate + "' "
-						+"AND payplancharge.ChargeDate < '" + eDate + "' "
+						+"WHERE "+From("payplancharge.ChargeDate")
+						+"payplancharge.ChargeDate < '" + eDate + "' "
 						+"AND payplancharge.ChargeType = "+POut.Int((int)PayPlanChargeType.Credit)+" "
 						+whereProv
 						+"GROUP BY payplancharge.ChargeDate "
@@ -262,7 +262,7 @@ namespace OpenPmsDentalBusiness {
 					query="SELECT credit.ProdDate TranDate,SUM(CASE WHEN credit.AmountOverride!=0 THEN credit.AmountOverride ELSE credit.Fee END) Amt FROM(";
 					query+=AccountModules.GetDynamicPayPlanCreditsString("")
 						+") AS credit "
-						+"WHERE credit.ProdDate >= '"+bDate+"' AND credit.ProdDate < '"+eDate+"' "
+						+"WHERE "+From("credit.ProdDate")+"credit.ProdDate < '"+eDate+"' "
 						+whereCredit
 						+whereProv
 						+"GROUP BY credit.ProdDate "

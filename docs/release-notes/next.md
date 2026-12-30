@@ -1138,6 +1138,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Net Production Detail** has no column "Clinic" in a practice without clinics; it showed the names of old clinics there.
 - **Payment Plans Overcharged** opens also when the code of a procedure on a dynamic payment plan no longer exists.
 - **Recall List, E-Cards (Divvy):** in a practice without clinics, or without a key in the program link, the button says that these postcards cannot be sent yet; it ended in an error.
+- **Receivables Breakdown:** old payments, charges and adjustments that were stored without a date (0000-00-00) are in the balance of every day, as in the aging. They were left out.
 - **Hidden PaySplits:** two splits of one patient and day always stand in the same order.
 - **Birthdays, Insurance Plans, Insurance Aging, Active Patients, Appointments and Claims Not Sent:** rows that are equal by what the report sorts by always stand in the same order; birthdays of one day and
   the insured of one last name by their names. In Insurance Aging, O'Brien stands before Oates, as in every other list.
