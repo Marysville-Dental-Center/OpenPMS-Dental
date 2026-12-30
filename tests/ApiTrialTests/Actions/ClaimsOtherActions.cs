@@ -96,6 +96,16 @@ namespace ApiTrialTests.Actions {
 				});
 				Press(form,"butPayProc_Click");
 			})) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("A preauthorization whose rows became those of a claim, with rows in the blue book, has them back as it is saved",x => {
+				ArrangePreAuth(x);
+				DataCore.NonQ("UPDATE claimproc SET Status="+(int)ClaimProcStatus.NotReceived+" WHERE ClaimNum="+POut.Long(x.Keys["claim"]));
+				DataCore.NonQ("INSERT INTO insbluebook (ProcCodeNum,CarrierNum,PlanNum,GroupNum,InsPayAmt,AllowedOverride,DateTEntry,ProcNum,ProcDate,ClaimType,ClaimNum) "
+					+"SELECT procedurelog.CodeNum,insplan.CarrierNum,insplan.PlanNum,insplan.GroupNum,0,-1,NOW(),procedurelog.ProcNum,procedurelog.ProcDate,'P',claimproc.ClaimNum FROM claimproc "
+					+"INNER JOIN procedurelog ON procedurelog.ProcNum=claimproc.ProcNum INNER JOIN insplan ON insplan.PlanNum=claimproc.PlanNum WHERE claimproc.ClaimNum="+POut.Long(x.Keys["claim"]));
+			},x => {
+				Edit(x,form => Press(form,"butSave_Click"));//says that the rows were changed back, and stays open; the second one saves
+				x.Say("Rows in the blue book",DataCore.GetScalar("SELECT COUNT(*) FROM insbluebook WHERE ClaimNum="+POut.Long(x.Keys["claim"])));
+			}) { Permission=EnumPermType.ClaimView },
 			new TrialAction("A preauthorization is deleted",ArrangePreAuth,x => Edit(x,form => Press(form,"butDelete_Click"),"")) { Permission=EnumPermType.ClaimDelete },
 			new TrialAction("A preauthorization with a scanned EOB is deleted",x => {
 				ArrangePreAuth(x);

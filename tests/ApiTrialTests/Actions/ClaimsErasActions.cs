@@ -23,6 +23,12 @@ namespace ApiTrialTests.Actions {
 				On(x,nameof(FormEtrans835ClaimPay),form => { });
 				Open(x,form => DoubleClick(form,"gridClaimDetails"));
 			}) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("The payment of an ERA's claim is entered, with the write-off told as the payer's own reduction",ArrangeEraOfPayersReduction,x => {
+				On(x,nameof(FormEtrans835ClaimPay),form => SayPayments(x,form,"Before it is entered"));
+				Open(x,form => DoubleClick(form,"gridClaimDetails"));
+			}) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("An ERA is processed by one click, with the write-off told as the payer's own reduction",ArrangeEraOfPayersReduction,x => Open(x,form => Press(form,"butAutoProcess_Click"),"")) {
+				Permission=EnumPermType.InsPayCreate },
 			new TrialAction("The payment of an ERA's claim is entered with changed amounts",ArrangeEra,x => {
 				On(x,nameof(FormEtrans835ClaimPay),form => {
 					TypePayment(form,0,"_idxInsPayEst","90");
@@ -265,19 +271,25 @@ namespace ApiTrialTests.Actions {
 			AddEra(trialContext,paidFilling,paidCrown);
 		}
 
+		///<summary>What is above the fee is told as a reduction of the payer's own (PI), with the reason of a contract (45): the program takes it for a contractual obligation all the same.</summary>
+		private static void ArrangeEraOfPayersReduction(TrialContext trialContext) {
+			ArrangeSent(trialContext);
+			AddEra(trialContext,100,500,"PI");
+		}
+
 		private static void ArrangeEraPaid(TrialContext trialContext) {
 			ArrangeEra(trialContext);
 			Attach(trialContext);
 			SetPaid(trialContext.Keys["claim"],100,500);
 		}
 
-		private static void AddEra(TrialContext trialContext,double paidFilling,double paidCrown) {
+		private static void AddEra(TrialContext trialContext,double paidFilling,double paidCrown,string groupCode="CO") {
 			SetPrefs((PrefName.EraAutomationBehavior,POut.Int((int)EraAutomationMode.SemiAutomatic)),(PrefName.EraNoAutoProcessCarcCodes,""));
 			EraAutoSplit.SetEnabled(false);
 			DataCore.NonQ("UPDATE claim SET ClaimIdentifier='' WHERE ClaimIdentifier='"+IDENTIFIER+"'");//of the action before
 			DataCore.NonQ("UPDATE claim SET ClaimIdentifier='"+IDENTIFIER+"' WHERE ClaimNum="+POut.Long(trialContext.Keys["claim"]));
 			Patient patient=Patients.GetPat(trialContext.Keys["patient"]);
-			trialContext.Keys["era"]=EtransT.Insert835Etrans(GetMessage(patient,(FILLING,200,paidFilling),(CROWN,1200,paidCrown)),DateTime.Today).EtransNum;
+			trialContext.Keys["era"]=EtransT.Insert835Etrans(GetMessage(patient,(FILLING,200,paidFilling),(CROWN,1200,paidCrown)).Replace("CAS*CO*","CAS*"+groupCode+"*"),DateTime.Today).EtransNum;
 			trialContext.Keys["era_text"]=Etranss.GetEtrans(trialContext.Keys["era"]).EtransMessageTextNum;
 		}
 

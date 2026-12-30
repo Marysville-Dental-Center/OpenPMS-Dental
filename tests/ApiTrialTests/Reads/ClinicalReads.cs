@@ -101,7 +101,7 @@ namespace ApiTrialTests.Reads {
 			yield return MakeOne<RxPat>("one prescription","rxpat","RxNum",new[] { "RxPats.GetRx" },("",x => RxPats.GetRx(x)));
 			yield return new ReadTrial(NAME+"what an exam of vital signs belongs to") { Covers=new[] { "Vitalsigns.GetFromEhrNotPerformedNum","Vitalsigns.GetListFromPregDiseaseNum" },
 				Operations=new[] { ApiRowTables.Get<Vitalsign>().List! },Rights=new[] { EnumPermType.ChartModule },
-				Cases=x => x.GetNums("SELECT EhrNotPerformedNum FROM ehrnotperformed ORDER BY EhrNotPerformedNum LIMIT 3").Append(0)
+				Cases=x => x.GetNums("SELECT EhrNotPerformedNum FROM ehrnotperformed ORDER BY EhrNotPerformedNum LIMIT 3").Append(999999999)//not 0, which most exams have and no window asks for
 					.Select(y => new ReadCase("EhrNotPerformedNum "+y,() => FamilyReads.MakeRows("Exams",new[] { Vitalsigns.GetFromEhrNotPerformedNum(y) })))
 					.Concat(x.GetNums("SELECT DiseaseNum FROM disease ORDER BY DiseaseNum LIMIT 3").Select(y => new ReadCase("DiseaseNum "+y,() => FamilyReads.MakeRows("Exams",Vitalsigns.GetListFromPregDiseaseNum(y))))) };
 			yield return new ReadTrial(NAME+"when a pop-up was changed last") { Covers=new[] { "Popups.GetLastEditDateTimeForPopup" },Operations=new[] { ApiRowTables.Get<Popup>().List! },

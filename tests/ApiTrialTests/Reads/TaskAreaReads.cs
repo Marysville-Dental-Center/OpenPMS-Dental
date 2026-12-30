@@ -74,12 +74,28 @@ namespace ApiTrialTests.Reads {
 				() => ReadBox(y.emailAddress,y.isSent,y.withHidden),() => AskBox(y.emailAddress,y.isSent,y.withHidden)) {
 				Rules=new ReadRules { Keys={ [ReadResult.NAME]="EmailMessageNum" },OrderColumns={ [ReadResult.NAME]="MsgDateTime" } } }) };
 			yield return new ReadTrial("E-mail, one message") { Covers=new[] { "EmailMessages.GetOne" },Operations=new[] { ApiOperations.GetEmailMessage,ApiOperations.ListEmailAttaches },Rights=new[] { EnumPermType.EmailSend,EnumPermType.ChartModule },
-				Cases=x => x.GetNums("SELECT EmailMessageNum FROM emailmessage ORDER BY EmailMessageNum DESC LIMIT 12").SelectMany(y => new[] {
+				Cases=x => GetMessageNums(x).SelectMany(y => new[] {
 					new ReadCase("EmailMessageNum "+y,() => ShowMessage(EmailMessages.GetOne(y))),
 					new ReadCase("EmailMessageNum "+y+", attachments",() => EmailMessages.GetOne(y).Attachments) { Rules=new ReadRules { TablesWithoutOrder=new[] { ReadResult.NAME } } } }) };
 			yield return new ReadTrial("E-mail, a template's attachments") { Covers=new[] { "EmailAttaches.GetForTemplate" },Operations=new[] { ApiOperations.ListEmailAttaches },Rights=new[] { EnumPermType.EmailSend,EnumPermType.ChartModule },
-				Cases=x => EmailTemplates.GetDeepCopy().Take(12).Select(y => new ReadCase("EmailTemplateNum "+y.EmailTemplateNum,() => EmailAttaches.GetForTemplate(y.EmailTemplateNum)) {
+				Cases=x => EmailTemplates.GetDeepCopy().Take(HasRightToRead() ? 12 : 0).Select(y => new ReadCase("EmailTemplateNum "+y.EmailTemplateNum,() => EmailAttaches.GetForTemplate(y.EmailTemplateNum)) {
 					Rules=new ReadRules { TablesWithoutOrder=new[] { ReadResult.NAME } } }) };
+		}
+
+		private static bool HasRightToRead() => Security.IsAuthorized(EnumPermType.EmailSend,true) || Security.IsAuthorized(EnumPermType.ChartModule,true);
+
+		///<summary>The last ones. Whoever has no right reads the messages of the mailboxes that the inbox offers him all the same: here only the others are asked for, which are refused.</summary>
+		private static List<long> GetMessageNums(ReadData readData) {
+			List<long> listMessageNums=readData.GetNums("SELECT EmailMessageNum FROM emailmessage ORDER BY EmailMessageNum DESC LIMIT 12");
+			if(HasRightToRead()) {
+				return listMessageNums;
+			}
+			List<string> listAddresses=GetAddresses(readData).SelectMany(x => new[] { x.EmailUsername,x.SenderAddress }).Where(x => !string.IsNullOrEmpty(x)).ToList();
+			return listMessageNums.Where(x => {
+				EmailMessage emailMessage=EmailMessages.GetOne(x);
+				string text=emailMessage.RecipientAddress+" "+emailMessage.FromAddress+" "+emailMessage.ToAddress;
+				return !listAddresses.Any(y => text.Contains(y,StringComparison.OrdinalIgnoreCase));
+			}).ToList();
 		}
 
 		///<summary>Those with the most notes, some with attachments, some that are new to the user, the last ones, and one that is not there. None for a user who is limited to clinics, as for Tasks.GetOne.</summary>
@@ -378,19 +394,22 @@ namespace ApiTrialTests.Reads {
 
 		///<summary>Of the addresses that the window offers this user (FormEmailInbox.FillComboEmail), the first three.</summary>
 		private static IEnumerable<(string name,EmailAddress emailAddress,bool isSent,bool withHidden)> GetBoxes(ReadData readData) {
-			long userNum=readData.User.UserNum;
-			long emailAddressNumDefault=PrefC.GetLong(PrefName.EmailDefaultAddressNum);
-			HashSet<long> hashSetOfUser=PrefC.HasClinicsEnabled ? Clinics.GetForUserod(readData.User).Select(x => x.EmailAddressNum).ToHashSet() : new HashSet<long>();
-			HashSet<long> hashSetOfAll=PrefC.HasClinicsEnabled ? Clinics.GetDeepCopy().Select(x => x.EmailAddressNum).ToHashSet() : new HashSet<long>();
-			foreach(EmailAddress emailAddress in EmailAddresses.GetDeepCopy().Where(x => x.UserNum==userNum || x.EmailAddressNum==emailAddressNumDefault
-					|| (x.UserNum==0 && (hashSetOfUser.Contains(x.EmailAddressNum) || !hashSetOfAll.Contains(x.EmailAddressNum))))
-				.OrderByDescending(x => x.UserNum==userNum).ThenByDescending(x => x.EmailAddressNum==emailAddressNumDefault).Take(3))
-			{
+			foreach(EmailAddress emailAddress in GetAddresses(readData).Take(3)) {
 				string name="EmailAddressNum "+emailAddress.EmailAddressNum;
 				yield return (name+", received",emailAddress,false,false);
 				yield return (name+", received with hidden ones",emailAddress,false,true);
 				yield return (name+", sent",emailAddress,true,false);
 			}
+		}
+
+		private static List<EmailAddress> GetAddresses(ReadData readData) {
+			long userNum=readData.User.UserNum;
+			long emailAddressNumDefault=PrefC.GetLong(PrefName.EmailDefaultAddressNum);
+			HashSet<long> hashSetOfUser=PrefC.HasClinicsEnabled ? Clinics.GetForUserod(readData.User).Select(x => x.EmailAddressNum).ToHashSet() : new HashSet<long>();
+			HashSet<long> hashSetOfAll=PrefC.HasClinicsEnabled ? Clinics.GetDeepCopy().Select(x => x.EmailAddressNum).ToHashSet() : new HashSet<long>();
+			return EmailAddresses.GetDeepCopy().Where(x => x.UserNum==userNum || x.EmailAddressNum==emailAddressNumDefault
+					|| (x.UserNum==0 && (hashSetOfUser.Contains(x.EmailAddressNum) || !hashSetOfAll.Contains(x.EmailAddressNum))))
+				.OrderByDescending(x => x.UserNum==userNum).ThenByDescending(x => x.EmailAddressNum==emailAddressNumDefault).ToList();
 		}
 
 		private static DataTable ReadBox(EmailAddress emailAddress,bool isSent,bool withHidden) {
