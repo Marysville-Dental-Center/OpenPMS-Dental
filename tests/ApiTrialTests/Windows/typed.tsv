@@ -29,7 +29,8 @@ FormEhrAmendmentEdit	comboSource	#1
 FormEhrAptObsEdit	listValueType	#4
 FormEhrAptObsEdit	textValue	{word}
 FormInterventionEdit	gridMain	#0
-FormEncounterEdit	butCdt	pick
+FormEncounterEdit	textNote	{word}
+FormEncounterEdit	butSnomed	pick
 FormEhrCarePlanEdit	butSnomedGoalSelect	pick
 FormClockEventEdit	textTimeDisplayed1	{yesterday} 8:00 AM
 FormClockEventEdit	textTimeDisplayed2	{yesterday} 11:00 AM
@@ -48,3 +49,5 @@ FormMaintItemEdit	textName	{word}
 FormMaintItemEdit	checkMon	on
 FormMaintItemEdit	textAnchor	{today}
 FormEhrVaccinePatEdit	comboVaccine	#0
+FormMedicationEdit	butRxNormSelect	pick
+FormEhrLabOrderEdit2014	butServicePicker	pick

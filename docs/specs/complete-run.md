@@ -45,6 +45,7 @@ appointment and an empty time, by a double click and by a right click. Where eve
 - **Not pressed:** what prints, sends, calls, charges, uses a device, starts another program, takes something away, or ends the session. The words are in `notpressed.tsv`; the list of presses says each one with its reason, so nothing is passed over in silence.
 - **Loading:** a press counts as somebody using the computer, as a real click does; else the program rests after ten minutes, and nothing loads in the background. A window that still says "Loading" ten seconds later is an error, the summary
   names it, and with more than five of them the run says that it proves nothing.
+- **Codes:** the lists of codes that the kit has empty (SNOMED CT, ICD, LOINC, RxNorm, CPT, HCPCS, CVX, SOP) get four made-up ones each, so that what needs a code can be saved.
 - **Message boxes** get No, else Cancel, else OK, and their words are kept. One that says that something has to be chosen first is answered as staff do: the first row of each grid and list is chosen (the second too when it asks for several), and the button pressed again. A file dialog is cancelled.
 - **Nothing leaves the process:** a window with a browser in it therefore can't fill it. What the program sends to the outside goes to a proxy that isn't there, and the windows stand on a desktop of their own,
   where nobody sees them. The directory of Windows accounts is a stand-in that knows nobody, or the one made-up account. Windows itself refuses the process the clipboard, the computer's settings, and any other program.

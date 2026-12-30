@@ -603,7 +603,7 @@ namespace ApiTrialTests.Windows {
 			return ReadText(root,name);
 		}
 
-		private static readonly Regex _regexBesideKey=new Regex(@"(^|/)but\w*(Today|Now|None|Pick|Select|Clear)\w*$",RegexOptions.CultureInvariant);
+		private static readonly Regex _regexBesideKey=new Regex(@"(^|/)but\w*(Today|Now|None|Pick|Select|Clear|Snomed|Icd9|Icd10|Loinc|RxNorm|Cpt|Hcpcs|Cvx)\w*$",RegexOptions.CultureInvariant);
 		private static readonly Regex _regexBesideText=new Regex(@"^(Today|Now|None|Clear|Pick|Select|\.\.\.)$",RegexOptions.CultureInvariant);
 
 		///<summary>A button that puts something into the field beside it: Today, None, or one that opens a list to choose from.</summary>

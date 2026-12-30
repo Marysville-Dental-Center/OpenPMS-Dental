@@ -250,6 +250,30 @@ namespace ApiTrialTests.Windows {
 			mySqlCommandClone.Parameters.AddWithValue("@patNum",patNum);
 			mySqlCommandClone.Parameters.AddWithValue("@clone",(int)PatientLinkType.Clone);
 			mySqlCommandClone.ExecuteNonQuery();
+			GiveCodes(mySqlConnection);
+		}
+
+		///<summary>A few made-up codes for each list of codes that is empty, so that what needs one can be saved. None is of a published list, nor are the words.</summary>
+		private static void GiveCodes(MySqlConnection mySqlConnection) {
+			foreach((string table,string columns,string values) in new[] {
+				("snomed","SnomedCode,Description","'99000000@n','Trial finding @n'"),
+				("icd9","ICD9Code,Description","'T9@n.0','Trial illness, older code @n'"),
+				("icd10","Icd10Code,Description,IsCode","'Z9T.@n','Trial illness @n','1'"),
+				("loinc","LoincCode,Component,PropertyObserved,TimeAspct,SystemMeasured,ScaleType,MethodType,StatusOfCode,NameShort,ClassType,UnitsRequired,OrderObs,HL7FieldSubfieldID,ExternalCopyrightNotice,"
+					+"NameLongCommon,UnitsUCUM,RankCommonTests,RankCommonOrders","'9900@n-0','Trial substance @n','','','','','','ACTIVE','Trial test @n','',0,'Both','','','Trial test of substance @n','',0,0"),
+				("rxnorm","RxCui,MmslCode,Description","'9900000@n','','Trialamine @n mg Oral Tablet'"),
+				("cpt","CptCode,Description,VersionIDs","'T900@n','Trial service @n',''"),
+				("hcpcs","HcpcsCode,DescriptionShort","'T99@n0','Trial supply @n'"),
+				("cvx","CvxCode,Description,IsActive","'99@n','Trial vaccine @n','1'"),
+				("sop","SopCode,Description","'99@n','Trial payer @n'"),
+			}) {
+				using MySqlCommand mySqlCommandCount=new MySqlCommand("SELECT COUNT(*) FROM `"+table+"`",mySqlConnection);
+				if(Convert.ToInt64(mySqlCommandCount.ExecuteScalar(),CultureInfo.InvariantCulture)>0) {
+					continue;
+				}
+				using MySqlCommand mySqlCommand=new MySqlCommand("INSERT INTO `"+table+"` ("+columns+") VALUES "+string.Join(",",Enumerable.Range(1,4).Select(x => "("+values.Replace("@n",x.ToString(CultureInfo.InvariantCulture))+")")),mySqlConnection);
+				mySqlCommand.ExecuteNonQuery();
+			}
 		}
 
 		///<summary>Of the patient, else of anybody. Their latest one in the schedule.</summary>

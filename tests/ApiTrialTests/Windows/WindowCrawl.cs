@@ -601,7 +601,7 @@ namespace ApiTrialTests.Windows {
 			CrawlLine crawlLinePick=new CrawlLine();
 			IntPtr hwndList=clickable==null ? IntPtr.Zero : PressChosen(hwnd,window,clickable,crawlLinePick);
 			string list=hwndList==IntPtr.Zero ? "" : GetTypeName(hwndList);
-			Clickable? clickableSave=hwndList!=IntPtr.Zero && Ask(() => ChooseFirst(hwndList,crawlLinePick)) ? FindIn(hwndList).FirstOrDefault(x => x.Kind==ClickKind.Save) : null;
+			Clickable? clickableSave=hwndList!=IntPtr.Zero && ChooseRow(hwndList,list,0,crawlLinePick) ? FindIn(hwndList).FirstOrDefault(x => x.Kind==ClickKind.Save) : null;
 			if(clickableSave!=null && Native.IsWindowVisible(hwndList)) {
 				PressChosen(hwndList,list,clickableSave,crawlLinePick);
 			}
@@ -678,7 +678,7 @@ namespace ApiTrialTests.Windows {
 						break;
 					}
 					string list=GetTypeName(hwndList);
-					Clickable? clickableOk=AskTyping(crawlLine,() => Control.FromHandle(hwndList) is Control control && Clickables.ChooseRow(control,row)) ? FindIn(hwndList).FirstOrDefault(x => x.Kind==ClickKind.Save) : null;
+					Clickable? clickableOk=ChooseRow(hwndList,list,row,crawlLine) ? FindIn(hwndList).FirstOrDefault(x => x.Kind==ClickKind.Save) : null;
 					if(clickableOk!=null && Native.IsWindowVisible(hwndList)) {
 						Press(hwndList,list,clickableOk,new CrawlLine(),out _);
 					}
@@ -739,6 +739,20 @@ namespace ApiTrialTests.Windows {
 				IntPtr hwndOpened=PressChosen(hwnd,window,clickableAgain,new CrawlLine());
 				return hwndOpened!=IntPtr.Zero && GetTypeName(hwndOpened)==saved ? hwndOpened : IntPtr.Zero;
 			}
+		}
+
+		///<summary>A long list, as of codes, shows nothing until somebody searches.</summary>
+		private bool ChooseRow(IntPtr hwndList,string list,int row,CrawlLine crawlLine) {
+			bool Choose() => AskTyping(crawlLine,() => Control.FromHandle(hwndList) is Control control && Clickables.ChooseRow(control,row));
+			if(Choose()) {
+				return true;
+			}
+			Clickable? clickableSearch=FindIn(hwndList).FirstOrDefault(x => x.Key=="butSearch");
+			if(clickableSearch==null) {
+				return false;
+			}
+			Press(hwndList,list,clickableSearch,new CrawlLine(),out _);
+			return Native.IsWindowVisible(hwndList) && Choose();
 		}
 
 		private Dictionary<string,string> ReadEverything(IntPtr hwnd) {
