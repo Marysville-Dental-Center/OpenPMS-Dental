@@ -88,6 +88,18 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		}
 	}
 
+	///<summary>The rows of the practice alone, its holidays and notes: neither the hours of providers and employees nor blockouts and ASAP slots. The generated filter leaves out SchedType, which no index of the
+	///database serves; the list takes it too.</summary>
+	public sealed class PracticeDaysFilter:ApiRowFilter<Schedule> {
+		public DateTime DateStart { get; set; }
+		public DateTime DateEnd { get; set; }
+
+		public override void Fill(ApiRowQuery apiRowQuery) {
+			new ScheduleFilter { DateStart=DateStart,DateEnd=DateEnd,ProvNum=0,EmployeeNum=0,BlockoutType=0 }.Fill(apiRowQuery);
+			apiRowQuery.Add<ScheduleType>(nameof(Schedule.SchedType),ScheduleType.Practice,ApiRowTables._enumScheduleType);
+		}
+	}
+
 	///<summary>Everything here throws ApiException for an answer that cannot be used, or for none.</summary>
 	public static class ScheduleReads {
 		public static ScheduleCalendar ReadCalendar(ApiListQuestion apiListQuestion,JsonObject jsonObject) {

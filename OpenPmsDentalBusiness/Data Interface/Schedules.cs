@@ -1324,8 +1324,8 @@ namespace OpenPmsDentalBusiness{
 				return Meth.GetObject<List<DateTime>>(MethodBase.GetCurrentMethod(),dateStart,dateEnd,clinicNum);
 			}
 			List<Schedule> listSchedules;
-			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Appointments)) {//a holiday is nobody's: without the hours of the providers and employees and the blockouts, which are most of the rows
-				listSchedules=Api.Rows.ApiRows.List(new Api.Rows.ScheduleFilter { DateStart=dateStart,DateEnd=dateEnd,ProvNum=0,EmployeeNum=0,BlockoutType=0 });
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Appointments)) {
+				listSchedules=Api.Rows.ApiRows.List(new Api.AppointmentsArea.PracticeDaysFilter { DateStart=dateStart,DateEnd=dateEnd });
 			}
 			else {
 				string command="SELECT * FROM schedule "
