@@ -35,7 +35,9 @@ namespace OpenPmsDental {
 					listClinicNums=Clinics.GetForUserod(Security.CurUser,true).Select(x => x.ClinicNum).ToList();
 					listClinicNums.Add(-2);
 				}
-				_listDunningsAll=Dunnings.Refresh(listClinicNums);
+				if(!SetupListsL.TrySave(() => _listDunningsAll=Dunnings.Refresh(listClinicNums))) {//READS-SETUP: the OpenPMS API is away, which is said; what was read before stays
+					_listDunningsAll=_listDunningsAll??new List<Dunning>();
+				}
 			}
 			List<Dunning> listDunningsSubs=_listDunningsAll.FindAll(x => ValidateDunningFilters(x));
 			if(!PrefC.GetBool(PrefName.ShowFeatureSuperfamilies)) {
