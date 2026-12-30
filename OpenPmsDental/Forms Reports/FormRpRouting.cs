@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 using OpenPmsDentalBusiness.Api.ReportsArea;
 using System.Linq;
 using ApiException=OpenPmsDentalBusiness.Api.ApiException;
@@ -136,7 +137,18 @@ namespace OpenPmsDental {
 			else{
 				sheetDef=SheetDefs.GetSheetDef(sheetDefNum);//includes fields and parameters
 			}
-			List<Sheet> sheetBatch=SheetUtil.TryCreateBatch(sheetDef,aptNums);
+			List<Sheet> sheetBatch;
+			if(FormFills.IsOfApi(sheetDef.SheetType)) {//READS-FORMS
+				FormsLeftOut formsLeftOut=new FormsLeftOut();
+				sheetBatch=SheetUtil.CreateBatch(sheetDef,aptNums,(sheet,aptNum) => FormOpenL.TryFill(sheet,formsLeftOut:formsLeftOut));
+				formsLeftOut.Show();
+				if(sheetBatch.Count==0 && formsLeftOut.Count>0) {
+					return;
+				}
+			}
+			else {
+				sheetBatch=SheetUtil.TryCreateBatch(sheetDef,aptNums);
+			}
 			if(sheetBatch.Count==0) {
 				MsgBox.Show(this,"There are no routing slips to print.");
 				return;

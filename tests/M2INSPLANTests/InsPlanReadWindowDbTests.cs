@@ -132,6 +132,18 @@ namespace M2INSPLANTests {
 			});
 		}
 
+		///<summary>Label asked for a label of carrier 0.</summary>
+		[TestMethod]
+		public void Label_OfAPlanWithoutACarrier_SaysSo() {
+			RunWindow(kit => kit.Lists.Documents[EDIT]=MakeEdit(0),(kit,formInsPlan,listShown) => {
+				Assert.AreEqual("",GetText(formInsPlan,"textCarrier"));
+				kit.TakeRequests();
+				typeof(FormInsPlan).GetMethod("butLabel_Click",INSTANCE)!.Invoke(formInsPlan,new object[] { formInsPlan,EventArgs.Empty });
+				Assert.AreEqual("There is no carrier to print a label for.",listShown.Single());
+				kit.AssertRequests();
+			});
+		}
+
 		[TestMethod]
 		public void PlanThatIsGone_IsSaid_AndTheWindowCloses() {
 			RunWindow(kit => kit.Lists.Documents.Remove(EDIT),(kit,formInsPlan,listShown) => {

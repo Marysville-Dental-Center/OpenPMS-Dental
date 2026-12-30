@@ -47,7 +47,10 @@ Each place that makes a sheet, and what it hands over:
 | Routing slips, treatment finder | slip, letter | `fillSheets` |
 
 Each of these places fills its sheet through `FormOpenL.TryFill`: under the progress window once it goes through the API, and when there is no answer or a refusal it says why, and nothing is opened, printed or
-marked as printed. Several in a row (letters, labels, carriers) go on without the one that failed and name those left out in one message at the end; prescriptions on one sheet are printed all or not at all.
+marked as printed. Several in a row (letters, labels, carriers, routing slips) go on without the one that failed and name those left out in one message at the end (routing slips by their number and the reason alone, for only appointments' numbers are known there); prescriptions on one sheet are printed all or not at all.
+
+What each kind needs is a table in the specification (`fillSheet`, "Which records a kind needs"); `FormFillKindsTests` holds it against what the program sends, for every kind and every label. A plan without a
+carrier has no label: the program says so and asks nothing (before, the API's refusal was shown, and from the database an empty label was printed).
 
 All of them fit. **What has to be compared before any window leaves the database:** both fillers side by side on made-up patients, each kind, field
 by field, and each of the words in brackets (`EnumStaticTextField`) one by one. The values are whole, not masked (READS-IMAGES, Q2).

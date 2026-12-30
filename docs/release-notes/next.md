@@ -1915,3 +1915,4 @@ too long at Save (an auto note, for example), the window names the box and stays
   is left out above it. A text with the family's next appointments keeps the whole family when a module is opened, and texts and tooth chart follow a changed appointment. It asks the database for each thing once
   ([READS-CLINICAL](../port-notes/READS-CLINICAL.md#10-the-patient-dashboard)).
 - **Program Links, Hide for Clinics** on a link that is only being added: the chosen clinics are saved with the link. Before, they were stored for no link at all, so its button showed in every clinic.
+- **Label for a carrier** (Edit Insurance Plan, Edit Claim, Send Claims, the main toolbar) of a plan that has no carrier says so. It printed an empty label.

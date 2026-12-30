@@ -1744,8 +1744,8 @@ namespace OpenPmsDental {
 				carrier=Carriers.GetIdentical(carrier);
 			}
 			catch(ApplicationException ex) {
-				//the catch is just to display a message to the user.  It doesn't affect the success of the function.
 				MessageBox.Show(InsuranceCalls.GetUserText(ex));
+				return;//there is no carrier to print
 			}	
 			LabelSingle.PrintCarrier(carrier.CarrierNum);//,pd.PrinterSettings.PrinterName);
 		}

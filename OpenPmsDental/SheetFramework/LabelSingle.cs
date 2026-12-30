@@ -146,7 +146,8 @@ namespace OpenPmsDental{
 				SheetDefs.GetFieldsAndParameters(sheetDef);
 			}
 			FormsLeftOut formsLeftOut=new FormsLeftOut();
-			List<Sheet> sheetBatch=SheetUtil.CreateBatch(sheetDef,carrierNums,
+			carrierNums.FindAll(x => x==0).ForEach(x => formsLeftOut.Add("",GetTextNoCarrier()));
+			List<Sheet> sheetBatch=SheetUtil.CreateBatch(sheetDef,carrierNums.FindAll(x => x!=0),
 				(sheet,carrierNum) => FormOpenL.TryFill(sheet,formsLeftOut:formsLeftOut,name:Carriers.GetName(carrierNum)));
 			try{
 				if(sheetBatch.Count>0) {
@@ -159,8 +160,17 @@ namespace OpenPmsDental{
 			formsLeftOut.Show();
 		}
 
+		private static string GetTextNoCarrier() {
+			return Lan.g("LabelSingle","There is no carrier to print a label for.");
+		}
+
 		///<summary></summary>
+		///<param name="carrierNum">0, of a plan without a carrier or with one that no longer exists: says so and prints nothing.</param>
 		public static void PrintCarrier(long carrierNum) {
+			if(carrierNum==0) {
+				SetupListsL.Tell(GetTextNoCarrier());
+				return;
+			}
 			SheetDef sheetDef;
 			List<SheetDef> customSheetDefs=SheetDefs.GetCustomForType(SheetTypeEnum.LabelCarrier);
 			if(customSheetDefs.Count==0){
