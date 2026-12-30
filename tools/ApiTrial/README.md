@@ -25,12 +25,15 @@ It needs MariaDB 10.11 on `127.0.0.1:3306` (root; a password, if any, in `SYNTH_
 
 ## What the script promises
 
-- **Only its own data.** Everything comes from this checkout: `db/init/new-database.sql`, `SyntheticData fill` (120 families, about 280 patients, one year back and 90 days ahead), then the three SQL files. The script takes no database and no
+- **Only its own data.** Everything comes from this checkout: `db/init/new-database.sql`, `SyntheticData fill` (120 families, about 280 patients, one year back and 90 days ahead), then the four SQL files. The script takes no database and no
   dump as a source, and writes only to the database that it has just made (`synth_trial_...`). It refuses when `db/init/new-database.sql` differs from the commit of the checkout.
 - **The same again.** The same commit, seed (`-Seed`), date (`-Date`, today by default) and size (`-Families`) give the same dump, byte for byte.
 - **Nothing reaches outside.** Program links, e-mail accounts, texting, card processors, clearinghouses, electronic statements and HL7 interfaces are off, and no user or account has a password. The script checks it at the end and writes no
   dump otherwise. A kit that has a stand-in for the mail server gives the start one e-mail address with it, after the script (docs/specs/api-trial.md, 4.13).
 - **It says what is in it:** the rows of each table, and the tables that the program writes and that are empty.
+
+**One schema for the start and the program.** Make the start anew, from the commit of the program that runs on the kit: its database then has all fork steps. A kit gives the service its rights for the tables that are there when it is set up,
+so a step that comes later leaves a table that the service sees and may not read. A dump that lacks steps needs their files from `db/migrations` before the kit gives the rights (the option for more SQL of the kit's setup).
 
 With `-WithHl7` one HL7 interface (version 2.6, files) is on, with the folders `hl7\in` and `hl7\out` of `-TrialFolder`. Nothing else differs. The script does not make the folders.
 
