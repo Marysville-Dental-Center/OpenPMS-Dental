@@ -540,7 +540,11 @@ namespace OpenPmsDental {
 			if(!(pAgeIndex is int) || (int)pAgeIndex<0 || (int)pAgeIndex>=listPatAgingsAll.Count) {
 				return;
 			}
-			GlobalFormOpenDental.PatientSelected(Patients.GetPat(listPatAgingsAll[(int)pAgeIndex].PatNum),false);
+			Patient patient=PatientL.GetForGoTo(listPatAgingsAll[(int)pAgeIndex].PatNum);
+			if(patient==null) {
+				return;
+			}
+			GlobalFormOpenDental.PatientSelected(patient,false);
 			GlobalFormOpenDental.GoToModule(EnumModuleType.Account,patNum:0);
 			SendToBack();
 		}

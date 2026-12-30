@@ -300,7 +300,11 @@ namespace OpenPmsDental {
 				return;
 			}
 			long patNum=PIn.Long(((DataRow)gridBill.ListGridRows[gridBill.GetSelectedIndex()].Tag)["PatNum"].ToString());
-			GlobalFormOpenDental.PatientSelected(Patients.GetPat(patNum),false);
+			Patient patient=PatientL.GetForGoTo(patNum);
+			if(patient==null) {
+				return;
+			}
+			GlobalFormOpenDental.PatientSelected(patient,false);
 			GlobalFormOpenDental.GoToModule(EnumModuleType.Account,patNum:0);
 			SendToBack();
 		}

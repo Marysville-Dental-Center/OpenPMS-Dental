@@ -155,6 +155,52 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>A statement can outlive its patient's row: Go To says so, whichever way the list was read. It stopped with an error.</summary>
+		[TestMethod]
+		public void GoTo_SomebodyWhoIsGone_IsSaid_AndNobodyIsChosen() {
+			List<long> listPatNumsChosen=new List<long>();
+			int countModules=0;
+			void Chosen(object? sender,PatientSelectedEventArgs e) => listPatNumsChosen.Add(e.Patient_.PatNum);
+			GlobalFormOpenDental.GoToModuleDelegate goToModuleBefore=GlobalFormOpenDental.GoToModule;
+			GlobalFormOpenDental.EventPatientSelected+=Chosen;
+			GlobalFormOpenDental.GoToModule=(moduleType,dateSelected,listPinApptNums,selectedAptNum,claimNum,patNum,docNum,doShowSearch) => countModules++;
+			try {
+				foreach(bool isApi in new[] { false,true }) {
+					listPatNumsChosen.Clear();
+					countModules=0;
+					using Rig rig=new Rig(isApi);
+					if(isApi) {
+						rig.Practice.DictLists[BILLING]=x => MakeBilling(x,"Birch","Cedar","Alder");
+					}
+					List<string> listMessages=InWindow(() => new FormBilling(),"FormBilling_Load",form => {
+						GridOD grid=WindowRig.Get<GridOD>(form,"gridBill");
+						WaitUntil(() => grid.ListGridRows.Count==3,"the list");
+						Pump();
+						void GoTo(string lName) {
+							grid.SetAll(false);
+							grid.SetSelected(GetRows(grid).FindIndex(x => x.StartsWith(lName)),true);
+							WindowRig.Call(form,"menuItemGoTo_Click");
+						}
+						GoTo("Alder");
+						Crud.PatientCrud.Delete(_dictPatients["Cedar"].PatNum);
+						try {
+							GoTo("Cedar");
+						}
+						finally {
+							Crud.PatientCrud.Insert(_dictPatients["Cedar"],useExistingPK:true);
+						}
+					});
+					StringAssert.Contains(listMessages.Single(),"The patient no longer exists.");
+					CollectionAssert.AreEqual(new[] { _dictPatients["Alder"].PatNum },listPatNumsChosen);
+					Assert.AreEqual(1,countModules);
+				}
+			}
+			finally {
+				GlobalFormOpenDental.EventPatientSelected-=Chosen;
+				GlobalFormOpenDental.GoToModule=goToModuleBefore;
+			}
+		}
+
 		[TestMethod]
 		public void WhetherAnythingIsUnsent_AndWhatIsSent_AreOneQuestionEach() {
 			using Rig rig=new Rig(isApi:true);

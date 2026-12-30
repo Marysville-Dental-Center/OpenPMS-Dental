@@ -27,6 +27,18 @@ namespace OpenPmsDental{
 			return Patients.GetLimForPats(_listPatientsLastFive.Select(x => x.PatNum).ToList(),true);
 		}
 
+		///<summary>The patient whom a row leads to (Go To). Null for 0, and for somebody whose row is gone, which is said here: the row can outlive the patient.</summary>
+		public static Patient GetForGoTo(long patNum) {
+			if(patNum==0) {
+				return null;
+			}
+			Patient patient=Patients.GetPat(patNum);
+			if(patient==null) {
+				MsgBox.Show("PatientL","The patient no longer exists.");
+			}
+			return patient;
+		}
+
 		///<summary>Removes a patient from the dropdown menu.  Only used when Delete Patient is called.</summary>
 		public static void RemoveFromMenu(long patNum) {
 			lock(_lock) {//Lock the list before removal to prevent concurrency issues.

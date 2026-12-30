@@ -708,8 +708,8 @@ namespace OpenPmsDental {
 				if(payplan.IsDynamic) {
 					using FormPayPlanDynamic formPayPlanDynamic=new FormPayPlanDynamic(payplan);
 					formPayPlanDynamic.ShowDialog();
-					if(formPayPlanDynamic.PatNumGoto!=0) {
-						GlobalFormOpenDental.PatientSelected(Patients.GetPat(formPayPlanDynamic.PatNumGoto),false);
+					if(PatientL.GetForGoTo(formPayPlanDynamic.PatNumGoto) is Patient patientGoto) {
+						GlobalFormOpenDental.PatientSelected(patientGoto,false);
 						ModuleSelected(formPayPlanDynamic.PatNumGoto,false);
 						return;
 					}
@@ -717,8 +717,8 @@ namespace OpenPmsDental {
 				else {//static payplan
 					using FormPayPlan formPayPlan=new FormPayPlan(payplan);
 					formPayPlan.ShowDialog();
-					if(formPayPlan.PatNumGoto!=0) {
-						GlobalFormOpenDental.PatientSelected(Patients.GetPat(formPayPlan.PatNumGoto),false);
+					if(PatientL.GetForGoTo(formPayPlan.PatNumGoto) is Patient patientGoto) {
+						GlobalFormOpenDental.PatientSelected(patientGoto,false);
 						ModuleSelected(formPayPlan.PatNumGoto,false);
 						return;
 					}
@@ -889,8 +889,8 @@ namespace OpenPmsDental {
 			if(payPlan.IsDynamic) {
 				using FormPayPlanDynamic formPayPlanDynamic=new FormPayPlanDynamic(payPlan);
 				formPayPlanDynamic.ShowDialog();
-				if(formPayPlanDynamic.PatNumGoto!=0) {
-					GlobalFormOpenDental.PatientSelected(Patients.GetPat(formPayPlanDynamic.PatNumGoto),false);
+				if(PatientL.GetForGoTo(formPayPlanDynamic.PatNumGoto) is Patient patientGotoDynamic) {
+					GlobalFormOpenDental.PatientSelected(patientGotoDynamic,false);
 					ModuleSelected(formPayPlanDynamic.PatNumGoto,false);
 					return;
 				}
@@ -899,8 +899,8 @@ namespace OpenPmsDental {
 			}
 			using FormPayPlan formPayPlan=new FormPayPlan(payPlan);
 			formPayPlan.ShowDialog();
-			if(formPayPlan.PatNumGoto!=0) {
-				GlobalFormOpenDental.PatientSelected(Patients.GetPat(formPayPlan.PatNumGoto),false);
+			if(PatientL.GetForGoTo(formPayPlan.PatNumGoto) is Patient patientGoto) {
+				GlobalFormOpenDental.PatientSelected(patientGoto,false);
 				ModuleSelected(formPayPlan.PatNumGoto,false);
 				return;
 			}
@@ -5106,8 +5106,8 @@ namespace OpenPmsDental {
 				patNumGoto=formPayPlan.PatNumGoto;
 			}
 			long patNumGuar=_family.Guarantor.PatNum;//before another patient, perhaps of another family, is shown
-			if(patNumGoto!=0) {
-				GlobalFormOpenDental.PatientSelected(Patients.GetPat(patNumGoto),false);
+			if(PatientL.GetForGoTo(patNumGoto) is Patient patientGoto) {
+				GlobalFormOpenDental.PatientSelected(patientGoto,false);
 				ModuleSelected(patNumGoto);//switches to other patient.
 			}
 			else{

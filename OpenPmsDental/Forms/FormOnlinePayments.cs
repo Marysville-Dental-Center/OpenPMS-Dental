@@ -172,7 +172,10 @@ namespace OpenPmsDental {
 				}
 				return;
 			}
-			Patient pat=Patients.GetPat(pay.PatNum);
+			Patient pat=PatientL.GetForGoTo(pay.PatNum);
+			if(pat==null) {
+				return;
+			}
 			Family fam=Patients.GetFamily(pat.PatNum);
 			using FormPayment FormP=new FormPayment(pat,fam,pay,false);
 			FormP.ShowDialog();
@@ -185,7 +188,11 @@ namespace OpenPmsDental {
 				return;
 			}
 			long patNum=((Payment)gridMain.ListGridRows[gridMain.SelectedIndices[0]].Tag).PatNum;
-			GlobalFormOpenDental.PatientSelected(Patients.GetPat(patNum),false);
+			Patient patient=PatientL.GetForGoTo(patNum);
+			if(patient==null) {
+				return;
+			}
+			GlobalFormOpenDental.PatientSelected(patient,false);
 			GlobalFormOpenDental.GoToModule(EnumModuleType.Account,patNum:0);
 		}
 
