@@ -260,6 +260,9 @@ namespace ApiTrialTests.Windows {
 		private static List<(string name,Func<bool> get,Action<bool> set)> FindChecks(Control root) {
 			List<(string name,Func<bool> get,Action<bool> set)> listChecks=new List<(string name,Func<bool> get,Action<bool> set)>();
 			foreach(Control control in Ui.AllControls(root).Where(x => x.Visible && x.Enabled).ToList()) {
+				if(IsClickHandled(control)) {
+					continue;
+				}
 				if(control is OpenPmsDental.UI.CheckBox checkBoxOD) {
 					listChecks.Add((control.Name,() => checkBoxOD.Checked,x => checkBoxOD.Checked=x));
 				}
@@ -267,12 +270,19 @@ namespace ApiTrialTests.Windows {
 					listChecks.Add((control.Name,() => checkBox.Checked,x => checkBox.Checked=x));
 				}
 				else if(control is ElementHost elementHost && elementHost.Child!=null) {
-					foreach(WpfControls.UI.CheckBox checkBoxWpf in GetWpf(elementHost.Child).OfType<WpfControls.UI.CheckBox>()) {
+					foreach(WpfControls.UI.CheckBox checkBoxWpf in GetWpf(elementHost.Child).OfType<WpfControls.UI.CheckBox>().Where(x => Ui.GetField(x,"Click")==null)) {
 						listChecks.Add((checkBoxWpf.Name,() => checkBoxWpf.Checked==true,x => checkBoxWpf.Checked=x));
 					}
 				}
 			}
 			return listChecks.Where(x => x.name!="").ToList();
+		}
+
+		///<summary>The window does something of its own when the box is clicked, as asking for a payment plan: then its mark alone says nothing.</summary>
+		private static bool IsClickHandled(Control control) {
+			System.Reflection.BindingFlags bindingFlags=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.Static;
+			object? key=typeof(Control).GetField("s_clickEvent",bindingFlags)?.GetValue(null);
+			return key!=null && ((System.ComponentModel.EventHandlerList)typeof(System.ComponentModel.Component).GetProperty("Events",bindingFlags)!.GetValue(control)!)[key]!=null;
 		}
 
 		///<summary>Those that are shown and on.</summary>
