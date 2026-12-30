@@ -5,9 +5,11 @@ using System.Collections.Generic;
 using System.Linq;
 using OpenPmsDentalBusiness.Api.PatientsArea;
 using OpenPmsDentalBusiness.Api.Rows;
+using DbBenefit=OpenPmsDentalBusiness.Benefit;
 using DbInsPlan=OpenPmsDentalBusiness.InsPlan;
 using DbInsSub=OpenPmsDentalBusiness.InsSub;
 using DbPatPlan=OpenPmsDentalBusiness.PatPlan;
+using DbSubstitutionLink=OpenPmsDentalBusiness.SubstitutionLink;
 
 namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 	///<summary>Each method throws ApiException when the API refuses or does not answer.</summary>
@@ -43,6 +45,19 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 		///<summary>The patients' coverage, in the order of its numbers.</summary>
 		public static List<DbPatPlan> GetPatPlansOf(IEnumerable<long> enumerablePatNums) {
 			return ApiRows.List(new PatPlanFilter { PatNums=enumerablePatNums.Where(x => x>0).Distinct().ToList() }).OrderBy(x => x.PatPlanNum).ToList();
+		}
+
+		///<summary>Those of these plans and of the patients' own coverage, in the program's order, each with what staff decided about it and the yearly maximum.</summary>
+		public static List<DbBenefit> GetBenefits(IEnumerable<long> enumerablePlanNums,IEnumerable<long> enumerablePatPlanNums) {
+			List<DbBenefit> listBenefits=ApiRows.List(new BenefitFilter { PlanNums=enumerablePlanNums.Where(x => x>0).Distinct().ToList() })
+				.Concat(ApiRows.List(new BenefitFilter { PatPlanNums=enumerablePatPlanNums.Where(x => x>0).Distinct().ToList() }))
+				.GroupBy(x => x.BenefitNum).Select(x => x.First()).OrderBy(x => x.BenefitNum).ToList();
+			listBenefits.Sort();
+			return listBenefits;
+		}
+
+		public static List<DbSubstitutionLink> GetSubstitutionLinks(IEnumerable<long> enumerablePlanNums) {
+			return ApiRows.List(new SubstitutionLinkFilter { PlanNums=enumerablePlanNums.Where(x => x>0).Distinct().ToList() }).OrderBy(x => x.SubstitutionLinkNum).ToList();
 		}
 
 		///<summary>The member IDs and group numbers of the coverage of these patients.</summary>

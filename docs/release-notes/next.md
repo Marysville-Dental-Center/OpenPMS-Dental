@@ -1827,4 +1827,5 @@ too long at Save (an auto note, for example), the window names the box and stays
 - **Letter Merge**: the data of a letter is written into a file of its own on this computer and deleted afterwards. Before, two computers that merged the same letter at the same time could mix their data, and
   the file stayed in the letters' folder. Files that lie there from before are not used any more and can be deleted. **Create Data File** says where it put the file.
 - **A printer that prints into a file** writes into the export folder set in Data Paths, not into the folder of the patients' images. Without an export folder, or when it cannot be used, the program asks where to save the file.
+- **A patient whose insurance names a plan that is gone:** only the patient's own benefits are read. Those of every other patient who has some of their own were read with them.
 - **Medical and Smoking Status, tobacco use**: a medication code of an imported value set that is not a number is passed over. It stopped the window with an error.

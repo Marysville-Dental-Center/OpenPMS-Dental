@@ -28,10 +28,14 @@ namespace OpenPmsDentalBusiness {
 			if(listPatPlans==null || listPatPlans.Count==0) {
 				return new List<Benefit>();
 			}
+			//null safe, returns new InsSub with PlanNum 0 if GetSub doesn't find a match in neither subList nor the db. A benefit of one patient alone has the PlanNum 0, so 0 is not asked for.
+			List<long> listPlanNums=listPatPlans.Select(x => InsSubs.GetSub(x.InsSubNum,listInsSubs).PlanNum).Where(x => x!=0).ToList();
+			if(Api.InsuranceSetup.InsuranceRows.IsOn()) {//PLAIN-READS
+				return Api.InsuranceSetup.InsuranceRows.GetBenefits(listPlanNums,listPatPlans.Select(x => x.PatPlanNum));
+			}
 			string command="SELECT * FROM benefit "
-				//null safe, returns new InsSub with PlanNum 0 if GetSub doesn't find a match in neither subList nor the db
-				+"WHERE PlanNum IN ("+string.Join(",",listPatPlans.Select(x => POut.Long(InsSubs.GetSub(x.InsSubNum,listInsSubs).PlanNum)))+") "
-				+"OR PatPlanNum IN ("+string.Join(",",listPatPlans.Select(x => POut.Long(x.PatPlanNum)))+")";
+				+"WHERE "+(listPlanNums.Count==0 ? "" : "PlanNum IN ("+string.Join(",",listPlanNums.Select(x => POut.Long(x)))+") OR ")
+				+"PatPlanNum IN ("+string.Join(",",listPatPlans.Select(x => POut.Long(x.PatPlanNum)))+")";
 			List<Benefit> listBenefits=BenefitYearlyMaxes.Fill(Crud.BenefitCrud.SelectMany(command));
 			listBenefits.Sort();
 			return listBenefits;

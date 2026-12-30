@@ -54,6 +54,9 @@ namespace OpenPmsDentalBusiness{
 			if(planNumArray.Length==0) {
 				return new List<SubstitutionLink>();
 			}
+			if(Api.InsuranceSetup.InsuranceRows.IsOn()) {//PLAIN-READS
+				return Api.InsuranceSetup.InsuranceRows.GetSubstitutionLinks(planNumArray);
+			}
 			List <long> listPlanNums=new List<long>(planNumArray);
 			string command="SELECT * FROM substitutionlink WHERE PlanNum IN("+String.Join(",",listPlanNums.Select(x => POut.Long(x)))+")";
 			return Crud.SubstitutionLinkCrud.SelectMany(command);

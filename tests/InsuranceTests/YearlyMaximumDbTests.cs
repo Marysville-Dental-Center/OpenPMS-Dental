@@ -82,6 +82,19 @@ namespace InsuranceTests {
 			Assert.AreEqual("0",CountRows(),"The yearly maximum itself has none.");
 		}
 
+		///<summary>A subscription whose plan is gone: its number of a plan is 0, which every benefit of one patient alone has too.</summary>
+		[TestMethod]
+		public void WithoutThePlan_NobodyElsesBenefitsAreRead() {
+			DataCore.NonQ("DELETE FROM benefit WHERE PatPlanNum IN (996101,996102)");
+			Benefit benefitOwn=new Benefit { PatPlanNum=996101,BenefitType=InsBenefitType.CoInsurance,Percent=50,MonetaryAmt=-1 };
+			Benefit benefitOfAnother=new Benefit { PatPlanNum=996102,BenefitType=InsBenefitType.CoInsurance,Percent=10,MonetaryAmt=-1 };
+			Benefits.Insert(benefitOwn);
+			Benefits.Insert(benefitOfAnother);
+			List<Benefit> listBenefits=Benefits.Refresh(new List<PatPlan> { new PatPlan { PatPlanNum=996101,InsSubNum=996103 } },new List<InsSub> { new InsSub { InsSubNum=996103 } });
+			DataCore.NonQ("DELETE FROM benefit WHERE PatPlanNum IN (996101,996102)");
+			CollectionAssert.AreEqual(new[] { benefitOwn.BenefitNum },listBenefits.Select(x => x.BenefitNum).ToList());
+		}
+
 		///<summary>View Insurance Edit Log: a change of the decision is logged as a column's is. A new benefit has its one line only, whatever was decided; a deleted one has a line for each of its values.</summary>
 		[TestMethod]
 		public void TheDecision_IsInTheEditLog_AsAColumnIs() {

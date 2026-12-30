@@ -9,10 +9,12 @@ using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
+using Benefit=OpenPmsDentalBusiness.Benefit;
 using InsPlan=OpenPmsDentalBusiness.InsPlan;
 using InsSub=OpenPmsDentalBusiness.InsSub;
 using PatPlan=OpenPmsDentalBusiness.PatPlan;
 using Patient=OpenPmsDentalBusiness.Patient;
+using SubstitutionLink=OpenPmsDentalBusiness.SubstitutionLink;
 
 namespace OpenPmsApi.Tests {
 	[TestClass]
@@ -105,6 +107,29 @@ namespace OpenPmsApi.Tests {
 		public void TheNumbersOfAPatientsPlans() {
 			CollectionAssert.AreEquivalent(new[] { "EX-1","G100","EX-2" },InsSubs.GetNumbersOfPlans(CHILD,isFamily:false));
 			Assert.AreEqual(3,_kit.TakeRequests().Count);
+		}
+
+		///<summary>Those of the plan and those of the patient's own coverage. A subscription whose plan is gone adds nothing: a benefit of one patient alone has no plan either.</summary>
+		[TestMethod]
+		public void Benefits_OfThePlan_AndOfThePatient() {
+			long ofPlan=_kit.Add<Benefit>(new JsonObject { ["PlanNum"]=_planNum,["BenefitType"]="CoInsurance",["Percent"]=80 });
+			long ofPatient=_kit.Add<Benefit>(new JsonObject { ["PatPlanNum"]=_patPlanNumFirst,["BenefitType"]="CoInsurance",["Percent"]=50 });
+			_kit.Add<Benefit>(new JsonObject { ["PatPlanNum"]=999,["BenefitType"]="CoInsurance",["Percent"]=10 });
+			_kit.TakeRequests();
+			List<PatPlan> listPatPlans=new List<PatPlan> { new PatPlan { PatPlanNum=_patPlanNumFirst,InsSubNum=7 } };
+			CollectionAssert.AreEquivalent(new[] { ofPlan,ofPatient },Benefits.Refresh(listPatPlans,new List<InsSub> { new InsSub { InsSubNum=7,PlanNum=_planNum } }).Select(x => x.BenefitNum).ToList());
+			Assert.AreEqual(2,_kit.TakeRequests().Count);
+			CollectionAssert.AreEqual(new[] { ofPatient },Benefits.Refresh(listPatPlans,new List<InsSub> { new InsSub { InsSubNum=7 } }).Select(x => x.BenefitNum).ToList());
+			Assert.AreEqual(1,_kit.TakeRequests().Count);
+		}
+
+		[TestMethod]
+		public void SubstitutionsOfPlans_AreOneQuestion() {
+			long first=_kit.Add<SubstitutionLink>(new JsonObject { ["PlanNum"]=_planNum,["CodeNum"]=5 });
+			_kit.Add<SubstitutionLink>(new JsonObject { ["PlanNum"]=_planNumOther,["CodeNum"]=5 });
+			_kit.TakeRequests();
+			CollectionAssert.AreEqual(new[] { first },SubstitutionLinks.GetAllForPlans(_planNum,_planNum,0).Select(x => x.SubstitutionLinkNum).ToList());
+			Assert.AreEqual(1,_kit.TakeRequests().Count);
 		}
 
 		[TestMethod]
