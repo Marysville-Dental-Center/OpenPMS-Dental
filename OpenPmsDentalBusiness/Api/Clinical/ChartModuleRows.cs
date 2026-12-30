@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.Globalization;
 using System.Linq;
+using System.Text.RegularExpressions;
 using CodeBase;
 using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.SetupLists;
@@ -21,6 +22,8 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 		public long PatNum { get; }
 		///<summary>The day it stands under, with its time.</summary>
 		public DateTime DateTimeRow { get; }
+		///<summary>That day alone, whatever the time: an old row can have one below 0 or beyond the day.</summary>
+		public DateTime DateRow { get; }
 		public TimeSpan Time { get; }
 		public bool IsLaboratoryGone => Row.LabCase?.IsLaboratoryGone==true;
 		///<summary>0: none.</summary>
@@ -31,7 +34,8 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			Row=chartModuleRow;
 			PatNum=chartModuleRow.PatNum??patNum;
 			Time=ParseTime(chartModuleRow.Time,nameof(ChartModuleRow.Time));
-			DateTimeRow=chartModuleRow.Date==null ? DateTime.MinValue : chartModuleRow.Date.Value.ToDateTime(TimeOnly.MinValue)+Time;
+			DateRow=chartModuleRow.Date==null ? DateTime.MinValue : chartModuleRow.Date.Value.ToDateTime(TimeOnly.MinValue);
+			DateTimeRow=chartModuleRow.Date==null || (DateRow==DateTime.MinValue && Time<TimeSpan.Zero) ? DateTime.MinValue : DateRow+Time;
 			object? details=chartModuleRow.ObjectType switch {
 				"Procedure" => chartModuleRow.Procedure,
 				"Appointment" => chartModuleRow.Appointment,
@@ -49,11 +53,18 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			}
 		}
 
+		///<summary>A TIME column holds -838:59:59 to 838:59:59, so the hours can have three digits and a sign.</summary>
 		public static TimeSpan ParseTime(string? time,string field) {
 			if(string.IsNullOrEmpty(time)) {
 				return TimeSpan.Zero;
 			}
-			return TimeSpan.TryParseExact(time,new[] { @"h\:mm\:ss",@"hh\:mm\:ss" },CultureInfo.InvariantCulture,out TimeSpan timeSpan) ? timeSpan : throw ApiRowValues.MakeInvalidAnswer(_operationId,field);
+			Match match=Regex.Match(time,@"^(-?)([0-9]{1,3}):([0-5][0-9]):([0-5][0-9])\z");
+			if(!match.Success) {
+				throw ApiRowValues.MakeInvalidAnswer(_operationId,field);
+			}
+			int GetPart(int idx) => int.Parse(match.Groups[idx].Value,CultureInfo.InvariantCulture);
+			TimeSpan timeSpan=new TimeSpan(GetPart(2),GetPart(3),GetPart(4));
+			return match.Groups[1].Value=="-" ? timeSpan.Negate() : timeSpan;
 		}
 
 		///<summary>The number of a status or kind. An old row can hold none, which the answer calls None or leaves out.</summary>
@@ -176,7 +187,7 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 				row["LaymanTerm"]=procedureCode.LaymanTerm??"";
 				row["Priority"]=procedure.Priority??0;
 				row["ProcCode"]=procedureCode.ProcCode??"";
-				row["ProcDate"]=chartRow.DateTimeRow.Date;
+				row["ProcDate"]=chartRow.DateRow;
 				row["ProcFee"]=(double)(procedure.ProcFee??0);
 				row["ProcNum"]=chartRow.Row.ObjectNum;
 				row["ProcNumLab"]=procedure.ProcNumLab??0;

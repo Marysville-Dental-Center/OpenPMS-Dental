@@ -549,7 +549,7 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 		private Procedure ToProcedure(ChartRow chartRow) {
 			ChartModuleProcedure procedure=chartRow.Row.Procedure!;
 			return new Procedure { ProcNum=chartRow.Row.ObjectNum,PatNum=Question.PatNum,CodeNum=procedure.CodeNum,ProcStatus=(ProcStat)ChartRow.ToNumber<ProcStat>(procedure.ProcStatus,"ProcStatus"),
-				ProcDate=chartRow.DateTimeRow.Date,DateTP=ChartRow.ToDate(procedure.DateTP),DateEntryC=ChartRow.ToDate(procedure.DateEntryC),ProcFee=(double)(procedure.ProcFee??0),UnitQty=procedure.UnitQty??0,
+				ProcDate=chartRow.DateRow,DateTP=ChartRow.ToDate(procedure.DateTP),DateEntryC=ChartRow.ToDate(procedure.DateEntryC),ProcFee=(double)(procedure.ProcFee??0),UnitQty=procedure.UnitQty??0,
 				BaseUnits=procedure.BaseUnits??0,ToothNum=procedure.ToothNum??"",ToothRange=procedure.ToothRange??"",Surf=procedure.Surf??"",Dx=procedure.Dx??0,Priority=procedure.Priority??0,
 				Prognosis=procedure.Prognosis??0,ProvNum=chartRow.Row.ProvNum??0,ClinicNum=chartRow.Row.ClinicNum??0,AptNum=procedure.AptNum??0,PlannedAptNum=procedure.PlannedAptNum??0,
 				ProcNumLab=procedure.ProcNumLab??0,IsLocked=procedure.IsLocked??false,HideGraphics=procedure.HideGraphics??false };
