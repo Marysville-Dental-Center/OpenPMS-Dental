@@ -135,7 +135,7 @@ The number 0 is what a row has that belongs to none. It is never asked for.
 | `PatRestrictions.GetAllForPat`, `GetPatientData`, `IsRestricted` | `listPatRestrictions` by patient | |
 | `PatFields.GetPatField` | `getPatField` | |
 | `InsPendings.GetForPat`, `GetForPats` | `listInsPendings` by patients | by patient and ordinal |
-| `Patients.GetAllPatsFor834Imports` | `listPatients` for everybody, and once more for the deleted ones | an enrollment file's members are found by name and birth date. For a user who may not see birth dates the database is read, or each member would become a new patient |
+| `Patients.GetAllPatsFor834Imports` | `listPatients` for everybody, without deleted ones | an enrollment file's members are found by name and birth date. For a user who may not see birth dates the database is read, or each member would become a new patient |
 
 Links of clones have no list of their own: the Family module's answer has them. Which other patient has an e-mail address that a save refused (`email_taken`) is what the API names, or the message stays general.
 

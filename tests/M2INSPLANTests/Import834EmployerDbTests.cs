@@ -82,6 +82,58 @@ namespace M2INSPLANTests {
 			Assert.AreEqual(employerNew.EmployerNum,InsPlans.GetByCarrierName(carrierName).Single().EmployerNum);
 		}
 
+		#region Whom a member is
+		private static List<PatientFor834Import> GetPatientsSorted() {
+			List<PatientFor834Import> listPatients=Patients.GetAllPatsFor834Imports();
+			listPatients.Sort();
+			return listPatients;
+		}
+
+		private static (int skipped,int created,int updated) ImportCounted(X834 x834) {
+			EtransL.ImportInsurancePlansReturnData returnData=EtransL.ImportInsurancePlansUsingPatientLimited(x834,GetPatientsSorted(),doCreatePatient:true,doCreateEmployer:false,doDropExistingInsurance:false);
+			return (returnData.skippedPatsCount,returnData.createdPatsCount,returnData.updatedPatsCount);
+		}
+
+		///<summary>With only a deleted patient of that name and birth date the member is a new patient; with a living one beside it the member is that one.</summary>
+		[TestMethod]
+		public void Direct_ADeletedPatient_IsNotTheMember() {
+			string carrierName="Import Dental "+Next();
+			string lName="Newcomer"+Next();
+			long patNumDeleted=NewPatient(lName:lName).PatNum;
+			DataCore.NonQ("UPDATE patient SET FName='Dana',Birthdate='1990-05-06',Address='Old Road',PatStatus="+(int)PatientStatus.Deleted+" WHERE PatNum="+patNumDeleted);
+			Assert.IsFalse(Patients.GetAllPatsFor834Imports().Exists(x => x.PatNum==patNumDeleted));
+			Assert.AreEqual((0,1,0),ImportCounted(Get834(carrierName,(lName,"Example Mills"))));
+			Assert.AreEqual((0,0,1),ImportCounted(Get834(carrierName,(lName,"Example Mills"))));
+			Assert.AreEqual("Old Road",Scalar("SELECT Address FROM patient WHERE PatNum="+patNumDeleted));
+			Assert.AreEqual(2,Count("patient WHERE LName='"+lName+"'"));
+		}
+
+		///<summary>Nobody is matched without a birth date, so each time it is a new patient. The second one stopped the import with an error, after the patient was made.</summary>
+		[TestMethod]
+		public void Direct_AMemberWithoutABirthDate_DoesNotStopTheImport() {
+			string carrierName="Import Dental "+Next();
+			string lName="Newcomer"+Next();
+			for(int i=0;i<2;i++) {
+				X834 x834=Get834(carrierName,(lName,"Example Mills"));
+				string text=File.ReadAllText(x834.FilePath).Replace("DMG*D8*19900506*F**N~\n","").Replace("SE*20*1~","SE*19*1~");
+				File.WriteAllText(x834.FilePath,text);
+				Assert.AreEqual((0,1,0),ImportCounted(new X834(new X12object(text)) { FilePath=x834.FilePath }));
+			}
+		}
+
+		///<summary>The user chose somebody who is not in the list that the window has: a patient added since.</summary>
+		[TestMethod]
+		public void Direct_APatientChosenByHand_WhoIsNotInTheList_IsImported() {
+			string lName="Newcomer"+Next();
+			X834 x834=Get834("Import Dental "+Next(),(lName,"Example Mills"));
+			long patNum=NewPatient(lName:lName).PatNum;
+			x834.ListTransactions.Single().ListMembers.Single().Pat.PatNum=patNum;
+			EtransL.ImportInsurancePlansReturnData returnData=Import(x834);
+			Assert.AreEqual((0,0,1),(returnData.skippedPatsCount,returnData.createdPatsCount,returnData.updatedPatsCount));
+			Assert.AreEqual("1 Example St",Scalar("SELECT Address FROM patient WHERE PatNum="+patNum));
+		}
+		#endregion Whom a member is
+
 		[TestMethod]
 		public void Direct_APatientWhoCannotBeSaved_LeavesNoEmployer() {
 			string lName="Newcomer"+Next();

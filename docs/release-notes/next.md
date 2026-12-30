@@ -860,6 +860,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - **Trojan:** a line without a Trojan ID in Trojan's list of deleted plans no longer takes patients off their insurance. Before, such a line dropped the insurance of every patient whose plan is not from Trojan. If you use Trojan, an administrator can check whether it happened ([how](../port-notes/BUGS-INSURANCE-3.md)).
 - **Trojan:** a line that is not complete no longer stops the list; the program says how many lines it skipped. Plans that you do not have no longer add insurance companies to your list.
 - **834 import:** an employer in the file is added only with its member. Before, members who were not imported left their employers in the list of employers.
+- **834 import:** the import of insurance members no longer takes a deleted patient for the member.
+- **834 import:** a member without a birth date whose name the list has already, also without one, no longer stops the import, and a patient chosen by hand who was added after the file was opened is imported.
 - **834 import:** an insurance company without a name in the file is not imported; the result says so, and its patients stay in the file.
 - An insurance company needs a name: spaces alone are refused.
 - **Setup, Insurance Filing Codes:** a deleted subtype leaves the list at once, without "Not found", when insurance setup is saved through the OpenPMS API.

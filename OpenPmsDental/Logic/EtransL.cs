@@ -575,7 +575,7 @@ namespace OpenPmsDental {
 						Patients.Update(hx834_Member.Pat,patientOldMember);
 						PatientFor834Import patientFor834ImportLimited = new PatientFor834Import(hx834_Member.Pat);
 						int patIdx=listPatientsFor834ImportsLimited.BinarySearch(patientFor834ImportLimited);//Preserve sort order by locating the index in which to insert the newly added patient.
-						int insertIdx=~patIdx;//According to MSDN, the index returned by BinarySearch() is a "bitwise compliment", since not currently in list.
+						int insertIdx=(patIdx>=0) ? patIdx : ~patIdx;//Not in the list as a rule: then BinarySearch() returns the bitwise complement. A member without a birth date matches nobody, but the list can have somebody like it.
 						listPatientsFor834ImportsLimited.Insert(insertIdx,patientFor834ImportLimited);
 						SecurityLogs.MakeLogEntry(EnumPermType.PatientCreate,hx834_Member.Pat.PatNum,"Created from Import Ins Plans 834.",LogSources.InsPlanImport834);
 						isMemberImported=true;
@@ -588,8 +588,9 @@ namespace OpenPmsDental {
 						PatientFor834Import patientFor834ImportDb=listPatientsFor834ImportsLimited.FirstOrDefault(x => x.PatNum==hx834_Member.Pat.PatNum);//Locate by PatNum, in case user selected manually.
 						if(patientFor834ImportDb==null) {
 							listPatientsFor834ImportsLimited=Patients.GetAllPatsFor834Imports();
+							listPatientsFor834ImportsLimited.Sort();
 						}
-						listPatientsFor834ImportsLimited.FirstOrDefault(x => x.PatNum==hx834_Member.Pat.PatNum);//If its still null, the patient really doesn't exist in the DB.
+						patientFor834ImportDb=listPatientsFor834ImportsLimited.FirstOrDefault(x => x.PatNum==hx834_Member.Pat.PatNum);//If its still null, the patient really doesn't exist in the DB.
 						if(patientFor834ImportDb!=null) {
 							Patient patientDB = Patients.GetPat(patientFor834ImportDb.PatNum);
 							hx834_Member.MergePatientIntoDbPatient(patientDB);//Also updates the patient to the database and makes log entry.

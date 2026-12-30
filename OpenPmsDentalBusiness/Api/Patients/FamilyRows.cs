@@ -46,13 +46,13 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			return listPatNums.Count==0 ? new List<DbInsPending>() : ApiRows.List(new InsPendingFilter { PatNums=listPatNums }).OrderBy(x => x.PatNum).ThenBy(x => x.Ordinal).ThenBy(x => x.InsPendingNum).ToList();
 		}
 
-		///<summary>Everybody, deleted ones too, to find an enrollment file's members by name and birth date. Several questions for a large practice. Null when this user may not see birth dates: nobody would be found, and
+		///<summary>Everybody but deleted patients, to find an enrollment file's members by name and birth date. Several questions for a large practice. Null when this user may not see birth dates: nobody would be found, and
 		///the import would make each member a new patient.</summary>
 		public static List<DbPatient>? GetEverybodyForImport() {
 			if(!Security.IsAuthorized(EnumPermType.PatientDOBView,true)) {
 				return null;
 			}
-			return ApiRows.List(new PatientFilter()).Concat(ApiRows.List(new PatientFilter { PatStatus=PatientStatus.Deleted })).GroupBy(x => x.PatNum).Select(x => x.First()).ToList();
+			return ApiRows.List(new PatientFilter()).FindAll(x => x.PatStatus!=PatientStatus.Deleted);
 		}
 
 		///<summary>Into whom these patients were merged, as links from them, for PatientLinks.WasPatientMerged. A merge archives the chart it is made from, so of several patients only the archived ones are asked
