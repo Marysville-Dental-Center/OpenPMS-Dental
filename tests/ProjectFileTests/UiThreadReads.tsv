@@ -9,7 +9,7 @@
 # Added on purpose since (READS-RECALLS, "The windows"): FormBilling and FormRecallList name the method that makes a table of an answer (BillingReads.ReadBilling, AppointmentLists.ReadRecalls), which came in the background: nothing waits for it.
 # Added on purpose since (PII-MASK): FormMedLabPatSelect and FormEhrLabOrderImport ask how a message's birth date is shown to this user (MedLabPatientCheck.GetBirthdateShown, MessageTextShown.GetBirthdateShown), which is answered from the rights in memory, as FormMedLabHL7MsgText does.
 # Added on purpose since (READS-TP): with the Treatment Plan read through the OpenPMS API, ControlTreat reads the patient, the family and the coverage whole (TreatmentPlanModules.GetPatientAndCoverage) when a button works with them, and no longer with every patient; it goes with those windows.
-# Added on purpose since (READS-SETUP): FormOperatories, FormOperatoryEdit, FormReqStudentEdit and FormRepeatChargeEditMulti call a method with a name of its own where they asked with one shared by several windows. So do ControlFamily, FormInsPlans and FormInsPlansMerge (READS-INS).
+# Added on purpose since (READS-SETUP): FormOperatories, FormOperatoryEdit, FormReqStudentEdit and FormRepeatChargeEditMulti call a method with a name of its own where they asked with one shared by several windows. So do ControlFamily, FormInsHistSetup, FormInsPlans and FormInsPlansMerge (READS-INS).
 # Added on purpose since (READS-CHART): with reading on, the answers have the patient as a screen shows them, so ControlChart and FormProcEdit read the whole patient and family (Patients.GetFamily) for a command that needs every column; and ControlChart works out the histories of the claims (ClaimProcs.GetPatientData) only when an estimate is opened in Edit Procedure.
 # Added on purpose since (READS-SCHOOL): FormEvaluationReport asks for its report through Evaluations.GetForReport, a new name for the query that stood in the window and was not counted; it runs behind the progress window now.
 # Added on purpose since (READS-ORTHO): read through the OpenPMS API, FormOrthoAutoClaims asks once for all rows chosen what earlier tries left before it makes their claims, FormOrthoCase asks for the payment plan when its button is pressed, and FormOrthoPat for the patient that Edit Insurance Plan hands it and for a completed banding when a day for the next claim is saved; all under the progress window. The reads from the database beside them go with the switch.
@@ -319,7 +319,7 @@ FormInsBenefits	1
 FormInsBlueBookRules	1
 FormInsEditLogs	1
 FormInsEditPatLog	1
-FormInsHistSetup	3
+FormInsHistSetup	4
 FormInsPayFix	4
 FormInsPlan	29
 FormInsPlanSelectFam	1

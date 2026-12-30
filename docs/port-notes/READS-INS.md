@@ -113,11 +113,12 @@ Sections 3 and 4 are **compared** by `tests/ApiTrialTests/Reads/InsPlanListReads
 | Add Insurance, after the subscriber is chosen (`SubscriberPlans`) | the subscriptions, their plans and who has them: `listInsSubs`, `listInsPlans`, `listPatPlans` |
 | The list to pick a plan from (`FrmInsPlanSelect`) | `listInsPlansShown`, asked for in the background while somebody types; the plan chosen whole, by its number |
 | Move Subscribers | nothing: Edit Insurance Plan and the move itself say when a plan is gone |
-| Insurance History (`InsHistDates.GetProcsForInsSub`) | `listClaimProcs` for the coverage's rows of history and payments, then `listProcedures` for their procedures |
+| Insurance History (`InsHistDates.GetShown`) | `getProcedureInsuranceHistoryEdit`: its rows, each with its two dates |
 | A patient's discount plan | in [READS-TP](READS-TP.md) |
 | The review of a pending insurance (`InsPendingReviewData`) | the row, the family, their other pending insurance and the patient's coverages; the plans of the carrier chosen; the subscriptions of the subscriber chosen, once for each |
 
 - **A subscription whose plan is gone** is repaired before Plans for Family and Add Insurance show it, as from the database, and the list is read again. One that cannot be repaired now has a row without a carrier, and does not open.
+- **Insurance History's rows** are the code groups in memory, and the answer must have the same ones. If the groups were changed in between, the window says so and closes: a date typed in a row that is not the one stored would be of another service.
 - **The plan picker's list** of the letters before stays while somebody types and takes no click. After a second without an answer "Loading..." stands in its place; without an answer the reason does, and Refresh tries again.
 - **Without the carrier's plans** the review of a pending insurance offers no plan at all, not a new one either: the plan could be there already.
 

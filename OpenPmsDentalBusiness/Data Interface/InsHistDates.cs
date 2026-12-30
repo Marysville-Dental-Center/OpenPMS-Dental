@@ -17,14 +17,28 @@ namespace OpenPmsDentalBusiness {
 		///built from. listClaimProcs gets those claimprocs.</summary>
 		public static List<Procedure> GetProcsForInsSub(long patNum,long insSubNum,out List<ClaimProc> listClaimProcs) {
 			Meth.NoCheckMiddleTierRole();
-			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup)) {//READS-INS, piece 5
-				return Api.Procs.InsuranceHistoryApi.GetProcs(patNum,insSubNum,out listClaimProcs);
-			}
 			List<Procedure> listProcedures=Procedures.GetProcsByStatusForPat(patNum,ProcStat.EO,ProcStat.C);
 			List<ClaimProc> listClaimProcsAll=ClaimProcs.GetForProcs(listProcedures.Select(x => x.ProcNum).ToList());
 			listClaimProcs=listClaimProcsAll.FindAll(x => x.InsSubNum==insSubNum && x.Status.In(ClaimProcStatus.InsHist,ClaimProcStatus.Received));
 			List<long> listProcNums=listClaimProcs.Select(x => x.ProcNum).Distinct().ToList();
 			return listProcedures.FindAll(x => listProcNums.Contains(x.ProcNum));
+		}
+
+		///<summary>What the Insurance History window shows in the rows of listInsHistCategories for the inssub.</summary>
+		public static InsHistShown GetShown(long patNum,long insSubNum,List<InsHistCategory> listInsHistCategories) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.InsuranceSetup) && Api.Procs.ProceduresArea.IsOn()) {//READS-INS, piece 5; only with the area's saves: a save that writes the database needs the rows whole
+				return Api.Procs.InsuranceHistoryApi.GetShown(patNum,insSubNum,listInsHistCategories);
+			}
+			InsHistShown insHistShown=new InsHistShown();
+			List<Procedure> listProcedures=GetProcsForInsSub(patNum,insSubNum,out insHistShown.ListClaimProcs);
+			for(int i=0;i<listInsHistCategories.Count;i++) {
+				insHistShown.DictProceduresByRow[listInsHistCategories[i].Key]=GetMostRecentProcs(listProcedures,listInsHistCategories[i]);
+				if(!InsHistCategories.HasValidHistProcCode(listInsHistCategories[i])) {
+					insHistShown.HashSetRowsWithoutCode.Add(listInsHistCategories[i].Key);
+				}
+			}
+			return insHistShown;
 		}
 
 		///<summary>The procedures behind the dates of one row, most recent first, at most DATES_PER_CATEGORY. listProcedures are the procedures of one
@@ -211,6 +225,19 @@ namespace OpenPmsDentalBusiness {
 			}
 			return listNotes;
 		}
+	}
+
+	///<summary>What the Insurance History window shows. A row is named by InsHistCategory.Key.</summary>
+	public class InsHistShown {
+		///<summary>The procedures behind each row's dates (GetMostRecentProcs). Through the OpenPMS API they have only what the window works with and names in its save: PatNum, ProcNum, ProcStatus, CodeNum, Surf,
+		///ProcDate and DateEntryC.</summary>
+		public Dictionary<string,List<Procedure>> DictProceduresByRow=new Dictionary<string,List<Procedure>>();
+		///<summary>The rows without a valid History Proc Code: their dates show, but a new one can't be saved.</summary>
+		public HashSet<string> HashSetRowsWithoutCode=new HashSet<string>();
+		///<summary>The claimprocs of the procedures, for a save that writes the database; empty through the API.</summary>
+		public List<ClaimProc> ListClaimProcs=new List<ClaimProc>();
+		///<summary>The API's rows are not those that were asked for: the code groups changed since.</summary>
+		public bool HasOtherRows;
 	}
 
 	///<summary>One date box of the Insurance History window: the procedure it showed when the window loaded, and the date it holds now.</summary>

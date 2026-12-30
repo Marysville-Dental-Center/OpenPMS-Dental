@@ -15,10 +15,7 @@ namespace OpenPmsDental {
 	///Dates are applied when the user clicks Save.</summary>
 	public partial class FormInsHistSetup:FormODBase {
 		private long _patNum;
-		///<summary>EO and C procedures associated with the InsHist and Received claimprocs for the inssub passed into the constructor.</summary>
-		private List<Procedure> _listProceduresEoAndC;
-		///<summary>InsHist and Received claimprocs associated with EO and C procedures for the inssub passed into the constructor.</summary>
-		private List<ClaimProc> _listClaimProcsForEoAndCProcs;
+		private InsHistShown _insHistShown;
 		private InsSub _insSub;
 		///<summary>One row per Insurance History row (InsHistCategories.GetAll), built from the code group cache when the window is created.</summary>
 		private List<CategoryRow> _listCategoryRows=new List<CategoryRow>();
@@ -130,14 +127,19 @@ namespace OpenPmsDental {
 		}
 
 		private void FormInsHistSetup_Load(object sender,EventArgs e) {
-			if(!InsuranceReadsL.TryRead(this,() => _listProceduresEoAndC=InsHistDates.GetProcsForInsSub(_patNum,_insSub.InsSubNum,out _listClaimProcsForEoAndCProcs))) {
+			if(!InsuranceReadsL.TryRead(this,() => _insHistShown=InsHistDates.GetShown(_patNum,_insSub.InsSubNum,_listCategoryRows.Select(x => x.InsHistCategory).ToList()))) {
+				DialogResult=DialogResult.Cancel;
+				return;
+			}
+			if(_insHistShown.HasOtherRows) {
+				MsgBox.Show(this,"The code groups that are shown in history were changed just now. Please open Insurance History again.");
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
 			for(int i=0;i<_listCategoryRows.Count;i++) {
 				CategoryRow categoryRow=_listCategoryRows[i];
-				List<Procedure> listProcedures=InsHistDates.GetMostRecentProcs(_listProceduresEoAndC,categoryRow.InsHistCategory);
-				if(!InsHistCategories.HasValidHistProcCode(categoryRow.InsHistCategory)) {
+				List<Procedure> listProcedures=_insHistShown.DictProceduresByRow[categoryRow.InsHistCategory.Key];
+				if(_insHistShown.HashSetRowsWithoutCode.Contains(categoryRow.InsHistCategory.Key)) {
 					//Its dates show, but a new one can't be saved (ApplyActions says so).
 					toolTip.SetToolTip(categoryRow.Label,Lan.g(this,"The code group has no valid History Proc Code. Set it in Setup, Chart, Code Groups."));
 				}
@@ -344,7 +346,7 @@ namespace OpenPmsDental {
 			}
 			List<string> listMessages=new List<string>();
 			Patient patient=ProceduresArea.IsOn() ? new Patient { PatNum=_patNum } : Patients.GetPat(_patNum);//the API reads what else it needs
-			if(!ProceduresQuestionL.TrySave(this,() => listMessages=InsHistDates.ApplyActions(patient,_insSub,listActions,_listClaimProcsForEoAndCProcs))) {//MA-ROUTE-PROC
+			if(!ProceduresQuestionL.TrySave(this,() => listMessages=InsHistDates.ApplyActions(patient,_insSub,listActions,_insHistShown.ListClaimProcs))) {//MA-ROUTE-PROC
 				return;
 			}
 			if(!ProceduresArea.IsOn()) {//else they came with the save's answer

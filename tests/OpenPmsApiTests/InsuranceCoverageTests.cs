@@ -126,8 +126,6 @@ namespace OpenPmsApi.Tests {
 				Serve<InsSub>(rig,"inssubs","SELECT * FROM inssub WHERE Subscriber=",x => x["Subscriber"]);
 				Serve<InsPlan>(rig,"insplans","SELECT * FROM insplan WHERE ",x => x.TryGetValue("CarrierNum",out string? carrierNum) ? "CarrierNum="+carrierNum : "PlanNum IN("+x["PlanNums"]+")");
 				Serve<PatPlan>(rig,"patplans","SELECT * FROM patplan WHERE ",x => x.TryGetValue("PatNum",out string? patNum) ? "PatNum="+patNum : "InsSubNum IN("+x["InsSubNums"]+")");
-				Serve<ClaimProc>(rig,"claimprocs","SELECT * FROM claimproc WHERE Status IN("+(int)ClaimProcStatus.InsHist+","+(int)ClaimProcStatus.Received+") AND ",x => "PatNum="+x["PatNum"]+" AND InsSubNum="+x["InsSubNum"]);
-				Serve<Procedure>(rig,"procedurelogs","SELECT * FROM procedurelog WHERE ProcNum IN(",x => x["ProcNums"]+")");
 				Serve<InsPending>(rig,"inspendings","SELECT * FROM inspending WHERE PatNum IN(",x => x["PatNums"]+")");
 				Serve<Patient>(rig,"patients","SELECT * FROM patient WHERE Guarantor=",x => x["Guarantor"]);
 				rig.Practice.DictLists[API+"/patients/"+_patNumChild]=_ => ApiRowValues.ToJson(ApiRowTables.Get<Patient>(),Crud.PatientCrud.SelectOne(_patNumChild));
@@ -152,16 +150,10 @@ namespace OpenPmsApi.Tests {
 			if(typeof(T)==typeof(PatPlan)) {
 				return Crud.PatPlanCrud.SelectMany(command);
 			}
-			if(typeof(T)==typeof(ClaimProc)) {
-				return Crud.ClaimProcCrud.SelectMany(command);
-			}
 			if(typeof(T)==typeof(InsPending)) {
 				return Crud.InsPendingCrud.SelectMany(command);
 			}
-			if(typeof(T)==typeof(Patient)) {
-				return Crud.PatientCrud.SelectMany(command);
-			}
-			return Crud.ProcedureCrud.SelectMany(command);
+			return Crud.PatientCrud.SelectMany(command);
 		}
 
 		private static JsonObject MakeChoices(bool isPlanGone) {
@@ -216,29 +208,64 @@ namespace OpenPmsApi.Tests {
 		#endregion Plans for Family
 
 		#region Insurance History
+		private const string HISTORY=API+"/procedurelogs/InsuranceHistory/Edit";
+
+		///<summary>The two dates of the one row: the procedures that are done or were done elsewhere, with a row of history or a payment on the coverage.</summary>
+		private static JsonObject MakeHistory(params long[] arrayCodeGroupNums) {
+			List<Procedure> listProcedures=Crud.ProcedureCrud.SelectMany("SELECT * FROM procedurelog WHERE ProcStatus IN("+(int)ProcStat.C+","+(int)ProcStat.EO+") AND ProcNum IN(SELECT ProcNum FROM claimproc WHERE InsSubNum="
+				+_insSubNum+" AND Status IN("+(int)ClaimProcStatus.InsHist+","+(int)ClaimProcStatus.Received+")) ORDER BY ProcDate DESC");
+			return ScreenPractice.ToNode(new ProcedureInsuranceHistoryEdit { PatNum=_patNum,InsSubNum=_insSubNum,PlanNum=_planNum,CarrierName="Covered Example",GroupNum="G7",
+				Covers=new Covers { PatNums=new List<long> { _patNum } },Rows=arrayCodeGroupNums.Select(x => new ProcedureInsuranceHistoryRow { CodeGroupNum=x,Description="Cleaning",HistProcCode="T1110",HasValidHistProcCode=true,
+					Dates=listProcedures.Select(y => new ProcedureInsuranceHistoryDate { ProcNum=y.ProcNum,ProcStatus=y.ProcStatus.ToString(),CodeNum=y.CodeNum,ProcCode="T1110",ProcDate=DateOnly.FromDateTime(y.ProcDate),
+						DateEntryC=DateOnly.FromDateTime(y.DateEntryC),MayChange=y.ProcStatus==ProcStat.EO,MayRemove=y.ProcStatus==ProcStat.EO,IsInsHist=y.ProcStatus==ProcStat.EO }).ToList() }).ToList() });
+		}
+
+		private static ListWindowRig MakeHistoryRig(bool isApi,params long[] arrayCodeGroupNums) {
+			ListWindowRig rig=MakeRig(isApi);
+			if(isApi) {
+				ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.InsuranceSetup || x==ApiArea.Procedures;//the window's saves are the procedures'
+				rig.Practice.DictLists[HISTORY]=_ => MakeHistory(arrayCodeGroupNums);
+			}
+			return rig;
+		}
+
+		private static string GetDates(FormInsHistSetup form) {
+			return string.Join("|",form.Controls.OfType<TextBox>().Where(x => x.Name.StartsWith("textDate")).OrderBy(x => x.Name).Select(x => x.Text+(x.ReadOnly ? " done" : "")));
+		}
+
 		[TestMethod]
-		public void InsuranceHistory_IsTheSame_TheRowsOfTheCoverageFirst() {
+		public void InsuranceHistory_IsTheSame_WithOneQuestion() {
 			string[] arrayTexts=new string[2];
+			List<InsHistCategory> listInsHistCategories=new List<InsHistCategory>();
 			for(int i=0;i<2;i++) {
-				using ListWindowRig rig=MakeRig(isApi:i==1);
+				using ListWindowRig rig=MakeHistoryRig(isApi:i==1,listInsHistCategories.Select(x => x.CodeGroupNum).ToArray());
+				listInsHistCategories=InsHistCategories.GetAll();
 				InWindow(() => new FormInsHistSetup(_patNum,Crud.InsSubCrud.SelectOne(_insSubNum)),"FormInsHistSetup_Load",form => {
-					arrayTexts[i]=string.Join("|",form.Controls.OfType<TextBox>().Where(x => x.Name.StartsWith("textDate")).OrderBy(x => x.Name).Select(x => x.Text+(x.ReadOnly ? " done" : "")))
-						+" "+WindowRig.Get<List<ClaimProc>>(form,"_listClaimProcsForEoAndCProcs").Count;
+					arrayTexts[i]=GetDates(form);
+					InsHistShown insHistShown=WindowRig.Get<InsHistShown>(form,"_insHistShown");
+					arrayTexts[i]+=" "+string.Join("|",insHistShown.DictProceduresByRow.Values.Single().Select(x => x.PatNum+" "+x.ProcNum+" "+x.ProcStatus+" "+x.CodeNum+" "+x.DateEntryC.ToString("yyyy-MM-dd")))
+						+" "+insHistShown.HashSetRowsWithoutCode.Count;
 				});
 				if(i==1) {
-					string[] arrayAsked=rig.TakeAsked().Split('\n');
-					Assert.AreEqual(2,arrayAsked.Length,string.Join("/",arrayAsked));
-					Assert.AreEqual("/claimprocs?PatNum="+_patNum+"&InsSubNum="+_insSubNum+"&Statuses=Received,InsHist",arrayAsked[0].Replace("InsHist,Received","Received,InsHist").Replace("&Limit=1000",""));
-					StringAssert.StartsWith(arrayAsked[1],"/procedurelogs?ProcNums=");
+					Assert.AreEqual("/procedurelogs/InsuranceHistory/Edit?PatNum="+_patNum+"&InsSubNum="+_insSubNum,rig.TakeAsked());
 				}
 			}
-			Assert.AreEqual(new DateTime(2026,2,3).ToShortDateString()+" done|"+new DateTime(2025,3,4).ToShortDateString()+" 2",arrayTexts[0]);
+			StringAssert.StartsWith(arrayTexts[0],new DateTime(2026,2,3).ToShortDateString()+" done|"+new DateTime(2025,3,4).ToShortDateString()+" ");
 			Assert.AreEqual(arrayTexts[0],arrayTexts[1]);
+		}
+
+		///<summary>A date typed in a row that is not the one stored would be of another service.</summary>
+		[TestMethod]
+		public void InsuranceHistory_WhoseRowsAreOthersNow_SaysSoAndCloses() {
+			using ListWindowRig rig=MakeHistoryRig(isApi:true,8000001,8000002);
+			List<string> listMessages=InWindow(() => new FormInsHistSetup(_patNum,new InsSub { InsSubNum=_insSubNum }),"FormInsHistSetup_Load",form => Assert.AreEqual(DialogResult.Cancel,form.DialogResult));
+			Assert.AreEqual(1,listMessages.Count,string.Join("/",listMessages));
+			StringAssert.Contains(listMessages[0],"code groups");
 		}
 
 		[TestMethod]
 		public void InsuranceHistory_WithoutAnAnswer_SaysSoAndCloses() {
-			using ListWindowRig rig=MakeRig(isApi:true);
+			using ListWindowRig rig=MakeHistoryRig(isApi:true);
 			rig.Practice.IsDown=true;
 			List<string> listMessages=InWindow(() => new FormInsHistSetup(_patNum,new InsSub { InsSubNum=_insSubNum }),"FormInsHistSetup_Load",form => Assert.AreEqual(DialogResult.Cancel,form.DialogResult));
 			Assert.AreEqual(1,listMessages.Count,string.Join("/",listMessages));

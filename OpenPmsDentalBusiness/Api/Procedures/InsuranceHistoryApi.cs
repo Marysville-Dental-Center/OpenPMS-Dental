@@ -4,22 +4,41 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
 using OpenPmsDentalBusiness.Api.Rows;
-using DbClaimProc=OpenPmsDentalBusiness.ClaimProc;
 using DbProcedure=OpenPmsDentalBusiness.Procedure;
 
 namespace OpenPmsDentalBusiness.Api.Procs {
 	public static class InsuranceHistoryApi {
-		///<summary>InsHistDates.GetProcsForInsSub (READS-INS, piece 5): first the rows of the coverage, which are few, then their procedures. Throws ApiException.</summary>
-		internal static List<DbProcedure> GetProcs(long patNum,long insSubNum,out List<DbClaimProc> listClaimProcs) {
-			List<DbClaimProc> listClaimProcsAll=ApiRows.List(new ClaimProcFilter { PatNum=patNum,InsSubNum=insSubNum,Statuses=new[] { ClaimProcStatus.InsHist,ClaimProcStatus.Received } });
-			List<DbProcedure> listProcedures=ApiRows.GetMany<DbProcedure>(listClaimProcsAll.Select(x => x.ProcNum).Where(x => x>0).Distinct().ToList())
-				.FindAll(x => x.PatNum==patNum && (x.ProcStatus==ProcStat.EO || x.ProcStatus==ProcStat.C));
-			HashSet<long> setProcNums=listProcedures.Select(x => x.ProcNum).ToHashSet();
-			listClaimProcs=listClaimProcsAll.FindAll(x => setProcNums.Contains(x.ProcNum));
-			return listProcedures;
+		///<summary>InsHistDates.GetShown (READS-INS, piece 5), in one call. Throws ApiException.</summary>
+		internal static InsHistShown GetShown(long patNum,long insSubNum,List<InsHistCategory> listInsHistCategories) {
+			string ToText(long key) => key.ToString(CultureInfo.InvariantCulture);
+			ProcedureInsuranceHistoryEdit procedureInsuranceHistoryEdit=SetupLists.SetupListCalls.Send<ProcedureInsuranceHistoryEdit>(new ApiCall(ApiOperations.GetProcedureInsuranceHistoryEdit) {
+				Query=new[] { KeyValuePair.Create("PatNum",ToText(patNum)),KeyValuePair.Create("InsSubNum",ToText(insSubNum)) } }).Value!;
+			InsHistShown insHistShown=new InsHistShown();
+			foreach(ProcedureInsuranceHistoryRow procedureInsuranceHistoryRow in procedureInsuranceHistoryEdit.Rows) {
+				string key=new InsHistCategory { CodeGroupNum=procedureInsuranceHistoryRow.CodeGroupNum,Quadrant=procedureInsuranceHistoryRow.Quadrant }.Key;
+				insHistShown.DictProceduresByRow[key]=procedureInsuranceHistoryRow.Dates.Take(InsHistDates.DATES_PER_CATEGORY).Select(x => ToProcedure(patNum,x)).ToList();
+				if(!procedureInsuranceHistoryRow.HasValidHistProcCode) {
+					insHistShown.HashSetRowsWithoutCode.Add(key);
+				}
+			}
+			insHistShown.HasOtherRows=!insHistShown.DictProceduresByRow.Keys.ToHashSet().SetEquals(listInsHistCategories.Select(x => x.Key));
+			return insHistShown;
+		}
+
+		private static DbProcedure ToProcedure(long patNum,ProcedureInsuranceHistoryDate procedureInsuranceHistoryDate) {
+			//Only the two that are history. Another value must not make a date that can be changed.
+			ProcStat procStat=procedureInsuranceHistoryDate.ProcStatus switch {
+				nameof(ProcStat.EO) => ProcStat.EO,
+				nameof(ProcStat.C) => ProcStat.C,
+				_ => throw ApiRowValues.MakeInvalidAnswer(ApiOperations.GetProcedureInsuranceHistoryEdit.OperationId,nameof(ProcedureInsuranceHistoryDate.ProcStatus)),
+			};
+			return new DbProcedure { PatNum=patNum,ProcNum=procedureInsuranceHistoryDate.ProcNum,ProcStatus=procStat,CodeNum=procedureInsuranceHistoryDate.CodeNum,Surf=procedureInsuranceHistoryDate.Surf,
+				ProcDate=procedureInsuranceHistoryDate.ProcDate?.ToDateTime(TimeOnly.MinValue)??DateTime.MinValue,
+				DateEntryC=procedureInsuranceHistoryDate.DateEntryC?.ToDateTime(TimeOnly.MinValue)??DateTime.MinValue };
 		}
 
 		///<summary>The window's changes, in one request; the user has said already that removed dates may go. Returns what was not saved and why, and the dates saved that the

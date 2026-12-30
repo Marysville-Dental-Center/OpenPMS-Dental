@@ -8,19 +8,18 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
 using OpenPmsDentalBusiness.Api.Rows;
-using DbClaimProc=OpenPmsDentalBusiness.ClaimProc;
 using DbInsPending=OpenPmsDentalBusiness.InsPending;
 using DbInsPlan=OpenPmsDentalBusiness.InsPlan;
 using DbInsSub=OpenPmsDentalBusiness.InsSub;
 using DbPatient=OpenPmsDentalBusiness.Patient;
 using DbPatPlan=OpenPmsDentalBusiness.PatPlan;
-using DbProcedure=OpenPmsDentalBusiness.Procedure;
 
 namespace ApiTrialTests.Reads {
 	public static class CoverageReads {
 		public static IEnumerable<ReadTrial> Get() {
-			yield return new ReadTrial("Insurance History") { Covers=new[] { "InsHistDates.GetProcsForInsSub" },
-				Operations=new[] { ApiRowTables.Get<DbClaimProc>().List!,ApiRowTables.Get<DbProcedure>().List! },Rights=new[] { EnumPermType.AccountModule,EnumPermType.TPModule },Cases=GetHistoryCases };
+			yield return new ReadTrial("Insurance History") { Covers=new[] { "InsHistDates.GetShown" },
+				Operations=new[] { ApiOperations.GetProcedureInsuranceHistoryEdit },Rights=new[] { EnumPermType.FamilyModule,EnumPermType.ChartModule,EnumPermType.TPModule,EnumPermType.AccountModule,EnumPermType.ClaimView,
+					EnumPermType.InsuranceVerification,EnumPermType.InsPlanEdit },Cases=GetHistoryCases };
 			yield return new ReadTrial("The subscriptions of a subscriber") { Covers=new[] { "SubscriberPlans.GetSubs","SubscriberPlans.ReadPatPlans" },
 				Operations=new[] { ApiRowTables.Get<DbInsSub>().List!,ApiRowTables.Get<DbInsPlan>().List!,ApiRowTables.Get<DbPatPlan>().List! },
 				Rights=new[] { EnumPermType.FamilyModule,EnumPermType.ClaimView },Cases=GetSubscriberCases };
@@ -46,6 +45,13 @@ namespace ApiTrialTests.Reads {
 				.Distinct().ToList();
 		}
 
+		///<summary>The rows with their dates, and what the window needs to know of each.</summary>
+		private static string ToText(InsHistShown insHistShown) {
+			return "Other rows: "+insHistShown.HasOtherRows+"\n"+string.Join("\n",insHistShown.DictProceduresByRow.Select(x => x.Key+(insHistShown.HashSetRowsWithoutCode.Contains(x.Key) ? " without a code" : "")+": "
+				+string.Join("; ",x.Value.Select(y => string.Join("|",y.ProcNum,y.ProcStatus,y.CodeNum,y.Surf,y.ProcDate.Year<1880 ? "" : y.ProcDate.ToString("yyyy-MM-dd"),
+					y.DateEntryC.Year<1880 ? "" : y.DateEntryC.ToString("yyyy-MM-dd"))))));
+		}
+
 		private static string ToText(InsPendingReviewData? insPendingReviewData) {
 			if(insPendingReviewData==null) {
 				return "gone";
@@ -66,11 +72,7 @@ namespace ApiTrialTests.Reads {
 			List<long> listPatPlanNums=readData.GetNums(MakeCommand(ClaimProcStatus.InsHist)).Concat(readData.GetNums(MakeCommand(ClaimProcStatus.Received)))
 				.Concat(readData.GetNums("SELECT PatPlanNum FROM patplan LEFT JOIN claimproc ON claimproc.InsSubNum=patplan.InsSubNum WHERE claimproc.ClaimProcNum IS NULL ORDER BY PatPlanNum LIMIT 1")).Distinct().ToList();
 			foreach(DbPatPlan patPlan in listPatPlanNums.Select(PatPlans.GetByPatPlanNum)) {
-				yield return new ReadCase("PatPlanNum "+patPlan.PatPlanNum,() => InsHistDates.GetProcsForInsSub(patPlan.PatNum,patPlan.InsSubNum,out _));
-				yield return new ReadCase("PatPlanNum "+patPlan.PatPlanNum+", the insurance's rows",() => {
-					InsHistDates.GetProcsForInsSub(patPlan.PatNum,patPlan.InsSubNum,out List<DbClaimProc> listClaimProcs);
-					return listClaimProcs;
-				});
+				yield return new ReadCase("PatPlanNum "+patPlan.PatPlanNum,() => ToText(InsHistDates.GetShown(patPlan.PatNum,patPlan.InsSubNum,InsHistCategories.GetAll())));
 			}
 		}
 
