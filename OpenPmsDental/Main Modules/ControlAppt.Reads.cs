@@ -10,6 +10,7 @@ using CodeBase;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.AppointmentsArea;
+using OpenPmsDentalBusiness.Api.TasksArea;
 
 namespace OpenPmsDental {
 	public partial class ControlAppt {
@@ -122,6 +123,7 @@ namespace OpenPmsDental {
 				_screenLoadNotice=new ScreenLoadNotice(TimeProvider.System,PeriodInvoke,PeriodNoticeShow,Lan.g(this,"Loading..."));
 				_appointmentPeriodScreen=new AppointmentPeriodScreen(new ApiScreenSurroundings { ActionInvoke=PeriodInvoke },PeriodDraw,PeriodStateChanged);
 				contrApptPanel.FuncGetAppointment=GetAppointmentShown;
+				contrApptPanel.FuncGetPictureDocNum=x => GetRowShown(x)?.PictureDocNum??0;
 				contrApptPanel.FuncBeginSaves=SavesOfPeriod;
 				pinBoard.FuncBeginSaves=SavesOfPeriod;
 				Disposed+=(sender,e) => {
@@ -267,6 +269,29 @@ namespace OpenPmsDental {
 				return appointmentPeriodRow.Appointment.Copy();
 			}
 			return Appointments.GetOneApt(aptNum);
+		}
+
+		private AppointmentPeriodRow? GetRowShown(long aptNum) {
+			return _appointmentPeriodScreen?.Shown is AppointmentPeriodData appointmentPeriodData && appointmentPeriodData.DictRows.TryGetValue(aptNum,out AppointmentPeriodRow? appointmentPeriodRow) ? appointmentPeriodRow : null;
+		}
+
+		private bool IsRecallAppointmentShown(Appointment appointment) {
+			return GetRowShown(appointment?.AptNum??0)?.IsRecallAppointment??Appointments.IsRecallAppointment(appointment);//FALLBACK until getAppointmentPeriod.IsRecallAppointment
+		}
+
+		///<summary>For CareCredit: what the patient is expected to pay for the appointment.</summary>
+		private decimal GetPatientPortionShown(Appointment appointment) {
+			return GetRowShown(appointment.AptNum)?.PatientPortion??Appointments.GetEstPatientPortion(appointment);
+		}
+
+		///<summary>A blockout is looked for among those that are drawn, and its save looks for the others by itself. Null, and they are read, while the schedule is read or saved past the API.</summary>
+		private List<Schedule>? GetSchedulesInTheWay() {
+			return IsPeriodReadThroughApi && AppointmentCalls.IsOn() ? contrApptPanel.ListSchedules : null;
+		}
+
+		///<summary>For the tabs of the tasks: read through the API they bring the notes themselves.</summary>
+		private static List<TaskNote> GetNotesOfReminder(long taskNum) {
+			return TaskReads.IsOn() ? new List<TaskNote>() : TaskNotes.GetForTask(taskNum);
 		}
 
 		///<summary>The version of the appointment as the schedule shows it; "" when it came from the database.</summary>

@@ -560,6 +560,117 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(3,listMessages.Count(x => x.Contains("What is in this operatory is not shown to you. Nothing can be put into it.",StringComparison.Ordinal)),string.Join(" | ",listMessages));
 		}
 
+		#region What is drawn is not read again
+		///<summary>A blockout as the days bring it, stored for its save too.</summary>
+		private static Schedule AddBlockout(ModuleRig moduleRig,long scheduleNum,double hour,long opNum,long blockoutType) {
+			Schedule schedule=new Schedule { ScheduleNum=scheduleNum,SchedDate=_date,StartTime=TimeSpan.FromHours(hour),StopTime=TimeSpan.FromHours(hour+1),SchedType=ScheduleType.Blockout,BlockoutType=blockoutType,Note="",
+				Ops=new List<long> { opNum } };
+			System.Text.Json.Nodes.JsonObject jsonObject=ApiRowValues.ToJson(ApiRowTables.Get<Schedule>(),schedule);
+			jsonObject["OperatoryNums"]=AppointmentCalls.ToArray(schedule.Ops);
+			moduleRig.Kit!.Api.Documents["/schedules/"+scheduleNum+"/Block"]=jsonObject;
+			System.Text.Json.Nodes.JsonObject jsonObjectDrawn=jsonObject.DeepClone().AsObject();
+			jsonObjectDrawn["ETag"]=FakeSetupListsApi.ETagOf(jsonObject);
+			moduleRig.Practice!.DictParts["Schedules"].AsArray().Add((System.Text.Json.Nodes.JsonNode)jsonObjectDrawn);
+			return schedule;
+		}
+
+		private static string[] GetReadsOf(List<string> listCommands,string tables) {
+			return listCommands.Where(x => System.Text.RegularExpressions.Regex.IsMatch(x,@"(FROM|JOIN) ("+tables+@")\b",System.Text.RegularExpressions.RegexOptions.IgnoreCase)).ToArray();
+		}
+
+		///<summary>READS-APPT, 8: a blockout is pasted and dragged by what is drawn; what the schedule doesn't show the save looks for, and asks. "Do Not Schedule" is known at the double click.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void Blockouts_ArePastedAndDragged_ByWhatIsDrawn() {
+			long defNum=0;
+			List<string> listMessages=new List<string>();
+			List<string> listCommands=new List<string>();
+			List<string> listBodies=new List<string>();
+			try {
+				ScratchDb.Connect(_dbName);
+				defNum=OpenPmsDentalBusiness.Crud.DefCrud.Insert(new Def { Category=DefCat.BlockoutTypes,ItemName="Example lunch",ItemValue="NS",ItemOrder=80,ItemColor=Color.LightGray });
+				Defs.RefreshCache();
+				listMessages=WindowRig.Run(() => {
+					using ModuleRig moduleRig=new ModuleRig(isApi:true);
+					Schedule scheduleLunch=AddBlockout(moduleRig,25,12,_opNumA,defNum);
+					AddBlockout(moduleRig,26,15,_opNumB,defNum);
+					moduleRig.Kit!.Api.Serve(ApiOperations.CreateBlockout,call => {
+						listBodies.Add((string?)call.Body["StartTime"]+" "+call.Body["OperatoryNums"]!.ToJsonString());
+						return new System.Text.Json.Nodes.JsonObject { ["ScheduleNum"]=27 };
+					});
+					moduleRig.Kit.Api.Serve(ApiOperations.MoveBlockout,call => {
+						listBodies.Add((string?)call.Body["Kind"]+" "+(string?)call.Body["StartTime"]);
+						return new System.Text.Json.Nodes.JsonObject { ["ScheduleNum"]=25 };
+					},call => "/schedules/25/Block");
+					moduleRig.ShowDay(_date);
+					WindowRig.Set(moduleRig.Module,"_scheduleBlockoutClipboard",scheduleLunch.Copy());
+					void Paste(double hour,long opNum) {
+						WindowRig.Set(moduleRig.Module,"_opNumClickedBlockout",opNum);
+						WindowRig.Set(moduleRig.Module,"_dateTimeClickedBlockout",_date.AddHours(hour));
+						WindowRig.Call(moduleRig.Module,"menuBlockPaste_Click");
+					}
+					Schedule scheduleDrawn=moduleRig.Panel.ListSchedules.Single(x => x.ScheduleNum==25);
+					listCommands=ClaimWindowRig.Listen(() => {
+						Paste(16,_opNumA);
+						Paste(14.5,_opNumB);//over the other one
+						WindowRig.CallWith(moduleRig.Module,"contrApptPanel_BlockoutDropped",new BlockoutDroppedEventArgs(scheduleDrawn,_opNumA,_date,TimeSpan.FromHours(13),_opNumA,BlockoutDragKind.Move));
+						DoubleClickSchedule(moduleRig.Panel,_opNumA,TimeSpan.FromHours(12));
+					});
+				});
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM definition WHERE DefNum="+defNum);
+				Defs.RefreshCache();
+			}
+			Assert.AreEqual("16:00:00 ["+_opNumA+"]|Move 13:00:00",string.Join("|",listBodies),string.Join(" | ",listMessages));
+			Assert.AreEqual(2,listMessages.Count,string.Join(" | ",listMessages));
+			StringAssert.Contains(listMessages[0],"Blockouts not allowed to overlap.");
+			StringAssert.Contains(listMessages[1],"Appointment cannot be created on a blockout");
+			CollectionAssert.AreEqual(new string[0],GetReadsOf(listCommands,"schedule|scheduleop|appointment"));
+		}
+
+		///<summary>READS-APPT, 8: the picture in the bubble by the number that came with the day, in the background; the amount for CareCredit and whether it is a recall as the day says them.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void TheBubblesPicture_AndTheAmount_ComeWithoutTheDatabase() {
+			byte[] bytesPicture;
+			using(Bitmap bitmap=new Bitmap(100,100))
+			using(MemoryStream memoryStream=new MemoryStream()) {
+				using(Graphics graphics=Graphics.FromImage(bitmap)) {
+					graphics.Clear(Color.SeaGreen);
+				}
+				bitmap.Save(memoryStream,ImageFormat.Png);
+				bytesPicture=memoryStream.ToArray();
+			}
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				Func<long,AppointmentPeriodPatient> funcGetPatient=moduleRig.Practice!.FuncGetPatient;
+				moduleRig.Practice.FuncGetPatient=patNum => {
+					AppointmentPeriodPatient appointmentPeriodPatient=funcGetPatient(patNum);
+					appointmentPeriodPatient.PictureDocNum=77;
+					return appointmentPeriodPatient;
+				};
+				moduleRig.Practice.FuncGetFacts=_ => new AppointmentInPeriod { PatientPortion=61.5m };
+				Func<RecordedRequest,FakeRawAnswer?>? funcRaw=moduleRig.Kit!.Server.FuncRaw;
+				moduleRig.Kit.Server.FuncRaw=x => x.PathAndQuery.EndsWith("/documents/77/Thumbnail",StringComparison.Ordinal) ? new FakeRawAnswer { Status=200,ContentType="image/png",Body=bytesPicture } : funcRaw?.Invoke(x);
+				moduleRig.ShowDay(_date);
+				Appointment appointment=_dictAppointments["Anna"];
+				MethodInfo methodInfoPicture=typeof(ControlApptPanel).GetMethod("GetBubblePicture",BindingFlags.Instance|BindingFlags.NonPublic)!;
+				Bitmap? GetPicture() => (Bitmap?)methodInfoPicture.Invoke(moduleRig.Panel,new object[] { appointment.AptNum,appointment.PatNum });
+				List<string> listCommands=ClaimWindowRig.Listen(() => {
+					Assert.IsNull(GetPicture(),"It is on its way, and the window does not wait.");
+					Bitmap? bitmapShown=null;
+					moduleRig.WaitUntil(() => (bitmapShown=GetPicture())!=null,"the picture");
+					Assert.AreEqual(Color.SeaGreen.ToArgb(),bitmapShown!.GetPixel(50,50).ToArgb());
+					bitmapShown.Dispose();
+					Assert.AreEqual(61.5m,typeof(ControlAppt).GetMethod("GetPatientPortionShown",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(moduleRig.Module,new object[] { appointment }));
+				});
+				Assert.AreEqual(1,moduleRig.GetCalls().Count(x => x=="GET /documents/77/Thumbnail"));
+				CollectionAssert.AreEqual(new string[0],GetReadsOf(listCommands,"document|procedurelog|appointment"));
+			});
+		}
+		#endregion What is drawn is not read again
+
 		///<summary>In the coordinates of the module.</summary>
 		private static Point GetPointOnSchedule(ControlApptPanel controlApptPanel,long opNum,TimeSpan time) {
 			float Get(string method,float value) => (float)typeof(ControlApptPanel).GetMethod(method,System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic,new[] { typeof(float) })!.Invoke(controlApptPanel,new object[] { value })!;

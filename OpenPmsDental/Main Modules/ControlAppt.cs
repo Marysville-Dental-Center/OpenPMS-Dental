@@ -1036,7 +1036,7 @@ namespace OpenPmsDental {
 			ApptBreakSelection apptBreakSelection=ApptBreakSelection.None;
 			bool hasBrokenProcs=AppointmentL.HasBrokenApptProcs();//When true, we show FormApptBreak.cs
 			if(hasBrokenProcs) {//If true, user cannot get here from right click 'Break Appointment' directly.
-				using FormApptBreak formApptBreak=new FormApptBreak(appointment);
+				using FormApptBreak formApptBreak=new FormApptBreak(appointment) { FuncIsRecallAppointment=() => IsRecallAppointmentShown(appointment) };
 				if(formApptBreak.ShowDialog()!=DialogResult.OK) {
 					if(formApptBreak.ApptBreakSelection_==ApptBreakSelection.Delete) {
 						//User wants to delete the appointment.
@@ -1325,7 +1325,7 @@ namespace OpenPmsDental {
 			if(!AppointmentL.ValidateApptUnsched(appointment)) {
 				return;
 			}
-			if(PrefC.GetBool(PrefName.UnscheduledListNoRecalls) && Appointments.IsRecallAppointment(appointment)) {
+			if(PrefC.GetBool(PrefName.UnscheduledListNoRecalls) && IsRecallAppointmentShown(appointment)) {
 				if(MsgBox.Show(this,MsgBoxButtons.YesNo,"Recall appointments cannot be sent to the Unscheduled List.\r\nDelete appointment instead?")) {
 					butDelete_Click(showPrompt:false);
 				}
@@ -2052,7 +2052,7 @@ namespace OpenPmsDental {
 			Task taskReminder=((Task)row.Tag).Copy();
 			if(clickedCol==0){//check tasks off
 				if(PrefC.GetBool(PrefName.TasksNewTrackedByUser)) {
-					long userNumInbox=TaskLists.GetMailboxUserNum(taskReminder.TaskListNum);
+					long userNumInbox=TaskReads.IsOn() ? Userods.GetFirstOrDefault(x => x.TaskListInBox!=0 && x.TaskListInBox==taskReminder.TaskListNum)?.UserNum??0 : TaskLists.GetMailboxUserNum(taskReminder.TaskListNum);
 					if(userNumInbox != 0 && userNumInbox != Security.CurUser.UserNum) {
 						MsgBox.Show(this,"Not allowed to mark off tasks in someone else's inbox.");
 						return;
@@ -2061,7 +2061,7 @@ namespace OpenPmsDental {
 					//might be able to check this:
 					//if(task.IsUnread) {
 					//But seems safer to go to db.
-					if(TaskUnreads.IsUnread(Security.CurUser.UserNum,taskReminder)) {
+					if(TaskReads.IsOn() ? taskReminder.IsUnread : TaskUnreads.IsUnread(Security.CurUser.UserNum,taskReminder)) {
 						List<long> listSignalNums=new List<long>();
 						if(TaskCalls.IsOn()) {//MA-ROUTE-TASKS
 							if(!SetupListsL.TrySave(() => listSignalNums=TaskSaves.MarkRead(taskReminder)?.ListSignalNums??new List<long>())) {
@@ -2078,7 +2078,7 @@ namespace OpenPmsDental {
 						if(!TaskCalls.IsOn()) {
 							listSignalNums.Add(Signalods.SetInvalid(InvalidType.Task,KeyType.Task,taskReminder.TaskNum));
 						}
-						UserControlTasks.RefillLocalTaskGrids(taskReminder,TaskNotes.GetForTask(taskReminder.TaskNum),listSignalNums);
+						UserControlTasks.RefillLocalTaskGrids(taskReminder,GetNotesOfReminder(taskReminder.TaskNum),listSignalNums);
 					}
 					return;
 					//if already read, nothing else to do.  If done, nothing to do
@@ -2105,7 +2105,7 @@ namespace OpenPmsDental {
 					if(!TaskCalls.IsOn()) {
 						listSignalNums.Add(Signalods.SetInvalid(InvalidType.Task,KeyType.Task,taskReminder.TaskNum));
 					}
-					UserControlTasks.RefillLocalTaskGrids(taskReminder,TaskNotes.GetForTask(taskReminder.TaskNum),listSignalNums);
+					UserControlTasks.RefillLocalTaskGrids(taskReminder,GetNotesOfReminder(taskReminder.TaskNum),listSignalNums);
 				}
 			}
 		}
@@ -2130,7 +2130,7 @@ namespace OpenPmsDental {
 				MessageBox.Show(ex.Message);//the task is as it was
 				return;
 			}
-			UserControlTasks.RefillLocalTaskGrids(task,TaskNotes.GetForTask(task.TaskNum),listSignalNums);
+			UserControlTasks.RefillLocalTaskGrids(task,GetNotesOfReminder(task.TaskNum),listSignalNums);
 			gridReminders.BeginUpdate();
 			gridReminders.ListGridRows.RemoveAt(gridReminders.GetSelectedIndex());
 			gridReminders.EndUpdate();
@@ -2198,7 +2198,7 @@ namespace OpenPmsDental {
 			toolStripMenuItem.Tag=contrApptPanel.SelectedAptNum;//Refresh later, just in case.
 			ToolStripItem item=null;
 			bool dontAllowUnscheduled=PrefC.GetBool(PrefName.UnscheduledListNoRecalls) 
-				&& Appointments.IsRecallAppointment(GetAppointmentShown(contrApptPanel.SelectedAptNum));
+				&& IsRecallAppointmentShown(GetAppointmentShown(contrApptPanel.SelectedAptNum));
 			BrokenApptProcedure brokenApptProcs=(BrokenApptProcedure)PrefC.GetInt(PrefName.BrokenApptProcedure);
 			if(brokenApptProcs.In(BrokenApptProcedure.Missed,BrokenApptProcedure.Both)) {
 				if(dontAllowUnscheduled) {
@@ -2382,13 +2382,13 @@ namespace OpenPmsDental {
 				case MenuItemNames.CareCreditAcceptDeclineOffer:
 					appointment=GetAppointmentShown(contrApptPanel.SelectedAptNum);
 					if(ApptIsNull(appointment)) { return; }
-					decimal total=Appointments.GetEstPatientPortion(appointment);
+					decimal total=GetPatientPortionShown(appointment);
 					CareCreditL.LaunchQuickScreenIndividualPage(Patients.GetPat(appointment.PatNum),appointment.ProvNum,appointment.ClinicNum,(double)total);
 					break;
 				case MenuItemNames.CareCreditApplicationNeeded:
 					appointment=GetAppointmentShown(contrApptPanel.SelectedAptNum);
 					if(ApptIsNull(appointment)) { return; }
-					total=Appointments.GetEstPatientPortion(appointment);
+					total=GetPatientPortionShown(appointment);
 					CareCreditL.LaunchCreditApplicationPage(Patients.GetPat(appointment.PatNum),appointment.ProvNum,appointment.ClinicNum,(double)total,(double)total);
 					break;
 				/*case MenuItemNames.BringOverlapToFront:
@@ -2686,7 +2686,7 @@ namespace OpenPmsDental {
 			}
 			schedule.ScheduleNum=0;//Because Schedules.Overlaps() ignores matching ScheduleNums and we used the Copy() function above. Also, we insert below, so a new key will be created anyway.
 			List<Schedule> listSchedulesOverlap;
-			if(Schedules.Overlaps(schedule,out listSchedulesOverlap)) {
+			if(Schedules.Overlaps(schedule,out listSchedulesOverlap,GetSchedulesInTheWay())) {
 				if(!PrefC.GetBool(PrefName.ReplaceExistingBlockout) || !Schedules.IsAppointmentBlocking(schedule.BlockoutType)) {
 					MsgBox.Show(this,"Blockouts not allowed to overlap.");
 					return;
@@ -2704,7 +2704,7 @@ namespace OpenPmsDental {
 				}
 			}
 			AppointmentL.TrySave(this,() => {
-				Schedules.SaveBlockout(schedule,listSchedulesOverlap,BlockoutAction.Paste);
+				Schedules.SaveBlockout(schedule,listSchedulesOverlap,BlockoutAction.Paste,funcAsk:AppointmentL.Ask);
 				if(!AppointmentCalls.IsOn()) {
 					Schedules.BlockoutLogHelper(BlockoutAction.Paste,schedule);
 				}

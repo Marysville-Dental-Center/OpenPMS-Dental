@@ -3,12 +3,14 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
 using System.Data;
 using System.Drawing;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api.ImagesArea;
 
 namespace OpenPmsDental.UI {
 	public partial class ControlApptPanel {
@@ -30,6 +32,62 @@ namespace OpenPmsDental.UI {
 		[Browsable(false)]
 		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
 		public Func<IDisposable?>? FuncBeginSaves { get; set; }
+
+		///<summary>The number of the patient's picture for an appointment that is drawn, 0 for none. The Appointments module gives it from what it shows; without it the picture is looked for in the database.</summary>
+		[Browsable(false)]
+		[DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
+		public Func<long,long>? FuncGetPictureDocNum { get; set; }
+
+		///<summary>The blockouts that are drawn of that day in that operatory (0: in any), for the checks before something is saved, which the API makes again. Null, and they are read, while the schedule is
+		///read from the database.</summary>
+		private List<Schedule>? GetBlockoutsShown(DateTime dateTime,long opNum) {
+			return FuncGetAppointment==null ? null : ListSchedules.FindAll(x => x.SchedType==ScheduleType.Blockout && x.SchedDate.Date==dateTime.Date && (opNum==0 || x.Ops.Contains(opNum)));
+		}
+
+		#region The picture in the bubble
+		private long _docNumBubble;
+		private Bitmap? _bitmapBubblePicture;
+
+		///<summary>It comes in the background, and the bubble is drawn again with it. Null: none, or not here yet. The caller disposes it.</summary>
+		private Bitmap? GetBubblePicture(long aptNum,long patNum) {
+			long docNum=FuncGetPictureDocNum!(aptNum);
+			if(docNum==_docNumBubble) {
+				return _bitmapBubblePicture==null ? null : new Bitmap(_bitmapBubblePicture);
+			}
+			_docNumBubble=docNum;
+			_bitmapBubblePicture?.Dispose();
+			_bitmapBubblePicture=null;
+			if(docNum==0) {
+				return null;
+			}
+			System.Threading.Tasks.Task.Run(() => {
+				Bitmap bitmap=ImageFiles.GetSmallPicture(docNum,0,patNum,"","","");//"not available" when there is none
+				try {
+					BeginInvoke(() => ShowBubblePicture(docNum,bitmap));
+				}
+				catch(InvalidOperationException) {//closed meanwhile
+					bitmap.Dispose();
+				}
+			});
+			return null;
+		}
+
+		private void ShowBubblePicture(long docNum,Bitmap bitmap) {
+			if(IsDisposed || docNum!=_docNumBubble) {
+				bitmap.Dispose();
+				return;
+			}
+			_bitmapBubblePicture=bitmap;
+			int idxAppt=HitTestApptOrMirror(_pointBubbleTimer,out bool isMirror);
+			if(idxAppt==-1 || idxAppt!=_bubbleApptIdx) {
+				return;
+			}
+			bool isVisible=_isBubbleVisible;
+			_bubbleApptIdx=-1;//or it only moves
+			BubbleDraw(_pointBubbleTimer,idxAppt,isMirror);
+			_isBubbleVisible|=isVisible && _bubbleApptIdx==idxAppt;
+		}
+		#endregion The picture in the bubble
 
 		private Appointment? GetAppointment(long aptNum) {
 			return FuncGetAppointment==null ? Appointments.GetOneApt(aptNum) : FuncGetAppointment(aptNum);

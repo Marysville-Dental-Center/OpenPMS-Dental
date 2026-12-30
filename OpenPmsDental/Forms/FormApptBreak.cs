@@ -13,6 +13,8 @@ namespace OpenPmsDental {
 		public ApptBreakSelection ApptBreakSelection_;
 		public ProcedureCode ProcedureCodeSelected;
 		private readonly Appointment _appointment;
+		///<summary>From whoever shows the appointment and knows it already (READS-APPT). Null: it is read.</summary>
+		public Func<bool> FuncIsRecallAppointment { get; set; }
 
 		public FormApptBreak(Appointment appointment) {
 			InitializeComponent();
@@ -42,7 +44,7 @@ namespace OpenPmsDental {
 			if(!ValidateSelection()) {
 				return;
 			}
-			if(PrefC.GetBool(PrefName.UnscheduledListNoRecalls) && Appointments.IsRecallAppointment(_appointment)) {
+			if(PrefC.GetBool(PrefName.UnscheduledListNoRecalls) && (FuncIsRecallAppointment?.Invoke()??Appointments.IsRecallAppointment(_appointment))) {
 				if(MsgBox.Show(this,MsgBoxButtons.YesNo,"Recall appointments cannot be sent to the Unscheduled List.\r\nDelete appointment instead?")) {
 					ApptBreakSelection_=ApptBreakSelection.Delete;//Set to delete so the parent form can handle the delete. 
 					DialogResult=DialogResult.Cancel;

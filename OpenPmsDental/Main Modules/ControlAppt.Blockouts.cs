@@ -42,7 +42,8 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,plan.Refusal??BlockoutMove.TEXT_CHANGED);
 				return;
 			}
-			Schedule? scheduleCurrent=BlockoutMove.GetFromDb(e.ScheduleDrawn.ScheduleNum);
+			List<Schedule>? listSchedulesShown=GetSchedulesInTheWay();//READS-APPT: the save is refused when the blockout is no longer as drawn
+			Schedule? scheduleCurrent=listSchedulesShown==null ? BlockoutMove.GetFromDb(e.ScheduleDrawn.ScheduleNum) : e.ScheduleDrawn.Copy();
 			if(BlockoutMove.CheckFresh(e.ScheduleDrawn,scheduleCurrent)!=null || scheduleCurrent==null) {
 				MsgBox.Show(this,BlockoutMove.TEXT_CHANGED);
 				RefreshPeriodSchedules();
@@ -50,7 +51,7 @@ namespace OpenPmsDental {
 			}
 			Schedule scheduleNew=plan.ScheduleNew;
 			List<Schedule> listSchedulesOverlap;
-			bool isReplacing=Schedules.Overlaps(scheduleNew,out listSchedulesOverlap);
+			bool isReplacing=Schedules.Overlaps(scheduleNew,out listSchedulesOverlap,listSchedulesShown);
 			if(isReplacing) {
 				if(!PrefC.GetBool(PrefName.ReplaceExistingBlockout) || !Schedules.IsAppointmentBlocking(scheduleNew.BlockoutType)) {
 					MsgBox.Show(this,"Blockouts not allowed to overlap.");
@@ -65,7 +66,7 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
-			string? question=BlockoutMove.GetAppointmentQuestion(scheduleCurrent,scheduleNew,x => Lan.g(this,x));
+			string? question=listSchedulesShown==null ? BlockoutMove.GetAppointmentQuestion(scheduleCurrent,scheduleNew,x => Lan.g(this,x)) : null;//else the save asks it
 			if(question!=null && !MsgBox.Show(MsgBoxButtons.YesNo,question)) {
 				return;
 			}

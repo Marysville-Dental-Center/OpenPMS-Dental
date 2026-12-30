@@ -302,7 +302,7 @@ namespace OpenPmsDental {
 				_listProceduresForAppointment=Procedures.GetProcsForApptEdit(_appointment);
 			}
 			if(proceduresDeleted!.Deleted.Count>0) {
-				Appointments.SetProcDescript(_appointment,_listProceduresForAppointment);
+				Appointments.SetProcDescript(_appointment,_listProceduresForAppointment,_appointmentEditData?.ProcNumsLingualClassV);
 				_appointmentOld.ProcDescript=_appointment.ProcDescript;
 				_appointmentOld.ProcsColored=_appointment.ProcsColored;
 			}

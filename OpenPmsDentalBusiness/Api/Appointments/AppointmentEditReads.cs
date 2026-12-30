@@ -115,6 +115,10 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		///<summary>There are log entries older than those of the answer.</summary>
 		public bool HasMoreComms { get; }
 		public bool IsHL7MessageSent { get; }
+		///<summary>As AppointmentPeriodRow.IsRecallAppointment, of the appointment as it is stored.</summary>
+		public bool? IsRecallAppointment { get; }
+		///<summary>Of the procedures those that are a lingual Class V.</summary>
+		public HashSet<long> ProcNumsLingualClassV { get; }
 		///<summary>The subscriptions of the patient's coverage whose plan is gone: the coverage is not in the answer, and they are to be repaired.</summary>
 		public IReadOnlyList<long> ListInsSubNumsToRepair { get; }
 
@@ -140,6 +144,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			if(isStored) {
 				Appointment=(Appointment)ApiRowValues.FromRead(ApiRowTables.Get<Appointment>(),jsonObject[nameof(window.Appointment)]!.AsObject(),_operationId);
 				Appointment.ETagShown=window.Appointment!.ETag;
+				IsRecallAppointment=AppointmentPeriodRow.ReadIsRecall(jsonObject[nameof(window.Appointment)]!.AsObject());
 			}
 			Patient=MakePatient(window.Patient);
 			Patient.EstBalance=(double)window.Balances!.EstBalance;
@@ -152,6 +157,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			IsHL7MessageSent=window.IsHL7MessageSent==true;
 			ListInsSubNumsToRepair=window.InvalidPatPlans.Where(x => x.PatNum==Patient.PatNum && !x.IsSubscriptionGone).Select(x => x.InsSubNum).Distinct().ToList();
 			LoadData.ListProceduresForAppointment=MakeProcedures(window.Procedures,jsonObject);
+			ProcNumsLingualClassV=window.Procedures.Where(x => x.IsLingualClassV==true).Select(x => x.ProcNum??0).ToHashSet();
 			DictProcedureETags=window.Procedures.GroupBy(x => x.ProcNum??0).ToDictionary(x => x.Key,x => x.First().ETag);
 			LoadData.ListProcPortions=window.Procedures.Select(x => new Appointments.ProcPortion { ProcNum=x.ProcNum??0,
 				Amount=x.PatientPortion??throw ApiRowValues.MakeInvalidAnswer(_operationId,nameof(x.PatientPortion)) }).ToList();

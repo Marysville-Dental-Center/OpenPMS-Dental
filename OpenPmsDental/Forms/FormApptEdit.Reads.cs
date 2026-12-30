@@ -15,6 +15,7 @@ using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using OpenPmsDentalBusiness.Api.InsuranceSetup;
 using OpenPmsDentalBusiness.Api.Procs;
 using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.Api.TasksArea;
 using Task=System.Threading.Tasks.Task;
 
 namespace OpenPmsDental {
@@ -364,6 +365,19 @@ namespace OpenPmsDental {
 			}
 			(List<ClaimProcHist> listClaimProcHists,List<ClaimProcHist> listClaimProcHistsLoop)=GetHists();
 			return new FormProcEdit(procedure,_patient,_family) { ListClaimProcHists=listClaimProcHists,ListClaimProcHistsLoop=listClaimProcHistsLoop };
+		}
+
+		///<summary>The tasks of the appointment, done or not. False, having said why, when there is no answer.</summary>
+		private bool Reads_GetTasks(out List<OpenPmsDentalBusiness.Task> listTasks) {
+			if(!TaskReads.IsOn()) {
+				listTasks=Tasks.GetMany(_appointment.AptNum);
+				return true;
+			}
+			List<OpenPmsDentalBusiness.Task> listTasksRead=new List<OpenPmsDentalBusiness.Task>();
+			long aptNum=_appointment.AptNum;
+			bool isRead=ApiListWindow.TryRead(this,() => listTasksRead=TaskSideReads.ReadAppointmentAsync(aptNum,System.Threading.CancellationToken.None).GetAwaiter().GetResult().Select(x => x.Task).ToList());
+			listTasks=listTasksRead;
+			return isRead;
 		}
 
 		///<summary>The answer has the columns that the window shows; a message or another window can need the others.</summary>

@@ -2339,14 +2339,14 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>One procedure as an appointment's procedure text shows it: "#12-MOD-" and the code's abbreviation for a surface, "#12-" for a
 		///tooth, the quadrant, sextant or arch, or the abbreviation alone. AUTONOTE-PROCS: taken out of SetProcDescript, which calls it.</summary>
-		public static string GetProcDescriptOne(Procedure proc,ProcedureCode procedureCode) {
+		public static string GetProcDescriptOne(Procedure proc,ProcedureCode procedureCode,HashSet<long> hashSetLingualClassV=null) {
 			string procDescOne="";
 			string displaySurf;
 			if(procedureCode.TreatArea==TreatmentArea.Sextant) {
 				displaySurf=Tooth.GetSextant(proc.Surf,(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers));
 			}
 			else {
-				displaySurf=ProcLingualClassVs.SurfToDisplay(proc);//Fixes surface display for Canadian users; LINGUAL-V: L5 and B5
+				displaySurf=hashSetLingualClassV==null ? ProcLingualClassVs.SurfToDisplay(proc) : ProcLingualClassVs.SurfToDisplay(proc,hashSetLingualClassV.Contains(proc.ProcNum));//Fixes surface display for Canadian users; LINGUAL-V: L5 and B5
 			}
 			switch(procedureCode.TreatArea) {
 				case TreatmentArea.Surf:
@@ -2376,7 +2376,9 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Manipulates ProcDescript and ProcsColored on the appointment passed in.  Does not update the database.
 		///Pass in the list of procs attached to the appointment to avoid a db call to the procedurelog table.</summary>
-		public static void SetProcDescript(Appointment appointment,List<Procedure> listProcedures = null) {
+		///<param name="hashSetLingualClassV">Those of the procedures that are a lingual Class V, where the caller has them (READS-APPT): then nothing is read, and the previous dates that ProcsColored can have
+		///are left out. The API works out both columns by itself at each save.</param>
+		public static void SetProcDescript(Appointment appointment,List<Procedure> listProcedures = null,HashSet<long> hashSetLingualClassV=null) {
 			appointment.ProcDescript="";
 			appointment.ProcsColored="";
 			if(listProcedures == null) {
@@ -2394,7 +2396,7 @@ namespace OpenPmsDentalBusiness{
 				if(!string.IsNullOrEmpty(appointment.ProcDescript)) {
 					appointment.ProcDescript+=", ";
 				}
-				string procDescOne=GetProcDescriptOne(proc,procedureCode);
+				string procDescOne=GetProcDescriptOne(proc,procedureCode,hashSetLingualClassV);
 				appointment.ProcDescript+=procDescOne;
 				//Color and previous date are determined by ProcApptColor object
 				ProcApptColor procApptColor = ProcApptColors.GetMatch(procedureCode.ProcCode);
@@ -2402,7 +2404,7 @@ namespace OpenPmsDentalBusiness{
 				string prevDateString = "";
 				if(procApptColor!=null) {
 					colorProc=procApptColor.ColorText;
-					if(procApptColor.ShowPreviousDate) {
+					if(procApptColor.ShowPreviousDate && hashSetLingualClassV==null) {
 						prevDateString=Procedures.GetRecentProcDateString(appointment.PatNum,appointment.AptDateTime,procApptColor.CodeRange);
 						if(prevDateString!="") {
 							prevDateString=" ("+prevDateString+")";
@@ -4454,13 +4456,13 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		///<summary>Returns true if there is an overlap with a blockout with the the flag "NS" based on a given time point.
-		///If operatoryNum=0 then all operatories will be checked.</summary>
-		public static bool CheckTimeForBlockoutOverlap(DateTime aptDateTime, long operatoryNum) {
+		///If operatoryNum=0 then all operatories will be checked. listSchedulesBlockouts: those of the day in the operatory, null to read them.</summary>
+		public static bool CheckTimeForBlockoutOverlap(DateTime aptDateTime, long operatoryNum,List<Schedule> listSchedulesBlockouts=null) {
 			return GetBlockoutsOverlappingNoSchedule(new Appointment {
 				AptDateTime=aptDateTime,
 				Op=operatoryNum,
 				Pattern="/",//Pretend this appointment is 5 minutes long since that's the minimum it could be.
-			}).Count > 0;
+			},listSchedulesBlockouts).Count > 0;
 		}
 
 		///<summary>Gets all groups of overlapping appointments.</summary>

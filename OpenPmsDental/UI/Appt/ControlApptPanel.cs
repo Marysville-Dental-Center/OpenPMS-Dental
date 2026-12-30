@@ -885,7 +885,7 @@ namespace OpenPmsDental.UI{
 				}
 				TimeSpan timeSpanNew=RoundTimeDown(_timeClicked,MinPerIncr);
 				DateTime dateTimeStart=DateSelected+timeSpanNew;
-				if(Appointments.CheckTimeForBlockoutOverlap(dateTimeStart,_opNumClicked)) {
+				if(Appointments.CheckTimeForBlockoutOverlap(dateTimeStart,_opNumClicked,GetBlockoutsShown(dateTimeStart,_opNumClicked))) {
 					MsgBox.Show(this, "Appointment cannot be created on a blockout marked as 'Block appointment scheduling'");
 					return;
 				}
@@ -1241,7 +1241,7 @@ namespace OpenPmsDental.UI{
 					Appointment apptBeforeResize=curApt.Copy();//25.3 audit detail: the length before.
 					curApt.Pattern=pattern;
 					DateTime datePrevious=curApt.DateTStamp;
-					Schedule overlappingBlockout=Appointments.GetBlockoutsOverlappingNoSchedule(curApt).OrderBy(x => x.StartTime).FirstOrDefault();
+					Schedule overlappingBlockout=Appointments.GetBlockoutsOverlappingNoSchedule(curApt,GetBlockoutsShown(curApt.AptDateTime,curApt.Op)).OrderBy(x => x.StartTime).FirstOrDefault();
 					if(overlappingBlockout!=null) {
 						//Figure out the amount of time between them and divide by 5 because of how time patterns are stored for appointments.  
 						//This happens when resizing.
@@ -4705,8 +4705,13 @@ namespace OpenPmsDental.UI{
 				{
 					try {
 						long patNum=PIn.Long(dataRow["PatNum"].ToString());
-						string patFolder=StoredFiles.TryGetPatientFolder(ImageStore.GetPreferredAtoZpath(),imageFolder,patNum);
-						bitmapPatPict=patFolder==null ? null : Documents.GetPatPict(patNum,patFolder);
+						if(FuncGetPictureDocNum!=null) {
+							bitmapPatPict=GetBubblePicture(PIn.Long(dataRow["AptNum"].ToString()),patNum);
+						}
+						else {
+							string patFolder=StoredFiles.TryGetPatientFolder(ImageStore.GetPreferredAtoZpath(),imageFolder,patNum);
+							bitmapPatPict=patFolder==null ? null : Documents.GetPatPict(patNum,patFolder);
+						}
 						object[] objectArray = { patNum, bitmapPatPict?.Clone() };
 						if(Plugins.HookMethod(null,"ControlApptPanel.BubbleDraw_bitmapPatPict",objectArray)){
 							bitmapPatPict?.Dispose();

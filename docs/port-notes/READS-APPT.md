@@ -551,7 +551,7 @@ row for a day, the first in any of these types.
 ## f. What needs nothing new
 
 - **Edit Blockout. Built.** The operatories are those of the schedule, which holds each blockout with all of them since [BUGS-APPTS](BUGS-APPTS.md) 39; the save is refused when they were changed elsewhere. The day's blockouts are no longer read before the save: it refuses an overlap, or asks `BlockoutReplace`, and the
-  window asks it in its own words. Paste and a blockout that is dragged still look for those in the way themselves.
+  window asks it in its own words. Paste and a blockout that is dragged: [part 8](#part-8-the-schedule-and-edit-appointment-what-a-click-still-read).
 - **FormApptProcs** is opened from nowhere, and its own comment says so. It is kept as it is; nothing is routed for it.
 - **AppointmentL:** breaking, unscheduling, the pinboard and planned appointments go through the API's saves, which ask what the program asks. **Built:** what was prepaid for an appointment, for the broken procedure's window: `getAppointmentEdit` with `Parts=Prepaid`, asked only where it is not given back; without an answer nothing is broken. "Prevent changes to completed appointments" is not looked up before a save: the save refuses it (`completed_procedures`). The specialty is asked for by the save (`specialty`, or `specialty_conflict`); the question before it is left where the program saves by itself. Whether the patient is restricted or was
   merged, when a planned appointment is made from the Chart or a treatment plan, is in the answer of d, asked once. Left: the restriction alone (`PatRestrictions.IsRestricted`), which the lists and the schedule look up before something is moved.
@@ -562,3 +562,17 @@ row for a day, the first in any of these types.
 2. `getLabCaseEdit`: a and b. Built.
 3. `getPatientAppointments`: d, and the merged patients of AppointmentL. Built.
 4. `searchAppointmentOpenings`: e. Built in both windows (`AppointmentOpeningFinder`, `ApptSearchL`): a long search goes on by itself from the day after the last one that was looked at, under a window that says so; Cancel keeps what was found.
+
+# Part 8. The schedule and Edit Appointment: what a click still read
+
+| What | With the API |
+|---|---|
+| Paste Blockout, a blockout dragged or resized | looked for among the blockouts that are drawn, with the messages as before; one that the schedule does not show, and the appointments in the way, the save asks about. A blockout that was changed meanwhile is refused by its save |
+| a double click, and the end of a resize, in a blockout on which nothing may be scheduled | by the blockouts that are drawn; the save checks again |
+| the patient's picture in the bubble | `PictureDocNum` of the day's answer, then `getDocumentThumbnail` in the background: the bubble is drawn again with it, and the mouse never waits for a picture |
+| CareCredit's amount | `PatientPortion` of the day's answer |
+| whether it is a recall appointment (only with "Do not allow recall appointments on the Unscheduled List") | `IsRecallAppointment` of the day and of the window; not in the client yet, until then it is read from the database |
+| the reminders beside the schedule | whose inbox, whether it is unread and the notes come with the tasks |
+| L5 and B5 in Edit Appointment | `IsLingualClassV` of the window's procedures |
+| the Task button of Edit Appointment | the tasks of the appointment, as Tasks for Appointment reads them; without an answer no second task is started |
+| Add, Quick Add and the procedures of an appointment type | read the coverage and the fees still: they go when `createProcedures` fills in the fee for every window alike |

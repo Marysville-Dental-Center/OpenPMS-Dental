@@ -138,14 +138,28 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		public int AskToArriveEarly { get; }
 		///<summary>The patient may not be scheduled.</summary>
 		public bool IsSchedulingRestricted { get; }
+		///<summary>As Appointments.GetEstPatientPortion.</summary>
+		public decimal PatientPortion { get; }
+		///<summary>As Appointments.IsRecallAppointment; null when the answer does not say it: it does only with the preference UnscheduledListNoRecalls.</summary>
+		public bool? IsRecallAppointment { get; }
+		///<summary>The patient's picture, 0 for none.</summary>
+		public long PictureDocNum { get; }
 
-		internal AppointmentPeriodRow(Appointment appointment,AppointmentInPeriod appointmentInPeriod,AppointmentPeriodPatient? patient) {
+		internal AppointmentPeriodRow(Appointment appointment,AppointmentInPeriod appointmentInPeriod,AppointmentPeriodPatient? patient,JsonObject? jsonObjectAppointment) {
 			Appointment=appointment;
 			ETag=appointmentInPeriod.ETag;
 			appointment.ETagShown=appointmentInPeriod.ETag;
 			CodeNums=appointmentInPeriod.CodeNums;
 			AskToArriveEarly=patient?.AskToArriveEarly??0;
 			IsSchedulingRestricted=patient?.IsSchedulingRestricted??false;
+			PatientPortion=appointmentInPeriod.PatientPortion;
+			IsRecallAppointment=ReadIsRecall(jsonObjectAppointment);
+			PictureDocNum=patient?.PictureDocNum??0;
+		}
+
+		///<summary>Of an appointment in the answer of getAppointmentPeriod or getAppointmentEdit. With the client that has the member, it is read from there.</summary>
+		internal static bool? ReadIsRecall(JsonObject? jsonObjectAppointment) {
+			return jsonObjectAppointment?["IsRecallAppointment"] is JsonValue jsonValue && jsonValue.TryGetValue(out bool isRecallAppointment) ? isRecallAppointment : (bool?)null;
 		}
 	}
 
@@ -207,7 +221,7 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 			Dictionary<long,AppointmentPeriodRow> dictRows=new Dictionary<long,AppointmentPeriodRow>();
 			for(int i=0;i<listAppointments.Count;i++) {
 				dictPatients.TryGetValue(listAppointmentRows[i].PatNum,out AppointmentPeriodPatient? patient);
-				dictRows[listAppointmentRows[i].AptNum]=new AppointmentPeriodRow(listAppointmentRows[i],listAppointments[i],patient);
+				dictRows[listAppointmentRows[i].AptNum]=new AppointmentPeriodRow(listAppointmentRows[i],listAppointments[i],patient,(jsonObject["Appointments"] as JsonArray)?[i] as JsonObject);
 			}
 			DictRows=dictRows;
 			TableAppointments=AppointmentPeriodTables.MakeAppointments(listAppointments,listAppointmentRows,dictPatients,appointmentPeriodQuestion.Has(AppointmentPeriodParts.VerifyInsurance));

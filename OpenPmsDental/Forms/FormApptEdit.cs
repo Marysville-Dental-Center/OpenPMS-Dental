@@ -591,7 +591,7 @@ namespace OpenPmsDental{
 				comboStatus.SelectedIndex=1;//Complete
 				return;
 			}
-			using FormApptBreak formApptBreak=new FormApptBreak(_appointment);
+			using FormApptBreak formApptBreak=new FormApptBreak(_appointment) { FuncIsRecallAppointment=() => _appointmentEditData?.IsRecallAppointment??Appointments.IsRecallAppointment(_appointment) };//FALLBACK until getAppointmentEdit.IsRecallAppointment
 			if(formApptBreak.ShowDialog()!=DialogResult.OK) {
 				SetAptCurComboStatusSelection();//Sets status back to on load selection.
 				if(formApptBreak.ApptBreakSelection_==ApptBreakSelection.Delete) {
@@ -1456,8 +1456,11 @@ namespace OpenPmsDental{
 			//If pref is enabled and apptnum not zero, fetch tasks with this appointment attached.
 			//If there is exactly one, show it and return. If there are multiple, show a list of all of the tasks attached. If there are none, carry on adding one.
 			if(_appointment.AptNum!=0 && !PrefC.GetBool(PrefName.TasksForApptAllowMultiple)){
+				if(!Reads_GetTasks(out List<Task> listTasks)) {
+					return;//without knowing, a second task would be started
+				}
 				//25.1: only open tasks count. One open task opens, several show the list, none starts a new task even if completed ones exist.
-				ApptTaskButtonAction apptTaskButtonAction=ApptTasks.GetTaskButtonAction(false,Tasks.GetMany(_appointment.AptNum),out Task taskOpen);
+				ApptTaskButtonAction apptTaskButtonAction=ApptTasks.GetTaskButtonAction(false,listTasks,out Task taskOpen);
 				if(apptTaskButtonAction==ApptTaskButtonAction.OpenTask){
 					//Exactly one attached. Show it.
 					using FormTaskEdit formTaskEditExisting=new FormTaskEdit(taskOpen);
@@ -1962,7 +1965,8 @@ namespace OpenPmsDental{
 								displaySurf=Tooth.GetSextant(listProcedures[i].Surf,(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers));
 							}
 							else {
-								displaySurf=ProcLingualClassVs.SurfToDisplay(listProcedures[i]);//LINGUAL-V: L5 and B5
+								displaySurf=_appointmentEditData==null ? ProcLingualClassVs.SurfToDisplay(listProcedures[i])
+									: ProcLingualClassVs.SurfToDisplay(listProcedures[i],_appointmentEditData.ProcNumsLingualClassV.Contains(listProcedures[i].ProcNum));//LINGUAL-V: L5 and B5
 							}
 							row.Cells.Add(displaySurf);
 							break;
@@ -2761,7 +2765,7 @@ namespace OpenPmsDental{
 				listProceduresGridSelected[i].AptNum=_appointment.AptNum;
 				listProceduresGridSelected[i].PlannedAptNum=_appointment.AptNum;
 			}
-			Appointments.SetProcDescript(_appointment,listProceduresGridSelected);
+			Appointments.SetProcDescript(_appointment,listProceduresGridSelected,_appointmentEditData?.ProcNumsLingualClassV);
 			if(_appointmentOld.AptNum > 0 && !isCheckedBySave) {
 				//There is an edge case to handle: Completed appt is set back to Scheduled and procedures are set back to TP.
 				//This temporarily sets AptNums on the procs to 0 which clears the appointment.ProcDescript.
