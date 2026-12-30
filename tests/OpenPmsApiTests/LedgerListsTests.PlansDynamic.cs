@@ -111,7 +111,7 @@ namespace OpenPmsApi.Tests {
 			List<string> listMessagesDatabase=new List<string>();
 			for(int i=0;i<2;i++) {
 				using Rig rig=new Rig(isApi:i==1);
-				PayPlan payPlan=funcGetPlan();
+				PayPlan payPlan=ListsPractice.FromDatabase(funcGetPlan);
 				if(i==1) {
 					ServePlan(rig,owed.PatientCur,payPlan);
 					ServeProcedures(rig,owed);
@@ -224,7 +224,7 @@ namespace OpenPmsApi.Tests {
 		private static void InDynamic(Owed owed,PayPlan payPlan,Rig rig,Action<FormPayPlanDynamic> action) {
 			ServePlan(rig,owed.PatientCur,payPlan);
 			ServeProcedures(rig,owed);
-			InWindow(() => new FormPayPlanDynamic(PayPlans.GetOne(payPlan.PayPlanNum)),"FormPayPlanDynamic_Load",form => {
+			InWindow(() => new FormPayPlanDynamic(ListsPractice.FromDatabase(() => PayPlans.GetOne(payPlan.PayPlanNum))),"FormPayPlanDynamic_Load",form => {
 				OpenDynamic(rig,isApi:true,form);
 				rig.TakeAsked();
 				action(form);
@@ -296,7 +296,7 @@ namespace OpenPmsApi.Tests {
 				jsonObject["ChargesDue"]=true;
 				return jsonObject;
 			};
-			List<string> listMessages=InWindow(() => new FormPayPlanDynamic(PayPlans.GetOne(payPlan.PayPlanNum)),"FormPayPlanDynamic_Load",form => {
+			List<string> listMessages=InWindow(() => new FormPayPlanDynamic(ListsPractice.FromDatabase(() => PayPlans.GetOne(payPlan.PayPlanNum))),"FormPayPlanDynamic_Load",form => {
 				OpenDynamic(rig,isApi:true,form);
 				Assert.AreEqual(3,GetModule(form).ListPayPlanProductionEntries.Count);
 			});

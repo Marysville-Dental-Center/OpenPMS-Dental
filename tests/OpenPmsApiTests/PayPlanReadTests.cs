@@ -633,10 +633,10 @@ namespace OpenPmsApi.Tests {
 						else {
 							rig.Show(payPlanNum);
 						}
-						if(i==1) {
-							rig.TakeCalls();
-						}
 						B.PayPlan payPlan=B.PayPlans.GetOne(payPlanNum);
+						if(i==1) {
+							rig.TakeCalls();//also the plan's row, which the test itself asked for
+						}
 						B.Sheet sheet=(B.Sheet)rig.WindowShown!.GetType().GetMethod("PayPlanToSheet",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(rig.WindowShown,new object[] { payPlan })!;
 						using DataTable table=B.SheetFramework.SheetDataTableUtil.GetDataTableForGridType(sheet,null,"PayPlanMain",null,null);
 						arrayTexts[i]=string.Join("\n",sheet.SheetFields.Where(x => x.FieldName!="").Select(x => x.FieldName+": "+x.FieldValue))+"\n"

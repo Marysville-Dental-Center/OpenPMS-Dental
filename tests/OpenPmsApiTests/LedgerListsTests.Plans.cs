@@ -105,8 +105,10 @@ namespace OpenPmsApi.Tests {
 		///<summary>Stores the plan as it is in the scratch database, with its saves, and serves its window.</summary>
 		private static void ServePlan(Rig rig,Patient patient,PayPlan payPlan) {
 			if(payPlan.PayPlanNum!=0) {
-				List<PayPlanCharge> listPayPlanCharges=PayPlanCharges.GetForPayPlan(payPlan.PayPlanNum).OrderBy(x => x.ChargeDate).ThenBy(x => x.PayPlanChargeNum).ToList();
-				rig.Kit!.StorePayPlan(PayPlans.GetOne(payPlan.PayPlanNum),listPayPlanCharges,PayPlanLinks.GetListForPayplan(payPlan.PayPlanNum));
+				ListsPractice.FromDatabase(() => {
+					List<PayPlanCharge> listPayPlanCharges=PayPlanCharges.GetForPayPlan(payPlan.PayPlanNum).OrderBy(x => x.ChargeDate).ThenBy(x => x.PayPlanChargeNum).ToList();
+					rig.Kit!.StorePayPlan(PayPlans.GetOne(payPlan.PayPlanNum),listPayPlanCharges,PayPlanLinks.GetListForPayplan(payPlan.PayPlanNum));
+				});
 			}
 			rig.Kit!.ServePayPlans();
 			rig.Practice.PathInSaves=PathPlan(payPlan.PayPlanNum);
@@ -284,7 +286,7 @@ namespace OpenPmsApi.Tests {
 					ServeCharges(rig,owed.PatientCur);
 					rig.Kit!.Api.Documents["/payplans"]=new JsonObject { ["Items"]=ScreenPractice.ToArray(new[] { payPlan,payPlanDynamic }.Select(x => ApiRowValues.ToJson(ApiRowTables.Get<PayPlan>(),x))),["Next"]=null };
 				}
-				List<PayPlanCharge> listCredits=PayPlanCharges.GetForPayPlan(payPlan.PayPlanNum).FindAll(x => x.ChargeType==PayPlanChargeType.Credit);
+				List<PayPlanCharge> listCredits=ListsPractice.FromDatabase(() => PayPlanCharges.GetForPayPlan(payPlan.PayPlanNum)).FindAll(x => x.ChargeType==PayPlanChargeType.Credit);
 				arrayLines[i]=new List<string>();
 				List<string> listMessages=InWindow(() => new FormPayPlanCredits(owed.PatientCur,payPlan,_provNum) { ListPayPlanChargesCredit=listCredits },"FormPayPlanCredits_Load",form => {
 					GridOD grid=WindowRig.Get<GridOD>(form,"gridMain");

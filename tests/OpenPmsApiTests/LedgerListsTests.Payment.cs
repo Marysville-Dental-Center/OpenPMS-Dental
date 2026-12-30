@@ -35,13 +35,13 @@ namespace OpenPmsApi.Tests {
 			ServeProcedures(rig,owed);
 			rig.Kit!.ServePayments();
 			if(payNum>0) {
-				rig.Kit.StorePayment(Payments.GetPayment(payNum),PaySplits.GetForPayment(payNum).ToArray());
+				ListsPractice.FromDatabase(() => rig.Kit.StorePayment(Payments.GetPayment(payNum),PaySplits.GetForPayment(payNum).ToArray()));
 				rig.Practice.DictLists["/api/v1/payments/"+payNum+"/Edit"]=dictQuery => MakePaymentWindow(rig,patient,payNum,dictQuery);
 			}
 			rig.Practice.DictLists["/api/v1/payments/NewEdit"]=dictQuery => MakePaymentWindow(rig,patient,0,dictQuery);
-			List<PayPlan> listPayPlans=PayPlans.GetForPatNum(patient.PatNum);
+			List<PayPlan> listPayPlans=ListsPractice.FromDatabase(() => PayPlans.GetForPatNum(patient.PatNum));
 			rig.Practice.DictLists["/api/v1/payplans"]=dictQuery => ListsPractice.MakePage(dictQuery,listPayPlans.Select(x => ApiRowValues.ToJson(ApiRowTables.Get<PayPlan>(),x)).ToList());
-			listPayPlans.ForEach(x => rig.Kit.StorePayPlan(x,PayPlanCharges.GetForPayPlan(x.PayPlanNum),PayPlanLinks.GetListForPayplan(x.PayPlanNum)));
+			ListsPractice.FromDatabase(() => listPayPlans.ForEach(x => rig.Kit.StorePayPlan(x,PayPlanCharges.GetForPayPlan(x.PayPlanNum),PayPlanLinks.GetListForPayplan(x.PayPlanNum))));
 		}
 
 		private static JsonObject MakePaymentWindow(Rig rig,Patient patient,long payNum,Dictionary<string,string> dictQuery) {
@@ -69,7 +69,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		private static FormPayment MakePayment(Owed owed,long payNum,double amount=0) {
-			Payment payment=payNum>0 ? Payments.GetPayment(payNum) : new Payment { PatNum=owed.PatientCur.PatNum,PayAmt=amount,PayDate=DateTime.Today,DateEntry=DateTime.Today,
+			Payment payment=payNum>0 ? ListsPractice.FromDatabase(() => Payments.GetPayment(payNum)) : new Payment { PatNum=owed.PatientCur.PatNum,PayAmt=amount,PayDate=DateTime.Today,DateEntry=DateTime.Today,
 				PayType=Defs.GetDefsForCategory(DefCat.PaymentTypes,true)[0].DefNum,ProcessStatus=ProcessStat.OfficeProcessed };
 			return new FormPayment(owed.PatientCur,Patients.GetFamily(owed.PatientCur.PatNum),payment,false) { IsNew=payNum==0 };
 		}

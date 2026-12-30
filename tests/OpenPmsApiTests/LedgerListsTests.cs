@@ -200,7 +200,7 @@ namespace OpenPmsApi.Tests {
 					_apiEventStream.History.NotePosition(new ApiEventPosition("s1",Practice.Num,DateTimeOffset.Now),out _);
 					ApiScreenSurroundings.FuncGetStreamOverride=_ => System.Threading.Tasks.Task.FromResult(_apiEventStream);
 					PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(TimeZoneInfo.Local,true);
-					ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Ledger;
+					ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Ledger && !ListsPractice.IsFromDatabase;
 				}
 				Security.CurUser=userod;
 			}

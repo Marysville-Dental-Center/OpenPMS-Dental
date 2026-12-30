@@ -28,6 +28,29 @@ namespace OpenPmsApi.Tests {
 		public Dictionary<string,Func<Dictionary<string,string>,JsonObject>> DictLists { get; }=new Dictionary<string,Func<Dictionary<string,string>,JsonObject>>();
 		///<summary>The list inside a save's answer.</summary>
 		public string PathInSaves="";
+		private static readonly AsyncLocal<bool> _isFromDatabase=new AsyncLocal<bool>();
+
+		///<summary>Whether whoever asks now is the test or its stand-in. The rig's switch of the area's reads is off for them: the window's own readers ask the API, and are counted.</summary>
+		public static bool IsFromDatabase => _isFromDatabase.Value;
+
+		///<summary>What the test itself reads of the scratch database with the program's readers, while the program's windows read through the API.</summary>
+		public static T FromDatabase<T>(Func<T> func) {
+			bool isBefore=_isFromDatabase.Value;
+			_isFromDatabase.Value=true;
+			try {
+				return func();
+			}
+			finally {
+				_isFromDatabase.Value=isBefore;
+			}
+		}
+
+		public static void FromDatabase(Action action) {
+			FromDatabase(() => {
+				action();
+				return true;
+			});
+		}
 
 		public ListsPractice(FakeApiServer fakeApiServer):base(fakeApiServer) {
 		}
@@ -37,7 +60,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		protected override JsonObject Make(string path,Dictionary<string,string> dictQuery,JsonObject? jsonObjectSaved) {
-			return DictLists[path=="" ? PathInSaves : path](dictQuery);
+			return FromDatabase(() => DictLists[path=="" ? PathInSaves : path](dictQuery));
 		}
 
 		///<summary>With the first rows from Offset on, as many as a page has.</summary>
@@ -63,7 +86,7 @@ namespace OpenPmsApi.Tests {
 				_apiEventStream.History.NotePosition(new ApiEventPosition("s1",Practice.Num,DateTimeOffset.Now),out _);
 				ApiScreenSurroundings.FuncGetStreamOverride=_ => System.Threading.Tasks.Task.FromResult(_apiEventStream);
 				PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(TimeZoneInfo.Local,true);
-				ApiRouting.FuncIsReadRoutedOverride=x => x==apiArea;
+				ApiRouting.FuncIsReadRoutedOverride=x => x==apiArea && !ListsPractice.IsFromDatabase;
 				if(apiArea!=ApiArea.Appointments) {
 					ApiRouting.FuncIsRoutedOverride=x => x==apiArea;
 				}
