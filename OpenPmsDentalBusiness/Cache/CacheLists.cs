@@ -74,7 +74,6 @@ namespace OpenPmsDentalBusiness {
 			[InvalidType.UserQueries]=new[] { nameof(UserQueries) },
 			[InvalidType.Vaccines]=new[] { nameof(VaccineDefs),nameof(DrugManufacturers),nameof(DrugUnits) },
 			[InvalidType.Views]=new[] { nameof(ApptViews),nameof(ApptViewItems),nameof(AppointmentRules),nameof(ProcApptColors) },
-			[InvalidType.Wiki]=new[] { nameof(WikiListHeaderWidths),nameof(WikiPages) },
 			[InvalidType.ZipCodes]=new[] { nameof(ZipCodes) },
 		};
 

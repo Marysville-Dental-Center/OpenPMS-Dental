@@ -118,10 +118,6 @@ namespace OpenPmsDentalBusiness.Api {
 				}
 			}
 			foreach(KeyValuePair<string,List<TableBase>> keyValuePair in dictToFill.OrderBy(x => Array.FindIndex(_arrayDependents,y => y.name==x.Key))) {
-				if(keyValuePair.Key==nameof(WikiPages)) {//the master page alone is kept, in no cache of the others' kind
-					WikiPages.WikiPageMaster=(WikiPage?)keyValuePair.Value.FirstOrDefault();
-					continue;
-				}
 				GetCache(keyValuePair.Key).FillFromRows(keyValuePair.Value);
 			}
 		}

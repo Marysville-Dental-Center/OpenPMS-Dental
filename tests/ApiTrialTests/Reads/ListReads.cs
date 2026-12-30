@@ -17,7 +17,7 @@ namespace ApiTrialTests.Reads {
 		public static IEnumerable<ApiReferenceList> Lists => ApiReferenceLists.All.Where(x => x.Name!=ListsInMemory.PREFS_OF_JOBS);
 
 		public static IEnumerable<ReadTrial> Get() {
-			//One read for each, so that each has its line in the report. The lines behind them are those of the caches: Cache, CacheAbs, Prefs and WikiPages ask ApiLists.GetIfOn.
+			//One read for each, so that each has its line in the report. The lines behind them are those of the caches: Cache, CacheAbs and Prefs ask ApiLists.GetIfOn.
 			foreach(ApiReferenceList apiReferenceList in Lists) {
 				yield return new ReadTrial("List "+apiReferenceList.Name) { IsMeasuredCold=true,Operations=new[] { ApiOperations.GetReferenceData },
 					Cases=x => new[] { new ReadCase("all rows",() => Read(apiReferenceList)) { Rules=GetRules(apiReferenceList) } },AsShown=x => Show(apiReferenceList.Name,x) };
@@ -135,12 +135,6 @@ namespace ApiTrialTests.Reads {
 		///<summary>The rows as the cache holds them.</summary>
 		private static List<TableBase>? ReadRows(ApiReferenceList apiReferenceList,bool isAnew) {
 			Type type=typeof(Cache).Assembly.GetType("OpenPmsDentalBusiness."+apiReferenceList.Name,throwOnError:true)!;
-			if(apiReferenceList.Name==nameof(WikiPages)) {//the master page alone is kept, in no cache of the others' kind
-				if(isAnew) {
-					WikiPages.ClearCache();
-				}
-				return WikiPages.WikiPageMaster is WikiPage wikiPage ? new List<TableBase> { wikiPage } : new List<TableBase>();
-			}
 			IRowsCache iRowsCache=type.GetFields(STATIC).Where(x => typeof(IRowsCache).IsAssignableFrom(x.FieldType)).Select(x => (IRowsCache)x.GetValue(null)!)
 				.Single(x => x.TypeRow==apiReferenceList.Table.TypeRow);
 			try {

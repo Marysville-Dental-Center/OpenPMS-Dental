@@ -288,11 +288,6 @@ namespace OpenPmsDental {
 			row=new GridRow(Lan.g(this,"Tokens"),Lan.g(this,"Validates tokens on file with the X-Charge server."));
 			row.Tag=new Action(TokensFix);
 			gridTools.ListGridRows.Add(row);
-			if(isToolOfDatabaseShown) {
-				row=new GridRow(Lan.g(this,"Wiki Search"),Lan.g(this,"Fixes wiki pages that don't show up when their terms are searched for."));
-				row.Tag=new Action(WikiSearchFix);
-				gridTools.ListGridRows.Add(row);
-			}
 			gridTools.EndUpdate();
 		}
 
@@ -408,23 +403,6 @@ namespace OpenPmsDental {
 		private void InsPayFix() {
 			using FormInsPayFix formInsPayFix=new FormInsPayFix();
 			formInsPayFix.ShowDialog();
-		}
-
-		private void WikiSearchFix() {
-			if(MessageBox.Show(Lan.g("FormDatabaseMaintenance","This tool will update the search parameters for every wiki page. Continue?")
-				,Lan.g("FormDatabaseMaintenance","Wiki Search Fix")
-				,MessageBoxButtons.OKCancel)!=DialogResult.OK) {
-				return;
-			}
-			List<WikiPage> listWikiPages=WikiPages.GetAll();
-			Cursor=Cursors.WaitCursor;
-			for(int i=0;i<listWikiPages.Count;i++) {
-				WikiPage wikiPageOld=listWikiPages[i].Copy();
-				listWikiPages[i].PageContentPlainText=MarkupEdit.ConvertToPlainText(listWikiPages[i].PageContent);
-				WikiPages.Update(listWikiPages[i],wikiPageOld);
-			}
-			Cursor=Cursors.Default;
-			MsgBox.Show(this,"Done.");
 		}
 
 		private void OptimizeFix() {

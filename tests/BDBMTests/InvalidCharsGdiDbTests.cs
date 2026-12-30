@@ -32,7 +32,7 @@ namespace BDBMTests {
 			string[] arrayExpected=new string[] { "patient.LName","patient.FName","patient.MiddleI","patient.Preferred","patient.Address",
 				"patient.Address2","patient.City","patient.State","patient.Zip","patient.AddrNote","patient.FamFinUrgNote","patient.MedUrgNote",
 				"patient.ApptModNote","appointment.Note","appointment.ProcDescript","procnote.Note","commlog.Note","definition.ItemName",
-				"sheetfield.FieldValue","wikipage.PageContent" };
+				"sheetfield.FieldValue" };//the pages of the wiki, which left the program, stay as they are
 			CollectionAssert.AreEqual(arrayExpected,listLabels);
 			List<DbmInvalidCharTarget> listTargets=DatabaseMaintenances.GetInvalidCharTargets();
 			CollectionAssert.AreEquivalent(new[] { "procnote.Note","commlog.Note","sheetfield.FieldValue" },
@@ -88,9 +88,7 @@ namespace BDBMTests {
 			Assert.AreEqual(1,Get(listScan,"sheetfield.FieldValue").CountRows);
 			Assert.AreEqual(Get(listBaseline,"sheetfield.FieldValue").CountRowsSigned+1,Get(listScan,"sheetfield.FieldValue").CountRowsSigned,
 				"The field on the signed sheet. The signature box itself holds no bad character.");
-			Assert.AreEqual(1,Get(listScan,"wikipage.PageContent").CountRows);
-			Assert.AreEqual(2,Get(listScan,"wikipage.PageContent").CountChars);
-			Assert.AreEqual(10,listScan.Sum(x => x.CountRows));
+			Assert.AreEqual(9,listScan.Sum(x => x.CountRows));
 			Assert.AreEqual(0,listScan.Sum(x => x.CountRowsFixed));
 			Assert.AreEqual("Bdbm\u0001Bad",BDbmDb.GetText("patient","LName","PatNum",patient.PatNum));
 			List<DbmInvalidCharPreview> listPreviews=listScan.SelectMany(x => x.ListPreviews).ToList();
@@ -98,11 +96,10 @@ namespace BDBMTests {
 			Assert.AreEqual("Bdbm[U+0001]Bad",previewLName.ValueShown);
 			Assert.IsFalse(previewLName.IsSigned);
 			Assert.IsTrue(listPreviews.First(x => x.Label=="procnote.Note" && x.PriKey==procNoteNumSigned).IsSigned);
-			Assert.AreEqual("Wiki[U+FFFE] content [U+0011]",listPreviews.First(x => x.Label=="wikipage.PageContent" && x.PriKey==wikiPageNum).ValueShown);
 			//Fix.
 			int countSetupLogs=BDbmDb.GetLogs(EnumPermType.Setup,0).Count;
 			List<DbmInvalidCharResult> listFixed=DatabaseMaintenances.InvalidCharsGdiFix(listLabels);
-			Assert.AreEqual(10,listFixed.Sum(x => x.CountRowsFixed));
+			Assert.AreEqual(9,listFixed.Sum(x => x.CountRowsFixed));
 			Assert.AreEqual(1,Get(listFixed,"patient.LName").CountRowsFixed);
 			Assert.AreEqual("BdbmBad",BDbmDb.GetText("patient","LName","PatNum",patient.PatNum));
 			Assert.AreEqual("Pref",BDbmDb.GetText("patient","Preferred","PatNum",patient.PatNum));
@@ -117,11 +114,11 @@ namespace BDBMTests {
 			Assert.AreEqual("Val",BDbmDb.GetText("sheetfield","FieldValue","SheetFieldNum",sheetFieldNumUnsigned));
 			Assert.AreEqual("Val\u0010",BDbmDb.GetText("sheetfield","FieldValue","SheetFieldNum",sheetFieldNumOnSignedSheet));
 			Assert.AreEqual("1SyntheticSignature",BDbmDb.GetText("sheetfield","FieldValue","SheetFieldNum",sheetFieldNumSigBox));
-			Assert.AreEqual("Wiki content ",BDbmDb.GetText("wikipage","PageContent","WikiPageNum",wikiPageNum));
+			Assert.AreEqual("Wiki\uFFFE content \u0011",BDbmDb.GetText("wikipage","PageContent","WikiPageNum",wikiPageNum),"Stored pages are never touched.");
 			List<SecurityLog> listSetupLogs=BDbmDb.GetLogs(EnumPermType.Setup,0);
 			Assert.AreEqual(countSetupLogs+1,listSetupLogs.Count,"One Setup log entry per fix.");
 			string logText=listSetupLogs.Last().LogText;
-			StringAssert.Contains(logText,"Invalid Characters (GDI+) removed 11 characters from 10 values.");
+			StringAssert.Contains(logText,"Invalid Characters (GDI+) removed 9 characters from 9 values.");
 			StringAssert.Contains(logText,"patient.LName: fixed 1, signed 0");
 			StringAssert.Contains(logText,"procnote.Note: fixed 1, signed "+Get(listScan,"procnote.Note").CountRowsSigned);
 			//Afterwards only the signed rows are found.

@@ -48,12 +48,10 @@ namespace RegistryTests {
 		public static readonly Dictionary<string,string> DictRowReadByUnconfirmedName=new Dictionary<string,string> {
 			{ "ReportsIncompleteProcsAllNoNotes",RpProcNote.KEY_ALL_NO_NOTES },//B-SERVER
 			{ "ReplicationSignalLookbackMs",ReplicationDelay.KEY_SIGNAL_LOOKBACK_MS },//B-SERVER
-			{ "WikiReadOnlyExportPath",WikiStaticExport.KEY_EXPORT_PATH },//B-WIKI
-			{ "WikiReadOnlyAutoExport",WikiStaticExport.KEY_AUTO_EXPORT },//B-WIKI
 			{ "BillingStatementInserterBarcode",StatementInserterBarcode.KEY_NAME },//B-PRINT
 		};
-		///<summary>Unconfirmed names of settings this program does not build, so there is nothing to carry over.</summary>
-		public static readonly string[] ArrayUnconfirmedNamesNotBuilt=new[] { "ChartLetterDefaultCategory" };
+		///<summary>Unconfirmed names of settings this program does not build, or whose windows are no longer in it (the wiki's), so there is nothing to carry over.</summary>
+		public static readonly string[] ArrayUnconfirmedNamesNotBuilt=new[] { "ChartLetterDefaultCategory","WikiReadOnlyExportPath","WikiReadOnlyAutoExport" };
 
 		[TestMethod]
 		public void ProposedNames_EachIsReadUnderOpenDentalsName_OrRecordedAndSetAgainByTheAdoptionRunbook() {
@@ -61,7 +59,7 @@ namespace RegistryTests {
 			//SWMAP (2026-11-07): those the office database has are read under Open Dental's names; step 0.11 keeps the rest.
 			CollectionAssert.AreEquivalent(ArrayUnconfirmedProposedNames,DictOpenDentalRowByProposedName.Keys.Concat(DictRowReadByUnconfirmedName.Keys)
 				.Concat(ArrayUnconfirmedNamesNotBuilt).ToArray(),
-				"Every proposed name is read under Open Dental's name, or built (with the row it is read from), or listed as not built.");
+				"Every proposed name is read under Open Dental's name, or built (with the row it is read from), or listed as not built or gone.");
 			string runbook=File.ReadAllText(TestPaths.GetRepoFile("docs","admin","adoption-runbook.md"));
 			int idxStep=runbook.IndexOf("0.11. **Settings that do not carry over**");
 			Assert.IsTrue(idxStep>0,"Step 0.11 records the settings before the day.");
@@ -70,6 +68,9 @@ namespace RegistryTests {
 			foreach(KeyValuePair<string,string> pair in DictRowReadByUnconfirmedName) {
 				Assert.AreEqual(1,step.Split(new[] { "| `"+pair.Value+"` (" },StringSplitOptions.None).Length-1,
 					"Step 0.11 has one table row for "+pair.Value+" (the setting the spec proposed to call "+pair.Key+").");
+			}
+			foreach(string name in ArrayUnconfirmedNamesNotBuilt) {
+				Assert.IsFalse(step.Contains("| `"+name+"` ("),"Step 0.11 has no row for "+name+": nothing in the program uses it.");
 			}
 			foreach(KeyValuePair<string,string> pair in DictOpenDentalRowByProposedName) {
 				Assert.IsFalse(step.Contains("| `"+pair.Value+"` ("),"Step 0.11 has no row for "+pair.Value+": it carries over.");

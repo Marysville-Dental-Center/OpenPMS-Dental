@@ -297,7 +297,6 @@ namespace OpenPmsApi.Tests {
 			Dictionary<string,Type> dictTypes=typeof(Cache).Assembly.GetTypes().Where(x => x.IsNested && !x.IsAbstract).Select(x => (Name: x.DeclaringType!.Name,TypeRow: GetTypeRow(x)))
 				.Where(x => x.TypeRow!=null).GroupBy(x => x.Name).ToDictionary(x => x.Key,x => x.First().TypeRow!);
 			Assert.IsTrue(dictTypes.Count>100,"Found: "+dictTypes.Count);
-			dictTypes.Add(nameof(WikiPages),typeof(WikiPage));//its one master page, without a cache of the common kind
 			List<string> listDecided=ReferenceDataLists.Kept.Concat(ReferenceDataLists.LeftOut.Keys).ToList();
 			CollectionAssert.AreEqual(dictTypes.Keys.OrderBy(x => x,StringComparer.Ordinal).ToList(),listDecided.OrderBy(x => x,StringComparer.Ordinal).ToList());
 			Assert.IsTrue(ReferenceDataLists.LeftOut.Values.All(x => x!=""));

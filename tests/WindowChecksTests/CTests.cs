@@ -23,7 +23,7 @@ namespace WindowChecksTests {
 			new[] { "C12","Internal sheets and eForms" },
 			new[] { "C13","CC Recurring Charges" },
 			new[] { "C14","Billing options (statements)" },
-			new[] { "C15","WebView2 window (Wiki)" },
+			new[] { "C15","The wiki is not in Tools" },
 		};
 
 		///<summary>The stage 3b (.NET 10) default-font windows of section 6 of docs/specs/net10-plan.md (WINCHK-5): plain forms on the default font
@@ -78,12 +78,7 @@ namespace WindowChecksTests {
 		[TestMethod]
 		public void C1toC15_FormsWhoseInitializerOrderChanged() {
 			WinChkFixture.Begin("C");
-			RunInProcess(ArrayChecks,"chart",checkResult => {
-				if(checkResult.Id=="C15") {
-					checkResult.Note("Exit after the Wiki: the in-process session does not exit the program; A4 times every out-of-process exit");
-					checkResult.ForPerson("the exit time after a session that opened the Wiki (stage 0 finding 2) needs File > Exit in a real run");
-				}
-			});
+			RunInProcess(ArrayChecks,"chart");
 		}
 
 		[TestMethod]

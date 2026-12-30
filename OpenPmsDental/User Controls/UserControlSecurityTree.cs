@@ -234,10 +234,6 @@ namespace OpenPmsDental {
 					node2.Nodes.Add(node3);
 					node3=SetNode(EnumPermType.SetupWizard);
 					node2.Nodes.Add(node3);
-					node3=SetNode(EnumPermType.WikiAdmin);
-					node2.Nodes.Add(node3);
-					node3=SetNode(EnumPermType.WikiListSetup);
-					node2.Nodes.Add(node3);
 					node3=SetNode(EnumPermType.WebFormAccess);
 					node2.Nodes.Add(node3);
 					node3=SetNode(EnumPermType.Zoom);

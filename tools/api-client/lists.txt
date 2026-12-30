@@ -7,6 +7,8 @@
 # "-List reason": a list that no cache of the program holds. It is not asked for.
 -MountItemDefGuides the slots of a mount's layout are read when a window needs them, and are kept in no cache
 -MountItemDefs the slots of a mount's layout are read when a window needs them, and are kept in no cache
+-WikiListHeaderWidths the wiki is no longer in the program
+-WikiPages the wiki is no longer in the program
 AutoCodeItem
 AutoCodeItem.OldCode no longer used, CodeNum has the code
 ChartView

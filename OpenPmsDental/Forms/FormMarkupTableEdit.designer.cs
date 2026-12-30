@@ -223,7 +223,7 @@ namespace OpenPmsDental{
 			this.Controls.Add(this.gridMain);
 			this.Controls.Add(this.butSave);
 			this.Name = "FormMarkupTableEdit";
-			this.Text = "Edit Wiki Table";
+			this.Text = "Edit Table";
 			this.Load += new System.EventHandler(this.FormMarkupTableEdit_Load);
 			this.groupBox1.ResumeLayout(false);
 			this.groupRow.ResumeLayout(false);

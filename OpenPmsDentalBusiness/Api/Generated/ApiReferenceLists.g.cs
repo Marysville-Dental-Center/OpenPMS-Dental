@@ -1270,27 +1270,6 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 					new ApiRowColumn("VaccineName",ApiRowKind.Text,ApiRowUse.None),
 					new ApiRowColumn("DrugManufacturerNum",ApiRowKind.Key,ApiRowUse.None,isNullable:true),
 				}),new[] { "vaccinedef.*" },arrayOrder:new[] { "CVXCode" }),
-				new ApiReferenceList("WikiListHeaderWidths",new ApiRowTable(typeof(global::OpenPmsDentalBusiness.WikiListHeaderWidth),"wikilistheaderwidth","/referencedata","WikiListHeaderWidthNum",new[] {
-					new ApiRowColumn("WikiListHeaderWidthNum",ApiRowKind.Key,ApiRowUse.None),
-					new ApiRowColumn("ListName",ApiRowKind.Text,ApiRowUse.None),
-					new ApiRowColumn("ColName",ApiRowKind.Text,ApiRowUse.None),
-					new ApiRowColumn("ColWidth",ApiRowKind.Whole,ApiRowUse.None),
-					new ApiRowColumn("PickList",ApiRowKind.Text,ApiRowUse.None),
-					new ApiRowColumn("IsHidden",ApiRowKind.YesNo,ApiRowUse.None),
-				}),new[] { "wikilistheaderwidth.*" }),
-				new ApiReferenceList("WikiPages",new ApiRowTable(typeof(global::OpenPmsDentalBusiness.WikiPage),"wikipage","/referencedata","WikiPageNum",new[] {
-					new ApiRowColumn("WikiPageNum",ApiRowKind.Key,ApiRowUse.None),
-					new ApiRowColumn("PageTitle",ApiRowKind.Text,ApiRowUse.None),
-					new ApiRowColumn("PageContent",ApiRowKind.Text,ApiRowUse.None),
-				},notServed:new Dictionary<string,string> {
-					["UserNum"]="the list comes without it",
-					["KeyWords"]="the list comes without it",
-					["DateTimeSaved"]="the list comes without it",
-					["IsDeleted"]="the list comes without it",
-					["IsDraft"]="the list comes without it",
-					["IsLocked"]="the list comes without it",
-					["PageContentPlainText"]="the list comes without it",
-				}),new[] { "wikipage.*" }),
 				new ApiReferenceList("ZipCodes",new ApiRowTable(typeof(global::OpenPmsDentalBusiness.ZipCode),"zipcode","/referencedata","ZipCodeNum",new[] {
 					new ApiRowColumn("ZipCodeNum",ApiRowKind.Key,ApiRowUse.None),
 					new ApiRowColumn("ZipCodeDigits",ApiRowKind.Text,ApiRowUse.None),

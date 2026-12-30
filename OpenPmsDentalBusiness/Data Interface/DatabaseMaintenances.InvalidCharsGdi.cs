@@ -36,9 +36,6 @@ namespace OpenPmsDentalBusiness {
 			listTargets.Add(new DbmInvalidCharTarget("sheetfield","FieldValue","SheetFieldNum","sheetfield.FieldType IN("+sigTypes+") "
 				+"OR sheetfield.SheetNum IN(SELECT sheetfieldsig.SheetNum FROM sheetfield sheetfieldsig "
 				+"WHERE sheetfieldsig.FieldType IN("+sigTypes+") AND sheetfieldsig.FieldValue!='')"));
-			if(!Api.MaintenanceChecks.IsOn()) {//READS-SETUP: the wiki ends with the direct database
-				listTargets.Add(new DbmInvalidCharTarget("wikipage","PageContent","WikiPageNum",""));
-			}
 			return listTargets;
 		}
 
@@ -63,7 +60,7 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<DbmInvalidCharResult>>(MethodBase.GetCurrentMethod(),listLabels);
 			}
-			//MA-ROUTE-TASKS: the columns of the routed areas in one call, first; the program does the rest (wikipage always: the wiki is not routed). The API enters its columns in the
+			//MA-ROUTE-TASKS: the columns of the routed areas in one call, first; the program does the rest. The API enters its columns in the
 			//security log.
 			List<DbmInvalidCharTarget> listTargets=GetInvalidCharTargets().FindAll(x => listLabels.Contains(x.Label));
 			List<string> listLabelsRouted=listTargets.FindAll(x => Api.WideMaintenance.IsColumnRouted(x.TableName)).Select(x => x.Label).ToList();
@@ -72,7 +69,7 @@ namespace OpenPmsDentalBusiness {
 				listResults.AddRange(InvalidCharsGdiFixRouted(listLabelsRouted));
 			}
 			List<string> listLabelsHere=listTargets.Select(x => x.Label).Except(listLabelsRouted).ToList();
-			if(Api.StartWithoutDatabase.IsOn) {//READS-SETUP: every column is the API's then, and the wiki's is not offered (GetInvalidCharTargets); one that is not would say so
+			if(Api.StartWithoutDatabase.IsOn) {//READS-SETUP: every column is the API's then; one that is not would say so
 				listResults.AddRange(listLabelsHere.Select(x => new DbmInvalidCharResult { Label=x,ReasonNotFixed="The OpenPMS API does not change this column." }));
 			}
 			else if(listLabelsHere.Count>0 || listLabelsRouted.Count==0) {

@@ -213,14 +213,3 @@ Userod.PasswordIsStrong	Userods	own	listUserods (GetPasswordStrengths)
 Userod.UserNumCEMT	UserGroupAttaches	database	the Central Manager with a practice's own database
 Userod.UserNumCEMT	Userod	own	IsFromCentralManager, which the list tells
 Userod.UserNumCEMT	Userods	database	the Central Manager with a practice's own database
-WikiPage.DateTimeSaved	FormWikiDrafts	open	the wiki is not read through the API
-WikiPage.DateTimeSaved	FormWikiEdit	open	the wiki is not read through the API
-WikiPage.DateTimeSaved	WikiPages	open	the wiki is not read through the API
-WikiPage.IsDraft	FormWikiEdit	open	the wiki is not read through the API
-WikiPage.IsDraft	WikiPages	open	the wiki is not read through the API
-WikiPage.IsLocked	FormWiki	open	the wiki is not read through the API
-WikiPage.IsLocked	FormWikiDrafts	open	the wiki is not read through the API
-WikiPage.IsLocked	FormWikiEdit	open	the wiki is not read through the API
-WikiPage.PageContentPlainText	WikiStaticExport	open	the wiki is not read through the API
-WikiPage.UserNum	FormWikiDrafts	open	the wiki is not read through the API
-WikiPage.UserNum	WikiPages	open	the wiki is not read through the API

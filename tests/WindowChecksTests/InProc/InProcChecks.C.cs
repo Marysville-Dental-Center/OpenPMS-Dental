@@ -463,39 +463,15 @@ namespace WindowChecksTests.InProc {
 		}
 
 		public static void CheckC15(Ui ui,CheckResult checkResult) {
-			Ui.Opened opened=OpenMenu(ui,"Tools","Wiki");
-			if(!InspectWindow(ui,checkResult,opened,"FormWiki",null,close:false)) {
-				return;
-			}
-			//The browser pane: WebView2, filled with the Home page.
-			string state="";
-			for(int i=0;i<40;i++) {
-				state=ui.Invoke(() => {
-					Control webView=FindControl(ui,opened.Hwnd,"webViewWiki",true);
-					object coreWebView2=webView?.GetType().GetProperty("CoreWebView2")?.GetValue(webView);
-					string source=coreWebView2==null ? "" : (string)coreWebView2.GetType().GetProperty("Source").GetValue(coreWebView2);
-					return (webView==null ? "no webViewWiki" : webView.GetType().Name+" "+webView.Width+"x"+webView.Height)
-						+"; CoreWebView2 "+(coreWebView2==null ? "not ready" : "ready, source "+(source.Length>80 ? source.Substring(0,80) : source));
-				});
-				if(state.Contains("ready,")) {
-					break;
+			bool isThere=ui.Invoke(() => {
+				try {
+					return GetMenuItem("Tools","Wiki")!=null;
 				}
-				System.Threading.Thread.Sleep(500);
-			}
-			System.Threading.Thread.Sleep(2000);
-			checkResult.Expect(state.Contains("ready,"),"The WebView2 browser pane starts: "+state,state);
-			//The page's text, read from the browser (the script's task completes on the window's thread, which keeps running its loop).
-			System.Threading.Tasks.Task<string> taskText=ui.Invoke(() => {
-				Control webView=FindControl(ui,opened.Hwnd,"webViewWiki",true);
-				object coreWebView2=webView?.GetType().GetProperty("CoreWebView2")?.GetValue(webView);
-				return coreWebView2==null ? null
-					: (System.Threading.Tasks.Task<string>)Ui.Call(coreWebView2,"ExecuteScriptAsync","document.body ? document.body.innerText : ''");
+				catch(Exception) {//no item of the name
+					return false;
+				}
 			});
-			string pageText=taskText!=null && taskText.Wait(15000) ? taskText.Result : "(not read)";
-			checkResult.Expect(pageText.Contains("Home"),"The browser pane shows the Home page (its text: "+pageText.Replace("\n"," ")+")",pageText);
-			ShotInfo shotInfo=ui.Shot(opened.Hwnd,"C15.png");
-			checkResult.AddShot(shotInfo,"Wiki");
-			checkResult.Expect(ui.Close(opened.Hwnd),"Wiki closes");
+			checkResult.Expect(!isThere,"Tools has no Wiki: it left the program (docs/specs/wiki-removal.md)");
 		}
 	}
 }

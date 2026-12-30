@@ -62,7 +62,6 @@ Two tests hold the code to this: `LeftOutReadersTests` finds every class of the 
 | `ProviderErx.AccountId`, `UserId`, `IsSentToHq`, `PatNum` | electronic prescriptions (NewCrop) | not asked: which providers are enabled comes with the list. The account and its patient only a distributor's own database has |
 | `HL7Def.SftpPassword` | Edit HL7 Definition, the service that moves the files | own operation |
 | `ChartView.OrionStatusFlags`, `PatFieldDef.PickList` | the log line of a changed chart view; the old pick lists | not needed: no longer used |
-| `WikiPage`: all but the title and the content of the master page | the wiki | the wiki's own operations |
 | `ProgramProperty.PropertyValue` of a credential | the bridges and their setup windows | [the conditions below](#credentials-of-program-links-the-conditions-for-switching-on) |
 | `NewCropPassword` | `NewCropConfig.ImportLegacyPrefs`: once, while the preference `NewCropName` is set and the program link has no account yet, it copies the old preferences into the link | **open:** nothing answers with it yet, and the copying would stop here |
 | `ArchivePassHash`, `ArchiveKey` | Backup and the archive | the API's archive job |

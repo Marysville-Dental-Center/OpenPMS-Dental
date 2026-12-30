@@ -36,7 +36,7 @@ namespace OpenPmsApi.Tests {
 
 		///<summary>Every list that getReferenceData has and that a class of the program keeps in memory.</summary>
 		public static IEnumerable<string> GetNamesAll() {
-			string[] arrayNot={ "ApiSubscriptions","ClinicErxs","EhrSummaryCcds","LimitedBetaFeatures","UserQueries" };
+			string[] arrayNot={ "ApiSubscriptions","ClinicErxs","EhrSummaryCcds","LimitedBetaFeatures","UserQueries","WikiListHeaderWidths" };
 			return ReferenceDataLists.Kept.Concat(ReferenceDataLists.LeftOut.Keys.Except(arrayNot));
 		}
 
@@ -110,10 +110,6 @@ namespace OpenPmsApi.Tests {
 			ActionFill?.Invoke(dictRows.Keys.ToArray());
 			foreach(string cacheName in dictRows.Keys.Select(ListsInMemory.GetCacheName).Distinct()) {
 				List<TableBase> listRows=ListsInMemory.GetListNames(cacheName).SelectMany(x => dictRows[x]).ToList();
-				if(cacheName==nameof(WikiPages)) {
-					WikiPages.WikiPageMaster=(WikiPage)listRows[0];
-					continue;
-				}
 				object cache=GetCache(cacheName);
 				Type typeRow=GetTypeRow(cache);
 				IList list=(IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(typeRow))!;
@@ -180,7 +176,6 @@ namespace OpenPmsApi.Tests {
 
 		public static void ClearCaches() {
 			Cache.ClearCaches();
-			WikiPages.ClearCache();
 		}
 
 		public static void RestoreCaches() {
@@ -191,7 +186,7 @@ namespace OpenPmsApi.Tests {
 			_listBefore=null;
 		}
 
-		///<summary>What the caches hold: every field of theirs that can change, and the wiki's one page.</summary>
+		///<summary>What the caches hold: every field of theirs that can change.</summary>
 		private static IEnumerable<(object? cache,FieldInfo fieldInfo)> GetFieldsOfCaches() {
 			List<object> listCaches=(List<object>)typeof(Cache).GetField("_listCacheAbssAll",BindingFlags.Static | BindingFlags.NonPublic)!.GetValue(null)!;
 			foreach(object cache in listCaches.ToList()) {
@@ -203,7 +198,6 @@ namespace OpenPmsApi.Tests {
 					}
 				}
 			}
-			yield return (null,typeof(WikiPages).GetField("_wikiPageMaster",BindingFlags.Static | BindingFlags.NonPublic)!);
 		}
 	}
 }

@@ -61,7 +61,7 @@ the modules' `LayoutToolBar` methods (`ControlFamily`, `ControlAccount`, `Contro
 | **Setup** | Configuration only, in three groups ([setup-menu.md](setup-menu.md); owner, 2026-12-26). What the whole program shares: Preferences, Definitions, Display Fields, Practice. One **submenu per module** (Appointments, Family / Insurance, Account, Chart, Imaging, Manage) and CRM. The practice's tools: **Forms and Notes**, **Users and Security**, Program Links, and **Advanced Setup** for this computer, the network and the server. |
 | **Lists** | Reference records used across the program: procedure codes, allergies, clinics, contacts, employees, employers, carriers, insurance plans, medications, providers, referrals, zip codes. |
 | **Reports** | Standard (the window of standard reports), Graphic, User Query and their favourites, Unfinalized Payments. Custom Reports beside it. |
-| **Tools** | Work done now and then on the whole practice or database: Audit Trail, Billing/Finance Charges, CC Recurring Charges, Database Maintenance, Kiosk, Repeating Charges, Setup Wizard, Wiki, Zoom; **Misc Tools** for one-off fixes and merges; the screen tools first. |
+| **Tools** | Work done now and then on the whole practice or database: Audit Trail, Billing/Finance Charges, CC Recurring Charges, Database Maintenance, Kiosk, Repeating Charges, Setup Wizard, Zoom; **Misc Tools** for one-off fixes and merges; the screen tools first. |
 | **Clinics** | Choose the clinic. |
 | **Alerts (n)** | A live status item: the count of the user's alerts, and the list of them. Program events that need someone (low stock, a task due) become alerts here. |
 | **Help** | Monitors (Payload, Query, File), Update, About. |

@@ -258,7 +258,7 @@ namespace CodeBase.Controls {
 				exFolder.DoNothing();
 				folder="%LOCALAPPDATA%\\"+ProgramNames.LocalAppDataFolderName+"\\"+WebView2Policy.UserDataFolderName;
 			}
-			string message="The Microsoft Edge WebView2 Runtime could not start, so the program cannot show web pages, emails or wiki pages.\r\n"
+			string message="The Microsoft Edge WebView2 Runtime could not start, so the program cannot show web pages or emails.\r\n"
 				+"Error: "+ex.Message+" (HRESULT 0x"+ex.HResult.ToString("X8")+")\r\n\r\n"
 				+"An administrator can:\r\n"
 				+"- repair the runtime in Windows Settings, Apps and features (Microsoft Edge WebView2 Runtime, Modify, Repair), or reinstall it from "

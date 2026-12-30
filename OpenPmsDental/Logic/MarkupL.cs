@@ -121,7 +121,7 @@ namespace OpenPmsDental {
 			}
 			//List validation-----------------------------------------------------------------------------------------------------
 			matchCollection=Regex.Matches(codeBox.Text,@"\[\[(list:).*?\]\]");// [[list:CustomList]]
-			for(int m=0;m<matchCollection.Count;m++){
+			for(int m=0;m<matchCollection.Count && !isEmail;m++){//in an e-mail it is text like any other: there are no lists any more, and nobody is asked for one
 				if(!WikiLists.CheckExists(matchCollection[m].Value.Substring(7).Trim(']'))) {
 					if(showMsgBox) {
 						MessageBox.Show(Lans.g(_lanThis,"Error at line:")+" "+codeBox.GetLineFromCharIndex(matchCollection[m].Index)+" - "

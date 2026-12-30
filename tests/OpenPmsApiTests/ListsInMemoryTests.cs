@@ -62,7 +62,7 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		public void EveryList_IsFilledFromTheApi_ByItsOwnClass() {
-			string[] arrayNames=ListsStandIn.GetNamesAll().Where(x => x!=nameof(WikiPages)).ToArray();
+			string[] arrayNames=ListsStandIn.GetNamesAll().ToArray();
 			Assert.IsTrue(arrayNames.Length>110,arrayNames.Length.ToString());
 			foreach(string name in arrayNames) {
 				TableBase row=(TableBase)Activator.CreateInstance(ListsStandIn.GetTypeRow(ListsStandIn.GetCache(name)))!;
@@ -80,11 +80,6 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual(0,GetCount(name,doRefresh:true),name);
 				Assert.AreEqual(countCalls+2,_standIn.CountCalls,name);
 			}
-			_standIn.Set(nameof(WikiPages),new WikiPage { PageTitle="_Master",PageContent="frame" });
-			Assert.AreEqual("frame",WikiPages.WikiPageMaster.PageContent);
-			_standIn.Set(nameof(WikiPages),new WikiPage { PageTitle="_Master",PageContent="another" });
-			WikiPages.RefreshCache();
-			Assert.AreEqual("another",WikiPages.WikiPageMaster.PageContent);
 		}
 
 		///<summary>Without a database this process could not read one of them there.</summary>
@@ -135,7 +130,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(1,_standIn.CountCalls);
 			Assert.AreEqual(_lists.Kinds.Count,_standIn.ListCalls[0].Count);
 			Assert.AreEqual(0,_standIn.ListFills.Count,"Nobody looked at one yet.");
-			foreach(string name in ListsStandIn.GetNamesAll().Where(x => x!=nameof(WikiPages))) {//also the program's own settings, after the preferences
+			foreach(string name in ListsStandIn.GetNamesAll()) {//also the program's own settings, after the preferences
 				GetTable(name,doRefresh:false);
 			}
 			Assert.AreEqual("North",GetSites());
@@ -166,8 +161,8 @@ namespace OpenPmsApi.Tests {
 			_standIn.ListCalls.Clear();
 			Cache.Refresh(InvalidType.AllLocal);
 			Assert.AreEqual(1,_standIn.CountCalls);
-			CollectionAssert.IsSubsetOf(new[] { "Sites","WikiPages","ZipCodes","UserOdPrefs","PrefsOfJobs" },_standIn.ListCalls[0].Keys.ToArray());
-			Assert.IsFalse(_standIn.ListCalls[0].Keys.Any(x => new[] { "LimitedBetaFeatures","UserQueries","ApiSubscriptions","ClinicErxs" }.Contains(x)));
+			CollectionAssert.IsSubsetOf(new[] { "Sites","ZipCodes","UserOdPrefs","PrefsOfJobs" },_standIn.ListCalls[0].Keys.ToArray());
+			Assert.IsFalse(_standIn.ListCalls[0].Keys.Any(x => new[] { "LimitedBetaFeatures","UserQueries","ApiSubscriptions","ClinicErxs","WikiPages","WikiListHeaderWidths" }.Contains(x)));
 			Assert.AreEqual("North",GetSites());
 		}
 

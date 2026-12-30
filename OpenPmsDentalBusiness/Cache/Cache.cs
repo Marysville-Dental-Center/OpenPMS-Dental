@@ -405,11 +405,6 @@ namespace OpenPmsDentalBusiness {
 				ds.Tables.Add(AppointmentRules.GetTableFromCache(doRefreshServerCache));
 				ds.Tables.Add(ProcApptColors.GetTableFromCache(doRefreshServerCache));
 			}
-			if(listITypes.Contains(InvalidType.Wiki) || isAll) {
-				ODEvent.Fire(ODEventType.Cache,prefix+InvalidType.Wiki.ToString());
-				ds.Tables.Add(WikiListHeaderWidths.GetTableFromCache(doRefreshServerCache));
-				ds.Tables.Add(WikiPages.RefreshCache());
-			}
 			if(listITypes.Contains(InvalidType.ZipCodes) || isAll) {
 				ODEvent.Fire(ODEventType.Cache,prefix+InvalidType.ZipCodes.ToString());
 				ds.Tables.Add(ZipCodes.GetTableFromCache(doRefreshServerCache));
@@ -439,10 +434,6 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Clears the cache of the class with this name (nameof(Defs)); nothing when it was not used yet or has none.</summary>
 		internal static void ClearCacheOf(string className) {
-			if(className==nameof(WikiPages)) {//keeps one page, without a cache object
-				WikiPages.ClearCache();
-				return;
-			}
 			for(int i=0;i<_listCacheAbssAll.Count;i++) {//as ClearCaches: a class that is used for the first time meanwhile adds to it
 				if(_listCacheAbssAll[i] is ICacheOfList cacheOfList && cacheOfList.ListName==className) {
 					cacheOfList.ClearCache();
@@ -784,11 +775,6 @@ namespace OpenPmsDentalBusiness {
 				AppointmentRules.FillCacheFromTable(ds.Tables["AppointmentRule"]);
 				ProcApptColors.FillCacheFromTable(ds.Tables["ProcApptColor"]);
 			}
-			if(listITypes.Contains(InvalidType.Wiki) || isAll) {
-				ODEvent.Fire(ODEventType.Cache,suffix+InvalidType.Wiki.ToString());
-				WikiListHeaderWidths.FillCacheFromTable(ds.Tables["WikiListHeaderWidth"]);
-				WikiPages.FillCache(ds.Tables["WikiPage"]);
-			}
 			if(listITypes.Contains(InvalidType.ZipCodes) || isAll) {
 				ODEvent.Fire(ODEventType.Cache,suffix+InvalidType.ZipCodes.ToString());
 				ZipCodes.FillCacheFromTable(ds.Tables["ZipCode"]);
@@ -855,7 +841,6 @@ namespace OpenPmsDentalBusiness {
 			listInvalidTypes.Add(InvalidType.Vaccines);
 			listInvalidTypes.Add(InvalidType.HL7Defs);
 			listInvalidTypes.Add(InvalidType.DictCustoms);
-			listInvalidTypes.Add(InvalidType.Wiki);
 			listInvalidTypes.Add(InvalidType.Sops);
 			listInvalidTypes.Add(InvalidType.EhrCodes);
 			listInvalidTypes.Add(InvalidType.AppointmentTypes);
@@ -1239,11 +1224,6 @@ namespace OpenPmsDentalBusiness {
 				ApptViewItems.ClearCache();
 				AppointmentRules.ClearCache();
 				ProcApptColors.ClearCache();
-			}
-			if(listITypes.Contains(InvalidType.Wiki) || isAll) {
-				ODEvent.Fire(ODEventType.Cache,prefix+InvalidType.Wiki.ToString());
-				WikiListHeaderWidths.ClearCache();
-				WikiPages.ClearCache();
 			}
 			if(listITypes.Contains(InvalidType.ZipCodes) || isAll) {
 				ODEvent.Fire(ODEventType.Cache,prefix+InvalidType.ZipCodes.ToString());

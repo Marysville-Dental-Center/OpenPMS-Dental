@@ -29,6 +29,8 @@ namespace OpenPmsDental {
 			//
 			InitializeComponent();
 			InitializeLayoutManager();
+			checkWikiListHist.Visible=false;//the wiki is no longer in the program, and what it stored stays as it is
+			checkWikiPageHist.Visible=false;
 			Lan.F(this);
 		}
 
@@ -754,14 +756,6 @@ namespace OpenPmsDental {
 				if(checkEmailMessage.Checked) {
 					RunDeleteStep(() => EmailMessages.DeleteBeforeDate(dateTimeArchive.Value),
 						" EmailMessage entries.\r\n",EmailMessages.GetLogTextDeleteBeforeDate(dateTimeArchive.Value));
-				}
-				if(checkWikiListHist.Checked) {
-					RunDeleteStep(() => WikiListHists.DeleteBeforeDate(dateTimeArchive.Value),
-						" WikiListHist entries.\r\n",$"WikiListHist on/before {dateTimeArchive.Value} deleted.");
-				}
-				if(checkWikiPageHist.Checked) {
-					RunDeleteStep(() => WikiPageHists.DeleteBeforeDate(dateTimeArchive.Value),
-						" WikiPageHist entries.\r\n",$"WikiPageHists on/before {dateTimeArchive.Value} deleted.");
 				}
 				if(checkTaskHist.Checked) {
 					RunDeleteStep(() => TaskHists.DeleteBeforeDate(dateTimeArchive.Value),

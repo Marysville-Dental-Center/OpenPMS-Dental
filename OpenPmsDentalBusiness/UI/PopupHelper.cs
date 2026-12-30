@@ -18,7 +18,7 @@ namespace OpenPmsDentalBusiness.UI {
 	///<summary>A helper class used add reference links to context menus</summary>
 	public class PopupHelper {
 		#region Methods - Public
-		///<summary>For a given context menu item, returns a sorted list of tool strip menu item links for a ContextMenuStrip. This supports wiki, patient, task, Job, URL, web, and file explorer.</summary>
+		///<summary>For a given context menu item, returns a sorted list of tool strip menu item links for a ContextMenuStrip. This supports patient, task, Job, URL, web, and file explorer.</summary>
 		public static List<ToolStripMenuItem> GetToolStripMenuItemLinks(string contextMenuItemText,bool rightClickLinks) {
 			return GetLinks(contextMenuItemText,rightClickLinks).Select(x => new ToolStripMenuItem(x.Text,null,x.EventHandlerClick)).ToList();
 		}
@@ -28,27 +28,6 @@ namespace OpenPmsDentalBusiness.UI {
 			List<PopupLink> listMenuItemsLinks=new List<PopupLink>();
 			List<string> listStringMatches=new List<string>();
 			List<long> listNumMatches=new List<long>();
-			bool doWikiLogic=false;//Default the Wiki logic to false
-			try {
-				//NOTE: if this preference is changed while the program is open there MAY be some lingering wiki links in the context menu. 
-				//It is not worth it to force users to log off and back on again, or to run the link removal code below EVERY time, even if the pref is disabled.
-				doWikiLogic=PrefC.GetBool(PrefName.WikiDetectLinks);//if this fails then we do not have a pref table or a wiki, so don't bother going with this part.
-			}
-			catch(Exception ex) {
-				ex.DoNothing();
-			}
-			if(doWikiLogic) {
-				listStringMatches=Regex.Matches(contextMenuItemText,@"\[\[.+?]]")
-					.OfType<Match>()
-					.Select(m => m.Groups[0].Value.Trim('[').Trim(']'))
-					.Distinct()
-					.ToList();
-				for(int i=0;i<listStringMatches.Count;i++) {
-					string pageName=listStringMatches[i]; //To avoid lazy eval
-					EventHandler eventHandler=(s,eArg) => { OpenWikiPage(pageName); };
-					listMenuItemsLinks.Add(new PopupLink("Wiki - "+listStringMatches[i],eventHandler));
-				}
-			}
 			listStringMatches=GetURLsFromText(contextMenuItemText);
 			for(int i=0;i<listStringMatches.Count;i++) {
 				string title=listStringMatches[i];
@@ -140,12 +119,6 @@ namespace OpenPmsDentalBusiness.UI {
 		#endregion Methods - Public
 
 		#region Methods - Private
-		private static void OpenWikiPage(string pageTitle) {
-			if(WikiPages.NavPageDelegate!=null) {
-				WikiPages.NavPageDelegate.Invoke(pageTitle);
-			}
-		}
-
 		private static void OpenPatNum(long patNum) {
 			Patient pat=Patients.GetPat(patNum);
 			if(pat==null) {

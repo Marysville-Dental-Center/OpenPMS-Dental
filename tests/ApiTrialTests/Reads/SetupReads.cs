@@ -348,7 +348,7 @@ namespace ApiTrialTests.Reads {
 				yield return Make("Database Maintenance, "+apiOperation.OperationId,apiOperation,Array.Empty<string>(),x => listChecksAlone.Intersect(GetCheckNames()).Select(y => Ask(y,() => RunCheck(y))));
 			}
 			yield return Make("Database Maintenance, invalid characters",ApiOperations.CleanInvalidCharacters,new[] { "DatabaseMaintenances.InvalidCharsGdiScan" },x => new[] { Ask("every column but the wiki's",
-				() => DatabaseMaintenances.InvalidCharsGdiScan(DatabaseMaintenances.GetInvalidCharTargets().Select(y => y.Label).Where(y => !y.StartsWith("wikipage.",StringComparison.Ordinal)).ToList())
+				() => DatabaseMaintenances.InvalidCharsGdiScan(DatabaseMaintenances.GetInvalidCharTargets().Select(y => y.Label).ToList())
 					.Select(y => y.Label+" "+y.CountRows+" "+y.CountChars+" "+y.CountRowsSigned+" "+y.ListPreviews.Count).ToList()) });
 			yield return Make("Database Maintenance, conversion payment dates",ApiOperations.ListConversionIncomeTransfers,new[] { "DatabaseMaintenances.GetConversionPaymentDateRows" },x => new[] {
 				Ask("since 2000",() => DatabaseMaintenances.GetConversionPaymentDateRows(new DateTime(2000,1,1)).Select(y => string.Join("|",y.PayNum,y.PatNum,y.PayDate.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture),

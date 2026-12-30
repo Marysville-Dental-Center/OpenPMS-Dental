@@ -477,9 +477,6 @@ namespace OpenPmsDental{
 			menuItemTools.Add("Setup Wizard",menuItemSetupWizard_Click);
 			_menuItemStudentRequirements=new MenuItemOD("Student Requirements",menuItemReqStudents_Click);
 			menuItemTools.Add(_menuItemStudentRequirements);
-			MenuItemOD menuItemWiki=new MenuItemOD("Wiki",menuItemWiki_Click);
-			menuItemWiki.ShortcutKeys=Keys.Control|Keys.Shift|Keys.W;
-			menuItemTools.Add(menuItemWiki);
 			menuItemTools.Add("Zoom",menuItemZoom_Click);
 		}
 

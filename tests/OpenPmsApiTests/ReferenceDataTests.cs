@@ -79,15 +79,10 @@ namespace OpenPmsApi.Tests {
 		}
 
 		private static List<B.TableBase>? GetRows(ApiReferenceList apiReferenceList) {
-			if(apiReferenceList.Name=="WikiPages") {
-				B.WikiPage? wikiPage=(B.WikiPage?)typeof(B.WikiPages).GetField("_wikiPageMaster",STATIC)!.GetValue(null);
-				return wikiPage==null ? null : new List<B.TableBase> { wikiPage };
-			}
 			return GetCache(apiReferenceList)!.GetRowsKept();
 		}
 
 		private static void ClearCaches() {
-			B.WikiPages.ClearCache();
 			foreach(ApiReferenceList apiReferenceList in ListsWithACache) {
 				B.IRowsCache? iRowsCache=GetCache(apiReferenceList);
 				iRowsCache?.GetType().GetMethod("ClearCache")!.Invoke(iRowsCache,null);
@@ -100,7 +95,7 @@ namespace OpenPmsApi.Tests {
 
 		///<summary>Three rows of the list with a value in every column.</summary>
 		private static List<B.TableBase> MakeRows(ApiReferenceList apiReferenceList) {
-			List<B.TableBase> listRows=Enumerable.Range(1,apiReferenceList.Name=="WikiPages" ? 1 : 3).Select(x => ApiRowTableTests.MakeFull(apiReferenceList.Table,x)).ToList();
+			List<B.TableBase> listRows=Enumerable.Range(1,3).Select(x => ApiRowTableTests.MakeFull(apiReferenceList.Table,x)).ToList();
 			for(int i=0;i<listRows.Count;i++) {
 				switch(listRows[i]) {
 					case B.Pref pref:
@@ -170,11 +165,8 @@ namespace OpenPmsApi.Tests {
 				}
 				DataTable table=ToDataTable(apiReferenceList,listRows);
 				B.IRowsCache? iRowsCache=GetCache(apiReferenceList);
-				if(iRowsCache==null) {
-					Assert.AreEqual("WikiPages",apiReferenceList.Name);
-					B.WikiPages.FillCache(table);
-				}
-				else if(apiReferenceList.Name=="Operatories") {//its cache asks the database for the links of online scheduling as well
+				Assert.IsNotNull(iRowsCache,apiReferenceList.Name);
+				if(apiReferenceList.Name=="Operatories") {//its cache asks the database for the links of online scheduling as well
 					dictOwn[apiReferenceList.Name]=B.Crud.OperatoryCrud.TableToList(table).ToList<B.TableBase>();
 				}
 				else {
@@ -269,14 +261,13 @@ namespace OpenPmsApi.Tests {
 			SetAllRows();
 			ApiLists.GetIfOn()!.Load(ListsWithACache.Select(x => x.Name),isAgain:false,isBackground:false);
 			Assert.AreEqual(1,_server.GetRequests().Count);
-			foreach(ApiReferenceList apiReferenceList in ListsWithACache.Where(x => x.Name!="WikiPages")) {
+			foreach(ApiReferenceList apiReferenceList in ListsWithACache) {
 				Type type=typeof(B.Cache).Assembly.GetType("OpenPmsDentalBusiness."+apiReferenceList.Name,throwOnError:true)!;
 				for(int i=0;i<2;i++) {//also when it is there already
 					type.GetMethod("GetTableFromCache",new[] { typeof(bool) })!.Invoke(null,new object[] { false });
 					Assert.AreEqual(apiReferenceList.Name=="Prefs" ? 6 : 3,GetRows(apiReferenceList)!.Count(x => !(x is B.Pref && ApiLeftOut.IsNotKnown(x,"ValueString")) && !(x is B.ForkSetting && ApiLeftOut.IsNotKnown(x,"SettingValue"))),apiReferenceList.Name);
 				}
 			}
-			Assert.AreEqual(((B.WikiPage)MakeRows(ApiReferenceLists.Get("WikiPages"))[0]).WikiPageNum,B.WikiPages.WikiPageMaster.WikiPageNum);
 			Assert.AreEqual(1,_server.GetRequests().Count);
 		}
 
@@ -384,7 +375,7 @@ namespace OpenPmsApi.Tests {
 					count++;
 				}
 			}
-			Assert.IsTrue(count>=80,"Columns: "+count);
+			Assert.IsTrue(count>=79,"Columns: "+count);
 		}
 
 		///<summary>The columns that are properties are the class's columns like all others for whoever finds them by reflection, in their places.</summary>

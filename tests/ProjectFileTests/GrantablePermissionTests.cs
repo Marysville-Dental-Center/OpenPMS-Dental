@@ -18,8 +18,8 @@ namespace ProjectFileTests {
 		///GroupPermissions, which says what the audit trail shows).</summary>
 		private static readonly Regex _regexCheck=new Regex(@"\b(?:(?:IsAuthorized|HasPermission|IsUserAuthorized|Can)\([^;{}]*?|listPerms\.Add\()(?:EnumPermType|Permissions)\.(\w+)");
 		///<summary>Granted elsewhere than by a line of its own in the tree: DashboardWidget for each widget; EhrInfoButton, Open Dental's, which "no one has by
-		///default" and a user's EHR settings give.</summary>
-		private static readonly string[] _arrayGrantedElsewhere=new[] { "DashboardWidget","EhrInfoButton" };
+		///default" and a user's EHR settings give. Not granted any more: the two of the wiki, whose windows nothing opens (WikiGoneTests).</summary>
+		private static readonly string[] _arrayGrantedElsewhere=new[] { "DashboardWidget","EhrInfoButton","WikiAdmin","WikiListSetup" };
 
 		[TestMethod]
 		public void EveryPermissionChecked_CanBeGivenInTheSecurityWindow() {

@@ -4077,3 +4077,12 @@ Asked in the OpenPMS API's session whether Open PMS may drop the old electronic 
 - **The full test starts as soon as a batch is joined and compiles,** at any hour; it waits for no fixed time: "if build finish early, do you wait till 6am to start the full test run?" - no.
 - **A nightly test does not repeat what the batches test:** "What benefit does it provide? Aren't we doing continuous testing?" It runs only the suites that a batch's test leaves out.
 - **Every computer that helps has its next work before it runs out:** "Periodically ask other sessions and give them work".
+
+## The wiki goes before its site is ready (2026-12-30)
+
+Asked whether staff should still be able to read the old wiki pages, without changing them, until the new internal site is ready, the owner: "You should start work on the internal site and get rid of wiki."
+
+- **The wiki leaves the program with the release that works through the OpenPMS API:** no way leads to it, also not to read. This changes "When the new site is ready" ([2026-12-22](#the-new-wiki-first-answers-2026-12-22)).
+- **What it stored stays** in the database and the image folder as it is. A practice that still needs a page copies it before the update.
+- **Its code is deleted after that release,** as a piece of its own ([wiki-removal.md](../specs/wiki-removal.md)).
+- The internal site is built beside the OpenPMS API, as decided before.

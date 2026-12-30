@@ -1,7 +1,7 @@
 # Adoption runbook: moving an office from Open Dental 25.3.48 to Open PMS - Dental
 
 Status: 2026-10-25, third revision after review (M1-Z r3), plus steps 0.11 and 7.1 (combined review, 2026-11-01), which since 2026-11-07
-list only the five settings Open Dental has no name for (the others carry over under Open Dental's names, SWMAP); milestone M1 switch
+list only the settings Open Dental has no name for (three; the others carry over under Open Dental's names, SWMAP); milestone M1 switch
 gate (M1-Z in [specs/port-backlog.md](../specs/port-backlog.md)). Brought up to date with the code on 2026-11-25 (RUNBOOK-R4): the fork steps
 up to 2026112451, the .NET 10 tools and setup, and the programs that share the database (steps 0.0.1, 0.4, 1.2 and 9).
 Rehearsed on synthetic data with [tools/AdoptionValidation](../../tools/AdoptionValidation/README.md); results in
@@ -97,9 +97,9 @@ after the switch must then be re-entered by hand. Decide the rollback deadline b
 **The settings Open Dental added in 24.4 to 25.3 carry over** under Open Dental's own names, which the setting names of an Open Dental 25.3.48 database
 gave (owner question Adoption 1, answered 2026-11-07; [port-notes/SWMAP.md](../port-notes/SWMAP.md)): this program reads the database's rows as
 they are, and adoption does not change them. `migration-preview` lists them with the value this program will show (step 0.2); step 7.1
-compares them. Five settings of this program have no Open Dental setting in a 25.3.48 database; they start at their defaults.
+compares them. Three settings of this program have no Open Dental setting in a 25.3.48 database; they start at their defaults.
 
-**Adoption does not carry over two things**, and `adopt` does not list them: the stored passwords (step 7), and those five settings of this
+**Adoption does not carry over two things**, and `adopt` does not list them: the stored passwords (step 7), and those three settings of this
 program (step 0.11), which Open Dental 25.3.48 has no preference for. The second person looks for them in Open Dental before the day (step
 0.11), most likely finds none, and anything found is set again in step 7.1.
 
@@ -573,7 +573,7 @@ after the switch). After the deadline the original database is archived (step 11
 
 0.10. **Open Dental installers.** Keep the Open Dental 25.3.48 installer and the office's registration details at hand; rollback needs them.
 
-0.11. **Settings that do not carry over** (see "What adoption does"). These five settings of this program have no preference in an
+0.11. **Settings that do not carry over** (see "What adoption does"). These three settings of this program have no preference in an
 Open Dental 25.3.48 database (its setting names show none; [port-notes/SWMAP.md](../port-notes/SWMAP.md)), so this program keeps each in its
 own settings table `forksetting`, under the key in the third column, and after adoption each shows its default. Open Dental may still
 offer a matching box somewhere (the
@@ -587,10 +587,8 @@ no patient data; keep the filled table with the checklist. Step 7.1 sets each va
 | 1 | Preferences, Server Connections - General, Replication: "Write delay for signals (ms)" | `ReplicationSignalLookbackMs` (B-SERVER) | | | |
 | 2 | Report Setup, Misc Settings: "Include all procedures with no notes in the Incomplete Procedures Report" | `ReportsIncompleteProcsAllNoNotes` (B-SERVER) | | | |
 | 3 | Billing Defaults: "Print inserter barcode on statements" | `BillingStatementInserterBarcode` (B-PRINT) | | | |
-| 4 | Wiki Setup, Read-only copy of the wiki: on or off, and its folder | `WikiReadOnlyExportPath` (B-WIKI) | | | |
-| 5 | Wiki Setup, Read-only copy of the wiki: "Update the copy after each save" | `WikiReadOnlyAutoExport` (B-WIKI) | | | |
 
-The defaults after adoption: rows 2 and 3 not ticked, row 1 `0`, row 4 blank (no read-only copy), row 5 ticked.
+The defaults after adoption: rows 2 and 3 not ticked, row 1 `0`.
 
 **Settings that carry over by Open Dental's name.** This program reads these from the database's own rows, under the names in the second
 column, so nothing is recorded here: `migration-preview` (step 0.2) lists what each will show, and step 7.1 compares them.
@@ -1182,7 +1180,7 @@ Sign each line with time and initials.
 | 0.7 | If no: passwords collected, window planned from the rehearsal (+200%); tools and server check if done | Plan filed | |
 | 0.8 | Disk space | 1.5 × / 1.2 × the database folder free (2.7 × on one disk) | |
 | 0.9 | Rollback deadline agreed | Date and time | |
-| 0.11 | Settings that do not carry over, recorded in Open Dental 25.3.48 by the second person | Table of step 0.11, fourth column filled for all 5 rows (a value, or "not found") | |
+| 0.11 | Settings that do not carry over, recorded in Open Dental 25.3.48 by the second person | Table of step 0.11, fourth column filled for all 3 rows (a value, or "not found") | |
 | 1.1 | Everyone out | `connections`: only the services' connections left, or none | |
 | 1.2 | Every program and job of 0.4 stopped, readers too | Checked | |
 | 2 | Open Dental services stopped and removed, tasks disabled, A to Z Setup moved | Both service queries empty, tasks `Disabled`, on every computer of 0.3 | |

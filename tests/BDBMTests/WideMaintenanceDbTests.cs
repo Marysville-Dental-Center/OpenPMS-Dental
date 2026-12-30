@@ -212,7 +212,7 @@ namespace BDBMTests {
 			BDbmDb.SetText("commlog","Note","CommlogNum",commlogNum,"x");
 		}
 
-		///<summary>The API takes a sheet's fields only from a later version, and never the wiki's pages, which stay the program's: what it refuses is named, and all the others are done.</summary>
+		///<summary>The API takes a sheet's fields only from a later version, and nobody offers the wiki's pages any more: what it refuses is named, and all the others are done.</summary>
 		[TestMethod]
 		public void InvalidCharacters_ARefusedColumn_StopsNeitherTheOthers_NorTheProgramsOwn() {
 			Patient patient=BDbmDb.CreatePatient("WideRefused");
@@ -229,7 +229,7 @@ namespace BDBMTests {
 			List<DbmInvalidCharResult> listResults=DatabaseMaintenances.InvalidCharsGdiFix(new List<string> { "patient.AddrNote","commlog.Note","sheetfield.FieldValue","wikipage.PageContent" });
 			CollectionAssert.AreEqual(new[] { "commlog.Note,sheetfield.FieldValue","commlog.Note","sheetfield.FieldValue" },listCleaned,"never the wiki's");
 			Assert.AreEqual("ab",BDbmDb.GetText("patient","AddrNote","PatNum",patient.PatNum));
-			Assert.AreEqual("patient.AddrNote 1, commlog.Note 3, sheetfield.FieldValue 0, wikipage.PageContent",string.Join(", ",listResults.Select(x => x.Label+(x.Label.StartsWith("wiki") ? "" : " "+x.CountRowsFixed))));
+			Assert.AreEqual("patient.AddrNote 1, commlog.Note 3, sheetfield.FieldValue 0",string.Join(", ",listResults.Select(x => x.Label+" "+x.CountRowsFixed)));
 			StringAssert.EndsWith(DatabaseMaintenances.GetInvalidCharsGdiLogText(listResults),"\r\nsheetfield.FieldValue: not fixed: Not served yet.");
 			WideMaintenance.FuncCleanOverride=(apiOperation,listColumns) => throw new ApiException(apiOperation.OperationId,0,"no_answer","","The OpenPMS API did not answer.");
 			listResults=DatabaseMaintenances.InvalidCharsGdiFix(new List<string> { "commlog.Note","sheetfield.FieldValue" });

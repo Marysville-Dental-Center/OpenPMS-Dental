@@ -81,14 +81,14 @@ Switched off (`ApiRouting.AreasReadInThisBuild` stays empty). The menus reach 27
 | Database Maintenance, `TreatPlanOrphanedProcTps` | does not count rows whose plan has the number 0 | the program gave them a new empty plan with every Fix, and they stayed as they were ([api-treatment-plans.md](../specs/api-treatment-plans.md), number 26) |
 | Database Maintenance, break downs | name at most 2,000 rows of a check. `ProcedurelogFixInvalidToothranges` names only the procedures that a person has to look at, not those that Fix can put right; `PaySplitAttachedToItself` says what Check says | the service's break downs |
 | Database Maintenance, what was run | a new tab, Runs, lists what was run in the last 30 days, by whom, and how it ended. A run that failed says why in words; the service's code is in the program's log. The program writes no text file into the image folder any more; Save, beside Print, writes the results into a file that the user names | the service keeps the runs, not their text |
-| Database Maintenance, the tools | Optimize, InnoDB, Redundant Indexes and Wiki Search are not listed. Active TP's, Base64 Documents, Etrans and Recalc Estimates first ask the service how much there is and say so in their question; Remove Nulls names the columns that the server may not write. | what is done to the tables themselves is done on the server; the wiki is being replaced by an internal site |
+| Database Maintenance, the tools | Optimize, InnoDB, Redundant Indexes and Wiki Search are not listed. Active TP's, Base64 Documents, Etrans and Recalc Estimates first ask the service how much there is and say so in their question; Remove Nulls names the columns that the server may not write. | what is done to the tables themselves is done on the server; the wiki [left the program](../specs/wiki-removal.md) |
 | Database Maintenance for a patient | needs the right to Setup | every operation of the service's checks asks for it |
 | Setup, Advanced Setup, Replication | is not offered | the servers of the database are set up at the host |
 | Preferences: Server Connections, and Enterprise, Reports (only the line to the reporting server) | are not offered | the same |
 | Report Setup, Report Server | the tab is not there | the same |
 
-**The wiki isn't moved to the API** (owner: a site of its own takes its place), so nothing is built for its windows, its lists among them; what sections 1 to 10 say of them no longer counts. They read and write the database as before, and end when
-the site has replaced them or when the program's own database account is taken away, a later step, whichever is first.
+**The wiki isn't moved to the API** (owner: a site of its own takes its place), so nothing is built for its windows, its lists among them; what sections 1 to 10 say of them no longer counts. Since 2026-12-30
+nothing opens them ([wiki-removal.md](../specs/wiki-removal.md)).
 
 **Setup windows that need the practice's own rows (`ClinicNum` 0) in the list of program properties:** PaySimple, CareCredit, PayConnect, Transworld, EdgeExpress and Podium Setup, and the PDMP rows of Edit Program Link copy the practice's value into a clinic's new row. The service leaves out one such row alone,
 XDR's "Location ID", for a user who is limited to clinics, and XDR Setup copes without it. If it ever leaves out another, that window has to be changed first: it would save empty values.
@@ -280,7 +280,7 @@ The program asks first and then deletes; between the two another computer can ad
 | Place | Once it is on |
 |---|---|
 | Manage, Backup | the page Backup says in a sentence how the backups stand and lists what is known of them (`getBackupStatus`). **Back Up Now** is there only where the server can start one (`CanStart`; no server can yet), and waits for its end (`startBackup`). The folders and the restore are gone: a backup is restored on the server |
-| Manage, Backup, Remove Old Data | the Audit Trail, e-mails and the history of tasks; not the wiki's, which is being replaced by an internal site, and no optimize and no copy to another database server. It asks before it begins |
+| Manage, Backup, Remove Old Data | the Audit Trail, e-mails and the history of tasks; not the wiki's, which stays as it is, and no optimize and no copy to another database server. It asks before it begins |
 | Before a step that can't be taken back: Remove Old Data, Database Maintenance's tools, Family Balancer when it deletes transfers, Hide Unused in Fee Schedules (`BackupBefore`, one for each window) | where the server can start a backup, a new one; one that ended since the window opened counts as the new one. Where it can't, or the new one failed, the question names the last good backup, once for the window: "The last good backup is of today, 2:15 AM. What was entered since then is not in it ... Go on?" Is that one older than the hours that the server says (`RecentEnoughHours`, 24 unless set otherwise), or did the user not wait for the new one, the user decides, and going on is in the Audit Trail each time (`logStepWithoutBackup`). **Today the program makes a copy itself each time**, or, in Family Balancer, asks the user to make one |
 | Computers, the settings of another computer | `listComputerPrefs` by the computer's name; this computer's own are asked for once after the sign-in ([READS-RD9](READS-RD9.md)). Eight columns are left out on purpose, because no code uses them: `SensorType`, `SensorBinned`, `SensorPort` and `SensorExposure` of the removed Suni sensor, `GraphicsDoubleBuffering` and `PreferredPixelFormatNum` of the old chart, `RecentApptView` and `HelpButtonXAdjustment`. They stay in the table; the program holds them as not known and never saves them |
 | Edit User, the alert categories, also when a user is copied, and who is told that a signature was cleared (`AlertSubs.GetAllForUser`) | `listAlertSubs`, by the user |
@@ -352,7 +352,7 @@ A list in memory from the API is without passwords, keys and some numbers ([READ
 
 Closed with the direct database, and not reached by any button: the backup and restore of Backup, the optimize of Archive, the switching-on of indexes at the start, the lists of databases in Report Setup and Server Connections.
 
-Every class that reads a left-out column has been looked at (`tests/OpenPmsApiTests/left-out-readers.tsv`). Open are the wiki, which is being replaced, Glidewell's accounts, and the check of a claim to EDS.
+Every class that reads a left-out column has been looked at (`tests/OpenPmsApiTests/left-out-readers.tsv`). Open are Glidewell's accounts.
 
 ## 14. Files of e-mails and of maintenance
 

@@ -64,7 +64,7 @@ Derived from Open Dental, heavily extended. In the program itself (`OpenPmsDenta
 - **Billing:** accounts, payments, payment plans, adjustments and statements.
 - **Insurance:** plans and benefits, estimates, printed and electronic claims (X12), electronic remittances; claims through the practice's OpenPMS API, and the payer's history and frequency limits before a visit.
 - **Reports:** standard reports, custom RDL reports and dashboards.
-- **Running the practice:** multiple clinics, users and permissions with an audit trail, task lists, a wiki, email, HL7 interfaces, a Middle Tier server.
+- **Running the practice:** multiple clinics, users and permissions with an audit trail, task lists, email, HL7 interfaces, a Middle Tier server.
 - **New in this fork:** inventory tracking and routine maintenance tracking; a CRM for leads and callers with calls and texts, a softphone with click to call; through the OpenPMS API, the practice's scheduled work, claims, workflow and alerts, and the shared front desk devices; updates from the practice's own update server.
 - **Under the hood:** .NET 10, 64-bit and self-contained (the program carries its own runtime); MariaDB; encrypted database connections with the office's own CA; the database password kept with Windows DPAPI.
 

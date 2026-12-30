@@ -859,7 +859,6 @@ namespace OpenPmsDental{
 			_menuItemReactivation.Available=PrefC.GetBool(PrefName.ShowFeatureReactivations);
 			Logger.LogToPath("UpdateLocalComputerOS",LogPath.Startup,LogPhase.Unspecified);
 			ComputerPrefs.UpdateLocalComputerOS();
-			WikiPages.NavPageDelegate=S_WikiLoadPage;
 			Tasks.NavTaskDelegate=S_TaskNumLoad;
 			Logger.LogToPath("SignalLastRefreshed",LogPath.Startup,LogPhase.Unspecified);
 			//We are about to start signal processing regular priority signals for the first time so set the initial refresh timestamp.
@@ -6502,14 +6501,6 @@ namespace OpenPmsDental{
 			}
 		}
 
-		private void menuItemWiki_Click(object sender,EventArgs e) {
-			if(Plugins.HookMethod(this,"FormOpenDental.menuItemWiki_Click")) {
-				return;
-			}
-			FormWiki formWiki=new FormWiki();
-			formWiki.Show();//allow multiple
-		}
-
 		private void menuItemXWebTrans_Click(object sender,EventArgs e) {
 			if(LedgerCalls.IsOn()) {
 				OpenCardTransactions(0,0);
@@ -6552,16 +6543,6 @@ namespace OpenPmsDental{
 			if(userControlDashboard.Visible){
 				MsgBox.Show("Please restart to fix the Dashboard layout.");
 			}
-		}
-
-		public static void S_WikiLoadPage(string pageTitle) {
-			if(!PrefC.GetBool(PrefName.WikiCreatePageFromLink) && !WikiPages.CheckPageNamesExist(new List<string>{ pageTitle })[0]) {
-				MsgBox.Show("FormOpenDental","Wiki page does not exist.");
-				return;
-			}
-			FormWiki formWiki=new FormWiki();
-			formWiki.Show();
-			formWiki.LoadWikiPagePublic(pageTitle);//This has to be after the form has loaded
 		}
 
 		public static void S_TaskNumLoad(long taskNum) {

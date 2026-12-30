@@ -1,12 +1,18 @@
 # The wiki leaves the program (WIKI-REMOVE)
 
-Status (2026-12-22): design; not to be built before the internal site is in use. The owner, 2026-12-22: "Just remove the wiki entirely. revamp it as an internal site." The site is designed and built by the OpenPMS
+Status (2026-12-30): **no way leads into the wiki any more** (section 1, step 1); its code is deleted after the release (step 2); the site and the links to it come later (section 4). The owner, 2026-12-22: "Just remove the wiki entirely. revamp it as an internal site." The site is designed and built by the OpenPMS
 API's session, in Rust, as a component of its own ([decision](../decisions/owner-questions.md#the-new-wiki-first-answers-2026-12-22)).
 
 ## 1. Order
 
-1. The site goes live, empty: nothing of the present wiki is brought over (owner). Staff write there what they want to keep, reading the old pages in the program.
-2. **One release later** the program loses its wiki. Its release notes say so a release ahead.
+The site was to come first, and the program was to lose its wiki one release later. The owner changed that on 2026-12-30: "You should start work on the internal site and get rid of wiki"
+([decision](../decisions/owner-questions.md#the-wiki-goes-before-its-site-is-ready-2026-12-30)).
+
+1. **Built, with the release that works through the OpenPMS API.** Nothing opens a window of the wiki: the entry in Tools with its shortcut, the links in the menus of tasks, commlogs, notes and lists, the two permissions in the
+   security tree, Wiki Search in Database Maintenance, the wiki's history in Remove Old Data and its pages in the search for invalid characters are gone. The lists in memory are without the master page and the lists' columns, so
+   neither the database nor the service is asked for them. `[[Page]]` is plain text everywhere. In an e-mail `[[list:Name]]` goes out as it is typed; before, saving was refused when there was no such list. `WikiGoneTests` holds this.
+2. **After that release:** what section 2 lists is deleted, as one piece.
+3. The site goes live, empty: nothing of the wiki is brought over (owner).
 
 ## 2. What goes
 

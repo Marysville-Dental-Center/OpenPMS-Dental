@@ -15,7 +15,7 @@ these designs", below.
 
 Owner, 2026-12-22: "Completely revamp wiki actually. OD's wiki is not very good. We also want to have all of the clinic's documents in the wiki." and "Just remove the wiki entirely. revamp it as an internal site."
 A site used in a browser, for how-to pages and policies, the practice's files, and licenses and contracts with a reminder before they expire; who reads what is set by folder; no patient documents. It is built beside the
-OpenPMS API, not in this repository; the program loses its wiki one release after the site is in use and links to it ([design](specs/wiki-removal.md); [decision](decisions/owner-questions.md#the-new-wiki-first-answers-2026-12-22)).
+OpenPMS API, not in this repository. The program has lost its wiki already (owner, 2026-12-30) and links to the site once it is there ([design](specs/wiki-removal.md); [decision](decisions/owner-questions.md#the-wiki-goes-before-its-site-is-ready-2026-12-30)).
 
 ### A patient transfer between practices that works
 

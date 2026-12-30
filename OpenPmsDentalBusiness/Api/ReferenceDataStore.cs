@@ -105,7 +105,7 @@ namespace OpenPmsDentalBusiness.Api {
 			"OrthoChartTabLinks","OrthoChartTabs","OrthoHardwareSpecs","OrthoRxs","PatFieldDefs","PatFieldPickItems","PayPeriods","Pharmacies","Prefs","Printers","ProcApptColors","ProcButtonItems",
 			"ProcButtons","ProcCodeNotes","ProcedureCodes","Programs","ProviderClinicLinks","ProviderErxs","ProviderIdents","QuickPasteCats","QuickPasteNotes","RecallTriggers","RecallTypes",
 			"ReplicationServers","RequiredFieldConditions","RequiredFields","SchoolClasses","SchoolCourses","SheetDefs","SheetFieldDefs","SigButDefs","SigElementDefs","Sites","Sops","StateAbbrs",
-			"TimeCardRules","ToolButItems","UpdateHistories","UserClinics","UserGroupAttaches","UserGroups","VaccineDefs","WikiListHeaderWidths","WikiPages","ZipCodes",
+			"TimeCardRules","ToolButItems","UpdateHistories","UserClinics","UserGroupAttaches","UserGroups","VaccineDefs","ZipCodes",
 		};
 
 		///<summary>Never in the file, with the reason; those that getReferenceData has are loaded at each start.</summary>
@@ -130,6 +130,7 @@ namespace OpenPmsDentalBusiness.Api {
 			["EhrSummaryCcds"]="a patient's summary of care",
 			["LimitedBetaFeatures"]="nobody asks it anything",
 			["UserQueries"]="saved queries end with reading through the API",
+			["WikiListHeaderWidths"]="the wiki is no longer in the program",
 		};
 
 		///<summary>Beside those of ApiLeftOut, which need a right.</summary>
