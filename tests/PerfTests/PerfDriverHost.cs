@@ -256,6 +256,8 @@ namespace PerfTests {
 			using Process process=Process.GetCurrentProcess();
 			_programDriver.PatchProcessIdentity(exePath);
 			StartRecording(isRecording);
+			//The program with its database alone: nothing is read through the API, whatever the release reads so. PerfApiClient switches the lists on for itself.
+			OpenPmsDentalBusiness.Api.ApiRouting.FuncIsReadRoutedOverride=x => false;
 			if(argOfApi!="") {//READS-L5: the lists come from a stand-in OpenPMS API
 				PerfApiClient.Connect(argOfApi);
 			}
