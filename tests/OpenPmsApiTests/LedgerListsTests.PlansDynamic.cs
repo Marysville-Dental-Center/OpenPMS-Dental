@@ -236,9 +236,14 @@ namespace OpenPmsApi.Tests {
 
 		#region Saves and later answers
 		private static void InDynamic(Owed owed,PayPlan payPlan,Rig rig,Action<FormPayPlanDynamic> action) {
+			InDynamicSaying(owed,payPlan,rig,action);
+		}
+
+		///<summary>Returns the messages.</summary>
+		private static List<string> InDynamicSaying(Owed owed,PayPlan payPlan,Rig rig,Action<FormPayPlanDynamic> action) {
 			ServePlan(rig,owed.PatientCur,payPlan);
 			ServeProcedures(rig,owed);
-			InWindow(() => new FormPayPlanDynamic(ListsPractice.FromDatabase(() => PayPlans.GetOne(payPlan.PayPlanNum))),"FormPayPlanDynamic_Load",form => {
+			return InWindow(() => new FormPayPlanDynamic(ListsPractice.FromDatabase(() => PayPlans.GetOne(payPlan.PayPlanNum))),"FormPayPlanDynamic_Load",form => {
 				OpenDynamic(rig,isApi:true,form);
 				rig.TakeAsked();
 				action(form);
@@ -315,6 +320,32 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual(3,GetModule(form).ListPayPlanProductionEntries.Count);
 			});
 			StringAssert.Contains(listMessages.Single(),"The plan opens with the charges it has.");
+		}
+
+		///<summary>Add Charge got no answer, and the charge is there: the button does not offer the next one as if it were the same.</summary>
+		[TestMethod]
+		public void AddCharge_AfterNoAnswer_SaysThatTheChargeIsThere() {
+			using Owed owed=new Owed();
+			PayPlan payPlan=owed.AddDynamicPlan();
+			using Rig rig=new Rig(isApi:true);
+			DateTime dateLost=default;
+			List<string> listMessages=InDynamicSaying(owed,payPlan,rig,form => {
+				PayPlanCharge payPlanCharge=GetCharges(form).OrderBy(x => x.ChargeDate).First(x => x.PayPlanChargeNum==0);
+				dateLost=payPlanCharge.ChargeDate;
+				rig.Kit!.Api.Serve(ApiOperations.IssueNextPayPlanCharge,call => {
+					PayPlanCharge payPlanChargeStored=payPlanCharge.Copy();
+					payPlanChargeStored.PayPlanChargeNum=Crud.PayPlanChargeCrud.Insert(payPlanChargeStored);
+					ServePlan(rig,owed.PatientCur,payPlan);
+					return rig.Kit!.Api.Documents[WholePlan(payPlan.PayPlanNum)].DeepClone();
+				},call => WholePlan(payPlan.PayPlanNum));
+				rig.Kit!.Api.CountAnswersToLose=10;
+				Assert.ThrowsExactly<ApiUnavailableException>(() => PayPlanSaves.IssueNext(payPlan,payPlanCharge,payPlanCharge.Copy(),GetModule(form).ListPayPlanChargesDb));
+				rig.Kit!.Api.CountAnswersToLose=0;
+				WindowRig.Call(form,"butAddCharge_Click");//what the window shows is older: it reads the plan again, and offers nothing
+				WaitUntil(() => GetModule(form).ListPayPlanChargesDb.Exists(x => x.ChargeDate==dateLost),"the charge");
+				Assert.AreNotEqual(dateLost,GetCharges(form).OrderBy(x => x.ChargeDate).First(x => x.PayPlanChargeNum==0).ChargeDate);
+			});
+			StringAssert.Contains(string.Join("\n",listMessages),"The charge of "+dateLost.ToShortDateString()+" got no answer. It is there now.");
 		}
 		#endregion Saves and later answers
 	}

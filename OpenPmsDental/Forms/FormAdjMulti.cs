@@ -54,6 +54,15 @@ namespace OpenPmsDental {
 			_patientGuar=Patients.GetGuarForPat(_patient.PatNum);
 		}
 
+		///<summary>A save that got no answer may have been done.</summary>
+		protected override void OnFormClosing(FormClosingEventArgs e) {
+			if(DialogResult!=DialogResult.OK && !LedgerL.IsCloseConfirmed(this,this)) {
+				e.Cancel=true;
+				return;
+			}
+			base.OnFormClosing(e);
+		}
+
 		private void FormMultiAdj_Load(object sender,EventArgs e) {
 			if(!Security.IsAuthorized(EnumPermType.AdjustmentCreate,true) && !Security.IsAuthorized(EnumPermType.AdjustmentEditZero,true)) {
 				MessageBox.Show(Lans.g("Security","Not authorized for")

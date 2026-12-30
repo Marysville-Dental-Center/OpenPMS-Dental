@@ -127,7 +127,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			return Describe(GetStored(enteredSince));
 		}
 
-		private static string Describe(object? record) {
+		///<summary>Amount, type and date of a payment or an adjustment, the end of a card's number; "" for anything else.</summary>
+		internal static string Describe(object? record) {
 			switch(record) {
 				case Payment payment:
 					return Describe((decimal)payment.PayAmt,payment.PayType==0 ? Lans.g("FormCardTransactionSettle","Income Transfer") : Defs.GetName(DefCat.PaymentTypes,payment.PayType),payment.PayDate);

@@ -268,7 +268,8 @@ namespace OpenPmsApi.Tests {
 			paymentToSave.PaymentCur.PayNote="Changed since";
 			for(int i=0;i<3;i++) {
 				StringAssert.Contains(Assert.Throws<ApiException>(() => PaymentSaves.Save(paymentToSave,_kit.Yes)).Message,"This was saved before");
-				Assert.IsTrue(LedgerCalls.IsUnfinished(paymentToSave.PaymentCur));
+				Assert.IsFalse(LedgerCalls.IsUnfinished(paymentToSave.PaymentCur),"Staff have read that it is there, and to close the window: closing it asks nothing.");
+				Assert.IsTrue(LedgerCalls.IsMaybeThere(paymentToSave.PaymentCur));
 			}
 			Assert.AreEqual(1,_kit.GetPayments().Count);
 			paymentToSave.PaymentCur.PayNote="Front desk";

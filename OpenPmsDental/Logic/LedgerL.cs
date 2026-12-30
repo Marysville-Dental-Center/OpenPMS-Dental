@@ -26,6 +26,9 @@ namespace OpenPmsDental {
 				if(actionSame!=null) {
 					actionSame(ex.Entered);
 				}
+				else if(ex.Code==EnteredAgain.CodeEnteredAgain) {//one of several in this window
+					MessageBox.Show(owner,Lan.g("Ledger","The first one stays. Nothing of this window was saved: take that one out of it before you save the others."));
+				}
 				else {
 					MessageBox.Show(owner,Lan.g("Ledger","The one that was entered since stays. What is in this window was not saved: close it without saving."));
 				}
@@ -177,6 +180,12 @@ namespace OpenPmsDental {
 		///<summary>When a window closes without saving: a save that got no answer may have been done. True when staff close it all the same, or there is none.</summary>
 		public static bool IsCloseConfirmed(IWin32Window? owner,object saved) {
 			return IsCloseConfirmed(owner,LedgerCalls.IsUnfinished(saved));
+		}
+
+		///<summary>For a window with a button beside Save that saves by itself: nameButton, as staff read it.</summary>
+		public static bool IsCloseConfirmed(IWin32Window? owner,object saved,string nameButton) {
+			return !LedgerCalls.IsUnfinished(saved) || MessageBox.Show(owner,string.Format(Lan.g("Ledger","The last {0} got no answer from the OpenPMS API, so it may have been done. Press it again to find out: nothing "
+				+"is saved twice. Close the window all the same?"),nameButton),"",MessageBoxButtons.YesNo)==DialogResult.Yes;
 		}
 
 		///<summary>isUnfinished: the window's last save got no answer.</summary>

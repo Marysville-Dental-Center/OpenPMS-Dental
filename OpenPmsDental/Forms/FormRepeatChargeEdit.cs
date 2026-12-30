@@ -245,6 +245,15 @@ namespace OpenPmsDental{
 			comboUnearnedTypes.Enabled=checkUseUnearned.Checked;
 		}
 
+		///<summary>A save or an Add Manual that got no answer may have been done.</summary>
+		protected override void OnFormClosing(FormClosingEventArgs e) {
+			if(DialogResult!=DialogResult.OK && (!LedgerL.IsCloseConfirmed(this,_repeatCharge) || !LedgerL.IsCloseConfirmed(this,this,Lan.g(this,"Add Manual")))) {
+				e.Cancel=true;
+				return;
+			}
+			base.OnFormClosing(e);
+		}
+
 		private void butManual_Click(object sender,EventArgs e) {
 			Prefs.RefreshCache();//Refresh the cache in case another machine has updated this pref
 			if(PrefC.GetString(PrefName.RepeatingChargesBeginDateTime)!="") {

@@ -313,7 +313,46 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 					throw SetupListCalls.MakeChangedElsewhere(apiOperation,What);
 				}
 				return eTag;
-			},isCreating:true,what:What,eTagShown:eTagShown);
+			},isCreating:true,what:What,eTagShown:eTagShown,entry:new ApiKeptEntry(GetChargeKey(payPlan.PayPlanNum),Array.Empty<decimal>(),"",apiOperation,
+				listNumsBefore:listChargesShown.Select(x => x.PayPlanChargeNum).ToList()),funcIsThere:x => {
+					PayPlanCharge? payPlanChargeAnswered=FindIssued(LedgerCalls.ToRows<PayPlanCharge>(x["Charges"],apiOperation),payPlanCharge.ChargeDate,listChargesShown.Select(y => y.PayPlanChargeNum));
+					return payPlanChargeAnswered==null || LedgerCalls.IsThere(apiOperation,payPlanChargeAnswered,
+						() => Read(payPlan.PayPlanNum).payPlanStored.ListCharges.Find(y => y.PayPlanChargeNum==payPlanChargeAnswered.PayPlanChargeNum)??throw MoneySaves.MakeDeletedSince(apiOperation),
+						y => new object?[] { y.ChargeDate.Date,PaymentSaves.ToMoney(y.Principal).ToJsonString(),PaymentSaves.ToMoney(y.Interest).ToJsonString() },
+						y => (y.Principal+y.Interest).ToString("c")+", "+y.ChargeDate.ToShortDateString());
+				});
+		}
+
+		///<summary>The charge of that date that was not there before.</summary>
+		private static PayPlanCharge? FindIssued(List<PayPlanCharge> listPayPlanCharges,DateTime dateCharge,IEnumerable<long> payPlanChargeNumsBefore) {
+			return listPayPlanCharges.Find(x => x.ChargeDate.Date==dateCharge.Date && !payPlanChargeNumsBefore.Contains(x.PayPlanChargeNum));
+		}
+
+		private static string GetChargeKey(long payPlanNum) {
+			return "nextcharge "+payPlanNum.ToString(System.Globalization.CultureInfo.InvariantCulture);
+		}
+
+		///<summary>Before Add Charge: the charge of this plan whose save got no answer, also from an earlier window, and whether it is there now; null when there is none, and nothing is read then. The plan's next charge
+		///is another one once it is there, so the same button must not offer that one without a word.</summary>
+		public static PayPlanChargeUnanswered? FindUnanswered(long payPlanNum) {
+			ApiSession apiSession=LedgerCalls.GetSession();
+			ApiOperation apiOperation=ApiOperations.IssueNextPayPlanCharge;
+			List<(ApiKeptSave apiKeptSave,DateTimeOffset dateTime)> listUnanswered=apiSession.KeptSaves.GetUnanswered(new object(),new ApiKeptEntry(GetChargeKey(payPlanNum),Array.Empty<decimal>(),"",apiOperation));
+			if(listUnanswered.Count==0) {
+				return null;
+			}
+			List<PayPlanCharge> listPayPlanCharges=Read(payPlanNum).payPlanStored.ListCharges;
+			PayPlanChargeUnanswered? payPlanChargeUnanswered=null;
+			foreach((ApiKeptSave apiKeptSave,DateTimeOffset _) in listUnanswered) {//several when the charge was changed before it was sent again
+				DateTime dateCharge=DateTime.ParseExact((string)apiKeptSave.Body["ChargeDate"]!,"yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
+				PayPlanCharge? payPlanCharge=FindIssued(listPayPlanCharges,dateCharge,apiKeptSave.Entry!.ListNumsBefore);
+				payPlanChargeUnanswered=new PayPlanChargeUnanswered(apiSession,apiKeptSave,dateCharge,payPlanCharge?.PayPlanChargeNum??0);
+				if(payPlanCharge!=null) {
+					apiSession.KeptSaves.NoteMoney(apiKeptSave,isSettled:true);
+					break;
+				}
+			}
+			return payPlanChargeUnanswered;
 		}
 
 		///<summary>Zero Out Charges: every charge of the plan on that date.</summary>

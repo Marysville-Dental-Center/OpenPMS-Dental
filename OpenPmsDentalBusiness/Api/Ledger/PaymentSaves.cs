@@ -80,10 +80,17 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			Payment? paymentOld=paymentToSave.PaymentOld;
 			JsonObject jsonObject=LedgerCalls.Save<JsonObject>(paymentToSave.PaymentCur,apiOperation,ToBody(paymentToSave),funcAsk,null,
 				paymentOld==null ? (Func<string>?)null : () => CheckUnchanged(apiOperation,paymentOld,paymentToSave.ListPaySplitsOld),isCreating:paymentOld==null,what:What,
-				eTagShown:paymentOld==null ? "" : paymentToSave.ETagShown).Value!;
+				eTagShown:paymentOld==null ? "" : paymentToSave.ETagShown,
+				entry:paymentOld==null ? EnteredAgain.ForPayment(paymentToSave.PaymentCur,isCardRun:paymentToSave.CardTransactionNum!=0) : null,
+				funcIsThere:paymentOld==null ? x => IsThere(apiOperation,LedgerCalls.ToRow<Payment>(x["Payment"],apiOperation)) : (Func<JsonObject,bool>?)null).Value!;
 			PaymentStored paymentStored=ToStored(jsonObject,apiOperation);
 			LedgerCalls.TakeStored(paymentToSave.PaymentCur,paymentStored.PaymentCur);
 			return paymentStored;
+		}
+
+		private static bool IsThere(ApiOperation apiOperation,Payment payment) {
+			return LedgerCalls.IsThere(apiOperation,payment,() => Read(payment.PayNum).paymentStored.PaymentCur,x => new object?[] { x.PatNum,ToMoney(x.PayAmt).ToJsonString(),x.PayDate.Date,x.PayType,x.CheckNum??"" },
+				EnteredSinceQuestion.Describe);
 		}
 
 		///<summary>The note without a card number that somebody typed into it (owner, 2026-12-12: no card number reaches the API). A processor's number stays when the window read it behind its label or
@@ -296,7 +303,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			}
 			ApiOperation apiOperation=ApiOperations.RefundPayment;
 			JsonObject jsonObject=LedgerCalls.Save<JsonObject>(payment,apiOperation,body,funcAsk,LedgerCalls.Path("PayNum",payNumRefunded),() => Read(payNumRefunded).eTag,isCreating:true,
-				what:What).Value!;
+				what:What,entry:EnteredAgain.ForRefund(payNumRefunded,payment),funcIsThere:x => IsThere(apiOperation,LedgerCalls.ToRow<Payment>(x,apiOperation))).Value!;
 			Payment paymentRefund=LedgerCalls.ToRow<Payment>(jsonObject,apiOperation);
 			LedgerCalls.TakeStored(payment,paymentRefund);
 			return Read(paymentRefund.PayNum).paymentStored;

@@ -1,0 +1,63 @@
+// MA-ROUTE-LEDGER (docs/specs/unfinished-ledger-saves.md, "Entered again after no answer came"): what staff enter in the ledger, as the question "is this the same one?" knows it (EnteredAgain): payments, refunds
+// and adjustments.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Text.Json.Nodes;
+using OpenPmsDentalBusiness.Api.Rows;
+
+namespace OpenPmsDentalBusiness.Api.Ledger {
+	using Payment=OpenPmsDentalBusiness.Payment;
+
+	public static partial class EnteredAgain {
+		#region What is entered
+		public static ApiKeptEntry ForPayment(Payment payment,bool isCardRun) {
+			decimal amount=ToAmount(payment.PayAmt);
+			bool isTransfer=payment.PayType==0;
+			return new ApiKeptEntry((isTransfer ? "transfer " : "payment ")+ToText(payment.PatNum),new[] { amount },isTransfer ? G("An income transfer for this patient")
+				: string.Format(G("A payment of {0} for this patient"),ToShown(amount)),ApiOperations.SavePayment,isAsked:!isCardRun);
+		}
+
+		///<summary>Of the same payment: a refund of another one is another refund.</summary>
+		public static ApiKeptEntry ForRefund(long payNumRefunded,Payment payment) {
+			decimal amount=Math.Abs(ToAmount(payment.PayAmt));
+			return new ApiKeptEntry("refund "+ToText(payNumRefunded),new[] { amount },string.Format(G("A refund of {0} for this patient"),ToShown(amount)),ApiOperations.RefundPayment);
+		}
+
+		public static ApiKeptEntry ForAdjustments(long patNum,IReadOnlyList<Adjustment> listAdjustments,ApiOperation apiOperation) {
+			decimal[] arrayAmounts=listAdjustments.Select(x => ToAmount(x.AdjAmt)).ToArray();
+			return new ApiKeptEntry("adjustment "+ToText(patNum),arrayAmounts,arrayAmounts.Length==1 ? string.Format(G("An adjustment of {0} for this patient"),ToShown(arrayAmounts[0]))
+				: string.Format(G("A save of {0} adjustments, together {1}, for this patient"),arrayAmounts.Length,ToShown(arrayAmounts.Sum())),apiOperation);
+		}
+
+		private static decimal ToAmount(double amount) {
+			return Math.Round((decimal)amount,2,MidpointRounding.AwayFromZero);
+		}
+
+		private static string ToText(long key) {
+			return key.ToString(CultureInfo.InvariantCulture);
+		}
+
+		private static string ToShown(decimal amount) {
+			return amount.ToString("n2");
+		}
+		#endregion What is entered
+
+		///<summary>This one was saved by another button then, alone or with others: that save is sent once more, as it was, and what it made is the one that stays. Throws ApiSameEnteredException with it, and
+		///ApiException when it was refused or got no answer again.</summary>
+		internal static void KeepFirst(ApiSession apiSession,ApiKeptSave apiKeptSave) {
+			object saved=new object();
+			apiSession.KeptSaves.Keep(saved,apiKeptSave);
+			ApiOperation apiOperation=apiKeptSave.Entry!.Operation;
+			JsonObject jsonObject=LedgerCalls.Save<JsonObject>(saved,apiOperation,apiKeptSave.Body.DeepClone(),isCreating:true,entry:apiKeptSave.Entry,funcIsThere:x => AdjustmentSaves.AreThere(apiOperation,x)).Value!;
+			JsonNode? jsonNodeRow=jsonObject["Items"] is JsonArray jsonArray ? jsonArray.FirstOrDefault() : jsonObject;
+			if(!(jsonNodeRow?[nameof(Adjustment.AdjNum)] is JsonValue jsonValue) || !jsonValue.TryGetValue(out long adjNum)) {
+				throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,nameof(Adjustment.AdjNum));
+			}
+			throw new ApiSameEnteredException(new ApiException(apiOperation.OperationId,409,CodeEnteredAgain,"","It is there already."),new EnteredSince(EnteredKind.Adjustment,adjNum,0));
+		}
+	}
+}

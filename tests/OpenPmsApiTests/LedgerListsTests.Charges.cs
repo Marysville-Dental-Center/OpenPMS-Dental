@@ -16,10 +16,12 @@ using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Ledger;
+using OpenPmsDentalBusiness.Api.Rows;
 using AccountEntry=OpenPmsDentalBusiness.AccountEntry;
 using ClaimProc=OpenPmsDentalBusiness.ClaimProc;
 using Crud=OpenPmsDentalBusiness.Crud;
 using PayPlan=OpenPmsDentalBusiness.PayPlan;
+using RepeatCharge=OpenPmsDentalBusiness.RepeatCharge;
 
 namespace OpenPmsApi.Tests {
 	public partial class LedgerListsTests {
@@ -422,6 +424,47 @@ namespace OpenPmsApi.Tests {
 				});
 				Assert.AreEqual(1,listMessages.Count,string.Join(" | ",listMessages));
 				StringAssert.Contains(listMessages[0],"is negative. Continue?");
+			}
+		}
+
+		///<summary>A save that got no answer may have been done: the window asks before it closes, as Edit Payment does. What was saved, and a window that has saved nothing, close without a word.</summary>
+		[TestMethod]
+		public void AWindowWhoseSaveGotNoAnswer_AsksBeforeItCloses() {
+			using Owed owed=new Owed();
+			foreach((string name,Func<Form> funcMake,Func<Form,object> funcGetSaved,string text) in new (string,Func<Form>,Func<Form,object>,string)[] {
+				("Edit Adjustment",() => new FormAdjust(owed.PatientCur,new Adjustment { PatNum=owed.PatientCur.PatNum }) { IsNew=true },x => WindowRig.Get<object>(x,"_adjustment"),"Press Save again"),
+				("Add Multiple Adjustments",() => new FormAdjMulti(owed.PatientCur),x => x,"Press Save again"),
+				("Repeating Charge",() => new FormRepeatChargeEdit(new RepeatCharge { PatNum=owed.PatientCur.PatNum }) { IsNew=true },x => WindowRig.Get<object>(x,"_repeatCharge"),"Press Save again"),
+				("Add Manual",() => new FormRepeatChargeEdit(new RepeatCharge { PatNum=owed.PatientCur.PatNum }),x => x,"The last Add Manual got no answer") })
+			{
+				using Rig rig=new Rig(isApi:true);
+				ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Ledger;
+				bool Closes(bool isLost,DialogResult dialogResult,out List<string> listMessages) {
+					bool isClosed=false;
+					listMessages=WindowRig.Run(() => {
+						using Form form=funcMake();
+						form.StartPosition=FormStartPosition.Manual;
+						form.Location=new System.Drawing.Point(-6000,0);
+						if(isLost) {
+							ApiRows.FuncGetSessionOverride!().KeptSaves.Keep(funcGetSaved(form),new ApiKeptSave("saved","",new JsonObject()));
+						}
+						form.DialogResult=dialogResult;
+						FormClosingEventArgs formClosingEventArgs=new FormClosingEventArgs(CloseReason.UserClosing,false);
+						form.GetType().GetMethod("OnFormClosing",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(form,new object[] { formClosingEventArgs });
+						isClosed=!formClosingEventArgs.Cancel;
+					},x => {
+						if(!string.Join(" ",x.Controls.Cast<Control>().Select(y => y.Text)).Contains("Close the window all the same?")) {
+							return false;
+						}
+						x.GetType().GetMethod("Answer",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.NonPublic)!.Invoke(x,new object[] { DialogResult.No });
+						return true;
+					});
+					return isClosed;
+				}
+				Assert.IsFalse(Closes(isLost:true,DialogResult.Cancel,out List<string> listAsked),name);
+				StringAssert.Contains(listAsked.Single(),text,name);
+				Assert.IsTrue(Closes(isLost:true,DialogResult.OK,out listAsked) && listAsked.Count==0,name);
+				Assert.IsTrue(Closes(isLost:false,DialogResult.Cancel,out listAsked) && listAsked.Count==0,name);
 			}
 		}
 		#endregion Add Multiple Adjustments

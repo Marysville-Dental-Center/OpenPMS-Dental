@@ -75,18 +75,74 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		///what: what a refusal calls what someone else changed. Throws ApiConfirmDeclinedException when the user stopped it: nothing was saved; ApiSameEnteredException
 		///when the user said that the one entered since is the same: nothing more is saved, and the window shows that one.
 		///<para>eTagShown: the version that the window shows, when the API brought it. It is sent without a read, and funcReadETag is called only when it is no longer the stored one: a change that does not
-		///matter to this save does not stop it.</para></summary>
+		///matter to this save does not stop it.</para>
+		///<para>entry: something new that staff entered. When the same may have been entered before without an answer, in a window that was closed, funcAsk is asked first (EnteredAgain); null: never. isByContent: the
+		///same content goes with the key of an earlier try without an answer, whatever saved is, and any other content is another save.</para>
+		///<para>funcIsThere: whether what the answer names is stored. Asked only when an earlier try had the same key: the API then answers as it did the first time, also when somebody has deleted it since
+		///(MoneySaves.CheckStillThere).</para></summary>
 		public static ApiResponse<T> Save<T>(object saved,ApiOperation apiOperation,object? body,Func<ApiQuestion,string?>? funcAsk=null,IReadOnlyDictionary<string,long>? pathValues=null,
-			Func<string>? funcReadETag=null,bool isCreating=false,string what="item",TimeSpan? timeout=null,string eTagShown="",(string name,string value)? query=null) where T:class
+			Func<string>? funcReadETag=null,bool isCreating=false,string what="item",TimeSpan? timeout=null,string eTagShown="",(string name,string value)? query=null,
+			ApiKeptEntry? entry=null,bool isByContent=false,Func<T,bool>? funcIsThere=null) where T:class
 		{
 			ApiSession apiSession=GetSession();
 			JsonObject? jsonObjectBody=body==null ? null : body as JsonObject??ProcedureCalls.ToBody(body);
 			string signature=GetSignature(apiOperation,pathValues)+(query==null ? "" : " "+query.Value.name+"="+query.Value.value)+" "+jsonObjectBody?.ToJsonString();
-			ApiKeptSave? apiKeptSave=apiSession.KeptSaves.Get(saved);
+			ApiKeptSave? apiKeptSaveOfWindow=apiSession.KeptSaves.Get(saved);
+			ApiKeptSave? apiKeptSave=apiKeptSaveOfWindow;
+			if(isByContent) {
+				apiKeptSave=apiKeptSaveOfWindow?.Signature==signature ? apiKeptSaveOfWindow : apiSession.KeptSaves.GetUnsettled(signature);
+			}
+			else if(apiKeptSave==null && entry?.IsAsked==true && funcAsk!=null) {
+				apiKeptSave=EnteredAgain.Ask(apiSession,saved,entry,funcAsk);
+				if(apiKeptSave!=null && apiKeptSave.Entry!.Operation!=entry.Operation) {
+					EnteredAgain.KeepFirst(apiSession,apiKeptSave);//throws
+				}
+			}
+			bool isOfEarlier=apiKeptSave!=null && apiKeptSave!=apiKeptSaveOfWindow;//of another window
+			if(isOfEarlier) {
+				apiSession.KeptSaves.Keep(saved,apiKeptSave!);//from now on this window's own: a try that finds the record busy, or nobody there, says nothing of the first one
+			}
+			string keySentBefore=apiKeptSave?.IdempotencyKey??"";
+			bool isMaybeOld=apiKeptSave!=null && (isOfEarlier || apiSession.KeptSaves.IsUnanswered(saved));//an answer to its key can be the one of that time; not after tries that only found the record busy
+			//This window's change before this one got no answer: when what is stored is not as the window read it, that change is the likely reason, and not another computer.
+			bool isAfterUnanswered=!isCreating && apiKeptSaveOfWindow!=null && apiKeptSaveOfWindow.Signature!=signature && apiSession.KeptSaves.IsUnanswered(saved);
+			ApiPreconditionFailedException MakeChanged(ApiPreconditionFailedException ex) {
+				if(!isAfterUnanswered) {
+					return ex;
+				}
+				apiSession.KeptSaves.Keep(saved,apiKeptSaveOfWindow!);
+				apiSession.KeptSaves.NoteTold(apiKeptSaveOfWindow!);
+				return ApiPreconditionFailedException.WithMessage(ex.OperationId,ex.Code,ex.RequestId,Lans.g(LAN,"What is stored is not as this window read it any more: the save before this one got no answer, and it was "
+					+"probably done. Nothing was saved now. Close the window and open it again to see what is stored."));
+			}
+			string ReadETag() {
+				try {
+					return funcReadETag?.Invoke()??"";
+				}
+				catch(ApiPreconditionFailedException ex) when(isAfterUnanswered) {
+					throw MakeChanged(ex);
+				}
+			}
+			//Money entered, or sales tax: known by more than the window, which may be closed by the time that the same is entered again.
+			void Note(ApiException? ex) {
+				if(ex is ApiUnavailableException && !ex.IsMaybeDone && apiKeptSave!.IdempotencyKey!=keySentBefore) {
+					apiSession.KeptSaves.Forget(saved);//nothing went out
+					return;
+				}
+				if(entry==null && !isByContent) {
+					return;
+				}
+				if(ex==null || ex.Code==CodeSaveClosed || (ex.Code!=CodeRecordChanged && ex.Code!=CodeEnteredSince && MoneySaves.IsRefused(ex))) {
+					apiSession.KeptSaves.NoteMoney(apiKeptSave!,isSettled:true);
+				}
+				else if(MoneySaves.IsMaybeUnfinishedSave(ex) || ex.Code==CodeRecordChanged || ex.Code==CodeEnteredSince) {
+					apiSession.KeptSaves.NoteMoney(apiKeptSave!,isSettled:false);
+				}
+			}
 			ApiKeptSave? apiKeptSaveOther=null;//sent before without an answer, and what is saved was changed since
 			if(apiKeptSave==null || apiKeptSave.Signature!=signature) {
 				apiKeptSaveOther=isCreating ? apiKeptSave : null;
-				apiKeptSave=new ApiKeptSave(signature,eTagShown!="" ? eTagShown : funcReadETag?.Invoke()??"",jsonObjectBody??new JsonObject(),isCreating ? apiKeptSave?.IdempotencyKey : null);
+				apiKeptSave=new ApiKeptSave(signature,eTagShown!="" ? eTagShown : ReadETag(),jsonObjectBody??new JsonObject(),isCreating ? apiKeptSave?.IdempotencyKey : null,entry:entry);
 			}
 			HashSet<string> hashSetAsked=new HashSet<string>(StringComparer.Ordinal);
 			int countEnteredSince=0;
@@ -105,12 +161,42 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 					apiCall.Query=new[] { new KeyValuePair<string,string>(query.Value.name,query.Value.value) };
 				}
 				try {
-					ApiResponse<T> apiResponse=ApiKeptSaves.Send<T>(apiSession,saved,apiKeptSave,apiCall);
+					ApiResponse<T> apiResponse;
+					try {
+						apiResponse=ApiKeptSaves.Send<T>(apiSession,saved,apiKeptSave,apiCall);
+					}
+					catch(ApiException ex) {
+						Note(ex);
+						throw;
+					}
+					if(funcIsThere!=null && isMaybeOld && apiKeptSave.IdempotencyKey==keySentBefore) {
+						try {
+							MoneySaves.CheckStillThere(apiOperation,() => funcIsThere(apiResponse.Value!));
+						}
+						catch(ApiException ex) when(ex.Code==MoneySaves.CodeDeletedSince) {//its key ends: the same button is a new save
+							apiSession.KeptSaves.Forget(saved);
+							Note(null);
+							throw;
+						}
+						catch(ApiException ex) when(ex.Code==MoneySaves.CodeChangedSince) {//its key stays: each further press says the same, and never makes a second one
+							Note(null);
+							apiSession.KeptSaves.NoteTold(apiKeptSave);
+							throw;
+						}
+					}
 					apiSession.KeptSaves.Forget(saved);
+					Note(null);
+					if(isByContent && isOfEarlier) {
+						MoneySaves.ActionTellEarlier?.Invoke(MoneySaves.GetTextOfEarlier());
+					}
 					return apiResponse;
 				}
 				catch(ApiException ex) when(ex.Code==CodeIdempotencyMismatch && apiKeptSaveOther!=null) {
 					apiSession.KeptSaves.Keep(saved,apiKeptSaveOther);//it is there: a third Save must not make a second one either
+					apiSession.KeptSaves.NoteTold(apiKeptSaveOther);
+					if(isOfEarlier) {
+						throw EnteredAgain.MakeDifferent(ex);
+					}
 					throw;
 				}
 				catch(ApiException ex) when(isCreating && IsPartThere(ex)) {
@@ -119,10 +205,10 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				}
 				catch(ApiPreconditionFailedException) when(eTagShown!="" && funcReadETag!=null && apiKeptSave.ETag==eTagShown) {//something of it was changed since the window read it
 					eTagShown="";
-					apiKeptSave=new ApiKeptSave(signature,funcReadETag(),apiKeptSave.Body);//another request, with a key of its own; throws when what this save is about was changed
+					apiKeptSave=new ApiKeptSave(signature,ReadETag(),apiKeptSave.Body,entry:entry);//another request, with a key of its own; throws when what this save is about was changed
 				}
 				catch(ApiPreconditionFailedException ex) {//changed between the read and the save
-					throw new ApiPreconditionFailedException(ex.OperationId,ex.Code,ex.RequestId,what);
+					throw MakeChanged(new ApiPreconditionFailedException(ex.OperationId,ex.Code,ex.RequestId,what));
 				}
 				catch(ApiException ex) when(ex.Code==CodeEnteredSince) {
 					apiSession.KeptSaves.Keep(saved,apiKeptSave);//the answer is about this very request, which is sent again after it: with a new key there would be two
@@ -135,6 +221,9 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 					}
 					if(SettleEnteredSince(ex.EnteredSince,value)==StateClosed && value==SettleClose) {//closed though both are meant: another person did, which the API says next
 						apiSession.KeptSaves.Forget(saved);
+						if(entry!=null) {
+							apiSession.KeptSaves.NoteMoney(apiKeptSave,isSettled:true);
+						}
 						throw new ApiSameEnteredException(ex,ex.EnteredSince);
 					}
 				}
@@ -146,7 +235,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 					//Refused, so nothing was done with its key: the answered request is another request, with a key of its own.
 					JsonObject jsonObjectAnswered=(JsonObject)apiKeptSave.Body.DeepClone();
 					SetAnswer(jsonObjectAnswered,ex.Question.Code,value);
-					apiKeptSave=new ApiKeptSave(signature,apiKeptSave.ETag,jsonObjectAnswered);
+					apiKeptSave=new ApiKeptSave(signature,apiKeptSave.ETag,jsonObjectAnswered,entry:entry);
 				}
 			}
 		}
@@ -224,9 +313,29 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			}
 		}
 
+		///<summary>For funcIsThere: compares the row that the answer has with the one that is stored. funcRead throws 404 when it is gone. Throws changed_since when one of the values that say what it is differs: what staff
+		///entered is not there as they entered it. funcGetValues: those values; funcDescribe: what it says now, for the message only.</summary>
+		internal static bool IsThere<T>(ApiOperation apiOperation,T rowAnswered,Func<T> funcRead,Func<T,object?[]> funcGetValues,Func<T,string> funcDescribe) where T:TableBase {
+			T rowStored=funcRead();
+			if(funcGetValues(rowStored).SequenceEqual(funcGetValues(rowAnswered))) {
+				return true;
+			}
+			throw MoneySaves.MakeChangedSince(apiOperation,funcDescribe(rowStored));
+		}
+
+		///<summary>Opens no session, and never throws: a window that closes asks, also while the API is not there.</summary>
+		private static ApiKeptSaves? GetKeptSaves() {
+			return !IsOn() ? null : ApiRows.FuncGetSessionOverride!=null ? ApiRows.FuncGetSessionOverride().KeptSaves : ApiConnection.GetKeptSaves();
+		}
+
 		///<summary>Whether a save of this object got no answer, or stopped part-way: it may have been done, or done in part. Asked when a window closes without saving.</summary>
 		public static bool IsUnfinished(object saved) {
-			return IsOn() && (ApiRows.FuncGetSessionOverride??ApiConnection.GetSession)().KeptSaves.IsMaybeDone(saved);
+			return GetKeptSaves()?.IsMaybeDone(saved)==true;
+		}
+
+		///<summary>As IsUnfinished, and also when staff have read since that it is there: what is shown beside the window is read anew after it.</summary>
+		public static bool IsMaybeThere(object saved) {
+			return GetKeptSaves()?.IsUnanswered(saved)==true;
 		}
 
 		///<summary>Name, guarantor, provider and clinic. Not a whole row: never saved as one.</summary>

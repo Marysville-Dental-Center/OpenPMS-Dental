@@ -1440,8 +1440,9 @@ namespace OpenPmsDental {
 		private void gridAdj_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			using ApiSaveScope apiSaveScope=Reads_Saves();//READS-CHART
 			NeedPatientWhole();
-			using FormAdjust formAdjust=new FormAdjust(_patient,_listAdjustments[e.Row]);
-			if(formAdjust.ShowDialog()!=DialogResult.OK) {
+			Adjustment adjustment=_listAdjustments[e.Row];
+			using FormAdjust formAdjust=new FormAdjust(_patient,adjustment);
+			if(formAdjust.ShowDialog()!=DialogResult.OK && !OpenPmsDentalBusiness.Api.Ledger.LedgerCalls.IsMaybeThere(adjustment)) {
 				return;
 			}
 			RefreshAdj();
@@ -1477,7 +1478,7 @@ namespace OpenPmsDental {
 			adjustment.ClinicNum=_procedure.ClinicNum;
 			using FormAdjust formAdjust=new FormAdjust(_patient,adjustment,isTsiAdj);
 			formAdjust.IsNew=true;
-			if(formAdjust.ShowDialog()!=DialogResult.OK) {
+			if(formAdjust.ShowDialog()!=DialogResult.OK && !OpenPmsDentalBusiness.Api.Ledger.LedgerCalls.IsMaybeThere(adjustment)) {
 				return;
 			}
 			RefreshAdj();

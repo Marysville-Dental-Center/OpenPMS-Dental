@@ -1,0 +1,493 @@
+// MA-ROUTE-LEDGER (docs/specs/unfinished-ledger-saves.md, "Entered again after no answer came"): what staff enter got no answer, and they close the window and enter it again, or press another button:
+// they are asked whether it is the same one, and it is there once or twice as they say, never by the program's own guess. Against the fake API. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json.Nodes;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Ledger;
+using OpenPmsDentalBusiness.Api.SetupLists;
+using OpenPmsDentalBusiness.Api.Workflow;
+using B=OpenPmsDentalBusiness;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class LedgerEnteredAgainTests {
+		private static readonly string[] _arrayNone=Array.Empty<string>();
+		private LedgerApiKit _kit=null!;
+		private readonly List<ApiQuestion> _listQuestions=new List<ApiQuestion>();
+
+		[TestInitialize]
+		public void TestInitialize() {
+			_kit=new LedgerApiKit();
+			_kit.ServePayments();
+			_kit.ServeCreate<B.Adjustment>(ApiOperations.CreateAdjustment,"adjustments");
+			_kit.Api.Serve(ApiOperations.CreateAdjustments,call => new JsonObject { ["Items"]=new JsonArray(call.Body["Items"]!.AsArray().Select(x => (JsonNode?)_kit.Add<B.Adjustment>("adjustments",x!.AsObject())
+				.DeepClone()).ToArray()),["LedgerSaveNum"]=1 });
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			_kit.Dispose();
+		}
+
+		#region The rig
+		private static B.Payment MakePayment(double amount=100,long patNum=5) {
+			return new B.Payment { PatNum=patNum,PayDate=new DateTime(2026,12,1),PayType=61,PayAmt=amount,CheckNum="",BankBranch="",PayNote="" };
+		}
+
+		private static PaymentToSave ToSave(B.Payment payment) {
+			return new PaymentToSave(payment,null,new List<B.PaySplit> { new B.PaySplit { PatNum=payment.PatNum,SplitAmt=payment.PayAmt,ProvNum=2,ProcNum=41 } },new List<B.PaySplit>());
+		}
+
+		private static B.Adjustment MakeAdjustment(double amount=-25.5) {
+			return new B.Adjustment { AdjDate=new DateTime(2026,12,1),AdjAmt=amount,PatNum=5,AdjType=31,ProvNum=2,AdjNote="",ProcDate=new DateTime(2026,11,30),ProcNum=41,ClinicNum=3 };
+		}
+
+		private Func<ApiQuestion,string?> Answer(string? value) {
+			return x => {
+				_listQuestions.Add(x);
+				return value;
+			};
+		}
+
+		private string? Never(ApiQuestion apiQuestion) {
+			throw new AssertFailedException("Asked: "+apiQuestion.Text);
+		}
+
+		///<summary>The save is carried out, and its answer never comes.</summary>
+		private void Lose(Action action) {
+			_kit.Api.CountAnswersToLose=10;//the transport's own tries too
+			Assert.ThrowsExactly<ApiUnavailableException>(action);
+			_kit.Api.CountAnswersToLose=0;
+		}
+
+		///<summary>The server failed before it did anything, which nobody is told.</summary>
+		private void LoseBefore(Action action) {
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(500,"internal_error","Failed");
+			Assert.AreEqual(500,Assert.ThrowsExactly<ApiException>(action).Status);
+		}
+
+		private int CountOf(string resource) {
+			return _kit.Api.Documents.Keys.Count(x => x.StartsWith("/"+resource+"/",StringComparison.Ordinal));
+		}
+
+		///<summary>Each kind: entered in a new window with funcAsk, how many are there, and what the question calls it.</summary>
+		private List<(string name,Action<Func<ApiQuestion,string?>?> actionEnter,Func<int> funcCount,string text)> GetKinds() {
+			PaymentToSave paymentToSave=ToSave(MakePayment(300));
+			PaymentSaves.Save(paymentToSave,null);
+			long payNum=paymentToSave.PaymentCur.PayNum;
+			return new List<(string,Action<Func<ApiQuestion,string?>?>,Func<int>,string)> {
+				("payment",x => PaymentSaves.Save(ToSave(MakePayment()),x),() => CountOf("payments")-1,"A payment of 100.00 for this patient"),
+				("refund",x => PaymentSaves.Refund(payNum,ToSave(MakePayment(-70)),new List<B.Adjustment>(),x),() => CountOf("payments")-1,"A refund of 70.00 for this patient"),
+				("adjustment",x => AdjustmentSaves.Create(MakeAdjustment(),null,false,_arrayNone,x),() => CountOf("adjustments"),"An adjustment of -25.50 for this patient"),
+				("several adjustments",x => AdjustmentSaves.CreateMany(new object[1],5,new List<B.Adjustment> { MakeAdjustment(-10),MakeAdjustment(-20) },true,_arrayNone,x),() => CountOf("adjustments")/2,
+					"A save of 2 adjustments, together -30.00, for this patient"),
+			};
+		}
+
+		private void ForEachKind(Action<Action<Func<ApiQuestion,string?>?>,Func<int>,string> action) {
+			foreach(string name in GetKinds().Select(x => x.name).ToList()) {
+				TestCleanup();
+				TestInitialize();
+				_listQuestions.Clear();
+				(string name,Action<Func<ApiQuestion,string?>?> actionEnter,Func<int> funcCount,string text) kind=GetKinds().Single(x => x.name==name);
+				try {
+					action(kind.actionEnter,kind.funcCount,kind.text);
+				}
+				catch(Exception ex) {
+					throw new AssertFailedException(name+": "+ex.Message,ex);
+				}
+			}
+		}
+		#endregion The rig
+
+		#region Closed and entered again
+		[TestMethod]
+		public void TheSameOne_IsThereOnce_AndIsNotAskedAboutAgain() {
+			ForEachKind((actionEnter,funcCount,text) => {
+				Lose(() => actionEnter(Never));
+				Assert.AreEqual(1,funcCount());
+				string keyLost=_kit.GetKeys().Last();
+				_kit.TakeRequests();
+				actionEnter(Answer(EnteredAgain.ChoiceSame));
+				Assert.AreEqual(1,funcCount());
+				Assert.AreEqual(1,_listQuestions.Count);
+				ApiQuestion apiQuestion=_listQuestions[0];
+				Assert.AreEqual(EnteredAgain.CodeEnteredAgain,apiQuestion.Code);
+				StringAssert.StartsWith(apiQuestion.Text,text+" got no answer at ");
+				StringAssert.Contains(apiQuestion.Text,"Is this the same one?");
+				CollectionAssert.AreEqual(new[] { "Same One: Keep One","Another One: Save It Too" },apiQuestion.Choices.Select(x => x.label).ToArray());
+				CollectionAssert.AreEqual(new[] { keyLost },_kit.GetKeys().ToList());
+				actionEnter(Never);//the API has said that it is there: this is a new one
+				Assert.AreEqual(2,funcCount());
+			});
+		}
+
+		///<summary>The first one was stored, and somebody deleted it (here or on another computer) before the same is entered again: the API answers the old key with the number of the deleted one, and the window must
+		///not believe it. Staff read it, and the next press is a new save.</summary>
+		[TestMethod]
+		public void TheSameOne_ThatWasDeletedSince_IsTold_AndSavedAtTheNextPress() {
+			ForEachKind((actionEnter,funcCount,text) => {
+				List<string> listPathsBefore=_kit.Api.Documents.Keys.ToList();
+				Lose(() => actionEnter(Never));
+				foreach(string path in _kit.Api.Documents.Keys.Except(listPathsBefore).ToList()) {
+					_kit.Api.Documents.Remove(path);
+				}
+				int countBefore=funcCount();
+				ApiException apiException=Assert.ThrowsExactly<ApiException>(() => actionEnter(Answer(EnteredAgain.ChoiceSame)));
+				Assert.AreEqual(MoneySaves.CodeDeletedSince,apiException.Code);
+				StringAssert.Contains(LedgerCalls.GetUserText(apiException),"it has been deleted since then. Nothing was saved now.");
+				Assert.AreEqual(countBefore,funcCount());
+				actionEnter(Never);
+				Assert.AreEqual(countBefore+1,funcCount());
+			});
+		}
+
+		///<summary>The first one is there, and somebody has changed its amount since: that is said, with what it says now, at every press, and no second one is made. Closing the window asks nothing then.</summary>
+		[TestMethod]
+		public void TheSameOne_ThatWasChangedSince_IsTold_AndNeverMadeAgain() {
+			void SetAmount(string part,string member) {
+				JsonObject jsonObject=_kit.Api.Documents.Last(x => x.Key.StartsWith("/"+part+"/",StringComparison.Ordinal)).Value;
+				(jsonObject["Payment"] as JsonObject??jsonObject)[member]=80.5m;
+			}
+			B.Payment payment=MakePayment();
+			B.Adjustment adjustment=MakeAdjustment();
+			foreach((Action actionLost,Action actionAgain,Action actionChange,object saved,string resource) in new (Action,Action,Action,object,string)[] {
+				(() => PaymentSaves.Save(ToSave(MakePayment()),Never),() => PaymentSaves.Save(ToSave(payment),Answer(EnteredAgain.ChoiceSame)),() => SetAmount("payments","PayAmt"),payment,"payments"),
+				(() => AdjustmentSaves.Create(MakeAdjustment(),null,false,_arrayNone,Never),() => AdjustmentSaves.Create(adjustment,null,false,_arrayNone,Answer(EnteredAgain.ChoiceSame)),
+					() => SetAmount("adjustments","AdjAmt"),adjustment,"adjustments") })
+			{
+				_listQuestions.Clear();
+				Lose(actionLost);
+				actionChange();
+				for(int i=0;i<3;i++) {
+					ApiException apiException=Assert.ThrowsExactly<ApiException>(actionAgain,resource);
+					Assert.AreEqual(MoneySaves.CodeChangedSince,apiException.Code,resource);
+					StringAssert.Contains(LedgerCalls.GetUserText(apiException),80.5m.ToString("c"),resource);
+				}
+				Assert.AreEqual(1,_listQuestions.Count,resource);
+				Assert.AreEqual(1,CountOf(resource),resource);
+				Assert.IsFalse(LedgerCalls.IsUnfinished(saved),resource);
+			}
+		}
+
+		///<summary>One of several was deleted since: a new save would make the other one twice.</summary>
+		[TestMethod]
+		public void SeveralAdjustments_OfWhichOneWasDeletedSince_AreNotMadeAgain() {
+			void EnterMany(Func<ApiQuestion,string?> funcAsk) => AdjustmentSaves.CreateMany(new object[1],5,new List<B.Adjustment> { MakeAdjustment(-10),MakeAdjustment(-20) },true,_arrayNone,funcAsk);
+			Lose(() => EnterMany(Never));
+			_kit.Api.Documents.Remove(_kit.Api.Documents.Keys.First(x => x.StartsWith("/adjustments/",StringComparison.Ordinal)));
+			Assert.AreEqual(MoneySaves.CodeChangedSince,Assert.ThrowsExactly<ApiException>(() => EnterMany(Answer(EnteredAgain.ChoiceSame))).Code);
+			Assert.AreEqual(1,CountOf("adjustments"));
+		}
+
+		///<summary>In the window that is still open too; and while the reading of it gets no answer the key stays, as after any save without one.</summary>
+		[TestMethod]
+		public void InTheOpenWindow_WhatWasDeletedSince_IsTold() {
+			PaymentToSave paymentToSave=ToSave(MakePayment());
+			Lose(() => PaymentSaves.Save(paymentToSave,Never));
+			foreach(string path in _kit.Api.Documents.Keys.Where(x => x.StartsWith("/payments/",StringComparison.Ordinal)).ToList()) {
+				_kit.Api.Documents.Remove(path);
+			}
+			_kit.Server.FuncRaw=x => x.Method=="GET" ? new FakeRawAnswer { Status=500,ContentType="application/problem+json" } : null;
+			ApiException apiExceptionUnread=Assert.Throws<ApiException>(() => PaymentSaves.Save(paymentToSave,Never));
+			_kit.Server.FuncRaw=null;
+			StringAssert.Contains(LedgerCalls.GetUserText(apiExceptionUnread),"Press the same button once more: nothing is saved twice.");
+			Assert.IsTrue(LedgerCalls.IsUnfinished(paymentToSave.PaymentCur));
+			Assert.AreEqual(MoneySaves.CodeDeletedSince,Assert.ThrowsExactly<ApiException>(() => PaymentSaves.Save(paymentToSave,Never)).Code);
+			Assert.IsFalse(LedgerCalls.IsUnfinished(paymentToSave.PaymentCur));
+			PaymentSaves.Save(paymentToSave,Never);
+			Assert.AreEqual(1,CountOf("payments"));
+			Assert.AreEqual(2,_kit.GetKeys().Distinct().Count());
+		}
+
+		///<summary>The ordinary way sends the save and nothing else.</summary>
+		[TestMethod]
+		public void InTheOrdinaryWay_NothingIsReadAgain() {
+			_kit.TakeRequests();
+			PaymentSaves.Save(ToSave(MakePayment()),Never);
+			AdjustmentSaves.Create(MakeAdjustment(),null,false,_arrayNone,Never);
+			CollectionAssert.AreEqual(new[] { "POST /payments/Save","POST /adjustments" },_kit.TakeRequests());
+		}
+
+		///<summary>What never arrived is stored now, with the key of the first try: should that one still arrive, there is one.</summary>
+		[TestMethod]
+		public void TheSameOne_ThatNeverArrived_IsStoredWithItsKey() {
+			ForEachKind((actionEnter,funcCount,text) => {
+				LoseBefore(() => actionEnter(Never));
+				Assert.AreEqual(0,funcCount());
+				actionEnter(Answer(EnteredAgain.ChoiceSame));
+				Assert.AreEqual(1,funcCount());
+				Assert.AreEqual(1,_listQuestions.Count);
+				actionEnter(Never);
+				Assert.AreEqual(2,funcCount());
+			});
+		}
+
+		[TestMethod]
+		public void AnotherOne_IsStoredToo_WithAKeyOfItsOwn() {
+			ForEachKind((actionEnter,funcCount,text) => {
+				Lose(() => actionEnter(Never));
+				actionEnter(Answer(EnteredAgain.ChoiceOther));
+				Assert.AreEqual(2,funcCount());
+				Assert.AreEqual(1,_listQuestions.Count);
+			});
+		}
+
+		[TestMethod]
+		public void Cancel_SavesNothing_AndAsksAgain() {
+			ForEachKind((actionEnter,funcCount,text) => {
+				Lose(() => actionEnter(Never));
+				for(int i=1;i<3;i++) {
+					Assert.ThrowsExactly<ApiConfirmDeclinedException>(() => actionEnter(Answer(null)));
+					Assert.AreEqual(i,_listQuestions.Count);
+				}
+				Assert.AreEqual(1,funcCount());
+			});
+		}
+
+		///<summary>The ordinary way: an answer came, or the save was refused, or nothing went out.</summary>
+		[TestMethod]
+		public void AfterAnAnswer_NothingIsAsked() {
+			ForEachKind((actionEnter,funcCount,text) => {
+				actionEnter(Never);
+				actionEnter(Never);
+				_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(422,"refused","Refused");
+				Assert.ThrowsExactly<ApiException>(() => actionEnter(Never));
+				actionEnter(Never);
+				Assert.AreEqual(3,funcCount());
+			});
+		}
+
+		[TestMethod]
+		public void AnotherAmountOrPatient_IsNotAskedAbout() {
+			Lose(() => PaymentSaves.Save(ToSave(MakePayment()),Never));
+			PaymentSaves.Save(ToSave(MakePayment(101)),Never);
+			PaymentSaves.Save(ToSave(MakePayment(patNum:6)),Never);
+			AdjustmentSaves.Create(MakeAdjustment(100),null,false,_arrayNone,Never);
+			Assert.AreEqual(3,CountOf("payments"));
+		}
+
+		///<summary>Two of the same got no answer: each is asked about, and the answer about one is not taken for the other.</summary>
+		[TestMethod]
+		public void TwoWithoutAnAnswer_AreAskedAboutOneByOne() {
+			Lose(() => PaymentSaves.Save(ToSave(MakePayment()),Never));
+			Lose(() => PaymentSaves.Save(ToSave(MakePayment()),Answer(EnteredAgain.ChoiceOther)));
+			_listQuestions.Clear();
+			PaymentSaves.Save(ToSave(MakePayment()),x => {
+				_listQuestions.Add(x);
+				return _listQuestions.Count==1 ? EnteredAgain.ChoiceOther : EnteredAgain.ChoiceSame;
+			});
+			Assert.AreEqual(2,_listQuestions.Count);
+			Assert.AreEqual(2,CountOf("payments"));
+		}
+
+		///<summary>In the window that is still open the same button sends the same save, as before; and another one, said to be so, is not asked about a second time.</summary>
+		[TestMethod]
+		public void InTheWindowThatIsOpen_NothingIsAsked() {
+			PaymentToSave paymentToSave=ToSave(MakePayment());
+			Lose(() => PaymentSaves.Save(paymentToSave,Never));
+			PaymentSaves.Save(paymentToSave,Never);
+			Assert.AreEqual(1,CountOf("payments"));
+			Lose(() => PaymentSaves.Save(ToSave(MakePayment()),Never));
+			PaymentToSave paymentToSaveOther=ToSave(MakePayment());
+			Lose(() => PaymentSaves.Save(paymentToSaveOther,Answer(EnteredAgain.ChoiceOther)));
+			PaymentSaves.Save(paymentToSaveOther,Never);
+			Assert.AreEqual(3,CountOf("payments"));
+		}
+
+		///<summary>Another one was refused for something that staff correct in the window: the question is not asked at each press.</summary>
+		[TestMethod]
+		public void AnotherOne_ThatWasRefused_IsNotAskedAboutAgain() {
+			Lose(() => PaymentSaves.Save(ToSave(MakePayment()),Never));
+			PaymentToSave paymentToSave=ToSave(MakePayment());
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(422,"refused","Refused");
+			Assert.ThrowsExactly<ApiException>(() => PaymentSaves.Save(paymentToSave,Answer(EnteredAgain.ChoiceOther)));
+			PaymentSaves.Save(paymentToSave,Never);
+			Assert.AreEqual(2,CountOf("payments"));
+		}
+
+		///<summary>Said to be the same, and it has another note: when the first is there, nothing is saved, and staff read why; when it is not, this one is saved.</summary>
+		[TestMethod]
+		public void TheSameOne_WithAnotherNote_IsNeverASecondOne() {
+			B.Payment MakeWithNote() {
+				B.Payment payment=MakePayment();
+				payment.PayNote="Typed again";
+				return payment;
+			}
+			Lose(() => PaymentSaves.Save(ToSave(MakePayment()),Never));
+			B.Payment paymentAgain=MakeWithNote();
+			ApiException apiException=Assert.ThrowsExactly<ApiException>(() => PaymentSaves.Save(ToSave(paymentAgain),Answer(EnteredAgain.ChoiceSame)));
+			StringAssert.StartsWith(LedgerCalls.GetUserText(apiException),"The first one is there, as it was entered then.");
+			Assert.IsFalse(LedgerCalls.IsUnfinished(paymentAgain),"What became of it is known: closing the window asks nothing.");
+			Assert.IsTrue(LedgerCalls.IsMaybeThere(paymentAgain));
+			Assert.AreEqual(1,CountOf("payments"));
+			LoseBefore(() => PaymentSaves.Save(ToSave(MakePayment(20)),Never));
+			B.Payment paymentOther=MakeWithNote();
+			paymentOther.PayAmt=20;
+			PaymentSaves.Save(ToSave(paymentOther),Answer(EnteredAgain.ChoiceSame));
+			Assert.AreEqual(2,CountOf("payments"));
+		}
+
+		///<summary>Changed in its window before the second try: either may be there, so both amounts are asked about.</summary>
+		[TestMethod]
+		public void ChangedBeforeItWasSentAgain_BothAmountsAreAskedAbout() {
+			PaymentToSave paymentToSave=ToSave(MakePayment());
+			LoseBefore(() => PaymentSaves.Save(paymentToSave,Never));
+			paymentToSave.PaymentCur.PayAmt=120;
+			paymentToSave.ListPaySplits[0].SplitAmt=120;
+			LoseBefore(() => PaymentSaves.Save(paymentToSave,Never));
+			foreach(double amount in new[] { 100d,120d }) {
+				Assert.ThrowsExactly<ApiConfirmDeclinedException>(() => PaymentSaves.Save(ToSave(MakePayment(amount)),Answer(null)));
+			}
+			Assert.AreEqual(2,_listQuestions.Count);
+		}
+
+		///<summary>A card was run for it: the money has moved, and the payment is one of its own.</summary>
+		[TestMethod]
+		public void APaymentOfACardRun_IsNotAskedAbout() {
+			Lose(() => PaymentSaves.Save(ToSave(MakePayment()),Never));
+			PaymentToSave paymentToSave=ToSave(MakePayment());
+			paymentToSave.CardTransactionNum=9;
+			PaymentSaves.Save(paymentToSave,Never);
+			Assert.AreEqual(2,CountOf("payments"));
+		}
+
+		///<summary>Add Multiple Adjustments got no answer, and staff enter them one by one.</summary>
+		[TestMethod]
+		public void OneOfSeveralAdjustments_KeepsTheFirstOnes() {
+			void EnterMany() => AdjustmentSaves.CreateMany(new object[1],5,new List<B.Adjustment> { MakeAdjustment(-10),MakeAdjustment(-20) },true,_arrayNone,Never);
+			foreach(bool isThere in new[] { true,false }) {
+				_listQuestions.Clear();
+				int countBefore=CountOf("adjustments");
+				if(isThere) {
+					Lose(EnterMany);
+				}
+				else {
+					LoseBefore(EnterMany);
+				}
+				ApiSameEnteredException apiSameEnteredException=Assert.ThrowsExactly<ApiSameEnteredException>(() => AdjustmentSaves.Create(MakeAdjustment(-20),null,false,_arrayNone,Answer(EnteredAgain.ChoiceSame)));
+				Assert.AreEqual(countBefore+2,CountOf("adjustments"));
+				Assert.IsTrue(_kit.IsStored("adjustments",apiSameEnteredException.Entered.Num));
+				StringAssert.Contains(_listQuestions.Single().Text,"Is this one of them?");
+				Assert.AreEqual("One of Them: Don't Save Again",_listQuestions[0].Choices[0].label);
+				AdjustmentSaves.Create(MakeAdjustment(-20),null,false,_arrayNone,Never);
+				Assert.AreEqual(countBefore+3,CountOf("adjustments"));
+			}
+		}
+
+		///<summary>Another save has to end first: this says nothing of the one without an answer.</summary>
+		[TestMethod]
+		public void WhenAnotherSaveIsUnfinished_TheQuestionStays() {
+			LoseBefore(() => PaymentSaves.Save(ToSave(MakePayment()),Never));
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(409,"save_unfinished","Unfinished");
+			Assert.ThrowsExactly<ApiException>(() => PaymentSaves.Save(ToSave(MakePayment()),Answer(EnteredAgain.ChoiceSame)));
+			PaymentSaves.Save(ToSave(MakePayment()),Answer(EnteredAgain.ChoiceSame));
+			Assert.AreEqual(2,_listQuestions.Count);
+			Assert.AreEqual(1,CountOf("payments"));
+		}
+
+		///<summary>The first try from the new window did nothing (the record was busy): it says nothing of the first one, whose key stays, also for another note.</summary>
+		[TestMethod]
+		public void TheSameOne_AfterATryThatDidNothing_StillHasTheFirstKey() {
+			LoseBefore(() => PaymentSaves.Save(ToSave(MakePayment()),Never));
+			PaymentToSave paymentToSave=ToSave(MakePayment());
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(409,"record_busy","Busy");
+			ApiException apiException=Assert.ThrowsExactly<ApiException>(() => PaymentSaves.Save(paymentToSave,Answer(EnteredAgain.ChoiceSame)));
+			Assert.IsTrue(apiException.IsEarlierTryLost);
+			StringAssert.Contains(LedgerCalls.GetUserText(apiException),"Don't enter it again.");
+			paymentToSave.PaymentCur.PayNote="Typed since";
+			PaymentSaves.Save(paymentToSave,Never);
+			Assert.AreEqual(1,_kit.GetKeys().Distinct().Count());
+			Assert.AreEqual(1,CountOf("payments"));
+		}
+		#endregion Closed and entered again
+
+		#region The next charge of a dynamic plan
+		private const long PLAN=91;
+
+		private static B.PayPlanCharge MakeCharge(long payPlanChargeNum,DateTime chargeDate) {
+			return new B.PayPlanCharge { PayPlanChargeNum=payPlanChargeNum,PayPlanNum=PLAN,PatNum=5,Guarantor=5,ChargeDate=chargeDate,Principal=50,Note="",ProvNum=2 };
+		}
+
+		[TestMethod]
+		public void AddCharge_WithoutAnAnswer_SaysWhatIsThere_AndTheNextOneIsNotTakenForIt() {
+			B.PayPlan payPlan=new B.PayPlan { PayPlanNum=PLAN,PatNum=5,Guarantor=5,IsDynamic=true,PayPlanDate=new DateTime(2026,12,1),Note="",Signature="" };
+			List<B.PayPlanCharge> listCharges=new List<B.PayPlanCharge> { MakeCharge(931,new DateTime(2026,12,1)) };
+			_kit.ServePayPlans();
+			_kit.StorePayPlan(payPlan,listCharges,new List<B.PayPlanLink>());
+			bool isStored=false;
+			_kit.Api.Serve(ApiOperations.IssueNextPayPlanCharge,call => {
+				if(isStored) {
+					listCharges.Add(MakeCharge(930+listCharges.Count+1,DateTime.Parse((string)call.Body["ChargeDate"]!)));
+					_kit.StorePayPlan(payPlan,listCharges,new List<B.PayPlanLink>());
+				}
+				return _kit.GetWhole("payplans",PLAN).DeepClone();
+			},call => "/payplans/"+call.Values[0]+"/Whole");
+			DateTime dateNext=new DateTime(2027,1,1);
+			List<B.PayPlanCharge> listShown=listCharges.ToList();
+			void Issue(B.PayPlanCharge payPlanCharge) => PayPlanSaves.IssueNext(payPlan,payPlanCharge,MakeCharge(0,payPlanCharge.ChargeDate),listShown);
+			_kit.TakeRequests();
+			Assert.IsNull(PayPlanSaves.FindUnanswered(PLAN));
+			_kit.AssertRequests();
+			//It never arrived.
+			LoseBefore(() => Issue(MakeCharge(0,dateNext)));
+			PayPlanChargeUnanswered payPlanChargeUnanswered=PayPlanSaves.FindUnanswered(PLAN)!;
+			Assert.IsFalse(payPlanChargeUnanswered.IsThere);
+			StringAssert.StartsWith(payPlanChargeUnanswered.GetText(null),"The charge of "+dateNext.ToShortDateString()+" got no answer. It is not there now. Enter it again?");
+			string key=_kit.GetKeys().Last();
+			B.PayPlanCharge payPlanChargeAgain=MakeCharge(0,dateNext);
+			payPlanChargeUnanswered.Keep(payPlanChargeAgain);
+			isStored=true;
+			Lose(() => Issue(payPlanChargeAgain));
+			Assert.AreEqual(key,_kit.GetKeys().Last(),"With the first one's key: should that one still arrive, there is only one.");
+			//Now it is there.
+			payPlanChargeUnanswered=PayPlanSaves.FindUnanswered(PLAN)!;
+			Assert.AreEqual(932,payPlanChargeUnanswered.PayPlanChargeNum);
+			StringAssert.EndsWith(payPlanChargeUnanswered.GetText(new DateTime(2027,2,1)),"It is there now. Add the next one too, the charge of "+new DateTime(2027,2,1).ToShortDateString()+"?");
+			StringAssert.EndsWith(payPlanChargeUnanswered.GetText(null),"press Add Charge once more.");
+			Assert.IsNull(PayPlanSaves.FindUnanswered(PLAN),"Said once.");
+			Assert.IsNull(PayPlanSaves.FindUnanswered(PLAN+1));
+			Assert.AreEqual(2,listCharges.Count);
+		}
+		#endregion The next charge of a dynamic plan
+
+		#region Words
+		///<summary>The user's own change got no answer, was done, and the payment was changed again in the same window: no other computer did anything.</summary>
+		[TestMethod]
+		public void AStoredPayment_ChangedAgainAfterNoAnswer_IsNotSaidToBeSomebodyElses() {
+			PaymentToSave paymentToSave=ToSave(MakePayment());
+			PaymentStored paymentStored=PaymentSaves.Save(paymentToSave,Never);
+			PaymentToSave Open() => new PaymentToSave(paymentStored.PaymentCur.Clone(),paymentStored.PaymentCur.Clone(),paymentStored.ListPaySplits.Select(x => x.Copy()).ToList(),
+				paymentStored.ListPaySplits.Select(x => x.Copy()).ToList());
+			PaymentToSave paymentToSaveChanged=Open();
+			paymentToSaveChanged.PaymentCur.PayNote="One";
+			Lose(() => PaymentSaves.Save(paymentToSaveChanged,Never));
+			paymentToSaveChanged.PaymentCur.PayNote="Two";
+			for(int i=0;i<2;i++) {
+				ApiPreconditionFailedException apiPreconditionFailedException=Assert.ThrowsExactly<ApiPreconditionFailedException>(() => PaymentSaves.Save(paymentToSaveChanged,Never));
+				StringAssert.Contains(LedgerCalls.GetUserText(apiPreconditionFailedException),"the save before this one got no answer, and it was probably done");
+				Assert.IsFalse(LedgerCalls.IsUnfinished(paymentToSaveChanged.PaymentCur));
+			}
+			PaymentToSave paymentToSaveOther=Open();//in a window that lost nothing it is another computer's
+			paymentToSaveOther.PaymentCur.PayNote="Three";
+			StringAssert.Contains(LedgerCalls.GetUserText(Assert.ThrowsExactly<ApiPreconditionFailedException>(() => PaymentSaves.Save(paymentToSaveOther,Never))),"changed on another computer");
+		}
+
+		///<summary>The API can't be reached at all: nothing went out, so closing the window asks nothing.</summary>
+		[TestMethod]
+		public void WhenNothingWentOut_NothingIsUnfinished() {
+			PaymentToSave paymentToSave=ToSave(MakePayment());
+			_kit.Server.Dispose();
+			ApiUnavailableException apiUnavailableException=Assert.ThrowsExactly<ApiUnavailableException>(() => PaymentSaves.Save(paymentToSave,Never));
+			Assert.IsFalse(apiUnavailableException.MayHaveReachedApi);
+			Assert.IsFalse(LedgerCalls.IsUnfinished(paymentToSave.PaymentCur));
+		}
+
+		#endregion Words
+	}
+}

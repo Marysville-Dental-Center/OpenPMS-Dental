@@ -62,6 +62,15 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>A save that got no answer may have been done.</summary>
+		protected override void OnFormClosing(FormClosingEventArgs e) {
+			if(DialogResult!=DialogResult.OK && !LedgerL.IsCloseConfirmed(this,_adjustment)) {
+				e.Cancel=true;
+				return;
+			}
+			base.OnFormClosing(e);
+		}
+
 		private void LoadAdjustment() {
 			if(AvaTax.IsEnabled()) {
 				//We do not want to allow the user to make edits or delete SalesTax and SalesTaxReturn Adjustments.  Popup if no permission so user knows why disabled.

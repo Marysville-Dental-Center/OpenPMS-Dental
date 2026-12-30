@@ -6,6 +6,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
+using CodeBase;
 using OpenPmsDentalBusiness.Api.Procs;
 using OpenPmsDentalBusiness.Api.Rows;
 
@@ -30,7 +31,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			}
 			SetAnswered(body,listAnswered);
 			ApiOperation apiOperation=ApiOperations.CreateAdjustment;
-			JsonObject jsonObject=LedgerCalls.Save<JsonObject>(adjustment,apiOperation,body,funcAsk,isCreating:true,what:What).Value!;
+			JsonObject jsonObject=LedgerCalls.Save<JsonObject>(adjustment,apiOperation,body,funcAsk,isCreating:true,what:What,
+				entry:EnteredAgain.ForAdjustments(adjustment.PatNum,new[] { adjustment },apiOperation),funcIsThere:x => AreThere(apiOperation,x)).Value!;
 			LedgerCalls.TakeStored(adjustment,LedgerCalls.ToRow<Adjustment>(jsonObject,apiOperation));
 		}
 
@@ -89,7 +91,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				["CountCredits"]=isAllCredits ? "All" : "Allocated" };
 			SetAnswered(body,listAnswered);
 			ApiOperation apiOperation=ApiOperations.CreateAdjustments;
-			JsonObject jsonObject=LedgerCalls.Save<JsonObject>(saved,apiOperation,body,funcAsk,isCreating:true,what:What).Value!;
+			JsonObject jsonObject=LedgerCalls.Save<JsonObject>(saved,apiOperation,body,funcAsk,isCreating:true,what:What,
+				entry:EnteredAgain.ForAdjustments(patNum,listAdjustments,apiOperation),funcIsThere:x => AreThere(apiOperation,x)).Value!;
 			List<Adjustment> listAdjustmentsStored=LedgerCalls.ToRows<Adjustment>(jsonObject["Items"],apiOperation);
 			if(listAdjustmentsStored.Count!=listAdjustments.Count) {
 				throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,"Items");
@@ -105,6 +108,34 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			AdjustmentsMade adjustmentsMade=LedgerCalls.Save<AdjustmentsMade>(saved,ApiOperations.CreateSalesTaxAdjustments,
 				new JsonObject { ["ProcNums"]=ProcedureSaves.ToArray(listProcNums) },isCreating:true,what:What).Value!;
 			return adjustmentsMade.Skipped.Where(x => x.Reason=="AlreadyTaxed").Select(x => x.ProcNum).ToList();
+		}
+
+		///<summary>The adjustment, or the Items, of an answer: whether they are there as they were entered. False when none is. Throws changed_since when some are gone, or one was changed: a new save would make the others
+		///twice.</summary>
+		internal static bool AreThere(ApiOperation apiOperation,JsonObject jsonObject) {
+			List<Adjustment> listAnswered=jsonObject["Items"] is JsonArray jsonArray ? LedgerCalls.ToRows<Adjustment>(jsonArray,apiOperation) : new List<Adjustment> { LedgerCalls.ToRow<Adjustment>(jsonObject,apiOperation) };
+			List<Adjustment> listStored=listAnswered.Select(x => Find(x.AdjNum)).Where(x => x!=null).Select(x => x!).ToList();
+			if(listStored.Count==0) {
+				return listAnswered.Count==0;
+			}
+			if(listStored.Count==listAnswered.Count && listAnswered.All(x => IsSame(x,listStored.Find(y => y.AdjNum==x.AdjNum)!))) {
+				return true;
+			}
+			const int COUNT_TOLD_MAX=10;
+			throw MoneySaves.MakeChangedSince(apiOperation,string.Join("; ",listStored.Take(COUNT_TOLD_MAX).Select(EnteredSinceQuestion.Describe))+(listStored.Count>COUNT_TOLD_MAX ? "; ..." : ""));
+		}
+
+		private static bool IsSame(Adjustment adjustment1,Adjustment adjustment2) {
+			return adjustment1.PatNum==adjustment2.PatNum && CompareDouble.IsEqual(adjustment1.AdjAmt,adjustment2.AdjAmt) && adjustment1.AdjDate.Date==adjustment2.AdjDate.Date && adjustment1.AdjType==adjustment2.AdjType;
+		}
+
+		private static Adjustment? Find(long adjNum) {
+			try {
+				return GetStored(adjNum);
+			}
+			catch(ApiException ex) when(ex.Status==404) {
+				return null;
+			}
 		}
 
 		///<summary>What a new adjustment takes. The invoice and the tax transaction are not a window's.</summary>

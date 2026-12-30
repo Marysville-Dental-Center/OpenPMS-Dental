@@ -1104,6 +1104,9 @@ namespace OpenPmsDental {
 				MsgBox.Show(Lan.g(this,"No more charges can be created."));
 				return;
 			}
+			if(LedgerCalls.IsOn() && !IsNextChargeConfirmed(payPlanChargeNext)) {
+				return;
+			}
 			PayPlanCharge payPlanChargeProjected=payPlanChargeNext.Copy();
 			//Open the charge to be edited.
 			using FormPayPlanChargeEdit formPayPlanChargeEdit=new FormPayPlanChargeEdit(payPlanChargeNext,_dynamicPaymentPlanData.PayPlan,_dynamicPaymentPlanData);
@@ -1126,6 +1129,31 @@ namespace OpenPmsDental {
 			PayPlanChargeLog.MakeEntry(payPlanChargeNext,PayPlanChargeLog.GetAdded(payPlanChargeNext));
 			//Refresh the charges grid
 			ShowStored();
+		}
+
+		///<summary>When the last Add Charge got no answer, the next charge may be another one: says what is there now, and asks before one is offered.</summary>
+		private bool IsNextChargeConfirmed(PayPlanCharge payPlanChargeNext) {
+			PayPlanChargeUnanswered payPlanChargeUnanswered=null;
+			if(!LedgerL.TrySave(this,() => payPlanChargeUnanswered=PayPlanSaves.FindUnanswered(_dynamicPaymentPlanData.PayPlan.PayPlanNum))) {
+				return false;
+			}
+			if(payPlanChargeUnanswered==null) {
+				return true;
+			}
+			if(!payPlanChargeUnanswered.IsThere) {
+				if(MessageBox.Show(this,payPlanChargeUnanswered.GetText(null),"",MessageBoxButtons.YesNo)!=DialogResult.Yes) {
+					return false;
+				}
+				payPlanChargeUnanswered.Keep(payPlanChargeNext);
+				return true;
+			}
+			if(!_dynamicPaymentPlanData.ListPayPlanChargesDb.Any(x => x.PayPlanChargeNum==payPlanChargeUnanswered.PayPlanChargeNum)) {//not read since
+				MessageBox.Show(this,payPlanChargeUnanswered.GetText(null));
+				Reads_AskAnew();
+				ShowStored();
+				return false;
+			}
+			return MessageBox.Show(this,payPlanChargeUnanswered.GetText(payPlanChargeNext.ChargeDate),"",MessageBoxButtons.YesNo)==DialogResult.Yes;
 		}
 
 		private void butSignPrint_Click(object sender,EventArgs e) {

@@ -262,7 +262,7 @@ namespace OpenPmsApi.Tests {
 			},x => {
 				string text=string.Join(" ",x.Controls.Cast<Control>().Select(y => y.Text));
 				listSeen.Add(text);
-				DialogResult dialogResult=text.Contains("Delete payment plan?") ? DialogResult.OK : text.Contains("is negative. Continue?") ? DialogResult.No : DialogResult.None;
+				DialogResult dialogResult=text.Contains("Delete payment plan?") ? DialogResult.OK : text.Contains("is negative. Continue?") || text.Contains("Close the window all the same?") ? DialogResult.No : DialogResult.None;
 				if(dialogResult==DialogResult.None) {
 					return false;
 				}
