@@ -221,6 +221,26 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>Which columns the sheet's grid is measured with is the plan's own type, as it is drawn: nobody is asked whether the patient has a discount plan now.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void TheSheetOfAPlan_IsMeasuredByThePlansOwnType_WithoutAskingForADiscountPlan() {
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				moduleRig.Show(_treatDb.Tina);
+				moduleRig.ClickPlan(_treatDb.TreatPlanNumSigned);
+				TreatPlan treatPlan=TreatPlans.GetOne(_treatDb.TreatPlanNumSigned);
+				treatPlan.ListProcTPs=ProcTPs.RefreshForTP(treatPlan.TreatPlanNum);
+				foreach(TreatPlanType treatPlanType in new[] { TreatPlanType.Insurance,TreatPlanType.Discount }) {
+					treatPlan.TPType=treatPlanType;
+					Sheet? sheet=null;
+					List<string> listCommands=Watch(() => sheet=(Sheet)moduleRig.Call("TreatPlanToSheet",treatPlan)!);
+					Assert.IsTrue(sheet!.SheetFields.Single(x => x.FieldName=="TreatPlanMain").Height>0);
+					Assert.IsFalse(listCommands.Exists(x => x.Contains("discountplansub",StringComparison.OrdinalIgnoreCase)),treatPlanType.ToString());
+				}
+			});
+		}
+
 		///<summary>A saved plan with a row of a patient who is gone: the module does not show it, as before; the paper and the signature have every row of the plan.</summary>
 		[TestMethod]
 		[Timeout(180000)]

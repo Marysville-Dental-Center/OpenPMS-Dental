@@ -155,7 +155,7 @@ namespace OpenPmsDentalBusiness{
 							}
 						}
 						else {
-							calcH=CalculateGridHeightHelper(field,sheet,stmt,topMargin,bottomMargin,medLab,dataSet,pat: pat,patGuar: patGuar);
+							calcH=CalculateGridHeightHelper(field,sheet,stmt,topMargin,bottomMargin,medLab,dataSet,patGuar: patGuar);
 						}
 						break;
 					case SheetFieldType.Special:
@@ -856,7 +856,7 @@ namespace OpenPmsDentalBusiness{
 		#region Methods - Private
 		///<summary>Calculates height of grid taking into account page breaks, word wrapping, cell width, font size, and actual data to be used to fill this grid. DataSet should be prefilled with AccountModules.GetAccount() before calling this method if calculating for a statement.</summary>
 		private static int CalculateGridHeightHelper(SheetField field,Sheet sheet,Statement stmt,int topMargin,int bottomMargin,MedLab medLab
-			,DataSet dataSet,long eraClaimSegmentIdx=-1,DataTable table=null,Patient pat=null,Patient patGuar=null) 
+			,DataSet dataSet,long eraClaimSegmentIdx=-1,DataTable table=null,Patient patGuar=null) 
 		{
 			using GridOD odGrid=new GridOD();
 			odGrid.BeginUpdate();
@@ -894,18 +894,14 @@ namespace OpenPmsDentalBusiness{
 					columns.RemoveAll(x=>x.InternalName=="Provider");
 				}
 			}
-			bool isDiscountPlan=false;
-			pat=(pat==null || pat.PatNum!=sheet.PatNum ? Patients.GetPat(sheet.PatNum) : pat);
-			if(pat!=null) {
-				isDiscountPlan=DiscountPlanSubs.HasDiscountPlan(pat.PatNum);
-			}
-			if(isDiscountPlan) {
-				columns.RemoveAll(x => x.InternalName=="Pri Ins" || x.InternalName=="Sec Ins" || x.InternalName=="Allowed");
-			}
-			else {
-				columns.RemoveAll(x => x.InternalName=="DPlan");
-			}
-			if(field.FieldName=="TreatPlanMain") {
+			if(field.FieldName=="TreatPlanMain") {//no other grid has these columns
+				//READS-TP: by the plan's own type, as SheetDrawingJob draws it. It was asked for each grid of any sheet whether the patient has a discount plan now, which a saved plan need not follow.
+				if(table.Rows.Count>0 && (TreatPlanType)PIn.Int(table.Rows[0]["paramTreatPlanType"].ToString())==TreatPlanType.Discount) {
+					columns.RemoveAll(x => x.InternalName=="Pri Ins" || x.InternalName=="Sec Ins" || x.InternalName=="Allowed");
+				}
+				else {
+					columns.RemoveAll(x => x.InternalName=="DPlan");
+				}
 				columns.RemoveAll(x => x.InternalName==DisplayFields.InternalNames.TreatmentPlanModule.Appt);
 			}
 			#region  Fill Grid
