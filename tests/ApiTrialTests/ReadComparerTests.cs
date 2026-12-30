@@ -470,6 +470,7 @@ namespace ApiTrialTests {
 				string rights=string.Join(",",readTrial.Rights.Select(x => x.ToString()).OrderBy(x => x,StringComparer.Ordinal));
 				//An operation asks for one of its rights. A read that needs several operations is for whoever has a right that each of them takes.
 				List<string>? listRightsOfAll=null;
+				bool isOpenAsked=false;
 				List<string> listAsked=new List<string>();
 				foreach(ApiOperation apiOperation in readTrial.Operations) {
 					if(apiOperation==ApiOperations.ShowPatientField && readTrial.Rights.All(x => x==EnumPermType.PatientSSNView || x==EnumPermType.PatientDOBView)) {
@@ -490,8 +491,15 @@ namespace ApiTrialTests {
 						continue;//by the kind of the record, in words too
 					}
 					string[] arrayRights=(apiOperation.Permission??"").Split(new[] { ',','|',' ' },StringSplitOptions.RemoveEmptyEntries);
-					listRightsOfAll=(listRightsOfAll??arrayRights.ToList()).Intersect(arrayRights).ToList();
 					listAsked.Add(apiOperation.OperationId+" \""+apiOperation.Permission+"\"");
+					if(arrayRights.Length==0) {
+						isOpenAsked=true;//for whoever is signed in, so the others' rights decide
+						continue;
+					}
+					listRightsOfAll=(listRightsOfAll??arrayRights.ToList()).Intersect(arrayRights).ToList();
+				}
+				if(listRightsOfAll==null && isOpenAsked) {
+					listRightsOfAll=new List<string>();
 				}
 				if(listRightsOfAll!=null && string.Join(",",listRightsOfAll.OrderBy(x => x,StringComparer.Ordinal))!=rights) {
 					listProblems.Add(readTrial.Name+" has the rights \""+rights+"\", the specification "+string.Join(", ",listAsked));
