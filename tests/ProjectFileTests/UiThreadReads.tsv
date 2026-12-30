@@ -183,7 +183,7 @@ FormDashboardWidgets	1
 FormDatabaseMaintConvPayDates	2
 FormDatabaseMaintTemp	5
 FormDatabaseMaintenance	13
-FormDatabaseMaintenancePat	4
+FormDatabaseMaintenancePat	5
 FormDefEditImages	1
 FormDentalSchoolSetup	1
 FormDepositEdit	14
@@ -271,7 +271,7 @@ FormEtransEdit	4
 FormEvaluationCriterionDefEdit	1
 FormEvaluationDefEdit	3
 FormEvaluationDefs	3
-FormEvaluationEdit	3
+FormEvaluationEdit	5
 FormEvaluationReport	1
 FormEvaluations	3
 FormExamSheets	5
@@ -356,7 +356,7 @@ FormMedLabPatSelect	2
 FormMedLabResultHist	2
 FormMedLabs	5
 FormMedPat	2
-FormMedical	21
+FormMedical	22
 FormMedicationEdit	3
 FormMedicationMerge	1
 FormMedicationReconcile	8
@@ -447,7 +447,7 @@ FormRecallList	20
 FormRecallListUndo	2
 FormRecallTypeEdit	4
 FormRecallsPat	1
-FormReconcileAllergy	7
+FormReconcileAllergy	8
 FormReconcileEdit	4
 FormReconcileMedication	4
 FormReconcileProblem	3
@@ -555,7 +555,7 @@ FormSheetFieldComboBox	1
 FormSheetFieldEditPatImage	5
 FormSheetFieldImage	2
 FormSheetFillEdit	15
-FormSheetImport	28
+FormSheetImport	29
 FormSheetOutputFormat	1
 FormSheetProcSelect	2
 FormShutdown	1
@@ -765,7 +765,7 @@ RadiographProvider	1
 Report1_GuarantorAllocation	4
 ReportSimpleGrid	3
 RiskyStepL	1
-RxAlertL	5
+RxAlertL	6
 ScheduleSetup	1
 SettingsWindowL	2
 Shared	3
