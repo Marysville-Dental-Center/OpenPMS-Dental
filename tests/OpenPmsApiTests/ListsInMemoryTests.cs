@@ -110,6 +110,17 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(countCalls,_standIn.CountCalls);
 		}
 
+		///<summary>The list tells no number of a row. Two settings asked for together were put in the order of their numbers, and a stored one that was saved again took its number over: both ended with an error.</summary>
+		[TestMethod]
+		public void TwoSettingsTogether_AndOneThatIsSavedAgain_NeedNoNumberOfTheirRows() {
+			_standIn.Set(nameof(ForkSettings),new ForkSetting { ForkSettingNum=1,SettingKey="CrmRefreshSeconds",SettingValue="90" },new ForkSetting { ForkSettingNum=2,SettingKey="CrmPollActiveMinutes",SettingValue="15" });
+			CollectionAssert.AreEquivalent(new[] { "CrmRefreshSeconds=90","CrmPollActiveMinutes=15" },
+				ForkSettings.GetValues(new[] { "CrmRefreshSeconds","CrmPollActiveMinutes","CrmOfNobody" }).Select(x => x.Key+"="+x.Value).ToArray());
+			typeof(ForkSettings).GetMethod("TakeSaved",BindingFlags.Static|BindingFlags.NonPublic)!.Invoke(null,new object[] { new List<ForkSetting> { new ForkSetting { SettingKey="CrmRefreshSeconds",SettingValue="45" } } });
+			Assert.AreEqual("45",ForkSettings.GetValue("CrmRefreshSeconds"));
+			Assert.AreEqual("15",ForkSettings.GetValue("CrmPollActiveMinutes"));
+		}
+
 		///<summary>The budget of the start (docs/specs/api-reads.md, 15.2): one call in place of a question for each list.</summary>
 		[TestMethod]
 		public void TheStart_IsOneCall_AndNoListIsMadeIntoRowsBeforeItIsUsed() {

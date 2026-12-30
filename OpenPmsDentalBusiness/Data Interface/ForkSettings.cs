@@ -161,7 +161,9 @@ namespace OpenPmsDentalBusiness {
 				ForkSetting forkSettingCached=new ForkSetting { SettingKey=forkSetting.SettingKey,SettingValue=forkSetting.SettingValue,DateTEdit=DateTime.Now };
 				if(_forkSettingCache.GetContainsKey(forkSetting.SettingKey)) {
 					ForkSetting forkSettingOld=_forkSettingCache.GetOne(forkSetting.SettingKey);
-					forkSettingCached.ForkSettingNum=forkSettingOld.ForkSettingNum;
+					if(!forkSettingOld.IsColumnNotKnown(nameof(ForkSetting.ForkSettingNum))) {//as the list from the OpenPMS API has it
+						forkSettingCached.ForkSettingNum=forkSettingOld.ForkSettingNum;
+					}
 					forkSettingCached.SettingKey=forkSettingOld.SettingKey;
 				}
 				_forkSettingCache.SetValueForKey(forkSettingCached.SettingKey,forkSettingCached);
@@ -205,7 +207,7 @@ namespace OpenPmsDentalBusiness {
 			return dictValues;
 		}
 
-		///<summary>The rows of the keys, in the order they were added. Throws ApplicationException for a key that is not valid or more than PAIRS_MAX
+		///<summary>The rows of the keys, in the order they were added, or from the list in memory in the order of the keys. Throws ApplicationException for a key that is not valid or more than PAIRS_MAX
 		///keys.</summary>
 		public static List<ForkSetting> GetRows(List<string> listKeys) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
@@ -219,7 +221,7 @@ namespace OpenPmsDentalBusiness {
 				if(_forkSettingCache.DictIsNull()) {
 					GetTableFromCache(false);
 				}
-				return listKeysValid.Where(x => _forkSettingCache.GetContainsKey(x)).Select(x => _forkSettingCache.GetOne(x)).OrderBy(x => x.ForkSettingNum).ToList();
+				return listKeysValid.Where(x => _forkSettingCache.GetContainsKey(x)).Select(x => _forkSettingCache.GetOne(x)).ToList();//in the order of the keys: that list doesn't tell the rows' numbers
 			}
 			using(MySqlConnection mySqlConnection=OpenConnection()) {
 				return SelectRows(mySqlConnection,listKeysValid);
