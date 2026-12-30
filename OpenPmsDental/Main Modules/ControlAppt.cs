@@ -4388,7 +4388,7 @@ namespace OpenPmsDental {
 				//if specialties are enforced, don't auto-move appt into an op assigned to a different clinic than the curOp's clinic
 				listOperatoriesForClinic.RemoveAll(x => x.ClinicNum!=operatory.ClinicNum);
 			}
-			patient=Patients.GetPat(appointment.PatNum);
+			patient=GetPatientToMove(appointment);
 			Appointment appointmentToBreak=null;
 			ProcedureCode procedureCodeBroken=null;
 			bool isBrokenMissed=false;

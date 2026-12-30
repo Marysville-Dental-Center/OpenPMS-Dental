@@ -73,8 +73,9 @@ namespace OpenPmsDental {
 			BeginInvoke(action);
 		}
 
+		///<summary>CLICKS: Save closes the window, so the times of the rows are of no use after it, and the claim before it is the one shown.</summary>
 		private ApiSaveScope? Reads_BeginSaves() {
-			return _claimEditScreen?.BeginSaves();
+			return _claimEditScreen?.BeginSaves(isAsShown:_isOkSave);
 		}
 		#endregion What is asked
 

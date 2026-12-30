@@ -40,12 +40,16 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 			_apiScreen.WhenShown(action);
 		}
 
-		///<summary>For the saves made from the window, and in the dialogs over it. Null, which using takes, before the session is open and inside another one of this window.</summary>
-		public ApiSaveScope? BeginSaves() {
+		///<summary>For the saves made from the window, and in the dialogs over it. Null, which using takes, before the session is open and inside another one of this window.
+		///isAsShown (CLICKS): the claim before the save is the one shown, and is not read again. The save goes with its version, so a claim changed since is refused, and read then.</summary>
+		public ApiSaveScope? BeginSaves(bool isAsShown=false) {
 			if(ApiSaveScope.GetScreen<ClaimEditScreen>()==this) {
 				return null;//one write inside another of this window
 			}
 			Forget();
+			if(isAsShown && Shown!=null) {
+				Keep(Shown);
+			}
 			return ApiSaveScope.For(_apiScreen.Saved==null ? null : this);
 		}
 

@@ -274,6 +274,16 @@ namespace OpenPmsDental {
 			return Appointments.GetOneApt(aptNum);
 		}
 
+		///<summary>CLICKS: whose appointment is moved. The patient on the screen, with the minutes to come early that the schedule has now, which follows the changes of others; another patient is read.</summary>
+		private Patient GetPatientToMove(Appointment appointment) {
+			if(!OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.IsOn() || _patient?.PatNum!=appointment.PatNum || !(GetRowShown(appointment.AptNum) is AppointmentPeriodRow appointmentPeriodRow)) {
+				return Patients.GetPat(appointment.PatNum);
+			}
+			Patient patient=_patient.Copy();
+			patient.AskToArriveEarly=appointmentPeriodRow.AskToArriveEarly;
+			return patient;
+		}
+
 		private AppointmentPeriodRow? GetRowShown(long aptNum) {
 			return _appointmentPeriodScreen?.Shown is AppointmentPeriodData appointmentPeriodData && appointmentPeriodData.DictRows.TryGetValue(aptNum,out AppointmentPeriodRow? appointmentPeriodRow) ? appointmentPeriodRow : null;
 		}

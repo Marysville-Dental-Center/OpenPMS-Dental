@@ -76,6 +76,7 @@ namespace OpenPmsDental {
 			}
 			_procedureStoredFirst=procedureStored.Copy();
 			_procedureOld=procedureStored;//what the Save compares with
+			_eTagShown="";
 			List<OpenPmsDentalBusiness.ClaimProc> listClaimProcsPreview=_listClaimProcs;
 			_listClaimProcs=ClaimProcs.RefreshForProc(_procedure.ProcNum);
 			foreach(OpenPmsDentalBusiness.ClaimProc claimProc in _listClaimProcs) {//Do Not Bill to Ins, as it was clicked, goes with the Save
@@ -146,6 +147,7 @@ namespace OpenPmsDental {
 			}
 			_procedure.Note=textNotes.Text;
 			ProcedureSave procedureSave=new ProcedureSave(_procedure,_procedureOld) {
+				ETagShown=_eTagShown,
 				IsFeeTyped=_isTpFeeTyped,
 				IsQuickAdd=_isQuickAdd,
 				IsSignatureClearedConfirmed=_hasUserChanged,//butSave_Click asked
@@ -240,7 +242,15 @@ namespace OpenPmsDental {
 				}
 			}
 			catch(ApiException ex) when((ex.Question?.Code??(ex.InnerException as ApiException)?.Question?.Code)==ProcedureCalls.CodeNoteMerge && !isRetried) {
-				if(NoteMerge_TryResolve()) {
+				_isNoteMergeRefused=true;
+				bool isResolved;
+				try {
+					isResolved=NoteMerge_TryResolve();
+				}
+				finally {
+					_isNoteMergeRefused=false;
+				}
+				if(isResolved) {
 					_procedure.IsLocked|=isLockedAfter;
 					SaveRouted(isRetried:true);
 				}

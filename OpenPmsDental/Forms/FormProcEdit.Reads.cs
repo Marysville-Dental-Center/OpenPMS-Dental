@@ -63,10 +63,14 @@ namespace OpenPmsDental {
 			_windowReads.Ask(new ProcedureEditQuestion(_procedure.ProcNum,_procedure.PatNum));
 		}
 
+		///<summary>CLICKS: the version of _procedureOld; a later answer changes neither. "": read from the database, or a new procedure.</summary>
+		private string _eTagShown="";
+
 		private void Reads_Fill(ProcedureEditData procedureEditData) {
 			_procedureEditData=procedureEditData;
 			procedureEditData.CopyTo(_procedure);
 			_procedureOld=_procedure.Copy();
+			_eTagShown=procedureEditData.ETag;
 			LoadProcedure();
 			if(IsDisposed || DialogResult!=DialogResult.None) {
 				return;

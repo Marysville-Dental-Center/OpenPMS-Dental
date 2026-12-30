@@ -23,6 +23,8 @@ namespace OpenPmsDental {
 		private long _noteMergeUserNumAlertedOnSave;
 		///<summary>The signer the save code alerted in the click now being saved (0 when it alerted nobody).</summary>
 		private long _noteMergeUserNumAlertedThisClick;
+		///<summary>The API refused the save of this click because of a newer note.</summary>
+		private bool _isNoteMergeRefused;
 
 		///<summary>Remembers the newest note. Called at the start of the load.</summary>
 		private void NoteMerge_Load() {
@@ -38,13 +40,18 @@ namespace OpenPmsDental {
 		///so the user signs again. Not shown for a new procedure, or when the office uses the older automatic merge (preference
 		///ProcNoteConcurrencyMerge, Procedures.SetNote). Alerts and audit entries wait for NoteMerge_Saved.</summary>
 		private bool NoteMerge_TryResolve() {
-			_noteMergeUserNumAlertedThisClick=_noteMergeUserNumAlertedOnSave;
-			_noteMergeUserNumAlertedOnSave=0;
+			if(!_isNoteMergeRefused) {//else it is the same click
+				_noteMergeUserNumAlertedThisClick=_noteMergeUserNumAlertedOnSave;
+				_noteMergeUserNumAlertedOnSave=0;
+			}
 			if(IsNew || _procedure.ProcNum==0 || ProcNoteMerges.IsAutoMergeOn()) {
 				return true;
 			}
 			//Exactly when Procedures.Update will write a note row (the text compared exactly, as it does).
 			bool isNoteRowWritten=ProcNoteMerges.IsNoteRowWritten(_procedure,_procedureOld,textNotes.Text,_signatureChanged);
+			if(!isNoteRowWritten || (ProceduresArea.IsOn() && !_isNoteMergeRefused)) {//CLICKS: nothing to merge; or the save says itself that there is a newer note, and this comes then
+				return true;
+			}
 			ProcNote procNoteNow;
 			bool isTheirsSigned;
 			try {

@@ -49,10 +49,11 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		///answer came. funcReadETag: reads the ETag of what is saved, called unless the same save is sent again after a lost answer. isCreating: a new record,
 		///which must not be added twice: the key of a try without an answer goes with it, also when it was changed since. funcAsk: puts a question of the API
 		///to the user and returns the choice's value, null to stop. apiSigner, apiSigner2: who signs, when it is not the signed-in user; listSigners in their place: several,
-		///whom the body names. Throws ApiConfirmDeclinedException when the user stopped it: nothing was saved.</summary>
+		///whom the body names. Throws ApiConfirmDeclinedException when the user stopped it: nothing was saved.
+		///<para>eTagShown: the version that the window was filled with, when the API brought it (CLICKS). It is sent without a read, and funcReadETag is called only when it is no longer the stored one.</para></summary>
 		public static ApiResponse<T> Save<T>(object saved,ApiOperation apiOperation,JsonObject? body,Func<ApiQuestion,string?>? funcAsk=null,
 			IReadOnlyDictionary<string,long>? pathValues=null,Func<string>? funcReadETag=null,bool isCreating=false,
-			ApiSigner? apiSigner=null,ApiSigner? apiSigner2=null,IReadOnlyList<ApiSigner>? listSigners=null) where T:class
+			ApiSigner? apiSigner=null,ApiSigner? apiSigner2=null,IReadOnlyList<ApiSigner>? listSigners=null,string eTagShown="") where T:class
 		{
 			ApiSession apiSession=GetSession();
 			string signature=apiOperation.OperationId+" "+string.Join(",",(pathValues??new Dictionary<string,long>()).Select(x => ToText(x.Value)))+" "+body?.ToJsonString()
@@ -60,7 +61,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 				+string.Concat((listSigners??Array.Empty<ApiSigner>()).Select(x => " "+ToText(x.UserNum)));
 			ApiKeptSave? apiKeptSave=apiSession.KeptSaves.Get(saved,signature);
 			if(apiKeptSave==null || apiKeptSave.Signature!=signature) {
-				apiKeptSave=new ApiKeptSave(signature,funcReadETag?.Invoke()??"",body??new JsonObject(),isCreating ? apiKeptSave?.IdempotencyKey : null);
+				apiKeptSave=new ApiKeptSave(signature,eTagShown!="" ? eTagShown : funcReadETag?.Invoke()??"",body??new JsonObject(),isCreating ? apiKeptSave?.IdempotencyKey : null);
 			}
 			HashSet<string> hashSetAnswered=new HashSet<string>(StringComparer.Ordinal);
 			while(true) {
@@ -81,6 +82,10 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 					ApiResponse<T> apiResponse=ApiKeptSaves.Send<T>(apiSession,saved,apiKeptSave,apiCall);
 					apiSession.KeptSaves.Forget(saved);
 					return apiResponse;
+				}
+				catch(ApiPreconditionFailedException) when(eTagShown!="" && funcReadETag!=null && apiKeptSave.ETag==eTagShown) {//something of it was changed since the window read it
+					eTagShown="";
+					apiKeptSave=new ApiKeptSave(signature,funcReadETag(),apiKeptSave.Body);//another request, with a key of its own; throws when what this save is about was changed
 				}
 				catch(ApiPreconditionFailedException ex) {
 					throw new ApiPreconditionFailedException(ex.OperationId,ex.Code,ex.RequestId,GetWhat(apiOperation)) { ProcNums=ex.ProcNums };

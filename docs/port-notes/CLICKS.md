@@ -36,17 +36,34 @@ Every area read and saved through the API, each answer after 5 ms. "One after an
 | The same with Images open | 4 | 4 | 2 | 2 | 1 | by code |
 | Select Patient: a pause in the typing | 1 | 1 | 1 | 0 | 0 | measured; letters typed without a pause ask nothing |
 | The next day in the schedule | 1 | 1 | 1 | 0 | 0 | measured |
-| An appointment dragged to another time | 3 | 3 | 3 | 3 | 3 | measured: the patient, the move, the patient again, because an operatory can change the patient's status; the schedule comes with the move's answer |
+| An appointment dragged to another time | 1 (before 3) | 3 | 1 | 3 | 1 | measured before; now the move alone, when its patient is on the screen. The schedule comes with the move's answer, and the patient is read again only after a break, or a Yes to the question whether their status follows the operatory |
 | Edit Appointment opened; saved | 1; 1 | 1 | 1 | 0; 1 | 0; 1 | measured |
 | Edit Procedure opened | 1 | 1 | 1 | 0 | 0 | measured |
 | Edit Claim opened from Account | 3 (before 5) | 5 | 3 | 3 | 1 | the window's two measured (the claim, then the hold on it), the rest by code |
 | New Payment opened | 1 | 1 | 1 | 0 | 0 | measured |
 | A task opened | 1 | 1 | 1 | 0 | 0 | measured |
+| Edit Procedure saved | 1 (before 3; 4 with the claims' area) | 3 | 1 | 3 | 1 | by code |
+| Edit Claim: Save, a claim that does not wait to be sent | 1 (before 3) | 3 | 1 | 3 | 1 | by code; the hold on the claim is given back after it |
+| Edit Claim: Save, a claim that waits to be sent | 3 (before 4) | 4 | 3 | 4 | 3 | by code; the claim's row for sending and the check of what is missing come after the save |
+| A payment saved, with its splits | 1 | 1 | 1 | 1 | 1 | by code |
+| A task saved | 1 (before 2) | 2 | 1 | 2 | 1 | by code; the user's own mark is taken off in the background |
 | A commlog opened; saved | 1; 1 | 1 | 1 | 1; 1 | 1; 1 | the save measured, the name by code |
 
 In the tests of these windows 418 of about 3,000 questions repeated one of the same click and are no longer sent, 151 of them for the same family. Some of them are the tests' own.
 
-**Not counted:** Manage, and the saves of Edit Procedure, Edit Claim, a payment and a task, whose tests have no stand-in for all areas at once.
+### One request for a save
+
+A save says which version of the record it is about. The window has it already, with the answer that filled it, so nothing is read before the save: `ETagShown` (Edit Procedure, a task, an appointment, a payment, an adjustment, a payment plan), and for Edit Claim the claim as it is shown. Only when somebody changed the record since does the API refuse, and the record is read then: a change beside what is saved stays and the save is sent again, any other one stops it, in the program's words as before.
+
+Edit Procedure no longer looks for a newer note before each save: the save itself says that there is one (`note_merge`), and the merge window opens then.
+
+More than one request is left where the window has more to do:
+
+- **Edit Procedure:** another provider for a procedure with payments or adjustments, a completed procedure set back, one set complete that is on an appointment, a changed lab fee (Canada), and a note signed on a pad or with a digital signature, which is signed when it is stored.
+- **Edit Claim:** a claim that waits to be sent (above), another place of service (its procedures first), and after a payment on a received claim the next insurance's claims and the transfer of the patient's payments.
+- **A payment without splits:** the family's balances, for the question whether part of it is for the others.
+
+**Not counted:** Manage.
 
 ## Measuring
 

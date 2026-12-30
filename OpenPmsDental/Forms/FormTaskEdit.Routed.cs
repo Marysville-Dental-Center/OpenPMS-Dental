@@ -72,7 +72,7 @@ namespace OpenPmsDental {
 						isMarkUnread:isTrackedByUser && checkNew.Checked && !isDone);
 				}
 				else {
-					TaskChangeOptions taskChangeOptions=new TaskChangeOptions { ListTaskListNumsCopyTo=listTaskListNumsCopyTo,
+					TaskChangeOptions taskChangeOptions=new TaskChangeOptions { ETagShown=_eTagShown,ListTaskListNumsCopyTo=listTaskListNumsCopyTo,
 						IsDateTimeFinishedTyped=textDateTimeFinished.Text!="" && PIn.DateT(textDateTimeFinished.Text)!=_taskOld.DateTimeFinished };
 					//Of a task that is not done each note told its readers as it was saved; of one that was done it told nobody (KeepDone), so opening it again does.
 					taskChangeOptions.IsNotify=(_isSending && (DidNotesChange || !TaskCur.Equals(_taskOld) || _hasStatusChanged)) || (DidNotesChange && !isDone && _taskOld.TaskStatus==TaskStatusEnum.Done);

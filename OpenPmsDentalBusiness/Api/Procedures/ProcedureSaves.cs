@@ -19,6 +19,8 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 		public Procedure Procedure { get; }
 		///<summary>As the window opened with it: only what differs is sent. For a new procedure what the window opened with, for its provider.</summary>
 		public Procedure ProcedureOld { get; }
+		///<summary>The version of ProcedureOld, when the API brought it; "": it is read before the save.</summary>
+		public string ETagShown { get; set; }="";
 		///<summary>The whole note, null when neither it nor its signature is to be saved.</summary>
 		public string? Note { get; set; }
 		///<summary>The newest note row when the window opened, 0 for none; null: not checked.</summary>
@@ -142,7 +144,7 @@ namespace OpenPmsDentalBusiness.Api.Procs {
 			}
 			ApiResponse<JsonObject> apiResponse=ProcedureCalls.Save<JsonObject>(procedure,ApiOperations.SaveProcedure,body,funcAsk,
 				ProcedureCalls.Path("ProcNum",procedure.ProcNum),() => ReadETag(procedure,procedureSave.ProcedureOld,jsonObjectChanges),
-				apiSigner:procedureSave.Signer);
+				apiSigner:procedureSave.Signer,eTagShown:procedureSave.ETagShown);
 			TakeStored(procedure,apiResponse.Value!,ApiOperations.SaveProcedure.OperationId);
 			AfterStatusesChanged(new List<(Procedure,ProcStat)> { (procedure,procedureSave.ProcedureOld.ProcStatus) });
 		}

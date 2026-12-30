@@ -16,6 +16,8 @@ namespace OpenPmsDental {
 	public partial class FormTaskEdit {
 		///<summary>Null: read from the database, or a new task.</summary>
 		private TaskEditScreen? _taskEditScreen;
+		///<summary>CLICKS: the version of _taskOld; "" when it was read from the database.</summary>
+		private string _eTagShown="";
 		///<summary>The list that a new task was begun in. Null: in none, or read from the database.</summary>
 		private TaskListTreeRow? _taskListTreeRowOfNew;
 		private readonly List<Control> _listControlsWaiting=new List<Control>();
@@ -76,6 +78,7 @@ namespace OpenPmsDental {
 				labelTaskChanged.Visible=true;
 			}
 			_taskOld=taskEditAnswer.Task.Copy();
+			_eTagShown=taskEditAnswer.ETag;
 			_storedTextNamer=taskEditAnswer.CreateNamer(StoredTextNamer.GetIsShowingPaymentNums());
 			FillGrid();
 			FillObject();
@@ -87,6 +90,7 @@ namespace OpenPmsDental {
 		private void Reads_Fill() {
 			TaskCur=_taskEditScreen!.Answer!.Task.Copy();
 			_taskOld=TaskCur.Copy();
+			_eTagShown=_taskEditScreen.Answer.ETag;
 			_taskList=GetTaskList();
 			_storedTextNamer=_taskEditScreen.Answer.CreateNamer(StoredTextNamer.GetIsShowingPaymentNums());
 			LoadTask();

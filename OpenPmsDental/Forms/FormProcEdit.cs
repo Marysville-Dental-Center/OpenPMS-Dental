@@ -2601,7 +2601,7 @@ namespace OpenPmsDental {
 				comboProv.GetSelectedProvNum(),comboClinic.GetClinicNumToStore(_procedure.ClinicNum)
 			);
 			//CLAIMS-MOVE-13 (S11, F18): served, the rows as stored, so the date, provider and clinic carried to them send only what changed.
-			bool isServedRows=IsClaimsAreaServedNow();
+			bool isServedRows=IsClaimsAreaServedNow() && !ProceduresArea.IsOn();//CLICKS: else its one call does all of it
 			List<ClaimProc> listClaimProcsStored=isServedRows ? ClaimProcs.RefreshForProc(_procedure.ProcNum) : new List<ClaimProc>();
 			ClaimProcs.TrySetProvFromProc(_procedure,_listClaimProcs);
 			#endregion Sync UI with object fields.

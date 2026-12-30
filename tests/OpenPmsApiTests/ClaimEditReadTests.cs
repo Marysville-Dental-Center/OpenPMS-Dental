@@ -688,6 +688,25 @@ namespace OpenPmsApi.Tests {
 				Assert.IsNull(Claims.GetClaim(987654321));
 			});
 		}
+
+		///<summary>CLICKS: Save closes the window. The claim before it is the one shown, with its version; nothing is asked until a save goes out.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void SaveOfTheWindow_TakesTheClaimAsShown_AndAsksNothingBeforeIt() {
+			WindowRig.Run(() => {
+				using ClaimRig claimRig=new ClaimRig(isApi:true);
+				claimRig.Show(_claimEditDb.ClaimNumSent);
+				claimRig.TakeCalls();
+				using(claimRig.Screen.BeginSaves(isAsShown:true)) {
+					ClaimEditData claimEditData=ClaimReads.Read(_claimEditDb.ClaimNumSent)!;
+					Assert.AreSame(claimRig.Screen.Shown,claimEditData);
+					Assert.AreNotEqual("",claimEditData.ETag);
+					Assert.AreEqual(0,claimRig.TakeCalls().Count);
+				}
+				ClaimReads.Read(_claimEditDb.ClaimNumSent);
+				Assert.AreEqual(1,claimRig.TakeCalls().Count,"Nothing is kept beyond the save.");
+			});
+		}
 		#endregion After a save
 	}
 }

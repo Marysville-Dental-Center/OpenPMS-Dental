@@ -76,6 +76,28 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,_kit.CountMultiVisitsRefreshed,"No status changed.");
 		}
 
+		///<summary>CLICKS: the window was filled with an answer that says its version.</summary>
+		[TestMethod]
+		public void Save_WithTheVersionShown_IsOneRequest_AndReadsOnlyWhenSomebodyChangedTheProcedure() {
+			(B.Procedure procedure,B.Procedure procedureOld)=Open();
+			string eTagShown=FakeSetupListsApi.ETagOf(_kit.GetStored(41));
+			_kit.ServeSave();
+			procedure.ProcFee=130;
+			ProcedureSaves.Save(new ProcedureSave(procedure,procedureOld) { ETagShown=eTagShown },null);
+			_kit.AssertRequests("POST /procedurelogs/41/Save");
+			(procedure,procedureOld)=Open();
+			_kit.ChangeElsewhere(41,"Prognosis",77);//beside what is saved: it stays, and the save is done
+			procedure.ProcFee=130;
+			ProcedureSaves.Save(new ProcedureSave(procedure,procedureOld) { ETagShown=eTagShown },null);
+			_kit.AssertRequests("POST /procedurelogs/41/Save","GET /procedurelogs/41","POST /procedurelogs/41/Save");
+			Assert.AreEqual(77,procedure.Prognosis);
+			(procedure,procedureOld)=Open();
+			_kit.ChangeElsewhere(41,"ProcFee",150);
+			procedure.ProcFee=130;
+			Assert.ThrowsExactly<ApiPreconditionFailedException>(() => ProcedureSaves.Save(new ProcedureSave(procedure,procedureOld) { ETagShown=eTagShown },null));
+			_kit.AssertRequests("POST /procedurelogs/41/Save","GET /procedurelogs/41");
+		}
+
 		[TestMethod]
 		public void Save_ToComplete_TellsThisComputer_AndKeepsTheNoteOfTheWindow() {
 			(B.Procedure procedure,B.Procedure procedureOld)=Open();

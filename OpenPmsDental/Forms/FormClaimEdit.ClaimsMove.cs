@@ -150,6 +150,10 @@ namespace OpenPmsDental {
 			_listClaimProcsReceivedPending.Clear();
 			_dictImageTypesPending.Clear();
 			ClaimEdit.UpdateData updateData=new ClaimEdit.UpdateData();
+			if(_isOkSave && comboClaimStatus.SelectedIndex!=_listClaimStatuses.IndexOf(ClaimStatus.WaitingToSend)) {//CLICKS: Save looks only at a claim that waits to be sent
+				updateData.ListSendQueueItems=System.Array.Empty<ClaimSendQueueItem>();
+				return updateData;
+			}
 			updateData.ListSendQueueItems=Claims.GetQueueList(_claim.ClaimNum,_claim.ClinicNum,0);
 			return updateData;
 		}

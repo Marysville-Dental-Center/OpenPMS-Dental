@@ -34,6 +34,8 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 
 	///<summary>What a change of a task does beside the fields.</summary>
 	public sealed class TaskChangeOptions {
+		///<summary>The version of the task as it was, when the API brought it; "": it is read before the save.</summary>
+		public string ETagShown { get; set; }="";
 		///<summary>More lists it is sent to: a copy in each.</summary>
 		public List<long> ListTaskListNumsCopyTo { get; set; }=new List<long>();
 		///<summary>It was sent or replied to: its readers are told again.</summary>
@@ -157,8 +159,8 @@ namespace OpenPmsDentalBusiness.Api.TasksArea {
 				textAltered=Lans.g("Tasks","Not allowed to save changes because the task has been altered by someone else.");
 			}
 			try {
-				return Take(TaskCalls.Save<JsonObject>(saved,ApiOperations.UpdateTask,body,TaskCalls.Path(_pathName,task.TaskNum),() => ReadETag(task.TaskNum,taskOld)).Value!,
-					ApiOperations.UpdateTask,task);
+				return Take(TaskCalls.Save<JsonObject>(saved,ApiOperations.UpdateTask,body,TaskCalls.Path(_pathName,task.TaskNum),() => ReadETag(task.TaskNum,taskOld),
+					eTagShown:options.ETagShown).Value!,ApiOperations.UpdateTask,task);
 			}
 			catch(ApiException ex) when(ex is ApiPreconditionFailedException || ex.Status==404) {
 				throw TaskCalls.MakeRefused(ApiOperations.UpdateTask,412,CodeAltered,textAltered,ex);

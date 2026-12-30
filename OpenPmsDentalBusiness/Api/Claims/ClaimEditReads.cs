@@ -294,6 +294,11 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 			return claimEditData;
 		}
 
+		///<summary>Whether Read answers without asking: with what is shown, or was read or saved a moment ago.</summary>
+		internal static bool IsKept(long claimNum) {
+			return ApiSaveScope.GetScreen<ClaimEditScreen>()?.GetKept(claimNum)!=null;
+		}
+
 		///<summary>The claim with its attachments, a copy of the caller's own. Null: it does not exist any more.</summary>
 		public static DbClaim? ReadClaim(long claimNum) {
 			return Read(claimNum)?.Claim.Copy();

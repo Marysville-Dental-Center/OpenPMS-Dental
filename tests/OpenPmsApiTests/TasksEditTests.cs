@@ -144,6 +144,24 @@ namespace OpenPmsApi.Tests {
 			_kit.AssertRequests();
 		}
 
+		///<summary>CLICKS: the window's answer says the task's version.</summary>
+		[TestMethod]
+		public void AChange_WithTheVersionShown_IsOneRequest_AndSomebodyElsesChangeIsStillFound() {
+			B.Task taskOld=StoredTask();
+			string eTagShown=FakeSetupListsApi.ETagOf(_kit.Api.Documents["tasks/31"]);
+			B.Task task=taskOld.Copy();
+			task.Descript="Mine";
+			TaskSaves.Update(new object(),task,taskOld,new TaskChangeOptions { ETagShown=eTagShown });
+			_kit.AssertRequests("PUT /tasks/31");
+			StoredTask(x => x.Descript="Theirs");
+			task=taskOld.Copy();
+			task.Descript="Mine";
+			ApiException ex=Assert.ThrowsExactly<ApiException>(() => TaskSaves.Update(new object(),task,taskOld,new TaskChangeOptions { ETagShown=eTagShown }));
+			Assert.AreEqual(TaskSaves.CodeAltered,ex.Code);
+			_kit.AssertRequests("PUT /tasks/31","GET /tasks/31");
+			Assert.AreEqual("Theirs",_kit.Stored<B.Task>(31).Descript);
+		}
+
 		[TestMethod]
 		public void ATaskSomeoneElseChangedOrDeleted_IsRefusedInTheProgramsWords() {
 			B.Task taskOld=StoredTask();

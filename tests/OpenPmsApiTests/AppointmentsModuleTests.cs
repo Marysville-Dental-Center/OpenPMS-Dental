@@ -327,6 +327,36 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>CLICKS: also when patients are read through the API. The patient on the screen is not read again, before or after; only a Yes to the question whether their status follows the operatory changes them.
+		///</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void MovingAnAppointment_ReadsNoPatient_WhenTheyAreOnTheScreen() {
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				PeriodRig.ServeSaves(moduleRig.Kit!,moduleRig.Practice!);
+				moduleRig.ShowDay(_date);
+				Func<ApiArea,bool>? funcBefore=ApiRouting.FuncIsReadRoutedOverride;
+				ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Patients || funcBefore!(x);
+				try {
+					long aptNum=_dictAppointments["Anna"].AptNum;
+					Appointment appointmentOld=moduleRig.Panel.FuncGetAppointment!(aptNum)!;
+					moduleRig.Module.RefreshModuleDataPatient(appointmentOld.PatNum);
+					moduleRig.Panel.SelectedAptNum=aptNum;
+					Appointment appointment=appointmentOld.Copy();
+					appointment.AptDateTime=_date.AddHours(13);
+					appointment.Op=_opNumB;
+					moduleRig.Kit!.Server.ClearRequests();
+					WindowRig.CallWith(moduleRig.Module,"contrApptPanel_ApptMoved",new ApptMovedEventArgs { Appt=appointment,ApptOld=appointmentOld });
+					moduleRig.Pump(500);
+					Assert.AreEqual("POST /appointments/"+aptNum+"/Move",string.Join(", ",moduleRig.GetCalls()));
+				}
+				finally {
+					ApiRouting.FuncIsReadRoutedOverride=funcBefore;
+				}
+			});
+		}
+
 		///<summary>From a list, for an appointment of another day: it comes with the day, once, and the production of the day stays that of the day (port note, part D, 1).</summary>
 		[TestMethod]
 		[Timeout(180000)]

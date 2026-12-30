@@ -81,13 +81,18 @@ namespace OpenPmsDental {
 				RefreshPeriod();//Refused or cancelled: nothing was moved. Show what the schedule holds now.
 				return;
 			}
-			RefreshModuleDataPatient(appointment.PatNum);
+			if(_isPatientMaybeChanged || _patient?.PatNum!=appointment.PatNum || !OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.IsOn()) {//CLICKS: else the move left the patient as they are on the screen
+				RefreshModuleDataPatient(appointment.PatNum);
+			}
 			GlobalFormOpenDental.PatientSelected(_patient,true,false);
 			RefreshPeriod();
 			ODEvent.Fire(ODEventType.AppointmentEdited,appointment);
 			Plugins.HookAddCode(this,"ContrAppt.ContrApptSheet2_MouseUp_end",appointment,appointmentOld);
 			Plugins.HookAddCode(this,"ContrAppt.contrApptPanel_ApptMoved_end",appointment,appointmentOld);
 		}
+
+		///<summary>CLICKS: the last move broke the appointment first, or asked whether the patient's status follows the operatory and was told Yes: nothing else of a move changes the patient.</summary>
+		private bool _isPatientMaybeChanged;
 
 		///<summary>The last part of MoveAppointment: the save. appointmentToBreak: the appointment as it was, when the practice wants it broken first. False when it was
 		///refused or stopped: the user has been told, and nothing is stored.</summary>
@@ -98,10 +103,16 @@ namespace OpenPmsDental {
 			if(appointmentToBreak!=null && !AppointmentL.TryGatherBreak(appointmentToBreak,patient,procedureCodeBroken,out appointmentBreak,isBrokenMissed)) {
 				return false;
 			}
+			_isPatientMaybeChanged=appointmentBreak!=null;
+			string ask(OpenPmsDentalBusiness.Api.ApiQuestion apiQuestion) {
+				string answer=AppointmentL.Ask(apiQuestion);
+				_isPatientMaybeChanged|=answer==AppointmentAnswer.Yes && (apiQuestion.Code==AppointmentAnswer.Prospective || apiQuestion.Code==AppointmentAnswer.NotProspective);
+				return answer;
+			}
 			AppointmentPlacedResult appointmentPlacedResult=null;
 			if(!AppointmentL.TrySaveBreak(this,appointmentBreak,() => {
 				AppointmentCalls.IsRouted();//throws when the API cannot be used
-				appointmentPlacedResult=AppointmentSaves.Move(appointment,appointmentOld,isFromPinboard:false,appointmentBreak?.Broken,AppointmentL.Ask);
+				appointmentPlacedResult=AppointmentSaves.Move(appointment,appointmentOld,isFromPinboard:false,appointmentBreak?.Broken,ask);
 			})) {
 				return false;
 			}

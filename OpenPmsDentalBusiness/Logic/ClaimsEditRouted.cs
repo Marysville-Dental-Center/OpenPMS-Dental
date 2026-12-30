@@ -223,10 +223,11 @@ namespace OpenPmsDentalBusiness {
 
 		private static bool SaveClaimAsking(Claim claim,List<ClaimValCodeLog>? listClaimValCodeLogs,ClaimCondCodeLog? claimCondCodeLog,List<ClaimProc>? listClaimProcs,
 			IReadOnlyDictionary<string,ImageType>? dictImageTypes,Func<ApiQuestion,string?> funcAsk,out string errorText,out string eTagSaved,bool isNew,
-			bool isRecalculate,string? context,ClaimSeen? claimSeen)
+			bool isRecalculate,string? context,ClaimSeen? claimSeen,bool isReadAgain=false)
 		{
 			errorText="";
 			eTagSaved="";
+			bool isKept=claimSeen!=null && Api.ClaimsArea.ClaimReads.IsOn() && Api.ClaimsArea.ClaimReads.IsKept(claim.ClaimNum);
 			Api.Claim? claimApi;
 			Claim claimShown=claim.Copy();
 			try {
@@ -260,6 +261,9 @@ namespace OpenPmsDentalBusiness {
 				ApiResponse<Api.Claim>? apiResponse=ApiClaims.SaveClaimEditAnswered(claim.ClaimNum,jsonObjectSave,funcAsk,context,eTagRead);
 				claimApi=apiResponse==null ? null : (apiResponse.Value ?? new Api.Claim());
 				eTagSaved=apiResponse?.ETag??"";
+			}
+			catch(ApiPreconditionFailedException) when(isKept && !isReadAgain) {//CLICKS: it is not as shown any more. Nothing was saved, and now it is read: what is somebody else's is kept, or the save is refused
+				return SaveClaimAsking(claim,listClaimValCodeLogs,claimCondCodeLog,listClaimProcs,dictImageTypes,funcAsk,out errorText,out eTagSaved,isNew,isRecalculate,context,claimSeen,isReadAgain:true);
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("CLAIMS-MOVE: saveClaimEdit for claim "+claim.ClaimNum.ToString(CultureInfo.InvariantCulture)+" refused: "+ex.ToLogLine());
