@@ -56,6 +56,10 @@ A picture that an interface left in a note is opened	Value	securitylog	LogText	P
 A picture that an interface left in a note is opened	Value	securitylog	FKey	#	#	IMAGES 42
 A picture that an interface left in a note is opened	Added	document		*, PatNum=#, FileName=*		IMAGES 42
 A picture that an interface left in a note is opened	Deleted	document		*, PatNum=#, FileName=*, Note=_rawBase64_*		IMAGES 42
+A picture whose address an interface left in a note is opened	Value	securitylog	LogText	Photo Created: * with category *	Photo Created: * with category *	IMAGES 42
+A picture whose address an interface left in a note is opened	Value	securitylog	FKey	#	#	IMAGES 42
+A picture whose address an interface left in a note is opened	Added	document		*, PatNum=#, FileName=*		IMAGES 42
+A picture whose address an interface left in a note is opened	Deleted	document		*, PatNum=#, FileName=*, Note=_download_*		IMAGES 42
 The size window fits a picture into its slot	Value	securitylog	FKey	0	#	IMAGES 33
 The teeth of a picture and of its slot are picked	Value	securitylog	FKey	0	#	IMAGES 33
 A picture is taken out of a slot that somebody else moved meanwhile	Added	mountitem		MountNum=#, *ItemOrder=-1, *		IMAGES 3

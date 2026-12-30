@@ -186,6 +186,19 @@ namespace ApiTrialTests.Actions {
 				ArrangePicture(x);
 				Change(GetDocument(x),document => document.Note="_rawBase64_:.png_"+Convert.ToBase64String(ImagesFiles.PictureBytes(60,40)));
 			},x => InDocument(x,display => { })) { Permission=EnumPermType.ImagingModule },
+			new TrialAction("A picture whose address an interface left in a note is opened",x => {
+				ArrangePicture(x);
+				string path=Path.Combine(AppContext.BaseDirectory,"note-picture.png");//one file for both sides, so that both notes say the same; it goes with the run's copy
+				if(!File.Exists(path)) {
+					try {
+						File.WriteAllBytes(path,ImagesFiles.PictureBytes(60,40));
+					}
+					catch(IOException) when(File.Exists(path)) {
+						//the other side writes it at this moment
+					}
+				}
+				Change(GetDocument(x),document => document.Note="_download_:"+new Uri(path).AbsoluteUri);
+			},x => InDocument(x,display => { })) { Permission=EnumPermType.ImagingModule },
 			#endregion Note and signature
 
 			#region The picture

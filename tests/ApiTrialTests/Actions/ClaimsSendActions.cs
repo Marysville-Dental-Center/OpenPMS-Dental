@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.Data;
 using System.IO;
 using System.Linq;
+using System.Reflection;
 using System.Windows.Forms;
 using CodeBase;
 using OpenPmsDental;
@@ -16,7 +17,9 @@ using OpenPmsDentalBusiness.Eclaims;
 using UnitTestsCore;
 using static ApiTrialTests.Actions.ClaimsWindows;
 using static ApiTrialTests.WindowParts;
+using ApiArea=OpenPmsDentalBusiness.Api.ApiArea;
 using ApiClaims=OpenPmsDentalBusiness.Api.ApiClaims;
+using ApiRouting=OpenPmsDentalBusiness.Api.ApiRouting;
 
 namespace ApiTrialTests.Actions {
 	public static class ClaimsSendActions {
@@ -148,6 +151,16 @@ namespace ApiTrialTests.Actions {
 				x.Say("Sends",Etranss.GetHistoryOneClaim(x.Keys["claim"]).Count);
 				Send(x,() => Edit(x,form => Press(form,"butSend_Click"),""));
 				x.Say("Sends after the second",Etranss.GetHistoryOneClaim(x.Keys["claim"]).Count);
+			}) { Permission=EnumPermType.ClaimSend },
+			new TrialAction("A claim whose send was in doubt was sent, and is marked so",ArrangeToSend,x => {
+				DateTime dateTimeSent=DateTime.Today.AddDays(-1).AddHours(10);
+				Etrans etrans=new Etrans { ClaimNum=x.Keys["claim"],PatNum=x.Keys["patient"],DateTimeTrans=dateTimeSent };
+				if(ApiRouting.IsRouted(ApiArea.Claims)) {
+					x.Say("Marked",typeof(UnconfirmedSendsAtApi).GetMethod("MarkSentByApi",BindingFlags.Static|BindingFlags.NonPublic)!.Invoke(null,new object[] { etrans }));
+					return;
+				}
+				Claims.SetClaimSentForApi(etrans.ClaimNum,dateTimeSent.Date,dateTimeSent.Date);
+				x.Say("Marked",true);
 			}) { Permission=EnumPermType.ClaimSend },
 			new TrialAction("Insurance Claims sends a claim",ArrangeLegacy,x => SendAll(x,"claim")) { Permission=EnumPermType.ClaimSend },
 			new TrialAction("Insurance Claims sends the claims of two patients in one file",x => {

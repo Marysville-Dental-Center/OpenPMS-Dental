@@ -5,6 +5,8 @@ using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Linq;
+using System.Reflection;
+using System.Text.Json.Nodes;
 using System.Windows.Forms;
 using OpenPmsDental;
 using OpenPmsDentalBusiness;
@@ -47,6 +49,19 @@ namespace ApiTrialTests.Actions {
 				signatureBoxWrapper.FillSignature(commlog.SigIsTopaz,commlog.UserNum.ToString()+commlog.CommDateTime+commlog.Mode_+commlog.SentOrReceived+commlog.Note,commlog.Signature);//FrmCommItem.GetSignatureKey
 				x.Say("Signed",commlog.Signature!="");
 				x.Say("The signature is valid",signatureBoxWrapper.IsValid);
+			}),
+			new TrialAction("A commlog that was on its way when the program closed is sent again at the next start",ArrangePatient,x => {
+				Commlog commlog=GetNew(x);
+				commlog.Note="Asked about the bill, the program was closing";
+				if(!TaskCalls.IsOn()) {//nothing is on its way without the API: the window has saved it
+					Commlogs.Insert(commlog,CommlogOrigin.Window);
+					return;
+				}
+				CommlogsKept commlogsKept=new CommlogsKept(x.Folder,"trial",Security.CurUser.UserNum,TimeProvider.System);
+				JsonObject body=(JsonObject)typeof(CommlogSaves).GetMethod("MakeNew",BindingFlags.Static|BindingFlags.NonPublic)!.Invoke(null,new object[] { commlog })!;
+				if(!commlogsKept.Keep(commlog,body,Guid.NewGuid().ToString("D")) || commlogsKept.SendAgain().Count>0 || commlogsKept.GetAll().Count>0) {
+					throw new InvalidOperationException("The commlog that was kept was not sent.");
+				}
 			}),
 			new TrialAction("A commlog is given up",ArrangePatient,x => EditCommlog(x,GetNew(x),form => Type(form,"textNote","Asked about the bill"))) { ChangesNothing="the window is closed without Save" },
 			new TrialAction("A commlog is saved by itself, and then with Save",ArrangeAutosave,x => EditCommlog(x,GetNew(x),form => {
