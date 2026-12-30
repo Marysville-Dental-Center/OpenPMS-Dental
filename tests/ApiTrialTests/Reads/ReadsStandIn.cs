@@ -162,9 +162,9 @@ namespace ApiTrialTests.Reads {
 					return MakeAnswer(200,jsonObject,"application/json");
 				}
 			}
-			catch(Exception ex) {//else the program's side is told nothing but a lost answer
+			catch(Exception ex) {//the test ends with all of them; the trial goes on, so that one run says everything that is missing here
 				Problems.Add(path+": "+ex);
-				throw;
+				return MakeAnswer(500,new JsonObject { ["type"]="https://api.example.com/problems/stand_in",["title"]="The stand-in has no answer.",["status"]=500,["code"]="stand_in",["instance"]="req-reads-1" },"application/problem+json");
 			}
 		}
 

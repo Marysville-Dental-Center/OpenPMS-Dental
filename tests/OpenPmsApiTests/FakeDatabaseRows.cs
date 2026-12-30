@@ -98,6 +98,8 @@ namespace OpenPmsApi.Tests {
 		private static JsonObject MakeList(MySqlConnection mySqlConnection,ApiRowTable apiRowTable,Dictionary<string,string> dictQuery,Func<string,bool> funcHasRight) {
 			string where=string.Concat(dictQuery.Where(x => x.Key!="Limit" && x.Key!="Offset").Select(x => " AND "+(apiRowTable.TypeRow==typeof(OpenPmsDentalBusiness.Procedure) && x.Key=="AptNums"
 				? "(AptNum IN ("+string.Join(",",x.Value.Split(',').Select(ToKey))+") OR PlannedAptNum IN ("+string.Join(",",x.Value.Split(',').Select(ToKey))+"))"//attached or planned
+				: FindSheetsOfImage(apiRowTable,x.Key,x.Value) is string sheets ? sheets
+				: TableColumns.GetField(apiRowTable.TypeRow,x.Key)?.FieldType==typeof(string) ? x.Key+"='"+MySqlConnector.MySqlHelper.EscapeString(x.Value)+"'"//UcumCode
 				: FindDayColumn(apiRowTable,x.Key) is ApiRowColumn apiRowColumn
 				? "DATE("+apiRowColumn.Name+")"+(IsFrom(x.Key) ? ">=" : "<=")+"'"+DateTime.Parse(x.Value,CultureInfo.InvariantCulture).ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)+"'"
 				: GetColumn(apiRowTable,x.Key)+" IN ("+string.Join(",",x.Value.Split(',').Select(y => ToNumber(apiRowTable,x.Key,y)))+")")));
@@ -109,6 +111,16 @@ namespace OpenPmsApi.Tests {
 			List<TableBase> listRows=GetRows(mySqlConnection,apiRowTable,"SELECT * FROM "+apiRowTable.TableName+" WHERE TRUE"+where+" ORDER BY "+apiRowTable.Key+" LIMIT "+(limit+1)+" OFFSET "+offset);
 			return new JsonObject { ["Items"]=new JsonArray(listRows.Take(limit).Select(x => (JsonNode?)ToJson(mySqlConnection,apiRowTable,x,funcHasRight)).ToArray()),
 				["Next"]=listRows.Count>limit ? "/api/v1"+apiRowTable.Collection+"?Offset="+(offset+limit).ToString(CultureInfo.InvariantCulture) : null,["ServerDateTime"]="2026-12-01T00:00:00Z" };
+		}
+
+		///<summary>The sheets that an image or a mount stands on, and a referral letter whose document it is. Null for another filter.</summary>
+		private static string? FindSheetsOfImage(ApiRowTable apiRowTable,string filter,string value) {
+			if(apiRowTable.TypeRow!=typeof(OpenPmsDentalBusiness.Sheet) || (filter!="ImageDocNum" && filter!="ImageMountNum")) {
+				return null;
+			}
+			string key=ToKey(value).ToString();
+			string fields="SheetNum IN (SELECT SheetNum FROM sheetfield WHERE FieldType="+(int)SheetFieldType.PatImage+" AND FieldValue='"+(filter=="ImageMountNum" ? "MountNum:" : "")+key+"')";
+			return filter=="ImageMountNum" ? fields : "("+fields+" OR (SheetType="+(int)SheetTypeEnum.ReferralLetter+" AND DocNum="+key+"))";
 		}
 
 		///<summary>ProcDateFrom and ProcDateTo, an appointment's and a schedule's DateStart and DateEnd: from a day on and up to one, both with it. Null for another filter.</summary>

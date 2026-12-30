@@ -14,6 +14,7 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.AppointmentsArea;
 using OpenPmsDentalBusiness.Api.Email;
+using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.TasksArea;
 using EmailAddress=OpenPmsDentalBusiness.EmailAddress;
 using EmailMessage=OpenPmsDentalBusiness.EmailMessage;
@@ -96,8 +97,10 @@ namespace ApiTrialTests.Reads {
 			if(readData.User.ClinicIsRestricted) {
 				return Array.Empty<ReadCase>();
 			}
+			//A task has no plain operation of its own (getTaskEdit), so there is no description of its row: all of its columns
+			string[] arrayColumns=ApiRowTables.All.Any(x => x.TypeRow==typeof(T)) ? Array.Empty<string>() : ApiRowTable.GetDbFields(typeof(T)).Select(x => x.Name).ToArray();
 			return new[] { "","DESC" }.SelectMany(x => readData.GetNums("SELECT "+columnName+" FROM "+tableName+" ORDER BY "+columnName+" "+x+" LIMIT 5")).Append(999999999).Distinct()
-				.Select(x => new ReadCase(columnName+" "+x,() => FamilyReads.MakeRows(tableName,new[] { funcRead(x) })) { Rules=new ReadRules { Keys={ [ReadResult.NAME]=columnName } } });
+				.Select(x => new ReadCase(columnName+" "+x,() => FamilyReads.MakeRows(tableName,new[] { funcRead(x) },arrayColumns)) { Rules=new ReadRules { Keys={ [ReadResult.NAME]=columnName } } });
 		}
 
 		///<summary>These methods have no other way, and no window waits here.</summary>

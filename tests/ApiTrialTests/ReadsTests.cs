@@ -444,6 +444,10 @@ INSERT INTO labresult (LabResultNum,LabPanelNum,DateTimeTest,TestName,DateTStamp
 INSERT INTO ehrsummaryccd (EhrSummaryCcdNum,PatNum,DateSummary,ContentSummary,EmailAttachNum) VALUES (8000401,8000401,CURDATE() - INTERVAL 2 DAY,'<sample />',0),(8000402,8000401,CURDATE() - INTERVAL 3 DAY,'<other />',0);
 INSERT INTO medicationpat (MedicationPatNum,PatNum,MedicationNum,PatNote,DateStart,DateStop,ProvNum,MedDescript,RxCui,ErxGuid,IsCpoe) VALUES (8000401,8000401,0,'Sample note',CURDATE() - INTERVAL 30 DAY,'0001-01-01',1,'Sample medication',0,'',0);
 INSERT INTO drugunit (DrugUnitNum,UnitIdentifier,UnitText) VALUES (8000401,'mL','milliliter');
+INSERT INTO formpat (FormPatNum,PatNum,FormDateTime) VALUES (8000401,8000401,'2026-05-04 10:15:00');
+INSERT INTO question (QuestionNum,PatNum,ItemOrder,Description,Answer,FormPatNum) VALUES (8000402,8000401,0,'Sample question','Sample answer',8000401),(8000401,8000401,1,'Another','',8000401);
+INSERT INTO insplanpreference (InsPlanPrefNum,PlanNum,FKey,FKeyType,ValueString) SELECT 8000401,MIN(PlanNum),(SELECT MIN(CodeNum) FROM procedurecode),0,'1' FROM insplan;
+INSERT INTO clearinghouse (ClearinghouseNum,Description,ExportPath,Payors,SenderName,SenderTelephone,ClinicNum,HqClearinghouseNum) SELECT 8000401,'Sample clinic','C:/Example','','Sample sender','2065550101',6000002,MIN(ClearinghouseNum) FROM clearinghouse WHERE ClinicNum=0;
 INSERT INTO allergydef (AllergyDefNum,Description) VALUES (8000401,'Sample allergy');
 UPDATE preference SET ValueString='D8080.t' WHERE PrefName='OrthoBandingCodes';
 INSERT INTO ehrlab (EhrLabNum,PatNum,PlacerOrderNum,PlacerOrderUniversalID,FillerOrderNum,FillerOrderUniversalID,UsiID,UsiText,ObservationDateTimeStart,ResultDateTime,ResultStatus) VALUES
@@ -602,6 +606,7 @@ INSERT INTO deposit (DepositNum,DateDeposit,BankAccountInfo,Amount,Memo,Batch,De
 				ApiOperations.GetAccountRegister,ApiOperations.GetNextCheckNumber,ApiOperations.GetTransactionEdit,ApiOperations.GetTransactionInvoice,ApiOperations.ListReconcilesShown,ApiOperations.GetReconcileEdit,
 				ApiOperations.GetClockEventTimecard,ApiOperations.ListTimeCardsManaged,ApiOperations.ListClockStates,ApiRowTables.Get<ClockEvent>().List!,
 				ApiOperations.GetMedLabReport,ApiOperations.ListReminderRulesForPatient,ApiRowTables.Get<Payment>().Get!,ApiRowTables.Get<Deposit>().Get!,ApiRowTables.Get<Commlog>().Get!,ApiOperations.GetTaskEdit,ApiRowTables.Get<RefAttach>().List!,ApiRowTables.Get<SigMessage>().List!,ApiOperations.ListPatientsForDemandForce,ApiOperations.ListTrophyFoldersInUse,ApiOperations.GetEmailMessage,ApiOperations.ListEmailAttaches,ApiOperations.ListCreditCards,ApiRowTables.Get<Appointment>().List!,ApiRowTables.Get<OpenPmsDentalBusiness.Recall>().List!,//MessageReadTests, AppointmentListsRestTests
+				ApiOperations.GetScheduleDay,ApiOperations.ListProcedureGroupNotes,ApiOperations.GetStatement,ApiOperations.GetPatientFormImport,ApiOperations.GetRxDefWhole,//ScheduleWindowTests, DictationNoteRightsTests, HelperReadsTests, FormImportReadTests, SetupLists2Tests
 				ApiOperations.GetAccountModule };//the last is only timed
 			//The reports' answers: BPROCTests, ReportsByApi*DbTests; that the windows ask the service and show its answer is tried here with Adjustments and Referred Procedure Tracking
 			string[] arrayReportsElsewhere=ReportReads.Get().Select(x => x.Name).Where(x => x!=ReportReads.ADJUSTMENTS && x!=ReportReads.REFERRED).ToArray();
