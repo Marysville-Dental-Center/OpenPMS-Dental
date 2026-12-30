@@ -174,6 +174,9 @@ namespace ApiTrialTests.Reads {
 				x => EachThere(x,"discountplan","DiscountPlanNum",y => DiscountPlans.GetPatNamesForPlan(y).Distinct().OrderBy(z => z,StringComparer.Ordinal).ToList()));
 			yield return Make("Fees of a code",ApiOperations.GetProcedureCodeWhole,new[] { "Fees.GetFeesForCode","Fees.GetFeesForCodeNoOverrides" },x => EachThere(x,"fee","CodeNum",y => Fees.GetFeesForCode(y,x.GetClinicNums()).OrderBy(z => z.FeeNum).ToList())
 				.Concat(EachThere(x,"fee","CodeNum",y => Fees.GetFeesForCodeNoOverrides(y).OrderBy(z => z.FeeNum).ToList(),"without overrides")),columnsLeftOut:ApiRowTables.Get<Fee>().NotServed.Keys.ToList());
+			yield return MakeRows<SigMessage>("messages and lights",new[] { "SigMessages.RefreshCurrentButState","SigMessages.GetSigMessagesSinceDateTime","SigMessages.GetSigMessages" },"",x => new[] {
+				Ask("lit",() => SigMessages.RefreshCurrentButState()),Ask("since midnight",() => SigMessages.GetSigMessagesSinceDateTime(x.Now.Date)),Ask("since 30 days",() => SigMessages.GetSigMessagesSinceDateTime(x.Now.Date.AddDays(-30))),
+				Ask("by their numbers",() => SigMessages.GetSigMessages(GetNums(x,"sigmessage","SigMessageNum"))) });
 			yield return Make("the tabs of the graphic reports",ApiOperations.GetDashboardGroup,new[] { "DashboardLayouts.GetDashboardLayout" },x => EachText("SELECT DISTINCT DashboardGroupName FROM dashboardlayout ORDER BY DashboardGroupName",
 				ShowTabs,"group").Append(Ask("a group that is not there",() => ShowTabs("No such group"))));
 			yield return Make("ReqStudents.RefreshOneStudent",ApiOperations.ListStudentRequirements,new[] { "ReqStudents.RefreshOneStudent" },GetStudents,key:"ReqStudentNum");

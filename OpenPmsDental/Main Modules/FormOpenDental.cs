@@ -3212,7 +3212,15 @@ namespace OpenPmsDental{
 			_arraySigButDefs=SigButDefs.GetByComputer(ODEnvironment.MachineName);
 			lightSignalGrid1.SetButtons(_arraySigButDefs);
 			lightSignalGrid1.Visible=(_arraySigButDefs.Length > 0);
-			FillSignalButtons(SigMessages.RefreshCurrentButState());//Get the current SigMessages from the database.
+			List<SigMessage> listSigMessages;
+			try {
+				listSigMessages=SigMessages.RefreshCurrentButState();//Get the current SigMessages from the database.
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//a light comes on with the next message
+				OpenPmsDentalBusiness.Api.ApiLog.Write("The lights could not be read: "+ex.ToLogLine());
+				return;
+			}
+			FillSignalButtons(listSigMessages);
 		}
 
 		private bool DoFillSignalButtons() {
@@ -3769,7 +3777,14 @@ namespace OpenPmsDental{
 			if(listSigMessageNums.Count>0) {
 				Logger.LogToPath("SigMessages",LogPath.Signals,LogPhase.Start);
 				//Any SigMessage iType means we need to refresh our lights or buttons.
-				List<SigMessage> listSigMessages=SigMessages.GetSigMessages(listSigMessageNums);
+				List<SigMessage> listSigMessages;
+				try {
+					listSigMessages=SigMessages.GetSigMessages(listSigMessageNums);
+				}
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) {//Manage reads them when it opens
+					OpenPmsDentalBusiness.Api.ApiLog.Write("Messages could not be read: "+ex.ToLogLine());
+					listSigMessages=new List<SigMessage>();
+				}
 				controlManage.LogMsgs(listSigMessages);
 				FillSignalButtons(listSigMessages);
 				//Need to add a test to this: do not play messages that are over 2 minutes old.

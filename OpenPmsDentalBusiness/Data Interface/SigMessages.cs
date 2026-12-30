@@ -17,6 +17,9 @@ namespace OpenPmsDentalBusiness {
 			if(listSigMessageNums==null || listSigMessageNums.Count < 1) {
 				return new List<SigMessage>();
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.TasksCommlog)) {//API-READS
+				return Api.Rows.ApiRows.GetMany<SigMessage>(listSigMessageNums);
+			}
 			string command="SELECT * FROM sigmessage WHERE SigMessageNum IN ("+String.Join(",",listSigMessageNums)+")";
 			return Crud.SigMessageCrud.SelectMany(command);
 		}
@@ -36,6 +39,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<SigMessage>>(MethodBase.GetCurrentMethod());
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.TasksCommlog)) {//API-READS
+				return InOrder(Api.Rows.ApiRows.List(new Api.Rows.SigMessageFilter { Acknowledged=false }));
+			}
 			List<SigMessage> listSigMessages=new List<SigMessage>();
 			string command=@"SELECT * FROM sigmessage "
 				+"WHERE AckDateTime < "+POut.DateT(new DateTime(1880,1,1))+" "
@@ -50,6 +56,10 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<SigMessage>>(MethodBase.GetCurrentMethod(),dateTimeSince);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.TasksCommlog)) {//API-READS: the API has those of that very moment too
+				return InOrder(Api.Rows.ApiRows.List(new Api.Rows.SigMessageFilter { OpenOrSince=dateTimeSince })
+					.FindAll(x => x.AckDateTime.Year<1880 || x.MessageDateTime>dateTimeSince || x.AckDateTime>dateTimeSince));
+			}
 			List<SigMessage> listSigMessages=new List<SigMessage>();
 			string command="SELECT * FROM sigmessage "
 				+"WHERE (MessageDateTime > "+POut.DateT(dateTimeSince)+" "
@@ -60,6 +70,13 @@ namespace OpenPmsDentalBusiness {
 			listSigMessages=Crud.SigMessageCrud.SelectMany(command);
 			listSigMessages.Sort();
 			return listSigMessages;
+		}
+
+		///<summary>As the queries sort: by when they were sent, then as SigMessage.CompareTo has it.</summary>
+		private static List<SigMessage> InOrder(List<SigMessage> listSigMessages) {
+			List<SigMessage> listSorted=listSigMessages.OrderBy(x => x.MessageDateTime).ThenBy(x => x.SigMessageNum).ToList();
+			listSorted.Sort();
+			return listSorted;
 		}
 
 		///<summary>When user clicks on a colored light, they intend to ack it to turn it off.  This acks all sigmessages with the specified index.

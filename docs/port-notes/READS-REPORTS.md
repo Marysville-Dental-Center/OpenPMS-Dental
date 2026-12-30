@@ -247,7 +247,9 @@ The name of the patient chosen in Procedures Overpaid, Payment Plans Overcharged
 |---|---|---|
 | Patient Dashboard | the patient's texts, picture, insurance, appointments and tooth chart, each with questions of its own | one read of a dashboard for a patient. The two insurance boxes take their coverages from the same answer, not each by itself |
 | Dictation, where a dictation is stored | the patient's name, who speaks, today's visit and its group notes, and which of them the user may change | `listProcedureGroupNotes`, with a filter for the day and, for each note, whether the user may change it; the patient and the day's visits by the plain reads of their tables |
-| Manage module, messages and lights | the messages since a time, and those not acknowledged | the plain list of the table, `listSigMessages`, which the specification has and the client not yet |
+
+**Manage module, messages and lights** (`SigMessages`: the messages since a day, the lit buttons, and the messages that a signal names) are read, switched off, by the plain list `listSigMessages`. When it does not answer, what is shown
+stays. Tests: `SetupReadsTests`. Where an employee stands with the time clock is in [READS-ACCT](READS-ACCT.md).
 
 **Dictation, the practice's own terms** (`SpeechPrompt.ReadTerms`: the abbreviations of the codes completed most often) are read, switched off, by `getSpeechTranscriber` with `PracticeTerms=true`: once for each sign-in, and only where
 `/speech/transcriber` lists the feature `PracticeTerms`. Elsewhere, or when it does not answer, the prompt has no terms, and the database is not asked. Tests: `DictationRulesTests`, `DictationHostTests`.

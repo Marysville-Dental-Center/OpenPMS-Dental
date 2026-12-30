@@ -206,7 +206,7 @@ namespace OpenPmsDentalBusiness.Api {
 						"listConfirmations","listRecallList","getLabCase","getLabCaseEdit","listLabCases","listLabCasesShown","getScheduleMonth","getScheduleDay","listAppointments","getLaboratory","listLaboratories","listLabTurnarounds","searchAppointmentOpenings" };
 					break;
 				case ApiArea.TasksCommlog:
-					arrayOperationIds=new[] { "getTaskView","getTaskEdit","getTaskListTree","getMyTasks","searchTasks","refreshDatedTasks","getMyAlertItems","countUnfinalizedInsPayments",
+					arrayOperationIds=new[] { "getTaskView","getTaskEdit","getTaskListTree","getMyTasks","searchTasks","refreshDatedTasks","getMyAlertItems","countUnfinalizedInsPayments","listSigMessages",
 						"getPatient","getAppointment" };
 					break;
 				case ApiArea.Email:

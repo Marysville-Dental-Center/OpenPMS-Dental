@@ -620,7 +620,7 @@ namespace OpenPmsDental{
 			}
 			labelDays.Visible=false;
 			textDays.Visible=false;
-			_listSigMessages=SigMessages.GetSigMessagesSinceDateTime(DateTime.Today);//since midnight this morning.
+			ReadMessages(DateTime.Today);//since midnight this morning.
 			FillMessages();
 		}
 
@@ -708,7 +708,7 @@ namespace OpenPmsDental{
 				return;
 			}
 			_errorProvider1.SetError(textDays,"");
-			_listSigMessages=SigMessages.GetSigMessagesSinceDateTime(DateTime.Today.AddDays(-numDays));
+			ReadMessages(DateTime.Today.AddDays(-numDays));
 			try {
 				FillMessages();
 			}
@@ -1299,9 +1299,20 @@ namespace OpenPmsDental{
 			}
 		}
 
+		///<summary>When the OpenPMS API does not answer, the messages shown stay; the next one that comes brings its own.</summary>
+		private void ReadMessages(DateTime dateTimeSince) {
+			try {
+				_listSigMessages=SigMessages.GetSigMessagesSinceDateTime(dateTimeSince);
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("Messages could not be read: "+ex.ToLogLine());
+				_listSigMessages??=new List<SigMessage>();
+			}
+		}
+
 		///<summary>Gets all new data from the database for the text messages.  Not sure yet if this will also reset the lights along the left.</summary>
 		private void RefreshFullMessages() {
-			_listSigMessages=SigMessages.GetSigMessagesSinceDateTime(DateTime.Today);//since midnight this morning.
+			ReadMessages(DateTime.Today);//since midnight this morning.
 			FillMessages();
 		}
 

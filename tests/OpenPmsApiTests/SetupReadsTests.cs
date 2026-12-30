@@ -75,6 +75,11 @@ namespace OpenPmsApi.Tests {
 				"INSERT INTO pharmclinic (PharmacyNum,ClinicNum) VALUES (901,801),(901,802),(902,801)",
 				"INSERT INTO questiondef (Description,ItemOrder,QuestType) VALUES ('Second?',1,0),('First?',0,1)",
 				"INSERT INTO procbuttonquick (Description,CodeValue,Surf,YPos,ItemOrder,IsLabel) VALUES ('Sample','D0001','MO',1,2,0),('Label','','',0,1,1)",
+				"DELETE FROM sigmessage",
+				"INSERT INTO sigmessage (SigMessageNum,ButtonText,ButtonIndex,SynchIcon,FromUser,ToUser,MessageDateTime,AckDateTime,SigText,SigElementDefNumUser,SigElementDefNumExtra,SigElementDefNumMsg) VALUES "
+					+"(901,'Exam',2,0,'','','2031-03-02 09:00:00','0001-01-01','',0,0,0),(902,'',0,0,'Ann','Bob','2031-03-02 08:00:00','2031-03-03 10:00:00','Sample text',901,0,902),"
+					+"(903,'Exam',2,0,'','','2031-03-03 07:30:00','0001-01-01','',0,0,0),(904,'',0,0,'Ann','','2031-03-01 08:00:00','2031-03-01 09:00:00','Old text',0,0,0),"
+					+"(905,'',0,0,'Bob','','2031-03-03 00:00:00','2031-03-03 00:00:00','Of that very moment',0,0,0)",
 				"INSERT INTO dashboardlayout (DashboardLayoutNum,UserNum,UserGroupNum,DashboardTabName,DashboardTabOrder,DashboardRows,DashboardColumns,DashboardGroupName) VALUES (901,0,0,'Second tab',1,1,2,'Default'),"
 					+"(902,0,0,'First tab',0,2,3,'default'),(903,0,0,'Another group',0,1,1,'Sample')",
 				"INSERT INTO dashboardcell (DashboardLayoutNum,CellRow,CellColumn,CellType,CellSettings,LastQueryTime,LastQueryData,RefreshRateSeconds) VALUES (901,0,1,'IncomeGraph','{\"a\":1}','2031-03-02 08:09:10','x',5),"
@@ -351,6 +356,8 @@ namespace OpenPmsApi.Tests {
 				.Select(x => string.Join("\n",x.Select(y => string.Join("|",y.DashboardLayoutNum,y.UserNum,y.UserGroupNum,y.DashboardTabName,y.DashboardTabOrder,y.DashboardRows,y.DashboardColumns,y.DashboardGroupName)
 					+string.Concat(y.Cells.Select(z => "\n  "+string.Join("|",z.DashboardCellNum,z.DashboardLayoutNum,z.CellRow,z.CellColumn,z.CellType,z.CellSettings,z.LastQueryTime.ToString("s",CultureInfo.InvariantCulture),
 						z.LastQueryData,z.RefreshRateSeconds)))))))),
+			("messages and lights",() => Show(SigMessages.RefreshCurrentButState())+"/"+Show(SigMessages.GetSigMessagesSinceDateTime(new DateTime(2031,3,3)))+"/"+Show(SigMessages.GetSigMessagesSinceDateTime(new DateTime(2031,3,1)))
+				+"/"+Show(SigMessages.GetSigMessages(new List<long> { 902,901,999 }).OrderBy(x => x.SigMessageNum))+SigMessages.GetSigMessages(new List<long>()).Count),
 			("a patient's name",() => string.Join("/",new long[] { 901,902,999,0 }.Select(x => NamesOfPatients.GetOne(x)).Select(x => x.GetNameLF()+"|"+x.GetNameFL()+"|"+x.GetNameLFnoPref()))),
 			("HL7 messages",() => Show(HL7Msgs.GetHL7Msgs(new DateTime(2031,3,2),new DateTime(2031,3,2),0,0))+"/"+Show(HL7Msgs.GetHL7Msgs(DateTime.MinValue,new DateTime(2031,3,3),901,0))+"/"
 				+Show(HL7Msgs.GetHL7Msgs(DateTime.MinValue,new DateTime(2031,3,3),0,2))+"/"+Show(HL7Msgs.GetHL7Msgs(DateTime.MinValue,DateTime.MinValue,0,0))+Show(new[] { HL7Msgs.GetOne(901),HL7Msgs.GetOne(999) })),
@@ -555,6 +562,11 @@ namespace OpenPmsApi.Tests {
 
 		private static void ServeStudentAndClock(AreaKit areaKit) {
 			PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(TimeZoneInfo.Utc,true);
+			ServeKept(areaKit,ApiRowTables.Get<SigMessage>().List!,call => new JsonObject { ["Items"]=new JsonArray(OpenPmsDentalBusiness.Crud.SigMessageCrud.SelectMany("SELECT * FROM sigmessage WHERE "
+				+(call.Query.TryGetValue("SigMessageNums",out string? nums) ? "SigMessageNum IN("+POut.String(nums)+")" : call.Query.ContainsKey("Acknowledged") ? "AckDateTime<'1880-01-01'"
+					: "(AckDateTime<'1880-01-01' OR MessageDateTime>='"+DateTimeOffset.Parse(call.Query["OpenOrSince"],CultureInfo.InvariantCulture).UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss",CultureInfo.InvariantCulture)+"' OR AckDateTime>='"
+						+DateTimeOffset.Parse(call.Query["OpenOrSince"],CultureInfo.InvariantCulture).UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss",CultureInfo.InvariantCulture)+"')")
+				+" ORDER BY SigMessageNum DESC").Select(x => (JsonNode?)ClinicalKit.ToJson(x)).ToArray()),["Next"]=null,["ServerDateTime"]="2031-03-03T00:00:00Z" });
 			//in the order of the tabs, which is not the order of their numbers; the cells by their place
 			ServeKept(areaKit,ApiOperations.GetDashboardGroup,call => new JsonObject { ["Items"]=new JsonArray(OpenPmsDentalBusiness.Crud.DashboardLayoutCrud.SelectMany("SELECT * FROM dashboardlayout "
 				+"WHERE DashboardGroupName='"+POut.String(call.Values[0])+"' ORDER BY DashboardTabOrder").Select(x => (JsonNode?)new JsonObject { ["DashboardLayoutNum"]=x.DashboardLayoutNum,["UserNum"]=OrNull(x.UserNum),
