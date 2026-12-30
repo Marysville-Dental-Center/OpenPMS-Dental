@@ -50,6 +50,17 @@ namespace OpenPmsDentalBusiness{
 			return GetWhere(x => x.ClinicNum==clinicNum,true);
 		}
 
+		///<summary>Of these operatories those that the user may use: for a user who is limited to clinics those of their clinics, and those of no clinic, as the schedule shows them.</summary>
+		public static List<long> GetOpNumsForUserod(List<long> listOpNums,Userod userod) {
+			Meth.NoCheckMiddleTierRole();
+			List<long> listClinicNums=Clinics.GetClinicNumsOfAll(userod);
+			if(listClinicNums.Count==0) {//not limited
+				return listOpNums;
+			}
+			List<long> listOpNumsOfUser=GetWhere(x => listClinicNums.Contains(x.ClinicNum)).Select(x => x.OperatoryNum).ToList();
+			return listOpNums.FindAll(x => listOpNumsOfUser.Contains(x));
+		}
+
 		///<summary>Gets operatory nums for a list of clinic nums.  </summary>
 		public static List<long> GetOpNumsForClinics(List<long> listClinicNums) {
 			if(listClinicNums.IsNullOrEmpty()) {

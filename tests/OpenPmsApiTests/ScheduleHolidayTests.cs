@@ -112,6 +112,52 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>Advanced Appointment Search: a user limited to clinics gets their own, and of the views and operatories theirs and those of no clinic. Without a view it says so.</summary>
+		[TestMethod]
+		public void AdvancedSearch_OffersTheClinicsAndViewsOfTheUser() {
+			if(_skipReason!=null) {
+				Assert.Inconclusive(_skipReason);
+			}
+			ScratchDb.Connect(_dbName);
+			Clinics.SetClinicNumT(0);
+			long aptNum=Crud.AppointmentCrud.Insert(new Appointment { PatNum=1,AptStatus=ApptStatus.UnschedList,Pattern="/X/",AptDateTime=_monday,ProvNum=_provNum });
+			Dictionary<long,long> dictOpNums=new[] { _clinicNumNorth,_clinicNumSouth,0L }.ToDictionary(x => x,x => Crud.OperatoryCrud.Insert(new Operatory { OpName="Search "+x,Abbrev="S"+x,ClinicNum=x }));
+			Dictionary<long,long> dictViewNums=dictOpNums.Keys.ToDictionary(x => x,x => Crud.ApptViewCrud.Insert(new ApptView { Description="Search "+x,ClinicNum=x }));
+			try {
+				Cache.Refresh(InvalidType.AllLocal);
+				foreach(bool isLimitedUser in new[] { true,false }) {
+					Security.CurUser=isLimitedUser ? Userods.GetUser(_userNumNorth) : Userods.GetFirstOrDefault(x => !x.IsHidden && x.UserNum!=_userNumNorth);
+					List<string> listMessages=WindowRig.Run(() => {
+						using FormApptSearchAdvanced form=new FormApptSearchAdvanced(aptNum);
+						Assert.AreNotEqual(IntPtr.Zero,form.Handle);
+						ComboBoxClinicPicker comboBoxClinic=WindowRig.Get<ComboBoxClinicPicker>(form,"comboBoxClinic");
+						comboBoxClinic.ClinicNumSelected=0;//as in the main window
+						WindowRig.Call(form,"FormApptSearchAdvanced_Load");
+						Assert.AreEqual(isLimitedUser ? _clinicNumNorth : 0L,comboBoxClinic.ClinicNumSelected);
+						comboBoxClinic.ClinicNumSelected=0;
+						WindowRig.CallWith(form,"comboBoxClinic_SelectionChangeCommitted",EventArgs.Empty);
+						OpenPmsDental.UI.ComboBox comboApptView=WindowRig.Get<OpenPmsDental.UI.ComboBox>(form,"comboApptView");
+						string Name(IEnumerable<long> enumerableNums,Dictionary<long,long> dictNums) => string.Join(",",dictNums.Where(x => enumerableNums.Contains(x.Value)).Select(x => x.Key==0 ? "none" : x.Key==_clinicNumNorth ? "North" : "South"));
+						string expected=isLimitedUser ? "North,none" : "North,South,none";
+						Assert.AreEqual(expected,Name(comboApptView.Items.GetAll<ApptView>().Select(x => x.ApptViewNum),dictViewNums),"the views");
+						Assert.AreEqual(expected,Name(Operatories.GetOpNumsForUserod(dictOpNums.Values.ToList(),Security.CurUser),dictOpNums),"a view's operatories");
+						comboApptView.Items.Clear();
+						OpenPmsDental.UI.ComboBox comboBoxMultiProv=WindowRig.Get<OpenPmsDental.UI.ComboBox>(form,"comboBoxMultiProv");
+						comboBoxMultiProv.SetSelected(0,false);
+						comboBoxMultiProv.SetSelected(1,true);
+						WindowRig.Call(form,"DoSearch");
+					});
+					StringAssert.Contains(listMessages.Single(),"Must have a view selected");
+				}
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM appointment WHERE AptNum="+aptNum);
+				DataCore.NonQ("DELETE FROM operatory WHERE OperatoryNum IN("+string.Join(",",dictOpNums.Values)+")");
+				DataCore.NonQ("DELETE FROM apptview WHERE ApptViewNum IN("+string.Join(",",dictViewNums.Values)+")");
+				Cache.Refresh(InvalidType.AllLocal);
+			}
+		}
+
 		///<summary>A user limited to clinics has the practice in no list, and its holiday counts for them too. That of a clinic which is not chosen, or whose notes are not shown, counts for nobody.</summary>
 		[TestMethod]
 		public void PasteAndRepeat_LeaveAHolidayOfThePracticeAlone_ForEveryUser() {

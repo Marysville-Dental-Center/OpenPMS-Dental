@@ -519,7 +519,16 @@ An old database can hold an empty date in another form than Open PMS writes toda
   ([port note](../port-notes/READS-APPT.md#y-faults-of-schedule-fixed-in-both-ways-to-read)).
 - **Search for an opening:** a provider who works in one operatory until 10:00 and in another from then on is offered in the right one at each time; the same for a blockout. An appointment that runs past midnight no longer stops
   the search with an error. Times that are taken are no longer offered when the other appointment names no clinic, or one from before clinics were turned off.
-- Lab Cases: going to an appointment that was deleted meanwhile says so; it stopped with an error.
+  A blockout is no longer passed over because an appointment without a provider stands in another operatory. It offers the clinics and views that the user may use, as the schedule does, and says so when there is no view to search in; it stopped with an error. New rules, for Advanced Appointment Search and the search beside the schedule alike:
+  - A holiday of the practice closes the day, even when hours are entered on it. The holiday of a clinic closes that clinic's operatories.
+  - A provider who has an appointment in an operatory or clinic that you don't search is busy, and isn't offered at that time.
+  - When you move an appointment, the time it has now counts as free, so it can go 15 minutes later on the same day.
+  - An appointment whose type belongs to blockouts (for example crowns) is offered only inside such a blockout by the search beside the schedule too, also in an operatory that has a dentist and a hygienist.
+  - Nothing is offered inside a blockout marked "Do Not Schedule", also when the practice searches by provider time alone.
+  - By provider time, a blockout in another provider's operatory is no longer offered when you search for a blockout type and a provider.
+- Lab Cases: going to an appointment that was deleted meanwhile says so; it stopped with an error. Edit Lab Case no longer opens a lab slip that another computer deleted meanwhile; it says so.
+- Unscheduled List and Planned Appointment Tracker: with the first date left empty, they also have the appointments of an old database that never had a date. They were missing.
+- When you pick one of a patient's unscheduled appointments, the list shows the name of the status instead of a number. In Other Appointments, the appointment you chose stays chosen when the list is drawn again.
 - **Edit Schedule shows and keeps the clinic of a note or holiday.** It showed the clinic chosen in the main window, and OK stored that one.
 - Confirmation List: an appointment is marked as e-mailed or texted only when its own message was sent.
 - Combining operatories moves completed patient notes too.

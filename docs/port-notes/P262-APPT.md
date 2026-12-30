@@ -161,8 +161,8 @@ Not tested: the windows themselves (OpenPmsDental.exe is not launched in this ru
 - `FormInsPlan.butSave_Click` gains a region at its end (Appointment Estimates); a package that edits the same method should keep it last,
   after everything the window saves.
 - `ControlApptPanel`: the corner drawing is one call in `OnPaint` and one branch at the top of `HeaderTipDraw` and `OnMouseDown`.
-- `ApptSearch`: the 26.1 methods are unchanged but for three corrections since ([BUGS-APPTS](BUGS-APPTS.md) 42 to 44); the pinboard's basic search (appointment types restricted to blockout types) still uses
-  `GetSearchResults`.
+- `ApptSearch`: the 26.1 methods are unchanged but for the corrections and decisions since ([BUGS-APPTS](BUGS-APPTS.md) 42 to 51); the pinboard's basic search uses `GetSearchResultsForBlockouts` too when the appointment's type is restricted to blockout types, and
+  `GetSearchResults` else.
 
 ## Checks (2026-11-07)
 

@@ -151,7 +151,8 @@ namespace P262ApptTests {
 					long scheduleNum=Crud.ScheduleCrud.Insert(new Schedule { SchedType=Enum.Parse<ScheduleType>(GetText(schedule,"SchedType")),SchedDate=GetDate(schedule,"SchedDate"),
 						StartTime=GetTime(schedule,"StartTime"),StopTime=GetTime(schedule,"StopTime"),ProvNum=Get(_dictProviders,GetText(schedule,"Provider")),
 						BlockoutType=Get(_dictBlockoutTypes,GetText(schedule,"BlockoutType")),Status=IsTrue(schedule,"IsHoliday") ? SchedStatus.Holiday : SchedStatus.Open,
-						EmployeeNum=employee=="-" ? 0 : 1,ClinicNum=Get(_dictClinics,GetText(schedule,"Clinic")),Note="" });
+						EmployeeNum=employee=="-" ? 0 : 1,
+						ClinicNum=schedule.TryGetProperty("ClinicNum",out JsonElement clinicNum) ? clinicNum.GetInt64() : Get(_dictClinics,GetText(schedule,"Clinic")),Note="" });
 					foreach(JsonElement operatory in GetItems(schedule,"Operatories")) {
 						Crud.ScheduleOpCrud.Insert(new ScheduleOp { ScheduleNum=scheduleNum,OperatoryNum=_dictOperatories[operatory.GetString()!] });
 					}
@@ -198,8 +199,8 @@ namespace P262ApptTests {
 				int count=question.GetProperty("MaxResults").GetInt32();
 				List<ScheduleOpening> listScheduleOpenings;
 				if(GetText(question,"Window")=="Schedule") {
-					listScheduleOpenings=ApptSearch.GetSearchResults(aptNum,dateStart,dateEnd,listProvNums,listOpNums,listClinicNums,timeSpanBefore,timeSpanAfter,
-						listBlockoutTypes:listDefNumsBlockout.Count==0 ? null : listDefNumsBlockout,resultCount:count,isForMakeRecall:IsTrue(question,"IsForRecall"));
+					listScheduleOpenings=ApptSearch.GetSearchResultsForBlockouts(aptNum,dateStart,dateEnd,listProvNums,listOpNums,listClinicNums,timeSpanBefore,timeSpanAfter,
+						listDefNumsBlockout,dateCount:count,isForMakeRecall:IsTrue(question,"IsForRecall"),isAnyOfTypes:true);
 				}
 				else if(listDefNumsBlockout.Count>0) {
 					listProvNums.Insert(0,0);

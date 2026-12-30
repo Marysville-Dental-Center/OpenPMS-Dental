@@ -566,6 +566,9 @@ namespace OpenPmsDentalBusiness{
 				if(listAppointments[a].AptDateTime.Date!=dateForSchedule) {
 					continue;
 				}
+				if((listAppointments[a].IsHygiene ? listAppointments[a].ProvHyg : listAppointments[a].ProvNum)==0) {
+					continue;//nobody's time; 0 among listProvNums stands for the blockouts, which are in operatories of their own
+				}
 				if(!listAppointments[a].IsHygiene && listProvNums.Contains(listAppointments[a].ProvNum)) {//Not hygiene Modify provider bar based on ProvNum
 					int indexOfProvider = listProvNums.IndexOf(listAppointments[a].ProvNum);
 					int appointmentStartBlock = (int)listAppointments[a].AptDateTime.TimeOfDay.TotalMinutes/5;
@@ -2627,13 +2630,18 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary>Overload. Gets a List of appointments for a period of time in the schedule, whether hidden or not.
 		///Optionally pass in a list of clinics to only get appointments associated to those clinics.
-		///An empty list of ClinicNums will get all appointments.</summary>
-		public static List<Appointment> GetForPeriodList(DateTime dateTStart,DateTime datetTEnd,List<long> listOpNums,List<long> listClinicNums) {
+		///An empty list of ClinicNums will get all appointments. listProvNums: also the appointments that these providers have, as provider or as hygienist, in whatever operatory.</summary>
+		public static List<Appointment> GetForPeriodList(DateTime dateTStart,DateTime datetTEnd,List<long> listOpNums,List<long> listClinicNums,List<long> listProvNums=null) {
 			if(listOpNums==null || listOpNums.Count < 1) {
 				return new List<Appointment>();
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
-				return Meth.GetObject<List<Appointment>>(MethodBase.GetCurrentMethod(),dateTStart,datetTEnd,listOpNums,listClinicNums);
+				return Meth.GetObject<List<Appointment>>(MethodBase.GetCurrentMethod(),dateTStart,datetTEnd,listOpNums,listClinicNums,listProvNums);
+			}
+			string places="appointment.Op IN ("+string.Join(",",listOpNums)+")";
+			string provNums=string.Join(",",(listProvNums??new List<long>()).Where(x => x>0).Select(x => POut.Long(x)));
+			if(provNums!="") {
+				places="("+places+" OR appointment.ProvNum IN("+provNums+") OR appointment.ProvHyg IN("+provNums+"))";
 			}
 			string command=
 				"SELECT * FROM appointment "
@@ -2641,7 +2649,7 @@ namespace OpenPmsDentalBusiness{
 				+"AND appointment.AptStatus != '"+(int)ApptStatus.UnschedList+"' "
 				+"AND appointment.AptStatus != '"+(int)ApptStatus.Broken+"' "
 				+"AND appointment.AptStatus != '"+(int)ApptStatus.Planned+"' "
-				+"AND appointment.Op IN ("+string.Join(",",listOpNums)+") ";
+				+"AND "+places+" ";
 			if(listClinicNums.Count>0) {
 				command+="AND appointment.ClinicNum IN ("+string.Join(",",listClinicNums)+")";
 			}

@@ -42,12 +42,12 @@ namespace OpenPmsDental {
 
 		private void FormApptSearchAdvanced_Load(object sender,EventArgs e) {
 			if(_dateAfter!=DateTime.MinValue.Date && _dateAfter!=null) {
-				dateSearchFrom.Text=_dateAfter.ToShortDateString();
+				dateSearchFrom.Value=_dateAfter;
 			}
 			else {
-				dateSearchFrom.Text=DateTime.Today.AddDays(1).ToShortDateString();
+				dateSearchFrom.Value=DateTime.Today.AddDays(1);
 			}
-			dateSearchTo.Text=PIn.Date(dateSearchFrom.Text).AddYears(2).AddDays(1).ToShortDateString();//default to 2 years from the afterDate. 
+			dateSearchTo.Value=dateSearchFrom.Value.Date.AddYears(2).AddDays(1);//default to 2 years from the afterDate. 
 			textBefore.Text=_beforeTime;//just blindly set these. They will be validated when the search is ran. 
 			textAfter.Text=_afterTime;
 			//Fill all combo and listboxes.
@@ -107,6 +107,12 @@ namespace OpenPmsDental {
 			if(comboBoxClinic.IsNothingSelected) {
 				comboBoxClinic.ClinicNumSelected=0;//unsassigned
 			}
+			if(comboBoxClinic.IsUnassignedSelected && Security.CurUser.ClinicIsRestricted) {//no choice of theirs: they get their first clinic
+				Clinic clinic=Clinics.GetForUserod(Security.CurUser).FirstOrDefault();
+				if(clinic!=null) {
+					comboBoxClinic.ClinicNumSelected=clinic.ClinicNum;
+				}
+			}
 			if(comboBoxClinic.IsUnassignedSelected) {
 				comboApptView.Visible=true;
 				labelAptViews.Visible=true;
@@ -118,7 +124,7 @@ namespace OpenPmsDental {
 			if(!PrefC.HasClinicsEnabled || comboBoxClinic.ClinicNumSelected > 0) {
 				return;//Either clinics are enabled and we're on a sepecific clinic OR clinics are not enabled. In either case don't fill appt views. 
 			}
-			List<ApptView> listApptViews=ApptViews.GetForClinic(comboBoxClinic.ClinicNumSelected);
+			List<ApptView> listApptViews=ApptViews.GetForUserod(comboBoxClinic.ClinicNumSelected,Security.CurUser);
 			comboApptView.Items.Clear();
 			for(int i=0;i<listApptViews.Count;i++) {
 				comboApptView.Items.Add(listApptViews[i].Description,listApptViews[i]);
@@ -245,9 +251,15 @@ namespace OpenPmsDental {
 			}
 			if(PrefC.HasClinicsEnabled) {
 				if(comboBoxClinic.ClinicNumSelected==0) {//HQ //and unassigned (which is clinic num 0)
-					long apptViewNum=comboApptView.GetSelected<ApptView>().ApptViewNum;
+					ApptView apptView=comboApptView.GetSelected<ApptView>();
+					if(apptView==null) {//there is none that the user may pick
+						Cursor=Cursors.Default;
+						MsgBox.Show(this,"Must have a view selected to search for appointment.");
+						return;
+					}
+					long apptViewNum=apptView.ApptViewNum;
 					//get the disctinct clinic nums for the operatories in the current appointment view
-					List<long> listOpsForView=ApptViewItems.GetOpsForView(apptViewNum);
+					List<long> listOpsForView=Operatories.GetOpNumsForUserod(ApptViewItems.GetOpsForView(apptViewNum),Security.CurUser);
 					List<Operatory> listOperatories=Operatories.GetOperatories(listOpsForView,isShort: true);
 					listClinicNums=listOperatories.Select(x => x.ClinicNum).Distinct().ToList();
 					listOpNums=listOperatories.Select(x => x.OperatoryNum).ToList();

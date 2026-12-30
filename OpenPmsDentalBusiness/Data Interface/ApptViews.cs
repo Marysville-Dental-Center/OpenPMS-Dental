@@ -20,6 +20,13 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
+		///<summary>GetForClinic for a window in which the user picks a view: for a user who is limited to clinics without the views of other clinics.</summary>
+		public static List<ApptView> GetForUserod(long clinicNum,Userod userod) {
+			Meth.NoCheckMiddleTierRole();
+			List<long> listClinicNums=Clinics.GetClinicNumsOfAll(userod);
+			return GetForClinic(clinicNum).FindAll(x => listClinicNums.Count==0 || listClinicNums.Contains(x.ClinicNum));
+		}
+
 		///<summary>Gets an ApptView from the cache.  If apptviewnum is not valid, then it returns null.</summary>
 		public static ApptView GetApptView(long apptViewNum) {
 			Meth.NoCheckMiddleTierRole();

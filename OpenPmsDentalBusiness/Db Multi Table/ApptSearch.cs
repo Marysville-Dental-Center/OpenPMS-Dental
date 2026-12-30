@@ -55,18 +55,20 @@ namespace OpenPmsDentalBusiness {
 		///which). Stops after dateCount dates that have a row. With providers (non-zero ProvNums in listProvNums) an opening must also be open for one
 		///of them in the same operatory at the same time, as GetSearchResultsForBlockoutAndProvider does for one type; without, it is an opening in
 		///the blockout alone, as GetSearchResults does for one type. For one blockout type it returns exactly what those two methods return. Rows
-		///are ordered by date, time and the blockout types' order in their definition list. The data is read once for all the types.</summary>
+		///are ordered by date, time and the blockout types' order in their definition list. The data is read once for all the types.
+		///isAnyOfTypes: for an appointment type that is meant for these blockout types: the first opening of the day in any of them, which may begin in one and end in the next. The row names no type.</summary>
 		public static List<ScheduleOpening> GetSearchResultsForBlockouts(long aptNum,DateTime dateStart,DateTime dateEnd,List<long> listProvNums,
-			List<long> listOpNums,List<long> listClinicNums,TimeSpan beforeTime,TimeSpan afterTime,List<long> listBlockoutTypes,int dateCount=15)
+			List<long> listOpNums,List<long> listClinicNums,TimeSpan beforeTime,TimeSpan afterTime,List<long> listBlockoutTypes,int dateCount=15,bool isForMakeRecall=false,
+			bool isAnyOfTypes=false)
 		{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ScheduleOpening>>(MethodBase.GetCurrentMethod(),aptNum,dateStart,dateEnd,listProvNums,listOpNums,listClinicNums,
-					beforeTime,afterTime,listBlockoutTypes,dateCount);
+					beforeTime,afterTime,listBlockoutTypes,dateCount,isForMakeRecall,isAnyOfTypes);
 			}
 			List<long> listProvs=(listProvNums??new List<long>()).FindAll(x => x!=0).Distinct().ToList();
 			List<long> listBlockoutDefNums=(listBlockoutTypes??new List<long>()).FindAll(x => x!=0).Distinct().ToList();
 			if(listBlockoutDefNums.Count==0) {//Not a blockout search.
-				return GetSearchResults(aptNum,dateStart,dateEnd,listProvs,listOpNums,listClinicNums,beforeTime,afterTime,resultCount:dateCount);
+				return GetSearchResults(aptNum,dateStart,dateEnd,listProvs,listOpNums,listClinicNums,beforeTime,afterTime,resultCount:dateCount,isForMakeRecall:isForMakeRecall);
 			}
 			//Blockout types in the order of their definition list, for the order of the rows within a time.
 			List<long> listDefNumsOrdered=Defs.GetDefsForCategory(DefCat.BlockoutTypes).Select(x => x.DefNum).ToList();
@@ -77,14 +79,20 @@ namespace OpenPmsDentalBusiness {
 			if(beforeTimeSearch==TimeSpan.FromSeconds(0)) {
 				beforeTimeSearch=TimeSpan.FromHours(25);
 			}
+			SearchBehaviorCriteria searchType=(SearchBehaviorCriteria)PrefC.GetInt(PrefName.AppointmentSearchBehavior);
 			List<ScheduleOpening> listOpeningsForProvs=null;
-			if(listProvs.Count>0) {
+			ApptSearchData dataForProvs=null;
+			if(listProvs.Count>0 && searchType==SearchBehaviorCriteria.ProviderTime) {
+				//The openings name no operatory, so whether a provider can be in a blockout of the type is looked at with their hours.
+				dataForProvs=GetDataForSearch(aptNum,dateStart,dateEnd,new List<long>(listProvs),listOpNums,listClinicNums,new List<long>() { 0 },isForMakeRecall:isForMakeRecall);
+			}
+			else if(listProvs.Count>0) {
 				//Every opening of the providers, as GetSearchResultsForBlockoutAndProvider gets them (independent of the blockout types).
 				listOpeningsForProvs=GetSearchResults(aptNum,dateStart,dateEnd,listProvs,listOpNums,listClinicNums,beforeTime,afterTime,
-					hasProvAndBlockout:true).OrderBy(x => x.DateTimeAvail).ToList();
+					hasProvAndBlockout:true,isForMakeRecall:isForMakeRecall).OrderBy(x => x.DateTimeAvail).ToList();
 				listOpeningsForProvs.RemoveAll(x => x.ProvNum==0);
 			}
-			//One read for every selected type; each type is then searched on its own share of it (GetDataForBlockoutType), as if read alone.
+			//One read for every selected type; each type is then searched on its own share of it (GetDataForBlockoutTypes), as if read alone.
 			List<long> listProvNumsBlockout=new List<long>() { 0 };//The provider of a blockout is 0.
 			ApptSearchData data=GetDataForSearch(aptNum,dateStart,dateEnd,listProvNumsBlockout,listOpNums,listClinicNums,
 				new List<long>(listBlockoutDefNums));
@@ -92,8 +100,8 @@ namespace OpenPmsDentalBusiness {
 			if(data.AppointmentToAdd==null) {//The appointment was deleted after the search started.
 				return listOpenings;
 			}
-			SearchBehaviorCriteria searchType=(SearchBehaviorCriteria)PrefC.GetInt(PrefName.AppointmentSearchBehavior);
-			Dictionary<long,ApptSearchData> dictDataByType=listBlockoutDefNums.ToDictionary(x => x,x => GetDataForBlockoutType(data,x));
+			List<List<long>> listGroupsOfTypes=isAnyOfTypes ? new List<List<long>>() { listBlockoutDefNums } : listBlockoutDefNums.Select(x => new List<long>() { x }).ToList();
+			List<ApptSearchData> listDataByGroup=listGroupsOfTypes.Select(x => GetDataForBlockoutTypes(data,x)).ToList();
 			//The dates to look at: every date of the range, or with providers only the dates on which a provider has an opening.
 			List<DateTime> listDates=new List<DateTime>();
 			if(listOpeningsForProvs==null) {
@@ -108,11 +116,17 @@ namespace OpenPmsDentalBusiness {
 			for(int d=0;d<listDates.Count && countDates<dateCount;d++) {
 				DateTime date=listDates[d];
 				List<ScheduleOpening> listOpeningsForDate=new List<ScheduleOpening>();
-				for(int t=0;t<listBlockoutDefNums.Count;t++) {
-					long blockoutDefNum=listBlockoutDefNums[t];
-					List<long> listBlockoutTypesOne=new List<long>() { blockoutDefNum };
-					List<ScheduleOpening> listPotential=GetProvAndOpAvailabilityHelper(listProvNumsBlockout,date,dictDataByType[blockoutDefNum],searchType,
-						listOpNums,listBlockoutTypesOne);
+				for(int t=0;t<listGroupsOfTypes.Count;t++) {
+					List<ScheduleOpening> listPotential;
+					if(dataForProvs==null) {
+						listPotential=GetProvAndOpAvailabilityHelper(listProvNumsBlockout,date,listDataByGroup[t],searchType,listOpNums,listGroupsOfTypes[t]);
+					}
+					else if(listDataByGroup[t].ListSchedules.Exists(x => listGroupsOfTypes[t].Contains(x.BlockoutType) && x.SchedDate.Date==date)) {
+						listPotential=GetProvAndOpAvailabilityHelper(listProvs,date,dataForProvs,searchType,listOpNums,new List<long>() { 0 },listDataByGroup[t]);
+					}
+					else {
+						continue;//none of this type on that day
+					}
 					ScheduleOpening scheduleOpening=null;
 					if(listOpeningsForProvs==null) {
 						//The first opening of the day in this blockout type (GetSearchResults).
@@ -137,7 +151,7 @@ namespace OpenPmsDentalBusiness {
 					if(scheduleOpening==null) {
 						continue;
 					}
-					scheduleOpening.BlockoutDefNum=blockoutDefNum;
+					scheduleOpening.BlockoutDefNum=isAnyOfTypes ? 0 : listGroupsOfTypes[t][0];
 					listOpeningsForDate.Add(scheduleOpening);
 				}
 				if(listOpeningsForDate.Count==0) {
@@ -150,17 +164,18 @@ namespace OpenPmsDentalBusiness {
 			return listOpenings;
 		}
 
-		///<summary>The share of data that a search for one blockout type would have read: the same appointments and provider schedules, and of the
-		///blockouts only those of this type (the read for several types holds the blockouts of all of them, and a blockout of another selected type
+		///<summary>The share of data that a search for these blockout types (one, but for isAnyOfTypes) would have read: the same appointments and provider schedules, and of the
+		///blockouts only those of these types (the read for several types holds the blockouts of all of them, and a blockout of another selected type
 		///must neither count as an opening of this one nor block it).</summary>
-		private static ApptSearchData GetDataForBlockoutType(ApptSearchData data,long blockoutDefNum) {
+		private static ApptSearchData GetDataForBlockoutTypes(ApptSearchData data,List<long> listBlockoutDefNums) {
 			Meth.NoCheckMiddleTierRole();
 			ApptSearchData dataForType=new ApptSearchData();
 			dataForType.DateEvaluating=data.DateEvaluating;
 			dataForType.AppointmentToAdd=data.AppointmentToAdd;
 			dataForType.ListAppointments=data.ListAppointments;
+			dataForType.ListHolidays=data.ListHolidays;
 			//A read for one type returns schedules of that blockout type and schedules without a blockout type (provider schedules).
-			dataForType.ListSchedules=data.ListSchedules.FindAll(x => x.BlockoutType==0 || x.BlockoutType==blockoutDefNum);
+			dataForType.ListSchedules=data.ListSchedules.FindAll(x => x.BlockoutType==0 || listBlockoutDefNums.Contains(x.BlockoutType));
 			HashSet<long> hashSetScheduleNums=new HashSet<long>(dataForType.ListSchedules.Select(x => x.ScheduleNum));
 			//A copy: the search removes operatories from this list as it goes.
 			dataForType.ListSchedOps=data.ListSchedOps.FindAll(x => hashSetScheduleNums.Contains(x.ScheduleNum));
@@ -243,25 +258,69 @@ namespace OpenPmsDentalBusiness {
 			return retVal;
 		}
 
+		///<param name="dataOfBlockoutType">By provider time only: the openings are to be in these blockouts. Null: in any or none.</param>
 		private static List<ScheduleOpening> GetProvAndOpAvailabilityHelper(List<long> listProvNums,DateTime dateEvaluating,ApptSearchData data,
-			SearchBehaviorCriteria searchType,List<long> listOpNums,List<long> listBlockoutTypes) 
+			SearchBehaviorCriteria searchType,List<long> listOpNums,List<long> listBlockoutTypes,ApptSearchData dataOfBlockoutType=null) 
 		{
 			Meth.NoCheckMiddleTierRole();
 			List<ScheduleOpening> listPotentialTimeAvailable=new List<ScheduleOpening>();//create or clear
+			if(data.ListHolidays.Exists(x => x.SchedDate.Date==dateEvaluating.Date && x.ClinicNum==0)) {
+				return listPotentialTimeAvailable;//a holiday of the practice closes the day, whatever hours stand on it
+			}
+			List<Operatory> listOperatories=Operatories.GetWhere(x => listOpNums.Contains(x.OperatoryNum));
+			//The holiday of a clinic closes its operatories.
+			List<long> listOpNumsHoliday=listOperatories.FindAll(x => data.ListHolidays.Exists(y => y.SchedDate.Date==dateEvaluating.Date && y.ClinicNum==x.ClinicNum)).Select(x => x.OperatoryNum).ToList();
 			//Providers---------------------------------------------------------------------------------------------------------------
 			List<ApptSearchProviderSchedule> listProvScheds=new List<ApptSearchProviderSchedule>();//Provider Bar, ProviderSched Bar, Date and Provider
 			listProvScheds=Appointments.GetProviderScheduleForProvidersAndDate(listProvNums,dateEvaluating,data.ListSchedules,data.ListAppointments);
 			if(searchType==SearchBehaviorCriteria.ProviderTime) {//Fill the time the provider is available
-				listPotentialTimeAvailable=FillProviderTimeHelper(listProvScheds,data.AppointmentToAdd,dateEvaluating,listBlockoutTypes);
+				Dictionary<long,bool[]> dictTimesClosed=listProvNums.Distinct().ToDictionary(x => x,x => GetTimesClosed(x,dateEvaluating,data,listOperatories,listOpNumsHoliday,dataOfBlockoutType));
+				listPotentialTimeAvailable=FillProviderTimeHelper(listProvScheds,data.AppointmentToAdd,dateEvaluating,listBlockoutTypes,dictTimesClosed);
 			}
 			//Handle Operatories -----------------------------------------------------------------------------------------------------
 			if(searchType==SearchBehaviorCriteria.ProviderTimeOperatory) {//Fill the time the prov and op are available
 				List<ApptSearchOperatorySchedule> listOpScheds=new List<ApptSearchOperatorySchedule>();//filtered based on SearchType
 				listOpScheds=GetAllForDate(dateEvaluating,data.ListSchedules,data.ListAppointments,data.ListSchedOps,listOpNums,listProvNums,listBlockoutTypes);
+				foreach(ApptSearchOperatorySchedule apptSearchOperatorySchedule in listOpScheds.FindAll(x => listOpNumsHoliday.Contains(x.OperatoryNum))) {
+					Array.Fill(apptSearchOperatorySchedule.IsOpAvailable,false);
+				}
 				listPotentialTimeAvailable=FillOperatoryTime(listOpScheds,listProvScheds,data.AppointmentToAdd,dateEvaluating,listProvNums,listBlockoutTypes
 					,data.ListSchedOps,data.ListSchedules);
 			}
 			return listPotentialTimeAvailable;
+		}
+
+		///<summary>By provider time alone, where an opening names no operatory: for each 5 minutes of the day, whether every operatory in which the provider can be then is closed, by a blockout on which
+		///nothing may be scheduled or by a holiday of its clinic. Those are the operatories searched that the hours of that time name; for hours that name none or only operatories that are not searched (for a recall), the provider's own among them, and all
+		///of them when none of the provider's own is. dataOfBlockoutType: one without a blockout of that type is closed too. provNum 0: the operatories of the blockouts looked for.</summary>
+		private static bool[] GetTimesClosed(long provNum,DateTime date,ApptSearchData data,List<Operatory> listOperatories,List<long> listOpNumsHoliday,ApptSearchData dataOfBlockoutType) {
+			Meth.NoCheckMiddleTierRole();
+			List<long> listOpNumsAll=listOperatories.Select(x => x.OperatoryNum).ToList();
+			List<long> listOpNumsOwn=listOperatories.FindAll(x => provNum!=0 && (x.ProvDentist==provNum || x.ProvHygienist==provNum)).Select(x => x.OperatoryNum).ToList();
+			if(listOpNumsOwn.Count==0) {
+				listOpNumsOwn=listOpNumsAll;
+			}
+			List<long> listDefNumsNoSchedule=Defs.GetDefsForCategory(DefCat.BlockoutTypes,true).FindAll(x => x.ItemValue.Contains(BlockoutType.NoSchedule.GetDescription())).Select(x => x.DefNum).ToList();
+			List<Schedule> listSchedulesDay=data.ListSchedules.FindAll(x => x.SchedDate.Date==date.Date);
+			List<Schedule> listSchedulesNoSchedule=listSchedulesDay.FindAll(x => x.SchedType==ScheduleType.Blockout && listDefNumsNoSchedule.Contains(x.BlockoutType));
+			List<Schedule> listSchedulesOfType=dataOfBlockoutType?.ListSchedules.FindAll(x => x.SchedDate.Date==date.Date && x.SchedType==ScheduleType.Blockout);
+			List<Schedule> listSchedulesPlaces=listSchedulesDay.FindAll(x => x.ProvNum==provNum && (provNum!=0 || x.SchedType==ScheduleType.Blockout));
+			bool[] arrayClosed=new bool[288];
+			if(listOpNumsHoliday.Count==0 && listSchedulesNoSchedule.Count==0 && listSchedulesOfType==null) {
+				return arrayClosed;
+			}
+			for(int i=0;i<arrayClosed.Length;i++) {
+				TimeSpan time=TimeSpan.FromMinutes(i*5);
+				bool IsNow(Schedule schedule) => schedule.StartTime<time+TimeSpan.FromMinutes(5) && schedule.StopTime>time;
+				HashSet<long> hashSetOpNums=new HashSet<long>();
+				foreach(Schedule schedule in listSchedulesPlaces.FindAll(IsNow)) {
+					List<long> listOpNumsNamed=schedule.Ops.FindAll(x => listOpNumsAll.Contains(x));
+					hashSetOpNums.UnionWith(listOpNumsNamed.Count>0 ? listOpNumsNamed : listOpNumsOwn);
+				}
+				arrayClosed[i]=hashSetOpNums.All(x => listOpNumsHoliday.Contains(x) || listSchedulesNoSchedule.Exists(y => IsNow(y) && y.Ops.Contains(x))
+					|| (listSchedulesOfType!=null && !listSchedulesOfType.Exists(y => IsNow(y) && y.Ops.Contains(x))));
+			}
+			return arrayClosed;
 		}
 
 		///<summary>Returns the first ScheduleOpening that falls before or after the times passed in.  Returns null if none found.</summary>
@@ -312,7 +371,9 @@ namespace OpenPmsDentalBusiness {
 			//Get all appointments that exist in the operaotries we will be searching to find an opening, not just for provider we're looking for
 			//so we can get conflicts when multiple provs work in a single operaotry.  
 			//Of these operatories whatever clinic the appointment itself names: an old one can have none, or one from before clinics were turned off, and its time is taken all the same.
-			data.ListAppointments=Appointments.GetForPeriodList(data.DateEvaluating,dateBefore,listOpNums,new List<long>());
+			//And all appointments of the providers, wherever they are: who is busy in another operatory or clinic is not free here. The appointment that is to be placed takes nothing itself.
+			data.ListAppointments=Appointments.GetForPeriodList(data.DateEvaluating,dateBefore,listOpNums,new List<long>(),listProvNums).FindAll(x => x.AptNum!=aptNum);
+			data.ListHolidays=Schedules.GetAllHolidaysForDateRange(data.DateEvaluating,dateBefore,includePNotes:true,includeCNotes:PrefC.HasClinicsEnabled,clinicNum:0);
 			data.ListSchedOps=ScheduleOps.GetForSchedList(data.ListSchedules,listOpNums);//ops filter for case when a prov is scheduled in multiple ops
 			return data;
 		}
@@ -320,7 +381,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Searches through provider time relative to the appointment time to mark if provider is available.
 		///Helper method for GetSearchResults.Fills prov availability for the given day.</summary>
 		private static List<ScheduleOpening> FillProviderTimeHelper(List<ApptSearchProviderSchedule> listProvScheds,Appointment appointmentToAdd
-			,DateTime dayEvaluating,List<long> listBlockoutTypes) 
+			,DateTime dayEvaluating,List<long> listBlockoutTypes,Dictionary<long,bool[]> dictTimesClosed) 
 		{
 			Meth.NoCheckMiddleTierRole();
 			List<ScheduleOpening> listPotentialProvApptTime=new List<ScheduleOpening>();//clear or create
@@ -340,7 +401,7 @@ namespace OpenPmsDentalBusiness {
 					bool addDateTime=true;
 					for(int k=0;k<appointmentToAdd.Pattern.Length;k++) {
 						if((providerSchedule.IsProvAvailable[j+k]==false && appointmentToAdd.Pattern[k]=='X') || providerSchedule.IsProvScheduled[j+k]==false
-							|| isProviderSchedulesOnly)
+							|| dictTimesClosed[providerSchedule.ProviderNum][j+k] || isProviderSchedulesOnly)
 						{
 							addDateTime=false;
 							break;
@@ -727,6 +788,8 @@ namespace OpenPmsDentalBusiness {
 		public List<Appointment> ListAppointments=new List<Appointment>();
 		///<summary></summary>
 		public List<ScheduleOp> ListSchedOps=new List<ScheduleOp>();
+		///<summary>Of the practice (ClinicNum 0) and, where clinics are used, of clinics.</summary>
+		public List<Schedule> ListHolidays=new List<Schedule>();
 	}
 
 	/// <summary>The information about a single 5 min opening time slot. A single opening will typically have a provider unless it is a blockout.</summary>

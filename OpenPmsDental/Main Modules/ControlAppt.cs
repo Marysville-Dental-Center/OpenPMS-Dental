@@ -3933,7 +3933,7 @@ namespace OpenPmsDental {
 						return;
 					}
 					//get the disctinct clinic nums for the operatories in the current appointment view
-					List<long> listOperatoryNumsForView=ApptViewItems.GetOpsForView(apptView.ApptViewNum);
+					List<long> listOperatoryNumsForView=Operatories.GetOpNumsForUserod(ApptViewItems.GetOpsForView(apptView.ApptViewNum),Security.CurUser);
 					List<Operatory> listOperatories=Operatories.GetOperatories(listOperatoryNumsForView,true);
 					listClinicNums=listOperatories.Select(x => x.ClinicNum).Distinct().ToList();
 					listOperatoryNums=listOperatories.Select(x => x.OperatoryNum).ToList();
@@ -3962,8 +3962,9 @@ namespace OpenPmsDental {
 				//Convert into a list of longs
 				listDefNumsBlockoutTypes=listStrings.Select(x => PIn.Long(x,hasExceptions:false)).ToList();
 			}
-			_listScheduleOpenings=ApptSearch.GetSearchResults(aptNum,dateAfter,dateAfter.AddDays(731)
-				,listProvNums,listOperatoryNums,listClinicNums,timeSpanBefore,timeSpanAfter,listBlockoutTypes:listDefNumsBlockoutTypes,isForMakeRecall:isForMakeRecall);
+			//The times of Advanced Appointment Search, with these types or, without any, for the providers alone; one row for each day.
+			_listScheduleOpenings=ApptSearch.GetSearchResultsForBlockouts(aptNum,dateAfter,dateAfter.AddDays(731),listProvNums,listOperatoryNums,listClinicNums,timeSpanBefore,timeSpanAfter,
+				listDefNumsBlockoutTypes,dateCount:10,isForMakeRecall:isForMakeRecall,isAnyOfTypes:true);
 			listSearchResults.Items.Clear();
 			for(int i=0;i<_listScheduleOpenings.Count;i++) {
 				listSearchResults.Items.Add(
