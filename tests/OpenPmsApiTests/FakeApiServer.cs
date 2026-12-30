@@ -291,6 +291,7 @@ namespace OpenPmsApi.Tests {
 		}
 
 		public void ClearRequests() {
+			ClickLog.Mark();
 			lock(_lock) {
 				_listRequests.Clear();
 			}
@@ -357,6 +358,7 @@ namespace OpenPmsApi.Tests {
 				recordedRequest.BodyBytes=memoryStreamBody.ToArray();
 			}
 			recordedRequest.Body=Encoding.UTF8.GetString(recordedRequest.BodyBytes);
+			ClickLog.Wait();
 			X509Certificate2? x509Certificate2Client=await httpContext.Connection.GetClientCertificateAsync();
 			recordedRequest.ClientThumbprint=x509Certificate2Client?.Thumbprint??"";
 			recordedRequest.ConnectionId=httpContext.Connection.Id;
