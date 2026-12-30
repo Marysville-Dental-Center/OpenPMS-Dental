@@ -222,3 +222,5 @@ INSERT INTO claimproc (ClaimProcNum,ProcNum,ClaimNum,PatNum,ProvNum,FeeBilled,In
     160,160,-1,-1,-1,-1,0,-1,-1,-1,-1,-1,-1,6000001,1,0);
 INSERT INTO insbluebook (InsBlueBookNum,ProcCodeNum,CarrierNum,PlanNum,GroupNum,InsPayAmt,AllowedOverride,DateTEntry,ProcNum,ProcDate,ClaimType,ClaimNum) VALUES
   (8000901,(SELECT MIN(CodeNum) FROM procedurecode WHERE ProcCode='D0120'),@readcarrier,8000901,'',80,-1,@readday-INTERVAL 8 DAY,8000901,@readday-INTERVAL 22 DAY,'P',8000901);
+/* A plan that pays for a code though the practice bills it to nobody. */
+INSERT INTO insplanpreference (InsPlanPrefNum,PlanNum,FKey,FKeyType,ValueString) VALUES (8000901,8000901,(SELECT MIN(CodeNum) FROM procedurecode WHERE ProcCode='D0120'),0,'0');
