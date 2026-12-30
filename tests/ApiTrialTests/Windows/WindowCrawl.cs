@@ -47,6 +47,8 @@ namespace ApiTrialTests.Windows {
 		private readonly HashSet<string> _hashSetDone;
 		private readonly HashSet<string> _hashSetBegun;
 		private readonly Dictionary<string,int> _dictForms=new Dictionary<string,int>(StringComparer.Ordinal);
+		///<summary>A Save that the window only turned down with words, as with a new record that has nothing in it yet: pressed again when the window comes with another.</summary>
+		private readonly HashSet<string> _hashSetSavesTurnedDown=new HashSet<string>(StringComparer.Ordinal);
 		///<summary>Of the main window: only what has one of these words. Empty for all.</summary>
 		private readonly string[] _arrayWords;
 		private readonly DateTime _dateTimeLimit;
@@ -274,6 +276,9 @@ namespace ApiTrialTests.Windows {
 			CrawlLine crawlLine=new CrawlLine { Kind=CrawlLineKind.PressEnds,Window=window,Key=clickable.Key,Text=clickable.Text,IsSave=clickable.Kind==ClickKind.Save };
 			IntPtr hwndOpened=PressChosen(hwnd,window,clickable,crawlLine);
 			hwndOpened=PressAgainWhenSlow(hwnd,window,clickable,crawlLine,hwndOpened,listKeep);
+			if(crawlLine.IsSave && !crawlLine.IsClosed && crawlLine.Messages.Count>0 && crawlLine.Requests.Count==0 && crawlLine.Exceptions.Count==0) {
+				_hashSetSavesTurnedDown.Add(CrawlJournal.GetName(window,clickable.Key));
+			}
 			_crawlJournal.Add(crawlLine);
 			List<CrawlStep> listWayOpened=listWay.Append(new CrawlStep { Window=window,Key=clickable.Key }).ToList();
 			for(int i=0;i<REOPENED && hwndOpened!=IntPtr.Zero && listWayOpened.Count<=DEPTH && !IsTimeUp;i++) {
@@ -333,9 +338,16 @@ namespace ApiTrialTests.Windows {
 		///<summary>Whether a window that was gone through before has something now that it did not have then. Not one that is on the way itself.</summary>
 		private bool IsAnotherForm(IntPtr hwnd,string window,List<CrawlStep> listWay,bool isFirst) {
 			_dictForms.TryGetValue(window,out int count);
-			if(count>=FORMS || listWay.Any(x => x.Window==window)
-				|| !FindIn(hwnd).Any(x => !_hashSetDone.Contains(CrawlJournal.GetName(window,x.Key)) && NotPressed.GetWhy(_listNotPressed,window,x)==""))
-			{
+			if(count>=FORMS || listWay.Any(x => x.Window==window)) {
+				return false;
+			}
+			List<Clickable> listClickables=FindIn(hwnd);
+			if(isFirst) {
+				foreach(string name in listClickables.Select(x => CrawlJournal.GetName(window,x.Key)).Where(_hashSetSavesTurnedDown.Remove).ToList()) {
+					_hashSetDone.Remove(name);
+				}
+			}
+			if(!listClickables.Any(x => !_hashSetDone.Contains(CrawlJournal.GetName(window,x.Key)) && NotPressed.GetWhy(_listNotPressed,window,x)=="")) {
 				return false;
 			}
 			if(isFirst) {//else it was only opened again, because a press had closed it

@@ -312,7 +312,7 @@ namespace ApiTrialTests.Windows {
 					.Select(x => "when it closes"+(x.Why=="" ? "" : " ("+x.Why+")")+": "+string.Join(" / ",x.Messages))).Distinct().ToList();
 				windowRow.ErrorsInside=listInside.SelectMany(x => GetErrors(x).Select(y => x.Key+": "+y)).Concat(listLost.Where(x => x.Window==name).Select(x => x.Key+": "+x.Why))
 					.Concat(crawlJournal.Lines.Where(x => x.Kind==CrawlLineKind.Closes && x.Window==name).SelectMany(x => x.Exceptions).Select(x => "when it closes: "+x)).Distinct().ToList();
-				CrawlLine? crawlLineSave=listInside.FirstOrDefault(x => x.IsSave);
+				CrawlLine? crawlLineSave=listInside.Where(x => x.IsSave).OrderByDescending(x => x.IsClosed).FirstOrDefault();
 				windowRow.Saved=crawlLineSave==null ? "" : GetErrors(crawlLineSave).Count>0 ? "error" : crawlLineSave.IsClosed ? "saved" : crawlLineSave.Messages.Count>0 ? "says: "+crawlLineSave.Messages[0]
 					: "stays open";
 				windowRow.Database=lookupDatabase[name].Select(x => x[2]+" ("+x[3]+")").Concat(crawlJournal.Lines.Where(x => x.Kind==CrawlLineKind.Process ? name==WindowCrawl.MAIN
