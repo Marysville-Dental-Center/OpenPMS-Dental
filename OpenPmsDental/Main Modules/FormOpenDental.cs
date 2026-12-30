@@ -676,8 +676,10 @@ namespace OpenPmsDental{
 				RefreshMenuClinics();
 			}
 			BeginODDashboardStarterThread();
-			Logger.LogToPath("FillSignalButtons",LogPath.Startup,LogPhase.Unspecified);
-			FillSignalButtons();
+			if(!isListsAfterSignIn) {//else MakeFromLists did, with the user there already (CLICKS)
+				Logger.LogToPath("FillSignalButtons",LogPath.Startup,LogPhase.Unspecified);
+				FillSignalButtons();
+			}
 			bool hasConnected=true;
 			string storageErrMsg="";
 			OpenPmsDentalBusiness.Api.ImagesArea.PracticeStoreState practiceStoreState=PrefC.AtoZfolderUsed==DataStorageType.InDatabase
@@ -1290,8 +1292,10 @@ namespace OpenPmsDental{
 			else {
 				RefreshLocalData(listInvalidTypes.ToArray());
 			}
-			Logger.LogToPath("FillSignalButtons",LogPath.Startup,LogPhase.Unspecified);
-			FillSignalButtons();
+			if(!isListsRead || Programs.UsingEcwTightMode()) {//else RefreshLocalDataPostCleanup did, with the messages (CLICKS)
+				Logger.LogToPath("FillSignalButtons",LogPath.Startup,LogPhase.Unspecified);
+				FillSignalButtons();
+			}
 			controlManage.InitializeOnStartup();//so that when a signal is received, it can handle it.
 			//Images module.  It is created here, after the preferences have loaded, rather than in the constructor with the other modules.
 			Logger.LogToPath("ControlImagesJ Init",LogPath.Startup,LogPhase.Start);

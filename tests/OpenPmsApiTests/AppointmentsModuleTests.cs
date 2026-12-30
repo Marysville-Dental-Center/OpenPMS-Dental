@@ -111,6 +111,8 @@ namespace OpenPmsApi.Tests {
 			public readonly PeriodPractice? Practice;
 			public readonly ControlApptPanel Panel;
 			public readonly PinBoard PinBoard_;
+			///<summary>What the module asked for until today was shown.</summary>
+			public readonly List<string> ListCallsAtStart=new List<string>();
 
 			public ModuleRig(bool isApi) {
 				ScratchDb.Connect(_dbName);
@@ -143,6 +145,9 @@ namespace OpenPmsApi.Tests {
 				Module.ModuleSelected(0L);//as the program opens it: today, with the view's own start time
 				WaitUntil(() => !Panel.IsContentOld,"today");
 				Pump(100);
+				if(isApi) {
+					ListCallsAtStart=GetCalls();
+				}
 				Kit?.Server.ClearRequests();
 			}
 
@@ -354,6 +359,19 @@ namespace OpenPmsApi.Tests {
 				finally {
 					ApiRouting.FuncIsReadRoutedOverride=funcBefore;
 				}
+			});
+		}
+
+		///<summary>CLICKS: at the program's start the user's last view counts only for a user who is limited to clinics, in another clinic than this computer's: for the others it is not asked for.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AtTheStart_TheUsersLastView_IsNotAskedFor_WhereItDoesNotCount() {
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				Assert.IsFalse(Security.CurUser.ClinicIsRestricted);
+				Assert.IsTrue(WindowRig.Get<bool>(moduleRig.Module,"_hasInitializedOnStartup"));
+				Assert.IsTrue(moduleRig.ListCallsAtStart.Count>0);
+				CollectionAssert.DoesNotContain(moduleRig.ListCallsAtStart,"GET /userodapptviews");
 			});
 		}
 

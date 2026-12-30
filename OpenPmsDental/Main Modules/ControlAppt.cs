@@ -4162,7 +4162,9 @@ namespace OpenPmsDental {
 		private ApptView GetApptViewForUser() {
 			//load the recently used apptview from the db, either the userodapptview table if an entry exists or the computerpref table if an entry for this computer exists
 			ApptView apptView=null;
-			UserodApptView userodApptView=UserodApptViews.GetOneForUserAndClinic(Security.CurUser.UserNum,Clinics.ClinicNum);
+			//CLICKS: at the program's start it counts only for a restricted user whose clinic is not this computer's, and is asked for only then.
+			UserodApptView userodApptView=_hasInitializedOnStartup || (Security.CurUser.ClinicIsRestricted && Clinics.ClinicNum!=ComputerPrefs.LocalComputer.ClinicNum)
+				? UserodApptViews.GetOneForUserAndClinic(Security.CurUser.UserNum,Clinics.ClinicNum) : null;
 			if(userodApptView!=null) { //if there is an entry in the userodapptview table for this user
 				if(_hasInitializedOnStartup) { //if ContrAppt has already been initialized
 					apptView=ApptViews.GetApptView(userodApptView.ApptViewNum); //then load the view for the user in the userodapptview table
