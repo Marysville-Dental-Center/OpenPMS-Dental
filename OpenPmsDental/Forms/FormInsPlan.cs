@@ -1517,6 +1517,9 @@ namespace OpenPmsDental {
 		}
 
 		private void EligibilityCheckCanada(Clearinghouse clearinghouseHq) {
+			if(!CanadaL.IsRequestAvailable(this,CanadaL.TextEligibilityNotAvailable)) {
+				return;
+			}
 			if(!FillPlanCurFromForm()) {
 				return;
 			}

@@ -122,8 +122,77 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual("xxxxx2222",patient.SsnShown);
 				Assert.AreEqual("Cal",patient.FName);
 				Assert.AreEqual(Patients.GetBirthdateMask(),Patients.GetBirthdateShown(patient));
-				//Paper has the whole date, for which the database is asked. Here there is none.
+				//Paper has the whole date. This service does not know ForPrint yet, so the database is asked, and here there is none.
 				StringAssert.Contains(Assert.Throws<Exception>(() => Patients.GetBirthdateForPrint(patient)).Message,"Unknown database");
+			}
+		}
+
+		///<summary>What goes onto paper is asked for as that, and only for a user from whom something is hidden: whatever else is read stays as it is.</summary>
+		[TestMethod]
+		public void Paper_HasThemWhole_AskedForAsAPrint() {
+			JsonObject jsonObjectWhole=_server.Rows!.Get(_table,_patNumChild)!.DeepClone().AsObject();
+			_server.Rows.DictForPrint[_patNumChild]=jsonObjectWhole;
+			Patient patient=Patients.GetPat(_patNumChild);
+			TakeRequests();
+			Assert.AreEqual(new DateTime(2015,3,2).ToShortDateString(),Patients.GetBirthdateForPrint(patient));
+			Assert.AreEqual(0,TakeRequests().Count,"nothing is hidden from this user");
+			Hide();
+			patient=Patients.GetPat(_patNumChild);
+			TakeRequests();
+			Assert.AreEqual(new DateTime(2015,3,2).ToShortDateString(),Patients.GetBirthdateForPrint(patient));
+			Assert.AreEqual("000002222",PatientRows.WithHiddenValues(patient,HiddenValuesFor.Paper)!.SSN);
+			Assert.AreEqual("GET /patients/"+_patNumChild+"?ForPrint=true",TakeRequests().Distinct().Single());
+			Assert.IsFalse(patient.IsBirthdateTold,"the row itself is as it was");
+			StringAssert.Contains(Assert.Throws<Exception>(() => PatientRows.WithHiddenValues(patient,HiddenValuesFor.Claim)).Message,"Unknown database","a claim is no print");
+		}
+
+		///<summary>What is made for others asks for its purpose. A service that does not know it yet leaves it to the database, and here there is none.</summary>
+		[TestMethod]
+		public void AHealthRecord_AsksForItsPurpose() {
+			Hide();
+			Patient patient=Patients.GetPat(_patNumChild);
+			TakeRequests();
+			int status=200;
+			JsonObject jsonObject=new JsonObject { ["PatNum"]=_patNumChild,["SSN"]="000002222",["Birthdate"]="2015-03-02",["LeftOut"]=new JsonArray(),["Properties"]=new JsonArray() };
+			_server.FuncRaw=x => !x.PathAndQuery.EndsWith("/ForProgramLink",StringComparison.Ordinal) ? null : new FakeRawAnswer { Status=status,
+				ContentType=status==200 ? "application/json" : "application/problem+json",Body=System.Text.Encoding.UTF8.GetBytes((status==200 ? jsonObject
+					: new JsonObject { ["type"]="about:blank",["title"]="Refused",["status"]=status,["code"]="validation_failed" }).ToJsonString()) };
+			foreach(HiddenValuesFor hiddenValuesFor in new[] { HiddenValuesFor.SummaryOfCare,HiddenValuesFor.Immunizations,HiddenValuesFor.Visits }) {
+				Patient patientWhole=PatientRows.WithHiddenValues(patient,hiddenValuesFor)!;
+				Assert.AreEqual("2015 000002222",patientWhole.Birthdate.Year+" "+patientWhole.SSN);
+				StringAssert.Contains(_server.GetRequests().Last().Body,"\""+PatientRows.MEMBER_HEALTH_RECORD+"\":\""+hiddenValuesFor+"\"");
+			}
+			jsonObject.Remove("SSN");
+			Patient patientLab=PatientRows.WithHiddenValues(patient,HiddenValuesFor.LabOrder)!;
+			Assert.AreEqual(2015,patientLab.Birthdate.Year);
+			Assert.ThrowsExactly<ColumnNotKnownException>(() => patientLab.SSN,"a laboratory order has none");
+			Assert.IsFalse(patient.IsBirthdateTold,"the row itself is as it was");
+			status=422;
+			StringAssert.Contains(Assert.Throws<Exception>(() => PatientRows.WithHiddenValues(patient,HiddenValuesFor.Visits)).Message,"Unknown database");
+		}
+
+		///<summary>A text that somebody may write must not tell them what they may not see: the field stays as it is written, never a mask or 1/1/0001, and staff are told before the text is used.</summary>
+		[TestMethod]
+		public void ATextThatNamesAHiddenField_IsNotFilledIn_AndSaysSo() {
+			const string TEXT="Dear [FName], born [Birthdate], [ssn]";
+			Assert.AreEqual("Dear Cal, born "+new DateTime(2015,3,2).ToShortDateString()+", 000002222",Patients.ReplacePatient(TEXT,Patients.GetPat(_patNumChild)));
+			Hide();
+			Assert.AreEqual("Dear Cal, born [Birthdate], [ssn]",Patients.ReplacePatient(TEXT,Patients.GetPat(_patNumChild)));
+			Userod userodWas=Security.CurUser;
+			try {
+				Security.CurUser=new Userod { UserNum=7,UserName="Example" };//without any right
+				UserGroupAttaches.FillCacheFromTable(OpenPmsDentalBusiness.Crud.UserGroupAttachCrud.ListToTable(new List<UserGroupAttach> { new UserGroupAttach { UserGroupAttachNum=1,UserNum=7,UserGroupNum=1 } },"UserGroupAttach"));
+				GroupPermissions.FillCacheFromTable(OpenPmsDentalBusiness.Crud.GroupPermissionCrud.ListToTable(new List<GroupPermission>(),"GroupPermission"));
+				Assert.AreEqual("",Patients.GetHiddenFieldProblem("Dear [FName]"));
+				Assert.AreEqual("This text names the birth date, which you may not see. Ask somebody who may, or take it out.",Patients.GetHiddenFieldProblem("[birthdate_yyyymmdd]"));
+				Assert.AreEqual("the birth date and the Social Security number",Patients.GetHiddenFieldNamed(TEXT));
+				ApiRouting.FuncIsReadRoutedOverride=null;
+				Assert.AreEqual("",Patients.GetHiddenFieldNamed(TEXT),"read from the database, as before");
+			}
+			finally {
+				Security.CurUser=userodWas;
+				GroupPermissions.ClearCache();
+				UserGroupAttaches.ClearCache();
 			}
 		}
 

@@ -807,8 +807,9 @@ namespace OpenPmsDental{
 					comboCorrectionType.SelectedIndex=i;
 				}
 			}
-			textClaimIdOriginal.Text=Claims.ConvertClaimId(_claim,_patient);
-			textClaimIdentifier.Text=string.IsNullOrWhiteSpace(_claim.ClaimIdentifier) ? textClaimIdOriginal.Text : _claim.ClaimIdentifier;
+			textClaimIdOriginal.Text=_claimEditScreen?.Shown?.ClaimIdentifierPrepared??Claims.ConvertClaimId(_claim,_patient);
+			textClaimIdentifier.Text=OpenPmsDentalBusiness.Api.Rows.ApiLeftOut.IsNotKnown(_claim,nameof(Claim.ClaimIdentifier)) ? ""//it has one, which names what this user may not see
+				: string.IsNullOrWhiteSpace(_claim.ClaimIdentifier) ? textClaimIdOriginal.Text : _claim.ClaimIdentifier;
 			textOrigRefNum.Text=_claim.OrigRefNum;
 			_origRefNumShown=textOrigRefNum.Text;//Open PMS (CH-PAYERNUM): an import may fill an empty number while the window is open
 			if(_claim.ShareOfCost > 0) {
@@ -3332,6 +3333,9 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.ClaimSend)) {
 				return;
 			}
+			if(!CanadaL.IsRequestAvailable(this,CanadaL.TextAttachmentsNotAvailable)) {
+				return;
+			}
 			if(!ClaimIsValid()) {
 				return;
 			}
@@ -4198,7 +4202,15 @@ namespace OpenPmsDental{
 			_claim.AccidentST=textAccidentST.Text;
 			_claim.ClinicNum=comboClinic.GetClinicNumToStore(_claim.ClinicNum);
 			_claim.CorrectionType=(ClaimCorrectionType)Enum.GetValues(typeof(ClaimCorrectionType)).GetValue(comboCorrectionType.SelectedIndex);
-			_claim.ClaimIdentifier=string.IsNullOrWhiteSpace(textClaimIdentifier.Text) ? Claims.ConvertClaimId(_claim,_patient) : textClaimIdentifier.Text;
+			if(!string.IsNullOrWhiteSpace(textClaimIdentifier.Text)) {
+				_claim.ClaimIdentifier=textClaimIdentifier.Text;
+			}
+			else if(_claimEditScreen?.Shown?.ClaimIdentifierPrepared!=null) {
+				_claim.ClaimIdentifier="";//the save fills it in, or leaves one that was not told as it is
+			}
+			else if(Claims.ConvertClaimId(_claim,_patient) is string claimIdentifier && claimIdentifier!="") {//else this user may not see what the prepared one says
+				_claim.ClaimIdentifier=claimIdentifier;
+			}
 			_claim.OrigRefNum=textOrigRefNum.Text;
 			if(_claim.OrigRefNum=="" && _origRefNumShown=="" && _claim.ClaimNum!=0) {
 				//Open PMS (CH-PAYERNUM): keep the payer's number a 277 or ERA import saved while the window was open (the save writes the whole row).

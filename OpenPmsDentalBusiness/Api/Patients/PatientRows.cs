@@ -17,16 +17,22 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 	///<summary>What a birth date or a Social Security number is needed for although the user may not see it, and the API's plain answer is without it. For each the program reads the patient from the database until
 	///an operation carries it. Only for a user without PatientDOBView or PatientSSNView: everybody else's rows come from the API.</summary>
 	public enum HiddenValuesFor {
-		///<summary>What is printed is printed in full (owner, 2026-12-27). Until getPatient answers for paper.</summary>
+		///<summary>What is printed is printed in full (owner, 2026-12-27): getPatient answers for paper, and enters in the Audit Trail that it did. For nothing else than what goes onto paper now.</summary>
 		Paper,
 		///<summary>A claim form, a claim or a question about coverage that the program writes itself.</summary>
 		Claim,
-		///<summary>A message to another program by the practice's HL7 interface, or a health record for another practice or an authority.</summary>
+		///<summary>A message to another program by the practice's HL7 interface, and the Infobutton's request.</summary>
 		Message,
-		///<summary>Electronic prescriptions: the service finds the patient by them.</summary>
+		///<summary>A health record (CCD): the patient's birth date and Social Security number.</summary>
+		SummaryOfCare,
+		///<summary>Immunizations for a registry (VXU): both.</summary>
+		Immunizations,
+		///<summary>A visit for an authority's observation of syndromes (ADT): both.</summary>
+		Visits,
+		///<summary>A laboratory order or result (ORU): the birth date.</summary>
+		LabOrder,
+		///<summary>Electronic prescriptions, by the program link of the service: the birth date.</summary>
 		Prescription,
-		///<summary>A letter or an e-mail whose text names the field, and the birth date that goes with a picture to be analysed.</summary>
-		Letter,
 		///<summary>The age on another day than today, where the program works it out itself.</summary>
 		AgeOnADay,
 		///<summary>A school screening keeps the birth date itself. Until its save takes it from the patient.</summary>
@@ -39,8 +45,10 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 
 	///<summary>Each method throws ApiException when the API refuses or does not answer.</summary>
 	public static class PatientRows {
-		///<summary>Inside KeepWhole, for its own thread and what it starts.</summary>
-		private static readonly AsyncLocal<int> _asyncLocalKeptWhole=new AsyncLocal<int>();
+		///<summary>In getPatientForProgramLink's request, in place of a program link.</summary>
+		public const string MEMBER_HEALTH_RECORD="HealthRecord";
+		///<summary>Inside KeepWhole: what for, on its own thread and in what it starts.</summary>
+		private static readonly AsyncLocal<HiddenValuesFor?> _asyncLocalKeptWhole=new AsyncLocal<HiddenValuesFor?>();
 
 		///<summary>What Patients.GetLim gives.</summary>
 		public static readonly IReadOnlyList<string> ColumnsLim=new[] { nameof(DbPatient.PatNum),nameof(DbPatient.LName),nameof(DbPatient.FName),nameof(DbPatient.MiddleI),nameof(DbPatient.Preferred),
@@ -48,7 +56,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 
 		///<summary>Whether the plain readers of patients ask the API. Not inside PatientCalls.KeepDirect: a save that writes the tables itself works on the database's rows.</summary>
 		public static bool IsOn() {
-			return !PatientCalls.IsKeptDirect && !(_asyncLocalKeptWhole.Value>0 && IsSomethingHidden()) && ApiRouting.IsReadRouted(ApiArea.Patients);
+			return !PatientCalls.IsKeptDirect && !(_asyncLocalKeptWhole.Value!=null && _asyncLocalKeptWhole.Value!=HiddenValuesFor.Paper && IsSomethingHidden()) && ApiRouting.IsReadRouted(ApiArea.Patients);
 		}
 
 		#region What is hidden, and needed all the same
@@ -57,20 +65,26 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			return !Security.IsAuthorized(EnumPermType.PatientDOBView,true) || !Security.IsAuthorized(EnumPermType.PatientSSNView,true);
 		}
 
-		///<summary>For a piece of work that reads its patients itself: until the result is disposed, the plain readers of patients ask the database, on this thread and in what it starts, when the API hides
-		///something from this user. The values go where hiddenValuesFor says and nowhere else.</summary>
+		///<summary>For a piece of work that reads its patients itself: until the result is disposed, when the API hides something from this user, Patients.GetPat has the patient whole for paper, and for the
+		///other purposes the plain readers of patients ask the database; on this thread and in what it starts. The values go where hiddenValuesFor says and nowhere else.</summary>
 		public static IDisposable KeepWhole(HiddenValuesFor hiddenValuesFor) {
-			_asyncLocalKeptWhole.Value++;
-			return new KeptWhole();
+			HiddenValuesFor? hiddenValuesForBefore=_asyncLocalKeptWhole.Value;
+			_asyncLocalKeptWhole.Value=hiddenValuesFor;
+			return new KeptWhole(hiddenValuesForBefore);
 		}
 
 		private sealed class KeptWhole:IDisposable {
+			private readonly HiddenValuesFor? _hiddenValuesForBefore;
 			private bool _isDisposed;
+
+			public KeptWhole(HiddenValuesFor? hiddenValuesForBefore) {
+				_hiddenValuesForBefore=hiddenValuesForBefore;
+			}
 
 			public void Dispose() {
 				if(!_isDisposed) {
 					_isDisposed=true;
-					_asyncLocalKeptWhole.Value--;
+					_asyncLocalKeptWhole.Value=_hiddenValuesForBefore;
 				}
 			}
 		}
@@ -81,10 +95,8 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			if(patient==null || (patient.IsBirthdateTold && !patient.IsSsnMasked)) {
 				return patient;
 			}
-			DbPatient patientWhole;
-			using(PatientCalls.KeepDirect()) {
-				patientWhole=OpenPmsDentalBusiness.Patients.GetPat(patient.PatNum);
-			}
+			bool isApiAsked=!PatientCalls.IsKeptDirect && ApiRouting.IsReadRouted(ApiArea.Patients);
+			DbPatient? patientWhole=isApiAsked && hiddenValuesFor==HiddenValuesFor.Paper ? GetForPaper(patient.PatNum) : (isApiAsked ? GetForPurpose(patient,hiddenValuesFor) : null)??GetFromDatabase(patient.PatNum);
 			if(patientWhole==null) {//gone meanwhile
 				return patient;
 			}
@@ -93,16 +105,71 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 				PatientEditReads.TellBirthdate(patientCopy,patientWhole.Birthdate);
 				patientCopy.AgeTold=null;
 			}
-			if(patient.IsSsnMasked) {
+			if(patient.IsSsnMasked && patientWhole.SSN!=null) {//else this purpose does not need it, and it stays an error to read
 				patientCopy.SSN=patientWhole.SSN;
 			}
 			return patientCopy;
+		}
+
+		///<summary>The two values for what the program makes for others, by getPatientForProgramLink, which writes its line in the Audit Trail first and says which of the two the purpose gets. Null: nothing
+		///of the API answers this purpose yet, or this service does not know it.</summary>
+		private static DbPatient? GetForPurpose(DbPatient patient,HiddenValuesFor hiddenValuesFor) {
+			bool isSsnNeeded=hiddenValuesFor==HiddenValuesFor.SummaryOfCare || hiddenValuesFor==HiddenValuesFor.Immunizations || hiddenValuesFor==HiddenValuesFor.Visits;
+			JsonObject jsonObjectBody;
+			if(isSsnNeeded || hiddenValuesFor==HiddenValuesFor.LabOrder) {
+				jsonObjectBody=new JsonObject { [MEMBER_HEALTH_RECORD]=hiddenValuesFor.ToString() };
+			}
+			else if(hiddenValuesFor==HiddenValuesFor.Prescription) {
+				jsonObjectBody=new JsonObject { ["ProgramNum"]=OpenPmsDentalBusiness.Programs.GetProgramNum(ProgramName.eRx) };
+			}
+			else {
+				return null;
+			}
+			PatientForProgramLink patientForProgramLink;
+			try {
+				//For a clone the service answers its original, whose two values are the clone's too.
+				patientForProgramLink=SetupListCalls.GetSession().Send<PatientForProgramLink>(new ApiCall(ApiOperations.GetPatientForProgramLink) {
+					PathValues=SetupListCalls.Path(nameof(DbPatient.PatNum),patient.PatNum),Body=jsonObjectBody,IsAnswerSecret=true }).Value!;
+			}
+			catch(ApiException ex) when(ex.Status==400 || ex.Status==422) {//FALLBACK until getPatientForProgramLink.HealthRecord
+				return null;
+			}
+			if((!patient.IsBirthdateTold && patientForProgramLink.Birthdate==null) || (isSsnNeeded && patient.IsSsnMasked && patientForProgramLink.SSN==null)) {
+				return null;//FALLBACK until getPatientForProgramLink.HealthRecord: the service does not know yet what this sends
+			}
+			return new DbPatient { PatNum=patient.PatNum,Birthdate=patientForProgramLink.Birthdate?.ToDateTime(TimeOnly.MinValue)??DateTime.MinValue,SSN=patientForProgramLink.SSN };
+		}
+
+		private static DbPatient? GetFromDatabase(long patNum) {
+			using IDisposable keptDirect=PatientCalls.KeepDirect();
+			return OpenPmsDentalBusiness.Patients.GetPat(patNum);
+		}
+
+		///<summary>The patient whole, for what is being printed. The pages of one print ask once (ApiClickMemory): each question is a line in the Audit Trail.</summary>
+		private static DbPatient? GetForPaper(long patNum) {
+			string operationId=ApiOperations.GetPatient.OperationId;
+			JsonObject jsonObject;
+			try {
+				jsonObject=ApiClickMemory.Send(SetupListCalls.GetSession(),new ApiCall(ApiOperations.GetPatient) { PathValues=SetupListCalls.Path(nameof(DbPatient.PatNum),patNum),
+					Query=new[] { new KeyValuePair<string,string>("ForPrint","true") } });
+			}
+			catch(ApiException ex) when(ex.Status==404 && ex.Code=="not_found") {
+				return null;
+			}
+			DbPatient patient=(DbPatient)ApiRowValues.FromRead(ApiRowTables.Get<DbPatient>(),jsonObject,operationId);
+			if(patient.PatNum!=patNum) {
+				throw ApiRowValues.MakeInvalidAnswer(operationId,nameof(DbPatient.PatNum));
+			}
+			if(!patient.IsBirthdateTold || patient.IsSsnMasked) {//FALLBACK until getPatient.ForPrint: a service that does not know the parameter answers as without it
+				return GetFromDatabase(patNum);
+			}
+			return patient;
 		}
 		#endregion What is hidden, and needed all the same
 
 		///<summary>Null when there is none.</summary>
 		public static DbPatient? Get(long patNum) {
-			return ApiRows.Get<DbPatient>(patNum);
+			return patNum>0 && _asyncLocalKeptWhole.Value==HiddenValuesFor.Paper && IsSomethingHidden() ? GetForPaper(patNum) : ApiRows.Get<DbPatient>(patNum);
 		}
 
 		///<summary>In the order of their numbers, each once. The API's list leaves deleted patients out unless they are asked for, and the database's does not: those that are missing are asked for once more.</summary>

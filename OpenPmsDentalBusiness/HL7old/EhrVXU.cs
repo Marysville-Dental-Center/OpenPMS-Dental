@@ -28,7 +28,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 		///A list of vaccines is passed in so the user can select a subset of vaccines to send for the patient.
 		///Throws an exception if validation fails.</summary>
 		public EhrVXU(Patient pat,List<VaccinePat> vaccines) {
-			pat=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(pat,OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Message);
+			pat=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(pat,OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Immunizations);
 			string errors=Validate(pat,vaccines);
 			if(errors!="") {
 				throw new Exception(errors);

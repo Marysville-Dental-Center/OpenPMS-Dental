@@ -13,6 +13,7 @@ using System.Linq;
 using System.Text.Json.Nodes;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Rows;
 using B=OpenPmsDentalBusiness;
 
 namespace OpenPmsApi.Tests {
@@ -338,6 +339,22 @@ namespace OpenPmsApi.Tests {
 			Fake.AnswerProblem("saveClaimEdit",422,"plan_dropped","You cannot recalculate estimates for an insurance plan that has been dropped.");
 			Assert.IsFalse(B.ClaimsEditRouted.SaveClaim(MakeClaim(),null,null,null,null,Ask,out string errorText,isRecalculate:true));
 			Assert.AreEqual("You cannot recalculate estimates for an insurance plan that has been dropped.\r\n"+FakeClaimsApi.DetailUnnamed,errorText);
+		}
+
+		///<summary>Empty, the save fills the identifier in. One that the answer was without is not empty: it is left out, and the stored one stays.</summary>
+		[TestMethod]
+		public void TheIdentifier_IsSentEmpty_ButNotWhenItWasNotTold() {
+			ApiRowTable apiRowTable=ApiRowTables.Get<B.Claim>();
+			B.Claim claimFull=(B.Claim)ApiRowTableTests.MakeFull(apiRowTable,1);
+			claimFull.ClaimIdentifier="";
+			Assert.AreEqual("",(string?)B.ClaimsEditRouted.MakeClaimEditSaveJson(claimFull,null,null,null,null)["ClaimIdentifier"]);
+			claimFull.ClaimIdentifier="EX-20150302-77";
+			System.Text.Json.Nodes.JsonObject jsonObject=ApiRowValues.ToJson(apiRowTable,claimFull);
+			jsonObject.Remove("ClaimIdentifier");
+			B.Claim claim=(B.Claim)ApiRowValues.FromRead(apiRowTable,jsonObject,"getClaimEdit");
+			Assert.IsFalse(B.ClaimsEditRouted.MakeClaimEditSaveJson(claim.Copy(),null,null,null,null).ContainsKey("ClaimIdentifier"));
+			claim.ClaimIdentifier="TYPED";
+			Assert.AreEqual("TYPED",(string?)B.ClaimsEditRouted.MakeClaimEditSaveJson(claim,null,null,null,null)["ClaimIdentifier"]);
 		}
 
 		[TestMethod]

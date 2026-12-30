@@ -105,6 +105,10 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please enter a font size.");
 				return;
 			}
+			if(textTextShowing.Text!=MountItemCur.TextShowing && Patients.GetHiddenFieldNamed(textTextShowing.Text)!="") {//one that stands there already does not keep anybody from the rest
+				MessageBox.Show(Patients.GetHiddenFieldProblem(textTextShowing.Text));
+				return;
+			}
 			MountItem mountItemOld=MountItemCur.Copy();
 			try{
 				MountItemCur.ToothNumbers=Tooth.ParseRange(textToothNumbers.Text);

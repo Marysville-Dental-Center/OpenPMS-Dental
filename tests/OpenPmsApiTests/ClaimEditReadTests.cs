@@ -265,6 +265,22 @@ namespace OpenPmsApi.Tests {
 				CollectionAssert.AreEqual(new[] { CallOf(_claimEditDb.ClaimNumSent),"POST /claims/"+_claimEditDb.ClaimNumSent+"/TakeEditLock" },claimRig.TakeCalls());
 			});
 		}
+
+		///<summary>The identifier that the practice's prefix gives comes with the claim. One that this user may not see is neither shown nor made here: the save sends an empty one, which the service fills in.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ThePreparedIdentifier_ComesWithTheClaim_AndAWithheldOneIsNotShown() {
+			WindowRig.Run(() => {
+				foreach((string prepared,string own,string expected) in new[] { ("EX-77","","EX-77|EX-77"),("EX-77","OWN-1","EX-77|OWN-1"),("","","|"),("","OWN-1","|OWN-1") }) {
+					using ClaimRig claimRig=new ClaimRig(isApi:true);
+					ClaimEditFacts claimEditFacts=claimRig.FactsOf(_claimEditDb.ClaimNumSent);
+					claimEditFacts.ClaimIdentifierPrepared=prepared;
+					claimEditFacts.Claim.ClaimIdentifier=own;
+					claimRig.Show(_claimEditDb.ClaimNumSent);
+					Assert.AreEqual(expected,WindowRig.Get<Control>(claimRig.Window,"textClaimIdOriginal").Text+"|"+WindowRig.Get<Control>(claimRig.Window,"textClaimIdentifier").Text);
+				}
+			});
+		}
 		#endregion Both ways
 
 		#region One person at a time

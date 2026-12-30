@@ -46,6 +46,9 @@ namespace OpenPmsApi.Tests {
 		public int CountInUse { get; set; }=1;
 		///<summary>The columns that no answer has. The ETag is the whole row's.</summary>
 		public HashSet<string> ColumnsLeftOut { get; set; }=new HashSet<string>();
+
+		///<summary>What a get with ForPrint=true answers instead of the row, whole. By the row's key; for any other it is answered as without the parameter, as by an older service.</summary>
+		public Dictionary<long,JsonObject> DictForPrint { get; }=new Dictionary<long,JsonObject>();
 		///<summary>This many of the next writes are carried out and then their connection aborted, as answers lost on the wire.</summary>
 		public int CountAnswersToLose { get; set; }
 		///<summary>The next replace adds its first new row and then fails, as a service stopped part-way.</summary>
@@ -147,6 +150,11 @@ namespace OpenPmsApi.Tests {
 						Action? action=ActionBeforeWrite;
 						ActionBeforeWrite=null;
 						action?.Invoke();
+					}
+					if(method=="GET" && recordedRequest.PathAndQuery.EndsWith("?ForPrint=true",StringComparison.Ordinal)
+						&& DictForPrint.TryGetValue(long.Parse(path.Substring(path.LastIndexOf('/')+1),CultureInfo.InvariantCulture),out JsonObject? jsonObjectForPrint))
+					{
+						return LoseOrAnswer(method,200,jsonObjectForPrint.ToJsonString(),"",false);
 					}
 					(int status,JsonObject? jsonObject)=Carry(method,path,recordedRequest);
 					string body=jsonObject==null ? "" : LeaveOut(jsonObject).ToJsonString();

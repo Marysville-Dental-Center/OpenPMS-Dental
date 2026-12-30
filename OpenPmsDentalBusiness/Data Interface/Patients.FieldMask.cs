@@ -29,5 +29,29 @@ namespace OpenPmsDentalBusiness {
 			Meth.NoCheckMiddleTierRole();
 			return IsSsnHidden() ? SSNFormatHelper(ssn??"",true) : ssn??"";
 		}
+
+		///<summary>Of a text that is filled in for a patient (an e-mail, a mount's text, the prefix of claims' identifiers): the names of the fields that this user may not see, else "". Read through the
+		///OpenPMS API such a field is not filled in, and never by a mask: whoever may write a text would only have to name the field to read it. A program link's texts are not meant: they go to the other
+		///program whole.</summary>
+		public static string GetHiddenFieldNamed(string? text) {
+			Meth.NoCheckMiddleTierRole();
+			if(string.IsNullOrEmpty(text) || !Api.ApiRouting.IsReadInThisBuild(Api.ApiArea.Patients)) {
+				return "";
+			}
+			bool isBirthdate=text.Contains("[Birthdate]",StringComparison.OrdinalIgnoreCase) || text.Contains("[Birthdate_yyyyMMdd]",StringComparison.OrdinalIgnoreCase);
+			bool isBirthdateNamed=isBirthdate && !Security.IsAuthorized(EnumPermType.PatientDOBView,true);
+			bool isSsnNamed=text.Contains("[SSN]",StringComparison.OrdinalIgnoreCase) && !Security.IsAuthorized(EnumPermType.PatientSSNView,true);
+			if(isBirthdateNamed && isSsnNamed) {
+				return Lans.g("Patients","the birth date and the Social Security number");
+			}
+			return isBirthdateNamed ? Lans.g("Patients","the birth date") : isSsnNamed ? Lans.g("Patients","the Social Security number") : "";
+		}
+
+		///<summary>What staff read before such a text is sent or saved; "" when it names no such field.</summary>
+		public static string GetHiddenFieldProblem(string? text) {
+			Meth.NoCheckMiddleTierRole();
+			string named=GetHiddenFieldNamed(text);
+			return named=="" ? "" : Lans.g("Patients","This text names")+" "+named+Lans.g("Patients",", which you may not see. Ask somebody who may, or take it out.");
+		}
 	}
 }

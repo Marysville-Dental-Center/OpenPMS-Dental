@@ -34,21 +34,23 @@ The API leaves a patient's birth date out for a user without `PatientDOBView`, a
 
 ### Needed all the same
 
-The program does more with the two values than show them, for every user: what is printed is printed in full, and a claim or a message has them whole. Until an operation carries them for such a purpose, the program reads that patient from the database, and only when the user lacks one of the two rights:
+The program does more with the two values than show them, for every user: what is printed is printed in full, and a claim or a message has them whole. Paper has its answer: `getPatient` with `ForPrint=true`, which the service enters in the Audit Trail. For the other purposes the program reads that patient from the database until an operation carries them. Both only when the user lacks one of the two rights:
 
 | `HiddenValuesFor` | Where | Ends with |
 |---|---|---|
-| `Paper` | the headings of Medical, the chart's notes, treatment plans, images and perio charts, and the banner over an image capture | an answer of `getPatient` for paper |
-| `Claim` | the paper form, a batch and its check, where the program writes them itself; Canada's claims, questions about coverage and their printout; the attachments and checks of ClaimConnect and EDS | the server's files and forms |
-| `Message` | the practice's own HL7 messages, health records, immunization and laboratory messages, the Infobutton's request | the server's messages |
-| `Prescription` | the patient's data for electronic prescriptions | |
-| `Letter` | an e-mail or letter whose text names one of the fields; the birth date that goes with a picture to be analysed | |
+| `Paper` | the headings of Medical, the chart's notes, treatment plans, images and perio charts, the banner over an image capture, the fields of a sheet that the program fills itself, Canada's printed forms | done: `getPatient` with `ForPrint`; a service without the parameter is noticed by its answer, and then the database is asked |
+| `Claim` | the paper form, a batch and its check, where the program writes them itself; Canada's claims, questions about coverage; the attachments and checks of ClaimConnect and EDS | the server's files and forms |
+| `Message` | the practice's own HL7 messages (a practice that uses them stays on the version before), the Infobutton's request | the server's messages; `AgeYears` and `AgeMonths` for the Infobutton |
+| `SummaryOfCare`, `Immunizations`, `Visits`, `LabOrder` | the health records and messages that the program makes: both values, for `LabOrder` the birth date | `getPatientForProgramLink` with `HealthRecord` in place of the link; until the service knows it, the database |
+| `Prescription` | the patient's data for electronic prescriptions that this computer sends | `getPatientForProgramLink` with the link of the prescriptions |
 | `AgeOnADay` | vital signs on the day of the exam, the growth chart, the minors of an eForm on the form's day, child recalls, the age limit of a planned procedure | an age, or the decision, with the row that has the day |
 | `Screening` | a school screening, which keeps the birth date | the server's save taking it from the patient |
 | `Collections` | the placement of an account that the program sends itself | |
 | `Masking` | to find the value in a message's text and hide it there | |
 
-`PatientRows.WithHiddenValues(patient, purpose)` completes one patient that is handed over. `PatientRows.KeepWhole(purpose)` is for work that reads its patients itself: inside it the plain readers of patients keep the database. Neither is for a window. A program link asks `getPatientForProgramLink`.
+`PatientRows.WithHiddenValues(patient, purpose)` completes one patient that is handed over. `PatientRows.KeepWhole(purpose)` is for work that reads its patients itself: inside it `Patients.GetPat` asks for paper, and for the other purposes the plain readers of patients keep the database. Neither is for a window. A program link asks `getPatientForProgramLink`, and so does the analysis of a picture by Pearl.
+
+**A text that somebody writes** is no such purpose: whoever may write an e-mail or a mount's text would only have to name `[SSN]` in it to read one. For a user without the right `[Birthdate]`, `[Birthdate_yyyyMMdd]` and `[SSN]` stay as they are written, never as a mask, and the program says before the text is saved or sent that it names what this user may not see (`Patients.GetHiddenFieldProblem`). The prefix of claims' identifiers can name them too: for such a user the prepared identifier is neither shown nor stored, and the claim keeps the one it has.
 
 ## Patients
 
@@ -217,7 +219,7 @@ The run that makes and sends predeterminations (`PredetPreAuths.Run`, also at si
 ## Requests to Canadian networks
 
 Insurance Claims offers three: outstanding transactions, payment reconciliation and summary reconciliation (`FormCanadaOutstandingTransactions`, `FormCanadaPaymentReconciliation`, `FormCanadaSummaryReconciliation`).
-Each sends a message and stores the transactions with their answers, and the API has no operation for them. While the claims are read through the API the menu says that they aren't available yet (`CanadaL`), before a window opens.
+Each sends a message and stores the transactions with their answers, and the API has no operation for them. While the claims are read through the API the menu says that they aren't available yet (`CanadaL`), before a window opens. The same is said for the attachments of a claim (Edit Claim) and for a question about eligibility (Edit Insurance Plan) to a Canadian network, in their own words.
 
 ## Sheets that show an image
 

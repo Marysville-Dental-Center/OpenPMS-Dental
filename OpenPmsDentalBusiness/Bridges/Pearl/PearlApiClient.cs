@@ -42,6 +42,11 @@ namespace OpenPmsDentalBusiness.Pearl {
 			}
 		}
 
+		///<summary>PLAIN-READS: Pearl gets the birth date from every user, as each program link sends what it sends (owner, 2026-12-28).</summary>
+		private static Patient GetPatientForLink(Patient patient) {
+			return patient.IsBirthdateTold ? patient : Api.ProgramLinks.BridgeReads.AskPatient(Programs.GetCur(ProgramName.Pearl),patient.PatNum,isOriginalOfClone:false)??patient;
+		}
+
 		///<summary>Attempts to upload an image to Pearl and Amazon for the given bitmap. Throws exceptions.</summary>
 		public string SendOneImageToPearl(long docNum,Bitmap bitmap,Patient patient) {
 			if(bitmap==null) {
@@ -62,7 +67,7 @@ namespace OpenPmsDentalBusiness.Pearl {
 				patient_id=patient.PatNum.ToString(),
 				study_date=DateTime.Now.ToString("yyyy-MM-dd"),
 				patient_name=patient.GetNameLF(),
-				patient_dob=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(patient,OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Letter).Birthdate.ToString("yyyy-MM-dd"),
+				patient_dob=GetPatientForLink(patient).Birthdate.ToString("yyyy-MM-dd"),
 				office_id=officeId,
 				organization_id=organizationId
 			});

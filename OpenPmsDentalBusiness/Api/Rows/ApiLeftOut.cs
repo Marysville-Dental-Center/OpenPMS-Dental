@@ -5,6 +5,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json.Nodes;
+using DbClaim=OpenPmsDentalBusiness.Claim;
 using DbClearinghouse=OpenPmsDentalBusiness.Clearinghouse;
 
 namespace OpenPmsDentalBusiness.Api.Rows {
@@ -14,6 +15,7 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 	public static class ApiLeftOut {
 		private static readonly Dictionary<Type,string[]> _dictColumns=new Dictionary<Type,string[]> {
 			[typeof(Account)]=new[] { nameof(Account.BankNumber) },
+			[typeof(DbClaim)]=new[] { nameof(DbClaim.ClaimIdentifier) },//the practice's prefix can name a birth date
 			[typeof(DbClearinghouse)]=new[] { nameof(DbClearinghouse.ISA02),nameof(DbClearinghouse.ISA04),nameof(DbClearinghouse.SenderTIN),nameof(DbClearinghouse.LocationID) },
 			[typeof(Clinic)]=new[] { nameof(Clinic.BankNumber) },
 			[typeof(EhrProvKey)]=new[] { nameof(EhrProvKey.ProvKey) },

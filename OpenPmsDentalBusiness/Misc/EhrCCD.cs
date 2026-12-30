@@ -140,7 +140,7 @@ namespace OpenPmsDentalBusiness {
 		{
 			using IDisposable disposableCodes=Api.SetupLists.CodeSystemReads.Remember();//READS-CLINICAL
 			Medications.RefreshCache();
-			pat=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(pat,OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Message);
+			pat=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(pat,OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.SummaryOfCare);
 			string strErrors="";
 			List<string> listWarnings=new List<string>();
 			if(canValidate) {

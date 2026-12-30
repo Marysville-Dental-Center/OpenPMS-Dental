@@ -234,6 +234,7 @@ namespace OpenPmsDentalBusiness {
 			if(patient==null) {
 				throw new Exception(Lans.g("Erx","Patient not found."));
 			}
+			patient=Api.PatientsArea.PatientRows.WithHiddenValues(patient,Api.PatientsArea.HiddenValuesFor.Prescription);
 			if(patient.Birthdate.Year<1880) {
 				throw new ODException(Lans.g("Erx","Patient birthdate missing."));
 			}

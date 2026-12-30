@@ -25,7 +25,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 			//	throw new ApplicationException("Lab panel must have exactly one lab result.");
 			//}
 			//LabResult labresult=labresultList[0];
-			Patient pat=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(Patients.GetPat(panels[0].PatNum),OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Message);
+			Patient pat=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(Patients.GetPat(panels[0].PatNum),OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.LabOrder);
 			msg=new MessageHL7(MessageTypeHL7.ORU);
 			MSH();
 			PID(pat);

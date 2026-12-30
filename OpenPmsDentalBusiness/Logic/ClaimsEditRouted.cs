@@ -126,7 +126,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			//G20 (OpenPMS-Dental-API 2bbb8e5): the claim's columns Claims.Update writes that ClaimUpdate does not carry, beside it.
 			jsonObject["CorrectionType"]=claim.CorrectionType.ToString();
-			jsonObject["ClaimIdentifier"]=claim.ClaimIdentifier??"";
+			if(!Api.Rows.ApiLeftOut.IsNotKnown(claim,nameof(Claim.ClaimIdentifier))) {//an empty one is filled in by the save, and one that is left out stays as it is stored
+				jsonObject["ClaimIdentifier"]=claim.ClaimIdentifier??"";
+			}
 			jsonObject["OrigRefNum"]=claim.OrigRefNum??"";
 			jsonObject["AttachedImages"]=Math.Max(0,claim.AttachedImages);
 			jsonObject["AttachedModels"]=Math.Max(0,claim.AttachedModels);

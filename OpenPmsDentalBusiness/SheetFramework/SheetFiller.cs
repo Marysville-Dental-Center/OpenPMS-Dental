@@ -502,9 +502,8 @@ namespace OpenPmsDentalBusiness {
 				}
 				#endregion
 				#region Birthdate
-				birthdate=patient.Birthdate.ToShortDateString();
-				if(patient.Birthdate.Year<1880) {
-					birthdate="";
+				if(!patient.IsBirthdateTold || patient.Birthdate.Year>=1880) {
+					birthdate=GetBirthdateText(patient,listEnumStaticTextFields.Contains(EnumStaticTextField.Birthdate),sheetType);
 				}
 				#endregion
 				#region Date First Visit
@@ -606,7 +605,7 @@ namespace OpenPmsDentalBusiness {
 					subscriber=Patients.GetPat(sub.Subscriber);
 				}
 				if(subscriber!=null) {
-					insSubBirthDate=subscriber.Birthdate.ToShortDateString();
+					insSubBirthDate=GetBirthdateText(subscriber,listEnumStaticTextFields.Contains(EnumStaticTextField.insSubBirthDate),sheetType);
 				}
 				InsPlan plan=null;
 				if(sub!=null) {
@@ -713,7 +712,7 @@ namespace OpenPmsDentalBusiness {
 						subscriber2=Patients.GetPat(sub.Subscriber);
 					}
 					if(subscriber2!=null) {
-						ins2SubBirthDate=subscriber2.Birthdate.ToShortDateString();
+						ins2SubBirthDate=GetBirthdateText(subscriber2,listEnumStaticTextFields.Contains(EnumStaticTextField.ins2SubBirthDate),sheetType);
 					}
 					carrier=Carriers.GetCarrier(plan.CarrierNum);
 					carrier2Name=carrier.CarrierName;
@@ -1221,7 +1220,7 @@ namespace OpenPmsDentalBusiness {
 					case EnumStaticTextField.salutation: staticTextReplacement.NewValue=patient.GetSalutation(); break;
 					case EnumStaticTextField.serviceNote: staticTextReplacement.NewValue=serviceNote; break;
 					case EnumStaticTextField.siteDescription: staticTextReplacement.NewValue=Sites.GetDescription(patient.SiteNum); break;
-					case EnumStaticTextField.SSN: staticTextReplacement.NewValue=patient.SSN; break;
+					case EnumStaticTextField.SSN: staticTextReplacement.NewValue=GetSsnText(patient,sheetType); break;
 					case EnumStaticTextField.subscriberID: staticTextReplacement.NewValue=subscriberId; break;
 					case EnumStaticTextField.subscriber2ID: staticTextReplacement.NewValue=subscriber2Id; break;
 					case EnumStaticTextField.subscriberNameFL: staticTextReplacement.NewValue=subscriberNameFL; break;
@@ -1242,6 +1241,21 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Takes a list of replacements and actually performs the replacement within all the Sheet fields.</summary>
+		///<summary>PLAIN-READS: a birth date for a sheet's text; "" when the text does not name it. What the user may not see is asked for only for paper; on a dashboard, a screen, it is the mask.</summary>
+		private static string GetBirthdateText(Patient patient,bool isNamed,SheetTypeEnum sheetTypeEnum) {
+			if(!isNamed) {
+				return "";
+			}
+			if(!patient.IsBirthdateTold && sheetTypeEnum==SheetTypeEnum.PatientDashboardWidget) {
+				return Patients.GetBirthdateMask();
+			}
+			return Patients.GetBirthdateForPrint(patient);
+		}
+
+		private static string GetSsnText(Patient patient,SheetTypeEnum sheetTypeEnum) {
+			return sheetTypeEnum==SheetTypeEnum.PatientDashboardWidget ? patient.SsnShown : Api.PatientsArea.PatientRows.WithHiddenValues(patient,Api.PatientsArea.HiddenValuesFor.Paper).SSN;
+		}
+
 		///<summary>PII-MASK: a dashboard is a screen, so it shows birth dates and the Social Security number as every screen does. Any other sheet is paper.</summary>
 		private static void HideForScreen(List<StaticTextReplacement> listStaticTextReplacements) {
 			bool isBirthdateHidden=Patients.IsBirthdateHidden();
@@ -3766,7 +3780,7 @@ namespace OpenPmsDentalBusiness {
 						else {
 							value+="\r\n"+clinic.Phone;
 						}
-						value+="\r\n"+pat.GetNameFLFormal()+", DOB "+pat.Birthdate.ToShortDateString();
+						value+="\r\n"+pat.GetNameFLFormal()+", DOB "+Patients.GetBirthdateForPrint(pat);
 						if(treatPlan.ResponsParty!=0) {
 							value+="\r\n"+Lans.g("ContrTreat","Responsible Party")+": "+Patients.GetLim(treatPlan.ResponsParty).GetNameFL();
 						}

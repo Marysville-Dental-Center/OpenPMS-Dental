@@ -1278,18 +1278,6 @@ namespace OpenPmsDentalBusiness {
 			return PatientLinks.ArePatientsClonesOfEachOther(patNum1,patNum2);
 		}
 
-		///<summary>For a text that names neither field: the row with empty ones, so that nothing is asked for them.</summary>
-		private static Patient WithoutHiddenValues(Patient patient) {
-			Meth.NoCheckMiddleTierRole();
-			if(patient.IsBirthdateTold && !patient.IsSsnMasked) {
-				return patient;
-			}
-			Patient patientCopy=patient.Copy();
-			PatientEditReads.TellBirthdate(patientCopy,DateTime.MinValue);
-			patientCopy.SSN="";
-			return patientCopy;
-		}
-
 		///<summary>Replaces all patient fields in the given message with the given patient's information.  Returns the resulting string.
 		///Replaces: [FName], [LName], [LNameLetter], [NameF], [NameFL], [PatNum], 
 		///[ChartNumber], [HmPhone], [WkPhone], [WirelessPhone], [ReferredFromProvNameFL], etc.</summary>
@@ -1297,7 +1285,6 @@ namespace OpenPmsDentalBusiness {
 			if(pat==null) {
 				return message;
 			}
-			pat=message.Contains("[Birthdate") || message.Contains("[SSN]") ? PatientRows.WithHiddenValues(pat,HiddenValuesFor.Letter) : WithoutHiddenValues(pat);
 			//Use patient's preferred name if they have one, otherwise default to first name.
 			string strPatPreferredOrFName=pat.FName;
 			if(!string.IsNullOrWhiteSpace(pat.Preferred)) {
@@ -1324,9 +1311,13 @@ namespace OpenPmsDentalBusiness {
 			ReplaceTags.ReplaceOneTag(template,"[ProvNum]",pat.PriProv.ToString(),emailType);
 			ReplaceTags.ReplaceOneTag(template,"[ClinicNum]",pat.ClinicNum.ToString(),emailType);
 			ReplaceTags.ReplaceOneTag(template,"[WirelessPhone]",pat.WirelessPhone,emailType);
-			ReplaceTags.ReplaceOneTag(template,"[Birthdate]",pat.Birthdate.ToShortDateString(),emailType);
-			ReplaceTags.ReplaceOneTag(template,"[Birthdate_yyyyMMdd]",pat.Birthdate.ToString("yyyyMMdd"),emailType);
-			ReplaceTags.ReplaceOneTag(template,"[SSN]",pat.SSN,emailType);
+			if(pat.IsBirthdateTold) {//PLAIN-READS: what the user may not see stays as it is written (GetHiddenFieldProblem says so before the text is used)
+				ReplaceTags.ReplaceOneTag(template,"[Birthdate]",pat.Birthdate.ToShortDateString(),emailType);
+				ReplaceTags.ReplaceOneTag(template,"[Birthdate_yyyyMMdd]",pat.Birthdate.ToString("yyyyMMdd"),emailType);
+			}
+			if(!pat.IsSsnMasked) {
+				ReplaceTags.ReplaceOneTag(template,"[SSN]",pat.SSN,emailType);
+			}
 			ReplaceTags.ReplaceOneTag(template,"[Address]",pat.Address,emailType);
 			ReplaceTags.ReplaceOneTag(template,"[Address2]",pat.Address2,emailType);
 			ReplaceTags.ReplaceOneTag(template,"[City]",pat.City,emailType);

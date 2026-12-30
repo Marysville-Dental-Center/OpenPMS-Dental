@@ -43,6 +43,8 @@ namespace OpenPmsApi.Tests {
 		public ClearinghouseDelivery? Delivery;
 		///<summary>"": the answer does not have it yet.</summary>
 		public string DeliveryState="";
+		///<summary>Null: an older service, which does not have it. "": withheld from this user.</summary>
+		public string? ClaimIdentifierPrepared;
 		public ClaimLegacySend? LegacySend;
 		public ClaimSeatHold? SeatHold;
 		///<summary>Left out of the answer, as "Claim.ETag" or "Payments".</summary>
@@ -84,6 +86,10 @@ namespace OpenPmsApi.Tests {
 				["Delivery"]=Delivery==null ? null : ScreenPractice.ToNode(Delivery),["EraEtransNums"]=new JsonArray(),
 				["Totals"]=new JsonObject(),
 			};
+			if(ClaimIdentifierPrepared!=null) {
+				jsonObject["PreparedClaimIdentifier"]=ClaimIdentifierPrepared=="" ? null : ClaimIdentifierPrepared;
+				jsonObject["IsPreparedClaimIdentifierWithheld"]=ClaimIdentifierPrepared=="";
+			}
 			jsonObject["DeliveryState"]=DeliveryState!="" ? DeliveryState : Delivery==null ? "NotThroughApi" : "Known";
 			foreach(string part in parts.Split(',',StringSplitOptions.RemoveEmptyEntries)) {
 				jsonObject[part]=part switch {
