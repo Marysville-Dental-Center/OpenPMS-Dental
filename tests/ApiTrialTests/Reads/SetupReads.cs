@@ -180,6 +180,8 @@ namespace ApiTrialTests.Reads {
 				.Concat(EachThere(x,"fee","CodeNum",y => Fees.GetFeesForCodeNoOverrides(y).OrderBy(z => z.FeeNum).ToList(),"without overrides")),columnsLeftOut:ApiRowTables.Get<Fee>().NotServed.Keys.ToList());
 			yield return MakeRows<OpenPmsDentalBusiness.ClaimPayment>("one insurance payment",new[] { "ClaimPayments.GetOne" },"",x => GetNums(x,"claimpayment","ClaimPaymentNum").Select(y => Ask("ClaimPaymentNum "+y,
 				() => new[] { ClaimPayments.GetOne(y) }.Where(z => z!=null).ToList())));
+			yield return MakeRows<OpenPmsDentalBusiness.ClaimTracking>("a claim's custom tracking",new[] { "ClaimTrackings.RefreshForClaim","ClaimTrackings.GetForClaim" },"ClaimTrackingNum",x => GetNums(x,"claimtracking","ClaimNum").Select(y => Ask("ClaimNum "+y,
+				() => ClaimTrackings.GetForClaim(y).OrderBy(z => z.ClaimTrackingNum).Concat(ClaimTrackings.RefreshForClaim(ClaimTrackingType.StatusHistory,y).OrderBy(z => z.ClaimTrackingNum)).ToList())));
 			yield return MakeRows<OpenPmsDentalBusiness.Etrans>("how claims were sent",new[] { "OpenPmsApiClaimDelivery.GetHistoryForClaims" },"EtransNum",x => new[] {
 				Ask("claims with something sent",() => OpenPmsDentalBusiness.Eclaims.OpenPmsApiClaimDelivery.GetHistoryForClaims(GetNums(x,"etrans","ClaimNum")).OrderBy(y => y.EtransNum).ToList()) });
 			yield return MakeRows<SigMessage>("messages and lights",new[] { "SigMessages.RefreshCurrentButState","SigMessages.GetSigMessagesSinceDateTime","SigMessages.GetSigMessages" },"",x => new[] {

@@ -42,6 +42,9 @@ namespace OpenPmsDentalBusiness{
 
 		///<summary></summary>
 		public static List<ClaimTracking> RefreshForClaim(ClaimTrackingType claimTrackingType,long claimNum) {
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Claims)) {//API-READS
+				return GetForClaim(claimNum).FindAll(x => x.TrackingType==claimTrackingType);
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ClaimTracking>>(MethodBase.GetCurrentMethod(),claimTrackingType,claimNum);
 			}
@@ -57,6 +60,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<ClaimTracking> GetForClaim(long claimNum) {
 			if(claimNum==0) {
 				return new List<ClaimTracking>();
+			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Claims)) {//API-READS
+				return Api.Rows.ApiRows.List(new Api.Rows.ClaimTrackingFilter { ClaimNum=claimNum });
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<ClaimTracking>>(MethodBase.GetCurrentMethod(),claimNum);

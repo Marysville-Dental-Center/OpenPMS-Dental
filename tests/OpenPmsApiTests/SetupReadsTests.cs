@@ -76,6 +76,8 @@ namespace OpenPmsApi.Tests {
 				"INSERT INTO questiondef (Description,ItemOrder,QuestType) VALUES ('Second?',1,0),('First?',0,1)",
 				"INSERT INTO procbuttonquick (Description,CodeValue,Surf,YPos,ItemOrder,IsLabel) VALUES ('Sample','D0001','MO',1,2,0),('Label','','',0,1,1)",
 				"DELETE FROM sigmessage",
+				"INSERT INTO claimtracking (ClaimTrackingNum,ClaimNum,TrackingType,UserNum,DateTimeEntry,Note,TrackingDefNum,TrackingErrorDefNum) VALUES (901,901,'StatusHistory',0,'2031-03-02 10:00:00','Sample',0,0),"
+					+"(902,901,'ClaimUser',0,'2031-03-02 10:05:00','',0,0),(903,902,'StatusHistory',0,'2031-03-02 10:06:00','n',0,0)",
 				"INSERT INTO claimpayment (ClaimPaymentNum,CheckDate,CheckAmt,CheckNum,BankBranch,Note,ClinicNum,DepositNum,CarrierName,DateIssued,IsPartial,PayType,SecUserNumEntry,SecDateEntry,PayGroup) VALUES "
 					+"(901,'2031-03-02',120.5,'77','12-34','Sample note',0,0,'Sample Mutual','0001-01-01',1,0,0,'2031-03-02',0)",
 				"INSERT INTO etrans (EtransNum,DateTimeTrans,ClearingHouseNum,Etype,ClaimNum,PatNum,Note) VALUES (901,'2031-03-02 09:00:00',0,"+(int)EtransType.ClaimSent+",901,901,''),"
@@ -371,6 +373,8 @@ namespace OpenPmsApi.Tests {
 				.Select(x => string.Join("\n",x.Select(y => string.Join("|",y.DashboardLayoutNum,y.UserNum,y.UserGroupNum,y.DashboardTabName,y.DashboardTabOrder,y.DashboardRows,y.DashboardColumns,y.DashboardGroupName)
 					+string.Concat(y.Cells.Select(z => "\n  "+string.Join("|",z.DashboardCellNum,z.DashboardLayoutNum,z.CellRow,z.CellColumn,z.CellType,z.CellSettings,z.LastQueryTime.ToString("s",CultureInfo.InvariantCulture),
 						z.LastQueryData,z.RefreshRateSeconds)))))))),
+			("a claim's custom tracking",() => Show(ClaimTrackings.RefreshForClaim(ClaimTrackingType.StatusHistory,901).OrderBy(x => x.ClaimTrackingNum))+"/"+Show(ClaimTrackings.GetForClaim(901).OrderBy(x => x.ClaimTrackingNum))
+				+ClaimTrackings.GetForClaim(999).Count+ClaimTrackings.GetForClaim(0).Count),
 			("insurance payments, and how claims were sent",() => Show(new[] { ClaimPayments.GetOne(901),ClaimPayments.GetOne(999),ClaimPayments.GetOne(0) })
 				+"/"+Show(OpenPmsDentalBusiness.Eclaims.OpenPmsApiClaimDelivery.GetHistoryForClaims(new List<long> { 902,901,901,0,999 }).OrderBy(x => x.EtransNum))
 				+OpenPmsDentalBusiness.Eclaims.OpenPmsApiClaimDelivery.GetHistoryForClaims(new List<long>()).Count),
@@ -460,6 +464,7 @@ namespace OpenPmsApi.Tests {
 			Store(OpenPmsDentalBusiness.Crud.ProviderClinicCrud.SelectMany("SELECT * FROM providerclinic"));
 			Store(OpenPmsDentalBusiness.Crud.DefLinkCrud.SelectMany("SELECT * FROM deflink"));
 			Store(OpenPmsDentalBusiness.Crud.HL7MsgCrud.SelectMany("SELECT * FROM hl7msg"));
+			Store(OpenPmsDentalBusiness.Crud.ClaimTrackingCrud.SelectMany("SELECT * FROM claimtracking"));
 			Store(OpenPmsDentalBusiness.Crud.ClaimPaymentCrud.SelectMany("SELECT * FROM claimpayment"));
 			Store(OpenPmsDentalBusiness.Crud.EtransCrud.SelectMany("SELECT * FROM etrans"));
 			Store(OpenPmsDentalBusiness.Crud.CodeSystemCrud.SelectMany("SELECT * FROM codesystem"));

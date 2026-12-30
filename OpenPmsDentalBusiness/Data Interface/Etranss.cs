@@ -548,6 +548,10 @@ namespace OpenPmsDentalBusiness{
 			if(listClaimNums.Count==0) {
 				return new List<long>();
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Claims)) {//API-READS: throws when the API does not answer, since callers send or print again by it
+				DateTime dateTimeSince=MiscData.GetNowDateTime().AddSeconds(-seconds);
+				return Api.Rows.ApiRows.List(new Api.Rows.EtransFilter { ClaimNums=listClaimNums.Distinct().ToList() }).FindAll(x => x.Etype==etransType && x.DateTimeTrans>=dateTimeSince).Select(x => x.ClaimNum).Distinct().ToList();
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<long>>(MethodBase.GetCurrentMethod(),listClaimNums,seconds,etransType);
 			}
