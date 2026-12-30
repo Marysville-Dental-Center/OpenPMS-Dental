@@ -61,7 +61,7 @@ namespace ApiTrialTests.Reads {
 					+"PatNum LIMIT "+COUNT).Select(patNum => new ReadCase("PatNum "+patNum,() => ReminderRules.GetRemindersForPatient(Patients.GetPat(patNum))) { Rules=new ReadRules { TablesWithoutOrder=new[] { ReadResult.NAME } } }) };
 			yield return ByOwner<MedicalOrder>("MedicalOrders.GetLabsByDate","PatNum",x => MedicalOrders.GetLabsByDate(x,DateTime.Today.AddYears(-20),DateTime.Today),"");
 			yield return GetMedicationsByPat();
-			yield return new ReadTrial("LabResults.GetAllForPatient") { Covers=new[] { "LabResults.GetAllForPatient" },Rights=new[] { EnumPermType.ChartModule },
+			yield return new ReadTrial("LabResults.GetAllForPatient") { Covers=new[] { "LabResults.GetAllForPatient","ClinicalCalls.IsPlainReadOn" },Rights=new[] { EnumPermType.ChartModule },
 				Operations=new[] { ApiRowTables.Get<LabPanel>().List!,ApiRowTables.Get<LabResult>().List! },
 				Cases=x => x.GetNums("SELECT PatNum FROM labpanel WHERE PatNum!=0 GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT "+COUNT).Append(999999999)
 					.Select(patNum => new ReadCase("PatNum "+patNum,() => LabResults.GetAllForPatient(patNum)) { Rules=new ReadRules { TablesWithoutOrder=new[] { ReadResult.NAME } } }) };
@@ -84,7 +84,7 @@ namespace ApiTrialTests.Reads {
 
 		///<summary>Each medication once: the program's question gives one for each of the patient's rows, and a row is told apart by its number here.</summary>
 		private static ReadTrial GetMedicationsByPat() {
-			return new ReadTrial("Medications.GetMedicationsByPat") { Covers=new[] { "Medications.GetMedicationsByPat" },Rights=new[] { EnumPermType.ChartModule },
+			return new ReadTrial("Medications.GetMedicationsByPat") { Covers=new[] { "Medications.GetMedicationsByPat" },Rights=new[] { EnumPermType.ChartModule,EnumPermType.FamilyModule },
 				Operations=new[] { ApiRowTables.Get<MedicationPat>().List! },
 				Cases=x => x.GetNums("SELECT PatNum FROM medicationpat WHERE PatNum!=0 AND MedicationNum!=0 GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT "+COUNT).Append(999999999)
 					.Select(patNum => new ReadCase("PatNum "+patNum,() => Medications.GetMedicationsByPat(patNum).GroupBy(y => y.MedicationNum).Select(y => y.First()).ToList()) {

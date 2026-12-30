@@ -196,7 +196,8 @@ namespace ApiTrialTests.Reads {
 				.Select(y => MakeValueCase("PatNum "+y,() => Procedures.AreAnyComplete(y).ToString())) };
 			yield return new ReadTrial("What a claim's carriers, codes and patient's part are") { Covers=new[] { "Carriers.GetForClaim","ProcedureCodes.GetForClaim","ClaimProcs.GetPatPortionForClaim" },
 				Operations=new[] { ApiRowTables.Get<ClaimProc>().List!,ApiRowTables.Get<Procedure>().List!,ApiRowTables.Get<InsPlan>().List!,ApiRowTables.Get<OpenPmsDentalBusiness.Adjustment>().List! },
-				Rights=new[] { EnumPermType.AccountModule },Cases=x => x.GetNums("SELECT ClaimNum FROM claim ORDER BY ClaimNum DESC LIMIT 6").Select(y => new { ClaimNum=y,PatNum=x.GetNums("SELECT PatNum FROM claim WHERE ClaimNum="+y).First() })
+				IsForUser=() => Security.IsAuthorized(EnumPermType.AccountModule,DateTime.Today,true) && Security.IsAuthorized(EnumPermType.TPModule,DateTime.Today,true),//no right that all four take
+				Cases=x => x.GetNums("SELECT ClaimNum FROM claim ORDER BY ClaimNum DESC LIMIT 6").Select(y => new { ClaimNum=y,PatNum=x.GetNums("SELECT PatNum FROM claim WHERE ClaimNum="+y).First() })
 					.Select(y => MakeValueCase("ClaimNum "+y.ClaimNum,() => {
 						Claim claim=new Claim { ClaimNum=y.ClaimNum,PatNum=y.PatNum };
 						return string.Join(",",Carriers.GetForClaim(claim).Select(z => z.CarrierNum).OrderBy(z => z))+" | "+string.Join(",",ProcedureCodes.GetForClaim(y.ClaimNum).Select(z => z.ProcCode).OrderBy(z => z,StringComparer.Ordinal))
@@ -327,8 +328,6 @@ namespace ApiTrialTests.Reads {
 			yield return new ReadTrial("PatRestrictions.IsRestricted") { Operations=new[] { ApiRowTables.Get<PatRestriction>().List! },Rights=new[] { EnumPermType.FamilyModule,EnumPermType.AppointmentsModule },
 				Cases=x => x.GetNums("SELECT DISTINCT PatNum FROM patrestriction ORDER BY PatNum DESC LIMIT 5").Concat(FamilyReads.GetPatNums(x)).Append(NOBODY).Distinct()
 					.Select(y => MakeValueCase("PatNum "+y,() => PatRestrictions.IsRestricted(y,PatRestrict.ApptSchedule).ToString())) };
-			yield return new ReadTrial("LabResults.GetAllForPatient") { Covers=new[] { "ClinicalCalls.IsPlainReadOn" },Operations=new[] { ApiRowTables.Get<OpenPmsDentalBusiness.LabResult>().List! },Rights=new[] { EnumPermType.ChartModule },
-				Cases=x => x.GetNums("SELECT DISTINCT PatNum FROM labpanel ORDER BY PatNum DESC LIMIT 5").Append(NOBODY).Select(y => MakeRowsCase("PatNum "+y,"LabResultNum",() => LabResults.GetAllForPatient(y))) };
 		}
 
 		///<summary>One value in place of rows.</summary>

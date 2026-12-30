@@ -31,8 +31,6 @@ namespace ApiTrialTests.Reads {
 				Rights=new[] { EnumPermType.ChartModule,EnumPermType.TPModule,EnumPermType.AppointmentsModule,EnumPermType.AccountModule },
 				Cases=x => new[] { new ReadCase("lingual surfaces",() => ShowNums(ProcLingualClassVs.GetProcNumsForProcs(x.GetNums("(SELECT ProcNum FROM proclingualclassv ORDER BY ProcNum DESC LIMIT 20) UNION "
 					+"(SELECT ProcNum FROM procedurelog WHERE Surf LIKE '%L%' AND ProcStatus!="+(int)ProcStat.D+" ORDER BY ProcNum DESC LIMIT 20)").ToList()))) } };
-			yield return new ReadTrial("The links of a group note") { Operations=new[] { ApiOperations.GetProcedureGroupNote },Rights=new[] { EnumPermType.ChartModule },
-				Cases=x => ChartReads.GetGroupNums(x).Select(y => new ReadCase("ProcNum "+y,() => ShowLinks(y))) };
 		}
 
 		///<summary>Who came from a referral, has a saved plan, insurance, a recall that is due, a scheduled or a planned appointment, a race; and one with nothing.</summary>
@@ -67,15 +65,6 @@ namespace ApiTrialTests.Reads {
 			DataTable table=new DataTable("Numbers");
 			table.Columns.Add("Num",typeof(long));
 			enumerableNums.OrderBy(x => x).ToList().ForEach(x => table.Rows.Add(x));
-			return table;
-		}
-
-		///<summary>In their order, which is that of a signature's text.</summary>
-		private static DataTable ShowLinks(long groupNum) {
-			DataTable table=new DataTable("Links");
-			table.Columns.Add("ProcGroupItemNum",typeof(long));
-			table.Columns.Add("ProcNum",typeof(long));
-			ProcGroupItems.GetForGroup(groupNum).ForEach(x => table.Rows.Add(x.ProcGroupItemNum,x.ProcNum));
 			return table;
 		}
 
