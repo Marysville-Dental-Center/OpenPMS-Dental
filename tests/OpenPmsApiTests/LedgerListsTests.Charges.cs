@@ -290,6 +290,20 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>The split has another clinic than its procedure, so the account's rule keeps it beside the charge. The window counts it, as from the database: what is paid isn't offered once more.</summary>
+		[TestMethod]
+		public void SelectProcedure_APaymentInAnotherClinic_PaysItsProcedure() {
+			using Rig rig=new Rig(isApi:true);
+			foreach((decimal paid,decimal left) in new[] { (58m,0m),(20m,38m),(0m,58m) }) {
+				AccountCharges accountCharges=new AccountCharges { PatNum=_patientDora.PatNum,Scope="Patient",Covers=new Covers { PatNums=new List<long> { _patientDora.PatNum } },
+					Charges=new List<AccountCharge> { new AccountCharge { Type="Procedure",ProcNum=_procedure.ProcNum,PatNum=_patientDora.PatNum,ProvNum=_provNum,Date=DateOnly.FromDateTime(DateTime.Today),AmountOriginal=58,
+						AmountAvailable=58,LeftAttached=58,Left=58,Procedure=new AccountChargeProcedure { ProcStatus="C",CodeNum=_procedure.CodeNum,Fee=58,PatientPaid=paid } } } };
+				foreach(bool isAll in new[] { false,true }) {
+					Assert.AreEqual(left,AccountChargeRows.Read(AccountChargeRows.AskPatient(_patientDora.PatNum,false,false),ScreenPractice.ToNode(accountCharges)).GetEntriesToSelect(isAll,false,new List<PaySplit>()).Single().AmountEnd);
+				}
+			}
+		}
+
 		///<summary>Edit Payment, with one stored split made smaller and one added: neither is stored.</summary>
 		[TestMethod]
 		public void SelectProcedure_CountsTheSplitsOfTheScreen() {

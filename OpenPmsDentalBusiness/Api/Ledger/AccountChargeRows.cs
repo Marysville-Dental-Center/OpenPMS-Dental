@@ -234,7 +234,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		private decimal GetLeftToSelect(AccountChargeRow accountChargeRow,ProcExtended procExtended,decimal leftAttached) {
 			bool isPaidTooMuch=leftAttached==0 && accountChargeRow.Charge.OnPlans.Count==0 && procExtended.AmountEnd<0;
 			if(procExtended.Proc.ProcStatus!=ProcStat.TP && !isPaidTooMuch) {
-				return accountChargeRow.Entry.AmountEnd;
+				//A payment that stands on the procedure under another provider or clinic pays it all the same, as the breakdown shows; the account's rule keeps it beside the procedure until an income transfer.
+				return Math.Min(accountChargeRow.Entry.AmountEnd,Math.Max(0,Math.Round((decimal)procExtended.AmountEnd,2)));
 			}
 			foreach(AccountChargeOnPlansItem accountChargeOnPlansItem in accountChargeRow.Charge.OnPlans.Where(x => IsDynamic(x.PayPlanNum)==true)) {
 				//A dynamic plan takes what is left, and no more: that is less than the account says, by the estimates.
