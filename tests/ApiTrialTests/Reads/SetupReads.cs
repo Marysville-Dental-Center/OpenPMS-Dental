@@ -254,10 +254,13 @@ namespace ApiTrialTests.Reads {
 			yield return Make("Database Maintenance, the checks",ApiOperations.ListMaintenanceChecks,new[] { "DatabaseMaintenances.GetForDisplay" },x => After(() => DatabaseMaintenances.GetForDisplay(GetCheckNames()),
 				Ask("hidden, old and last run",() => DatabaseMaintenances.GetForDisplay(GetCheckNames()).FindAll(y => GetCheckNames().Contains(y.MethodName)).OrderBy(y => y.MethodName,StringComparer.Ordinal)
 					.Select(y => y.MethodName+" "+y.IsHidden+" "+y.IsOld+" "+y.DateLastRun.ToString("yyyy-MM-dd HH:mm",CultureInfo.InvariantCulture)).ToList())));
-			foreach((ApiOperation apiOperation,List<string> listChecks) in MaintenanceChecks.GetAll().Where(x => x.apiOperation.OperationId.StartsWith("run",StringComparison.Ordinal)
-				&& x.listChecks.Exists(y => MaintenanceChecks.GetOperations(y,DbmMode.Check).Count==1))) {//what each check says, by one of the areas alone
-				yield return Make("Database Maintenance, "+apiOperation.OperationId,apiOperation,Array.Empty<string>(),x => listChecks.Where(y => MaintenanceChecks.GetOperations(y,DbmMode.Check).Count==1)
-					.Select(y => Ask(y,() => RunCheck(y))));
+			foreach((ApiOperation apiOperation,List<string> listChecks) in MaintenanceChecks.GetAll().Where(x => x.apiOperation.OperationId.StartsWith("run",StringComparison.Ordinal))) {//what each check says, by one of the areas alone
+				List<string> listChecksAlone=listChecks.FindAll(x => MaintenanceChecks.GetOperations(x,DbmMode.Check).Count==1);
+				if(listChecksAlone.Count==0) {
+					continue;//supplies: only checks that go over every table
+				}
+				//Those that the window lists: not a Canadian one elsewhere, nor one for a patient alone
+				yield return Make("Database Maintenance, "+apiOperation.OperationId,apiOperation,Array.Empty<string>(),x => listChecksAlone.Intersect(GetCheckNames()).Select(y => Ask(y,() => RunCheck(y))));
 			}
 			yield return Make("Database Maintenance, invalid characters",ApiOperations.CleanInvalidCharacters,new[] { "DatabaseMaintenances.InvalidCharsGdiScan" },x => new[] { Ask("every column but the wiki's",
 				() => DatabaseMaintenances.InvalidCharsGdiScan(DatabaseMaintenances.GetInvalidCharTargets().Select(y => y.Label).Where(y => !y.StartsWith("wikipage.",StringComparison.Ordinal)).ToList())
@@ -393,8 +396,12 @@ namespace ApiTrialTests.Reads {
 			return DatabaseMaintenances.GetMethodsForDisplay(0).Select(x => x.Name).ToList();
 		}
 
-		///<summary>The text of a check that only looks: the program's own, or the service's.</summary>
+		///<summary>The text of a check that only looks: the program's own, or the service's. Line breaks and blanks beside each other are one blank.</summary>
 		private static string RunCheck(string checkName) {
+			return string.Join(" ",GetCheckText(checkName).Split(new[] { ' ','\r','\n','\t' },StringSplitOptions.RemoveEmptyEntries));
+		}
+
+		private static string GetCheckText(string checkName) {
 			if(MaintenanceChecks.IsOn()) {
 				return MaintenanceChecks.Run(checkName,DbmMode.Check,verbose:true);
 			}

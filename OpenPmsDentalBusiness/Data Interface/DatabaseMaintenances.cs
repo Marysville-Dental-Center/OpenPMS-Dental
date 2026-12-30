@@ -1103,6 +1103,9 @@ namespace OpenPmsDentalBusiness {
 				}
 				tableFlaggedTranss.Rows.Add(table.Rows[i].ItemArray);
 			}
+			if(tableFlaggedTranss.Rows.Count==0 && !verbose) {
+				return log;
+			}
 			log+=Lans.g("FormDatabaseMaintenance","Future dated transactions found:")+" "+tableFlaggedTranss.Rows.Count;
 			switch(dbmMode) {
 				case DbmMode.Check:
@@ -2796,7 +2799,7 @@ namespace OpenPmsDentalBusiness {
 			if(table.Rows.Count==0 && !verbose) {
 				return "";
 			}
-			string log=Lans.g("FormDatabaseMaintenance","ClaimProcs attached to insurance payment plans")+": "+table.Rows.Count;
+			string log=Lans.g("FormDatabaseMaintenance","ClaimProcs attached to patient payment plans")+": "+table.Rows.Count;
 			switch(dbmMode) {
 				case DbmMode.Check:
 				case DbmMode.Fix:
@@ -9461,11 +9464,12 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),verbose,dbmMode);
 			}
+			//By the patient of the procedure: one of the claimprocs may name another patient.
 			string command="SELECT patient.PatNum,patient.LName,patient.FName,procedurelog.ProcDate,procedurecode.ProcCode "
 				+"FROM claimproc "
 				+"INNER JOIN procedurelog ON procedurelog.ProcNum=claimproc.ProcNum "
 				+"INNER JOIN procedurecode ON procedurecode.CodeNum=procedurelog.CodeNum "
-				+"INNER JOIN patient ON patient.PatNum=claimproc.PatNum "
+				+"INNER JOIN patient ON patient.PatNum=procedurelog.PatNum "
 				+"WHERE (claimproc.Status="+POut.Int((int)ClaimProcStatus.NotReceived)+" "
 				+"OR claimproc.Status="+POut.Int((int)ClaimProcStatus.Received)+" "
 				+"OR claimproc.Status="+POut.Int((int)ClaimProcStatus.Estimate)+") "

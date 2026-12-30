@@ -1,0 +1,2 @@
+# What a read may answer differently. Tab-separated: read (or *), kind, table, column, direct value, the API's value (* for any text, # for any digits), port note and section.
+Setup, Database Maintenance, runTreatPlansMaintenanceCheck	Value	result	(value)	Treatment Plans with orphaned proctps: 2	Treatment Plans with orphaned proctps: 1	READS-SETUP A

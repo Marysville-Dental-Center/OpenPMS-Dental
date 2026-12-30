@@ -57,6 +57,26 @@ namespace BDBMTests {
 			}
 		}
 
+		///<summary>Two estimates for one procedure and plan, one of them with the number of another patient: the check looked at each patient alone and found nothing.</summary>
+		[TestMethod]
+		public void MultipleClaimProcs_OneOfThemNamesAnotherPatient_AreFound() {
+			Patient patient=PatientT.CreatePatient("MultiPat",lName:"Sample",fName:"Multi");
+			Patient patientOther=PatientT.CreatePatient("MultiOther",lName:"Sample",fName:"Other");
+			Procedure procedure=ProcedureT.CreateProcedure(patient,"D0120",ProcStat.C,"",50);
+			string before=DatabaseMaintenances.ProcedurelogMultipleClaimProcForInsSub(true,DbmMode.Check);
+			foreach(long patNum in new[] { patient.PatNum,patientOther.PatNum }) {
+				ClaimProcCrud.Insert(new ClaimProc { ProcNum=procedure.ProcNum,PatNum=patNum,InsSubNum=987001,PlanNum=987002,Status=ClaimProcStatus.Estimate });
+			}
+			try {
+				Assert.AreNotEqual(before,DatabaseMaintenances.ProcedurelogMultipleClaimProcForInsSub(true,DbmMode.Check));
+				StringAssert.Contains(DatabaseMaintenances.ProcedurelogMultipleClaimProcForInsSub(false,DbmMode.Breakdown),"   "+patient.PatNum+"-"+patient.LName+", "+patient.FName+"  Procedure Date: ");
+				StringAssert.StartsWith(DatabaseMaintenances.ClaimProcAttachedToPatientPaymentPlans(true,DbmMode.Check),"ClaimProcs attached to patient payment plans: ");
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM claimproc WHERE ProcNum="+procedure.ProcNum);
+			}
+		}
+
 		[TestMethod]
 		public void PayPlanCharges_TheBreakdownNamesTheGuarantorAndThePatient() {
 			Patient patient=PatientT.CreatePatient("PlanPat",lName:"Sample",fName:"Child");
@@ -104,6 +124,9 @@ namespace BDBMTests {
 				PayPlanLinkCrud.Insert(new PayPlanLink { PayPlanNum=payPlan.PayPlanNum,LinkType=PayPlanLinkType.Procedure,FKey=procedure.ProcNum });
 				string log=DatabaseMaintenances.TransactionsWithFutureDates(false,DbmMode.Breakdown);
 				Assert.AreEqual(1,log.Split(new[] { "found for patient #"+patient.PatNum+" " },StringSplitOptions.None).Length-1,log);
+				DataCore.NonQ("UPDATE procedurelog SET ProcDate=CURDATE() WHERE ProcNum="+procedure.ProcNum);
+				StringAssert.StartsWith(DatabaseMaintenances.TransactionsWithFutureDates(true,DbmMode.Check),"Future dated transactions found: 0");
+				Assert.AreEqual("",DatabaseMaintenances.TransactionsWithFutureDates(false,DbmMode.Check),"As every other check, it says nothing when it finds nothing.");
 			}
 			finally {
 				PrefT.UpdateBool(PrefName.FutureTransDatesAllowed,isAllowed);
