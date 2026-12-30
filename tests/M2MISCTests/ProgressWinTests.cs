@@ -144,6 +144,19 @@ namespace M2MISCTests {
 			});
 		}
 
+		///<summary>No answer of the OpenPMS API: the callers catch ApiException and show its words. They got the connection's own exception, which nobody catches, and the program ended.</summary>
+		[TestMethod]
+		public void ProgressWin_WithoutAnAnswerOfTheApi_ThrowsWhatTheCallersCatch() {
+			RunSta(() => {
+				ProgressWin progressWin=new ProgressWin();
+				progressWin.ActionMain=() => throw new OpenPmsDentalBusiness.Api.ApiUnavailableException("getStatementPdf","Not available.",new System.Net.Http.HttpRequestException("refused"));
+				Exception exception=ShowAndCloseWhen(progressWin,null);
+				Assert.IsInstanceOfType(exception,typeof(OpenPmsDentalBusiness.Api.ApiUnavailableException),"ShowDialog throws: "+exception);
+				Assert.AreEqual("Not available.",exception.Message);
+				Assert.IsFalse(progressWin.IsSuccess || progressWin.IsCancelled);
+			});
+		}
+
 		///<summary>The action checks ProgressWin's token: after the cancel it stops and writes nothing more. ActionCancel runs once.</summary>
 		[TestMethod]
 		public void ProgressWin_Cancel_TheTokenStopsTheAction_NoWriteAfterTheCancel() {

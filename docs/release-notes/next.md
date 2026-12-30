@@ -563,6 +563,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - Hidden clinics of a user, a provider or an alert subscription stay when the window is saved. A new clinic's own settings are the new clinic's.
 - Program Links: Hide for Clinics works on a link that is only being added, and an empty Location ID stays empty.
 - Quick Paste Notes stay where you put them. A renamed patient field keeps its column. A county's name can be corrected.
+- **A progress window whose server did not answer** says so. The program ended with an error, for example while a statement was drawn or two patients were merged.
 - **When the program stays open all day,** closed windows give back what they took from Windows.
 - **Screens at 125% or more:** frames, scroll bars, the last column of lists, menus and explanations are whole.
 - **A computer that goes off in the middle of an update** gets the files of its release back at the next start.

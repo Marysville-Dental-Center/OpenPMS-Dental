@@ -219,7 +219,8 @@ Use wait cursors for everything else:
 			}
 			HistoryMsg=frmProgressAuto.HistoryMsg;
 			if(frmProgressAuto.ExceptionGenerated!=null){
-				if(frmProgressAuto.ExceptionGenerated.InnerException!=null){
+				//An ApiException is thrown as it is: its inner one is the connection's, without words for staff. Every caller catches ApiException, so without an answer of the OpenPMS API the program ended.
+				if(frmProgressAuto.ExceptionGenerated.InnerException!=null && !(frmProgressAuto.ExceptionGenerated is OpenPmsDentalBusiness.Api.ApiException)){
 					ExceptionDispatchInfo exceptionDispatchInfo=
 						ExceptionDispatchInfo.Capture(frmProgressAuto.ExceptionGenerated.InnerException);//this can happen when methods are invoked by reflection
 					exceptionDispatchInfo.Throw();
