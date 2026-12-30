@@ -180,6 +180,21 @@ namespace ODOPTSTests {
 			Assert.AreEqual("",string.Concat(sheet.SheetFields.Where(x => x.FieldName=="ClaimFee" || x.FieldName=="InsPaid").Select(x => x.FieldValue)));
 		}
 
+		///<summary>The list of ERAs, from the database: listed whatever amount is asked for, and without an amount, not with 0.00.</summary>
+		[TestMethod]
+		public void TheList_HasAnEraWhoseAmountCannotBeRead_WhateverAmountIsAskedFor() {
+			foreach(bool isPaymentNotRead in new[] { true,false }) {
+				Create(isPaymentToo:isPaymentNotRead);
+				Etrans835s.Upsert(new Etrans835 { EtransNum=_etrans.EtransNum },_x835!);
+				foreach((string amountMin,string amountMax) in new[] { ("",""),("500",""),("500","900"),("","10") }) {
+					EraData eraData=EtransL.GetEraDataFiltered(true,new List<X835Status>(),new List<long>(),amountMin,amountMax,DateTime.Today.AddDays(-1),DateTime.Today,"","","",false,true);
+					string name=isPaymentNotRead+" "+amountMin+"-"+amountMax;
+					Assert.AreEqual(isPaymentNotRead || amountMin+amountMax=="",eraData.ListEtrans.Any(x => x.EtransNum==_etrans.EtransNum),name);
+					Assert.AreEqual(isPaymentNotRead,eraData.HashSetInsPaidNotRead.Contains(_etrans.EtransNum),name);
+				}
+			}
+		}
+
 		private static string GetTexts(Form form,params string[] arrayNames) {
 			return string.Join(" ",arrayNames.Select(x => AccessRig.Get<Control>(form,x).Text));
 		}

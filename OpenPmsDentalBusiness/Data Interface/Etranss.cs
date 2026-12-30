@@ -1418,7 +1418,7 @@ namespace OpenPmsDentalBusiness{
 					//throw the calculations off and make a By Total claimproc that we shouldn't.
 					claimProc.AllowedOverride=-1;//-1 represents a blank AllowedOverride.
 				}
-				List<string> listNamesNotRead=EraRowsNotRead.GetNames(claimProc,listProcsForClaimProcs[i]??new List<Hx835_Proc>());
+				List<string> listNamesNotRead=EraRowsNotRead.GetNames(claimProc,listProcsForClaimProcs[i]??new List<Hx835_Proc>(),canWriteOff);
 				if(listNamesNotRead.Contains(nameof(ClaimProc.AllowedOverride))) {
 					claimProc.AllowedOverride=-1;//Worked out from the other amounts, and saving would put a wrong one on the allowed fee schedule.
 				}
@@ -1475,7 +1475,7 @@ namespace OpenPmsDentalBusiness{
 				cpByTotal.Remarks=TextFit.AtWord(string.Join("\r\n",listNotDetachedPaidClaims.Select(x => x.GetRemarks())),ColumnWidths.Get<ClaimProc>(nameof(ClaimProc.Remarks)));
 				cpByTotal.PayPlanNum=insPayPlanNum;
 				cpByTotal.IsNew=true;//Used in FormEtrans835ClaimPay.FillGridProcedures().
-				eraRowsNotRead?.SetAmounts(cpByTotal,EraRowsNotRead.GetNamesTotalRow(listNotDetachedPaidClaims,listProcsUnassigned));
+				eraRowsNotRead?.SetAmounts(cpByTotal,EraRowsNotRead.GetNamesTotalRow(listNotDetachedPaidClaims,listProcsUnassigned,canWriteOff));
 				//Add the total payment to the beginning of the list, so that the ins paid amount for the total payment will be highlighted when FormEtrans835ClaimPay loads.
 				listClaimProcsForClaim.Insert(0,cpByTotal);
 			}

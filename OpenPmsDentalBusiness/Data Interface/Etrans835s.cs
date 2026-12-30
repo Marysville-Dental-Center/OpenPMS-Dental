@@ -23,7 +23,8 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>All parameters are optional and will be excluded from the query if not set.
-		///Strings are considered not set if blank, dates are considered not set if equal to DateTime.MinVal, decimals are not set if negative.</summary>
+		///Strings are considered not set if blank, dates are considered not set if equal to DateTime.MinVal, decimals are not set if negative.
+		///An ERA whose amount can't be read passes insPaidMin and insPaidMax: it is stored with 0, and staff would never see the payment.</summary>
 		public static List<Etrans835> GetFiltered(DateTime dateFrom,DateTime dateTo,string carrierName,string checkTraceNum,decimal insPaidMin,decimal insPaidMax,
 			string controlId,List<X835AutoProcessed> listAutoProcessedStatuses=null,bool DoIncludeAcknolwedged=true,params X835Status[] arrayStatuses)
 		{
@@ -41,7 +42,7 @@ namespace OpenPmsDentalBusiness {
 				listJoinClauses.Add("LOWER(TRIM(etrans835.TransRefNum)) LIKE '%"+POut.String(checkTraceNum.ToLower().Trim())+"%'");
 			}
 			if(insPaidMin >= 0) {
-				listJoinClauses.Add("etrans835.InsPaid >= "+POut.Decimal(insPaidMin));
+				listJoinClauses.Add("(etrans835.InsPaid >= "+POut.Decimal(insPaidMin)+" OR etrans835.InsPaid=0)");//Of those with 0, the ones whose amount can be read are taken out below.
 			}
 			if(insPaidMax >= 0) {
 				listJoinClauses.Add("etrans835.InsPaid <= "+POut.Decimal(insPaidMax));
@@ -71,7 +72,33 @@ namespace OpenPmsDentalBusiness {
 			if(listWhereClauses.Count > 0) {
 				command+=" WHERE "+string.Join(" AND ",listWhereClauses);
 			}
-			return Crud.Etrans835Crud.SelectMany(command);
+			List<Etrans835> listEtrans835s=Crud.Etrans835Crud.SelectMany(command);
+			if(insPaidMin>0) {
+				List<Etrans835> listEtrans835sZero=listEtrans835s.FindAll(x => CompareDouble.IsZero(x.InsPaid));
+				HashSet<long> hashSetNotRead=GetEtransNumsAmountNotRead(Etranss.GetMany(listEtrans835sZero.Select(x => x.EtransNum).ToArray()),listEtrans835sZero);
+				listEtrans835s.RemoveAll(x => CompareDouble.IsZero(x.InsPaid) && !hashSetNotRead.Contains(x.EtransNum));
+			}
+			return listEtrans835s;
+		}
+
+		///<summary>The EtransNums of those that don't say how much was paid, or where it can't be read. Such a one is stored with 0, so only the files of those are read, a part at a time.</summary>
+		public static HashSet<long> GetEtransNumsAmountNotRead(List<Etrans> listEtrans,List<Etrans835> listEtrans835s) {
+			Meth.NoCheckMiddleTierRole();
+			const int messagesAtOnce=100;
+			HashSet<long> hashSetZero=new HashSet<long>(listEtrans835s.Where(x => CompareDouble.IsZero(x.InsPaid)).Select(x => x.EtransNum));
+			List<IGrouping<long,Etrans>> listGroups=listEtrans.Where(x => x.EtransMessageTextNum!=0 && hashSetZero.Contains(x.EtransNum)).GroupBy(x => x.EtransMessageTextNum).ToList();
+			HashSet<long> hashSetNotRead=new HashSet<long>();
+			for(int i=0;i<listGroups.Count;i+=messagesAtOnce) {
+				List<IGrouping<long,Etrans>> listGroupsPart=listGroups.Skip(i).Take(messagesAtOnce).ToList();
+				Dictionary<long,string> dictMessageTexts=EtransMessageTexts.GetMessageTexts(listGroupsPart.Select(x => x.Key).ToList());
+				foreach(IGrouping<long,Etrans> group in listGroupsPart) {
+					if(!dictMessageTexts.TryGetValue(group.Key,out string messageText835) || !IsPaymentAmountNotRead(messageText835,"",null)) {//All payments of the file first: most often they can all be read.
+						continue;
+					}
+					hashSetNotRead.UnionWith(group.Where(x => IsPaymentAmountNotRead(messageText835,x.TranSetId835,x)).Select(x => x.EtransNum));
+				}
+			}
+			return hashSetNotRead;
 		}
 		#endregion Methods - Get
 

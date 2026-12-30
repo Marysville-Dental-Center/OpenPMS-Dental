@@ -19,8 +19,8 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
-		///<summary>The names for a row in which the amounts of these lines are added up.</summary>
-		public static List<string> GetNames(ClaimProc claimProc,List<Hx835_Proc> listHx835_Procs) {
+		///<summary>The names for a row in which the amounts of these lines are added up. canWriteOff: false when the ERA's write-offs are not entered with this payment; the row's 0 is right then.</summary>
+		public static List<string> GetNames(ClaimProc claimProc,List<Hx835_Proc> listHx835_Procs,bool canWriteOff) {
 			bool isPreauth=claimProc.Status==ClaimProcStatus.Preauth;
 			List<string> listNames=new List<string>();
 			void AddIfNotKnown(EnumEraAmount enumEraAmount,string name) {
@@ -31,7 +31,9 @@ namespace OpenPmsDentalBusiness {
 			AddIfNotKnown(EnumEraAmount.Deductible,nameof(ClaimProc.DedApplied));
 			AddIfNotKnown(EnumEraAmount.Allowed,nameof(ClaimProc.AllowedOverride));
 			AddIfNotKnown(isPreauth ? EnumEraAmount.PreAuthInsEst : EnumEraAmount.InsPaid,isPreauth ? nameof(ClaimProc.InsPayEst) : nameof(ClaimProc.InsPayAmt));
-			AddIfNotKnown(EnumEraAmount.Writeoff,nameof(ClaimProc.WriteOff));
+			if(canWriteOff) {
+				AddIfNotKnown(EnumEraAmount.Writeoff,nameof(ClaimProc.WriteOff));
+			}
 			return listNames;
 		}
 
@@ -42,7 +44,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>The names for the Total Payment row, which has what the ERA says of the whole claim and of the lines that fit no procedure. A payment that can be read for the claim is known here,
 		///whatever its lines say: the row begins with what they leave of it.</summary>
-		public static List<string> GetNamesTotalRow(List<Hx835_Claim> listLoops,List<Hx835_Proc> listProcsUnassigned) {
+		public static List<string> GetNamesTotalRow(List<Hx835_Claim> listLoops,List<Hx835_Proc> listProcsUnassigned,bool canWriteOff) {
 			List<string> listNames=new List<string>();
 			void AddIfNotKnown(EnumEraAmount enumEraAmount,string name) {
 				if(listLoops.Any(x => !EraShown.IsKnownWithoutLines(x,enumEraAmount)) || listProcsUnassigned.Any(x => !EraShown.IsKnown(x,enumEraAmount))) {
@@ -50,7 +52,9 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			AddIfNotKnown(EnumEraAmount.Deductible,nameof(ClaimProc.DedApplied));
-			AddIfNotKnown(EnumEraAmount.Writeoff,nameof(ClaimProc.WriteOff));
+			if(canWriteOff) {
+				AddIfNotKnown(EnumEraAmount.Writeoff,nameof(ClaimProc.WriteOff));
+			}
 			if(listLoops.Any(x => !EraShown.IsKnown(x,EnumEraAmount.InsPaid))) {
 				listNames.Add(nameof(ClaimProc.InsPayAmt));
 			}

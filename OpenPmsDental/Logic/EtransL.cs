@@ -149,6 +149,7 @@ namespace OpenPmsDental {
 				ODEvent.Fire(ODEventType.ProgressBar,Lan.g("FormEtrans835s","Filtering by automatable carriers."));
 				FilterAutomatableERAs(eraData.ListEtrans,eraData.ListEtrans835s,eraData.ListAttached);
 			}
+			eraData.HashSetInsPaidNotRead=Etrans835s.GetEtransNumsAmountNotRead(eraData.ListEtrans,eraData.ListEtrans835s);
 			return eraData;
 		}
 

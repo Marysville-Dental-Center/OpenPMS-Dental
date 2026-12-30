@@ -116,7 +116,11 @@ namespace BERATests {
 		[DataRow(NAME,NAME+"~CAS*CO*45*1O","WriteOff")]
 		public void TheTotalPaymentRow_HasNoAmountOfTheClaimThatCannotBeRead(string segment,string segmentNew,string names) {
 			Hx835_Claim claim=EraNotReadTests.ReadWith((segment,segmentNew)).ListClaimsPaid.Single();
-			Assert.AreEqual(names,string.Join(" ",EraRowsNotRead.GetNamesTotalRow(new List<Hx835_Claim> { claim },new List<Hx835_Proc>())));
+			string GetNames(bool canWriteOff) => string.Join(" ",EraRowsNotRead.GetNamesTotalRow(new List<Hx835_Claim> { claim },new List<Hx835_Proc>(),canWriteOff));
+			Assert.AreEqual(names,GetNames(true));
+			Assert.AreEqual(names=="WriteOff" ? "" : names,GetNames(false),"No write-off is entered with a supplemental payment: its 0.00 is right.");
+			Assert.AreEqual(segmentNew.StartsWith("CAS*CO"),EraRowsNotRead.GetNames(new ClaimProc(),claim.ListProcs,true).Contains("WriteOff"));
+			Assert.IsFalse(EraRowsNotRead.GetNames(new ClaimProc(),claim.ListProcs,false).Contains("WriteOff"));
 		}
 
 		[TestMethod]

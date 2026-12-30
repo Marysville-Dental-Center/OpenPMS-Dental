@@ -4773,7 +4773,7 @@ namespace OpenPmsDentalBusiness {
 		public List<Etrans835Attach> ListAttached=new List<Etrans835Attach>();
 		///<summary>READS-DEPOSITS: read through the OpenPMS API, what the report of the ERAs that were posted automatically shows of each: one entry for each of ListEtrans. Else empty.</summary>
 		public List<EraDataSums> ListSums=new List<EraDataSums>();
-		///<summary>READS-DEPOSITS: read through the OpenPMS API, the EtransNums of those whose amount is in the ERA and cannot be read. Else empty.</summary>
+		///<summary>The EtransNums of those whose amount can't be read, or is not in the ERA: 0 is stored for it, and the lists show none.</summary>
 		public HashSet<long> HashSetInsPaidNotRead=new HashSet<long>();
 	}
 

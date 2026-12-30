@@ -59,6 +59,35 @@ namespace M2ERATests {
 			Assert.AreEqual(3,listEtrans.Count);
 		}
 
+		///<summary>One whose amount can't be read is stored with 0, and was not listed with a smallest amount: nobody saw the payment. One that paid nothing is still left out.</summary>
+		[TestMethod]
+		public void AnEraWhoseAmountCannotBeRead_PassesTheFilterByAmount() {
+			(Etrans Etrans,Etrans835 Etrans835) eraPaid=InsertEra(Era835Builder.Build("SYNRPT5",Clp("RPTCL5","1",60)));
+			(Etrans Etrans,Etrans835 Etrans835) eraZero=InsertEra(Era835Builder.Build("SYNRPT6",Clp("RPTCL6","4",0)));
+			string text=Era835Builder.Build("SYNRPT7",Clp("RPTCL7","1",60));
+			string segment=text.Split('~').Single(x => x.StartsWith("BPR*I*"));
+			string[] arrayElements=segment.Split('*');
+			(Etrans Etrans,Etrans835 Etrans835) MakeEra(string amount) {
+				arrayElements[2]=amount;
+				return InsertEra(text.Replace(segment,string.Join("*",arrayElements)));
+			}
+			(Etrans Etrans,Etrans835 Etrans835) eraNotRead=MakeEra("6O.00");
+			(Etrans Etrans,Etrans835 Etrans835) eraNotSaid=MakeEra("");
+			Assert.AreEqual(0,eraNotRead.Etrans835.InsPaid,0.001);
+			var arrayEras=new[] { eraPaid,eraZero,eraNotRead,eraNotSaid };
+			string GetListed(decimal insPaidMin,decimal insPaidMax) {
+				List<long> listEtransNums=Etrans835s.GetFiltered(DateTime.Today.AddDays(-1),DateTime.Today,"","",insPaidMin,insPaidMax,"").Select(x => x.EtransNum).ToList();
+				return string.Join(" ",arrayEras.Select((x,i) => (x.Etrans.EtransNum,Name:new[] { "paid","zero","notRead","notSaid" }[i])).Where(x => listEtransNums.Contains(x.EtransNum)).Select(x => x.Name));
+			}
+			Assert.AreEqual("paid zero notRead notSaid",GetListed(-1,-1));
+			Assert.AreEqual("paid zero notRead notSaid",GetListed(0,-1));
+			Assert.AreEqual("paid notRead notSaid",GetListed(50,-1));
+			Assert.AreEqual("notRead notSaid",GetListed(100,500));
+			Assert.AreEqual("zero notRead notSaid",GetListed(-1,50));
+			HashSet<long> hashSetNotRead=Etrans835s.GetEtransNumsAmountNotRead(arrayEras.Select(x => x.Etrans).ToList(),arrayEras.Select(x => x.Etrans835).ToList());
+			CollectionAssert.AreEquivalent(new[] { eraNotRead.Etrans.EtransNum,eraNotSaid.Etrans.EtransNum },hashSetNotRead.ToList(),"Shown without an amount.");
+		}
+
 		[TestMethod]
 		public void Etrans835sGetFiltered_StillReturnsEveryEra() {
 			//The filters work after the query, so Etrans835s.GetFiltered (also used by the ERA list) is unchanged.

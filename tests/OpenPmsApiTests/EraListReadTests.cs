@@ -75,6 +75,17 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(4L,eraData.HashSetInsPaidNotRead.Single(),"Shown empty, not as 0.00.");
 		}
 
+		///<summary>The API lists one whose amount can't be read whatever amount is asked for. The program takes none out of the answer, although 0 stands in it.</summary>
+		[TestMethod]
+		public void AnAmountThatCannotBeRead_StaysInTheListWithAFilterByAmount() {
+			PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(TimeZoneInfo.Utc,true);
+			EraListQuestion question=EraListQuestion.Of(new EraListFilter { DateFrom=_dateFrom,DateTo=_dateFrom.AddDays(7),AmountFrom=100,AmountTo=500 },false);
+			StringAssert.Contains(string.Join("&",question.MakeCall().Query!.Select(x => x.Key+"="+x.Value)),"AmountFrom=100&AmountTo=500");
+			EraData eraData=new EraListRows(question,Answer(null,MakeItem(3,"2026-11-23",120m),MakeItem(4,"2026-11-24",null))).Data;
+			CollectionAssert.AreEqual(new long[] { 3,4 },eraData.ListEtrans.Select(x => x.EtransNum).ToList());
+			Assert.AreEqual(4L,eraData.HashSetInsPaidNotRead.Single());
+		}
+
 		[TestMethod]
 		public void TheReport_HasItsSums() {
 			EraListQuestion question=EraListQuestion.Of(new EraListFilter { DateFrom=_dateFrom,DateTo=_dateFrom.AddDays(7) },true);
