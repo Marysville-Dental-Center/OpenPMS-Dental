@@ -4066,4 +4066,6 @@ Asked in the OpenPMS API's session whether Open PMS may drop the old electronic 
 
 - **The OpenPMS API keeps a manageable number of operations, organized so that small questions need none of their own:** "I'd like you think about keeping the number APIs to a manageable number. You should organize the APIs in a way so that
   not all small questions need a new API". The order for anything a window needs: the plain table operations, which follow one pattern for every table; a part or filter of an operation that exists; one read for a whole screen; one action for a
-  whole save. A new operation comes only when none of these can do it, and its design says why. The operations that exist are reviewed for merging after the move.
+  whole save. A new operation comes only when none of these can do it, and its design says why.
+- **What nobody needs is taken out before the release that moves the areas:** "yes", to the question whether the operations that no client uses may go now, and the simple writes beside a whole save (which would go around its checks) before the
+  release if they do not delay it. This holds only for what no released version has served; what is released stays within its version. An operation that only seems unused is checked against the program first.
