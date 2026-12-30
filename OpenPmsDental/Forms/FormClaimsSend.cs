@@ -1026,7 +1026,7 @@ namespace OpenPmsDental{
 			bool isValidatedByApi=ValidateClaimsRouted(listClaimSendQueueItemsToValidate,out bool isOnlineCheckLeft);
 			//Grabs list of claims here to prevent multiple database calls. Needed to extract provnums
 			List<Claim> listClaims=new List<Claim>();
-			if(!isValidatedByApi || XConnect.IsEnabled(clearinghouseClin) || OpenPmsApiClaimAttachments.IsApiConnection(clearinghouseClin)) {
+			if(!isValidatedByApi || XConnect.IsEnabled(clearinghouseClin) || (OpenPmsApiClaimAttachments.IsApiConnection(clearinghouseClin) && !IsReadThroughApi)) {
 				listClaims=Claims.GetClaimsFromClaimNums(listClaimSendQueueItemsToValidate.Select(x => x.ClaimNum).ToList());
 			}
 			for(int i=0;i<listClaimSendQueueItemsToValidate.Count && (!isValidatedByApi || isOnlineCheckLeft);i++) {
@@ -1063,9 +1063,9 @@ namespace OpenPmsDental{
 			//CH-ATTACH (docs/specs/clearinghouse-followups.md, section 9): for the OpenPMS API, the report types each payer requires for the claim's codes
 			//that the claim does not show, as warnings (never blocking the send).
 			if(OpenPmsApiClaimAttachments.IsApiConnection(clearinghouseClin)) {
-				List<Claim> listClaimsValid=listClaims.FindAll(x => listClaimSendQueueItemsToValidate.Exists(y => y.ClaimNum==x.ClaimNum && y.IsValid));
 				ClearinghouseApiClient clearinghouseApiClient=OpenPmsApiClaimsToSend.CreateClient();
-				List<OpenPmsApiAttachmentRequirements.ClaimToCheck> listClaimsToCheck=OpenPmsApiAttachmentRequirements.GetClaimsToCheck(listClaimsValid);
+				List<OpenPmsApiAttachmentRequirements.ClaimToCheck> listClaimsToCheck=IsReadThroughApi ? Reads_GetClaimsToCheck(listClaimSendQueueItemsToValidate)
+					: OpenPmsApiAttachmentRequirements.GetClaimsToCheck(listClaims.FindAll(x => listClaimSendQueueItemsToValidate.Exists(y => y.ClaimNum==x.ClaimNum && y.IsValid)));
 				//The payers are read once for both checks.
 				List<OpenPmsDentalBusiness.Api.ClearinghousePayer> listPayersRead=null;
 				Func<List<OpenPmsDentalBusiness.Api.ClearinghousePayer>> funcListPayers=() => listPayersRead??=clearinghouseApiClient.ListPayers();

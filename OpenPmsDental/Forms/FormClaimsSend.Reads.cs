@@ -15,6 +15,7 @@ using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.ClaimsArea;
+using OpenPmsDentalBusiness.Eclaims;
 using ClaimEditData=OpenPmsDentalBusiness.Api.ClaimsArea.ClaimEditData;
 using ClaimsToSendData=OpenPmsDentalBusiness.Api.ClaimsArea.ClaimsToSendData;
 
@@ -174,6 +175,18 @@ namespace OpenPmsDental {
 			}
 			Reads_Take(claimsToSendData);
 			return listClaimSendQueueItems;
+		}
+
+		///<summary>Those that passed the checks, for the warnings about attachments. Empty when the user stops it.</summary>
+		private List<OpenPmsApiAttachmentRequirements.ClaimToCheck> Reads_GetClaimsToCheck(List<ClaimSendQueueItem> listClaimSendQueueItems) {
+			List<long> listClaimNums=listClaimSendQueueItems.Where(x => x.IsValid).Select(x => x.ClaimNum).ToList();
+			List<OpenPmsApiAttachmentRequirements.ClaimToCheck> listClaimsToCheck=new List<OpenPmsApiAttachmentRequirements.ClaimToCheck>();
+			if(listClaimNums.Count==0 || !ClaimL.RunWaiting(Lan.g(this,"Checking the attachments of the claims..."),true,null,
+				() => listClaimsToCheck=OpenPmsApiAttachmentRequirements.ReadClaimsToCheck(listClaimNums)))
+			{
+				return new List<OpenPmsApiAttachmentRequirements.ClaimToCheck>();
+			}
+			return listClaimsToCheck;
 		}
 
 		///<summary>Of a claim that is to be deleted: its rows as they are now. False: the claim does not exist any more, or it could not be read; it was said.</summary>

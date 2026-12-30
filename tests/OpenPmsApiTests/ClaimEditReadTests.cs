@@ -170,6 +170,34 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>What a batch through the connection to the OpenPMS API is warned about: the kinds of the attachments, the payer and the codes come from the same read.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void WhatABatchIsWarnedAbout_IsTheSame() {
+			static string ToText(IEnumerable<OpenPmsApiAttachmentRequirements.ClaimToCheck> listClaimsToCheck) => string.Join("\n",listClaimsToCheck.OrderBy(x => x.ClaimNum).Select(x =>
+				x.ClaimNum+" "+x.CarrierNum+" "+x.ElectId+" "+x.IsAttachmentsByMail+" "+string.Join(",",x.ListProcCodes.OrderBy(y => y))+" "+string.Join(",",x.HashSetTypesOnClaim.OrderBy(y => y))));
+			ScratchDb.Connect(_dbName);
+			List<long> listClaimNums=new List<long> { _claimEditDb.ClaimNumSent,_claimEditDb.ClaimNumSecond,_claimEditDb.ClaimNumPreAuth };
+			ClaimAttachKinds.Upsert("xray.jpg",ImageType.Radiograph);
+			DataCore.NonQ("UPDATE claim SET Radiographs=0 WHERE ClaimNum="+POut.Long(_claimEditDb.ClaimNumSent));//so that only the image says it
+			try {
+				string expected=ToText(OpenPmsApiAttachmentRequirements.GetClaimsToCheck(Claims.GetClaimsFromClaimNums(listClaimNums)));
+				StringAssert.Contains(expected,"RB");
+				StringAssert.Contains(expected,"D2391,D2740");
+				using ClaimRig claimRig=new ClaimRig(isApi:true);
+				ClaimEditFacts claimEditFacts=claimRig.FactsOf(_claimEditDb.ClaimNumSent);
+				claimEditFacts.Attachments=claimEditFacts.Attachments.Select(x => (x.claimAttach,x.claimAttach.ActualFileName=="xray.jpg" ? "Radiograph" : (string?)null)).ToList();
+				Assert.AreEqual(expected,ToText(OpenPmsApiAttachmentRequirements.ReadClaimsToCheck(listClaimNums.Append(999999).ToList())),"One that is gone is left out.");
+				claimRig.Practice!.IsDown=true;
+				Assert.AreEqual(0,OpenPmsApiAttachmentRequirements.ReadClaimsToCheck(listClaimNums).Count,"No warning, and no refusal.");
+			}
+			finally {
+				ScratchDb.Connect(_dbName);
+				DataCore.NonQ("DELETE FROM claimattachkind");
+				DataCore.NonQ("UPDATE claim SET Radiographs=2 WHERE ClaimNum="+POut.Long(_claimEditDb.ClaimNumSent));
+			}
+		}
+
 		///<summary>By every public field of the program's row but those that the API has no column for: what the save sends is made from these rows.</summary>
 		[TestMethod]
 		[Timeout(180000)]

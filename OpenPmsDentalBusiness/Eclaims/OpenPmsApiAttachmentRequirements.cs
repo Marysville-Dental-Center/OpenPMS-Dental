@@ -9,8 +9,11 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Linq;
+using System.Threading.Tasks;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.ClaimsArea;
 using OpenPmsDentalBusiness.Api.Clearinghouse;
+using ClaimEditData=OpenPmsDentalBusiness.Api.ClaimsArea.ClaimEditData;
 
 namespace OpenPmsDentalBusiness.Eclaims {
 	public static class OpenPmsApiAttachmentRequirements {
@@ -43,18 +46,44 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			foreach(Claim claim in listClaims) {
 				Claim claimWithAttaches=claim.Copy();
 				claimWithAttaches.Attachments=listClaimAttaches.Where(x => x.ClaimNum==claim.ClaimNum).ToList();
-				bool hasRadiographImage=ClaimAttachKinds.HasRadiograph(claimWithAttaches.Attachments,hashSetRadiographFiles);
-				ClaimToCheck claimToCheck=new ClaimToCheck { ClaimNum=claim.ClaimNum,HashSetTypesOnClaim=GetReportTypesOnClaim(claimWithAttaches,hasRadiographImage),
-					IsAttachmentsByMail=ClaimAttaches.HasFlag(claim.AttachedFlags,ClaimAttaches.FlagMail) && OpenPmsApiClaimAttachments.HasAttachments(claimWithAttaches) };
-				if(dictPlans.TryGetValue(claim.PlanNum,out InsPlan? insPlan)) {
-					claimToCheck.CarrierNum=insPlan.CarrierNum;
-					claimToCheck.ElectId=Carriers.GetCarrier(insPlan.CarrierNum)?.ElectID??"";
-				}
-				claimToCheck.ListProcCodes=listClaimProcs.Where(x => x.ClaimNum==claim.ClaimNum && x.ProcNum!=0 && !string.IsNullOrWhiteSpace(x.CodeSent))
-					.Select(x => x.CodeSent.Trim()).ToList();
-				listClaimsToCheck.Add(claimToCheck);
+				listClaimsToCheck.Add(MakeClaimToCheck(claimWithAttaches,ClaimAttachKinds.HasRadiograph(claimWithAttaches.Attachments,hashSetRadiographFiles),
+					dictPlans.GetValueOrDefault(claim.PlanNum),listClaimProcs));
 			}
 			return listClaimsToCheck;
+		}
+
+		private static ClaimToCheck MakeClaimToCheck(Claim claim,bool hasRadiographImage,InsPlan? insPlan,IEnumerable<ClaimProc> listClaimProcs) {
+			ClaimToCheck claimToCheck=new ClaimToCheck { ClaimNum=claim.ClaimNum,HashSetTypesOnClaim=GetReportTypesOnClaim(claim,hasRadiographImage),
+				IsAttachmentsByMail=ClaimAttaches.HasFlag(claim.AttachedFlags,ClaimAttaches.FlagMail) && OpenPmsApiClaimAttachments.HasAttachments(claim) };
+			if(insPlan!=null) {
+				claimToCheck.CarrierNum=insPlan.CarrierNum;
+				claimToCheck.ElectId=Carriers.GetCarrier(insPlan.CarrierNum)?.ElectID??"";
+			}
+			claimToCheck.ListProcCodes=listClaimProcs.Where(x => x.ClaimNum==claim.ClaimNum && x.ProcNum!=0 && !string.IsNullOrWhiteSpace(x.CodeSent))
+				.Select(x => x.CodeSent.Trim()).ToList();
+			return claimToCheck;
+		}
+
+		///<summary>READS-RD6: GetClaimsToCheck through the OpenPMS API: each claim as Edit Claim reads it, up to four at once. Waits for the answers. A claim that is gone is left out. When a claim cannot
+		///be read, the rest is not asked for: these are warnings, so what was read is enough to go on (logged, IDs only).</summary>
+		public static List<ClaimToCheck> ReadClaimsToCheck(List<long> listClaimNums) {
+			ClaimToCheck?[] arrayClaimsToCheck=new ClaimToCheck?[listClaimNums.Count];
+			Parallel.For(0,listClaimNums.Count,new ParallelOptions { MaxDegreeOfParallelism=4 },(i,parallelLoopState) => {
+				try {
+					ClaimEditData? claimEditData=ClaimReads.Read(listClaimNums[i]);
+					if(claimEditData==null) {
+						return;
+					}
+					arrayClaimsToCheck[i]=MakeClaimToCheck(claimEditData.Claim,
+						claimEditData.Claim.Attachments.Exists(x => claimEditData.DictImageTypes.TryGetValue(x.ActualFileName??"",out ImageType imageType) && imageType==ImageType.Radiograph),
+						claimEditData.LoadData.ListInsPlans.Find(x => x.PlanNum==claimEditData.Claim.PlanNum),claimEditData.LoadData.ListClaimProcs);
+				}
+				catch(ApiException ex) {
+					ApiLog.Write("READS-RD6: claim "+listClaimNums[i]+" could not be read for the warnings about attachments; Insurance Claims gives none for the rest. "+ex.ToLogLine());
+					parallelLoopState.Stop();
+				}
+			});
+			return arrayClaimsToCheck.Where(x => x!=null).Select(x => x!).ToList();
 		}
 
 		///<summary>The X12 report types (PWK01) in words, as the specification names them (ClearinghouseReportTypeCode).</summary>
