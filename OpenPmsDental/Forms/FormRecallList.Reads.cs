@@ -59,6 +59,11 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>Says so, and answers true, while the rows of this tab are not there.</summary>
+		private bool Reads_SayIfLoading() {
+			return (IsRecallGridSelected() ? _apiListRecalls?.SayIfLoading() : IsReactivationGridSelected() ? _apiListReact?.SayIfLoading() : _apiListReminders?.SayIfLoading())==true;
+		}
+
 		///<summary>For the whole of a handler that saves: the save's answer brings the list of this tab once. Null when the database is read.</summary>
 		private IDisposable? Reads_BeginSaves() {
 			return IsRecallGridSelected() ? _apiListRecalls?.Saves(isSeveral:true) : IsReactivationGridSelected() ? _apiListReact?.Saves(isSeveral:true) : null;

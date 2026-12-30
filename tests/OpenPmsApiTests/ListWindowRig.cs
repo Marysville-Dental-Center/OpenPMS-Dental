@@ -147,6 +147,31 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>Presses the buttons while the list that the window asked for is on its way, and asserts that each only says so: nothing is printed or sent of a list that is not there.</summary>
+		public void AssertWaitsForItsList<T>(Func<T> funcMake,string methodLoad,Action<T> actionSet,string fieldList,string methodFill,params string[] arrayMethods) where T:Form {
+			List<string> listMessages=InWindow(funcMake,methodLoad,form => {
+				actionSet(form);
+				WindowRig.Call(form,methodFill);
+				object apiListWindow=WindowRig.Get<object>(form,fieldList);
+				ScreenLoadState GetState() => (ScreenLoadState)apiListWindow.GetType().GetProperty("State")!.GetValue(apiListWindow)!;
+				WaitUntil(() => GetState()==ScreenLoadState.Shown,"the list");
+				Pump(300);
+				using ManualResetEventSlim manualResetEventSlim=new ManualResetEventSlim();
+				Practice.HoldReads=manualResetEventSlim;
+				apiListWindow.GetType().GetMethod("Forget")!.Invoke(apiListWindow,null);//as Refresh does
+				WindowRig.Call(form,methodFill);
+				Assert.AreNotEqual(ScreenLoadState.Shown,GetState());
+				foreach(string method in arrayMethods) {
+					WindowRig.Call(form,method);
+				}
+				Practice.HoldReads=null;
+				manualResetEventSlim.Set();
+				WaitUntil(() => GetState()==ScreenLoadState.Shown,"the list again");
+				Pump(300);
+			});
+			Assert.AreEqual(arrayMethods.Length,listMessages.Count(x => x.Contains("The list is still loading.",StringComparison.Ordinal)),typeof(T).Name+": "+string.Join("/",listMessages));
+		}
+
 		public static List<string> GetRows(GridOD grid) {
 			return grid.ListGridRows.Select(x => string.Join("|",x.Cells.Select(y => y.Text))).ToList();
 		}

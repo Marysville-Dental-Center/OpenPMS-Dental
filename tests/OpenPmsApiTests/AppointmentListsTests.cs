@@ -433,6 +433,22 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>A list that is printed, or whose patients are written to, while it is on its way would be the empty one, or that of other filters.</summary>
+		[TestMethod]
+		public void WhileAListLoads_NothingIsPrintedOrSentOfIt() {
+			using Rig rig=new Rig(isApi:true);
+			rig.Practice.DictLists[ListsPractice.WORKLIST]=x => MakeWorklist(x,1000,"U2","U1");
+			rig.Practice.DictLists[ListsPractice.RECALLS]=x => MakeRecalls(x,"R1","R2");
+			rig.Practice.DictLists[ListsPractice.LABCASES]=x => MakeLabCases(x,"K4","K1");
+			rig.Practice.DictLists[ListsPractice.CONFIRMATIONS]=x => MakeConfirmations(x,"C1","C2");
+			rig.AssertWaitsForItsList(() => new FormUnsched(),"FormUnsched_Load",x => { },"_apiList","FillGrid","butPrint_Click");
+			rig.AssertWaitsForItsList(() => new FormTrackNext(),"FormTrackNext_Load",x => { },"_apiList","FillGrid","butPrint_Click");
+			rig.AssertWaitsForItsList(() => new FormASAP(),"FormASAP_Load",x => { },"_apiListAppts","FillGridAppts","butPrint_Click");
+			rig.AssertWaitsForItsList(() => new FormLabCases(),"FormLabCases_Load",x => SetDays(x),"_apiList","FillGrid","butPrint_Click");
+			rig.AssertWaitsForItsList(() => new FormConfirmList(),"FormConfirmList_Load",x => SetDays(x),"_apiList","FillMain","butReport_Click","butLabels_Click","butPostcards_Click","butEmail_Click","butText_Click",
+				"butPrint_Click");
+		}
+
 		///<summary>One call for the status of two, and the list comes with it: no read before and none after.</summary>
 		[TestMethod]
 		public void ConfirmationList_AStatusForTwo_IsOneCall_AndBringsTheList() {

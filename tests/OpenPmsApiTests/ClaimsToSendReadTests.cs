@@ -415,6 +415,22 @@ namespace OpenPmsApi.Tests {
 			AssertOnly(listMessages,"The claims to send cannot be shown now.");
 		}
 
+		[TestMethod]
+		[Timeout(180000)]
+		public void TheHistory_IsNotPrintedBeforeItIsThere() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ListRig listRig=new ListRig(isApi:true);
+				listRig.Practice.IsDown=true;
+				listRig.Open();
+				WindowRig.Call(listRig.Window,"PrintHistory_Click");
+				listRig.Practice.IsDown=false;
+				listRig.Click("ToolBarMain","Refresh");
+				listRig.WaitUntil(() => listRig.Shown.Count>=3,"the claims");
+				listRig.Window.Close();
+			});
+			AssertOnly(listMessages,"The history ");
+		}
+
 		///<summary>LEGACY-SEND: with the list, not beside it.</summary>
 		[TestMethod]
 		[Timeout(180000)]

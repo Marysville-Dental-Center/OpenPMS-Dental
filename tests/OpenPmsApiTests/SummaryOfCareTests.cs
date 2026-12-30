@@ -171,6 +171,19 @@ namespace OpenPmsApi.Tests {
 				string.Join("|",new[] { 0.00001,0.004,-0.00025,128,0,1.5E+20,1E+40,1E-40 }.Select(x => EhrCCD.GetPlainNumber(x))));
 		}
 
+		///<summary>The check before a chart is exported: a birth date that this user is not told is no error and is not said to be missing; one that is missing is.</summary>
+		[TestMethod]
+		public void ABirthDateThatIsNotTold_IsNotMissing_AndIsNoError() {
+			Patient patient=Patients.GetPat(1);
+			patient.Birthdate=DateTime.MinValue;
+			StringAssert.Contains(EhrCCD.ValidatePatient(patient),"Missing patient birth date.");
+			JsonObject jsonObject=ClinicalKit.ToJson(Patients.GetPat(1));
+			Assert.IsTrue(jsonObject.Remove("Birthdate"));
+			patient=(Patient)ApiRowValues.FromRead(ApiRowTables.Get<Patient>(),jsonObject,"getPatient");
+			Assert.IsFalse(patient.IsBirthdateTold);
+			Assert.IsFalse(EhrCCD.ValidatePatient(patient).Contains("birth date",StringComparison.Ordinal));
+		}
+
 		///<summary>PatNum 1 has something of everything; the others are the charts of the rules (Rule-*.xml), with codes and rows that are gone; 6 is empty.</summary>
 		[TestMethod]
 		public void TheWholeDocument_IsTheSame_BothWays_AndAsksNothingTwice() {

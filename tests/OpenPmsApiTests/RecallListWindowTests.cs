@@ -453,6 +453,18 @@ namespace OpenPmsApi.Tests {
 		#endregion The windows of one patient
 
 		#region An open list
+		[TestMethod]
+		public void WhileAListLoads_NothingIsPrintedOrSentOfIt() {
+			using Rig rig=new Rig(isApi:true);
+			rig.Practice.DictLists[ListsPractice.RECALLS]=MakeRecalls;
+			rig.Practice.DictLists[ListsPractice.REACTIVATIONS]=MakeReactivations;
+			rig.AssertWaitsForItsList(() => new FormRecallList(),"FormRecallList_Load",x => { },"_apiListRecalls","FillRecalls","butPrint_Click","butReport_Click","butLabels_Click");
+			rig.AssertWaitsForItsList(() => new FormRecallList(),"FormRecallList_Load",x => {
+				SelectTab(x,"tabPageReactivations");
+				SetDays(x,"datePickerReact",DateTime.Today.AddYears(-3),DateTime.Today.AddDays(-30));
+			},"_apiListReact","FillReactivationGrid","butPrint_Click","butLabels_Click");
+		}
+
 		///<summary>One save for all; the list is asked for once, with the same rows chosen. A recall that somebody deleted meanwhile is said with the patient's name, and the others are set.</summary>
 		[TestMethod]
 		[DataRow(false)]

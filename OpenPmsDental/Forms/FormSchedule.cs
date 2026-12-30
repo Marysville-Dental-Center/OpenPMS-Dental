@@ -1077,6 +1077,9 @@ namespace OpenPmsDental{
 		#endregion MA-ROUTE-APPT
 
 		private void butPrint_Click(object sender,EventArgs e) {
+			if(_apiList?.SayIfLoading()==true) {
+				return;
+			}
 			_pagesPrinted=0;
 			_isHeadPrinted=false;
 			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,PrintedItem.Of(PrintedKind.StaffSchedule));

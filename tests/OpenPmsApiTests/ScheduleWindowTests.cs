@@ -495,6 +495,33 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>With nobody chosen there is nothing to wait for: the calendar without anybody can be printed.</summary>
+		[TestMethod]
+		public void Calendar_WhileItLoads_IsNotPrinted_AndWithNobodyChosenItIsThere() {
+			using Rig rig=new Rig(isApi:true);
+			List<string> listMessages=InSchedule((formSchedule,grid) => {
+				FillWeek(formSchedule,grid);
+				ApiListWindow<ScheduleCalendar> apiListWindow=WindowRig.Get<ApiListWindow<ScheduleCalendar>>(formSchedule,"_apiList");
+				Assert.IsFalse(apiListWindow.SayIfLoading());
+				using(ManualResetEventSlim manualResetEventSlim=new ManualResetEventSlim()) {
+					rig.Practice.HoldReads=manualResetEventSlim;
+					WindowRig.Call(formSchedule,"butRefresh_Click");
+					Assert.AreNotEqual(ScreenLoadState.Shown,apiListWindow.State);
+					WindowRig.Call(formSchedule,"butPrint_Click");
+					rig.Practice.HoldReads=null;
+					manualResetEventSlim.Set();
+					WaitForAnswer(formSchedule);
+				}
+				Check(formSchedule,"checkPracticeNotes",false);
+				Check(formSchedule,"checkClinicNotes",false);
+				Choose(formSchedule,new long[0],new long[0]);
+				WindowRig.Call(formSchedule,"butRefresh_Click");
+				Pump(200);
+				Assert.IsFalse(apiListWindow.SayIfLoading());
+			});
+			StringAssert.Contains(listMessages.Single(),"The list is still loading.");
+		}
+
 		[TestMethod]
 		public void Calendar_WithoutAnAnswer_SaysSo_AndComesByItself() {
 			using Rig rig=new Rig(isApi:true);

@@ -1474,6 +1474,9 @@ namespace OpenPmsDental{
 		}
 
 		private void PrintHistory_Click() {
+			if(!Reads_CanUseHistory()) {
+				return;
+			}
 			_pagesPrinted=0;
 			_isHeadingPrinted=false;
 			PrinterL.TryPrintOrDebugRpPreview(pd2_PrintPage,

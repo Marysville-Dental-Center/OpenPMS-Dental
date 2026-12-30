@@ -243,6 +243,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butPrint_Click(object sender,EventArgs e) {
+			if(_apiList?.SayIfLoading()==true) {
+				return;
+			}
 			if(gridMain.ListGridRows.Count<1) {
 				MsgBox.Show(this,"Nothing to print.");
 				return;

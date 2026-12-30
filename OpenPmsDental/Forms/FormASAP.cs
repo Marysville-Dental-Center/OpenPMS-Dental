@@ -712,6 +712,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butPrint_Click(object sender,EventArgs e) {
+			if((tabControl.SelectedIndex==0 ? _apiListAppts?.SayIfLoading() : _apiListRecalls?.SayIfLoading())==true) {
+				return;
+			}
 			_pagesPrinted=0;	
 			_doPrintHeading=false;
 			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,PrintedItem.Of(PrintedKind.AsapList),PrintoutOrientation.Landscape);

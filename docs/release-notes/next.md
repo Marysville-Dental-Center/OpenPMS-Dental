@@ -384,6 +384,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - Make Active followed by Cancel no longer leaves two active plans. Setting a priority no longer takes procedures off a plan.
 - Near the annual maximum, a discount plan's discounts follow the order that the plan shows.
 - A plan opens also when its presenter, or the priority of a procedure, no longer exists.
+- Email with no treatment plan chosen says so, as Print does. It ended with an error.
 - Saving the active plan no longer marks a completed visit of a multi-visit procedure as inactive, which let its claim go early.
 - **With a date in the Chart's date box that is none,** nothing is entered or set complete, and the program says so. It took today's date.
 - **The fee of a new procedure** is that of the visit's clinic, of the provider entered, and of the day it was done. A missing provider is replaced by the default one, where the entry ended with an error.

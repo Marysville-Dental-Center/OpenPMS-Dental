@@ -154,6 +154,15 @@ namespace OpenPmsDental {
 			return false;
 		}
 
+		///<summary>Before the history is printed. False, after saying it, while it is not there.</summary>
+		private bool Reads_CanUseHistory() {
+			if(!IsReadThroughApi || _apiScreenHistory!.State==ScreenLoadState.Shown) {
+				return true;
+			}
+			MsgBox.Show(this,_apiScreenHistory.State==ScreenLoadState.Failed ? "The history cannot be shown now." : "The history is not shown yet. Please try again in a moment.");
+			return false;
+		}
+
 		///<summary>The list as it is now, for the claims that are about to be sent, printed or validated; it is shown too. Those of them that still wait, not checked yet. Null: it could not be read, which was
 		///said, or the user stopped it: then nothing may be sent or printed.</summary>
 		private List<ClaimSendQueueItem>? Reads_RefreshSelections(List<long> listClaimNums) {

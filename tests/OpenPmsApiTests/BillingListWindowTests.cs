@@ -124,6 +124,13 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		[TestMethod]
+		public void WhileTheListLoads_ItIsNotPrinted() {
+			using Rig rig=new Rig(isApi:true);
+			rig.Practice.DictLists[BILLING]=x => MakeBilling(x,"Birch","Cedar","Alder");
+			rig.AssertWaitsForItsList(() => new FormBilling(),"FormBilling_Load",x => { },"_apiList","FillGrid","butPrintList_Click");
+		}
+
 		///<summary>All are chosen for Send when the list comes, once; then the choice is that of staff, also after Refresh.</summary>
 		[TestMethod]
 		public void AllAreChosenAtFirst_ThenWhatStaffChose() {

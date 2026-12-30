@@ -364,6 +364,8 @@ An event of the list's `x-changed-by` with a number above the list's changes the
 The title is as before when the list is drawn anew.
 
 - **Refresh** reads in any case, as an opening: "Loading..." when it takes long, the reason when there is no answer.
+- **While a list is on its way nothing of it goes out:** Print, and the reports, labels, postcards, e-mails and texts of the Confirmation List, say that the list is still loading (`SayIfLoading`). The
+  Recall List, the Billing List and the Schedule window do the same, and the history in Insurance Claims says that it is not shown yet.
 - **A save made in the window** brings the list with its answer (F5), and it is drawn when the window has done with the rows it works on. Several saves in a loop bring it once.
 - **Another filter** is another question: nothing stays chosen, and the list starts at its top.
 - A list that could not be loaded is asked for again until it is there: nobody works with it yet.

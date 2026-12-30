@@ -2762,7 +2762,7 @@ Vital Signs
 				}
 				strErrors+="Invalid patient state.  Must be two letters.";
 			}
-			if(pat.Birthdate.Year<1880) {
+			if(pat.IsBirthdateTold && pat.Birthdate.Year<1880) {//not told to this user: GenerateCCD asks for it, and checks it then
 				if(strErrors!="") {
 					strErrors+="\r\n";
 				}

@@ -1196,6 +1196,9 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please select at least one item first.");
 				return;
 			}
+			if(!IsChartComplete()) {//a part of the day can be among the older ones
+				return;
+			}
 			DataRow dataRow=(DataRow)gridProg.ListGridRows[gridProg.SelectedIndices[0]].Tag;
 			//hospitalDate=PIn.DateT(row["ProcDate"].ToString());
 			//Store the state of all checkboxes in temporary variables

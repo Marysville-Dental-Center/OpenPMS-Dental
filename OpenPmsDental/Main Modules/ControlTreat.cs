@@ -1492,6 +1492,10 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.EmailSend)) {
 				return;
 			}
+			if(gridPlans.SelectedIndices.Length < 1) {
+				MsgBox.Show(this,"Select a Treatment Plan to email.");
+				return;
+			}
 			if(!TrySaveTPNote() || !TryReadPaper()) {
 				return;
 			}

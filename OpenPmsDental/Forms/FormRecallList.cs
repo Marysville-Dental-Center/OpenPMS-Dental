@@ -584,6 +584,9 @@ namespace OpenPmsDental {
 			if(!Security.IsAuthorized(EnumPermType.UserQuery)) {
 				return;
 			}
+			if(_apiListRecalls?.SayIfLoading()==true) {
+				return;
+			}
 			if(gridRecalls.ListGridRows.Count < 1){
 				MsgBox.Show(this,"There are no Patients in the Recall table.  Must have at least one to run report.");    
 				return;
@@ -1482,6 +1485,9 @@ namespace OpenPmsDental {
 
 		///<summary>Shared functionality with Recalls and Reactivations, be careful when making changes.</summary>
 		private void butPrint_Click(object sender,EventArgs e) {
+			if(Reads_SayIfLoading()) {
+				return;
+			}
 			pagesPrinted=0;
 			_isHeadingPrinted=false;
 			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,PrintedItem.Of(IsRecallGridSelected() ? PrintedKind.RecallList : PrintedKind.ReactivationList),PrintoutOrientation.Landscape);
@@ -1757,6 +1763,9 @@ namespace OpenPmsDental {
 
 		///<summary>Shared functionality with Recalls and Reactivations, be careful when making changes.</summary>
 		private bool IsGridEmpty() {
+			if(Reads_SayIfLoading()) {
+				return true;
+			}
 			if(_grid.ListGridRows.Count<1) {
 				MsgBox.Show(this,"There are no Patients in the table.  Must have at least one.");    
 				return true;

@@ -118,7 +118,7 @@ namespace OpenPmsDental.UI {
 
 		///<summary>Says so, and answers true, while the rows that were asked for are not there: for a button that means all rows, or those chosen among them.</summary>
 		public bool SayIfLoading() {
-			if(_apiScreen.State==ScreenLoadState.Shown) {
+			if(_apiScreen.State==ScreenLoadState.Shown || (_apiScreen.Question==null && _apiListQuestionForgotten==null)) {//the second: ShowUnasked, there is nothing to wait for
 				return false;
 			}
 			MessageBox.Show(Lans.g("ApiListWindow","The list is still loading. Please try again when it is there."));

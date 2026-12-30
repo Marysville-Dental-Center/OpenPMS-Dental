@@ -180,6 +180,15 @@ namespace OpenPmsDental {
 			bool isOidWarningShown=false;
 			for(int i=0;i<gridMain.SelectedIndices.Length;i++) {
 				patCur=Patients.GetPat((long)gridMain.ListGridRows[gridMain.SelectedIndices[i]].Tag);//Cannot use GetLim because more information is needed in the CCD message generation below.
+				try {
+					//Whole before it is checked: a patient without a birth date is skipped, and does not end the export of the others.
+					patCur=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(patCur,OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.SummaryOfCare);
+				}
+				catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+					this.Cursor=Cursors.Default;
+					MessageBox.Show(ex.Message);
+					return;
+				}
 				strCcdValidationErrors=EhrCCD.ValidatePatient(patCur);
 				if(strCcdValidationErrors!="") {
 					if(gridMain.SelectedIndices.Length==1) {

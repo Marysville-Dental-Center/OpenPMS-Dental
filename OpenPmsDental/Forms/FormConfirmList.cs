@@ -390,6 +390,9 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.UserQuery)) {
 				return;
 			}
+			if(_apiList?.SayIfLoading()==true) {
+				return;
+			}
 			if(_tableAppointments.Rows.Count==0) {
 				MessageBox.Show(Lan.g(this,"There are no appointments in the list.  Must have at least one to run report."));
 				return;
@@ -412,6 +415,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butLabels_Click(object sender,System.EventArgs e) {
+			if(_apiList?.SayIfLoading()==true) {
+				return;
+			}
 			if(_tableAppointments.Rows.Count==0) {
 				MessageBox.Show(Lan.g(this,"There are no appointments in the list.  Must have at least one to print."));
 				return;
@@ -521,6 +527,9 @@ namespace OpenPmsDental{
 
 		///<summary>Changes made to printing confirmation postcards need to be made in FormRecallList.butPostcards_Click() as well.</summary>
 		private void butPostcards_Click(object sender,System.EventArgs e) {
+			if(_apiList?.SayIfLoading()==true) {
+				return;
+			}
 			if(_tableAppointments.Rows.Count==0) {
 				MessageBox.Show(Lan.g(this,"There are no appointments in the list.  Must have at least one to print."));
 				return;
@@ -840,6 +849,9 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.EmailSend)){
 				return;
 			}
+			if(_apiList?.SayIfLoading()==true) {
+				return;
+			}
 			if(gridMain.ListGridRows.Count==0) {
 				MsgBox.Show(this,"There are no Patients in the table.  Must have at least one.");
 				return;
@@ -1067,6 +1079,9 @@ namespace OpenPmsDental{
 			long patNum;
 			string wirelessPhone;
 			YN YNtxtMsgOk;
+			if(_apiList?.SayIfLoading()==true) {
+				return;
+			}
 			if(gridMain.ListGridRows.Count==0) {
 				MsgBox.Show(this,"There are no Patients in the table.  Must have at least one.");
 				return;
@@ -1239,6 +1254,9 @@ namespace OpenPmsDental{
 		}
 
 		private void butPrint_Click(object sender,EventArgs e) {
+			if(_apiList?.SayIfLoading()==true) {
+				return;
+			}
 			_pagesPrinted=0;
 			_isHeadingPrinted=false;
 			PrinterL.TryPrintOrDebugRpPreview(pd_PrintPage,PrintedItem.Of(PrintedKind.ConfirmationList),PrintoutOrientation.Landscape);
