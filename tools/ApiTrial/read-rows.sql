@@ -179,3 +179,11 @@ INSERT INTO etrans835attach (Etrans835AttachNum,EtransNum,ClaimNum,ClpSegmentInd
   (8000802,8000801,8000802,LENGTH(SUBSTRING_INDEX(@erasix,'PCN802',1))-LENGTH(REPLACE(SUBSTRING_INDEX(@erasix,'PCN802',1),'~','')),@eraday-INTERVAL 5 DAY),
   (8000803,8000801,0,LENGTH(SUBSTRING_INDEX(@erasix,'PCN806',1))-LENGTH(REPLACE(SUBSTRING_INDEX(@erasix,'PCN806',1),'~','')),@eraday-INTERVAL 4 DAY);
 -- ERA-ROWS-END
+/* An automation for each condition that a patient alone meets or not. Their code is of no procedure, so no action sets one off. */
+INSERT INTO automation (AutomationNum,Description,Autotrigger,ProcCodes,AutoAction,MessageContent) VALUES (8000001,'Sample, older than 18',0,'READAUTO',4,'Sample'),(8000002,'Sample, younger than 18',0,'READAUTO',4,'Sample'),
+  (8000003,'Sample, gender',0,'READAUTO',4,'Sample'),(8000004,'Sample, a problem',0,'READAUTO',4,'Sample'),(8000005,'Sample, a medication',0,'READAUTO',4,'Sample'),(8000006,'Sample, an allergy',0,'READAUTO',4,'Sample'),
+  (8000007,'Sample, billing type',0,'READAUTO',4,'Sample'),(8000008,'Sample, insurance not effective',0,'READAUTO',4,'Sample'),(8000009,'Sample, a plan',0,'READAUTO',4,'Sample'),(8000010,'Sample, needs a sheet',0,'READAUTO',4,'Sample'),
+  (8000011,'Sample, two conditions',0,'READAUTO,D1110',4,'Sample'),(8000012,'Sample, a lab result',0,'READAUTO',4,'Sample');
+INSERT INTO automationcondition (AutomationConditionNum,AutomationNum,CompareField,Comparison,CompareString) VALUES (8000001,8000001,4,1,'18'),(8000002,8000002,4,2,'18'),(8000003,8000003,5,0,'f'),(8000004,8000004,1,3,'A'),
+  (8000005,8000005,2,3,'a'),(8000006,8000006,3,3,'a'),(8000007,8000007,8,3,'STANDARD'),(8000008,8000008,7,4,''),(8000009,8000009,12,0,'1'),(8000010,8000010,0,0,'Sample form'),(8000011,8000011,4,1,'18'),(8000012,8000011,5,0,'M'),
+  (8000013,8000012,6,3,'a');

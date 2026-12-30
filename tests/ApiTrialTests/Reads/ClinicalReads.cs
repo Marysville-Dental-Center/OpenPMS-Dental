@@ -55,6 +55,8 @@ namespace ApiTrialTests.Reads {
 						Patients.GetListPatNumsByNameAndBirthday(lName,fName.Substring(1),birthdate,isExactMatch:false) }.Select(y => string.Join(",",y.Order()))));
 				}) };
 			yield return MakeOfPatient<RefAttach>("referrals with a summary of care","refattach",new[] { "RefAttaches.GetRefAttachesForSummaryOfCareForPat" },("all",x => RefAttaches.GetRefAttachesForSummaryOfCareForPat(x)));
+			yield return new ReadTrial(NAME+"automations to run") { Operations=new[] { AutomationsAsked.Operation },Cases=x => GetPatNumsOfAutomations(x).Select(patNum => new ReadCase("PatNum "+patNum,
+				() => ShowAutomations(patNum,isRouted:false),() => ShowAutomations(patNum,isRouted:true)) { Rules=new ReadRules { Keys={ [ReadResult.NAME]="AutomationNum" } } }) };
 			yield return new ReadTrial("Clinical, names of vaccine codes") { Covers=new[] { "Cvxs.GetNames" },Operations=new[] { ApiOperations.ListCvxs },Rights=new EnumPermType[0],Cases=x => new[] { 1,3 }.Select(count =>
 				new ReadCase(count+" codes",() => string.Join(",",Cvxs.GetNames(new List<string> { "20","115","999999" }.Take(count).ToList()).OrderBy(y => y.Key,StringComparer.Ordinal).Select(y => y.Key+"="+y.Value)))) };
 			yield return new ReadTrial(NAME+"pop-ups of a family") { Covers=new[] { "FamilyPopupList.Get" },Operations=new[] { ApiOperations.ListFamilyPopups },
@@ -133,6 +135,25 @@ namespace ApiTrialTests.Reads {
 		#endregion Rows with the names of their codes
 
 		#region Medical
+		///<summary>Those with medical rows, with a coverage, and with neither.</summary>
+		private static List<long> GetPatNumsOfAutomations(ReadData readData) {
+			return GetPatNumsMedical(readData).Concat(readData.GetNums("(SELECT PatNum FROM patplan WHERE Ordinal=1 AND PatNum IN(SELECT PatNum FROM patient) ORDER BY PatNum LIMIT 8) UNION "
+				+"(SELECT patient.PatNum FROM patplan INNER JOIN patient ON patient.PatNum=patplan.PatNum INNER JOIN inssub ON inssub.InsSubNum=patplan.InsSubNum WHERE DateTerm>'1880-01-01' ORDER BY PatNum LIMIT 5) UNION "
+				+"(SELECT PatNum FROM patient WHERE PatStatus=0 AND Birthdate<'1880-01-01' ORDER BY PatNum DESC LIMIT 3) UNION (SELECT PatNum FROM patient WHERE PatStatus=0 ORDER BY Birthdate DESC,PatNum LIMIT 3)")).Distinct().ToList();
+		}
+
+		///<summary>Of the made-up ones (tools/ApiTrial/read-rows.sql, and the old rows with an age), whether each would run. None is run.</summary>
+		private static DataTable ShowAutomations(long patNum,bool isRouted) {
+			DataTable table=new DataTable { Columns={ { "AutomationNum",typeof(long) },{ "IsMet",typeof(bool) } } };
+			foreach(List<string> listProcCodes in new[] { new List<string> { "READAUTO" },new List<string> { "OR060","OR070" } }) {
+				AutomationsAsked? automationsAsked=isRouted ? new AutomationsAsked(patNum,EnumAutomationTrigger.ProcedureComplete,listProcCodes,null) : null;
+				foreach(Automation automation in Automations.GetDeepCopy().Where(x => AutomationClinicMismatches.GetAutomationCodes(x).Intersect(listProcCodes).Any())) {
+					table.Rows.Add(automation.AutomationNum,Automations.IsMet<object?>(automation,EnumAutomationTrigger.ProcedureComplete,listProcCodes,patNum,null,automationsAsked));
+				}
+			}
+			return table;
+		}
+
 		private static List<long> GetPatNumsMedical(ReadData readData) {
 			List<long> listPatNums=new[] { "medicationpat","disease","allergy","vitalsign","familyhealth","ehrmeasureevent","intervention" }
 				.SelectMany(x => readData.GetNums("SELECT PatNum FROM "+x+" WHERE PatNum>0 GROUP BY PatNum ORDER BY COUNT(*) DESC,PatNum LIMIT 2"))
