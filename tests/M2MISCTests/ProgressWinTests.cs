@@ -95,6 +95,8 @@ namespace M2MISCTests {
 				_frmProgressAuto=elementHost?.GetType().GetProperty("Child").GetValue(elementHost) as WpfControls.UI.FrmProgressAuto;
 			}
 
+			public string Message => (_frmProgressAuto?.FindName("labelMsg") as WpfControls.UI.Label)?.Text;
+
 			///<summary>True once the window shows "Done" in history mode: the progress bar is hidden.</summary>
 			public bool IsDoneShown {
 				get {
@@ -360,6 +362,184 @@ namespace M2MISCTests {
 				}
 			});
 		}
+
+		#region ShowDelayMS
+		///<summary>An action that is over in time: no window at any moment, the same thread and token as with one, and it runs once.</summary>
+		[TestMethod]
+		public void ShowDelay_AShortAction_ShowsNoWindow() {
+			RunSta(() => {
+				int countRuns=0;
+				int countWindows=0;
+				bool isTokenThere=false;
+				ProgressWin progressWin=new ProgressWin { ShowDelayMS=20000 };
+				progressWin.ActionMain=() => {
+					Thread.Sleep(150);
+					ODEvent.Fire(ODEventType.ProgressBar,"A step");//nobody hears it, and it waits for nobody
+					isTokenThere=ODCancellation.Current==progressWin.CancellationToken && ODCancellation.Current.CanBeCanceled;
+					Interlocked.Increment(ref countRuns);
+				};
+				Exception exception=ShowAndCloseWhen(progressWin,x => {
+					countWindows++;
+					return false;
+				});
+				Assert.IsNull(exception);
+				Assert.AreEqual(1,countRuns);
+				Assert.IsTrue(isTokenThere,"the token of the run");
+				Assert.IsTrue(progressWin.IsSuccess);
+				Assert.IsFalse(progressWin.IsCancelled || progressWin.IsWorkerStillRunning);
+				System.Windows.Forms.Application.DoEvents();
+				Assert.AreEqual(0,countWindows);
+				Assert.IsFalse(System.Windows.Forms.Application.OpenForms.OfType<FormFrame>().Any(x => !x.InvokeRequired));
+			});
+		}
+
+		///<summary>What a short action throws comes to the caller as with a window: an ApiException as it is, of another one the inner exception.</summary>
+		[TestMethod]
+		public void ShowDelay_AShortActionThatFails_ThrowsAsWithAWindow() {
+			RunSta(() => {
+				int countWindows=0;
+				Exception ShowFailing(Exception exception) {
+					ProgressWin progressWin=new ProgressWin { ShowDelayMS=20000,ActionMain=() => throw exception };
+					Exception exceptionThrown=ShowAndCloseWhen(progressWin,x => {
+						countWindows++;
+						return false;
+					});
+					Assert.IsFalse(progressWin.IsSuccess || progressWin.IsCancelled);
+					return exceptionThrown;
+				}
+				Assert.IsInstanceOfType(ShowFailing(new InvalidOperationException("The action failed.")),typeof(InvalidOperationException));
+				Assert.IsInstanceOfType(ShowFailing(new ApplicationException("outer",new FormatException("inner"))),typeof(FormatException));
+				Assert.IsInstanceOfType(ShowFailing(new OpenPmsDentalBusiness.Api.ApiUnavailableException("getAppointment","Not available.",new System.Net.Http.HttpRequestException("refused"))),
+					typeof(OpenPmsDentalBusiness.Api.ApiUnavailableException));
+				Assert.AreEqual(0,countWindows);
+			});
+		}
+
+		[System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="PostMessageW")]
+		[return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+		private static extern bool PostMessage(IntPtr hWnd,uint msg,IntPtr wParam,IntPtr lParam);
+
+		///<summary>A second click on the button that began a short read does not begin it again: it is dropped, as the open window dropped it. A read of a list window's kind.</summary>
+		[TestMethod]
+		public void ShowDelay_AClickMeanwhile_IsDropped() {
+			const uint WM_LBUTTONDOWN=0x0201;
+			RunSta(() => {
+				using System.Windows.Forms.Form form=new System.Windows.Forms.Form { StartPosition=System.Windows.Forms.FormStartPosition.Manual,Location=new System.Drawing.Point(-6000,0),ShowInTaskbar=false };
+				int countClicks=0;
+				form.MouseDown+=(sender,e) => countClicks++;
+				form.Show();
+				IntPtr handle=form.Handle;
+				System.Windows.Forms.Application.DoEvents();
+				Assert.IsTrue(PostMessage(handle,WM_LBUTTONDOWN,new IntPtr(1),IntPtr.Zero));
+				System.Windows.Forms.Application.DoEvents();
+				Assert.AreEqual(1,countClicks,"It takes clicks.");
+				bool isPosted=false;
+				Assert.IsTrue(OpenPmsDental.UI.ApiListWindow.TryRead(form,() => isPosted=PostMessage(handle,WM_LBUTTONDOWN,new IntPtr(1),IntPtr.Zero)));
+				Assert.IsTrue(isPosted);
+				System.Windows.Forms.Application.DoEvents();
+				Assert.AreEqual(1,countClicks);
+			});
+		}
+
+		///<summary>A longer one: the window comes, with what the action said before that, and closes by itself. The action is not begun again.</summary>
+		[TestMethod]
+		public void ShowDelay_ALongAction_ShowsTheWindow_AndRunsOnce() {
+			RunSta(() => {
+				foreach(bool isFailing in new[] { false,true }) {
+					using ManualResetEventSlim manualResetEventShown=new ManualResetEventSlim(false);
+					int countRuns=0;
+					string message="";
+					ProgressWin progressWin=new ProgressWin { ShowDelayMS=50 };
+					progressWin.ActionMain=() => {
+						Interlocked.Increment(ref countRuns);
+						ODEvent.Fire(ODEventType.ProgressBar,"First step");
+						Assert.IsTrue(manualResetEventShown.Wait(_timeSpanWait));
+						if(isFailing) {
+							throw new InvalidOperationException("The action failed.");
+						}
+					};
+					Exception exception=ShowAndCloseWhen(progressWin,x => {
+						message=x.Message;
+						manualResetEventShown.Set();
+						return false;
+					});
+					Assert.AreEqual(isFailing,exception is InvalidOperationException,exception?.ToString());
+					Assert.AreEqual(!isFailing,progressWin.IsSuccess);
+					Assert.IsFalse(progressWin.IsCancelled);
+					Assert.AreEqual("First step",message);
+					Assert.AreEqual(1,countRuns);
+				}
+			});
+		}
+
+		[TestMethod]
+		public void ShowDelay_ALongAction_IsCancelledInItsWindow() {
+			RunSta(() => {
+				using ManualResetEventSlim manualResetEventEnded=new ManualResetEventSlim(false);
+				int countActionCancel=0;
+				ProgressWin progressWin=new ProgressWin { ShowDelayMS=50,ActionCancel=() => countActionCancel++ };
+				progressWin.ActionMain=() => {
+					try {
+						progressWin.CancellationToken.WaitHandle.WaitOne(_timeSpanWait);
+						ODCancellation.ThrowIfCancellationRequested();
+					}
+					finally {
+						manualResetEventEnded.Set();
+					}
+				};
+				Assert.IsNull(ShowAndCloseWhen(progressWin,x => true));
+				Assert.IsTrue(progressWin.IsCancelled);
+				Assert.IsFalse(progressWin.IsSuccess || progressWin.IsWorkerStillRunning);
+				Assert.IsTrue(manualResetEventEnded.IsSet);
+				Assert.AreEqual(1,countActionCancel);
+			});
+		}
+
+		///<summary>The action ends about when the window comes: whichever is first, there is an outcome, and no window stays.</summary>
+		[TestMethod]
+		public void ShowDelay_AnActionThatEndsAsTheWindowComes_LeavesNoWindow() {
+			RunSta(() => {
+				for(int i=0;i<30;i++) {
+					int msAction=10+i;
+					int countRuns=0;
+					ProgressWin progressWin=new ProgressWin { ShowDelayMS=25 };
+					progressWin.ActionMain=() => {
+						Thread.Sleep(msAction);
+						Interlocked.Increment(ref countRuns);
+					};
+					Assert.IsNull(ShowAndCloseWhen(progressWin,null));
+					Assert.IsTrue(progressWin.IsSuccess,msAction+" ms");
+					Assert.AreEqual(1,countRuns);
+				}
+				Assert.IsFalse(System.Windows.Forms.Application.OpenForms.OfType<FormFrame>().Any(x => !x.InvokeRequired));
+			});
+		}
+
+		///<summary>While the window of one read is open, a timer of the program makes another, short one: it has its own outcome, and the first goes on.</summary>
+		[TestMethod]
+		public void ShowDelay_OneInsideTheWindowOfAnother() {
+			RunSta(() => {
+				using ManualResetEventSlim manualResetEventInner=new ManualResetEventSlim(false);
+				bool isInnerSuccess=false;
+				int countInner=0;
+				ProgressWin progressWin=new ProgressWin { ShowDelayMS=50,ActionMain=() => Assert.IsTrue(manualResetEventInner.Wait(_timeSpanWait)) };
+				Exception exception=ShowAndCloseWhen(progressWin,x => {
+					if(manualResetEventInner.IsSet) {
+						return false;
+					}
+					ProgressWin progressWinInner=new ProgressWin { ShowDelayMS=20000,ActionMain=() => countInner++ };
+					progressWinInner.ShowDialog();
+					isInnerSuccess=progressWinInner.IsSuccess;
+					manualResetEventInner.Set();
+					return false;
+				});
+				Assert.IsNull(exception);
+				Assert.IsTrue(isInnerSuccess);
+				Assert.AreEqual(1,countInner);
+				Assert.IsTrue(progressWin.IsSuccess);
+			});
+		}
+		#endregion ShowDelayMS
 
 		[TestMethod]
 		public void Source_NoThreadAbort_InTheProgressWindowOrODThread() {

@@ -8,6 +8,8 @@ With every area read through the API a click is as fast as its questions: how ma
 - **Side by side, not one behind the other,** where one question does not need the other's answer.
 - **Not on the window's thread,** where what comes is no part of what the user waits for.
 - **A window that reads its record itself gets only its number.** Whoever opens it does not read the record first.
+- **A short read shows no progress window.** What staff wait for at a click (`ApiListWindow.TryRead`: Make Appointment, for one) is waited for with the wait cursor; only after 300 ms the progress window comes, with Cancel
+  (`ProgressWin.ShowDelayMS`). A click made meanwhile is dropped, as the open window dropped it.
 
 ## What a click no longer asks
 

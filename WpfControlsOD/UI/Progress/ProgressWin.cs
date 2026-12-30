@@ -147,6 +147,9 @@ Use wait cursors for everything else:
 		public bool IsBlocks=false;
 		///<summary>Always true except in 7 places: db update, PayConnect, EServicesSetup, clock in/out, FormMessagingButSetup, and FormMedLabEdit. (Jordan-I don't remember approving phone number synch)  Do not set to false anywhere else.</summary>
 		public bool ShowCancelButton=true;
+		///<summary>For an action that is over at once as a rule: so many milliseconds pass, with the wait cursor, before the window is shown, and it never is when the action has ended by then. The action runs on the same thread, with the
+		///same token, and its outcome is the same. 0, the window comes at once. Nothing with HasHistory.</summary>
+		public int ShowDelayMS=0;
 		///<summary>Shows "Please Wait..." by default, unless you set something else here.</summary>
 		public string StartingMessage="Please Wait...";
 		public string StopNotAllowedMessage="Not allowed to stop because it would corrupt the database.";
@@ -173,6 +176,38 @@ Use wait cursors for everything else:
 					}
 					return _cancellationTokenSource.Token;
 				}
+			}
+		}
+
+		private const uint PM_REMOVE=0x0001;
+		private const uint WM_LBUTTONDOWN=0x0201;
+		private const uint WM_LBUTTONDBLCLK=0x0203;
+		private const uint WM_RBUTTONDOWN=0x0204;
+		private const uint WM_RBUTTONDBLCLK=0x0206;
+
+		[System.Runtime.InteropServices.DllImport("user32.dll",EntryPoint="PeekMessageW")]
+		[return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+		private static extern bool PeekMessage(out System.Windows.Interop.MSG msg,IntPtr hWnd,uint msgFilterMin,uint msgFilterMax,uint removeMsg);
+
+		///<summary>The clicks that Windows kept for this thread's windows while it waited. The open progress window took them as the modal window it is: a second one on the button must not begin the same once more. The buttons'
+		///releases stay: a control may wait for one.</summary>
+		private static void DropClicks() {
+			foreach(uint message in new[] { WM_LBUTTONDOWN,WM_LBUTTONDBLCLK,WM_RBUTTONDOWN,WM_RBUTTONDBLCLK }) {
+				while(PeekMessage(out _,IntPtr.Zero,message,message,PM_REMOVE)) {
+				}
+			}
+		}
+
+		///<summary>False when the action takes longer than ShowDelayMS. This thread takes nothing meanwhile, as while it reads the database.</summary>
+		private bool RunBeforeShown(WpfControls.UI.FrmProgressAuto frmProgressAuto) {
+			System.Windows.Forms.Cursor cursor=System.Windows.Forms.Cursor.Current;
+			System.Windows.Forms.Cursor.Current=System.Windows.Forms.Cursors.WaitCursor;
+			try {
+				return frmProgressAuto.RunBeforeShown(ShowDelayMS);
+			}
+			finally {
+				DropClicks();
+				System.Windows.Forms.Cursor.Current=cursor;
 			}
 		}
 
@@ -206,7 +241,9 @@ Use wait cursors for everything else:
 			frmProgressAuto.WorkerStopWaitMS=WorkerStopWaitMS;
 			//Set the CancelAction callback to be executed when the cancel button is clicked
 			frmProgressAuto.CancelAction=ActionCancel;
-			frmProgressAuto.ShowDialog();
+			if(ShowDelayMS<=0 || HasHistory || !RunBeforeShown(frmProgressAuto)) {
+				frmProgressAuto.ShowDialog();
+			}
 			IsWorkerStillRunning=frmProgressAuto.IsWorkerStillRunning;
 			if(frmProgressAuto.ExceptionGenerated!=null){
 				//leave both of the below false

@@ -41,6 +41,22 @@ namespace WpfControls.UI {
 		///<summary>How long a cancel waits for the action to stop before the window closes without it. The action is never aborted (Thread.Abort throws PlatformNotSupportedException on .NET 5 and later).</summary>
 		public int WorkerStopWaitMS=1000;
 
+		#region Fields - before the window is shown
+		///<summary>Guards the next three, and wakes the main thread when the action ends while the window is not shown.</summary>
+		private readonly object _lockBeforeShown=new object();
+		///<summary>RunBeforeShown began the action: it runs already when the window loads.</summary>
+		private bool _isBegunBeforeShown=false;
+		///<summary>The action ended while the window was not shown: it never will be.</summary>
+		private bool _isEndedBeforeShown=false;
+		///<summary>The time was over first: the window is on its way, and the worker reports to it once it is loaded.</summary>
+		private bool _isShowing=false;
+		private readonly ManualResetEventSlim _manualResetEventLoaded=new ManualResetEventSlim(false);
+		///<summary>The last progress event from before the window was loaded, which it then shows. Read and written under _lockBeforeShown.</summary>
+		private ODEventArgs _odEventArgsBeforeLoad;
+		///<summary>Written under _lockBeforeShown.</summary>
+		private bool _isLoaded=false;
+		#endregion Fields - before the window is shown
+
 		///<summary>The date and time of the most recent event that this form processed. Used for history.</summary>
 		private DateTime _dateTimeLastEvent;
 		private EventInfo _eventInfoFired;
@@ -71,8 +87,54 @@ namespace WpfControls.UI {
 			FormClosing+=FormProgressAuto_FormClosing;
 		}
 
-		private void FrmProgressAuto_Load(object sender,EventArgs e) {
+		///<summary>Begins the action on its thread as Load does, and waits for it at most so long without a window, as a window waits for any other short read. True when the action has ended: ExceptionGenerated and IsDialogOK
+		///say how, and there is nothing to show. False: the action still runs, and ShowDialog shows the window for the rest of it. Not for a window with a history, which stays open.</summary>
+		public bool RunBeforeShown(int msMax) {
+			_isBegunBeforeShown=true;
 			ODEvent.Fired+=ODEvent_Fired;
+			System.Diagnostics.Stopwatch stopwatch=System.Diagnostics.Stopwatch.StartNew();
+			StartWorker();
+			lock(_lockBeforeShown) {
+				while(!_isEndedBeforeShown) {
+					int msLeft=msMax-(int)stopwatch.ElapsedMilliseconds;
+					if(msLeft<=0) {
+						_isShowing=true;
+						return false;
+					}
+					Monitor.Wait(_lockBeforeShown,msLeft);
+				}
+			}
+			IsDialogOK=ExceptionGenerated==null;
+			return true;
+		}
+
+		///<summary>On the worker thread, when the action has ended. True: the main thread waits in RunBeforeShown and takes the outcome. False: there is a window to report to, or there will be in a moment.</summary>
+		private bool EndBeforeShown(Exception ex) {
+			if(!_isBegunBeforeShown) {
+				return false;
+			}
+			lock(_lockBeforeShown) {
+				if(!_isShowing) {
+					ExceptionGenerated=ex;
+					_isEndedBeforeShown=true;
+					Monitor.PulseAll(_lockBeforeShown);
+					return true;
+				}
+			}
+			_manualResetEventLoaded.Wait();//a report before Load would close a window that is not there yet
+			return false;
+		}
+
+		private void StartWorker() {
+			_threadWorker=new Thread(new ThreadStart(DoWork));
+			_threadWorker.IsBackground=true;//shuts down automatically when program shuts down
+			_threadWorker.Start();
+		}
+
+		private void FrmProgressAuto_Load(object sender,EventArgs e) {
+			if(!_isBegunBeforeShown) {
+				ODEvent.Fired+=ODEvent_Fired;
+			}
 			labelError.Visible=false;
 			labelMsg.Text=StartingMessage;//this will never be null because of how it's passed in from ProgressOD.
 			if(!ShowCancelButton){
@@ -102,9 +164,19 @@ namespace WpfControls.UI {
 			if(CancellationTokenSource==null) {
 				CancellationTokenSource=new CancellationTokenSource();
 			}
-			_threadWorker=new Thread(new ThreadStart(DoWork));
-			_threadWorker.IsBackground=true;//shuts down automatically when program shuts down
-			_threadWorker.Start();
+			if(!_isBegunBeforeShown) {
+				StartWorker();
+				return;
+			}
+			ODEventArgs odEventArgs;
+			lock(_lockBeforeShown) {
+				_isLoaded=true;
+				odEventArgs=_odEventArgsBeforeLoad;
+			}
+			if(odEventArgs!=null) {
+				ODEvent_Fired(odEventArgs);
+			}
+			_manualResetEventLoaded.Set();
 		}
 
 		private void ODEvent_Fired(ODEventArgs eventArgs) {
@@ -117,6 +189,16 @@ namespace WpfControls.UI {
 				//The window is closing or closed as cancelled, so it shows no more progress. A RunParallel pool thread of the action gets here too:
 				//its pool starts no further action after the cancel (it shares the worker's token), and RunParallel then throws on the worker.
 				return;
+			}
+			if(_isBegunBeforeShown) {
+				lock(_lockBeforeShown) {
+					if(!_isLoaded) {//the main thread waits, or makes the window
+						if(eventArgs.Tag is string || eventArgs.Tag is ProgressBarHelper) {
+							_odEventArgsBeforeLoad=eventArgs;
+						}
+						return;
+					}
+				}
 			}
 			//There seem to be a variety of types used that were clearly intended to be shown in progress bar, so we'll include all.
 			//Besides, the msgs only hit this spot if a progress window is open, so it's probably relevant.
@@ -222,6 +304,9 @@ namespace WpfControls.UI {
 				return "failed";
 			}
 			catch(Exception ex) {//normal exception
+				if(EndBeforeShown(ex)) {
+					return "failed";
+				}
 				bool isReported=false;
 				InvokeUnlessCancelled(() => {
 					if(_isCancelRequested) {
@@ -237,6 +322,9 @@ namespace WpfControls.UI {
 					LogExceptionAfterCancel(ex);//The cancel came first: logged, not dropped.
 				}
 				return "failed";
+			}
+			if(EndBeforeShown(null)) {
+				return "finished";
 			}
 			if(_isCancelRequested) {
 				return "finished";//The action finished after the user cancelled: the window has closed as cancelled.

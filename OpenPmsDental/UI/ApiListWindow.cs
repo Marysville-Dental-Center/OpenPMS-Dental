@@ -23,10 +23,13 @@ namespace OpenPmsDental.UI {
 			return clinicNum<0 ? (long?)null : clinicNum;
 		}
 
-		///<summary>Runs a read that staff wait for under the progress window. False, having said why, when there is no answer, or when it was cancelled. owner: null when no window of the program is in front.</summary>
+		///<summary>So long a read is waited for with the wait cursor; only then the progress window comes. Most take a tenth of it, and a window at each of them flashed.</summary>
+		public const int MS_WITHOUT_WINDOW=300;
+
+		///<summary>Runs a read that staff wait for, under the progress window when it takes longer. False, having said why, when there is no answer, or when it was cancelled. owner: null when no window of the program is in front.</summary>
 		public static bool TryRead(Form? owner,Action action,string startingMessage="") {
 			string? error=null;
-			ProgressWin progressWin=new ProgressWin();
+			ProgressWin progressWin=new ProgressWin { ShowDelayMS=MS_WITHOUT_WINDOW };
 			if(startingMessage!="") {
 				progressWin.StartingMessage=startingMessage;
 			}
