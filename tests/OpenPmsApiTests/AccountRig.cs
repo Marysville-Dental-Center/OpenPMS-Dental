@@ -6,7 +6,6 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Data;
-using System.Diagnostics;
 using System.Globalization;
 using System.Linq;
 using System.Text.Json.Nodes;
@@ -120,19 +119,19 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
-		///<summary>Some seconds pass, with whatever is asked and drawn in them; as many more as the program needs until it has an answer to the question.</summary>
+		///<summary>Some seconds pass, with whatever is asked and drawn in them; as many more as the program needs until it has the answers (ScreenWaiting).</summary>
 		public void Settle(int seconds=10) {
 			for(int i=0;i<seconds;i++) {
 				PassASecond();
 			}
-			PassUntil(() => Screen.Question==null || Screen.State!=ScreenLoadState.Loading,"an answer");
+			ScreenWaiting.PassUntil(() => !ScreenWaiting.IsUnderWay<AccountModuleData>(Screen.State,Screen.Question!=null,Screen.Saved),PassASecond,"an answer");
 			RunWindow();
 		}
 
 		///<summary>As Settle, and until the older pages are here too. The program works on an answer in threads of its own, so on a busy computer a page is not here after so many seconds of the test's clock.</summary>
 		public void SettleAll(int seconds=10) {
 			Settle(seconds);
-			PassUntil(() => Screen.Shown?.IsOlderLeft==false,"the older pages");
+			ScreenWaiting.PassUntil(() => Screen.Shown?.IsOlderLeft==false,PassASecond,"the older pages");
 			RunWindow();
 		}
 
@@ -143,16 +142,6 @@ namespace OpenPmsApi.Tests {
 				RunWindow();
 			}
 			Clock.Advance(TimeSpan.FromSeconds(1));
-		}
-
-		private void PassUntil(Func<bool> func,string what) {
-			Stopwatch stopwatch=Stopwatch.StartNew();
-			while(!func()) {
-				if(stopwatch.Elapsed>TimeSpan.FromSeconds(20)) {
-					Assert.Fail("Timed out waiting: "+what);
-				}
-				PassASecond();
-			}
 		}
 
 		///<summary>Opens an account, and forgets what that took.</summary>

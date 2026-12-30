@@ -58,17 +58,22 @@ namespace OpenPmsApi.Tests {
 				}
 			}
 
-			///<summary>Some seconds pass, with whatever is asked and drawn in them.</summary>
+			///<summary>Some seconds pass, with whatever is asked and drawn in them; as many more as the program needs until it has the answers (ScreenWaiting).</summary>
 			public void Settle(int seconds=10) {
 				for(int i=0;i<seconds;i++) {
-					for(int j=0;j<4;j++) {
-						Thread.Sleep(3);
-						ApiEventsFollowedTests.WaitUntil(() => !Practice.IsReading,"the reads");
-						RunWindow();
-					}
-					Clock.Advance(TimeSpan.FromSeconds(1));
+					PassASecond();
 				}
+				ScreenWaiting.PassUntil(() => !ScreenWaiting.IsUnderWay<FamilyModuleData>(Screen.State,Screen.Question!=null,Screen.Saved),PassASecond,"an answer");
 				RunWindow();
+			}
+
+			private void PassASecond() {
+				for(int i=0;i<4;i++) {
+					Thread.Sleep(3);
+					ApiEventsFollowedTests.WaitUntil(() => !Practice.IsReading,"the reads");
+					RunWindow();
+				}
+				Clock.Advance(TimeSpan.FromSeconds(1));
 			}
 
 			public void Open(long patNum) {
