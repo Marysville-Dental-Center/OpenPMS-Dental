@@ -154,6 +154,7 @@ namespace OpenPmsApi.Tests {
 			try {
 				Assert.AreEqual(Patients.SSNFormatHelper("123456789",true),PatientSearches.FormatSsn("xxxxx6789",isMasked:false));
 				Assert.AreEqual("xxx-xx-6789",PatientSearches.FormatSsn("xxxxx6789",isMasked:true));
+				Assert.AreEqual("xxx-xx-6789",PatientSearches.FormatSsn("xxx-xx-6789",isMasked:true),"As the OpenPMS API gives it.");
 				Assert.AreEqual("123-45-6789",PatientSearches.FormatSsn("123456789",isMasked:false));
 				Assert.AreEqual("",PatientSearches.FormatSsn("",isMasked:true));
 				Assert.AreEqual("xx/xx/xxxx",PatientSearches.FormatBirthdate("","46",isMasked:false),"There is a birth date, and it is masked.");

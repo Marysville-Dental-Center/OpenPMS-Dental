@@ -329,7 +329,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		#region What is masked
 		///<summary>The number as the window shows it. One that came masked gets the dashes that the whole number has.</summary>
 		public static string FormatSsn(string ssn,bool isMasked) {
-			return ssn.Length>4 && ssn.StartsWith("x",StringComparison.Ordinal) && Patients.IsSSNMasked(ssn) ? Patients.SSNFormatHelper(ssn.Replace('x','0'),true) : Patients.SSNFormatHelper(ssn,isMasked);
+			return ssn.Length>4 && ssn.StartsWith("x",StringComparison.Ordinal) && Patients.IsSSNMasked(ssn) ? Patients.SSNFormatHelper(ssn.Replace("-","",StringComparison.Ordinal).Replace('x','0'),true) : Patients.SSNFormatHelper(ssn,isMasked);
 		}
 
 		///<summary>The birth date as the window shows it. Without one, an age says that there is one and that it is masked.</summary>
