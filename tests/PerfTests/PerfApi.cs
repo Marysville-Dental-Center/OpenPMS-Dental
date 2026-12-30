@@ -36,12 +36,15 @@ namespace PerfTests {
 	internal sealed class PerfApi:IDisposable {
 		private readonly FakeApiServer _fakeApiServer;
 		private readonly System.Threading.Timer _timer;
+		private readonly object _lockPosition=new object();
+		private readonly System.Diagnostics.Stopwatch _stopwatchPosition=System.Diagnostics.Stopwatch.StartNew();
+		private int _countConnections;
 
 		internal PerfApi(string dbName) {
 			ApiTestKit.MakeCertificates();
 			_fakeApiServer=ApiTestKit.StartServer();
 			_fakeApiServer.Events=new FakeEventsApi();
-			_timer=new System.Threading.Timer(x => _fakeApiServer.Events.SendKeepalive(),null,TimeSpan.FromSeconds(5),TimeSpan.FromSeconds(5));//else the program opens the stream anew after 15
+			_timer=new System.Threading.Timer(x => TellPosition(),null,TimeSpan.FromMilliseconds(100),TimeSpan.FromMilliseconds(100));
 			_fakeApiServer.Heartbeat=new ComputerHeartbeat { CompName=Environment.MachineName,SecondsBetween=60 };
 			PracticeClock.FuncGetPracticeTimeOverride=() => new ApiPracticeTime(TimeZoneInfo.FindSystemTimeZoneById("Pacific Standard Time"),true);//as FakeApiServer.TimeZone
 			using MySqlConnection connection=PerfDb.Open(dbName);
@@ -56,6 +59,20 @@ namespace PerfTests {
 		///<summary>What the program asked, in the order it did: method and path without its query, the beginning of that, the bytes that came, and the stand-in's own time.</summary>
 		internal List<(string call,string query,long bytes,double ms,DateTime received)> GetCalls() {
 			return _fakeApiServer.GetRequests().Select(x => (x.Method+" "+x.PathAndQuery.Split('?')[0],string.Concat(x.PathAndQuery.SkipWhile(y => y!='?').Take(200)),(long)x.CountBytesAnswered,x.MsAnswer,x.DateTimeReceived)).ToList();
+		}
+
+		///<summary>"Up to N" as the service says it: when a stream is opened, then every 5 seconds. A program that asked for it takes nothing else as a sign of life: without it the stream is
+		///opened anew after 15 seconds and the lists are read once more, in the middle of what is measured.</summary>
+		private void TellPosition() {
+			lock(_lockPosition) {
+				int count=_fakeApiServer.Events.GetConnections().Count;
+				if(count==0 || (count==_countConnections && _stopwatchPosition.Elapsed<TimeSpan.FromSeconds(5))) {
+					return;
+				}
+				_countConnections=count;
+				_stopwatchPosition.Restart();
+				_fakeApiServer.Events.SendPosition("perf",1);
+			}
 		}
 
 		public void Dispose() {
