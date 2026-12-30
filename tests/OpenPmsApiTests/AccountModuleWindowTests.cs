@@ -19,6 +19,7 @@ using OpenPmsDental;
 using OpenPmsDental.UI;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.AccountArea;
+using OpenPmsDentalBusiness.Api.PatientsArea;
 using B=OpenPmsDentalBusiness;
 
 namespace OpenPmsApi.Tests {
@@ -595,6 +596,58 @@ namespace OpenPmsApi.Tests {
 				Assert.IsFalse((bool)moduleRig.GetField("IsFinNoteChanged")!);
 			});
 			Assert.AreEqual(1,listMessages.Count,string.Join(" | ",listMessages));
+		}
+
+		///<summary>TYPED-TEXT: nobody waits for a note that is saved in the background. Refused, it comes back into its box when the account was drawn anew meanwhile, and is shown when the box is another family's.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ANoteRefusedInTheBackground_ComesBackToItsBox_OrIsShown() {
+			List<string> listShown=new List<string>();
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				using ManualResetEventSlim manualResetEventSlim=new ManualResetEventSlim();
+				BackgroundSaves backgroundSaves=BackgroundSaves.Shared;
+				PatientNoteL.ActionShowOverride=listShown.Add;
+				try {
+					SaveThroughApi();
+					Func<RecordedRequest,FakeRawAnswer?> funcRaw=moduleRig.Kit!.Server.FuncRaw!;
+					moduleRig.Kit.Server.FuncRaw=x => x.PathAndQuery.Contains("/patientnotes",StringComparison.Ordinal) ? new FakeRawAnswer { Status=503,ContentType="application/problem+json",
+						Body=System.Text.Encoding.UTF8.GetBytes("{\"type\":\"about:blank\",\"title\":\"The database cannot be reached\",\"status\":503}") } : funcRaw(x);
+					moduleRig.Show(_accountDb.Olga);
+					GridOD gridOD=moduleRig.Grid("gridAccount");
+					int countRows=gridOD.ListGridRows.Count;
+					string textStored=moduleRig.Note.Text;
+					backgroundSaves.Run(() => manualResetEventSlim.Wait(TimeSpan.FromSeconds(60)));
+					moduleRig.Note.Text="Half a sentence";
+					moduleRig.Call("UpdateFinNote",EnumNoteSave.Unasked);
+					moduleRig.SomebodyAdds(_accountDb.Olga,777,daysAgo:200);
+					moduleRig.WaitUntil(() => gridOD.ListGridRows.Count==countRows+1,"somebody else's adjustment");
+					Assert.AreEqual(textStored,moduleRig.Note.Text,"drawn anew, before the save");
+					manualResetEventSlim.Set();
+					moduleRig.WaitUntil(() => moduleRig.Note.Text=="Half a sentence","the note is back in its box");
+					Assert.IsTrue((bool)moduleRig.GetField("IsFinNoteChanged")!,"It is still to be saved.");
+					Assert.AreEqual(textStored,((B.PatientNote)moduleRig.GetField("_patientNote")!).FamFinancial,"what it began from");
+					Assert.AreEqual(0,listShown.Count);
+					//Another family has the box by the time of the answer
+					manualResetEventSlim.Reset();
+					moduleRig.WaitUntil(() => !backgroundSaves.IsBusy(),"the queue is empty");
+					backgroundSaves.Run(() => manualResetEventSlim.Wait(TimeSpan.FromSeconds(60)));
+					moduleRig.Call("UpdateFinNote",EnumNoteSave.Unasked);
+					moduleRig.Show(_accountDb.Anna);
+					string textAnna=moduleRig.Note.Text;
+					manualResetEventSlim.Set();
+					moduleRig.WaitUntil(() => listShown.Count>0,"the note is shown");
+					StringAssert.Contains(listShown.Single(),"Half a sentence");
+					StringAssert.Contains(listShown[0],"Sampleton, Olga","whose note it is");
+					Assert.AreEqual(textAnna,moduleRig.Note.Text);
+					Assert.IsFalse((bool)moduleRig.GetField("IsFinNoteChanged")!);
+				}
+				finally {
+					manualResetEventSlim.Set();
+					backgroundSaves.WaitForClosing(TimeSpan.FromSeconds(30));
+					PatientNoteL.ActionShowOverride=null;
+				}
+			});
 		}
 
 		///<summary>A command takes the rows that were there when its window opened.</summary>

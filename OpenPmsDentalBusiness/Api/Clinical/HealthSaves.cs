@@ -203,8 +203,37 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 			if(jsonObjectBody.Count==0) {
 				return false;
 			}
+			CheckNotes(patient,patientOld,patientNote,patientNoteOld);
 			return ClinicalCalls.Save<SaveMedicalHistoryResponse>(saved,ApiOperations.SaveMedicalHistory,jsonObjectBody,ClinicalCalls.Path("PatNum",patient.PatNum))
 				.Value!.MedsNotRecorded;
+		}
+
+		///<summary>saveMedicalHistory compares nothing, so what is stored of the notes that were changed here is read just before: a note that somebody else changed since the window read it is not written over
+		///unasked. Throws ApiFieldsChangedException; accepted, the old rows have what is stored.</summary>
+		private static void CheckNotes(Patient patient,Patient patientOld,PatientNote patientNote,PatientNote patientNoteOld) {
+			Dictionary<string,long> dictPath=ClinicalCalls.Path("PatNum",patient.PatNum);
+			(ApiOperation apiOperation,string name,string? note,string? noteOld,Action<string> actionTake)[] arrayNotes=new (ApiOperation,string,string?,string?,Action<string>)[] {
+				(ApiOperations.GetPatient,nameof(Patient.MedUrgNote),patient.MedUrgNote,patientOld.MedUrgNote,x => patientOld.MedUrgNote=x),
+				(ApiOperations.GetPatientNote,nameof(PatientNote.Medical),patientNote.Medical,patientNoteOld.Medical,x => patientNoteOld.Medical=x),
+				(ApiOperations.GetPatientNote,nameof(PatientNote.Service),patientNote.Service,patientNoteOld.Service,x => patientNoteOld.Service=x),
+				(ApiOperations.GetPatientNote,nameof(PatientNote.MedicalComp),patientNote.MedicalComp,patientNoteOld.MedicalComp,x => patientNoteOld.MedicalComp=x) };
+			List<(string name,string stored,Action<string> actionTake)> listElsewhere=new List<(string,string,Action<string>)>();
+			foreach(var grouping in arrayNotes.Where(x => GetChangedNote(x.note,x.noteOld)!=null).GroupBy(x => x.apiOperation)) {
+				JsonObject jsonObjectStored=ClinicalCalls.Read<JsonObject>(grouping.Key,dictPath).Value!;
+				foreach((ApiOperation _,string name,string? note,string? noteOld,Action<string> actionTake) in grouping) {
+					if(!jsonObjectStored.TryGetPropertyValue(name,out JsonNode? jsonNode)) {
+						throw ApiRowValues.MakeInvalidAnswer(grouping.Key.OperationId,name);
+					}
+					string stored=(string?)jsonNode??"";
+					if(GetChangedNote(stored,noteOld)!=null && GetChangedNote(stored,note)!=null) {
+						listElsewhere.Add((name,stored,actionTake));
+					}
+				}
+			}
+			if(listElsewhere.Count>0) {
+				throw new ApiFieldsChangedException(ApiOperations.SaveMedicalHistory,"medical history",listElsewhere.ConvertAll(x => KeyValuePair.Create(x.name,(JsonNode?)JsonValue.Create(x.stored))),
+					() => listElsewhere.ForEach(x => x.actionTake(x.stored)));
+			}
 		}
 
 		///<summary>A note in the form in which the program's own save stores it, with one kind of line end.</summary>

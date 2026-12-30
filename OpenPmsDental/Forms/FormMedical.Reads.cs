@@ -67,11 +67,16 @@ namespace OpenPmsDental {
 			bool isSmokingAsStored=comboSmokeStatus.SelectedIndex>=0
 				&& SmokingStatusBox.GetSmokingSnoMed(comboSmokeStatus.SelectedIndex,_patient.SmokingSnoMed)==SmokingStatusBox.GetSmokingSnoMed(-1,_patient.SmokingSnoMed);
 			_medicalHistoryData=medicalHistoryData;
+			string medUrgNote=TakeText(textMedUrgNote,_patOld.MedUrgNote,medicalHistoryData.MedUrgNote);
+			string medical=TakeText(textMedical,_patientNote.Medical,medicalHistoryData.NoteMedical);
+			string medicalComp=TakeText(textMedicalComp,_patientNote.MedicalComp,medicalHistoryData.NoteMedicalComp);
+			string service=TakeText(textService,_patientNote.Service,medicalHistoryData.NoteService);
 			SetStored(medicalHistoryData);
-			TakeText(textMedUrgNote,medicalHistoryDataBefore.MedUrgNote,medicalHistoryData.MedUrgNote);
-			TakeText(textMedical,medicalHistoryDataBefore.NoteMedical,medicalHistoryData.NoteMedical);
-			TakeText(textMedicalComp,medicalHistoryDataBefore.NoteMedicalComp,medicalHistoryData.NoteMedicalComp);
-			TakeText(textService,medicalHistoryDataBefore.NoteService,medicalHistoryData.NoteService);
+			_patient.MedUrgNote=medUrgNote;
+			_patOld.MedUrgNote=medUrgNote;
+			_patientNote.Medical=medical;
+			_patientNote.MedicalComp=medicalComp;
+			_patientNote.Service=service;
 			if(checkPremed.Checked==medicalHistoryDataBefore.Premed) {
 				checkPremed.Checked=medicalHistoryData.Premed;
 			}
@@ -103,11 +108,15 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>What is typed stays.</summary>
-		private static void TakeText(Control control,string textBefore,string text) {
-			if(control.Text.Replace("\r","")==textBefore.Replace("\r","") && text!=textBefore) {
+		///<summary>What is typed stays, and with it the text that it began from: Save then finds what somebody else wrote meanwhile, and asks. Returns the text that the box begins from now.</summary>
+		private static string TakeText(Control control,string textBegun,string text) {
+			if(control.Text.Replace("\r","")!=textBegun.Replace("\r","")) {
+				return textBegun;
+			}
+			if(text!=textBegun) {
 				control.Text=text;
 			}
+			return text;
 		}
 
 		///<summary>The row selected stays so while it is there.</summary>

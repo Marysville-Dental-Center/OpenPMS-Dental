@@ -1,0 +1,189 @@
+// TYPED-TEXT (docs/port-notes/LOST-CHANGES.md): the notes that the modules save by themselves. One that is not saved goes back into its box, or is shown; it is never saved in another user's sign-in, and never shown
+// to another user. Without a database: the box is a window's, the save is the test's. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Text.Json.Nodes;
+using System.Threading;
+using System.Windows.Forms;
+using BPROCTests;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDental;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.PatientsArea;
+using OpenPmsDentalBusiness.Api.Rows;
+using B=OpenPmsDentalBusiness;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class PatientNoteTests {
+		private const string NOTE="Half a sentence";
+		private const string NOTE_OF="Family Financial Notes, Example, Ann";
+		private readonly List<string> _listShown=new List<string>();
+		private readonly List<string> _listAsked=new List<string>();
+		private readonly ManualResetEventSlim _manualResetEventSlim=new ManualResetEventSlim();
+		private PatientsKit _kit=null!;
+
+		[TestInitialize]
+		public void TestInitialize() {
+			_kit=new PatientsKit();
+			PatientNoteL.IsLogOffForced=false;
+			PatientNoteL.ActionShowOverride=_listShown.Add;
+			ChangedElsewhereL.FuncAskOverride=x => {
+				_listAsked.Add(x);
+				return false;
+			};
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			_manualResetEventSlim.Set();
+			BackgroundSaves.Shared.WaitForClosing(TimeSpan.FromSeconds(30));
+			ChangedElsewhereL.FuncAskOverride=null;
+			PatientNoteL.ActionShowOverride=null;
+			PatientNoteL.IsLogOffForced=false;
+			_kit.Dispose();
+			_manualResetEventSlim.Dispose();
+		}
+
+		#region Helpers
+		private static ApiException Refused() {
+			return new ApiException(ApiOperations.UpdatePatientNote.OperationId,403,"permission_denied","","You may not do this.");
+		}
+
+		private static ApiFieldsChangedException ChangedElsewhere() {
+			return new ApiFieldsChangedException(ApiOperations.UpdatePatientNote,"note",new[] { KeyValuePair.Create("FamFinancial",(JsonNode?)"Of somebody else") },() => { });
+		}
+
+		private static void WithBox(Action<Control> action) {
+			WindowRig.Run(() => {
+				using Form form=new Form { ShowInTaskbar=false,Opacity=0 };
+				form.Show();
+				action(form);
+			});
+		}
+
+		///<summary>Until nothing is under way, and its window has heard of it.</summary>
+		private static void Finish() {
+			DateTime dateTimeEnd=DateTime.Now.AddSeconds(20);
+			while(BackgroundSaves.Shared.IsBusy()) {
+				Assert.IsTrue(DateTime.Now<dateTimeEnd,"The saves do not end.");
+				Application.DoEvents();
+				Thread.Sleep(5);
+			}
+			Application.DoEvents();
+		}
+
+		private static void SignIn(long userNum) {
+			B.Security.CurUser=new B.Userod { UserNum=userNum,UserName="Synthetic" };
+			PatientNoteL.TellWaiting();
+		}
+		#endregion Helpers
+
+		[TestMethod]
+		public void RefusedInTheBackground_TheBoxTakesTheNoteBack_ElseItIsShown() {
+			WithBox(control => {
+				bool isBoxThere=true;
+				int countPutBack=0;
+				bool PutBack() {
+					countPutBack++;
+					return isBoxThere;
+				}
+				PatientNoteL.Save(control,EnumNoteSave.Unasked,NOTE,() => throw Refused(),PutBack,NOTE_OF);
+				Finish();
+				Assert.AreEqual(1,countPutBack);
+				Assert.AreEqual(0,_listShown.Count,"it is in its box");
+				isBoxThere=false;
+				PatientNoteL.Save(control,EnumNoteSave.Unasked,NOTE,() => throw Refused(),PutBack,NOTE_OF);
+				Finish();
+				Assert.AreEqual(2,countPutBack);
+				StringAssert.Contains(_listShown[0],NOTE_OF);
+				StringAssert.EndsWith(_listShown[0],NOTE);
+				//The box goes to another patient while something is under way: the note is not for that box
+				isBoxThere=true;
+				BackgroundSaves.Shared.Run(() => _manualResetEventSlim.Wait(TimeSpan.FromSeconds(30)));
+				PatientNoteL.Save(control,EnumNoteSave.BoxReplaced,NOTE,() => throw Refused(),PutBack,NOTE_OF);
+				_manualResetEventSlim.Set();
+				Finish();
+				Assert.AreEqual(2,countPutBack);
+				Assert.AreEqual(2,_listShown.Count);
+			});
+		}
+
+		///<summary>The user logs off while a note waits for its turn: it is not saved in the next user's session, and only its own user reads it, once.</summary>
+		[TestMethod]
+		public void LoggedOffBeforeItsTurn_ItIsNotSavedForAnother_AndWaitsForItsOwnUser() {
+			WithBox(control => {
+				int countPutBack=0;
+				int countSaved=0;
+				BackgroundSaves.Shared.Run(() => _manualResetEventSlim.Wait(TimeSpan.FromSeconds(30)));
+				PatientNoteL.Save(control,EnumNoteSave.Unasked,NOTE,() => {
+					ApiConnection.GetSession();//as each call of a save does; a session of a sign-in that has ended is refused before anything is sent
+					countSaved++;
+				},() => {
+					countPutBack++;
+					return true;
+				},NOTE_OF);
+				ApiConnection.EndSession();
+				B.Security.CurUser=null;
+				_manualResetEventSlim.Set();
+				Finish();
+				Assert.AreEqual(0,countSaved);
+				Assert.AreEqual(0,countPutBack,"the box is the next user's");
+				Assert.AreEqual(0,_listShown.Count,"nothing shows at the log-on window");
+				SignIn(78);
+				Assert.AreEqual(0,_listShown.Count,"another user never reads it");
+				SignIn(77);
+				Assert.AreEqual(1,_listShown.Count);
+				StringAssert.Contains(_listShown[0],NOTE_OF);
+				StringAssert.EndsWith(_listShown[0],NOTE);
+				SignIn(77);
+				Assert.AreEqual(1,_listShown.Count,"once");
+			});
+		}
+
+		///<summary>The program logs off by itself: no question and no message box stands in its way.</summary>
+		[TestMethod]
+		public void AForcedLogOff_AsksAndShowsNothing_AndTheTextWaits() {
+			WithBox(control => {
+				PatientNoteL.IsLogOffForced=true;
+				PatientNoteL.Save(control,EnumNoteSave.BoxReplaced,NOTE,() => throw ChangedElsewhere(),() => true,NOTE_OF);
+				PatientNoteL.Save(control,EnumNoteSave.BoxLeft,"Another note",() => throw Refused(),() => true);
+				PatientNoteL.Tell("A draft");
+				Assert.AreEqual(0,_listAsked.Count);
+				Assert.AreEqual(0,_listShown.Count);
+				SignIn(78);
+				Assert.AreEqual(0,_listShown.Count);
+				SignIn(77);
+				Assert.AreEqual(1,_listShown.Count,"all in one window");
+				StringAssert.Contains(_listShown[0],NOTE);
+				StringAssert.Contains(_listShown[0],"Another note");
+				StringAssert.Contains(_listShown[0],"A draft");
+				PatientNoteL.Tell("Not forced any more");
+				Assert.AreEqual("Not forced any more",_listShown[1]);
+			});
+		}
+
+		[TestMethod]
+		public void ChangedElsewhere_WithoutYes_TheNoteStaysOrTheCallerHearsOfIt() {
+			WithBox(control => {
+				int countPutBack=0;
+				bool PutBack() {
+					countPutBack++;
+					return true;
+				}
+				PatientNoteL.Save(control,EnumNoteSave.BoxLeft,NOTE,() => throw ChangedElsewhere(),PutBack);
+				Assert.AreEqual(1,countPutBack);
+				StringAssert.Contains(_listAsked[0],"Of somebody else");
+				StringAssert.Contains(_listAsked[0],NOTE);
+				ApiFieldsChangedException? exLeft=null;
+				PatientNoteL.Save(control,EnumNoteSave.BoxReplaced,NOTE,() => throw ChangedElsewhere(),PutBack,actionLeft:x => exLeft=x);
+				Assert.IsNotNull(exLeft);
+				Assert.AreEqual(1,countPutBack);
+				Assert.AreEqual(2,_listAsked.Count);
+				Assert.AreEqual(0,_listShown.Count,"both texts were in the question");
+			});
+		}
+	}
+}

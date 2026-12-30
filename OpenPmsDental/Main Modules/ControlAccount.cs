@@ -2917,11 +2917,34 @@ namespace OpenPmsDental {
 				_patientNote.FamFinancial=famFinancial;
 				PatientNote patientNote=_patientNote.Copy();
 				IsFinNoteChanged=false;
-				PatientNoteL.Save(this,noteSave,textFinNote.Text,() => PatientNotes.Update(patientNote,patientNoteOld,guarantor),() => {
-					patientNoteShown.FamFinancial=patientNoteOld.FamFinancial;
-					IsFinNoteChanged|=_patientNote==patientNoteShown;
-				});
+				PatientNoteL.Save(this,noteSave,textFinNote.Text,() => PatientNotes.Update(patientNote,patientNoteOld,guarantor),
+					() => PutFinNoteBack(patientNoteShown,patientNoteOld.FamFinancial,famFinancial,guarantor),GetNoteOf("Family Financial Notes"));
 			}
+		}
+
+		///<summary>For the message of a note that has no box any more: which note, and of whose family.</summary>
+		private string GetNoteOf(string label) {
+			return Lan.g(this,label)+", "+_family.ListPats[0].GetNameLF();
+		}
+
+		///<summary>TYPED-TEXT: the note was not saved. It is typed and not saved again, with the text it began from, so that what somebody else wrote meanwhile is found. False when the box is another family's by now, or
+		///something else was typed in it since.</summary>
+		private bool PutFinNoteBack(PatientNote patientNoteShown,string textBegun,string text,long guarantor) {
+			if(_patientNote==patientNoteShown) {
+				if(!IsFinNoteChanged || patientNoteShown.FamFinancial==text) {//else an earlier note of this box was refused too, and began from its text
+					patientNoteShown.FamFinancial=textBegun;
+				}
+				IsFinNoteChanged=true;
+				return true;
+			}
+			if(_patientNote==null || _patient?.Guarantor!=guarantor || IsFinNoteChanged) {
+				return false;
+			}
+			textFinNote.Text=text;//the account was drawn anew while the save was under way
+			_patientNote.FamFinancial=textBegun;
+			_famFinNoteOnLoad=textBegun;
+			IsFinNoteChanged=true;
+			return true;
 		}
 
 		/// <summary>Only for use in FormOpenDental.cs form deactivate event handler. Used to prevent a bug that would clear out the FamUrgFinNote when closing the program sometimes.
@@ -2951,11 +2974,28 @@ namespace OpenPmsDental {
 				_family.ListPats[0].FamFinUrgNote=famFinUrgNote;
 				Patient patientNew=_family.ListPats[0].Copy();
 				IsUrgFinNoteChanged=false;
-				PatientNoteL.Save(this,noteSave,textUrgFinNote.Text,() => Patients.Update(patientNew,patientOld),() => {
-					familyShown.ListPats[0].FamFinUrgNote=patientOld.FamFinUrgNote;
-					IsUrgFinNoteChanged|=_family==familyShown;
-				});
+				PatientNoteL.Save(this,noteSave,textUrgFinNote.Text,() => Patients.Update(patientNew,patientOld),
+					() => PutUrgFinNoteBack(familyShown,patientOld.FamFinUrgNote,famFinUrgNote),GetNoteOf("Fam Urgent Fin Note"));
 			}
+		}
+
+		///<summary>As PutFinNoteBack.</summary>
+		private bool PutUrgFinNoteBack(Family familyShown,string textBegun,string text) {
+			if(_family==familyShown) {
+				if(!IsUrgFinNoteChanged || familyShown.ListPats[0].FamFinUrgNote==text) {
+					familyShown.ListPats[0].FamFinUrgNote=textBegun;
+				}
+				IsUrgFinNoteChanged=true;
+				return true;
+			}
+			if(_family==null || _family.ListPats[0].PatNum!=familyShown.ListPats[0].PatNum || IsUrgFinNoteChanged) {
+				return false;
+			}
+			textUrgFinNote.Text=text;
+			_family.ListPats[0].FamFinUrgNote=textBegun;
+			_famUrgFinNoteOnLoad=textBegun;
+			IsUrgFinNoteChanged=true;
+			return true;
 		}
 		#endregion Methods - Public
 

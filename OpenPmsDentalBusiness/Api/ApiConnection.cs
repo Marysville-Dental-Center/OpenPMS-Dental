@@ -7,6 +7,7 @@ using System;
 using System.Collections.Generic;
 using System.Data;
 using System.IO;
+using System.Threading;
 using System.Xml;
 using CodeBase;
 using DataConnectionBase;
@@ -135,7 +136,23 @@ namespace OpenPmsDentalBusiness.Api {
 		///ended it early (final for the sign-in: a revocation is never undone), ApiSession.MessageTimedOut when it timed out (its 12 hours, or idle)
 		///and the user has not used the program since; at the user's next activity a new session is opened for the same sign-in (3.13).</summary>
 		public static ApiSession GetSession() {
-			return _apiSignInSession.GetSession(null);
+			return _apiSignInSession.GetSession(_asyncLocalGenerationSignIn.Value);
+		}
+
+		///<summary>The sign-in whose work runs here (RunInSignIn); null: whoever is signed in when the session is asked for.</summary>
+		private static readonly AsyncLocal<long?> _asyncLocalGenerationSignIn=new AsyncLocal<long?>();
+
+		///<summary>Runs work that was asked for in the sign-in generationSignIn (GetGenerationSignIn) and may run later: every GetSession in it is that sign-in's. Once it has ended, the work gets the ApiException
+		///signed_out, and never the session of whoever is signed in by then.</summary>
+		public static void RunInSignIn(long generationSignIn,Action action) {
+			long? generationWas=_asyncLocalGenerationSignIn.Value;
+			_asyncLocalGenerationSignIn.Value=generationSignIn;
+			try {
+				action();
+			}
+			finally {
+				_asyncLocalGenerationSignIn.Value=generationWas;
+			}
 		}
 
 		///<summary>PERF-FIX: GetSession for work asked in the sign-in generationSignIn (GetGenerationSignIn): once that sign-in has ended it throws

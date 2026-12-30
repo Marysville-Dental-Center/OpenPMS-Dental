@@ -1340,7 +1340,8 @@ namespace OpenPmsDental {
 				isMedsDocumented=false;
 			}
 			bool isNotRecorded=false;
-			if(!ClinicalL.TrySave(() => isNotRecorded=HealthSaves.SaveMedical(this,_patient,_patOld,_patientNote,patientNoteOld,isMedsDocumented),_patientNote,patientNoteOld)) {
+			if(!ClinicalL.TrySave(() => ChangedElsewhereL.Save(this,
+				() => isNotRecorded=HealthSaves.SaveMedical(this,_patient,_patOld,_patientNote,patientNoteOld,isMedsDocumented)),_patientNote,patientNoteOld)) {
 				return false;
 			}
 			if(isNotRecorded) {

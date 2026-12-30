@@ -25,7 +25,7 @@ namespace OpenPmsDental {
 			["ClinicNums"]="Clinics",["DateDue"]="Due date",["DateSent"]="Date",["FeeSchedNum"]="Fee schedule",["IsDisabled"]="Disabled",["IsSent"]="Sent",["NoteBold"]="Bold note",
 			["OrthoAutoFeeBilledOverride"]="Fee",["OrthoAutoNextClaimDate"]="Next claim date",["ReactivationNote"]="Note",["ReactivationStatus"]="Status",["RecallInterval"]="Interval",
 			["RecallStatus"]="Status",["RecallTypeNum"]="Type",["DateRangeFrom"]="Start date",["DateRangeTo"]="End date",["DisableUntilBalance"]="Disable until balance",
-			["DisableUntilDate"]="Disable until date",["TimePatternOverride"]="Time pattern",
+			["DisableUntilDate"]="Disable until date",["MedUrgNote"]="Med Urgent",["Medical"]="Medical Summary",["MedicalComp"]="Medical History",["Service"]="Service Notes",["TimePatternOverride"]="Time pattern",
 		};
 		///<summary>The columns that are amounts of money: shown as such. Any other number says nothing without its name.</summary>
 		private static readonly string[] _arrayAmounts={ nameof(B.Statement.BalTotal),nameof(B.Recall.DisableUntilBalance),nameof(B.Statement.InsEst),nameof(B.PatPlan.OrthoAutoFeeBilledOverride) };

@@ -37,6 +37,8 @@ Releases are not code-signed yet: how to check this release's files is in the [c
 - **Statements, recalls, reactivations, the note under a treatment plan, a patient's Auto Ortho setup and fee schedule groups:** the window shows what is stored now and asks whether to replace it with yours. What the other person changed beside it stays:
   a statement that was sent while its window was open stays sent.
 - When a statement was e-mailed and could not be marked as sent, the window says so and stays open for Save.
+- **The notes in Medical** ask in the same way before they replace what somebody else wrote.
+- **A financial note in the Account that could not be saved** is in its box again, or a window shows it to copy. After a log-off you see it at your next sign-in on the same computer, as long as Open PMS stays open there. Before, it could be lost without a word.
 - When another computer is saving the same record, the program says `Someone else is saving this right now. Nothing was saved. Please try again.` What you typed stays.
 - **What somebody else has deleted meanwhile** is said to be gone when you open it, and the list is read again. In many windows this was an error.
 

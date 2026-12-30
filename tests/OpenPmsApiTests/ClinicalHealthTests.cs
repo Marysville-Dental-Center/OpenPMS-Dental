@@ -319,9 +319,10 @@ namespace OpenPmsApi.Tests {
 			B.PatientNote patientNote=patientNoteOld.Copy();
 			patientNote.Medical="New";
 			_kit.Api.Serve(ApiOperations.SaveMedicalHistory,call => new JsonObject { ["EhrMeasureEventNum"]=null,["MedsNotRecorded"]=true });
+			_kit.Store(patientNoteOld);
 			Assert.IsTrue(HealthSaves.SaveMedical(this,patient,patientOld,patientNote,patientNoteOld,isMedsDocumented:true));
 			ClinicalKit.AssertJson("{\"Medical\":\"New\",\"MedsDocumented\":true,\"Premed\":true}",_kit.GetBody());
-			CollectionAssert.AreEqual(new[] { "POST /chartmodules/5/MedicalHistory" },_kit.TakeRequests());
+			CollectionAssert.AreEqual(new[] { "GET /patientnotes/5","POST /chartmodules/5/MedicalHistory" },_kit.TakeRequests(),"what is stored of the note, and the save");
 			Assert.IsFalse(HealthSaves.SaveMedical(this,patient,patient.Copy(),patientNote,patientNote.Copy(),isMedsDocumented:null));
 			Assert.AreEqual(0,_kit.TakeRequests().Count);
 			//As the program's own save stores them: one kind of line end, and no sign that the database can't hold.
@@ -329,9 +330,48 @@ namespace OpenPmsApi.Tests {
 			patientNote.Medical="One\nTwo";
 			Assert.IsFalse(HealthSaves.SaveMedical(this,patient,patient.Copy(),patientNote,patientNoteOld,isMedsDocumented:null));
 			Assert.AreEqual(0,_kit.TakeRequests().Count,"the box's line ends are no change");
+			_kit.Store(patientNoteOld);
 			patientNote.Medical="One\nTwo \u2714 \uD83D\uDE00";
 			HealthSaves.SaveMedical(this,patient,patient.Copy(),patientNote,patientNoteOld,isMedsDocumented:null);
 			Assert.AreEqual("One\r\nTwo \u2714 \uFFFD",(string)_kit.GetBody()["Medical"]!);
+		}
+
+		///<summary>Two people write in the same note: the later save asks, and doesn't replace the other's text by itself.</summary>
+		[TestMethod]
+		public void SaveMedical_ANoteThatSomebodyElseChanged_IsNotReplacedUnasked() {
+			B.Patient patientOld=new B.Patient { PatNum=5,SmokingSnoMed="",MedUrgNote="Asthma" };
+			B.Patient patient=patientOld.Copy();
+			B.PatientNote patientNoteOld=new B.PatientNote { PatNum=5,Medical="Old",Service="S",MedicalComp="" };
+			B.PatientNote patientNote=patientNoteOld.Copy();
+			_kit.Api.Serve(ApiOperations.SaveMedicalHistory,call => new JsonObject { ["EhrMeasureEventNum"]=null,["MedsNotRecorded"]=false });
+			_kit.Store(patientNoteOld);
+			_kit.Store(patientOld);
+			JsonObject jsonObjectNote=_kit.Api.Documents["/patientnotes/5"];
+			JsonObject jsonObjectPatient=_kit.Api.Documents["/patients/5"];
+			//Another note than the one changed here: nothing is asked, and it isn't sent
+			jsonObjectNote["Service"]="Of somebody else";
+			patientNote.Medical="Mine";
+			HealthSaves.SaveMedical(this,patient,patientOld,patientNote,patientNoteOld,isMedsDocumented:null);
+			ClinicalKit.AssertJson("{\"Medical\":\"Mine\"}",_kit.GetBody());
+			_kit.TakeRequests();
+			//The same note, and the one of the patient's row
+			jsonObjectNote["Medical"]="Of somebody else";
+			jsonObjectPatient["MedUrgNote"]="Urgent of somebody else";
+			patient.MedUrgNote="Asthma, mine";
+			ApiFieldsChangedException ex=Assert.ThrowsExactly<ApiFieldsChangedException>(() => HealthSaves.SaveMedical(this,patient,patientOld,patientNote,patientNoteOld,isMedsDocumented:null));
+			CollectionAssert.AreEqual(new[] { "MedUrgNote: Urgent of somebody else","Medical: Of somebody else" },ex.Stored.Select(x => x.Key+": "+(string?)x.Value).ToArray());
+			CollectionAssert.AreEqual(new[] { "GET /patients/5","GET /patientnotes/5" },_kit.TakeRequests(),"nothing is saved");
+			//Yes: over what was shown
+			ex.Accept();
+			HealthSaves.SaveMedical(this,patient,patientOld,patientNote,patientNoteOld,isMedsDocumented:null);
+			ClinicalKit.AssertJson("{\"Medical\":\"Mine\",\"MedUrgNote\":\"Asthma, mine\"}",_kit.GetBody());
+			_kit.TakeRequests();
+			//Somebody else wrote the same
+			jsonObjectNote["Medical"]="Same";
+			jsonObjectPatient["MedUrgNote"]="Asthma, mine";
+			patientNote.Medical="Same";
+			HealthSaves.SaveMedical(this,patient,patientOld,patientNote,patientNoteOld,isMedsDocumented:null);
+			Assert.AreEqual(1,_kit.TakeRequests().Count(x => x.StartsWith("POST ",StringComparison.Ordinal)));
 		}
 
 		[TestMethod]

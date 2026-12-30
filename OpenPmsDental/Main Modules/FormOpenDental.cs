@@ -7503,7 +7503,9 @@ namespace OpenPmsDental{
 		}
 
 		public void LogOffNow(bool isForced) {
+			PatientNoteL.IsLogOffForced=isForced;//TYPED-TEXT: until somebody signs in (TellWaiting)
 			if(!CloseOpenForms(isForced)) {
+				PatientNoteL.IsLogOffForced=false;
 				return;//A form is still open.  Do not continue to log the user off.
 			}
 			FinishLogOff(isForced);
@@ -7540,6 +7542,8 @@ namespace OpenPmsDental{
 			StopCrm();
 			StopDictation();//SCRIBE-1c: a recording under way is kept on this computer
 			EndApiEvents();//API-EVENTS: the main window's subscriptions end before the session (and with it the stream)
+			OpenPmsDentalBusiness.Api.PatientsArea.BackgroundSaves.Shared.WaitForClosing(PatientNoteL.TimeSpanLogOffMax);//TYPED-TEXT: a note that was just typed is on its way in this session
+			PatientNoteL.IsLogOffForced=true;//nobody's text shows at the log-on window
 			//API-0: the user's OpenPMS API session ends with the sign-in, when one was opened (docs/specs/openpms-api-mode.md, 3.5). Never throws.
 			OpenPmsDentalBusiness.Api.ApiConnection.EndSession();
 			EndWorkflow();//API-2: the Workflow window and the alert monitor end with the sign-in (3.7.1)
@@ -7607,6 +7611,7 @@ namespace OpenPmsDental{
 			BeginODDashboardStarterThread();
 			SetTimersAndThreads(true);//Safe to start timers since this method was invoked on the main thread if required.
 			ImagesWaitingL.TellAtSignIn(this);
+			BeginInvoke((Action)PatientNoteL.TellWaiting);//TYPED-TEXT: what this user typed before, and nobody else's
 			StartCrm();//CRM-1: the next user's CRM, decided on a background thread
 			StartDictation();//SCRIBE-1c
 			BeginInvoke((Action)ModuleWindows_Restore);//FB-2c (5.8): the user's module windows open again

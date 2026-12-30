@@ -68,6 +68,27 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(1,Count(fakeApiServer,PATH_CAPABILITIES));
 		}
 
+		///<summary>TYPED-TEXT: a save that waits belongs to the user who made it. After the next sign-in it gets no session, and nothing is asked for it.</summary>
+		[TestMethod]
+		public void WorkOfASignInThatEnded_NeverGetsTheNextUsersSession() {
+			using FakeApiServer fakeApiServer=ApiTestKit.StartServer();
+			ApiConnection.TransportOverride=ApiTestKit.CreateTransport(fakeApiServer.Address,new List<string>());
+			Security.CurUser=new Userod { UserNum=7,UserName="example" };
+			ApiConnection.NoteSignIn(Security.CurUser,ApiAuthMethod.Password);
+			long generationSignIn=ApiConnection.GetGenerationSignIn();
+			ApiSession apiSession=ApiConnection.GetSession();
+			ApiConnection.RunInSignIn(generationSignIn,() => Assert.AreSame(apiSession,ApiConnection.GetSession()));
+			ApiConnection.EndSession();
+			Security.CurUser=new Userod { UserNum=8,UserName="another" };
+			ApiConnection.NoteSignIn(Security.CurUser,ApiAuthMethod.Password);
+			ApiSession apiSessionNext=ApiConnection.GetSession();
+			int countRequests=fakeApiServer.GetRequests().Count;
+			ApiException ex=Assert.ThrowsExactly<ApiException>(() => ApiConnection.RunInSignIn(generationSignIn,() => ApiConnection.GetSession()));
+			Assert.AreEqual("signed_out",ex.Code);
+			Assert.AreEqual(countRequests,fakeApiServer.GetRequests().Count);
+			Assert.AreSame(apiSessionNext,ApiConnection.GetSession(),"the next user's own work goes on");
+		}
+
 		///<summary>What a program of today asks: a session as before, and nothing sooner than somebody needs it.</summary>
 		[TestMethod]
 		public void NothingIsReadThroughTheApi_TheStartIsAsBefore() {

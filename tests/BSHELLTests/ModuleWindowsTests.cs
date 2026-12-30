@@ -184,6 +184,10 @@ namespace BSHELLTests {
 			string logOff=TestPaths.GetMethodBody(source,"private void FinishLogOff(");
 			Assert.IsTrue(logOff.IndexOf("ModuleWindows_PutBackAll();",StringComparison.Ordinal)<logOff.IndexOf("UnselectActive(true);",StringComparison.Ordinal),
 				"log off puts the modules back first");
+			int indexWait=logOff.IndexOf("BackgroundSaves.Shared.WaitForClosing(PatientNoteL.TimeSpanLogOffMax);",StringComparison.Ordinal);
+			Assert.IsTrue(indexWait>logOff.IndexOf("UnselectActive(true);",StringComparison.Ordinal) && indexWait<logOff.IndexOf("ApiConnection.EndSession();",StringComparison.Ordinal),
+				"the notes that the modules save as they close are waited for before their session ends");
+			Assert.IsTrue(logOff.IndexOf("PatientNoteL.TellWaiting",StringComparison.Ordinal)>logOff.IndexOf("ShowLogOn(",StringComparison.Ordinal),"what was kept shows after the sign-in");
 			StringAssert.Contains(TestPaths.GetMethodBody(source,"private void FormOpenDentalClosing("),"ModuleWindows_PutBackAll");
 			StringAssert.Contains(TestPaths.GetMethodBody(source,"private List<Form> GetOpenForms("),"formOpen is FormModuleWindow");
 			StringAssert.Contains(TestPaths.GetMethodBody(source,"private void moduleBar_ButtonClicked("),"ModuleWindows_TryShowInsteadOfSwitch");

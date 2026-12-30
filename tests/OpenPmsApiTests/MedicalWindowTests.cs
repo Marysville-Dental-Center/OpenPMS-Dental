@@ -113,6 +113,16 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion The practice
 
+		private sealed class Disposable:IDisposable {
+			private readonly Action _action;
+
+			public Disposable(Action action) {
+				_action=action;
+			}
+
+			public void Dispose() => _action();
+		}
+
 		#region The stand-in
 		[ThreadStatic]
 		private static Exception? _exceptionOfWindow;
@@ -130,6 +140,8 @@ namespace OpenPmsApi.Tests {
 			public MedicalPractice(PatientsKit patientsKit):base(patientsKit.Server) {
 				History=MakeHistory();
 				patientsKit.Lists.Serve(ApiOperations.SaveMedicalHistory,call => new JsonObject { ["MedsNotRecorded"]=false,["EhrMeasureEventNum"]=null,["PatientETag"]="\"p\"",["PatientNoteETag"]="\"n\"" });
+				patientsKit.Lists.Serve(ApiOperations.GetPatient,call => new JsonObject { ["PatNum"]=PATNUM,["MedUrgNote"]=History["Patient"]!["MedUrgNote"]!.DeepClone() });
+				patientsKit.Lists.Serve(ApiOperations.GetPatientNote,call => History["PatientNote"]!.DeepClone());
 				patientsKit.Lists.Serve(ApiRowTables.Get<B.EhrMeasureEvent>().Create!,call => {
 					Change();
 					JsonObject jsonObject=ClinicalKit.ToJson(new B.EhrMeasureEvent { EhrMeasureEventNum=950,PatNum=PATNUM,DateTEvent=DateTime.Now,EventType=B.EhrMeasureEventType.TobaccoUseAssessed,CodeValueEvent="99901-1",
@@ -387,9 +399,16 @@ namespace OpenPmsApi.Tests {
 
 		[TestMethod]
 		[Timeout(180000)]
-		public void ChangedElsewhere_ItShowsByItself_ButNeverOverWhatIsTyped_AndSaveSendsThatAlone() {
+		public void ChangedElsewhere_ItShowsByItself_ButNeverOverWhatIsTyped_AndSaveAsksBeforeItReplacesIt() {
+			List<string> listAsked=new List<string>();
+			bool isYes=false;
 			WindowRig.Run(() => {
 				using Rig rig=new Rig(isApi:true);
+				ChangedElsewhereL.FuncAskOverride=x => {
+					listAsked.Add(x);
+					return isYes;
+				};
+				using Disposable disposable=new Disposable(() => ChangedElsewhereL.FuncAskOverride=null);
 				rig.Grid("gridMeds").SetSelected(1,true);
 				rig.Find("textMedical").Text="Being typed";
 				rig.Practice!.History["Medications"]!.AsArray().RemoveAt(0);
@@ -404,6 +423,13 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual(0,((System.Windows.Forms.ComboBox)rig.Find("comboSmokeStatus")).SelectedIndex);
 				rig.TakeCalls();
 				WindowRig.Call(rig.Window,"butSave_Click");
+				StringAssert.Contains(listAsked.Single(),"Medical Summary: Changed elsewhere");
+				Assert.IsFalse(rig.TakeCalls().Any(x => x.StartsWith("POST ",StringComparison.Ordinal)),"No: nothing is saved");
+				Assert.AreEqual(DialogResult.None,rig.Window.DialogResult);
+				Assert.AreEqual("Being typed",rig.Find("textMedical").Text);
+				isYes=true;
+				WindowRig.Call(rig.Window,"butSave_Click");
+				Assert.AreEqual(2,listAsked.Count);
 				ClinicalKit.AssertJson("{\"Medical\":\"Being typed\"}",rig.GetBody());
 				Assert.AreEqual(DialogResult.OK,rig.Window.DialogResult);
 			});
