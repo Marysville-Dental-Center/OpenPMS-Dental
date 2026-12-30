@@ -3066,8 +3066,8 @@ namespace OpenPmsDental {
 				if(contrApptPanel.IsWeeklyView) {
 					SetWeeklyView(true,skipModuleSelection:true);//in case they changed the pref for start day of week
 				}
+				PeriodAsk(listPinApptNums);//CLICKS: on its way while this thread waits for the patient
 				RefreshModuleDataPatientChecked(patNum);
-				PeriodAsk(listPinApptNums);
 				RefreshModuleScreenButtonsRight();
 			}
 			else {
