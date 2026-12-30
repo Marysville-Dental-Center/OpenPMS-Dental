@@ -4044,10 +4044,12 @@ namespace OpenPmsDental {
 				isRefreshData=false;
 				ChartLook();
 			}
-			if(!_isRedrawLight || IsPatientNull()) {
+			bool isTreatmentNoteKept=TreatmentNote_IsKept();
+			if((!_isRedrawLight && !isTreatmentNoteKept) || IsPatientNull()) {
 				textTreatmentNotes.Text="";
 			}
 			if(IsPatientNull()) {
+				_treatmentNoteShown=null;
 				gridPtInfo.BeginUpdate();
 				gridPtInfo.ListGridRows.Clear();
 				gridPtInfo.Columns.Clear();
@@ -4056,10 +4058,14 @@ namespace OpenPmsDental {
 				IsTreatmentNoteChanged=false;
 				return;
 			}
+			else if(isTreatmentNoteKept) {
+				textTreatmentNotes.Enabled=true;
+			}
 			else if(_isRedrawLight) {
 				ChartKeepTreatmentNote();
 			}
 			else {
+				_treatmentNoteShown=new TreatmentNoteShown(Pd.PatientNote);
 				textTreatmentNotes.Text=Pd.PatientNote.Treatment;
 				textTreatmentNotes.Enabled=true;
 				textTreatmentNotes.Select(textTreatmentNotes.Text.Length+2,1);
@@ -5401,16 +5407,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(IsTreatmentNoteChanged) {
-				PatientNote patientNoteOld=Pd.PatientNote.Copy();
-				PatientNote patientNoteShown=Pd.PatientNote;
-				long guarantor=Pd.Patient.Guarantor;
-				Pd.PatientNote.Treatment=textTreatmentNotes.Text;
-				PatientNote patientNote=Pd.PatientNote.Copy();
-				IsTreatmentNoteChanged=false;
-				PatientNoteL.Save(this,noteSave,textTreatmentNotes.Text,() => PatientNotes.Update(patientNote,patientNoteOld,guarantor),() => {
-					patientNoteShown.Treatment=patientNoteOld.Treatment;
-					IsTreatmentNoteChanged|=Pd.PatientNote==patientNoteShown;
-				});
+				TreatmentNote_Save(noteSave);
+			}
+			if(noteSave==EnumNoteSave.BoxReplaced) {
+				_treatmentNoteShown=null;
 			}
 		}
 		#endregion Methods - Public
@@ -9832,6 +9832,7 @@ namespace OpenPmsDental {
 		}
 
 		public void UserLogOffCommited() {
+			NoteRow_UserLeaves();
 			_sheetLayoutController?.UserLogOffCommited();//Can be null if user never visted the chart module.
 		}
 		#endregion Methods - Private Tab - EnterTx

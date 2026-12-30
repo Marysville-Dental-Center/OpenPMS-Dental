@@ -7783,6 +7783,9 @@ namespace OpenPmsDental{
 				ODException.SwallowAnyException(ClaimPrints_WaitForAll);
 			}
 			ODException.SwallowAnyException(ModuleWindows_PutBackAll);//FB-2c (5.10): notes saved, layout kept, windows closed
+			if((e.CloseReason==CloseReason.UserClosing || e.CloseReason==CloseReason.ApplicationExitCall) && timerSignals.Tag?.ToString()!="shutdown") {//somebody is there to answer
+				ODException.SwallowAnyException(controlChart.ProgramCloses);
+			}
 			try {
 				Programs.ScrubExportedPatientData();//Required for EHR module d.7.
 			}

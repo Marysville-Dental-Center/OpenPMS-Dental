@@ -39,6 +39,8 @@ Releases are not code-signed yet: how to check this release's files is in the [c
 - When a statement was e-mailed and could not be marked as sent, the window says so and stays open for Save.
 - **The notes in Medical** ask in the same way before they replace what somebody else wrote.
 - **A financial note in the Account that could not be saved** is in its box again, or a window shows it to copy. After a log-off you see it at your next sign-in on the same computer, as long as Open PMS stays open there. Before, it could be lost without a word.
+- **In the Chart** the same goes for the treatment note, and for a group note that you type in its row: Procedure Note Merge comes there too, also when the list was filled again while you were typing. What you typed stays in the treatment note's box
+  until it is saved. A note that can't be saved any more is shown to be copied: when somebody else has deleted, signed or locked it, when you log off, and when you close the program. Nobody else gets it.
 - When another computer is saving the same record, the program says `Someone else is saving this right now. Nothing was saved. Please try again.` What you typed stays.
 - **What somebody else has deleted meanwhile** is said to be gone when you open it, and the list is read again. In many windows this was an error.
 

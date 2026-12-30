@@ -27,7 +27,7 @@ using Patient=OpenPmsDentalBusiness.Patient;
 
 namespace OpenPmsApi.Tests {
 	[TestClass]
-	public class ChartModuleTests {
+	public partial class ChartModuleTests {
 		private const BindingFlags FLAGS=BindingFlags.Instance|BindingFlags.NonPublic;
 		private static readonly string[] _arrayGrids=new[] { "gridProg","gridPtInfo","gridPlanned","gridTreatPlans","gridTpProcs","gridOrtho" };
 		private static readonly string _dbName=ScratchDb.NewName();

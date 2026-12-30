@@ -32,6 +32,8 @@ namespace OpenPmsDental {
 		private NoteInRowState _noteInRow;
 		///<summary>Unsaved drafts by ProcNum: kept while the module reloads, so a draft stays with its procedure (3.2). Owned by this module.</summary>
 		private readonly Dictionary<long,string> _dictNoteDrafts=new Dictionary<long,string>();
+		///<summary>TYPED-TEXT: the note as it was when each draft was begun. Opened again, a draft goes on from there, so that its save still asks about what somebody else saved meanwhile.</summary>
+		private readonly Dictionary<long,NoteInRowState> _dictNoteDraftsBegun=new Dictionary<long,NoteInRowState>();
 		///<summary>The procedure to open again after the Progress Notes refill (FillProgNotes), 0 for none.</summary>
 		private long _procNumNoteReopen;
 		private ODtextBox _textNoteRow;
@@ -75,8 +77,12 @@ namespace OpenPmsDental {
 			public long PatNum;
 			///<summary>The newest procnote row when the row opened (Procedure Note Merge compares it at save).</summary>
 			public ProcNote ProcNoteAtLoad;
-			///<summary>The note as saved when the row opened.</summary>
+			///<summary>The note as saved when the row opened; for a draft that was opened again, when it was begun.</summary>
 			public string NoteSaved="";
+			///<summary>The note as saved now. Another one than NoteSaved when somebody else saved it since the draft was begun: what the list shows without the draft.</summary>
+			public string NoteStored="";
+			///<summary>For a text that is shown to be copied.</summary>
+			public string PatientName="";
 			public long UserNumLoaded;
 			public string SignatureLoaded="";
 			public ProcStat ProcStatus;
@@ -420,8 +426,72 @@ namespace OpenPmsDental {
 			if(patNumNew!=0 && patNumNew==_noteInRow.PatNum) {
 				return;//a refresh of the same patient: the draft stays with its procedure (NoteRow_BeforeFill)
 			}
-			NoteRow_TryCommit();//a Cancel keeps the draft in memory: it opens again with the patient
+			if(PatientNoteL.IsLogOffForced) {
+				NoteRow_SaveUnasked();
+			}
+			else {
+				NoteRow_TryCommit();//a Cancel keeps the draft in memory: it opens again with the patient
+			}
 			NoteRow_Close();
+		}
+
+		///<summary>TYPED-TEXT: the user logs off, or the program closes. What could not be saved is shown to be copied (or kept for the same user, when nobody is there: PatientNoteL.Tell), and is gone from here: it
+		///never shows, and is never saved, under another user's name.</summary>
+		private void NoteRow_UserLeaves() {
+			string text=NoteRow_GetTextNotSaved(_dictNoteDrafts.Select(x => (x.Value,_dictNoteDraftsBegun.GetValueOrDefault(x.Key))).ToList());
+			foreach(long procNum in _dictNoteDrafts.Keys.ToList()) {
+				NoteRow_DropDraft(procNum);
+				NoteRow_DictationsDropped(procNum);
+			}
+			if(text!="") {
+				PatientNoteL.Tell(text);
+			}
+		}
+
+		///<summary>The program logs off by itself: a question would stand on the screen, unanswered, and the user would stay signed in. What cannot be saved without one is kept for the user (NoteRow_UserLeaves).</summary>
+		private void NoteRow_SaveUnasked() {
+			if(!_noteInRow.Check.CanEdit || !_dictNoteDrafts.ContainsKey(_noteInRow.ProcNum)
+				|| ProcNoteEditing.GetOtherSignersCleared(new Procedure { UserNum=_noteInRow.UserNumLoaded,Signature=_noteInRow.SignatureLoaded,UserNum2=_noteInRow.UserNum2Loaded,
+					Signature2=_noteInRow.Signature2Loaded },Security.CurUser.UserNum).Count>0)
+			{
+				return;
+			}
+			ProcNoteSaveResult procNoteSaveResult=ProcNoteEditing.Save(_noteInRow.ProcNum,_noteInRow.ProcNoteAtLoad,_textNoteRow.Text,Security.CurUser.UserNum,checkAudit.Checked);
+			if(procNoteSaveResult.Status==ProcNoteSaveStatus.Saved || procNoteSaveResult.Status==ProcNoteSaveStatus.NothingToSave) {
+				NoteRow_DictationsSaved(_noteInRow.ProcNum,procNoteSaveResult.Procedure.Note);
+				NoteRow_DropDraft(_noteInRow.ProcNum);
+			}
+		}
+
+		private void NoteRow_DropDraft(long procNum) {
+			_dictNoteDrafts.Remove(procNum);
+			_dictNoteDraftsBegun.Remove(procNum);
+		}
+
+		///<summary>The draft cannot be saved any more, by what somebody else did: it is shown to be copied, with the reason, and the list has the stored note again. False without a draft: nobody was told.</summary>
+		private bool NoteRow_GiveUpDraft(long procNum,string reason,string noteStored) {
+			if(!_dictNoteDrafts.TryGetValue(procNum,out string draft)) {
+				return false;
+			}
+			string text=NoteRow_GetTextNotSaved(new List<(string,NoteInRowState)> { (draft,_dictNoteDraftsBegun.GetValueOrDefault(procNum)) });
+			NoteRow_DropDraft(procNum);
+			NoteRow_DictationsDropped(procNum);
+			NoteRow_ShowNote(procNum,noteStored);
+			PatientNoteL.Tell(reason+"\r\n\r\n"+text);
+			return true;
+		}
+
+		///<summary>"" for none. Each with whose note it is and of which day.</summary>
+		private string NoteRow_GetTextNotSaved(List<(string draft,NoteInRowState noteInRowBegun)> listDrafts) {
+			if(listDrafts.Count==0) {
+				return "";
+			}
+			string text=listDrafts.Count==1 ? Lan.g(this,"This note was not saved:") : Lan.g(this,"These notes were not saved:");
+			foreach((string draft,NoteInRowState noteInRowBegun) in listDrafts) {
+				text+="\r\n\r\n"+(noteInRowBegun==null ? "" : noteInRowBegun.PatientName+", "+noteInRowBegun.ProcDate.ToShortDateString()+"\r\n")
+					+draft.Replace("\r\n","\n").Replace("\n","\r\n");
+			}
+			return text;
 		}
 		#endregion Hooks from ControlChart.cs
 
@@ -450,11 +520,16 @@ namespace OpenPmsDental {
 			}
 			Procedure procedure=ProcNoteEditing.LoadProcedure(procNum);
 			if(procedure==null) {
-				MsgBox.Show(this,"This procedure has been deleted by another user.");
+				if(!NoteRow_GiveUpDraft(procNum,Lan.g(this,"This procedure has been deleted by another user."),"")) {
+					MsgBox.Show(this,"This procedure has been deleted by another user.");
+				}
 				FillProgNotes(retainToothSelection:true);
 				return false;
 			}
 			ProcNoteEditCheck check=ProcNoteEditing.CanEdit(procedure,checkAudit.Checked);
+			if(!check.CanEdit && !checkAudit.Checked && NoteRow_GiveUpDraft(procNum,check.Reason,procedure.Note)) {//signed or locked by somebody else since the draft was begun
+				return false;
+			}
 			if(!check.CanEdit && !(check.State==ProcNoteEditState.Locked && check.CanAppend)) {
 				NoteRow_ShowRefusal(rowIndex,check.Reason);
 				return false;
@@ -464,6 +539,8 @@ namespace OpenPmsDental {
 				PatNum=procedure.PatNum,
 				ProcNoteAtLoad=ProcNotes.GetNewestForProc(procNum),
 				NoteSaved=procedure.Note??"",
+				NoteStored=procedure.Note??"",
+				PatientName=Pd.Patient.GetNameLF(),
 				UserNumLoaded=procedure.UserNum,
 				SignatureLoaded=procedure.Signature??"",
 				ProcStatus=procedure.ProcStatus,
@@ -480,6 +557,14 @@ namespace OpenPmsDental {
 			string text=_noteInRow.NoteSaved;
 			if(check.CanEdit && _dictNoteDrafts.TryGetValue(procNum,out string draft)) {
 				text=draft;
+				if(_dictNoteDraftsBegun.TryGetValue(procNum,out NoteInRowState noteInRowBegun)) {//TYPED-TEXT: not from what somebody else saved meanwhile, which nobody has seen here
+					_noteInRow.ProcNoteAtLoad=noteInRowBegun.ProcNoteAtLoad;
+					_noteInRow.NoteSaved=noteInRowBegun.NoteSaved;
+					_noteInRow.UserNumLoaded=noteInRowBegun.UserNumLoaded;
+					_noteInRow.SignatureLoaded=noteInRowBegun.SignatureLoaded;
+					_noteInRow.UserNum2Loaded=noteInRowBegun.UserNum2Loaded;
+					_noteInRow.Signature2Loaded=noteInRowBegun.Signature2Loaded;
+				}
 			}
 			_isNoteRowSetting=true;
 			_textNoteRow.Text=text;
@@ -897,9 +982,10 @@ namespace OpenPmsDental {
 			}
 			if(ProcNoteEditing.IsSaveNeeded(_noteInRow.NoteSaved,_textNoteRow.Text)) {
 				_dictNoteDrafts[_noteInRow.ProcNum]=_textNoteRow.Text;
+				_dictNoteDraftsBegun.TryAdd(_noteInRow.ProcNum,_noteInRow);
 			}
 			else {
-				_dictNoteDrafts.Remove(_noteInRow.ProcNum);
+				NoteRow_DropDraft(_noteInRow.ProcNum);
 			}
 			int rowIndexTyped=NoteRow_FindRowIndex(_noteInRow.ProcNum);
 			if(rowIndexTyped>=0) {
@@ -924,9 +1010,9 @@ namespace OpenPmsDental {
 				e.SuppressKeyPress=true;
 				e.Handled=true;
 				long procNum=_noteInRow.ProcNum;
-				_dictNoteDrafts.Remove(procNum);//Esc: the draft is dropped and the saved note shown
+				NoteRow_DropDraft(procNum);//Esc: the draft is dropped and the saved note shown
 				NoteRow_DictationsDropped(procNum);
-				NoteRow_ShowNote(procNum,_noteInRow.NoteSaved);
+				NoteRow_ShowNote(procNum,_noteInRow.NoteStored);
 				NoteRow_Close();
 			}
 		}
@@ -1017,6 +1103,9 @@ namespace OpenPmsDental {
 				return true;
 			}
 			if(!_dictNoteDrafts.ContainsKey(_noteInRow.ProcNum)) {
+				if(_noteInRow.NoteStored!=_noteInRow.NoteSaved) {//typed back to what it began from, and somebody else has saved another one
+					NoteRow_ShowNote(_noteInRow.ProcNum,_noteInRow.NoteStored);
+				}
 				NoteRow_Close();
 				return true;
 			}
@@ -1040,9 +1129,9 @@ namespace OpenPmsDental {
 				draft=AutoNoteProcedures.FillForProcedures(draft,AutoNoteProcedures.GetProceduresForNote(noteInRow.ProcNum));
 			}
 			if(!noteInRow.Check.CanEdit || !ProcNoteEditing.IsSaveNeeded(noteInRow.NoteSaved,draft)) {
-				_dictNoteDrafts.Remove(noteInRow.ProcNum);
+				NoteRow_DropDraft(noteInRow.ProcNum);
 				NoteRow_DictationsDropped(noteInRow.ProcNum);
-				NoteRow_ShowNote(noteInRow.ProcNum,noteInRow.NoteSaved);
+				NoteRow_ShowNote(noteInRow.ProcNum,noteInRow.NoteStored);
 				NoteRow_Close();
 				return true;
 			}
@@ -1069,10 +1158,10 @@ namespace OpenPmsDental {
 						NoteRow_AfterSave(noteInRow,result.Procedure,listLogTexts,listUserNumsToAlert);
 						return true;
 					case ProcNoteSaveStatus.Deleted:
-						MessageBox.Show(this,result.Reason);
-						_dictNoteDrafts.Remove(noteInRow.ProcNum);
-						NoteRow_DictationsDropped(noteInRow.ProcNum);
 						NoteRow_Close();
+						if(!NoteRow_GiveUpDraft(noteInRow.ProcNum,result.Reason,"")) {
+							MessageBox.Show(this,result.Reason);
+						}
 						FillProgNotes(retainToothSelection:true);
 						return true;
 					case ProcNoteSaveStatus.Refused:
@@ -1097,7 +1186,7 @@ namespace OpenPmsDental {
 									return false;
 								}
 							}
-							_dictNoteDrafts.Remove(noteInRow.ProcNum);
+							NoteRow_DropDraft(noteInRow.ProcNum);
 							NoteRow_DictationsDropped(noteInRow.ProcNum);
 							NoteRow_AfterSave(noteInRow,result.Procedure,listLogTexts,listUserNumsToAlert);
 							return true;
@@ -1184,7 +1273,7 @@ namespace OpenPmsDental {
 			for(int i=0;i<listLogTexts.Count;i++) {
 				SecurityLogs.MakeLogEntry(permType,noteInRow.PatNum,listLogTexts[i],noteInRow.ProcNum,DateTime.MinValue);
 			}
-			_dictNoteDrafts.Remove(noteInRow.ProcNum);
+			NoteRow_DropDraft(noteInRow.ProcNum);
 			NoteRow_Close();
 			FillProgNotes(retainToothSelection:true);
 		}

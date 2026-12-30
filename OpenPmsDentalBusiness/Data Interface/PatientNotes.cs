@@ -87,6 +87,18 @@ namespace OpenPmsDentalBusiness{
 			Db.NonQ(command);
 		}
 
+		///<summary>The treatment note alone, which the Chart shows in a box of its own. Through the OpenPMS API another text that somebody else has saved since patientNoteOld was read is never written over: then
+		///ApiFieldsChangedException, whose Accept takes it into patientNoteOld. Saved, patientNoteOld has the new text, for the next save.</summary>
+		public static void UpdateTreatment(PatientNote patientNote,PatientNote patientNoteOld,long guarantor) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.PatientsArea.PatientCalls.IsRouted()) {
+				Api.Rows.ChangedFields.SaveRow(patientNote,patientNoteOld,"patient's note");
+				return;
+			}
+			Update(patientNote,patientNoteOld,guarantor);
+			patientNoteOld.Treatment=patientNote.Treatment;
+		}
+
 		///<summary>The old text when the new one differs only in its line ends (a text box gives back \n for the \r\n it was given) or in null against
 		///empty, else the new one: a note that nobody changed is not written again.</summary>
 		private static string KeepIfSameText(string textOld,string textNew) {

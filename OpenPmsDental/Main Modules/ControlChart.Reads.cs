@@ -533,7 +533,8 @@ namespace OpenPmsDental {
 
 		///<summary>The treatment notes: when nobody asked for the drawing, what is typed and the cursor stay.</summary>
 		private void ChartKeepTreatmentNote() {
-			if(IsTreatmentNoteChanged || textTreatmentNotes.Text==(Pd.PatientNote.Treatment??"")) {
+			_treatmentNoteShown=new TreatmentNoteShown(Pd.PatientNote);
+			if(textTreatmentNotes.Text==(Pd.PatientNote.Treatment??"")) {
 				return;
 			}
 			int start=textTreatmentNotes.SelectionStart;
