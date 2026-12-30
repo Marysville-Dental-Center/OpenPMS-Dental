@@ -633,6 +633,11 @@ namespace OpenPmsDental {
 		#endregion For the main window
 
 		#region For the drawing and the menus
+		///<summary>For Delete: what came with the Chart, when the procedures are deleted through the API. deleteProcedures checks each again as it is now, with what an appointment needs (required_procedure, last_on_appointment), so nothing is asked before.</summary>
+		private PatientData GetPdForDelete() {
+			return IsReadThroughApi && ProceduresArea.IsOn() && _chartModuleData!=null ? _chartModuleData.Facts : Pd;
+		}
+
 		///<summary>For a menu that only shows, greys or hides: the facts that came with the answer. Before something is done, it is read.</summary>
 		private PatientData GetPdForMenu(bool isCheckDb,bool isSilent) {
 			return IsReadThroughApi && isSilent && !isCheckDb && _chartModuleData!=null ? _chartModuleData.Facts : Pd;

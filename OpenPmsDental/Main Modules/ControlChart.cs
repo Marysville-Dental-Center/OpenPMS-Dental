@@ -5653,8 +5653,8 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Returns true if the row can be deleted.</summary>
-		private EnumSkippedRow CanDeleteRow(DataRow dataRow,bool isCheckDb=true,OrthoProcLink orthoProcLink=null,bool isSilent=false) {
-			PatientData pd=GetPdForMenu(isCheckDb,isSilent);
+		private EnumSkippedRow CanDeleteRow(DataRow dataRow,bool isCheckDb=true,OrthoProcLink orthoProcLink=null,bool isSilent=false,PatientData pdKnown=null) {
+			PatientData pd=pdKnown??GetPdForMenu(isCheckDb,isSilent);
 			long procNum=PIn.Long(dataRow["ProcNum"].ToString(),false);
 			long sheetNum=PIn.Long(dataRow["SheetNum"].ToString(),false);
 			Sheet sheet=null;
@@ -8982,32 +8982,51 @@ namespace OpenPmsDental {
 			List<long> listProcNumsSelected=listDataRowsSelected
 				.Where(x => PIn.Long(x["ProcNum"].ToString())!=0)
 				.Select(x => PIn.Long(x["ProcNum"].ToString())).ToList();
-			Pd.ClearAndFill(EnumPdTable.Procedure,EnumPdTable.Appointment);
-			List<Procedure> listProceduresSelected=Pd.ListProcedures.FindAll(x => listProcNumsSelected.Contains(x.ProcNum));
-			string message=Appointments.CheckRequiredProcForApptType(listProceduresSelected,pd:Pd);
-			if(message!=""){
-				MsgBox.Show(message);
-				return;
-			}
-			if(PrefC.GetBool(PrefName.ApptsRequireProc)) {
-				List<Appointment> listAppointmentsEmpty=Appointments.GetApptsGoingToBeEmpty(listProceduresSelected,pd:Pd);
-				if(listAppointmentsEmpty.Count>0) {
-					MsgBox.Show("At least one procedure must be attached to the appointment.");
+			PatientData pdForDelete=GetPdForDelete();//READS-CHART
+			if(pdForDelete==Pd) {
+				Pd.ClearAndFill(EnumPdTable.Procedure,EnumPdTable.Appointment);
+				List<Procedure> listProceduresSelected=Pd.ListProcedures.FindAll(x => listProcNumsSelected.Contains(x.ProcNum));
+				string message=Appointments.CheckRequiredProcForApptType(listProceduresSelected,pd:Pd);
+				if(message!=""){
+					MsgBox.Show(message);
 					return;
 				}
+				if(PrefC.GetBool(PrefName.ApptsRequireProc)) {
+					List<Appointment> listAppointmentsEmpty=Appointments.GetApptsGoingToBeEmpty(listProceduresSelected,pd:Pd);
+					if(listAppointmentsEmpty.Count>0) {
+						MsgBox.Show("At least one procedure must be attached to the appointment.");
+						return;
+					}
+				}
+				Pd.Clear(EnumPdTable.ClaimProc,EnumPdTable.OrthoCase,EnumPdTable.PaySplit,EnumPdTable.ProcGroupItem);
 			}
-			Pd.Clear(EnumPdTable.ClaimProc,EnumPdTable.OrthoCase,EnumPdTable.PaySplit,EnumPdTable.ProcGroupItem);
+			if(ProceduresArea.IsOn()) {//the procedures first: when the API refuses them, nothing else is deleted either
+				listDataRowsSelected=listDataRowsSelected.OrderBy(x => PIn.Long(x["ProcNum"].ToString())==0).ToList();
+			}
 			List<Procedure> listProceduresToDelete=new List<Procedure>();
+			bool isProceduresSent=false;
+			bool TryDeleteProcedures() {//MA-ROUTE-PROC: all of them in one call
+				if(!ProceduresArea.IsOn() || isProceduresSent) {
+					return true;
+				}
+				isProceduresSent=true;
+				return TryDeleteProceduresRouted(listProceduresToDelete,ref countSkippedSecurity,ref countSkippedC,ref countSkippedAttached,ref countSkippedLinkedToOrthoCase,
+					ref countSkippedAttachedToPreauth);
+			}
 			for(int i=0;i<listDataRowsSelected.Count;i++) {
 				long procNum=PIn.Long(listDataRowsSelected[i]["ProcNum"].ToString());
+				if(procNum==0 && !TryDeleteProcedures()) {
+					ModuleSelected(Pd.PatNum);
+					return;
+				}
 				long rxNum=PIn.Long(listDataRowsSelected[i]["RxNum"].ToString());
 				long sheetNum=PIn.Long(listDataRowsSelected[i]["SheetNum"].ToString(),false);
 				OrthoProcLink orthoProcLink=null;
 				if(procNum!=0) {
-					Pd.FillIfNeeded(EnumPdTable.OrthoCase);
-					orthoProcLink=Pd.ListOrthoProcLinks.Find(x=>x.ProcNum==procNum);
+					pdForDelete.FillIfNeeded(EnumPdTable.OrthoCase);
+					orthoProcLink=pdForDelete.ListOrthoProcLinks.Find(x=>x.ProcNum==procNum);
 				}
-				EnumSkippedRow enumSkippedRow=CanDeleteRow(listDataRowsSelected[i],isCheckDb:false,orthoProcLink);
+				EnumSkippedRow enumSkippedRow=CanDeleteRow(listDataRowsSelected[i],isCheckDb:false,orthoProcLink,pdKnown:pdForDelete);
 				switch(enumSkippedRow) {
 					case EnumSkippedRow.Security:
 						countSkippedSecurity++;
@@ -9064,7 +9083,7 @@ namespace OpenPmsDental {
 					continue;
 				}
 				if(procNum!=0 && ProceduresArea.IsOn()) {
-					listProceduresToDelete.Add(new Procedure { ProcNum=procNum });//MA-ROUTE-PROC: all of them in one call, below
+					listProceduresToDelete.Add(new Procedure { ProcNum=procNum });//TryDeleteProcedures
 					continue;
 				}
 				if(procNum!=0) {
@@ -9094,11 +9113,11 @@ namespace OpenPmsDental {
 					RxPats.Delete(rxNum);
 				}
 			}
-			if(ProceduresArea.IsOn()) {
-				DeleteProceduresRouted(listProceduresToDelete,ref countSkippedSecurity,ref countSkippedC,ref countSkippedAttached,ref countSkippedLinkedToOrthoCase,
-					ref countSkippedAttachedToPreauth);
+			if(!TryDeleteProcedures()) {
+				ModuleSelected(Pd.PatNum);
+				return;
 			}
-			else {
+			if(!ProceduresArea.IsOn()) {
 				Recalls.Synch(Pd.PatNum);
 			}
 			if(countSkippedC>0) {

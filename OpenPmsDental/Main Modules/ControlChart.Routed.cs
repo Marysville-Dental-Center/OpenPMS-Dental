@@ -224,11 +224,11 @@ namespace OpenPmsDental {
 
 		///<summary>DeleteRows' procedures in one call. The API checks them again, all together, and skips those that may not go; the counts of the window grow by
 		///them.</summary>
-		private void DeleteProceduresRouted(List<Procedure> listProcedures,ref int countSkippedSecurity,ref int countSkippedC,ref int countSkippedAttached,
+		private bool TryDeleteProceduresRouted(List<Procedure> listProcedures,ref int countSkippedSecurity,ref int countSkippedC,ref int countSkippedAttached,
 			ref int countSkippedLinkedToOrthoCase,ref int countSkippedAttachedToPreauth)
 		{
 			if(listProcedures.Count==0) {
-				return;
+				return true;
 			}
 			ProceduresDeleted proceduresDeleted;
 			try {
@@ -237,7 +237,7 @@ namespace OpenPmsDental {
 			}
 			catch(ApiException ex) {
 				ProceduresQuestionL.ShowRefusal(this,ex);
-				return;
+				return false;
 			}
 			List<string> listRefusals=new List<string>();
 			foreach(ProceduresDeletedSkippedItem proceduresDeletedSkippedItem in proceduresDeleted.Skipped) {
@@ -265,6 +265,7 @@ namespace OpenPmsDental {
 			if(listRefusals.Count>0) {
 				MessageBox.Show(this,string.Join("\r\n",listRefusals.Distinct()));
 			}
+			return true;
 		}
 
 		///<summary>The API signals the billing list with each save of the area.</summary>

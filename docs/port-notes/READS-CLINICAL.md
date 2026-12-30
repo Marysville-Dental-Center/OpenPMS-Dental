@@ -211,6 +211,9 @@ Opening Edit Procedure, a group note and the Chart is one answer each. What thei
 **A click that enters procedures** sends what was typed or chosen, with the diagnosis and the prognosis, and reads neither coverage nor fees for it ([READS-TP](READS-TP.md#the-buttons): only with a service that says that it fills in the rest). One that opens in Edit Procedure first asks for its fee alone
 (`lookupFee`), with the provider and the clinic that it gets; without an answer it is not opened with a fee of 0, and staff are told.
 
+**Delete** of marked rows in the Chart sends the procedures in one call (`deleteProcedures`) and asks nothing before: the rows say what may not go, and the service checks each again, with what an appointment needs. The procedures go before the marked
+prescriptions and letters: when the service refuses them, nothing else is deleted either.
+
 Dictated findings and treatment are saved the same way: the chart is read again before, without the coverage and what the insurance paid.
 
 The reminder about preauthorizations takes the coverage that the Chart has, and asks for the procedures and for what the claims have of them only when a carrier's or the practice's list is in use.
