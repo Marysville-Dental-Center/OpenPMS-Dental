@@ -64,5 +64,18 @@ The same 83 pictures at 100%, before and after, compared pixel by pixel: 64 are 
 **Two things in the pictures of the appointment windows at 150%** (`ReadsApptGallery`, 2026-12-29; drawn by the gallery at that scale, not seen on such a screen, and the cause is not known): the notice in place of a window or list ("Loading...", "... cannot be shown now.") has its text about as
 large as at 100%, and the rows of Schedule's calendar and of Edit Day are higher than their text needs.
 
+**Two screens of different scaling: the text's size in what is painted through a buffer** (worked out from "Why" above, seen by nobody). The rows of a list (`GridOD`) follow the window's scale, and that is right in every case. The text is painted at the
+resolution the process took from the main screen, so on a second screen with another scale the two may not fit. One row with one line of the list's font, in pixels; the row by the list's own formula, measured, and the text by the resolution it would be painted at:
+
+| Main screen | The window's screen | Row | Text | |
+|---|---|---|---|---|
+| 100% | 100% | 22 | 17.5 | fits |
+| 125% | 125% | 28 | 21.8 | fits, as in the photographs |
+| 150% | 150% | 33 | 26.2 | fits |
+| 100% | 150% | 33 | 17.5 | the text would be as small as at 100% |
+| 150% | 100% | 22 | 26.2 | the text would be too large, and cut |
+
+It would concern every text that is painted this way, not only the lists. To be looked at on two real screens of different scaling before anything is changed.
+
 125% on one screen only: not 150% and more, not a second screen with another scale, nor a change of the scale while the program runs. The windows that need records which the made-up practice doesn't have: Edit Claim, Edit Payment Plan, a prescription,
 a lab case, a task, a recall, a referral, an allergy, a statement.
