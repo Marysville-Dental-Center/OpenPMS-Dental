@@ -372,9 +372,9 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(listSaves[0].GetHeader("If-Match"),listSaves[1].GetHeader("If-Match"));
 		}
 
-		///<summary>Parity: the lines the API writes with a save are there once, also when there was nothing to save.</summary>
+		///<summary>The lines the API writes with a save are there once, and there is none of what nobody changed.</summary>
 		[TestMethod]
-		public void TheApisLines_AreItsOwn_AndTheProgramsWhenNothingWasSent() {
+		public void TheApisLines_AreItsOwn_AndThereIsNoneWhenNothingWasSent() {
 			B.Program program=GetProgram(NUM_PAYCONNECT);
 			int countLogged=0;
 			Assert.IsTrue(SetupListsL.TrySaveProgramLink(program,() => {
@@ -389,15 +389,15 @@ namespace OpenPmsApi.Tests {
 				Programs.Update(program);
 				ProgramLinkSave.Log(() => countLogged++,isWrittenByApi:true);
 			},out isLoggedByApi));
-			Assert.AreEqual((false,1),(isLoggedByApi,countLogged),"Nothing to save: the API was not asked, so the line is the program's.");
+			Assert.AreEqual((true,0),(isLoggedByApi,countLogged),"Nothing to save: the API was not asked, and nobody changed anything.");
 			//Writes made together outside a window's save, whose line follows them.
 			bool isWrittenByApi=ProgramLinkSave.RunTogether(NUM_PAYCONNECT,() => VendorCredentials.WriteSetting(NUM_PAYCONNECT,"Program Version",0,"7"));
 			ProgramLinkSave.Log(() => countLogged++,isWrittenByApi);
-			Assert.AreEqual((true,1),(isWrittenByApi,countLogged));
+			Assert.AreEqual((true,0),(isWrittenByApi,countLogged));
 			ApiRouting.FuncIsRoutedOverride=null;
 			isWrittenByApi=ProgramLinkSave.RunTogether(NUM_PAYCONNECT,() => { });
 			ProgramLinkSave.Log(() => countLogged++,isWrittenByApi);
-			Assert.AreEqual((false,2),(isWrittenByApi,countLogged),"The area off: as ever.");
+			Assert.AreEqual((false,1),(isWrittenByApi,countLogged),"The area off: as ever.");
 		}
 
 		///<summary>Every line of a setup window that the service writes with the save (setup_programs.rs) waits for what the save says; none is written beside it.</summary>

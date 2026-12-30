@@ -12,6 +12,9 @@ namespace OpenPmsDental {
 		///<summary>Null: read from the database.</summary>
 		private ReadsPagedGrid<EraListQuestion,EraListRows>? _readsPagedGrid;
 		private List<Etrans> _listEtranssShown=new List<Etrans>();
+		///<summary>The window opens with the next question, or with the one that has no answer yet.</summary>
+		private bool _isOpening;
+		private EraListQuestion? _eraListQuestionOpening;
 
 		///<summary>The question that the filters make. listX835Statuses, showStatusAndClinics: as for the database.</summary>
 		private EraListQuestion Reads_MakeQuestion(bool showStatusAndClinics,List<X835Status> listX835Statuses,List<long>? listSelectedClinicNums,string carrierName,string checkTraceNum,string amountMin,
@@ -26,9 +29,18 @@ namespace OpenPmsDental {
 		private void Reads_Ask(EraListQuestion eraListQuestion) {
 			_readsPagedGrid??=new ReadsPagedGrid<EraListQuestion,EraListRows>(this,gridMain,LayoutManager,"ERAs",Lan.g(this,"The ERAs cannot be shown now."),(x,y) => new EraListRows(x,y),
 				eraListRows => {
+					_isOpening=false;
+					if(_eraListQuestionOpening!=null) {
+						_eraListQuestionOpening.IsOpening=false;
+						_eraListQuestionOpening=null;
+					}
 					_listEtranssShown=eraListRows.Data.ListEtrans;
 					DrawGrid(eraListRows.Data,PrefC.GetBool(PrefName.EraShowStatusAndClinic));
 				},x => _listEtranssShown[x].EtransNum);
+			if(_isOpening) {
+				eraListQuestion.IsOpening=true;
+				_eraListQuestionOpening=eraListQuestion;
+			}
 			_readsPagedGrid.Ask(eraListQuestion);
 		}
 	}

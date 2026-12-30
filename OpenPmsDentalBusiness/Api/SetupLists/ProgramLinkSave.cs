@@ -40,8 +40,6 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		///</summary>
 		private readonly List<ProgramProperty> _listRowsOfWindow=new List<ProgramProperty>();
 		private readonly List<Action> _listActionsLog=new List<Action>();
-		///<summary>Lines the API writes with the save: the program's when there was nothing to send, so that nothing wrote them.</summary>
-		private readonly List<Action> _listActionsLogOfApi=new List<Action>();
 		private List<ToolButItem>? _listToolButItems;
 		private string? _pathOverride;
 		private JsonObject? _jsonObjectPreferences;
@@ -57,7 +55,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		#region Collecting
 		///<summary>Runs the writes of one window's save of a program link. Routed, they are collected and sent as one request, whose refusal (ApiException)
 		///leaves everything as it was; the caller refreshes the caches after it. Else they are the writes they always were. Returns whether the API saved it: it then
-		///wrote the save's lines in the security log too, those of the link's own setup window; false: the caller writes them, also when nothing had to be sent.
+		///wrote the save's lines in the security log too, those of the link's own setup window, and none when nothing was changed and nothing had to be sent; false: the caller writes them.
 		///funcConfirm: asks a question of the API's (its ConfirmReason) and returns whether the user answered Yes; a No throws ApiConfirmDeclinedException, with nothing saved. Null: a
 		///question is a refusal.</summary>
 		public static bool Run(DbProgram program,Action actionWrites,Func<ApiException,bool>? funcConfirm=null) {
@@ -76,9 +74,8 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			finally {
 				_current=null;
 			}
-			bool isSent;
 			try {
-				isSent=programLinkSave.Send(funcConfirm);
+				programLinkSave.Send(funcConfirm);
 			}
 			catch(ApiException) {
 				foreach(ProgramProperty programProperty in programLinkSave._listRowsOfWindow) {
@@ -90,10 +87,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 				throw;
 			}
 			programLinkSave._listActionsLog.ForEach(x => x());
-			if(!isSent) {
-				programLinkSave._listActionsLogOfApi.ForEach(x => x());
-			}
-			return isSent;
+			return true;
 		}
 
 		///<summary>The same for a writer that has the link's number alone.</summary>
@@ -112,11 +106,10 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		}
 
 		///<summary>A line of the security log of a program link's save. Routed, the API writes with the save the lines of credentials and high security settings, and those
-		///of a link's own setup window (isWrittenByApi), so they are not written here, unless the save had nothing to send; any other waits until the save it is part of
+		///of a link's own setup window (isWrittenByApi), so they are not written here, also when nothing was changed and there is none; any other waits until the save it is part of
 		///is done.</summary>
 		public static void Log(Action actionLog,bool isWrittenByApi) {
 			if(isWrittenByApi && SetupListsApi.IsOn()) {
-				_current?._listActionsLogOfApi.Add(actionLog);
 				return;
 			}
 			if(_current!=null) {
@@ -244,16 +237,15 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		#region Sending
 		///<summary>Returns false when nothing of the link differs from what is stored: nothing is sent then, or its window's preferences alone, for which the API writes no line in the
 		///security log.</summary>
-		private bool Send(Func<ApiException,bool>? funcConfirm) {
+		private void Send(Func<ApiException,bool>? funcConfirm) {
 			ApiSession apiSession=SetupListsApi.GetSession();
 			ApiResponse<JsonObject>? apiResponseRead=_program.ProgramNum==0 ? null : SetupListsApi.Read(apiSession,_apiWhole,_program.ProgramNum);
 			JsonObject jsonObjectBody=MakeBody(apiResponseRead?.Value);
-			bool isLinkChanged=jsonObjectBody.Count>0;
 			if(_jsonObjectPreferences!=null && _jsonObjectPreferences.Count>0) {
 				jsonObjectBody[nameof(SaveProgramLinkRequest.Preferences)]=_jsonObjectPreferences;
 			}
 			if(jsonObjectBody.Count==0) {
-				return false;
+				return;
 			}
 			jsonObjectBody[nameof(SaveProgramLinkRequest.ProgramNum)]=SetupListsApi.Key(_program.ProgramNum);
 			//A new link keeps its key with the window's row, so Save pressed again after a lost answer does not add it twice. An existing one is read again.
@@ -286,7 +278,6 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			}
 			_program.ProgramNum=programNum;
 			apiSession.KeptSaves.Forget(_program);
-			return isLinkChanged;
 		}
 
 		///<summary>What differs from the caches and is not what the API has already. Throws ApiPreconditionFailedException when the API has another value

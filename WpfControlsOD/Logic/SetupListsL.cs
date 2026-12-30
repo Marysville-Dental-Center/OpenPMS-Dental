@@ -45,12 +45,12 @@ namespace OpenPmsDental {
 			return TrySaveProgramLink(program,actionWrites,out _);
 		}
 
-		///<summary>isLoggedByApi: the API wrote the lines of this window in the security log with the save; the window writes them itself otherwise, also when nothing had to be
-		///sent.</summary>
+		///<summary>isLoggedByApi: the API wrote the lines of this window in the security log with the save; the window writes them itself otherwise. True as well when nothing was
+		///changed: then nothing is sent, and there is no line.</summary>
 		public static bool TrySaveProgramLink(Program program,Action actionWrites,out bool isLoggedByApi) {
-			bool isSent=false;
-			bool isSaved=TrySave(() => isSent=ProgramLinkSave.Run(program,actionWrites,Confirm),program,Copy(program));
-			isLoggedByApi=isSent;
+			bool isByApi=false;
+			bool isSaved=TrySave(() => isByApi=ProgramLinkSave.Run(program,actionWrites,Confirm),program,Copy(program));
+			isLoggedByApi=isByApi;
 			return isSaved;
 		}
 

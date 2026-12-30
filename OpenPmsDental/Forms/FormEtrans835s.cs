@@ -66,8 +66,12 @@ namespace OpenPmsDental {
 		private void FormEtrans835s_Shown(object sender,EventArgs e) {
 			if(PrefC.GetBool(PrefName.EraRefreshOnLoad)) {
 				//This must be in Shown due to the progress bar forcing this window behind other windows.
+				_isOpening=InsurancePaymentReads.IsOn();//READS-DEPOSITS: the OpenPMS API enters it with the first question
+				bool isLoggedByApi=_isOpening;
 				FilterAndFillGrid();
-				SecurityLogs.MakeLogEntry(EnumPermType.InsPayCreate,0,"Window 'Electronic EOBs - ERA 835s' opened.");
+				if(!isLoggedByApi) {
+					SecurityLogs.MakeLogEntry(EnumPermType.InsPayCreate,0,"Window 'Electronic EOBs - ERA 835s' opened.");
+				}
 			}
 		}
 

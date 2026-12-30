@@ -42,6 +42,23 @@ namespace OpenPmsApi.Tests {
 			Assert.AreNotEqual(EraListQuestion.Of(new EraListFilter { DateFrom=_dateFrom,DateTo=_dateFrom },false),EraListQuestion.Of(new EraListFilter { DateFrom=_dateFrom,DateTo=_dateFrom },true));
 		}
 
+		///<summary>The API enters the opening of the window in the Audit Trail, once, and the program writes no line.</summary>
+		[TestMethod]
+		public void TheOpening_IsToldWithTheFirstQuestion_AndNotAskedForByASave() {
+			EraListQuestion MakeQuestion(bool isReport=false) => EraListQuestion.Of(new EraListFilter { DateFrom=_dateFrom,DateTo=_dateFrom },isReport);
+			string GetQuery(EraListQuestion question) => string.Join("&",question.MakeCall().Query!.Select(x => x.Key+"="+x.Value));
+			EraListQuestion question=MakeQuestion();
+			question.IsOpening=true;
+			Assert.AreEqual("DateFrom=2026-11-20&DateTo=2026-11-20&Opened=true",GetQuery(question));
+			Assert.AreEqual(MakeQuestion(),question,"the same list");
+			Assert.IsFalse(GetQuery(question.MakeForOlder(_dateFrom)).Contains("Opened"));
+			question.IsOpening=false;
+			Assert.AreEqual("DateFrom=2026-11-20&DateTo=2026-11-20",GetQuery(question));
+			EraListQuestion questionReport=MakeQuestion(isReport:true);
+			questionReport.IsOpening=true;
+			Assert.IsFalse(GetQuery(questionReport).Contains("Opened"),"getEraAutoProcessedReport has no such parameter.");
+		}
+
 		private static JsonObject MakeItem(long etransNum,string day,decimal? insPaid=12.5m,params long[] arrayClinicNums) {
 			return new JsonObject { ["EtransNum"]=etransNum,["Etrans835Num"]=etransNum+100,["DateTimeTrans"]=day+"T18:00:00Z",["Note"]="Note "+etransNum,["PatientName"]="Example, Sam",["PayerName"]="Sample Dental",
 				["Status"]="FinalizedSomeDetached",["InsPaid"]=insPaid??0,["PaymentMethodCode"]="CHK",["ControlId"]="0001",["TransRefNum"]="T"+etransNum,["AutoProcessed"]="FullAutoComplete",["IsApproved"]=true,

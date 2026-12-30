@@ -209,7 +209,7 @@ Off in this build (`InsurancePaymentReads.IsOn`), where the database is read and
 
 | Window | Reads | |
 |---|---|---|
-| Electronic EOBs - ERA 835s | `getEraList` | the newest 1,000 first and the older ones by themselves after them; follows the events. The amount of an ERA is empty when it cannot be read |
+| Electronic EOBs - ERA 835s | `getEraList` | the newest 1,000 first and the older ones by themselves after them; follows the events. The amount of an ERA is empty when it cannot be read. With `Opened` in the first question the API enters the opening of the window in the Audit Trail |
 | ERAs Automatically Processed | `getEraAutoProcessedReport`; `getEraEdit` with `Sums` for the ERA that is chosen | with no kind chosen it shows all that were posted automatically; from the database it shows every ERA then |
 | ERA | `getEraEdit` | there at once, with "Loading..."; a claim that a colleague enters is marked by itself; the note that somebody types stays. Which payment it is, when a message has several, is asked in the window |
 | Find Claim Match | `getEraEdit` with `FindFor` | |

@@ -113,12 +113,12 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual((true,true),Save(preferences,isEnabled:true));
 			Assert.AreEqual("{\"Enabled\":true,\"Preferences\":{\"TransworldServiceTimeDue\":\"19:30:00\",\"TransworldPaidInFullBillingType\":42},\"ProgramNum\":20}",TakeBodies().Single());
 			FillLink("");
-			//The preferences alone: the link's lines in the security log are not the API's then.
-			Assert.AreEqual((true,false),Save(new ProgramLinkPreferences { CareCreditBatchProcessDateTime="07:20",CareCreditBatchPullbackDateTime="00:00" }));
+			//The preferences alone: the link was not changed, so its window has no line to write.
+			Assert.AreEqual((true,true),Save(new ProgramLinkPreferences { CareCreditBatchProcessDateTime="07:20",CareCreditBatchPullbackDateTime="00:00" }));
 			Assert.AreEqual("{\"Preferences\":{\"CareCreditBatchPullbackDateTime\":\"00:00\"},\"ProgramNum\":20}",TakeBodies().Single());
 			Save(new ProgramLinkPreferences { AccountingSoftware="QuickBooksOnline" });
 			Assert.AreEqual("{\"Preferences\":{\"AccountingSoftware\":\"QuickBooksOnline\"},\"ProgramNum\":20}",TakeBodies().Single());
-			Assert.AreEqual((true,false),Save(new ProgramLinkPreferences { HL7FolderIn="C:\\In",HL7FolderOut="C:\\Out",TransworldPaidInFullBillingType=41 }));
+			Assert.AreEqual((true,true),Save(new ProgramLinkPreferences { HL7FolderIn="C:\\In",HL7FolderOut="C:\\Out",TransworldPaidInFullBillingType=41 }));
 			Assert.AreEqual(0,TakeBodies().Count,"Nothing differs.");
 			Assert.AreEqual("07:05",ProgramLinkPrefs.ToTime(new TimeSpan(7,5,30)));
 		}
