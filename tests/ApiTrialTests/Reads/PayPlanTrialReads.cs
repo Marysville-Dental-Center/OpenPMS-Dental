@@ -17,8 +17,8 @@ using DbProcedure=OpenPmsDentalBusiness.Procedure;
 
 namespace ApiTrialTests.Reads {
 	public static class PayPlanTrialReads {
-		public const string PLAN="Payment Plan";
-		public const string PLAN_NEW="Payment Plan, a new one";
+		public const string PLAN="Edit Payment Plan";
+		public const string PLAN_NEW="New Payment Plan";
 		public const string CREDITS="Payment Plan Credits";
 		public const string DYNAMIC="Dynamic Payment Plan";
 		public const string UNATTACHED="Dynamic Payment Plan, what can be put on it";

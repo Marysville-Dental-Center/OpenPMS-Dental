@@ -104,6 +104,8 @@ Switched off, with [LedgerListsTests.Plans](../../tests/OpenPmsApiTests/LedgerLi
 - **Taken from the answers when they are there:** the status of a dynamic plan's procedures (`Production.ProcStatus`) and of an older plan's credits (`CreditedProcedures`), the periods without a charge (`PeriodsSkipped`), and whether a plan is
   dynamic (`IsDynamic`, on a plan's charge and in `OnPlans`). An API of before leaves them out. Then the procedures and the plans are a second question (`listProcedures`, `listPayPlans`), and the periods are worked out from the charges and the
   projection, which a closed plan doesn't have.
+- **Missing in the specification:** whether the family has the insurance of an insurance plan (`InsurancePlan.IsOfFamily`). The program writes "(other fam)" before the carrier only when neither the subscriber nor anybody it covers is of the family.
+  Without that member it is written for every subscriber of another family, so also for a patient who is covered through one.
 
 ### P6, built
 

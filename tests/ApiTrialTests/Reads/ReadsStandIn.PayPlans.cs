@@ -61,7 +61,9 @@ namespace ApiTrialTests.Reads {
 						["CheckNum"]=x["CheckNum"]==DBNull.Value ? null : (string)x["CheckNum"],["PayType"]=x["PayType"]==DBNull.Value ? null : ToKey(ToNum(x["PayType"])),
 						["CheckAmt"]=x["CheckAmt"]==DBNull.Value ? null : (JsonNode)ToMoney(x["CheckAmt"]),["ProvNum"]=ToKey(ToNum(x["ProvNum"])),["InsPayAmt"]=ToMoney(x["Amount"]) })),
 				["InsurancePlan"]=dataRowPlan==null ? null : new JsonObject { ["PlanNum"]=ToNum(dataRowPlan["PlanNum"]),["InsSubNum"]=ToNum(dataRowPlan["InsSubNum"]),["Subscriber"]=ToNum(dataRowPlan["Subscriber"]),
-					["CarrierNum"]=ToNum(dataRowPlan["CarrierNum"]),["CarrierName"]=dataRowPlan["CarrierName"] as string??"" },
+					["CarrierNum"]=ToNum(dataRowPlan["CarrierNum"]),["CarrierName"]=dataRowPlan["CarrierName"] as string??"",
+					["IsOfFamily"]=GetNums(mySqlConnection,"SELECT PatNum FROM patient WHERE Guarantor="+guarantor+" AND (PatNum="+ToNum(dataRowPlan["Subscriber"])+" OR PatNum IN (SELECT PatNum FROM patplan WHERE InsSubNum="
+						+payPlan!.InsSubNum+"))").Any() },
 				["Production"]=MakeProduction(mySqlConnection,payPlanNum),["Projected"]=new JsonArray(),["ChargesDue"]=false,["OrthoCaseNum"]=null,["Signature"]=null,["ProvNum"]=null,["ClinicNum"]=null,["IsGuarantorInCollections"]=false,
 				["Patients"]=ToArray(GetTable(mySqlConnection,"SELECT PatNum,LName,FName,MiddleI,Preferred,Guarantor,PriProv,ClinicNum,PatStatus FROM patient WHERE PatNum IN ("+others+") OR (Guarantor="+guarantor+" AND PatStatus!="
 					+(int)PatientStatus.Deleted+") ORDER BY PatNum").Select().Select(x => new JsonObject { ["PatNum"]=ToNum(x["PatNum"]),["LName"]=x["LName"] as string??"",["FName"]=x["FName"] as string??"",["MiddleI"]=x["MiddleI"] as string??"",
@@ -108,10 +110,11 @@ namespace ApiTrialTests.Reads {
 			List<long> listProcNumsOnPlans=GetNums(mySqlConnection,"SELECT ProcNum FROM payplancharge WHERE ProcNum!=0 AND ChargeType="+(int)PayPlanChargeType.Credit+" UNION SELECT FKey FROM payplanlink WHERE LinkType="+(int)PayPlanLinkType.Procedure).ToList();
 			List<JsonObject> listUnattached=listCharges.Where(x => (long)x["PatNum"]! ==patNum && !listProcNumsOnPlans.Contains((long)x["ProcNum"]!) && (decimal)x["LeftAttached"]! !=0).ToList();
 			listUnattached.ForEach(x => x["Left"]=null);
-			foreach(DataRow dataRow in GetTable(mySqlConnection,"SELECT AdjNum,AdjDate,ProvNum,ClinicNum,AdjType,AdjAmt,AdjAmt-COALESCE((SELECT SUM(SplitAmt) FROM paysplit WHERE paysplit.AdjNum=adjustment.AdjNum),0) AS LeftOver FROM adjustment WHERE PatNum="
-				+patNum+" AND ProcNum=0 AND AdjAmt>0 AND AdjNum NOT IN (SELECT FKey FROM payplanlink WHERE LinkType="+(int)PayPlanLinkType.Adjustment+") HAVING LeftOver!=0 ORDER BY AdjNum").Select())
+			foreach(DataRow dataRow in GetTable(mySqlConnection,"SELECT AdjNum,AdjDate,ProcNum,ProvNum,ClinicNum,AdjType,AdjAmt,AdjAmt-COALESCE((SELECT SUM(SplitAmt) FROM paysplit WHERE paysplit.AdjNum=adjustment.AdjNum),0) AS LeftOver FROM adjustment WHERE PatNum="
+				+patNum+" AND ((ProcNum=0 AND AdjAmt>0) OR (ProcNum!=0 AND ProcNum NOT IN (SELECT ProcNum FROM procedurelog WHERE ProcStatus IN ("+(int)ProcStat.C+","+(int)ProcStat.TP+"))))"
+				+" AND AdjNum NOT IN (SELECT FKey FROM payplanlink WHERE LinkType="+(int)PayPlanLinkType.Adjustment+") HAVING LeftOver!=0 ORDER BY AdjNum").Select())
 			{
-				listUnattached.Add(new JsonObject { ["Type"]="Adjustment",["AdjNum"]=ToNum(dataRow["AdjNum"]),["AdjType"]=ToNum(dataRow["AdjType"]),["Date"]=ToDateOrNull(dataRow["AdjDate"]),["PatNum"]=patNum,
+				listUnattached.Add(new JsonObject { ["Type"]="Adjustment",["AdjNum"]=ToNum(dataRow["AdjNum"]),["ProcNum"]=ToKey(ToNum(dataRow["ProcNum"])),["AdjType"]=ToNum(dataRow["AdjType"]),["Date"]=ToDateOrNull(dataRow["AdjDate"]),["PatNum"]=patNum,
 					["ProvNum"]=ToKey(ToNum(dataRow["ProvNum"])),["ClinicNum"]=ToClinic(ToNum(dataRow["ClinicNum"])),["AmountOriginal"]=Convert.ToDecimal(dataRow["AdjAmt"],CultureInfo.InvariantCulture),
 					["AmountAvailable"]=Convert.ToDecimal(dataRow["AdjAmt"],CultureInfo.InvariantCulture),["LeftAttached"]=Convert.ToDecimal(dataRow["LeftOver"],CultureInfo.InvariantCulture),["Left"]=null,["Splits"]=new JsonArray(),
 					["OnPlans"]=new JsonArray() });
@@ -129,7 +132,7 @@ namespace ApiTrialTests.Reads {
 				JsonObject jsonObjectProcedure=MakeAdjustedProcedure(mySqlConnection,ToNum(dataRow["ProcNum"]),0)!;
 				DataRow[] arrayPlans=GetTable(mySqlConnection,"SELECT PayPlanNum,SUM(Principal) AS Principal FROM payplancharge WHERE ChargeType="+(int)PayPlanChargeType.Credit+" AND ProcNum="+ToNum(dataRow["ProcNum"])
 					+" GROUP BY PayPlanNum ORDER BY PayPlanNum").Select();
-				decimal left=(decimal)jsonObjectProcedure["PatientPortion"]!-arrayPlans.Sum(x => Convert.ToDecimal(x["Principal"],CultureInfo.InvariantCulture));
+				decimal left=(decimal)jsonObjectProcedure["PatientPortion"]!+GetSum(mySqlConnection,"SELECT SUM(InsPayAmt) FROM claimproc WHERE PayPlanNum!=0 AND ProcNum="+ToNum(dataRow["ProcNum"]))-arrayPlans.Sum(x => Convert.ToDecimal(x["Principal"],CultureInfo.InvariantCulture));
 				if(GetNums(mySqlConnection,"SELECT PayPlanLinkNum FROM payplanlink WHERE AmountOverride=0 AND LinkType="+(int)PayPlanLinkType.Procedure+" AND FKey="+ToNum(dataRow["ProcNum"])).Any()) {
 					left=0;//all of it is on a dynamic plan
 				}

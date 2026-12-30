@@ -86,6 +86,8 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 		private readonly Dictionary<long,ProcStat> _dictStatusesProduction;
 		///<summary>Null: the answer doesn't have them.</summary>
 		private readonly List<DateTime>? _listDatesSkipped;
+		///<summary>The family has the insurance: its subscriber is one of them, or it covers one of them. Null: the answer doesn't have it.</summary>
+		private readonly bool? _isInsuranceOfFamily;
 		///<summary>Name, guarantor, provider and clinic of everybody in the answer.</summary>
 		public List<Patient> ListPatients { get; }
 		public Patient Patient { get; }
@@ -110,9 +112,10 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			WholeETag=Answer.WholeETag??"";
 			ListProjected=new List<PayPlanCharge>();
 			ListProcedures=new List<Procedure>();
-			//Three members that the client doesn't know yet, read from the answer itself; an API of before leaves them out.
+			//Read from the answer itself: an API of before leaves them out.
 			_dictStatusesProduction=ReadStatuses(jsonObject,nameof(Answer.Production),"FKey");
 			CreditedProcedures=jsonObject.ContainsKey("CreditedProcedures") ? ReadStatuses(jsonObject,"CreditedProcedures","ProcNum") : null;
+			_isInsuranceOfFamily=(bool?)(jsonObject["InsurancePlan"] as JsonObject)?["IsOfFamily"];
 			_listDatesSkipped=(jsonObject["PeriodsSkipped"] as JsonArray)?.Select(x => DateTime.TryParseExact((string?)x,"yyyy-MM-dd",CultureInfo.InvariantCulture,DateTimeStyles.None,out DateTime date) ? date
 				: throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,"PeriodsSkipped")).ToList();
 			if(payPlanEditQuestion.PayPlanNum>0) {
@@ -160,7 +163,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 				return "";
 			}
 			return GetInsuranceText(Answer.InsurancePlan.CarrierName,GetPatient(Answer.InsurancePlan.Subscriber)?.GetNameFL()??"",
-				isOfOtherFamily:!Answer.Patients.Exists(x => x.PatNum==Answer.InsurancePlan.Subscriber && x.IsInFamily));
+				isOfOtherFamily:!(_isInsuranceOfFamily??Answer.Patients.Exists(x => x.PatNum==Answer.InsurancePlan.Subscriber && x.IsInFamily)));
 		}
 
 		///<summary>As InsPlans.GetDescript.</summary>

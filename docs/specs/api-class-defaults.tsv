@@ -91,8 +91,11 @@ benefit	Percent	class	-1
 benefit	SecDateTEdit	insert	database
 benefit	SecDateTEntry	insert	now
 carecreditwebresponse	DateTimeEntry	insert	now
+carecreditwebresponse	ProcessingStatus	OpenPmsDentalBusiness/Api/Ledger/LedgerLists.cs ReadCareCredit	ReadEnum<CareCreditWebStatus>(x.ProcessingStatus,apiOperation,nameof(x.ProcessingStatus))
 carecreditwebresponse	ProcessingStatus	class	Created
+carecreditwebresponse	ServiceType	OpenPmsDentalBusiness/Api/Ledger/LedgerLists.cs ReadCareCredit	ReadEnum<CareCreditServiceType>(x.ServiceType,apiOperation,nameof(x.ServiceType))
 carecreditwebresponse	ServiceType	class	Batch
+carecreditwebresponse	TransType	OpenPmsDentalBusiness/Api/Ledger/LedgerLists.cs ReadCareCredit	ReadEnum<CareCreditTransType>(x.TransType,apiOperation,nameof(x.TransType))
 carecreditwebresponse	TransType	class	None
 carrier	SecDateEntry	insert	now
 carrier	SecDateTEdit	insert	database
@@ -361,6 +364,7 @@ patplan	SecDateTEdit	insert	database
 patplan	SecDateTEntry	insert	now
 payconnectresponseweb	DateTimeEntry	insert	now
 payconnectresponseweb	ProcessingStatus	class	Created
+payconnectresponseweb	TransType	OpenPmsDentalBusiness/Api/Ledger/PaymentEditReads.cs ToLoadData	ReadPayConnectType(paymentOnlineTransaction.TransType)
 payconnectresponseweb	TransType	class	SALE
 payment	DateEntry	insert	now
 payment	SecDateTEdit	insert	database
@@ -394,6 +398,7 @@ procedurelog	SecUserNumEntry	OpenPmsDentalBusiness/Data Interface/Procedures.cs 
 procedurelog	TaxAmt	OpenPmsDentalBusiness/Data Interface/Procedures.cs Insert	(double)AvaTax.GetEstimate(procedure.CodeNum,procedure.PatNum,procedure.ProcFee)
 procedurelog	UnitQty	OpenPmsDental/Main Modules/ControlAccount.cs AddProcAndValidate	1
 procedurelog	UnitQty	OpenPmsDentalBusiness/Api/Clinical/ChartModuleReads.cs ToProcedure	procedure.UnitQty??0
+procedurelog	UnitQty	OpenPmsDentalBusiness/Api/Ledger/AccountChargeRows.cs ToProcedure	1
 procedurelog	UnitQty	OpenPmsDentalBusiness/Data Interface/Procedures.cs GetCompletedForDateRangeLimited	PIn.Int(row["UnitQty"].ToString())
 procedurelog	UnitQty	OpenPmsDentalBusiness/Data Interface/Procedures.cs GetForProcTPs	PIn.Int(row["UnitQty"].ToString())
 procedurelog	UnitQty	OpenPmsDentalBusiness/Data Interface/SalesTaxProcs.cs CreateSalesTaxProcedure	1
