@@ -143,8 +143,8 @@ Compared again at `1f9aeda8b`, whose client has `listMedLabOrders`, `getMedLabRe
 **MD5, corrected in the direct way:** the row held patient, specimen and the laboratory's specimen in one text with commas, and was taken apart again when it was opened: a specimen number with a comma opened nothing. The row holds the three now.
 
 **Whose the message is: open.** Medical Lab Edit warns when the laboratory's message names another patient than the chart (`MedLabPatientCheck.GetDifference`). Charts merged into the patient's count too, and the answer does not have them; and while `PatientDOBMasked` is on the
-answer leaves the chart's birth date out for everybody, though the message still has its own. From this answer the client would warn wrongly, or not where it must. So the service says it, by the rule of its own alert at the import (`PatientDifference` of each report, asked for),
-and Medical Lab Edit reads through the API only when it is there.
+answer leaves the chart's birth date out for everybody, though the message still has its own. From this answer the client would warn wrongly, or not where it must. So the service says it, by the rule of its own alert at the import: `PatientDifference` of each report, null for the same patient, or `Name`, `Birthdate`, `NameAndBirthdate`. A chart that was merged into the patient's counts as theirs, and
+it is worked out with the values as they are stored: the answer says only that something differs. Agreed 2026-12-29, for the client after `1f9aeda8b`; Medical Lab Edit reads through the API only when it is there.
 
 # Part 7. What the API doesn't have
 
