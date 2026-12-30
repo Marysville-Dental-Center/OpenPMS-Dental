@@ -64,11 +64,23 @@ namespace OpenPmsDentalBusiness{
 			return Db.GetTable(command);
 		}
 
-		///<summary>Gets all Evaluations from the DB.  List filters are available.</summary>
+		///<summary>Whether the user sees only the evaluations that they gave: whoever has not the permission for all of them. As the list of evaluations.</summary>
+		public static bool IsOwnOnly() {
+			Meth.NoCheckMiddleTierRole();
+			return !GroupPermissions.HasPermission(Security.CurUser,EnumPermType.AdminDentalEvaluations,0);
+		}
+
+		///<summary>For the report: the instructors that were chosen, or the user alone (IsOwnOnly).</summary>
+		private static List<long> GetInstructorNumsShown(List<long> instructorNums) {
+			return IsOwnOnly() ? new List<long> { Security.CurUser.ProvNum } : instructorNums;
+		}
+
+		///<summary>For the Evaluation Report: the students who have evaluations in these courses from these instructors. None given: all. A user who sees only their own evaluations gets the students of those.</summary>
 		public static DataTable GetFilteredList(List<long> courseNums,List<long> instructorNums) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),courseNums,instructorNums);
 			}
+			instructorNums=GetInstructorNumsShown(instructorNums);
 			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SCHOOL
 				return Api.SetupLists.SchoolReads.GetStudentsWithEvaluations(courseNums,instructorNums);
 			}
@@ -104,11 +116,12 @@ namespace OpenPmsDentalBusiness{
 		}
 
 		///<summary>The rows of the Evaluation Report, by the student's name and the day: StudentName, DateEval, CourseID, InstructorName, EvalTitle, ScaleType, OverallGradeShowing, OverallGradeNumber.
-		///schoolCourseNums, instructorNums: null for all, those of deleted courses too.</summary>
+		///schoolCourseNums, instructorNums: null for all, those of deleted courses too. A user who sees only their own evaluations gets those.</summary>
 		public static DataTable GetForReport(DateTime dateStart,DateTime dateEnd,List<long> schoolCourseNums,List<long> instructorNums,List<long> studentNums) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetTable(MethodBase.GetCurrentMethod(),dateStart,dateEnd,schoolCourseNums,instructorNums,studentNums);
 			}
+			instructorNums=GetInstructorNumsShown(instructorNums);
 			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Clinical)) {//READS-SCHOOL
 				return Api.SetupLists.SchoolReads.GetForReport(dateStart,dateEnd,schoolCourseNums,instructorNums,studentNums);
 			}

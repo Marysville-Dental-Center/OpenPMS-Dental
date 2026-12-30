@@ -67,6 +67,7 @@ Built 2026-12-29 against the specification at `601763d8`, which has SC1, SC2 and
 - **Evaluations** (`Api/SetupLists/SchoolReads.cs`): the list, one evaluation with its criterions, the students to choose for the report, and the report itself, each from one `listEvaluations`. The report runs behind the progress window now, also without the API. Student, instructor and course come from memory, the scale's name from
   `listGradingScales`. As in the database's questions, an evaluation is left out when its student, its instructor or its scale is gone, and one of a deleted course says "(deleted course)".
 - **A part of a student's name is compared here,** after the answer has come: the operation takes no name.
+- **The Evaluation Report follows the list of evaluations:** without Admin Dental Evaluations it has the user's own.
 - **Edit Evaluation** asks for all scales once (SC3), also without the API. Before, it asked once for each criterion. The grades are asked for once for each scale it uses.
 - **Edit Grading Scale** asks whether an evaluation uses the scale (SC2).
 - **Screenings** (`Api/Images/ScreenReads.cs`): the groups of some days, one group, its screenings and its patients. **Edit Screening Group** has all it shows from one answer, `getScreenGroupEdit` (specification `22abdc9b`): the group, its patients with their names, and its screenings with whose sheet each has. After each screening it asks once more. From the

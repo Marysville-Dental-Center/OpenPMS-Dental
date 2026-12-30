@@ -339,6 +339,7 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 
 **An administrator checks before the update** that whoever does these has the permission.
 
+- The Evaluation Report follows the list of evaluations: without Admin Dental Evaluations it has the user's own.
 - **Eligibility File and Encounter File** (Arizona Primary Care) ask for the permission of the report. A practice that uses them finds the two in Report Setup now, in Security Permissions and in Display
   Settings, under a row of their own.
 - **All for day**, under Print Routing Slips in the schedule's print window, asks for the permission of the report Routing Slips.

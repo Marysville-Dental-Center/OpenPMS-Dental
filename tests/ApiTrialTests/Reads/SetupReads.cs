@@ -180,15 +180,14 @@ namespace ApiTrialTests.Reads {
 					}
 				});
 			//The start has no row of evaluationcriterion, so the numbers are those of the evaluations.
-			yield return For(SeesEvaluations,Make("Evaluations, one with its rows",ApiOperations.GetEvaluationWhole,new[] { "EvaluationCriterions.Refresh" },x => Each(x,"evaluation","EvaluationNum",y => y==NONE ? null : EvaluationCriterions.Refresh(y))
-				.Where(y => !y.Name.EndsWith(" "+NONE,StringComparison.Ordinal))));
-			yield return For(SeesEvaluations,MakeRows<Evaluation>("Evaluations",new[] { "Evaluations.GetOne" },"",x => Each(x,"evaluation","EvaluationNum",y => Evaluations.GetOne(y))));
+			yield return For(SeesEvaluations,Make("Evaluations, one with its rows",ApiOperations.GetEvaluationWhole,new[] { "EvaluationCriterions.Refresh" },x => ThoseThere(Each(x,EvaluationsSeen(),"EvaluationNum",y => y==NONE ? null : EvaluationCriterions.Refresh(y)))));
+			yield return For(SeesEvaluations,MakeRows<Evaluation>("Evaluations",new[] { "Evaluations.GetOne" },"",x => Each(x,EvaluationsSeen(),"EvaluationNum",y => Evaluations.GetOne(y))));
 			//A course that is not there is asked for by nobody: the program knows its courses.
 			yield return For(SeesEvaluations,MakeRows<Evaluation>("Evaluations, the window's list",new[] { "Evaluations.GetFilteredList" },"DateEval,LName",x => new[] {
-				Ask("a year",() => Evaluations.GetFilteredList(x.Now.Date.AddYears(-1),x.Now.Date,"","",0,0,0)) }
-				.Concat(Each(x,"evaluation","StudentNum",y => Evaluations.GetFilteredList(x.Now.Date.AddYears(-9),x.Now.Date,"","",y,0,0)))
-				.Concat(Each(x,"schoolcourse","SchoolCourseNum",y => Evaluations.GetFilteredList(x.Now.Date.AddYears(-9),x.Now.Date,"","",0,y,0)).Where(y => !y.Name.EndsWith(" "+NONE,StringComparison.Ordinal)))
-				.Concat(Each(x,"evaluation","InstructNum",y => Evaluations.GetFilteredList(x.Now.Date.AddYears(-9),x.Now.Date,"a","",0,0,y)))));
+				Ask("a year",() => Evaluations.GetFilteredList(x.Now.Date.AddYears(-1),x.Now.Date,"","",0,0,OwnNum())) }
+				.Concat(Each(x,EvaluationsSeen(),"StudentNum",y => Evaluations.GetFilteredList(x.Now.Date.AddYears(-9),x.Now.Date,"","",y,0,OwnNum())))
+				.Concat(Each(x,"schoolcourse","SchoolCourseNum",y => Evaluations.GetFilteredList(x.Now.Date.AddYears(-9),x.Now.Date,"","",0,y,OwnNum())).Where(IsThere))
+				.Concat(Each(x,EvaluationsSeen(),"InstructNum",y => Evaluations.GetFilteredList(x.Now.Date.AddYears(-9),x.Now.Date,"a","",0,0,y)))));
 			yield return For(SeesEvaluations,MakeRows<Evaluation>("Evaluations, the report's students",new[] { "Evaluations.GetFilteredList" },"LName,FName",x => new[] { Ask("all",() => Evaluations.GetFilteredList(new List<long>(),new List<long>())),
 				Ask("some",() => Evaluations.GetFilteredList(new List<long>(),GetNums(x,"evaluation","InstructNum").FindAll(y => y>0))) }));
 			yield return For(SeesEvaluations,MakeRows<Evaluation>("Evaluations, the report",new[] { "Evaluations.GetForReport" },"StudentName,DateEval",x => new[] {
@@ -263,9 +262,23 @@ namespace ApiTrialTests.Reads {
 			return readTrial;
 		}
 
+		private static bool IsThere(ReadCase readCase) => !readCase.Name.EndsWith(" "+NONE,StringComparison.Ordinal);
+
+		///<summary>Without the number that no row has, for which nothing is asked of the API; that one alone where the data have no other.</summary>
+		private static IEnumerable<ReadCase> ThoseThere(IEnumerable<ReadCase> enumerableReadCases) {
+			List<ReadCase> listReadCases=enumerableReadCases.ToList();
+			return listReadCases.Exists(IsThere) ? listReadCases.FindAll(IsThere) : listReadCases;
+		}
+
 		private static bool IsProvider() => Security.CurUser.ProvNum!=0;
 
-		///<summary>As the main menu's Evaluations. An instructor without the permission sees their own only; the trial has none.</summary>
+		///<summary>The instructor whose evaluations the windows show to a user without the permission for all: the user. 0 for all.</summary>
+		private static long OwnNum() => Evaluations.IsOwnOnly() ? Security.CurUser.ProvNum : 0;
+
+		///<summary>For GetNums: the table, with the evaluations that the user sees.</summary>
+		private static string EvaluationsSeen() => OwnNum()==0 ? "evaluation" : "evaluation WHERE InstructNum="+OwnNum();
+
+		///<summary>As the main menu's Evaluations.</summary>
 		private static bool SeesEvaluations() => Security.IsAuthorized(EnumPermType.AdminDentalEvaluations,true) || Providers.GetProv(Security.CurUser.ProvNum)?.IsInstructor==true;
 
 		///<summary>columnsOrder: what the program's question sorts by; without it the question has no order.</summary>

@@ -76,8 +76,9 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			return schoolCourseNums==null || schoolCourseNums.Count==0 ? null : SchoolCourses.GetDeepCopy().Select(x => x.SchoolCourseNum).Intersect(schoolCourseNums).ToList();
 		}
 
+		///<summary>None, or the 0 of a user who is no provider: no filter. The API then says who may not see them.</summary>
 		private static IReadOnlyCollection<long>? NullIfNone(IReadOnlyCollection<long>? nums) {
-			return nums==null || nums.Count==0 ? null : nums;
+			return nums==null || !nums.Any(x => x>0) ? null : nums;
 		}
 
 		///<summary>Evaluations.GetFilteredList of the Evaluations window.</summary>
@@ -133,7 +134,7 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			table.Columns.Add("ScaleType",typeof(sbyte));//as the database gives it
 			table.Columns.Add("OverallGradeShowing");
 			table.Columns.Add("OverallGradeNumber",typeof(float));
-			List<Evaluation> listEvaluations=ApiRows.List(new EvaluationFilter { DateStart=dateStart,DateEnd=dateEnd,SchoolCourseNums=schoolCourseNums,InstructNums=instructNums });
+			List<Evaluation> listEvaluations=ApiRows.List(new EvaluationFilter { DateStart=dateStart,DateEnd=dateEnd,SchoolCourseNums=schoolCourseNums,InstructNums=NullIfNone(instructNums) });
 			if(listEvaluations.Count==0) {
 				return table;
 			}

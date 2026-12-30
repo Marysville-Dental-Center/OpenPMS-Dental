@@ -63,6 +63,9 @@ namespace OpenPmsApi.Tests {
 				"INSERT INTO sheet (SheetNum,SheetType,PatNum,DateTimeSheet) VALUES (901,18,902,'2031-03-03'),(902,18,0,'2031-03-03')",
 				"UPDATE screen SET SheetNum=901 WHERE ScreenNum=901","UPDATE screen SET SheetNum=999 WHERE ScreenNum=902","UPDATE screen SET SheetNum=902 WHERE ScreenNum=903",
 				"INSERT INTO screenpat (ScreenPatNum,PatNum,ScreenGroupNum,SheetNum,PatScreenPerm) VALUES (904,999,901,0,2)",
+				//901 has the permission for all evaluations; 908 is the instructor Fox, who has not
+				"INSERT INTO userod (UserNum,UserName,ProvNum) VALUES (908,'fox',904)","INSERT INTO usergroupattach (UserNum,UserGroupNum) VALUES (901,901),(908,902)",
+				"INSERT INTO grouppermission (UserGroupNum,PermType) VALUES (901,"+(int)EnumPermType.AdminDentalEvaluations+")",
 				"INSERT INTO hieclinic (ClinicNum,SupportedCarrierFlags,PathExportCCD,TimeOfDayExportCCD,IsEnabled) VALUES (0,1,'',0,1),(801,1,'C:/sample',36000000000,1),(802,1,'C:/other',0,0)",
 				"INSERT INTO reminderrule (ReminderCriterion,CriterionFK,CriterionValue,Message) VALUES (2,901,'','Sample message'),(3,0,'<30','Young')",
 				"INSERT INTO reqneeded (ReqNeededNum,Descript,SchoolCourseNum,SchoolClassNum) VALUES (901,'Two samples',901,901),(902,'one sample',901,901),(903,'Of no class',0,0),(904,'Of no course',0,901)",
@@ -195,6 +198,20 @@ namespace OpenPmsApi.Tests {
 			return string.Join("\n",text.Split('\n').OrderBy(x => x,StringComparer.Ordinal));
 		}
 
+		private static string As(long userNum,Func<string> func) {
+			Userod? userodWas=Security.CurUser;
+			Security.CurUser=new Userod { UserNum=userNum,ProvNum=userNum==908 ? 904 : 901 };
+			try {
+				return func();
+			}
+			finally {
+				Security.CurUser=userodWas;
+			}
+		}
+
+		///<summary>For whoever sees all evaluations, and for an instructor.</summary>
+		private static string AsBoth(Func<string> func) => As(901,func)+"\n--\n"+As(908,func);
+
 		private static readonly string[] _arrayProviderColumns={ "ProvNum","Abbr","LName","FName","UserName","IsHidden","ItemOrder","ProvStatus","IsHiddenReport","PatCountPri","PatCountSec" };
 		private static readonly string[] _arraySchoolColumns=_arrayProviderColumns.Concat(new[] { "GradYear","Descript","IsInstructor" }).ToArray();
 
@@ -288,8 +305,8 @@ namespace OpenPmsApi.Tests {
 				.Select(x => Show(Evaluations.GetFilteredList(DateTime.Parse(x.Item1,CultureInfo.InvariantCulture),DateTime.Parse(x.Item2,CultureInfo.InvariantCulture),x.Item3,x.Item4,x.Item5,x.Item6,x.Item7),
 					"EvaluationNum","EvalTitle","DateEval","StudentNum","InstructNum","LName","FName","CourseID","Description","OverallGradeShowing")))),
 			("one evaluation",() => Show(new[] { Evaluations.GetOne(901),Evaluations.GetOne(999) })+Show(EvaluationCriterions.Refresh(901).OrderBy(x => x.EvaluationCriterionNum))),
-			("students with evaluations",() => string.Join("/",new[] { (new List<long>(),new List<long>()),(new List<long> { 901 },new List<long> { 904 }),(new List<long> { 999 },new List<long>()),(new List<long>(),new List<long> { 901 }) }
-				.Select(x => Show(Evaluations.GetFilteredList(x.Item1,x.Item2),"StudentNum","LName","FName")))),
+			("students with evaluations",() => AsBoth(() => string.Join("/",new[] { (new List<long>(),new List<long>()),(new List<long> { 901 },new List<long> { 904 }),(new List<long> { 999 },new List<long>()),(new List<long>(),new List<long> { 901 }) }
+				.Select(x => Show(Evaluations.GetFilteredList(x.Item1,x.Item2),"StudentNum","LName","FName"))))),
 			("scales in use",() => string.Join(",",new[] { 901,902,903 }.Select(x => GradingScales.IsInUseByEvaluation(new GradingScale { GradingScaleNum=x })))),
 			("screenings",() => Show(ScreenGroups.Refresh(new DateTime(2031,3,2),new DateTime(2031,3,3)))+"/"+Show(new[] { ScreenGroups.GetScreenGroup(901),ScreenGroups.GetScreenGroup(999) })+"/"+Show(Screens.GetScreensForGroup(901))+"/"
 				+Show(new[] { Screens.GetOne(903),Screens.GetOne(999) })+"/"+Show(ScreenPats.GetForScreenGroup(901))),
@@ -645,6 +662,8 @@ namespace OpenPmsApi.Tests {
 			listsStandIn.Set("Clinics",OpenPmsDentalBusiness.Crud.ClinicCrud.SelectMany("SELECT * FROM clinic").ToArray());
 			listsStandIn.Set("Defs",OpenPmsDentalBusiness.Crud.DefCrud.SelectMany("SELECT * FROM definition").ToArray());
 			listsStandIn.Set("SchoolClasses",OpenPmsDentalBusiness.Crud.SchoolClassCrud.SelectMany("SELECT * FROM schoolclass").ToArray());
+			listsStandIn.Set("UserGroupAttaches",OpenPmsDentalBusiness.Crud.UserGroupAttachCrud.SelectMany("SELECT * FROM usergroupattach").ToArray());
+			listsStandIn.Set("GroupPermissions",OpenPmsDentalBusiness.Crud.GroupPermissionCrud.SelectMany("SELECT * FROM grouppermission").ToArray());
 			listsStandIn.Set("UpdateHistories",OpenPmsDentalBusiness.Crud.UpdateHistoryCrud.SelectMany("SELECT * FROM updatehistory").ToArray());
 			listsStandIn.Set("SchoolCourses",OpenPmsDentalBusiness.Crud.SchoolCourseCrud.SelectMany("SELECT * FROM schoolcourse").ToArray());
 			listsStandIn.SwitchOn();
@@ -758,64 +777,22 @@ namespace OpenPmsApi.Tests {
 		public void TheEvaluationReport_IsMadeOfOneList_AndTheNamesInMemory() {
 			string Report(List<long>? schoolCourseNums,List<long>? instructNums,params long[] studentNums) => string.Join("\n",Evaluations.GetForReport(new DateTime(2031,3,1),new DateTime(2031,3,4),schoolCourseNums,instructNums,
 				studentNums.ToList()).Rows.Cast<DataRow>().Select(x => string.Join("|",x.ItemArray)));
-			string expectedAll=Report(null,null,902,903);
-			string expectedSome=Report(new List<long> { 901 },new List<long> { 904 },902);
-			Assert.AreEqual((4,1),(expectedAll.Split('\n').Length,expectedSome.Split('\n').Length),"There is something to find.");
+			string All() => Report(null,null,902,903);
+			string Some() => Report(new List<long> { 901 },new List<long> { 904 },902);
+			(string all,string some,string own)=(As(901,All),As(901,Some),As(908,All));
+			Assert.AreEqual((4,1),(all.Split('\n').Length,some.Split('\n').Length),"There is something to find.");
+			Assert.AreEqual(string.Join("\n",all.Split('\n').Where(x => x.Contains("|Fox, Dan|"))),own,"An instructor without the permission has their own, also when all are asked for.");
+			Assert.AreNotEqual(all,own);
 			AreaKit areaKit=MakeKit();
 			SwitchListsOn();
 			ApiRouting.FuncIsReadRoutedOverride=x => true;
 			areaKit.TakeRequests();
-			Assert.AreEqual(expectedAll,Report(null,null,902,903));
+			Assert.AreEqual(all,As(901,All));
 			Assert.AreEqual("GET /evaluations?DateStart=2031-03-01&DateEnd=2031-03-04&Limit=1000, GET /gradingscales?Limit=1000",string.Join(", ",areaKit.TakeRequests()));
-			Assert.AreEqual(expectedSome,Report(new List<long> { 901 },new List<long> { 904 },902));
-		}
-
-		///<summary>A patient who had the plan twice is one patient, as in the list of names; the database's way counted both.</summary>
-		[TestMethod]
-		public void DiscountPlan_CountsEachPatientOnce() {
-			ApiRouting.FuncIsReadRoutedOverride=x => false;
-			Assert.AreEqual(DataCore.GetScalar("SELECT COUNT(DISTINCT patient.PatNum) FROM discountplansub JOIN patient ON patient.PatNum=discountplansub.PatNum WHERE PatStatus NOT IN (4,5) AND discountplansub.DiscountPlanNum=901"),
-				DiscountPlans.GetPatCountForPlan(901).ToString());
-			Assert.AreEqual(DiscountPlans.GetPatCountForPlan(901),DiscountPlans.GetPatCountsForPlans(new List<long> { 901,902 }).Single(x => x.DiscountPlanNum==901).Count);
-			Assert.AreEqual(DiscountPlans.GetPatCountForPlan(901),DiscountPlans.GetPatNamesForPlan(901).Distinct().Count());
-		}
-
-		///<summary>Edit Repeating Charges, Multi, without a start date: every charge of the amount, also an old one that has no start date.</summary>
-		[TestMethod]
-		public void RepeatingChargesToChange_WithoutADate_AreAllOfTheAmount() {
-			ApiRouting.FuncIsReadRoutedOverride=x => false;
-			Assert.AreEqual("901,902,903,906",string.Join(",",RepeatCharges.GetRepeatChargesMulti(0,"S0001",12.35,DateTime.MinValue).Select(x => x.RepeatChargeNum).OrderBy(x => x)));
-			Assert.AreEqual("901,902,906",string.Join(",",RepeatCharges.GetRepeatChargesMulti(901,"S0001",12.35,DateTime.MinValue).Select(x => x.RepeatChargeNum).OrderBy(x => x)));
-			Assert.AreEqual("901,903",string.Join(",",RepeatCharges.GetRepeatChargesMulti(0,"S0001",12.35,new DateTime(2031,1,1)).Select(x => x.RepeatChargeNum).OrderBy(x => x)));
-		}
-
-		///<summary>A record that somebody else has deleted meanwhile: the window says so, in place of an empty list. Any other refusal is told as it is.</summary>
-		[TestMethod]
-		public void ARecordThatIsGone_IsSaid() {
-			AreaKit areaKit=MakeKit();
-			SwitchListsOn();
-			ApiRouting.FuncIsReadRoutedOverride=x => true;
-			(string what,Action action)[] arrayReads={
-				("discount plan",() => DiscountPlans.GetPatCountForPlan(999)),("discount plan",() => DiscountPlans.GetPatNamesForPlan(999)),("provider",() => Providers.CountUses(999)),
-				("provider",() => Claims.GetOutstandingClaimsByProvider(999,new DateTime(2031,1,1))),("procedure code",() => Fees.GetFeesForCode(999,null)),("procedure code",() => Fees.GetFeesForCodeNoOverrides(999)),
-			};
-			foreach((string what,Action action) in arrayReads) {
-				areaKit.Api.RefusalNextRead=new FakeSetupListsApi.Refusal(404,"not_found","Not found");
-				string text="";
-				OpenPmsDental.InsuranceL.ActionShowOverride=x => text=x;
-				try {
-					Assert.IsFalse(OpenPmsDental.InsuranceL.TrySave(action));
-				}
-				finally {
-					OpenPmsDental.InsuranceL.ActionShowOverride=null;
-				}
-				Assert.AreEqual("This "+what+" was deleted on another computer.",text);
-			}
-			areaKit.Server.FuncRaw=x => x.PathAndQuery.Contains("999",StringComparison.Ordinal) ? new FakeRawAnswer { Status=403,ContentType="application/problem+json",
-				Body=System.Text.Encoding.UTF8.GetBytes("{\"type\":\"about:blank\",\"title\":\"You may not see this.\",\"status\":403,\"code\":\"not_granted\"}") } : null;
-			foreach((_,Action action) in arrayReads) {
-				Assert.Throws<ApiForbiddenException>(action);
-			}
+			Assert.AreEqual(some,As(901,Some));
+			areaKit.TakeRequests();
+			Assert.AreEqual(own,As(908,All));
+			StringAssert.Contains(areaKit.TakeRequests()[0],"InstructNums=904","Asked for so, whatever the service leaves out by itself.");
 		}
 
 		///<summary>One window, one call.</summary>

@@ -175,6 +175,49 @@ namespace BPROCTests {
 		}
 		#endregion Counted EHR events (bugs 83 and 84)
 
+		///<summary>READS-SCHOOL: the Evaluation Report follows the list of evaluations: without Admin Dental Evaluations it has the user's own.</summary>
+		[TestMethod]
+		public void EvaluationReport_WithoutThePermissionForAll_HasTheUsersOwn() {
+			long schoolCourseNum=SchoolCourses.Insert(new SchoolCourse { CourseID=Unique("C"),Descript="Course" });
+			SchoolCourses.RefreshCache();
+			long gradingScaleNum=GradingScales.Insert(new GradingScale { Description=Unique("Scale"),ScaleType=EnumScaleType.Percentage });
+			long[] arrayProvNums=new[] { "SchInsA","SchInsB","SchStuA","SchStuB" }.Select(x => NewProvider(x)).ToArray();
+			DataCore.NonQ("UPDATE provider SET IsInstructor=1 WHERE ProvNum IN ("+arrayProvNums[0]+","+arrayProvNums[1]+")");
+			Cache.Refresh(InvalidType.Providers);
+			for(int i=0;i<2;i++) {
+				Evaluations.Insert(new Evaluation { SchoolCourseNum=schoolCourseNum,GradingScaleNum=gradingScaleNum,EvalTitle="Example "+i,InstructNum=arrayProvNums[i],StudentNum=arrayProvNums[i+2],DateEval=DateTime.Today,
+					OverallGradeShowing="",Notes="" });
+			}
+			//What the window offers, and the students and lines of the report when all are asked for
+			(bool hasAll,string instructors,string students,string titles,string said) Open(long provNumUser,params EnumPermType[] arrayPermTypes) {
+				using TestUser testUser=new TestUser(arrayPermTypes);
+				Security.CurUser.ProvNum=provNumUser;
+				(bool,string,string,string,string) result=(false,"","","","");
+				WindowRig.Run(() => {
+					string said="";
+					using FormEvaluationReport formEvaluationReport=new FormEvaluationReport { ActionShowMessageOverride=x => said+=x,StartPosition=FormStartPosition.Manual,
+						Location=new System.Drawing.Point(-9000,0),ShowInTaskbar=false };
+					formEvaluationReport.Show();//far off the screen
+					if(said!="") {
+						result=(false,"","","",said);
+						return;
+					}
+					WindowRig.Call(formEvaluationReport,"FillInstructors");
+					WindowRig.Call(formEvaluationReport,"FillStudents");
+					string Shown(string grid) => string.Join(",",WindowRig.Get<OpenPmsDental.UI.GridOD>(formEvaluationReport,grid).ListGridRows.Select(x => PIn.Long(x.Tag.ToString())).Where(x => arrayProvNums.Contains(x))
+						.Select(x => Array.IndexOf(arrayProvNums,x)).OrderBy(x => x));
+					string titles=string.Join(",",Evaluations.GetForReport(DateTime.Today,DateTime.Today,new List<long> { schoolCourseNum },null,arrayProvNums.ToList()).Rows.Cast<System.Data.DataRow>().Select(x => x["EvalTitle"]).OrderBy(x => x));
+					result=(WindowRig.Get<Control>(formEvaluationReport,"checkAllInstructors").Visible,Shown("gridInstructors"),Shown("gridStudents"),titles,said);
+					formEvaluationReport.Close();
+				});
+				return result;
+			}
+			Assert.AreEqual((true,"0,1","2,3","Example 0,Example 1",""),Open(0,EnumPermType.AdminDentalEvaluations));
+			Assert.AreEqual((false,"1","3","Example 1",""),Open(arrayProvNums[1]));
+			StringAssert.StartsWith(Open(arrayProvNums[2]).said,"Only users with the");
+			StringAssert.StartsWith(Open(0).said,"Only users with the");
+		}
+
 		#region Deleted courses (bug 86)
 		///<summary>Bug 86: the forms and evaluations of a deleted course were in no list any more.</summary>
 		[TestMethod]
@@ -197,7 +240,9 @@ namespace BPROCTests {
 			}
 			Assert.AreEqual("(deleted course)",CourseOf(EvaluationDefs.GetAllByCourse(0),"EvaluationDefNum",evaluationDefNum));
 			Assert.AreEqual("(deleted course)",CourseOf(Evaluations.GetFilteredList(DateTime.Today,DateTime.Today,"","",provNum,0,0),"EvaluationNum",evaluationNum));
-			Assert.AreEqual(1,Evaluations.GetFilteredList(new List<long>(),new List<long> { provNum }).Rows.Count);
+			using(new TestUser(EnumPermType.AdminDentalEvaluations)) {
+				Assert.AreEqual(1,Evaluations.GetFilteredList(new List<long>(),new List<long> { provNum }).Rows.Count);
+			}
 			//One that is new and not saved yet is in no list.
 			long evaluationDefNumNew=EvaluationDefs.Insert(new EvaluationDef());
 			Assert.IsFalse(EvaluationDefs.GetAllByCourse(0).Select().Any(x => PIn.Long(x["EvaluationDefNum"].ToString())==evaluationDefNumNew));

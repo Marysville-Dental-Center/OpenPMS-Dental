@@ -5,6 +5,7 @@ using System.Drawing;
 using System.Linq;
 using System.Text;
 using System.Windows.Forms;
+using CodeBase;
 using OpenPmsDentalBusiness;
 using OpenPmsDental.UI;
 
@@ -28,9 +29,29 @@ namespace OpenPmsDental {
 		}
 
 		private void FormEvaluationReport_Load(object sender,EventArgs e) {
+			if(Evaluations.IsOwnOnly()) {//as the list of evaluations
+				if(Providers.GetProv(Security.CurUser.ProvNum)?.IsInstructor!=true) {//as the main menu's Evaluations, from which it is opened
+					ShowMessage(Lan.g(this,"Only users with the")+" "+EnumPermType.AdminDentalEvaluations.GetDescription()+" "+Lan.g(this,"permission or Instructors may view evaluations."));
+					DialogResult=DialogResult.Cancel;
+					Close();
+					return;
+				}
+				checkAllInstructors.Visible=false;
+			}
 			textDateStart.Text=DateTime.Today.AddMonths(-4).ToShortDateString();
 			textDateEnd.Text=DateTime.Today.ToShortDateString();
 			FillCourses();
+		}
+
+		///<summary>A test takes the text in place of the message box.</summary>
+		public Action<string> ActionShowMessageOverride;
+
+		private void ShowMessage(string text) {
+			if(ActionShowMessageOverride!=null) {
+				ActionShowMessageOverride(text);
+				return;
+			}
+			MessageBox.Show(this,text);
 		}
 
 		private void FillCourses() {
@@ -55,6 +76,9 @@ namespace OpenPmsDental {
 
 		private void FillInstructors() {
 			_listProvidersInstructors=Providers.GetInstructors();
+			if(Evaluations.IsOwnOnly()) {//as the list of evaluations
+				_listProvidersInstructors=_listProvidersInstructors.FindAll(x => x.ProvNum==Security.CurUser.ProvNum);
+			}
 			gridInstructors.BeginUpdate();
 			gridInstructors.Columns.Clear();
 			GridColumn col=new GridColumn(Lan.g("FormEvaluationReport - Instructors","ProvNum"),60);
@@ -74,6 +98,10 @@ namespace OpenPmsDental {
 				gridInstructors.ListGridRows.Add(row);
 			}
 			gridInstructors.EndUpdate();
+			if(Evaluations.IsOwnOnly() && gridInstructors.ListGridRows.Count>0) {//nobody else to choose
+				gridInstructors.SetSelected(0,true);
+				_isInstructorSelected=true;
+			}
 		}
 
 		private void FillStudents() {
