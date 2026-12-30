@@ -107,9 +107,12 @@ namespace OpenPmsDentalBusiness.Speech.Charting {
 			}
 			PatientData patientData=new PatientData();
 			patientData.SetPatNum(observationItems.PatNum);
-			patientData.FillIfNeeded(EnumPdTable.Patient,EnumPdTable.Appointment,EnumPdTable.Procedure,EnumPdTable.ToothInitial);
-			if(!ProcedureSaves.IsLeftToApi(Api.ApiArea.Clinical)) {//READS-CLINICAL: else the API works out fees and estimates, and nothing here asks for the coverage
-				patientData.FillIfNeeded(EnumPdTable.InsSub,EnumPdTable.InsPlan,EnumPdTable.PatPlan,EnumPdTable.Benefit,EnumPdTable.ClaimProcHist);
+			if(ProcedureSaves.IsLeftToApi(Api.ApiArea.Clinical)) {//READS-CLINICAL: the API works out fees and estimates, and nothing here asks for the coverage
+				patientData.FillIfNeeded(EnumPdTable.Patient,EnumPdTable.Appointment,EnumPdTable.Procedure,EnumPdTable.ToothInitial);
+			}
+			else {//in one call: the coverage is found by the patients of the same call
+				patientData.FillIfNeeded(EnumPdTable.Patient,EnumPdTable.Appointment,EnumPdTable.Procedure,EnumPdTable.ToothInitial,
+					EnumPdTable.InsSub,EnumPdTable.InsPlan,EnumPdTable.PatPlan,EnumPdTable.Benefit,EnumPdTable.ClaimProcHist);
 			}
 			if(patientData.Patient==null) {
 				result.Error=Lans.g("Dictation","Patient not found.");

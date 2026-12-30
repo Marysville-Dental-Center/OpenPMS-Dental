@@ -94,7 +94,7 @@ dashboardlayout	3	2
 databasemaintenance	1	1
 dbmlog	2	1
 definition	3	50
-deflink	7	9
+deflink	7	8
 deposit	4	12
 dictcustom	3	2
 discountplan	5	10
@@ -156,9 +156,9 @@ eobattach	4	8
 equipment	1	5
 erxlog	3	2
 eservicelog	0	2
-etrans	12	43
+etrans	12	44
 etrans835	3	6
-etrans835attach	2	11
+etrans835attach	2	12
 etransmessagetext	1	6
 evaluation	2	6
 evaluationcriterion	2	3
@@ -236,7 +236,7 @@ maintrecord	3	3
 maintrecordvalue	2	2
 maintstep	1	1
 medicalorder	3	7
-medication	5	16
+medication	5	17
 medicationpat	9	29
 medlab	4	10
 medlabfacattach	5	3
@@ -267,7 +267,7 @@ orthoschedule	3	2
 patfield	9	18
 patfielddef	3	3
 patfieldpickitem	2	1
-patient	32	542
+patient	32	541
 patientlink	3	11
 patientnote	1	7
 patientrace	2	9

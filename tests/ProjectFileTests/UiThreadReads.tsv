@@ -52,7 +52,7 @@ ControlAccount	64
 ControlAppt	45
 ControlApptPanel	9
 ControlCameraSession	6
-ControlChart	80
+ControlChart	81
 ControlFamily	43
 ControlFamilyEcw	1
 ControlImageDisplay	37
@@ -378,7 +378,7 @@ FormMedications	2
 FormMultiVisitGroup	1
 FormOIDRegistryInternal	2
 FormOnlinePayments	4
-FormOpenDental	55
+FormOpenDental	56
 FormOpenL	2
 FormOperatories	3
 FormOperatoryEdit	5
@@ -404,7 +404,7 @@ FormPayPlan	21
 FormPayPlanChargeEdit	3
 FormPayPlanChargeSelection	1
 FormPayPlanCredits	4
-FormPayPlanDynamic	26
+FormPayPlanDynamic	25
 FormPayPlanSelect	6
 FormPayPlanTemplates	2
 FormPaySimple	2
@@ -655,7 +655,7 @@ FormWikiListHistory	5
 FormWikiListItemEdit	2
 FormWikiLists	3
 FormWikiSearch	5
-FormWindowsAccounts	1
+FormWindowsAccounts	2
 FormXChargeReconcile	4
 FormXConnectValidation	1
 FormXWeb	1
@@ -707,6 +707,7 @@ FrmInsPlanSelect	3
 FrmMountAndAcquire	1
 FrmMountEdit	3
 FrmMountGroup	1
+FrmMountItemEdit	2
 FrmMountLayoutEdit	1
 FrmPatFieldPickItem	1
 FrmPatientAddAll	8
@@ -813,6 +814,7 @@ UserControlEnterpriseGeneral	2
 UserControlFamilyInsurance	1
 UserControlMainWindowMisc	1
 UserControlSchedulingRelease	1
+UserControlSecurityUserGroup	1
 UserControlServerConnections	1
 UserControlSetupWizClinic	1
 UserControlSetupWizFeatures	1
