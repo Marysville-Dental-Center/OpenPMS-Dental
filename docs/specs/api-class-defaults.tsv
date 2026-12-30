@@ -468,7 +468,7 @@ statement	StatementType	OpenPmsDental/Main Modules/ControlAccount.cs menuItemSta
 statement	StatementType	OpenPmsDental/Main Modules/ControlAccount.cs menuItemStatementWalkout_Click	StmtType.NotSet
 statement	StatementType	OpenPmsDentalBusiness/Data Interface/Statements.cs CreateLimitedStatement	StmtType.LimitedStatement
 statement	StatementType	OpenPmsDentalBusiness/Data Interface/Statements.cs CreateReceiptStatement	StmtType.NotSet
-statement	StatementType	OpenPmsDentalBusiness/Data Interface/Statements.cs GenerateStatement	StmtType.NotSet
+statement	StatementType	OpenPmsDentalBusiness/Data Interface/Statements.cs GenerateStatementFirstDayByApi	StmtType.NotSet
 statement	StatementType	OpenPmsDentalBusiness/Db Multi Table/AccountModules.cs GetAccount	StmtType.NotSet
 statement	StatementType	class	NotSet
 supply	LevelOnHand	OpenPmsDentalBusiness/Data Interface/Supplies.cs Insert	(float)qtyOpening
