@@ -1475,6 +1475,8 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Problem list: deleting a problem needs the permission, and a code picked and then cancelled is not saved.
 - Screenings: Delete in a new screening no longer deletes the one before, and the next child no longer gets the birth date, age or grade of the one before.
 - Evaluations: a typed overall grade number is saved, and a cancelled new evaluation is not left in the list.
+- **Prescriptions that were not printed are not marked as printed:** when Print in the list of prescriptions stops because one lacks information, or because the layout for several has no room for one, they stay as they were, in the Audit
+  Trail too. Before, they were marked as printed, and nothing had come out.
 - Prescriptions: saving after printing the patient instructions no longer logs a change from an empty prescription.
 - Amendments: the request and answer dates filled in by themselves are saved.
 - Orthodontic chart: a user who takes the chart while it is being saved gets the saved chart.

@@ -145,7 +145,7 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Performs validation on each Rx before printing.  If one of the given Rx does not pass validation, then the entire batch is aborted, because it is easy for user to fix errors.</summary>
-		///<summary>False when a sheet could not be filled: then none is printed, and why was shown.</summary>
+		///<summary>False when nothing was printed, and why was shown: the layout has no room for one, a prescription lacks information, or a sheet could not be filled.</summary>
 		public bool PrintMultiRx(List<RxPat> listRxs) {
 			SheetDef sheetDef=SheetDefs.GetInternalOrCustom(SheetInternalType.RxMulti);
 			List<int> rxSheetCountList=GetSheetRxCount(sheetDef);//gets the number of rx available in the sheet
@@ -157,7 +157,7 @@ namespace OpenPmsDental {
 			if(rxSheetCountList.Count==0) {
 				MessageBox.Show(Lan.g("Sheets","MuitiRx sheet is invalid."
 					+"Please visit the manual to see what output fields must be added to the MultiRx Sheet."));
-				return true;
+				return false;
 			}
 			//Sort RxPats into batches. rxSheetCount is most rx's we can print on one sheet.
 			int batchSize=rxSheetCountList.Count;
@@ -166,7 +166,7 @@ namespace OpenPmsDental {
 			for(int i = 0;i<listRxs.Count;i++) {
 				if(SheetPrinting.ValidateRxForSheet(listRxs[i])!="") {
 					MsgBox.Show("Sheets","One or more of the selected prescriptions is missing information.\r\nPlease fix and try again.");
-					return true;
+					return false;
 				}
 				if(i>0 && i%batchSize==0) {
 					batchIdx++;

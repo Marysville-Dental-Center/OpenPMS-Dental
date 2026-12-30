@@ -122,7 +122,9 @@ namespace OpenPmsDental {
 					return;
 				}
 				SheetUtil.CalculateHeights(sheet);
-				SheetPrinting.PrintRx(sheet,listRxPats[0]);
+				if(!SheetPrinting.PrintRx(sheet,listRxPats[0])) {
+					return;
+				}
 				if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART: the status and the lines in the security log
 					ClinicalL.TrySave(() => PrescriptionSaves.SavePrinted(listRxPats));
 					return;
