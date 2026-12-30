@@ -444,6 +444,9 @@ INSERT INTO labresult (LabResultNum,LabPanelNum,DateTimeTest,TestName,DateTStamp
 INSERT INTO ehrsummaryccd (EhrSummaryCcdNum,PatNum,DateSummary,ContentSummary,EmailAttachNum) VALUES (8000401,8000401,CURDATE() - INTERVAL 2 DAY,'<sample />',0),(8000402,8000401,CURDATE() - INTERVAL 3 DAY,'<other />',0);
 INSERT INTO medicationpat (MedicationPatNum,PatNum,MedicationNum,PatNote,DateStart,DateStop,ProvNum,MedDescript,RxCui,ErxGuid,IsCpoe) VALUES (8000401,8000401,0,'Sample note',CURDATE() - INTERVAL 30 DAY,'0001-01-01',1,'Sample medication',0,'',0);
 INSERT INTO drugunit (DrugUnitNum,UnitIdentifier,UnitText) VALUES (8000401,'mL','milliliter');
+INSERT INTO sheetdef (SheetDefNum,Description,SheetType,FontSize,FontName,Width,Height,DateTCreated) VALUES (8000401,'Sample letter with a tooth chart',8,9,'Arial',850,1100,NOW());
+INSERT INTO sheetfielddef (SheetFieldDefNum,SheetDefNum,FieldType,FieldName,FieldValue,FontSize,FontName,XPos,YPos,Width,Height,RadioButtonValue,RadioButtonGroup,ReportableName,UiLabelMobile,UiLabelMobileRadioButton,Language)
+  VALUES (8000401,8000401,11,'toothChart','',0,'',100,300,500,370,'','','','','','');
 INSERT INTO formpat (FormPatNum,PatNum,FormDateTime) VALUES (8000401,8000401,'2026-05-04 10:15:00');
 INSERT INTO question (QuestionNum,PatNum,ItemOrder,Description,Answer,FormPatNum) VALUES (8000402,8000401,0,'Sample question','Sample answer',8000401),(8000401,8000401,1,'Another','',8000401);
 INSERT INTO insplanpreference (InsPlanPrefNum,PlanNum,FKey,FKeyType,ValueString) SELECT 8000401,MIN(PlanNum),(SELECT MIN(CodeNum) FROM procedurecode),0,'1' FROM insplan;

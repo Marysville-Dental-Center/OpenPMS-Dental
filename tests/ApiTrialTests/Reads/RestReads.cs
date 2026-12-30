@@ -84,7 +84,7 @@ namespace ApiTrialTests.Reads {
 				return new[] { new ReadCase("600 patients",() => AccountChargeRuns.GetPatients(listPatNums).OrderBy(y => y.PatNum).Select(y => y.PatNum+" "+y.GetNameLF()).ToList()) };
 			} };
 			yield return new ReadTrial("A statement, for the layout of a run") { Operations=new[] { ApiOperations.GetStatement },Rights=GetRights(ApiOperations.GetStatement),
-				Cases=x => x.GetNums("SELECT StatementNum FROM statement WHERE SheetNum=0 OR SheetNum IS NULL ORDER BY StatementNum DESC LIMIT 8").Select(num => new ReadCase("StatementNum "+num,
+				Cases=x => x.GetNums("SELECT StatementNum FROM statement ORDER BY StatementNum DESC LIMIT 8").Select(num => new ReadCase("StatementNum "+num,
 					() => ShowLayout(Statements.GetStatement(num)),() => ShowLayout(ApiStatements.Get(num)))) };
 		}
 
@@ -114,7 +114,7 @@ namespace ApiTrialTests.Reads {
 			Dictionary<(EnumPermType,string),string> dictWindows=(Dictionary<(EnumPermType,string),string>)(typeof(AuditTrailLines).GetField("_dictWindows",BindingFlags.NonPublic|BindingFlags.Static)?.GetValue(null)
 				??throw new InvalidOperationException("AuditTrailLines has its windows elsewhere now."));
 			foreach((EnumPermType permType,string text) in dictWindows.Keys.Where(x => Security.IsAuthorized(x.Item1,true))) {
-				yield return MakeLine(dictWindows[(permType,text)]+", \""+text+"\"",permType,0,text);
+				yield return MakeLine(dictWindows[(permType,text)]+", "+permType+" \""+text+"\"",permType,0,text);
 			}
 			foreach(long patNum in readData.GetNums("SELECT PatNum FROM patient WHERE PatStatus=0 ORDER BY PatNum LIMIT 2")) {
 				yield return MakeLine("chosen, PatNum "+patNum,EnumPermType.PatientSelected,patNum,"");
