@@ -42,6 +42,9 @@ namespace OpenPmsDental {
 			public bool IsFailed;
 		}
 
+		///<summary>READS-ASOF: until when what is shown is known to be right, for the line across the main window; null while nothing is, or the module is read from the database.</summary>
+		public ApiShownAsOf? ShownAsOf => IsReadThroughApi ? _apiScreenImages?.ShownAsOf : null;
+
 		private static bool IsReadThroughApi => ImageFiles.IsOn;
 
 		private static bool IsImage(NodeTypeAndKey? nodeTypeAndKey) {
@@ -111,6 +114,17 @@ namespace OpenPmsDental {
 				};
 			}
 			return _apiScreenImages;
+		}
+
+		///<summary>For the Refresh of the notice line: the list, and what is open.</summary>
+		public void RefreshImagesAnew() {
+			if(!IsReadThroughApi || !(_apiScreenImages?.Question is ImagesModuleQuestion imagesModuleQuestion)) {
+				return;
+			}
+			_apiScreenImages.Ask(imagesModuleQuestion,isAnew:true);
+			foreach(ControlImageDisplay controlImageDisplay in GetDisplays()) {
+				controlImageDisplay.RefreshViewAnew();
+			}
 		}
 
 		private void ImagesInvoke(Action action) {

@@ -47,6 +47,9 @@ namespace OpenPmsDental {
 		private string? _titleAccount;
 		private string? _titleComm;
 
+		///<summary>READS-ASOF: until when what is shown is known to be right, for the line across the main window; null while nothing is, or the module is read from the database.</summary>
+		public ApiShownAsOf? ShownAsOf => IsReadThroughApi ? _apiScreenAccount?.ShownAsOf : null;
+
 		private static bool IsReadThroughApi => ApiRouting.IsReadInThisBuild(ApiArea.Ledger);
 
 		///<summary>READS-BILLING: what a new statement needs beside itself (its first day, its e-mail) comes from the API.</summary>

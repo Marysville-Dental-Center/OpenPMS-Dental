@@ -974,7 +974,7 @@ namespace OpenPmsDental{
 			else {
 				_timeSpanDelta=MiscData.GetNowDateTime()-DateTime.Now;
 			}
-			Employees.RefreshCache();
+			RefreshEmployees();
 			//RefreshModulePatient(patNum);
 		}
 

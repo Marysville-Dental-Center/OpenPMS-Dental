@@ -7,6 +7,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Net;
 using System.Windows.Forms;
 using OpenPmsDental.UI;
@@ -288,6 +289,12 @@ namespace OpenPmsDental {
 				if(controlChart.Visible) {
 					controlChart.RefreshChartAnew();
 				}
+				if(controlImages.Visible) {
+					controlImages.RefreshImagesAnew();
+				}
+				if(controlManage.Visible) {
+					controlManage.RefreshMessages();//its employees came with RefreshCurrentModule
+				}
 			};
 			LayoutManager.Add(_noticeLine,this);
 			_timerNoticeLine=new Timer { Interval=250 };
@@ -298,7 +305,7 @@ namespace OpenPmsDental {
 		///<summary>On the UI thread. The line moves the module by its height, so it does not come or go while a mouse button is down: a click or a drag would end somewhere else.</summary>
 		private void ShowNoticeLine() {
 			_timerNoticeLine.Stop();
-			(string text,bool hasRefresh)=_apiStreamWatch?.Notice??("",false);
+			(string text,bool hasRefresh)=_apiStreamWatch?.GetNotice(GetModulesAsOf())??("",false);
 			if((text=="")!=(_noticeLine.Notice=="") && Control.MouseButtons!=MouseButtons.None) {
 				_timerNoticeLine.Start();
 				return;
@@ -307,6 +314,27 @@ namespace OpenPmsDental {
 				LayoutManager.LayoutFormBoundsAndFonts(this);
 				LayoutControls();
 			}
+		}
+
+		///<summary>READS-ASOF: another module is shown, whose time is another. Nothing while this build reads nothing through the API.</summary>
+		private void ShowNoticeLineOfModule() {
+			if(_apiStreamWatch!=null) {
+				ShowNoticeLine();
+			}
+		}
+
+		///<summary>READS-ASOF: of every module that somebody sees, also in a window of its own or on the right side: the line speaks for the whole program. The CRM says by itself that it can't be read, and so do
+		///the task lists and the mailbox, in their titles.</summary>
+		private List<ApiShownAsOf> GetModulesAsOf() {
+			return new ApiShownAsOf?[] {
+				controlAppt.Visible ? controlAppt.ShownAsOf : null,
+				controlFamily.Visible ? controlFamily.ShownAsOf : null,
+				controlAccount.Visible ? controlAccount.ShownAsOf : null,
+				controlTreat.Visible ? controlTreat.ShownAsOf : null,
+				controlChart.Visible ? controlChart.ShownAsOf : null,
+				controlImages.Visible ? controlImages.ShownAsOf : null,
+				controlManage.Visible ? controlManage.ShownAsOf : null,
+			}.Where(x => x!=null).Select(x => x!.Value).ToList();
 		}
 
 		private void ShowApiStreamState() {

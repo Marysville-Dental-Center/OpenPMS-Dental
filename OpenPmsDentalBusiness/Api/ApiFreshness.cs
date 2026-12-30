@@ -94,6 +94,19 @@ namespace OpenPmsDentalBusiness.Api {
 		Refresh
 	}
 
+	///<summary>READS-ASOF: until when what is shown is known to be right, for "What you see is as of 10:42 AM" (ApiStreamWatch.GetNotice).</summary>
+	public readonly struct ApiShownAsOf {
+		///<summary>When the API said it last: with an answer that was drawn or said "unchanged", or with a sign of life of the event stream while nothing was missing. By this computer's clock.</summary>
+		public DateTimeOffset DateTime { get; }
+		///<summary>The screen has been asked for in vain for a while.</summary>
+		public bool IsUnanswered { get; }
+
+		public ApiShownAsOf(DateTimeOffset dateTime,bool isUnanswered) {
+			DateTime=dateTime;
+			IsUnanswered=isUnanswered;
+		}
+	}
+
 	///<summary>The two numbers of one open screen (one patient, one day) or one list in memory. "Shows" is what is certainly on it, "must have" what has to be on it. Another patient or day is another
 	///object; the old one is closed.</summary>
 	public sealed class ApiFreshness {
@@ -128,6 +141,9 @@ namespace OpenPmsDentalBusiness.Api {
 		private bool _isDrawing;
 		private bool _isEditing;
 		private bool _isClosed;
+		private DateTimeOffset _dateTimeRight;
+		///<summary>When the first of the questions began that have had no answer since the last one that was shown; null: none.</summary>
+		private long? _timestampUnanswered;
 
 		///<summary>Something that has to be on the screen: one for each series, and there one for the saves of this computer and one for all else. The highest number stands for the lower ones.</summary>
 		private sealed class Need {
@@ -155,6 +171,18 @@ namespace OpenPmsDentalBusiness.Api {
 			get {
 				lock(_lock) {
 					return _asOfShown;
+				}
+			}
+		}
+
+		///<summary>Until when it is known to be right; null before the first answer.</summary>
+		public ApiShownAsOf? ShownAsOf {
+			get {
+				lock(_lock) {
+					if(_asOfShown==null) {
+						return null;
+					}
+					return new ApiShownAsOf(_dateTimeRight,_timestampUnanswered!=null && _timeProvider.GetElapsedTime(_timestampUnanswered.Value)>=ApiStreamWatch.TellAfter);
 				}
 			}
 		}
@@ -219,6 +247,15 @@ namespace OpenPmsDentalBusiness.Api {
 		public void NoteSeries(string series) {
 			lock(_lock) {
 				NoteSeriesLocked(new ApiAsOf(series,0));
+			}
+		}
+
+		///<summary>A sign of life of the event stream, "up to N": what is shown is right now too, unless something is missing.</summary>
+		public void NoteUpToNow() {
+			lock(_lock) {
+				if(!IsDue()) {
+					_dateTimeRight=_timeProvider.GetLocalNow();
+				}
 			}
 		}
 
@@ -297,6 +334,7 @@ namespace OpenPmsDentalBusiness.Api {
 		public void ReadFailed(ApiFreshnessCall call) {
 			lock(_lock) {
 				End(call,isSave:false);
+				_timestampUnanswered??=call.TimestampBegun;
 				NoteFailure();
 			}
 		}
@@ -542,6 +580,8 @@ namespace OpenPmsDentalBusiness.Api {
 				_orderSeries=++_order;
 			}
 			_asOfShown=asOf;
+			_dateTimeRight=_timeProvider.GetLocalNow();
+			_timestampUnanswered=null;
 			_orderShown=call.Order;
 			_listNeeds.RemoveAll(x => x.IsMetBy(call,asOf));
 			_countFailures=0;

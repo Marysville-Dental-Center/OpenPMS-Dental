@@ -37,6 +37,9 @@ namespace OpenPmsDental {
 		///<summary>Tried for the patient shown, and not in step since: not tried again at each refresh.</summary>
 		private bool _isInStepTried;
 
+		///<summary>READS-ASOF: until when what is shown is known to be right, for the line across the main window; null while nothing is, or the module is read from the database.</summary>
+		public ApiShownAsOf? ShownAsOf => IsReadThroughApi ? _apiScreenTreat?.ShownAsOf : null;
+
 		private static bool IsReadThroughApi => ApiRouting.IsReadInThisBuild(ApiArea.TreatmentPlans);
 
 		///<summary>What stays when the same patient is drawn again.</summary>

@@ -65,6 +65,9 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>The answer that is drawn; null while it is that of another question.</summary>
 		public TData? Shown { get; private set; }
 
+		///<summary>Until when what is shown is known to be right; null while nothing of the question is shown.</summary>
+		public ApiShownAsOf? ShownAsOf => State==ScreenLoadState.Shown ? _apiScreenRefresh?.ShownAsOf : null;
+
 		///<summary>Null before the first, and after Leave.</summary>
 		public TQuestion? Question { get; private set; }
 

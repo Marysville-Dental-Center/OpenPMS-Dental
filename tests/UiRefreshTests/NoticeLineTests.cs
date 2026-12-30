@@ -1,6 +1,6 @@
 ﻿// API-READS, piece L5 (docs/specs/api-reads.md, sections 4.4 and 15.2; owner, 2026-12-27: "Somewhere more visible"): the line across the main window that says that changes made on other
 // computers may not show by themselves. The window is a stand-in with the main window's docked parts, laid out by its layout manager; no database. The pictures, with a synthetic
-// day on a scratch database, are opt-in: OPMS_NOTICELINE_GALLERY names the folder; files <before|after>-<100|150>.png.
+// day on a scratch database, are opt-in: OPMS_NOTICELINE_GALLERY names the folder; files <before|after|as-of|not-read>-<100|150>.png: nothing to say, the line of L5, and with the time of the module (READS-ASOF).
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
@@ -23,7 +23,10 @@ using UiRefreshTests.Scan;
 namespace UiRefreshTests {
 	[TestClass]
 	public class NoticeLineTests {
-		private static string Notice => ApiStreamWatch.GetNoticeLost(new DateTimeOffset(2026,12,11,10,42,0,TimeSpan.Zero));
+		private static readonly DateTimeOffset _dateTimeRight=new DateTimeOffset(2026,12,11,10,42,0,TimeSpan.Zero);
+		private static string Notice => ApiStreamWatch.GetNoticeLost(_dateTimeRight);
+		///<summary>READS-ASOF: the longest that the line says, with a day.</summary>
+		private static string NoticeLongest => ApiStreamWatch.GetNoticeLostAsOf(_dateTimeRight,_dateTimeRight.AddDays(1));
 
 		private class Rig:IDisposable {
 			public readonly HostFormOD Host;
@@ -108,7 +111,7 @@ namespace UiRefreshTests {
 				foreach(float scale in new[] { 1f,1.5f }) {
 					foreach(int width in new[] { 1920,1024,400 }) {
 						using Rig rig=new Rig(width,scale);
-						rig.Line.SetNotice(Notice,true,rig.Host.GetLayoutManager());
+						rig.Line.SetNotice(NoticeLongest,true,rig.Host.GetLayoutManager());
 						rig.LayOut();
 						System.Windows.Forms.Label label=rig.Line.Controls.OfType<System.Windows.Forms.Label>().Single();
 						OpenPmsDental.UI.Button button=rig.Line.Controls.OfType<OpenPmsDental.UI.Button>().Single();
@@ -185,8 +188,13 @@ namespace UiRefreshTests {
 					DesignSheetWindows.IsPrintingWithoutChildren=true;
 					try {
 						foreach(float scale in new[] { 1f,1.5f }) {
-							foreach(string state in new[] { "before","after" }) {
-								string notice=state=="after" ? Notice : "";
+							foreach(string state in new[] { "before","after","as-of","not-read" }) {
+								string notice=state switch {
+									"after" => Notice,
+									"as-of" => ApiStreamWatch.GetNoticeLostAsOf(_dateTimeRight,_dateTimeRight),
+									"not-read" => ApiStreamWatch.GetNoticeUnanswered(_dateTimeRight,_dateTimeRight),
+									_ => "",
+								};
 								DocScreenshots.Save(folder,state+"-"+(int)Math.Round(scale*100),listSaved,listFailed,() => Draw(docSampleData,scale,notice));
 							}
 						}
@@ -209,7 +217,7 @@ namespace UiRefreshTests {
 				DocScreenshotDb.RestoreNoDatabaseGuard();
 			}
 			Assert.AreEqual(0,listFailed.Count,string.Join("; ",listFailed));
-			Assert.HasCount(4,listSaved);
+			Assert.HasCount(8,listSaved);
 		}
 
 		private static Bitmap Draw(DocSampleData docSampleData,float scale,string notice) {

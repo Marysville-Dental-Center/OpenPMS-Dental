@@ -3,7 +3,9 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Globalization;
+using System.Linq;
 using System.Threading;
 
 namespace OpenPmsDentalBusiness.Api {
@@ -36,6 +38,7 @@ namespace OpenPmsDentalBusiness.Api {
 			_actionLineChanged=actionLineChanged;
 			_timer=timeProvider.CreateTimer(x => Look(),null,Timeout.InfiniteTimeSpan,Timeout.InfiniteTimeSpan);
 			_apiEventStream.StateChanged+=ApiEventStream_StateChanged;
+			_apiEventStream.ScreenAsOfChanged+=ApiEventStream_ScreenAsOfChanged;
 			Look();
 		}
 
@@ -49,14 +52,20 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		///<summary>The same, shorter, for the line across the main window; whether Refresh shows the changes meanwhile: it does while only the stream is lost, and not once the session has ended.</summary>
-		public (string Text,bool HasRefresh) Notice {
-			get {
-				lock(_lock) {
-					if(_line=="" || _lost==null) {
-						return (_line,false);
-					}
-					return (GetNoticeLost(_lost.Value.dateTime),true);
+		public (string Text,bool HasRefresh) Notice => GetNotice(Array.Empty<ApiShownAsOf>());
+
+		///<summary>READS-ASOF: the same with the modules on the screen, which say until when they are known to be right; the oldest counts. Also while the stream is open and one of them has had no answer for a
+		///while. A session that has ended says that, and nothing else.</summary>
+		public (string Text,bool HasRefresh) GetNotice(IReadOnlyCollection<ApiShownAsOf> listShown) {
+			DateTimeOffset dateTimeNow=_timeProvider.GetLocalNow();
+			lock(_lock) {
+				if(_line!="" && _lost!=null) {
+					return (listShown.Count==0 ? GetNoticeLost(_lost.Value.dateTime) : GetNoticeLostAsOf(listShown.Min(x => x.DateTime),dateTimeNow),true);
 				}
+				if(_line=="" && !_isDisposed && listShown.Any(x => x.IsUnanswered)) {
+					return (GetNoticeUnanswered(listShown.Where(x => x.IsUnanswered).Min(x => x.DateTime),dateTimeNow),true);
+				}
+				return (_line,false);
 			}
 		}
 
@@ -88,11 +97,21 @@ namespace OpenPmsDentalBusiness.Api {
 				_line="";
 			}
 			_apiEventStream.StateChanged-=ApiEventStream_StateChanged;
+			_apiEventStream.ScreenAsOfChanged-=ApiEventStream_ScreenAsOfChanged;
 			_timer.Dispose();
 		}
 
 		private void ApiEventStream_StateChanged(ApiEventStreamState apiEventStreamState,string why) {
 			Look();
+		}
+
+		private void ApiEventStream_ScreenAsOfChanged() {
+			lock(_lock) {
+				if(_isDisposed) {
+					return;
+				}
+			}
+			_actionLineChanged();
 		}
 
 		private void Look() {
@@ -132,6 +151,19 @@ namespace OpenPmsDentalBusiness.Api {
 
 		public static string GetLineLost(DateTimeOffset dateTimeSince) {
 			return "Since "+dateTimeSince.ToString("t",CultureInfo.CurrentCulture)+", changes made on other computers may not show by themselves. Open PMS is reconnecting; Refresh shows them.";
+		}
+
+		public static string GetNoticeLostAsOf(DateTimeOffset dateTimeRight,DateTimeOffset dateTimeNow) {
+			return GetAsOf(dateTimeRight,dateTimeNow)+" Changes made on other computers since then may not show by themselves. Open PMS is reconnecting.";
+		}
+
+		public static string GetNoticeUnanswered(DateTimeOffset dateTimeRight,DateTimeOffset dateTimeNow) {
+			return GetAsOf(dateTimeRight,dateTimeNow)+" It could not be read again since. Open PMS keeps trying.";
+		}
+
+		///<summary>With the day when it is not today's: a program left open overnight.</summary>
+		private static string GetAsOf(DateTimeOffset dateTimeRight,DateTimeOffset dateTimeNow) {
+			return "What you see is as of "+dateTimeRight.ToString(dateTimeRight.Date==dateTimeNow.Date ? "t" : "g",CultureInfo.CurrentCulture)+".";
 		}
 
 		public static string GetNoticeLost(DateTimeOffset dateTimeSince) {

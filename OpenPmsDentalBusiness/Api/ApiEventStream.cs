@@ -285,6 +285,18 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>Called (on the stream's thread) when the state changes: the state and why it is not connected ("" when it is).</summary>
 		public event Action<ApiEventStreamState,string>? StateChanged;
 
+		///<summary>READS-ASOF: until when one of the screens is known to be right is worth a word, or no longer (ApiScreenRefresh.ShownAsOf). On any thread.</summary>
+		public event Action? ScreenAsOfChanged;
+
+		internal void TellScreenAsOf() {
+			try {
+				ScreenAsOfChanged?.Invoke();
+			}
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
+				_actionLog("Events: a subscriber of the screens failed: "+ex.GetType().Name);
+			}
+		}
+
 		public ApiEventStreamState State {
 			get {
 				lock(_lock) {

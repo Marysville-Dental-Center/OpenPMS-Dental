@@ -54,6 +54,9 @@ namespace OpenPmsDentalBusiness.Api.AppointmentsArea {
 		///<summary>The answer that is drawn; null while it is that of other days, or of another user.</summary>
 		public AppointmentPeriodData? Shown { get; private set; }
 
+		///<summary>As of ApiScreen.</summary>
+		public ApiShownAsOf? ShownAsOf => State==ScreenLoadState.Shown ? _apiScreenRefresh?.ShownAsOf : null;
+
 		public AppointmentPeriodQuestion? Question => _question;
 
 		///<summary>For ApiSaveScope.For: the saves made from the schedule bring it with their answer. Null before the session is open.</summary>

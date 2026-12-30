@@ -63,6 +63,9 @@ namespace OpenPmsDental {
 		private ChartOlderState _chartOlderState;
 		private string _imagesShown="";
 
+		///<summary>READS-ASOF: until when what is shown is known to be right, for the line across the main window; null while nothing is, or the module is read from the database.</summary>
+		public ApiShownAsOf? ShownAsOf => IsReadThroughApi ? _apiScreenChart?.ShownAsOf : null;
+
 		private static bool IsReadThroughApi => ApiRouting.IsReadInThisBuild(ApiArea.Clinical);
 
 		///<summary>Around what a handler saves: the answer of a save brings the module. Null, which does nothing, while the module is read from the database.</summary>

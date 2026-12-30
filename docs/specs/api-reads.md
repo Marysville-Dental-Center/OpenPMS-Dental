@@ -502,16 +502,35 @@ What staff need in the meantime, and what they have (owner, 2026-12-27: "Schedul
 
 | Need | Then |
 |---|---|
-| Who comes today, when, for what; how to reach them; medical alerts | **the day sheet:** a copy for reading only, of today and the next working day: time, patient, birth date, phones, operatory, provider, procedures, note, medical alerts. Offered when the API is away, and in the log-on window when the directory is |
-| The screen that is open | stays, marked "as of 10:42"; nothing in it can be saved |
-| X-rays | the one on the screen stays. No others are kept: they are large, and rarely what a short outage needs |
+| Who comes today, when, for what; how to reach them; medical alerts | **the day sheet:** a copy for reading only, of today and the next working day (a setting: one to five days): time, patient, phones, operatory, provider, procedures, note, medical alerts, and the birth date where the practice's schedule shows it. Offered in the place of a day that the schedule cannot show because the API is away, and in the log-on window when the API or the directory is |
+| The screen that is open | stays, marked "as of 10:42 AM" (6.1); nothing in it can be saved. A patient's module that somebody leaves is asked for anew when they come back, and says that it cannot be shown now; the days of the schedule stay also then |
+| X-rays | the one on the screen stays while the Images module is open. No others are kept: they are large, and rarely what a short outage needs |
 | Taking an X-ray | goes on: kept on the computer and filed when the API is back, as the capture design says |
-| Text typed in an open window | stays in the window; Save works again when the API is back |
+| Text typed in an open window | stays in the window; Save works again when the API is back. A note of a module that is left or goes to another patient is shown to be copied |
 
-**How the day sheet is protected** (the whole design: [schedule-copy.md](schedule-copy.md)). Encrypted with a key that Windows keeps for the Windows user of that computer, so its file is of no use to another one, nor on another computer. Shown only to somebody who may see the schedule, and only for that person's clinics: who is signed in to the program at that moment, or whom Windows on that computer knows (8.3). Overwritten every 15 minutes, deleted at the end of the next working day.
-Opening it is written to the audit trail when the API is back. On or off, for which computers, and both times are settings; proposed: on, for all.
+**Built,** and each row has its test: `ScheduleCopyTests` and `AppointmentsModuleTests` (the day sheet, in the schedule and in the log-on window, for the API and for the directory), `ShownAsOfTests`, `AccountModuleWindowTests` and `AppointmentPeriodScreenTests` (the screen that stays, its mark, the note that is typed and saved later), `ImagesModuleTests` (the X-ray on the screen), `WaitingCapturesTests` (X-rays taken meanwhile). [READS-ASOF](../port-notes/READS-ASOF.md) has what was found on the way.
 
-Nobody can sign in while the API is away, nor while the practice's directory does not answer (8.3). Somebody who is not signed in opens the day sheet with their Windows account, and nothing else: the directory checks it, or, when the directory is away too, Windows on that computer.
+**How the day sheet is protected** (the whole design: [schedule-copy.md](schedule-copy.md)). Encrypted with a key that Windows keeps for the Windows user of that computer, so its file is of no use to another one, nor on another computer. Shown only to the user of Open PMS it was made for: who is signed in to the program at that moment, or whom Windows on that computer knows (8.3). Overwritten every 15 minutes while the API answers, deleted at the end of its last day.
+Opening it is written to the audit trail when the API is back. On or off, for which computers, and both times are settings; on for all, until somebody turns it off.
+
+Nobody can sign in while the API is away, nor while the practice's directory does not answer (8.3). Somebody who is not signed in opens the day sheet and nothing else, when Windows on that computer runs under the account that was linked to them when the copy was made. Neither the API nor the directory is asked for that.
+
+### 6.1 "What you see is as of 10:42 AM"
+
+**One mark for the whole program,** in the line across the main window that says already that changes of other computers may not show (4.4; owner, 2026-12-27: "Somewhere more visible"). Nothing is added to the seven modules themselves, and there is no line where nothing is wrong.
+
+| When | The line says |
+|---|---|
+| The connection for updates is lost for 5 seconds, and a module is on the screen that is read through the API | What you see is as of 10:42 AM. Changes made on other computers since then may not show by themselves. Open PMS is reconnecting. **[Refresh]** |
+| It is there, but a module that has to be read again has had no answer for 5 seconds | What you see is as of 10:42 AM. It could not be read again since. Open PMS keeps trying. **[Refresh]** |
+| The connection is lost, and no such module is on the screen | as before: Since 10:42 AM, changes made on other computers may not show by themselves. Open PMS is reconnecting. **[Refresh]** |
+| The session has ended | as before: that alone |
+
+- **The time is when the API last said that the screen is right:** with an answer that filled it or said "unchanged", or with a sign of life of the event stream (every 5 seconds) while nothing was missing. A schedule opened at 8:00 and followed until the server went away at 10:42 is right until 10:42, not until 8:00. Once something is known to be missing, the time stands still.
+- **It goes with the first answer.** A single question that fails is told nobody.
+- **With two modules on the screen,** side by side or in a window of its own, the oldest counts. A time of another day has its date.
+- **Not in it:** the task lists and the mailbox, which say "(not up to date)" in their titles; the CRM, which says by itself that it cannot be read; windows over the modules, which keep what they showed and say so when a save fails.
+- **It costs nothing:** no question, no timer and no reading of its own. The program that reads nothing through the API makes no watch, so there is no line.
 
 ## 7. Permission
 

@@ -21,6 +21,9 @@ namespace OpenPmsDental {
 		private AppointmentPeriodData? _appointmentPeriodDataLast;
 		private int _countPeriodDraws;
 
+		///<summary>READS-ASOF: until when what is shown is known to be right, for the line across the main window; null while nothing is, or the module is read from the database.</summary>
+		public ApiShownAsOf? ShownAsOf => IsPeriodReadThroughApi ? _appointmentPeriodScreen?.ShownAsOf : null;
+
 		private static bool IsPeriodReadThroughApi => ApiRouting.IsReadInThisBuild(ApiArea.Appointments);
 
 		///<summary>Around what a handler saves: the answer of a save brings the schedule. Null, which does nothing, while the schedule is read from the database.</summary>

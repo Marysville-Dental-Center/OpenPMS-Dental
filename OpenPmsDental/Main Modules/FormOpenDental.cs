@@ -4229,6 +4229,7 @@ namespace OpenPmsDental{
 				SetModuleSelectedCore(menuBarClicked);
 			}
 			ModuleRight_Apply();//5.11: the new left module's own choice on the right
+			ShowNoticeLineOfModule();
 		}
 
 		private void SetModuleSelectedCore(bool menuBarClicked){

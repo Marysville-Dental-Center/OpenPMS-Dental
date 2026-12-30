@@ -75,6 +75,13 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>For the Refresh of the notice line.</summary>
+		public void RefreshViewAnew() {
+			if(_apiScreenView?.Question is ImageViewQuestion imageViewQuestion) {
+				_apiScreenView.Ask(imageViewQuestion,isAnew:true);
+			}
+		}
+
 		///<summary>Once an answer is here that has all that is known to have changed. Not at all when something else is chosen first.</summary>
 		public void WhenViewCurrent(Action action) {
 			_apiScreenView?.WhenCurrent(action);

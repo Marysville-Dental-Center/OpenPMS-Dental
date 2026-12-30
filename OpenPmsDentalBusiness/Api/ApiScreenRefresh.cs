@@ -133,6 +133,8 @@ namespace OpenPmsDentalBusiness.Api {
 		private bool _isPaused;
 		///<summary>The window was told that what it shows is no longer all.</summary>
 		private bool _isChangedTold;
+		///<summary>READS-ASOF: the stream was told that there has been no answer for a while.</summary>
+		private bool _isUnansweredTold;
 		private bool _isDisposed;
 
 		///<summary>funcRead asks the API, off the window's thread; null or an exception: no answer to use. actionDraw draws, through actionInvoke (Control.BeginInvoke). apiScreenInSaves: null when no
@@ -169,6 +171,9 @@ namespace OpenPmsDentalBusiness.Api {
 		public ApiAsOf? Shows => Freshness.Shows;
 
 		public ApiAsOf? MustHave => Freshness.MustHave;
+
+		///<summary>Until when what is shown is known to be right; null before the first answer.</summary>
+		public ApiShownAsOf? ShownAsOf => Freshness.ShownAsOf;
 
 		///<summary>Nobody sees the screen now (its module is hidden): it hears everything and asks nothing. Afterwards it asks at once if something was missed.</summary>
 		public bool IsPaused {
@@ -262,8 +267,9 @@ namespace OpenPmsDentalBusiness.Api {
 					}
 					Freshness.RequireAnew(ApiFreshnessReason.ChangedWithoutEvent);
 					break;
-				default:
-					break;//"up to N": the day may have changed
+				default://"up to N": the day may have changed
+					Freshness.NoteUpToNow();
+					break;
 			}
 			Check();
 		}
@@ -389,7 +395,22 @@ namespace OpenPmsDentalBusiness.Api {
 				}
 			}
 			Freshness.ReadFailed(call);
+			TellAsOf(isAnswered:false);
 			Check();
+		}
+
+		///<summary>READS-ASOF: the line across the main window says until when a screen is right. It is told only when that is another text: the first answer after a while without one, that there is none for a while,
+		///and each answer while the stream is not open.</summary>
+		private void TellAsOf(bool isAnswered) {
+			bool isUnanswered=Freshness.ShownAsOf?.IsUnanswered==true;
+			bool isInLine=isAnswered && !_apiEventStream.IsConnected;
+			lock(_lock) {
+				if(isUnanswered==_isUnansweredTold && !isInLine) {
+					return;
+				}
+				_isUnansweredTold=isUnanswered;
+			}
+			_apiEventStream.TellScreenAsOf();
 		}
 
 		private void TellFailed(Exception? exception) {
@@ -425,6 +446,7 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			//The answer may cover patients that the one before did not: every event above its number is judged once more, whenever it came.
 			Judge();
+			TellAsOf(isAnswered:true);
 			Check();
 			_actionAnswered?.Invoke();
 		}
@@ -506,6 +528,7 @@ namespace OpenPmsDentalBusiness.Api {
 				_actionLog("Events: "+_apiScreenDescription.Name+" could not show what a save brought: "+ex.GetType().Name);
 			}
 			Judge();//as after any other answer
+			TellAsOf(isAnswered:true);
 			Check();
 			_actionAnswered?.Invoke();
 		}
@@ -602,17 +625,22 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>The window was closed, or shows another patient or day: nothing more is asked or drawn.</summary>
 		public void Dispose() {
+			bool isInLine=!_apiEventStream.IsConnected;
 			lock(_lock) {
 				if(_isDisposed) {
 					return;
 				}
 				_isDisposed=true;
+				isInLine|=_isUnansweredTold;
 			}
 			_apiEventStream.Unfollow(this);
 			_timer.Dispose();
 			_cancellationTokenSource.Cancel();
 			_cancellationTokenSource.Dispose();
 			Freshness.Close();
+			if(isInLine) {
+				_apiEventStream.TellScreenAsOf();
+			}
 		}
 	}
 }

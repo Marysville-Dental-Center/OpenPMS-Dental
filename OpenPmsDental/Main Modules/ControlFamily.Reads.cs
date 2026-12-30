@@ -34,6 +34,9 @@ namespace OpenPmsDental {
 		private long _docNumPicture;
 		private DateTime _dateTPicture;
 
+		///<summary>READS-ASOF: until when what is shown is known to be right, for the line across the main window; null while nothing is, or the module is read from the database.</summary>
+		public ApiShownAsOf? ShownAsOf => IsReadThroughApi ? _apiScreenFamily?.ShownAsOf : null;
+
 		private static bool IsReadThroughApi => ApiRouting.IsReadInThisBuild(ApiArea.Patients);
 
 		///<summary>Around what a handler saves: the answer of a save brings the module. Null, which does nothing, while the module is read from the database.</summary>

@@ -509,6 +509,49 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>api-reads.md, section 6: the account that is open stays with what is typed in it, says until when it is right, and is current again by itself; the note that could not be saved is saved then.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void WhileTheApiIsAway_TheAccountAndATypedNoteStay_AndTheNoteIsSavedWhenItIsBack() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				SaveThroughApi();
+				B.PatientNote patientNote=moduleRig.FactsOf(_accountDb.Olga).PatientNote;
+				System.Text.Json.Nodes.JsonObject stored=moduleRig.Kit!.AddDocument(OpenPmsDentalBusiness.Api.Rows.ApiRowTables.Get<B.PatientNote>(),ApiOperations.UpdatePatientNote,patientNote);
+				moduleRig.Kit.Lists.Serve(ApiOperations.SetPatientNoteFamilyFinancial,call => {
+					stored["FamFinancial"]=call.Body["FamFinancial"]!.DeepClone();
+					return stored.DeepClone();
+				},call => "/patientnotes/"+patientNote.PatNum);
+				bool isAway=false;
+				Func<RecordedRequest,FakeRawAnswer?> funcRaw=moduleRig.Kit.Server.FuncRaw!;
+				moduleRig.Kit.Server.FuncRaw=x => Volatile.Read(ref isAway) ? new FakeRawAnswer { Status=503,ContentType="application/problem+json",
+					Body=System.Text.Encoding.UTF8.GetBytes("{\"type\":\"about:blank\",\"title\":\"The database cannot be reached\",\"status\":503}") } : funcRaw(x);
+				moduleRig.Show(_accountDb.Olga);
+				GridOD gridOD=moduleRig.Grid("gridAccount");
+				DateTimeOffset dateTimeRight=moduleRig.Module.ShownAsOf!.Value.DateTime;
+				Volatile.Write(ref isAway,true);
+				moduleRig.Note.Text="Half a sentence";
+				moduleRig.SomebodyAdds(_accountDb.Olga,777,daysAgo:200);
+				moduleRig.WaitUntil(() => moduleRig.Module.ShownAsOf!.Value.IsUnanswered,"asked in vain for a while");
+				Assert.AreEqual(dateTimeRight,moduleRig.Module.ShownAsOf!.Value.DateTime);
+				Assert.AreEqual(60,gridOD.ListGridRows.Count,"The account stays.");
+				Assert.IsFalse(moduleRig.Notice!.Visible);
+				moduleRig.Call("UpdateFinNote",EnumNoteSave.BoxLeft);//refused, with a message
+				Assert.AreEqual("Half a sentence",moduleRig.Note.Text);
+				Assert.IsTrue((bool)moduleRig.GetField("IsFinNoteChanged")!,"It is still to be saved.");
+				//The API is back
+				Volatile.Write(ref isAway,false);
+				moduleRig.WaitUntil(() => gridOD.ListGridRows.Count==61,"the change, by itself");
+				Assert.IsFalse(moduleRig.Module.ShownAsOf!.Value.IsUnanswered);
+				Assert.IsTrue(moduleRig.Module.ShownAsOf.Value.DateTime>dateTimeRight);
+				Assert.AreEqual("Half a sentence",moduleRig.Note.Text);
+				moduleRig.Call("UpdateFinNote",EnumNoteSave.BoxLeft);
+				Assert.AreEqual("Half a sentence",(string?)stored["FamFinancial"]);
+				Assert.IsFalse((bool)moduleRig.GetField("IsFinNoteChanged")!);
+			});
+			Assert.AreEqual(1,listMessages.Count,string.Join(" | ",listMessages));
+		}
+
 		///<summary>A command takes the rows that were there when its window opened.</summary>
 		[TestMethod]
 		[Timeout(180000)]

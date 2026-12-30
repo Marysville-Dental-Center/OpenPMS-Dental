@@ -671,6 +671,34 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(listMessages.Count<=1,string.Join(" | ",listMessages));
 		}
 
+		///<summary>api-reads.md, section 6: the X-ray on the screen stays while the API is away, also after Refresh, and what changed meanwhile comes by itself.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void WhileTheApiIsAway_TheImageOnTheScreenStays() {
+			List<string> listMessages=WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(this,isApi:true);
+				moduleRig.Show(_imagesDb.Anna);
+				moduleRig.Select(_imagesDb.Photo.DocNum);
+				using Bitmap bitmapBefore=moduleRig.Draw();
+				moduleRig.Practice!.IsDown=true;
+				moduleRig.Happens("document.updated",_imagesDb.Anna.PatNum,"UPDATE document SET Description='Changed meanwhile' WHERE DocNum="+_imagesDb.Photo.DocNum);
+				moduleRig.Module.RefreshImagesAnew();
+				ReadingRig.WaitUntil(() => moduleRig.Module.ShownAsOf?.IsUnanswered==true,"asked in vain for a while");
+				Assert.IsTrue(moduleRig.Display!.IsDocumentShowing());
+				Assert.IsTrue(moduleRig.IsListed(_imagesDb.Photo.DocNum));
+				Assert.IsFalse(moduleRig.Notice!.Visible);
+				Assert.IsFalse(moduleRig.NoticeOfImage!.Visible);
+				using(Bitmap bitmapAway=moduleRig.Draw()) {
+					Assert.AreEqual("",Compare(bitmapBefore,bitmapAway));
+				}
+				moduleRig.Practice.IsDown=false;
+				ReadingRig.WaitUntil(() => moduleRig.GetText().Contains("Changed meanwhile",StringComparison.Ordinal),"the change, by itself");
+				Assert.IsFalse(moduleRig.Module.ShownAsOf!.Value.IsUnanswered);
+				Assert.IsTrue(moduleRig.Display!.IsDocumentShowing());
+			});
+			Assert.AreEqual(0,listMessages.Count,string.Join(" | ",listMessages));
+		}
+
 		///<summary>What is saved here: the save names the list that is shown, and its answer comes with it. The image is asked for once, and its file not again.</summary>
 		[TestMethod]
 		[Timeout(180000)]
