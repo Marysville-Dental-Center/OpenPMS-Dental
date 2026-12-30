@@ -358,6 +358,35 @@ namespace BACCTTests {
 			return new ApiAccountEntry { Type="Adjustment",PatNum=patient.PatNum,Date=Day(daysAgo),Charge=charge,Adjustment=new AccountEntryAdjustment { AdjNum=daysAgo,AdjType=SalesTaxData.OtherAdjType() } };
 		}
 
+		///<summary>55.10 and 142.20 are 197.29999999999998 where the database adds them up.</summary>
+		[TestMethod]
+		public void PaymentWhoseRowsAddUpToIt_IsNotCalledSplit() {
+			Patient patient=SalesTaxData.CreatePatient("Splitrounding");
+			long payType=Defs.GetDefsForCategory(DefCat.PaymentTypes,true)[0].DefNum;
+			AddPayment(patient,payType,197.30,3,"","whole",new PaySplit { PatNum=patient.PatNum,SplitAmt=55.10 },new PaySplit { PatNum=patient.PatNum,SplitAmt=142.20 });
+			AddPayment(patient,payType,197.31,2,"","a cent more",new PaySplit { PatNum=patient.PatNum,SplitAmt=55.10 },new PaySplit { PatNum=patient.PatNum,SplitAmt=142.20 });
+			string[] arrayDescriptions=GetAll(patient,DateTime.Today.AddYears(-1),false).DataSetMain.Tables["account"]!.Select("PayNum<>0").Select(x => x["description"].ToString()!).ToArray();
+			Assert.AreEqual(2,arrayDescriptions.Length);
+			Assert.IsFalse(arrayDescriptions.Single(x => x.Contains("whole")).Contains("(split)"));
+			Assert.IsTrue(arrayDescriptions.Single(x => x.Contains("a cent more")).Contains("(split)"));
+		}
+
+		[TestMethod]
+		[DataRow(197.30,false)]
+		[DataRow(197.31,true)]
+		public void InsurancePaymentOfAPayPlan_WhoseClaimsAddUpToIt_IsNotCalledSplit(double checkAmt,bool isSplit) {
+			DataTable tableRows=new DataTable();
+			foreach(string name in new[] { "ChargeDate","Provider","Description","Principal","Interest","Due","Payment","Adjustment","Balance","Type" }) {
+				tableRows.Columns.Add(name);
+			}
+			DataTable tableBundled=new DataTable();
+			foreach(string name in new[] { "PayType","CheckNum","ClaimPaymentNum","CheckAmt","InsPayAmt","DateCP","ProvNum" }) {
+				tableBundled.Columns.Add(name,typeof(object));
+			}
+			DataRow dataRow=tableBundled.Rows.Add(0L,"",1L,checkAmt,55.10+142.20,DateTime.Today,SalesTaxData.ProvNumDefault());
+			Assert.AreEqual(isSplit,PayPlanEdit.CreateRowForClaimProcsDT(tableRows,dataRow,false)["Description"].ToString()!.Contains("(split)"));
+		}
+
 		[TestMethod]
 		public void LabFee_UnderItsProcedure_IsMarked_AndAloneItIsNot() {
 			Patient patient=SalesTaxData.CreatePatient("Labfee");

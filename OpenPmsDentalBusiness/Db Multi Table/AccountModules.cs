@@ -425,7 +425,7 @@ namespace OpenPmsDentalBusiness {
 				}
 				else {
 					row["description"]+=" "+payamt.ToString("c");
-					if(payamt!=amt){
+					if(AccountEntryWords.IsSplit(payamt,amt)) {
 						row["description"]+=" "+Lans.g("ContrAccount","(split)");
 					}
 				}

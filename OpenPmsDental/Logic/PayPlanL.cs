@@ -209,7 +209,7 @@ namespace OpenPmsDental {
 				double checkAmt=PIn.Double(dataRowBundleClaimProc["CheckAmt"].ToString());
 				descript+=" "+checkAmt.ToStringNetFx("c");
 				double insPayAmt=PIn.Double(dataRowBundleClaimProc["InsPayAmt"].ToString());
-				if(checkAmt!=insPayAmt) {
+				if(OpenPmsDentalBusiness.Api.AccountArea.AccountEntryWords.IsSplit((decimal)checkAmt,(decimal)insPayAmt)) {
 					descript+=" "+Lans.g("PayPlanL","(split)");
 				}
 			}

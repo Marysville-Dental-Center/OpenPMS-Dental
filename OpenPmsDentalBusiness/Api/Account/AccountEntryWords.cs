@@ -106,6 +106,11 @@ namespace OpenPmsDentalBusiness.Api.AccountArea {
 			return text;
 		}
 
+		///<summary>Whether a row has only a part of the payment, to the cent: what the database adds up of several parts can be off by its rounding (55.10 and 142.20 make 197.29999999999998).</summary>
+		public static bool IsSplit(decimal amountPayment,decimal amountRow) {
+			return Math.Round(amountPayment-amountRow,2)!=0;
+		}
+
 		///<summary>amount: what the row has of the payment. namePayer: who paid, when it is not the patient of the row; otherwise blank.</summary>
 		public static string GetPayment(AccountEntryPayment payment,decimal amount,string? namePayer,bool isWithNote) {
 			bool isTransfer=(payment.PayType??0)==0;
@@ -119,7 +124,7 @@ namespace OpenPmsDentalBusiness.Api.AccountArea {
 				if(!string.IsNullOrEmpty(namePayer)) {//none: the payer is no longer in the database
 					text+=" ("+Lans.g(LAN_CONTROL,"Paid by ")+namePayer+")";
 				}
-				if(payment.PayAmt!=amount) {
+				if(IsSplit(payment.PayAmt,amount)) {
 					text+=" "+(payment.IsToOtherFamily==true ? Lans.g(LAN_CONTROL,"(split to another family)") : Lans.g(LAN_CONTROL,"(split)"));
 				}
 				if((payment.UnearnedType??0)!=0) {

@@ -384,7 +384,7 @@ namespace OpenPmsDentalBusiness {
 				double checkAmt=PIn.Double(rowBundleClaimProc["CheckAmt"].ToString());
 				descript+=" "+checkAmt.ToStringNetFx("c");
 				double insPayAmt=PIn.Double(rowBundleClaimProc["InsPayAmt"].ToString());
-				if(checkAmt!=insPayAmt) {
+				if(Api.AccountArea.AccountEntryWords.IsSplit((decimal)checkAmt,(decimal)insPayAmt)) {
 					descript+=" "+Lans.g("FormPayPlan","(split)");
 				}
 			}
