@@ -398,6 +398,32 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(arrayMessages[0],"attached to an ortho case");
 			Assert.AreEqual(arrayMessages[0],arrayMessages[1]);
 		}
+
+		///<summary>No to the question about more than what remains: nothing is saved, and the window stays open for another amount.</summary>
+		[TestMethod]
+		public void AddMultipleAdjustments_NoToMoreThanWhatRemains_StaysOpen() {
+			using Owed owed=new Owed();
+			for(int i=0;i<2;i++) {
+				using Rig rig=new Rig(isApi:i==1);
+				if(i==1) {
+					ServeCharges(rig,owed.PatientCur);
+				}
+				List<string> listMessages=InWindow(() => new FormAdjMulti(owed.PatientCur,new List<long> { owed.ProcedureNew.ProcNum }),"FormMultiAdj_Load",form => {
+					GridOD grid=WindowRig.Get<GridOD>(form,"gridMain");
+					WaitUntil(() => grid.ListGridRows.Count>0,"the charges");
+					rig.Kit?.Server.ClearRequests();
+					WindowRig.Get<OpenPmsDental.UI.ListBox>(form,"listTypeNeg").SelectedIndex=0;
+					WindowRig.Get<Control>(form,"textAmt").Text="500";
+					WindowRig.Call(form,"butSave_Click");
+					Assert.AreEqual(DialogResult.None,form.DialogResult);
+					if(i==1) {
+						Assert.AreEqual("",rig.TakeAsked());
+					}
+				});
+				Assert.AreEqual(1,listMessages.Count,string.Join(" | ",listMessages));
+				StringAssert.Contains(listMessages[0],"is negative. Continue?");
+			}
+		}
 		#endregion Add Multiple Adjustments
 
 		#region Income Transfer Manager

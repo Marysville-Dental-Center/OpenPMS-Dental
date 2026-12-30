@@ -135,13 +135,11 @@ namespace OpenPmsDental {
 		}
 
 		private void butTodayStart_Click(object sender,EventArgs e) {
-			textVDateStart.Text=DateTime.Now.ToShortDateString();
-			_disease.DateStart=DateTime.Now;
+			textVDateStart.Text=DateTime.Now.ToShortDateString();//into the problem at Save, which compares it with what is stored
 		}
 
 		private void butTodayStop_Click(object sender,EventArgs e) {
 			textVDateStop.Text=DateTime.Now.ToShortDateString();
-			_disease.DateStop=DateTime.Now;
 		}
 
 		private void butDelete_Click(object sender,EventArgs e) {
@@ -182,39 +180,39 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please fix date.");
 				return;
 			}
-			Disease diseaseOld=_disease.Copy();
-			_disease=Diseases.SetDiseaseFields(_disease,PIn.Date(textVDateStart.Text),PIn.Date(textVDateStop.Text),(ProblemStatus)comboStatus.SelectedIndex,textNote.Text,
+			//A copy: _disease is the object of the list that opened the window. It stays as it was loaded when the save is refused, here or by the API, and on Cancel.
+			Disease disease=Diseases.SetDiseaseFields(_disease.Copy(),PIn.Date(textVDateStart.Text),PIn.Date(textVDateStop.Text),(ProblemStatus)comboStatus.SelectedIndex,textNote.Text,
 				(SnomedProblemTypes)comboSnomedProblemType.SelectedIndex,(FunctionalStatus)comboEhrFunctionalStatus.SelectedIndex);
 			if(ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
 				if(!IsNew) {
 					try {
-						Diseases.VerifyCanUpdate(_disease);
+						Diseases.VerifyCanUpdate(disease);
 					}
 					catch(Exception ex) {
 						MsgBox.Show(ex.Message);
 						return;
 					}
 				}
-				if(ClinicalL.TrySaveRow(_disease,diseaseOld,IsNew)) {
+				if(ClinicalL.TrySaveRow(disease,_disease,IsNew)) {
 					IsDialogOK=true;
 				}
 				return;
 			}
 			if(IsNew){
 				//This code is never hit in current implementation 09/26/2013.
-				Diseases.Insert(_disease);
-				SecurityLogs.MakeLogEntry(EnumPermType.PatProblemListEdit,_disease.PatNum,DiseaseDefs.GetName(_disease.DiseaseDefNum)+" added");
+				Diseases.Insert(disease);
+				SecurityLogs.MakeLogEntry(EnumPermType.PatProblemListEdit,disease.PatNum,DiseaseDefs.GetName(disease.DiseaseDefNum)+" added");
 			}
 			else{
 				try { 
-					Diseases.VerifyCanUpdate(_disease);
+					Diseases.VerifyCanUpdate(disease);
 				}
 				catch(Exception ex) {
 					MsgBox.Show(ex.Message);
 					return;
 				}
-				Diseases.Update(_disease);
-				SecurityLogs.MakeLogEntry(EnumPermType.PatProblemListEdit,_disease.PatNum,DiseaseDefs.GetName(_disease.DiseaseDefNum)+" edited");
+				Diseases.Update(disease);
+				SecurityLogs.MakeLogEntry(EnumPermType.PatProblemListEdit,disease.PatNum,DiseaseDefs.GetName(disease.DiseaseDefNum)+" edited");
 			}
 			IsDialogOK=true;
 		}

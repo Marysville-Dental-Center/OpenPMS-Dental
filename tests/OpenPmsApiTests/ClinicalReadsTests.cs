@@ -765,6 +765,90 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(arrayTexts[0][1].Contains("The text before",StringComparison.Ordinal));
 		}
 
+		#region What a button changes before Save
+		///<summary>The save compares the record with what it was when the window opened. A button that writes into the record itself is lost in that comparison, or looks like somebody else's change.</summary>
+		[TestMethod]
+		public void AllergyDefinition_OnlyTheMedicationIsChosen_IsSaved() {
+			WindowRig.Run(() => {
+				ScratchDb.Connect(_dbName);
+				AreaKit areaKit=MakeKit();
+				foreach((long medicationNumBefore,long medicationNumAfter) in new[] { (0L,55L),(55L,56L),(56L,0L) }) {
+					AllergyDef allergyDef=new AllergyDef { AllergyDefNum=950+medicationNumBefore,Description="Sample latex",UniiCode="",MedicationNum=medicationNumBefore };
+					areaKit.Rows.AddStored(ApiRowTables.Get<AllergyDef>(),ClinicalKit.ToJson(allergyDef));
+					areaKit.TakeRequests();
+					using FormAllergyDefEdit formAllergyDefEdit=new FormAllergyDefEdit { AllergyDefCur=allergyDef };
+					Assert.AreNotEqual(IntPtr.Zero,formAllergyDefEdit.Handle);
+					WindowRig.Call(formAllergyDefEdit,"FormAllergyDefEdit_Load");
+					_medicationNumPicked=medicationNumAfter;
+					WindowRig.Call(formAllergyDefEdit,medicationNumAfter==0 ? "butNone_Click" : "butMedicationSelect_Click");
+					WindowRig.Call(formAllergyDefEdit,"butSave_Click");
+					Assert.AreEqual(DialogResult.OK,formAllergyDefEdit.DialogResult);
+					JsonObject body=areaKit.GetBody();
+					CollectionAssert.AreEqual(new[] { "MedicationNum" },body.Select(x => x.Key).ToArray());
+					Assert.AreEqual(medicationNumAfter,(long?)body["MedicationNum"]??0);
+					Assert.AreEqual(1,areaKit.TakeRequests().Count(x => x.StartsWith("PUT ")));
+					Assert.AreEqual(medicationNumAfter,allergyDef.MedicationNum);
+				}
+				AllergyDef allergyDefOfList=new AllergyDef { AllergyDefNum=990,Description="Sample latex",UniiCode="",MedicationNum=55 };
+				using FormAllergyDefEdit formCancelled=new FormAllergyDefEdit { AllergyDefCur=allergyDefOfList };
+				WindowRig.Call(formCancelled,"FormAllergyDefEdit_Load");
+				WindowRig.Call(formCancelled,"butNone_Click");
+				Assert.AreEqual(55,allergyDefOfList.MedicationNum,"Without Save the list's own object is as it was.");
+			},form => {
+				if(!(form is FormMedications formMedications)) {
+					return false;
+				}
+				formMedications.BeginInvoke(new Action(() => {
+					formMedications.SelectedMedicationNum=_medicationNumPicked;
+					formMedications.DialogResult=DialogResult.OK;
+				}));
+				return true;
+			});
+		}
+
+		///<summary>What the test's Medications window answers.</summary>
+		private long _medicationNumPicked;
+
+		[TestMethod]
+		public void Problem_TodayBesideADate_IsSaved() {
+			List<string> listMessages=WindowRig.Run(() => {
+				ScratchDb.Connect(_dbName);
+				AreaKit areaKit=MakeKit();
+				DiseaseDefs.FillCacheFromTable(Crud.DiseaseDefCrud.ListToTable(new List<DiseaseDef> { new DiseaseDef { DiseaseDefNum=1,DiseaseName="Sample problem",SnomedCode="",ICD9Code="",Icd10Code="" } },"DiseaseDef"));
+				try {
+					foreach(string name in new[] { "Start","Stop" }) {
+						Disease disease=new Disease { DiseaseNum=name=="Start" ? 951 : 952,PatNum=901,DiseaseDefNum=1,PatNote="Synthetic",SnomedProblemType="55607006" };
+						areaKit.Rows.AddStored(ApiRowTables.Get<Disease>(),ClinicalKit.ToJson(disease));
+						areaKit.TakeRequests();
+						FrmDiseaseEdit frmDiseaseEdit=new FrmDiseaseEdit(disease);
+						WindowRig.Call(frmDiseaseEdit,"FrmDiseaseEdit_Load");
+						WindowRig.Call(frmDiseaseEdit,"butToday"+name+"_Click");
+						WindowRig.Call(frmDiseaseEdit,"butSave_Click");
+						Assert.IsTrue(frmDiseaseEdit.IsDialogOK,name);
+						JsonObject body=areaKit.GetBody();
+						CollectionAssert.AreEqual(new[] { "Date"+name },body.Select(x => x.Key).ToArray());
+						Assert.AreEqual(DateTime.Today.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture),(string?)body["Date"+name]);
+						Assert.AreEqual(1,areaKit.TakeRequests().Count(x => x.StartsWith("PUT ")));
+					}
+					//Refused: the list that opened the window has the problem as it is stored, not with the date that was refused.
+					Disease diseaseOfList=new Disease { DiseaseNum=953,PatNum=901,DiseaseDefNum=1,PatNote="Synthetic",SnomedProblemType="55607006" };
+					areaKit.Rows.AddStored(ApiRowTables.Get<Disease>(),ClinicalKit.ToJson(diseaseOfList));
+					areaKit.Rows.ChangeElsewhere(ApiRowTables.Get<Disease>(),953,"PatNote","Somebody else's");
+					FrmDiseaseEdit frmRefused=new FrmDiseaseEdit(diseaseOfList);
+					WindowRig.Call(frmRefused,"FrmDiseaseEdit_Load");
+					WindowRig.Call(frmRefused,"butTodayStart_Click");
+					WindowRig.Call(frmRefused,"butSave_Click");
+					Assert.IsFalse(frmRefused.IsDialogOK);
+					Assert.AreEqual(DateTime.MinValue,diseaseOfList.DateStart);
+				}
+				finally {
+					DiseaseDefs.RefreshCache();
+				}
+			});
+			Assert.AreEqual(1,listMessages.Count(x => x.Contains("another computer")),string.Join(" | ",listMessages));
+		}
+		#endregion What a button changes before Save
+
 		[TestMethod]
 		public void RadiologyOrders_LooksTheSame_BothWays() {
 			List<string> listTexts=new List<string>();

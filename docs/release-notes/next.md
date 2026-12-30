@@ -451,6 +451,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - **A payment, a statement or another command that waits for the family's aging** is not done when another patient was chosen meanwhile. It opened for that other patient.
 - Edit Payment and other windows open when a plan's procedure or its code no longer exists.
 - Add Multiple Adjustments, Detach, CareCredit's errors, X-Charge's reconciliation and Credit Card Manage each act on the right ones.
+- Add Multiple Adjustments stays open when Save has nothing to add, for example after No to "Remaining amount on 1 procedure(s) is negative. Continue?". It closed as if it had saved.
 
 ### Chart, medical and forms
 

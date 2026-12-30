@@ -14,6 +14,8 @@ namespace OpenPmsDental {
 		public AllergyDef AllergyDefCur;
 		///<summary>A new allergy to convert a patient's "Other" one to: one the list has by that name, also a hidden one, is taken instead of making a second.</summary>
 		public bool IsForConvert;
+		///<summary>The medication the window shows. It goes into AllergyDefCur at Save, so that the save finds it changed, and a window that is cancelled leaves the list's own object alone.</summary>
+		private long _medicationNum;
 
 		public FormAllergyDefEdit() {
 			InitializeComponent();
@@ -32,7 +34,8 @@ namespace OpenPmsDental {
 				comboSnomedAllergyType.Items.Add(Enum.GetNames(typeof(SnomedAllergy))[i]);
 			}
 			comboSnomedAllergyType.SelectedIndex=(int)AllergyDefCur.SnomedType;
-			textMedication.Text=Medications.GetDescription(AllergyDefCur.MedicationNum);
+			_medicationNum=AllergyDefCur.MedicationNum;
+			textMedication.Text=Medications.GetDescription(_medicationNum);
 			textUnii.Text=AllergyDefCur.UniiCode;
 			if(!Security.IsAuthorized(EnumPermType.AllergyDefEdit)) {
 				butSave.Enabled=false;
@@ -58,8 +61,8 @@ namespace OpenPmsDental {
 			if(formMedications.DialogResult!=DialogResult.OK){
 				return;
 			}
-			AllergyDefCur.MedicationNum=formMedications.SelectedMedicationNum;
-			textMedication.Text=Medications.GetDescription(AllergyDefCur.MedicationNum);
+			_medicationNum=formMedications.SelectedMedicationNum;
+			textMedication.Text=Medications.GetDescription(_medicationNum);
 		}
 
 		private void butNoneUniiTo_Click(object sender,EventArgs e) {
@@ -67,7 +70,7 @@ namespace OpenPmsDental {
 		}
 
 		private void butNone_Click(object sender,EventArgs e) {
-			AllergyDefCur.MedicationNum=0;
+			_medicationNum=0;
 			textMedication.Text="";
 		}
 
@@ -110,6 +113,7 @@ namespace OpenPmsDental {
 			AllergyDefCur.IsHidden=checkHidden.Checked;
 			AllergyDefCur.SnomedType=(SnomedAllergy)comboSnomedAllergyType.SelectedIndex;
 			AllergyDefCur.UniiCode=textUnii.Text;
+			AllergyDefCur.MedicationNum=_medicationNum;
 			//if(snomedAllergicTo!=null) { //TODO: Do UNII check once the table is added
 			//	AllergyDefCur.SnomedAllergyTo=snomedAllergicTo.SnomedCode;
 			//}

@@ -262,10 +262,11 @@ namespace OpenPmsApi.Tests {
 			},x => {
 				string text=string.Join(" ",x.Controls.Cast<Control>().Select(y => y.Text));
 				listSeen.Add(text);
-				if(!text.Contains("Delete payment plan?")) {
+				DialogResult dialogResult=text.Contains("Delete payment plan?") ? DialogResult.OK : text.Contains("is negative. Continue?") ? DialogResult.No : DialogResult.None;
+				if(dialogResult==DialogResult.None) {
 					return false;
 				}
-				x.GetType().GetMethod("Answer",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.NonPublic)!.Invoke(x,new object[] { DialogResult.OK });
+				x.GetType().GetMethod("Answer",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.NonPublic)!.Invoke(x,new object[] { dialogResult });
 				return true;
 			});
 		}

@@ -251,6 +251,7 @@ namespace OpenPmsDental {
 					}
 				}
 				List<Adjustment> listAdjustmentsWarnOrBlock=new List<Adjustment>();
+				int countNothingLeft=0;
 				EnumAdjustmentBlockOrWarn enumAdjustmentBlockOrWarn=PrefC.GetEnum<EnumAdjustmentBlockOrWarn>(PrefName.AdjustmentBlockNegativeExceedingPatPortion);
 				for(int i=0;i<listProcedures.Count;i++) {
 					ProcAdjs procAdjs=_listProcAdjs.First(x => x.ProcedureCur==listProcedures[i]);
@@ -259,6 +260,7 @@ namespace OpenPmsDental {
 					if(((double)procAdjs.AccountEntryProc.AmountEnd<=0 && adjustment.AdjAmt>0 && listTypeNeg.SelectedIndices.Count>0 && PIn.Decimal(textAmt.Text)>0)
 						|| adjustment.AdjNum!=0)//only enforce for brand new adjustments
 					{
+						countNothingLeft++;
 						continue;
 					}
 					double adjustmentAmtTotal=_listAdjustments.FindAll(x => x.ProcNum==listProcedures[i].ProcNum).Sum(x => x.AdjAmt);//Get the sum of all new adjustments.
@@ -271,6 +273,9 @@ namespace OpenPmsDental {
 						continue;
 					}
 					_listAdjustments.Add(adjustment);
+				}
+				if(countNothingLeft==listProcedures.Count) {
+					MsgBox.Show(this,"Nothing remains on the selected procedures, so no adjustment was added.");
 				}
 				if(listAdjustmentsWarnOrBlock.Count>0) {
 					//If pref is set to block then show error message but do not add negative adjustments to overpaid procs.
@@ -563,6 +568,9 @@ namespace OpenPmsDental {
 			if(_listAdjustments.IsNullOrEmpty()) {//No adjustments have been added. Attempt to add adjustments with the current info.
 				if(!AddAdjustments()) {
 					return;//The UI is in an invalid state so no new adjustments can be created. This preserves old behavior
+				}
+				if(_listAdjustments.IsNullOrEmpty()) {//None was added (the answer was No, or none can be), which was said: there is nothing to save.
+					return;
 				}
 			}
 			List<string> listAnswered=ListAnswered;//MA-ROUTE-LEDGER: the questions answered here
