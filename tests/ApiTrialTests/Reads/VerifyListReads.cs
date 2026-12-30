@@ -20,7 +20,7 @@ namespace ApiTrialTests.Reads {
 		private static readonly List<long> _listAll=new List<long> { -1 };
 
 		public static IEnumerable<ReadTrial> Get() {
-			yield return new ReadTrial("Insurance Verification List") { Operations=new[] { ApiOperations.ListInsVerifyWorklist },Rights=new[] { EnumPermType.InsPlanVerifyList },Cases=GetCases };
+			yield return new ReadTrial("Insurance Verification List") { Operations=new[] { ApiOperations.ListInsVerifyWorklist },Rights=new[] { EnumPermType.InsuranceVerification,EnumPermType.InsPlanVerifyList },Cases=GetCases };
 		}
 
 		///<summary>Each list of the window, over the days with the most appointments, and by each of its filters with a value that is there.</summary>

@@ -143,7 +143,7 @@ Run it alone with `-Areas Reads -Action stream`. It ran against the service with
 
 A report with money keeps a row whose type, plan, provider, clinic or patient is no longer in the database, with the name empty or "Unassigned", so that nothing is missing from its totals (decided 2026-12-29).
 
-Incomplete Procedure Notes has no money: it lists notes that staff still have to write. Both sides leave out a procedure whose patient or code is gone. One case of these could still be finished, and neither side lists it: the patient is there and only the procedure's code is gone.
+Incomplete Procedure Notes has no money: it lists notes that staff still have to write. A procedure whose patient is gone is left out. One whose code alone is gone is listed, with the code and its description empty: its note can still be written.
 
 ## Tests
 
