@@ -223,7 +223,8 @@ namespace OpenPmsDental{
 			//	DialogResult=DialogResult.Cancel;
 			//	return;
 			//}
-			string messageProblem=TreatPlanSigning.GetDeleteProblem(_treatPlanOld,_treatPlan,isStoredChecked:!IsReadThroughApi || !TreatPlanCalls.IsOn());
+			string messageProblem=IsReadThroughApi && TreatPlanCalls.IsOn() ? TreatPlanSigning.GetDeleteProblemOfWindow(_treatPlanOld,_treatPlan)//the API looks at the plan as it is stored now
+				: TreatPlanSigning.GetDeleteProblem(_treatPlanOld,_treatPlan);
 			if(messageProblem=="") {
 				try{
 					messageProblem=TreatPlans.DeleteSaved(_treatPlanOld);

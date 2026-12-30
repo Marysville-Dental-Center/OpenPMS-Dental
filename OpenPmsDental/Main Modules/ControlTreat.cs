@@ -224,11 +224,11 @@ namespace OpenPmsDental{
 				MsgBox.Show("Selected patient has been deleted by another workstation.");
 				PatientL.RemoveFromMenu(PatientCur.PatNum);
 				GlobalFormOpenDental.PatientSelected(new Patient(),false);
-				RefreshModuleData(0);
+				ClearModuleData();
 			}
 			if(PatientCur!=null && PatientCur.PatStatus==PatientStatus.Archived && !Security.IsAuthorized(EnumPermType.ArchivedPatientSelect,suppressMessage:true)) {
 				GlobalFormOpenDental.PatientSelected(new Patient(),false);
-				RefreshModuleData(0);
+				ClearModuleData();
 			}
 			RefreshModuleScreen(false);
 			ModuleSelectedEnd(patNum);
@@ -262,26 +262,33 @@ namespace OpenPmsDental{
 			Plugins.HookAddCode(this,"ContrTreat.ModuleUnselected_end");
 		}
 
-		private void RefreshModuleData(long patNum) {
-			PredetRefreshModuleData(patNum);//PREDET-2: reads the states again; another patient makes the last one's predeterminations now
+		///<summary>Nobody is shown.</summary>
+		private void ClearModuleData() {
+			PredetRefreshModuleData(0);//PREDET-2: makes the last patient's predeterminations now
 			UpdateTPNoteIfNeeded();
+			_family=null;
+			PatientCur=null;
+			_listInsSubs=null;
+			_listInsPlans=null;
+			_listSubstitutionLinks=null;
+			_listPatPlans=null;
+			_listBenefits=null;
+			_listClaims=null;
+			_listClaimProcHists=null;
+			_listProcedures=null;
+			_listTreatPlans=null;
+			_listProcTPs=null;
+			_treatPlanModuleData=null;
+		}
+
+		///<summary>From the database; an answer of the OpenPMS API is taken by TakeTreatData.</summary>
+		private void RefreshModuleData(long patNum) {
 			if(patNum==0) {
-				_family=null;
-				PatientCur=null;
-				_listInsSubs=null;
-				_listInsPlans=null;
-				_listSubstitutionLinks=null;
-				_listPatPlans=null;
-				_listBenefits=null;
-				_listClaims=null;
-				_listClaimProcHists=null;
-				_listProcedures=null;
-				_listTreatPlans=null;
-				_listProcTPs=null;
-				_treatPlanModuleData=null;
+				ClearModuleData();
 				return;
 			}
-			//patNum is not zero.
+			PredetRefreshModuleData(patNum);//PREDET-2: reads the states again; another patient makes the last one's predeterminations now
+			UpdateTPNoteIfNeeded();
 			bool doMakeSecLog=false;
 			if(_patNumLast!=patNum) {
 				doMakeSecLog=true;
@@ -493,25 +500,13 @@ namespace OpenPmsDental{
 				gridPlans.EndUpdate();
 				return;
 			}
-			if(doRefreshData || _listProcedures==null) {
-				_listProcedures=Procedures.Refresh(PatientCur.PatNum);
+			if(!IsReadThroughApi) {//else they came with the answer (TakeTreatData)
+				ReadForPlans(doRefreshData);
 			}
 			_listProceduresTP=Procedures.SortListByTreatPlanPriority(_listProcedures.FindAll(x => x.ProcStatus==ProcStat.TP || x.ProcStatus==ProcStat.TPi));
 			//sorted by priority, then by tooth if the preference says so: the order in which estimates use up the maximums, not the rows' (the Sort tab)
 			//_listTPCurrent=TreatPlans.Refresh(PatCur.PatNum,new[] {TreatPlanStatus.Active,TreatPlanStatus.Inactive});
-			if(doRefreshData || _listTreatPlans==null) {
-				_listTreatPlans=TreatPlans.GetAllForPat(PatientCur.PatNum);
-			}
 			_listTreatPlans=TreatPlans.GetInOrderShown(_listTreatPlans);
-			if(doRefreshData || _listProcTPs==null) {
-				_listProcTPs=ProcTPs.Refresh(PatientCur.PatNum);
-			}
-			if(doRefreshData || _dictTreatPlanDeclines==null) {
-				_dictTreatPlanDeclines=TreatPlanDeclines.GetForPat(PatientCur.PatNum);//Open PMS (TP-DECLINE): the options the patient declined
-			}
-			if(doRefreshData) {
-				_tpModuleData.DiscountPlanSub=DiscountPlanSubs.GetSubForPat(PatientCur.PatNum);
-			}
 			//Open PMS (owner, 2026-12-11): each kind of data in its own column (TreatPlanListGrid): the declines (TP-DECLINE) and the responsible
 			//party, which Open Dental added under the heading.
 			SetPlanColumns(_listTreatPlans,_dictTreatPlanDeclines);
@@ -524,6 +519,25 @@ namespace OpenPmsDental{
 			}
 			gridPlans.EndUpdate();
 			gridPlans.SetSelected(GetIndexPlanToSelect(),true);
+		}
+
+		///<summary>From the database: what FillPlans draws, all of it anew or what is not there yet.</summary>
+		private void ReadForPlans(bool doRefreshData) {
+			if(doRefreshData || _listProcedures==null) {
+				_listProcedures=Procedures.Refresh(PatientCur.PatNum);
+			}
+			if(doRefreshData || _listTreatPlans==null) {
+				_listTreatPlans=TreatPlans.GetAllForPat(PatientCur.PatNum);
+			}
+			if(doRefreshData || _listProcTPs==null) {
+				_listProcTPs=ProcTPs.Refresh(PatientCur.PatNum);
+			}
+			if(doRefreshData || _dictTreatPlanDeclines==null) {
+				_dictTreatPlanDeclines=TreatPlanDeclines.GetForPat(PatientCur.PatNum);//Open PMS (TP-DECLINE): the options the patient declined
+			}
+			if(doRefreshData) {
+				_tpModuleData.DiscountPlanSub=DiscountPlanSubs.GetSubForPat(PatientCur.PatNum);
+			}
 		}
 
 		///<summary>The plan list's columns for these plans; the list scrolls sideways when they are more than Open Dental's.</summary>

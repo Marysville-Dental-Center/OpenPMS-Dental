@@ -176,7 +176,7 @@ namespace OpenPmsDentalBusiness.Api.Speech {
 			try {
 				for(int i=0;i<2;i++) {
 					string? valueOld=ForkSettings.GetValue(key);
-					if((valueOld??valueDefault)==valueNew || ForkSettings.UpdateValueIfUnchanged(key,valueOld,valueNew)) {
+					if((valueOld??valueDefault)==valueNew || ForkSettings.UpdateOwnValueIfUnchanged(key,valueOld,valueNew)) {
 						return;
 					}
 				}

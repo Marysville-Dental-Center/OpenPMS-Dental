@@ -48,7 +48,8 @@ namespace BTPTests {
 			StringAssert.Contains(source,"ProcAddHelper.GetQuickButtons(ProcButtonQuicks.GetAll())");
 			StringAssert.Contains(source,"ProcAddHelper.FindTypedCode(textCode.Text)");
 			StringAssert.Contains(source,"ProcAddHelper.GetEntryError(_listProcAddEntries[i])");
-			StringAssert.Contains(source,"ProcAddHelper.GetTargetError(FuncGetTreatPlanNow==null ? TreatPlans.GetOne(_treatPlan.TreatPlanNum) : FuncGetTreatPlanNow(),_patient.PatNum)");
+			StringAssert.Contains(source,"ProcAddHelper.GetTargetError(FuncGetTreatPlanNow(),_patient.PatNum)");
+			StringAssert.Contains(Read("OpenPmsDental","Main Modules","ControlTreat.AddProcs.cs"),"formTreatPlanAddProcs.FuncGetTreatPlanNow=() => TreatPlans.GetOne(treatPlanNumTarget);");
 			StringAssert.Contains(source,"comboPriority.Items.AddDefs(Defs.GetDefsForCategory(DefCat.TxPriorities,true));");
 			string designer=Read("OpenPmsDental","Forms","FormTreatPlanAddProcs.Designer.cs");
 			StringAssert.Contains(designer,"this.gridQuick.CellClick += new OpenPmsDental.UI.ODGridClickEventHandler(this.gridQuick_CellClick);");

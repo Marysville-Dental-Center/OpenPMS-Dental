@@ -288,8 +288,7 @@ namespace OpenPmsDental {
 			for(int i=0;i<_listEmailAttachesDisplayed.Count;i++) {
 				_listEmailAttachesDisplayed[i].EmailTemplateNum=EmailTemplateCur.EmailTemplateNum;
 			}
-			//Sync the email attachments and pass in an emailMessageNum of 0 because we will be providing _listEmailAttachOld.
-			EmailAttaches.Sync(0,_listEmailAttachesDisplayed,_listEmailAttachesOld);
+			EmailAttaches.SyncOfTemplate(EmailTemplateCur.EmailTemplateNum,_listEmailAttachesDisplayed,_listEmailAttachesOld);
 			DialogResult=DialogResult.OK;
 		}
 

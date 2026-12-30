@@ -595,6 +595,8 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual("{\"Setting\":\"DictationShowFirst\",\"SettingValue\":\"Text\",\"ValueOld\":null}",GetBodySent().ToJsonString());
 				_server.SetupWholes!.NextRefusal=FakeSetupWholesApi.MakeProblem(409,"changed_elsewhere","Changed.");
 				Assert.IsFalse(ForkSettings.UpdateValueIfUnchanged(key,"Text","Note"));
+				Assert.IsTrue(ForkSettings.UpdateOwnValueIfUnchanged(key,"Text","Note"),"Dictation's way.");
+				Assert.AreEqual("{\"Setting\":\"DictationShowFirst\",\"SettingValue\":\"Note\",\"ValueOld\":\"Text\"}",GetBodySent().ToJsonString());
 			});
 		}
 

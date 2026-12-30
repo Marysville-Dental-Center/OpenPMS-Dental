@@ -29,6 +29,12 @@ namespace OpenPmsDental{
 		public PrintDocument PrintDocumentCur;
 		///<summary>The rows that are signed, as the caller read them with the plan. Null: read here.</summary>
 		public List<ProcTP> ListProcTPsRead;
+
+		///<summary>Read through the OpenPMS API they are always given.</summary>
+		private List<ProcTP> GetRowsOfPlan() {
+			return OpenPmsDentalBusiness.Api.ApiRouting.IsReadInThisBuild(OpenPmsDentalBusiness.Api.ApiArea.TreatmentPlans) ? ListProcTPsRead : ListProcTPsRead??ProcTPs.RefreshForTP(TreatPlanCur.TreatPlanNum);
+		}
+
 		///<summary>Whether the stored copy of the plan has its file, as the caller read it. Null: looked up here.</summary>
 		public bool? IsCopyThere;
 		private bool _sigChanged;
@@ -97,7 +103,7 @@ namespace OpenPmsDental{
 			SetSize();
 			ToolBarMain.Buttons["PageNum"].Text=(previewContr.StartPage+1).ToString()
 				+" / "+TotalPages.ToString();
-			_listProcTPs=ListProcTPsRead??ProcTPs.RefreshForTP(TreatPlanCur.TreatPlanNum);
+			_listProcTPs=GetRowsOfPlan();
 			//Fill TP signature
 			signatureBoxWrapper.SignatureMode=UI.SignatureBoxWrapper.SigMode.TreatPlan;
 			TreatPlanSigning.FillSignature(signatureBoxWrapper,TreatPlanCur.SigIsTopaz,TreatPlanCur,_listProcTPs,TreatPlanCur.Signature);
@@ -526,7 +532,7 @@ namespace OpenPmsDental{
 				SaveRouted(treatPlanSignBoxPatient,treatPlanSignBoxPractice);
 				return;
 			}
-			if(messageProblem=="" && (isSigChanged || isSigPracticeChanged)) {
+			if(messageProblem=="" && !TreatPlanCalls.IsOn() && (isSigChanged || isSigPracticeChanged)) {
 				messageProblem=TreatPlanSigning.GetChangedMessage(_treatPlanOld,_listProcTPs);
 			}
 			if(messageProblem!="") {
@@ -545,7 +551,7 @@ namespace OpenPmsDental{
 			string logTextSigners=GetSwitchedSignerLogText(signatureBoxWrapper,isSigChanged,TreatPlanCur.Signature)
 				+GetSwitchedSignerLogText(signatureBoxWrapperPractice,isSigPracticeChanged,TreatPlanCur.SignaturePractice);
 			TreatPlans.Update(TreatPlanCur,_treatPlanOld);//save signature to DB.
-			TreatPlanCur.ListProcTPs=ListProcTPsRead??ProcTPs.RefreshForTP(TreatPlanCur.TreatPlanNum);
+			TreatPlanCur.ListProcTPs=GetRowsOfPlan();
 			if(DoPrintUsingSheets) {
 				SheetParameter.SetParameter(SheetTP,"TreatPlan",TreatPlanCur); //update TP on sheet to have new signature for generating pdfs
 			}

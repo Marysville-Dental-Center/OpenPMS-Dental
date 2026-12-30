@@ -303,14 +303,7 @@ namespace OpenPmsDentalBusiness {
 				throw new ApplicationException(problem);
 			}
 			if(Api.SetupLists.ProgramSettingsSave.IsOwnSetting(key)) {
-				bool isSaved=Api.SetupLists.ProgramSettingsSave.SaveOwn(key,valueOld,valueNew);
-				if(isSaved) {
-					UpdateCache(new List<ForkSetting> { new ForkSetting { SettingKey=key,SettingValue=valueNew } },new List<string> { key });
-				}
-				else if(Api.ApiRouting.IsReadInThisBuild(Api.ApiArea.ReferenceData)) {
-					GetTableFromCache(true);//the value of another computer, which GetValue gives next
-				}
-				return isSaved;
+				return SaveOwnByApi(key,valueOld,valueNew);
 			}
 			using(MySqlConnection mySqlConnection=OpenConnection()) {
 				if(valueOld==null) {
@@ -337,6 +330,23 @@ namespace OpenPmsDentalBusiness {
 					return mySqlCommand.ExecuteNonQuery()>0;
 				}
 			}
+		}
+
+		///<summary>As UpdateValueIfUnchanged, for a key of ProgramSettingsSave's own settings: the signed-in user's, never a lease. With the setup lists saved through the OpenPMS API nothing is written here.</summary>
+		public static bool UpdateOwnValueIfUnchanged(string key,string? valueOld,string valueNew) {
+			Meth.NoCheckMiddleTierRole();
+			return Api.SetupLists.SetupListsApi.IsOn() ? SaveOwnByApi(key,valueOld,valueNew) : UpdateValueIfUnchanged(key,valueOld,valueNew);
+		}
+
+		private static bool SaveOwnByApi(string key,string? valueOld,string valueNew) {
+			bool isSaved=Api.SetupLists.ProgramSettingsSave.SaveOwn(key,valueOld,valueNew);
+			if(isSaved) {
+				UpdateCache(new List<ForkSetting> { new ForkSetting { SettingKey=key,SettingValue=valueNew } },new List<string> { key });
+			}
+			else if(Api.ApiRouting.IsReadInThisBuild(Api.ApiArea.ReferenceData)) {
+				GetTableFromCache(true);//the value of another computer, which GetValue gives next
+			}
+			return isSaved;
 		}
 		#endregion Modification Methods
 

@@ -185,17 +185,21 @@ namespace OpenPmsDentalBusiness{
 			return CreateAttach(displayedFileName,File.ReadAllBytes(filePathLocal));
 		}
 
+		///<summary>OS-EMAIL: the attachments of a template, as its window has them now and had them when it was opened. A message's go with it.</summary>
+		public static void SyncOfTemplate(long emailTemplateNum,List<EmailAttach> listEmailAttachesNew,List<EmailAttach> listEmailAttachesOld) {
+			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
+				Api.Email.ApiEmail.SyncTemplateAttaches(emailTemplateNum,listEmailAttachesNew,listEmailAttachesOld);
+				return;
+			}
+			Sync(0,listEmailAttachesNew,listEmailAttachesOld);//0: the old ones are given
+		}
+
 		///<summary>Syncs a given list of EmailAttaches to a list of old EmailAttaches.
 		///If emailAttachOld is not provided, it will use the emailMessageNum passed in to get the "old" attachments from the database.</summary>
 		public static void Sync(long emailMessageNum,List<EmailAttach> listEmailAttachesNew,List<EmailAttach> listEmailAttachesOld=null) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				Meth.GetVoid(MethodBase.GetCurrentMethod(),emailMessageNum,listEmailAttachesNew,listEmailAttachesOld);
-				return;
-			}
-			if(emailMessageNum==0 && listEmailAttachesOld!=null && Api.ApiRouting.IsRouted(Api.ApiArea.Email)) {
-				//OS-EMAIL: a template's attachments (FormEmailTemplateEdit); a message's go with updateEmailMessage's setEmailMessageAttachments.
-				long emailTemplateNum=listEmailAttachesNew.Concat(listEmailAttachesOld).Select(x => x.EmailTemplateNum).FirstOrDefault(x => x!=0);
-				Api.Email.ApiEmail.SyncTemplateAttaches(emailTemplateNum,listEmailAttachesNew,listEmailAttachesOld);
 				return;
 			}
 			if(listEmailAttachesOld==null) {

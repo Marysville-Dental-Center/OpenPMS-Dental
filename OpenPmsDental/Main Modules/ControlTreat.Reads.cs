@@ -70,7 +70,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(apiScreen.Question?.PatNum!=patNum || apiScreen.IsOfAnotherSignIn) {
-				RefreshModuleData(0);//saves the note; then nothing works on the patient before any more, though the drawing stays for a moment
+				ClearModuleData();//saves the note; then nothing works on the patient before any more, though the drawing stays for a moment
 				_treatPlanNumRows=0;
 				_isInStepTried=false;
 			}
@@ -158,7 +158,7 @@ namespace OpenPmsDental {
 			_apiScreenTreat?.Leave();
 			_isAfterAsked=false;
 			_screenLoadNotice?.Tell(ScreenLoadState.Shown);
-			RefreshModuleData(0);
+			ClearModuleData();
 			_tpModuleData=null;
 			RefreshModuleScreen(false);
 		}
@@ -240,7 +240,7 @@ namespace OpenPmsDental {
 			if(_isShownDeleted) {
 				_treatViewKept=null;
 				HasNoteChanged=false;
-				RefreshModuleData(0);
+				ClearModuleData();
 				RefreshModuleScreen(false);
 				return;
 			}

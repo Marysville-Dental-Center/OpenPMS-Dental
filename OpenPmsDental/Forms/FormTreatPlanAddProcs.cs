@@ -20,7 +20,7 @@ namespace OpenPmsDental {
 		private Patient _patient;
 		///<summary>The Active plan the procedures go to. Null when the patient has no treatment plan yet (an Active plan will be created).</summary>
 		private TreatPlan _treatPlan;
-		///<summary>READS-TP: the plan as it is now, null when it is gone, from whoever opens the window and is told of every change. Null: it is read here.</summary>
+		///<summary>READS-TP: the plan as it is now, null when it is gone, from whoever opens the window. Needed with a plan.</summary>
 		public Func<TreatPlan> FuncGetTreatPlanNow;
 		private List<ProcAddEntry> _listProcAddEntries=new List<ProcAddEntry>();
 		private List<ProcButtonQuick> _listProcButtonQuicks=new List<ProcButtonQuick>();
@@ -232,7 +232,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(_treatPlan!=null) {//Another workstation may have changed the plan while this window was open.
-				string error=ProcAddHelper.GetTargetError(FuncGetTreatPlanNow==null ? TreatPlans.GetOne(_treatPlan.TreatPlanNum) : FuncGetTreatPlanNow(),_patient.PatNum);
+				string error=ProcAddHelper.GetTargetError(FuncGetTreatPlanNow(),_patient.PatNum);
 				if(error!="") {
 					MessageBox.Show(error);
 					return;

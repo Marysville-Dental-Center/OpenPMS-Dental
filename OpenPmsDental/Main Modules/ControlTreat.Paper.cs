@@ -61,12 +61,12 @@ namespace OpenPmsDental {
 
 		///<summary>The rows of a saved plan, as they are stored now.</summary>
 		private List<ProcTP> GetRowsForPaper(TreatPlan treatPlan) {
-			return _treatPlanPaper==null ? ProcTPs.RefreshForTP(treatPlan.TreatPlanNum) : _treatPlanPaper.ModuleData.ListProcTPs.FindAll(x => x.TreatPlanNum==treatPlan.TreatPlanNum);
+			return !IsReadThroughApi ? ProcTPs.RefreshForTP(treatPlan.TreatPlanNum) : _treatPlanPaper!.ModuleData.ListProcTPs.FindAll(x => x.TreatPlanNum==treatPlan.TreatPlanNum);
 		}
 
 		///<summary>Whether the stored copy of the plan has its file.</summary>
 		private bool IsCopyThere(TreatPlan treatPlan) {
-			return _treatPlanPaper==null ? Documents.DocExists(treatPlan.DocNum) : _treatPlanPaper.IsFileThere(treatPlan.TreatPlanNum);
+			return !IsReadThroughApi ? Documents.DocExists(treatPlan.DocNum) : _treatPlanPaper!.IsFileThere(treatPlan.TreatPlanNum);
 		}
 	}
 }
