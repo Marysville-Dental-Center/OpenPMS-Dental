@@ -3,7 +3,7 @@
 `tests/M2CLAIMFORMTests/ClaimFiles` holds the files, byte for byte, that the program makes of a made-up practice's claims, each with what it was made of. They have two uses: a change of a claim writer shows in them, and
 another program that is to make the same files (the OpenPMS API) can compare with them without running this one.
 
-Code: `X12/X837_5010.cs`, `Eclaims/Renaissance.cs` with `Forms/FormClaimPrint.cs`, `Eclaims/Dutch.cs`, and `XConnect` in `Eclaims/ClaimConnect.cs`. Tests: `ClaimFileTests`, on the practice of `ClaimFileData`.
+Code: `X12/X837_5010.cs`, `Eclaims/Renaissance.cs` with `Forms/FormClaimPrint.cs`, `Eclaims/Dutch.cs`, `X12/X270.cs`, and `XConnect` in `Eclaims/ClaimConnect.cs`. Tests: `ClaimFileTests`, on the practice of `ClaimFileData`.
 
 ## The files
 
@@ -29,6 +29,7 @@ replaced: `@ISA09@`, `@ISA10@`, `@GS04@`, `@GS05@`, `@BHT04@`, `@BHT05@`. The fi
 | `Dutch-*` | under en-US and nl-NL: amounts are written as the computer writes them |
 | `Missing-*` | the words in which Send Claims says what is missing, and its warnings |
 | `XConnect-*` | what DentalXChange's online check (XConnect) is asked about a claim: the JSON of the request as it is sent, in one line, without the sign-in; or `REFUSED:` and the words in which the program does not ask. A: primary, alone, with an attachment number and note, a billing address, a clinic with its own pay-to address, a clinic with its own billing address and the practice's pay-to address. B: secondary with a payment of the first insurance, also as tertiary and with the setting for payments by procedure. `Full`: a clinic, an accident, orthodontics, missing teeth, diagnoses, a site, modifiers, quadrant, arch and tooth range, a provider with a license and one with numbers of the payer |
+| `X270-4010-*`, `X270-5010-*`, `X270-Missing-*` | what a payer is asked about a patient's coverage (`X12/X270.cs`): 4010 for every connection of the practice's own, 5010 for the OpenPMS API's, of the same rows. The patient is the subscriber or a dependent; the provider who bills is the practice's, a person, one with an SSN, the one who treats or the clinic's; the practice's, the clinic's and the billing address; Medicaid without a group number; long names and signs; Emdeon, whose receiver and login differ, with and without Denti-Cal. The day that is asked about is `@DTP03@`. `REFUSED:` and what is missing. The `.json` names the patient, the plan and the subscription in place of a claim |
 
 No CDT or CPT code is in them: the dental codes are made up, and the two medical ones (`10001`, `ZZ901`) are chosen because Emdeon Medical gets an operating physician for a code from 10000 to 69990.
 
@@ -61,6 +62,7 @@ None of them is in the files; each has its test in `ClaimFileTests`.
 | CF19 | A medical line whose own diagnoses are ICD-9, which aren't sent, had no diagnosis pointer (SV107) | the claim's first diagnosis, as for a line without one |
 | CF20 | An element that can't be empty was sent empty | The payer's ID stands for a missing name of the insurance company, the clearinghouse's ID for its description; the second line of a billing address moves up when there is no first (a safeguard: such a claim is held, CF21); without a pay-to zip the segment ends with the state; an institutional line without a code has its revenue code alone; a procedure that is no prosthesis but is marked as a replacement without a date is sent without the mark. Send Claims warns of the others, except the clearinghouse's |
 | CF21 | The same, where nothing can stand for it | Held, with the reason: no last name of a subscriber or the patient, a dental or medical procedure without a code, a claim identifier, subscriber ID or revenue code without a character that can be sent (of the subscriber ID, the patient and the insurance company are named), an address whose first line has nothing that can be sent, whatever the second line has (the practice's address or billing address, a clinic's own or its billing address), and the last name of a billing, treating, ordering or site provider without such a character |
+| CF22 | The 4010 request about a dependent whose plan has no group number, as Medicaid's can be, had a REF without its number | no segment, as in the subscriber's part and in 5010 |
 
 **Sources for CF2, CF4 and CF8** (public guides of payers; the standard itself is not free): Health Net, [837 Institutional](https://www.healthnetoregon.com/content/dam/centene/healthnet/pdfs/provider/or/837_intitutional_encounters_guide.pdf),
 page 45 (2430 SVD04: revenue code, required), and [837 Professional](https://www.healthnetoregon.com/content/dam/centene/healthnet/pdfs/provider/or/837_professional_encounters_guide.pdf), page 46 (2420B NM101 `QB`; REF01 `0B`, `G2`,

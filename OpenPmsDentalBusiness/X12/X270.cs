@@ -274,10 +274,12 @@ namespace OpenPmsDentalBusiness
 					+Sout(patForRequest.LName,35)+"*"//NM103: Name Last or Organization Name
 					+Sout(patForRequest.FName,25)+"*"//NM104: Name First
 					+Sout(patForRequest.MiddleI,25)+"~");//NM105: Name Middle
-				//2100D REF: Dependent Additional Identification
-				seg++;
-				strb.AppendLine("REF*6P*"//REF01: 6P=GroupNumber
-					+Sout(insPlan.GroupNum,30)+"~");//REF02: Supplemental ID. Validated.
+				if(!String.IsNullOrEmpty(insPlan.GroupNum)) {//Medicaid plans may have none, as above.
+					//2100D REF: Dependent Additional Identification
+					seg++;
+					strb.AppendLine("REF*6P*"//REF01: 6P=GroupNumber
+						+Sout(insPlan.GroupNum,30)+"~");//REF02: Supplemental ID. Validated.
+				}
 				//2100D DMG: Dependent Demographic Information
 				seg++;
 				strb.AppendLine("DMG*D8*"//DMG01: Date Time Period Qualifier.  D8=CCYYMMDD
