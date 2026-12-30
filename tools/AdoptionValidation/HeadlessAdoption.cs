@@ -173,8 +173,8 @@ namespace AdoptionValidation {
 
 		///<summary>What "AdoptionValidation adopt" checks before it changes anything: the copy and the original are two different local databases,
 		///nobody else is connected to either, the original is an unadopted Open Dental database on the allowlist, and a copy that has not been
-		///adopted yet has the original's tables and exactly its row counts (runbook step 3.3 compared them in full) and was created after the
-		///original (not the names swapped). Throws RefusedException.</summary>
+		///adopted yet has the original's tables and exactly its row counts (runbook step 3.3 compared them in full), was created after the
+		///original (not the names swapped), and has no two patients with one e-mail address. Throws RefusedException.</summary>
 		public static void CheckCopy(Db db,string database,string original,Action<string> log) {
 			LocalOnly.EnsureSafeIdentifier(database);
 			LocalOnly.EnsureSafeIdentifier(original);
@@ -222,6 +222,11 @@ namespace AdoptionValidation {
 						+". Are --database and --original the wrong way round?");
 				}
 				log("The copy's tables were created "+Format(dateCopyOldest)+" or later, after the original's ("+Format(dateOriginalOldest)+").");
+			}
+			//Adoption would stop at fork step 2026120501, with a copy that is half adopted and good for nothing.
+			List<long> listPatNums=MigrationPreview.ReadSharedEmails(db,database);
+			if(listPatNums.Count>0) {
+				throw new RefusedException(MigrationPreview.GetSharedEmailLine(listPatNums)+" After the correction in "+original+", drop "+database+" and make the copy again (runbook step 3.2).");
 			}
 		}
 

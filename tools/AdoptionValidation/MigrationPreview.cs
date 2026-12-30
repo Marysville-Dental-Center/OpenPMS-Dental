@@ -68,6 +68,8 @@ namespace AdoptionValidation {
 			///has none). Adoption keeps both (owner decision of 2026-11-25).</summary>
 			public string PortalEmailColumnDefinition;
 			public string PortalEmailIndexDefinition;
+			///<summary>The charts whose e-mail address another chart has too. Adoption does not begin while there are any.</summary>
+			public List<long> ListPatNumsSharedEmail=new List<long>();
 			public List<ReportRows25_3.ReportTargetPlan> ListPlans=new List<ReportRows25_3.ReportTargetPlan>();
 			///<summary>What the Open Dental 25.4 and 26.1 steps change.</summary>
 			public Migration26_1Plan.Plan Plan26_1=new Migration26_1Plan.Plan();
@@ -146,6 +148,7 @@ namespace AdoptionValidation {
 						+"schema, and their seed and XConnect steps run only on a database from 24.3.");
 				}
 				listLines.Add(GetPortalEmailLine(PortalEmailColumnDefinition,PortalEmailIndexDefinition));
+				listLines.Add(GetSharedEmailLine(ListPatNumsSharedEmail));
 				listLines.AddRange(Plan26_1.Lines());
 				listLines.AddRange(PlanDxc.Lines());
 				listLines.AddRange(PlanUdsPlus.Lines());
@@ -306,6 +309,26 @@ namespace AdoptionValidation {
 				+"), so the schema check after adoption will fail. Stop and ask before adopting.");
 		}
 
+		///<summary>The preview's line about charts that share an e-mail address, which has to be corrected in Open Dental before the day (runbook step 0.2.1).</summary>
+		public static string GetSharedEmailLine(List<long> listPatNums) {
+			if(listPatNums.Count==0) {
+				return "E-mail addresses: no two patients share one.";
+			}
+			return "E-mail addresses: "+listPatNums.Count+" patient(s) have an address that another patient has too (PatNum "+string.Join(", ",listPatNums.Take(200))+(listPatNums.Count>200 ? ", ..." : "")
+				+"). Adoption does not begin until each has a different one, or none: correct them in Open Dental before the day (runbook step 0.2.1).";
+		}
+
+		///<summary>The charts that keep fork step 2026120501 from running, as its own check has them: every status but Non-patient, Archived and Deleted. Only reads. Empty without a patient table.</summary>
+		public static List<long> ReadSharedEmails(Db db,string database) {
+			LocalOnly.EnsureSafeIdentifier(database);
+			if(db.ScalarLong("SELECT COUNT(*) FROM information_schema.TABLES WHERE TABLE_SCHEMA="+SqlLiteral.Quote(database)+" AND TABLE_NAME='patient'")==0) {
+				return new List<long>();
+			}
+			string patient="`"+database+"`.patient";
+			return db.Rows("SELECT p.PatNum FROM "+patient+" p INNER JOIN (SELECT Email FROM "+patient+" WHERE Email<>'' AND PatStatus NOT IN (1,3,4) GROUP BY Email HAVING COUNT(*)>1) d ON p.Email=d.Email "
+				+"WHERE p.PatStatus NOT IN (1,3,4) ORDER BY p.PatNum").Select(x => Convert.ToInt64(x[0],CultureInfo.InvariantCulture)).ToList();
+		}
+
 		///<summary>The level of the report rows step, for messages.</summary>
 		public static long StepReportRows {
 			get { return new ReportRows25_3Step().Level; }
@@ -333,6 +356,7 @@ namespace AdoptionValidation {
 			List<ReportRows25_3.DisplayReportRow> listRows=ReadRows(db,database);
 			result.CountRows=listRows.Count;
 			ReadPortalEmail(db,database,out result.PortalEmailColumnDefinition,out result.PortalEmailIndexDefinition);
+			result.ListPatNumsSharedEmail=ReadSharedEmails(db,database);
 			result.ListPlans=ReportRows25_3.PlanRenames(listRows);
 			result.Plan26_1=Migration26_1Plan.Make(db,database);
 			result.PlanDxc=DxcCreditScorePlan.Make(db,database);

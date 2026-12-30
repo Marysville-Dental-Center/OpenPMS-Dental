@@ -161,6 +161,39 @@ namespace AdoptionValidation.Tests {
 			}
 		}
 
+		///<summary>Two patients with one e-mail address, as families have it: the preview names them, and adopt refuses before it changes the copy. It stopped half-way, at fork step 2026120501.</summary>
+		[TestMethod]
+		public void SharedEmailAddresses_AreNamedByThePreview_AndAdoptDoesNotBegin() {
+			SkipIfNeeded();
+			string original=Rehearsal.DbPrefix+Tag+"_srcemail";
+			string copy=Rehearsal.DbPrefix+Tag+"_cpemail";
+			List<string> listLog=new List<string>();
+			Assert.AreEqual(Program.ExitPass,Program.Run(new[] { "migration-preview","--database",Source(1) },listLog.Add),string.Join("\r\n",listLog));
+			StringAssert.Contains(string.Join("\r\n",listLog),"E-mail addresses: no two patients share one.");
+			using(Db db=Db.Open(_server)) {
+				try {
+					Assert.AreEqual(Program.ExitPass,Program.Run(new[] { "copy","--original",Source(1),"--database",original },listLog.Add),string.Join("\r\n",listLog));
+					List<long> listPatNums=db.Rows("SELECT PatNum FROM `"+original+"`.patient WHERE PatStatus=0 ORDER BY PatNum LIMIT 3").Select(x => Convert.ToInt64(x[0])).ToList();
+					db.Execute("UPDATE `"+original+"`.patient SET Email=IF(PatNum="+listPatNums[1]+",'SHARED@example.com','shared@example.com') WHERE PatNum IN ("+string.Join(",",listPatNums)+")");
+					db.Execute("UPDATE `"+original+"`.patient SET PatStatus=3 WHERE PatNum="+listPatNums[2]);//an archived chart may have it
+					string named="2 patient(s) have an address that another patient has too (PatNum "+listPatNums[0]+", "+listPatNums[1]+")";
+					listLog.Clear();
+					Assert.AreEqual(Program.ExitPass,Program.Run(new[] { "migration-preview","--database",original },listLog.Add),string.Join("\r\n",listLog));
+					StringAssert.Contains(string.Join("\r\n",listLog),named);
+					System.Threading.Thread.Sleep(1100);//the copy's tables have to be younger than the original's, in whole seconds
+					Assert.AreEqual(Program.ExitPass,Program.Run(new[] { "copy","--original",original,"--database",copy },listLog.Add),string.Join("\r\n",listLog));
+					listLog.Clear();
+					Assert.AreEqual(Program.ExitUsage,Program.Run(new[] { "adopt","--database",copy,"--original",original,"--confirm",copy },listLog.Add),string.Join("\r\n",listLog));
+					StringAssert.Contains(string.Join("\r\n",listLog),named);
+					Assert.AreEqual(0,db.ScalarLong("SELECT COUNT(*) FROM `"+copy+"`.preference WHERE PrefName LIKE 'Fork%' OR PrefName='OdSchemaCompat'"),"The copy is as it was.");
+				}
+				finally {
+					db.Execute("DROP DATABASE IF EXISTS `"+original+"`");
+					db.Execute("DROP DATABASE IF EXISTS `"+copy+"`");
+				}
+			}
+		}
+
 		///<summary>Runbook step 0.2's migration-preview lists, read-only, the report rows adoption's fork migration renames on an Open Dental 25.3.48
 		///database: the office fixture's three rows under names this program does not know, and nothing on the adopted copy.</summary>
 		[TestMethod]

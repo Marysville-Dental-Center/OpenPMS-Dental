@@ -164,9 +164,9 @@ namespace AdoptionValidation {
 				OfficeFixture.Summary fixture=Time("Add office fixture (update files, server addresses, stored passwords)",
 					() => OfficeFixture.Apply(db,source,_options.Seed));
 				_run.FixtureSummary=fixture.ToString();
-				//The office corrects the patients who share an e-mail address before the update (runbook step 2; UNIQUE-EMAIL): the generator lets
+				//The office corrects the patients who share an e-mail address before the update (runbook step 0.2.1; UNIQUE-EMAIL): the generator lets
 				//inactive members share the guarantor's address, as Open Dental allows, and fork step 2026120501 waits until no two patients share one.
-				long countCleared=Time("Correct shared e-mail addresses (runbook step 2)",() => CorrectSharedEmails(db,source));
+				long countCleared=Time("Correct shared e-mail addresses (runbook step 0.2.1)",() => CorrectSharedEmails(db,source));
 				_log("  Cleared the e-mail address of "+countCleared.ToString(CultureInfo.InvariantCulture)+" patient(s) who shared one (the lowest PatNum keeps it).");
 				//2. Baseline.
 				baseline=Time("Record baseline report",() => Validator.Run(db,source,null,null));

@@ -28,8 +28,8 @@ same code):
 2. keeps the patient portal column `patient._portal_active_email` and its unique index `portal_active_email_uniq` exactly as they are (owner
    decision of 2026-11-25, which replaces the earlier decision to drop them). The fork step 2026120501 that runs after adoption then makes
    the column the e-mail address of every chart but Non-patient, Archived and Deleted ones, so no two other charts share one (owner, 2026-12-05;
-   [unique-patient-email.md](../specs/unique-patient-email.md)). That step waits while patients share an address: before adopting, correct
-   them in Open Dental (the step's check lists their PatNums; the program shows them by name, with Print and Export). Saving a patient with
+   [unique-patient-email.md](../specs/unique-patient-email.md)). That step waits while patients share an address, so `adopt` refuses to begin
+   while any do: correct them in Open Dental before the day (step 0.2.1). Saving a patient with
    an address another patient has then stops with the program's message naming that patient. Any other key on that column is dropped, and
    the schema check allows the column and key only with the expected definitions (the earlier, active patients only, definition only
    before the step)
@@ -404,6 +404,15 @@ report, the user groups granted the two routine maintenance permissions, the cod
 Code), and the opening balance rows of the stock ledger. Step 4 must show exactly these. Zero PhoneExtension grants is
 normal (Open Dental's Set All grants it, so it is there only where
 someone used Set All).
+
+0.2.1. **Patients who share an e-mail address.** In this program no two patients have the same e-mail address ([why](../specs/unique-patient-email.md)); Non-patient, Archived and Deleted charts may. Families often share one, so most offices have some, and **adoption does
+not begin while there are any**. `migration-preview` counts them and lists their PatNums:
+
+- `E-mail addresses: no two patients share one.`: nothing to do.
+- `E-mail addresses: N patient(s) have an address that another patient has too (PatNum ...)`: in Open Dental, leave the address with one patient of each family, usually the one who reads the mail, and take it off the others (Edit Patient). It can take some days: begin early.
+  Then run `migration-preview` again.
+
+New ones can come until the day. Run `migration-preview` once more after everybody is out (step 1.1), before the folder copy.
 
 0.3. **Inventory of Open Dental services and jobs** (for step 2): on every Windows computer of the office that runs Open Dental, its services
 or its scheduled tasks (the workstations, and any Windows server; `<db-server>` runs none of them, being Linux):
@@ -1151,6 +1160,7 @@ Sign each line with time and initials.
 | 0.0.3, 0.0.4 | Forward and tools checked from the admin PC | `connections` lists the workstations' connections, or none | |
 | 0.1 | Validation report signed, release build ready | Owner signature | |
 | 0.2 | Versions; FLOAT check filed; fork migration preview | 25.3.47.0 / 25.3.54.0 (or 25.3.48.0 / 25.3.48.0), `migration-preview` first line "Versions: adoptable", not corrupted, no update running; `float-check` exit 0 or 6, file kept; `migration-preview` exit 0, each report row rename written here (old name, new name, DisplayReportNum), or "none"; NULL notes ___, preferences ___, PhoneExtension grants moved ___, user groups BlockoutAdd ___ / BlockoutDelete ___; DXC Patient Credit Score row disabled ___ (ProgramNum or none), buttons deleted ___; Trojan Express Collect row disabled ___ (ProgramNum or none), buttons deleted ___; UDS+ row after DisplayReportNum ___, rows moved ___, user groups granted ___; Insurance History code groups added ___ (name and History Proc Code); settings read under Open Dental's names, each shown value written here (or the line kept with the file); step 2026110731 changes no preference row | |
+| 0.2.1 | Patients who share an e-mail address corrected in Open Dental | `migration-preview`: "no two patients share one", in the week before and again on the day | |
 | 0.3 | Services and tasks listed, per computer (both service queries) | List filed | |
 | 0.4 | Direct database users and jobs listed | List filed: per program its configuration, account and grants (`GRANT` statements for `opendental_pms` prepared), the tables it writes, its additions to the database, files it loads from the Open Dental folder; each problem solved or given to the developers | |
 | 0.4.1 | HL7 messages, user queries and own report files, Windows accounts: looked at with the owner | The owner's answers written down | |
