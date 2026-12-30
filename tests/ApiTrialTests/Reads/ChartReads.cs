@@ -120,7 +120,7 @@ namespace ApiTrialTests.Reads {
 			DataTable tableFacts=MakeTable("Facts","Fact","Value");
 			void AddFact(string fact,object? value) => tableFacts.Rows.Add(fact,ReadResult.ToText(value));
 			patientData.ListPatients.ForEach(x => AddFact("age of "+x.PatNum,x.PatNum==patNum ? PatientLogic.DateToAgeString(x.Birthdate,x.DateTimeDeceased) : ""));
-			AddFact("broken appointments",ProcedureCodes.IsValidCode("D9986") ? patientData.ListProcedures.Count(x => ProcedureCodes.GetStringProcCode(x.CodeNum)=="D9986")
+			AddFact("broken appointments",ProcedureCodes.IsValidCode("D9986") ? patientData.ListProcedures.Count(x => ProcedureCodes.GetStringProcCode(x.CodeNum,doThrowIfMissing:false)=="D9986")
 				: Adjustments.GetAdjustForPatByType(patNum,PrefC.GetLong(PrefName.BrokenAppointmentAdjustmentType)).Count);
 			AddFact("discharged",(EhrPatients.GetOne(patNum)??EhrPatients.Refresh(patNum)).DischargeDate);
 			AddFact("specialty",Patients.GetPatientSpecialtyDef(patNum)?.ItemName??"");

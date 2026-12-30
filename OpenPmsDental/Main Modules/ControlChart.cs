@@ -4181,7 +4181,7 @@ namespace OpenPmsDental {
 						int count=0;
 						if(ProcedureCodes.IsValidCode("D9986")) {
 							Pd.FillIfNeeded(EnumPdTable.Procedure);//without deleted ones, and whatever the progress notes show
-							count=Pd.ListProcedures.Count(x => ProcedureCodes.GetStringProcCode(x.CodeNum)=="D9986");
+							count=Pd.ListProcedures.Count(x => ProcedureCodes.GetStringProcCode(x.CodeNum,doThrowIfMissing:false)=="D9986");//the code of an old procedure can be gone
 							row.Cells.Add(count.ToString());
 							break;
 						}

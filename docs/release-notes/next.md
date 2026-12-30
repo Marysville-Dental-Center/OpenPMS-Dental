@@ -1414,6 +1414,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - Lab Orders, Import: when a provider imports, the imported order is marked as entered by the provider, not another one of the list.
 - Lab import: a message with the number of an order in another patient's chart moves that order to the patient you chose, as before. Now a message says from whose chart it was taken and how many of its images stayed there (look at
   them, and move them in Images or detach them), and the Audit Trail of both patients has a line.
+- Chart: a patient with an old procedure whose code is gone opens when the patient information shows Broken Appts. The module stopped with "Missing codenum".
 - Medical and EHR, Tobacco Use: the note of a medication to stop smoking stands under Documentation. It stood under Declined, as if the patient had declined the medication.
 - Medical and EHR, Tobacco Use: Save keeps a smoking status that is not one of the box's eight, and the box shows it, by its code when the list of codes was not imported. Save wrote "2" over it or cleared it, and wrote "2" for
   every patient without the EHR features. The next Save of Medical takes such a "2" away.

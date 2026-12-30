@@ -525,6 +525,26 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>The count of broken appointments looks at the code of every procedure: one whose code is gone stopped the whole module.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AProcedureWhoseCodeIsGone_DoesNotStopTheChart() {
+			WindowRig.Run(() => {
+				ScratchDb.Connect(_dbName);
+				long procNum=OpenPmsDentalBusiness.Crud.ProcedureCrud.Insert(new Procedure { PatNum=_chartDb.Anna.PatNum,CodeNum=99999999,ProcStatus=ProcStat.C,ProcDate=new DateTime(2026,1,5),DateEntryC=new DateTime(2026,1,5),
+					ProvNum=_chartDb.Anna.PriProv });
+				try {
+					using ModuleRig moduleRig=new ModuleRig(isApi:false);
+					moduleRig.Show(_chartDb.Anna);
+					Assert.AreEqual("1",moduleRig.InfoOf("Broken Appts"));
+				}
+				finally {
+					ScratchDb.Connect(_dbName);
+					DataCore.NonQ("DELETE FROM procedurelog WHERE ProcNum="+procNum);
+				}
+			});
+		}
+
 		///<summary>The pictures come when their tab is opened, by one question, which is no second opening of the patient. Closing it asks nothing.</summary>
 		[TestMethod]
 		[Timeout(180000)]
