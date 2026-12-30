@@ -451,6 +451,56 @@ namespace LibraryUpdateTests {
 			Assert.AreEqual(countFiles+2,CountFilesIn());
 		}
 
+		///<summary>Without the image folder a message of Gmail or Microsoft 365 with files is neither stored nor remembered, and the download stops. A Direct message, which was decrypted, is not stored as one that
+		///can't be, without its attachments.</summary>
+		[TestMethod]
+		public void ADownloadedMessage_WithoutTheImageFolder_ComesWholeLater() {
+			const string INBOX="nofolder@example.test";
+			byte[] arrayRaw=Encoding.ASCII.GetBytes(string.Format(CultureInfo.InvariantCulture,RAW_TWO_FILES,"No folder"));
+			SetUpCertificates(out _,out _);
+			byte[] arrayDirect;
+			using(FakeSmtpServer fakeSmtpServer=new FakeSmtpServer(SENDER,PASSWORD,isStartTlsOffered:false)) {
+				EmailAttach emailAttach=EmailAttaches.CreateAttach("note.txt","",Encoding.UTF8.GetBytes("Synthetic"),true);
+				EmailMessages.SendEmail(MakeMessage("Direct without folder","See the note.",emailAttach),MakeAddress(SENDER,fakeSmtpServer.Port,false),useDirect:true);
+				arrayDirect=fakeSmtpServer.ListReceived.Single().Data;
+			}
+			int countReceived=EmailMessageUids.GetMsgIdsRecipientAddress(RECEIVER).Count;
+			string GetDirect() {
+				return DataCore.GetScalar("SELECT COUNT(*) FROM emailmessage WHERE RecipientAddress='"+RECEIVER+"' AND SentOrReceived="+(int)EmailSentOrReceived.ReceivedEncrypted)
+					+" "+DataCore.GetScalar("SELECT COUNT(*) FROM emailmessage WHERE Subject='Direct without folder' AND SentOrReceived="+(int)EmailSentOrReceived.ReceivedDirect)
+					+" "+(EmailMessageUids.GetMsgIdsRecipientAddress(RECEIVER).Count-countReceived);
+			}
+			string encryptedBefore=GetDirect().Split(' ')[0];
+			OpenPmsDentalBusiness.FileIO.FileAtoZ.LocalAtoZpath=Path.Combine(_folderAtoZ,"away");
+			Assert.IsTrue(Assert.ThrowsExactly<AttachStoreException>(() => Check(INBOX,"no-1",arrayRaw)).IsFolderMissing);
+			Assert.IsTrue(Assert.ThrowsExactly<AttachStoreException>(() => Check(RECEIVER,"no-direct-1",arrayDirect)).IsFolderMissing);
+			Assert.AreEqual("0 0 0",CountStored("No folder",INBOX));
+			Assert.AreEqual(encryptedBefore+" 0 0",GetDirect());
+			OpenPmsDentalBusiness.FileIO.FileAtoZ.LocalAtoZpath=_folderAtoZ;
+			//The folder is there, and the file can't be written: the message waits, and the download goes on.
+			string pathIn=Path.Combine(EmailAttaches.GetAttachPath(),"In");
+			if(Directory.Exists(pathIn)) {
+				Directory.Move(pathIn,pathIn+"-kept");
+			}
+			File.WriteAllText(pathIn,"in the way of the folder");
+			try {
+				Assert.IsFalse(Check(RECEIVER,"no-direct-1",arrayDirect));
+				Assert.AreEqual(encryptedBefore+" 0 0",GetDirect());
+			}
+			finally {
+				File.Delete(pathIn);
+				if(Directory.Exists(pathIn+"-kept")) {
+					Directory.Move(pathIn+"-kept",pathIn);
+				}
+			}
+			Assert.IsTrue(Check(INBOX,"no-1",arrayRaw));
+			Assert.IsTrue(Check(RECEIVER,"no-direct-1",arrayDirect));
+			Assert.AreEqual("1 2 1",CountStored("No folder",INBOX));
+			Assert.AreEqual(encryptedBefore+" 1 1",GetDirect());
+			GetAcks().ForEach(x => EmailMessages.Delete(x));//The other tests count them.
+			DataCore.NonQ("DELETE FROM emailmessageuid WHERE MsgId='no-direct-1'");
+		}
+
 		///<summary>SILENT-READS: when the message can't be taken back, there is one incomplete copy, not one more with every check.</summary>
 		[TestMethod]
 		public void ADownloadedMessage_ThatCannotBeTakenBack_IsRemembered() {

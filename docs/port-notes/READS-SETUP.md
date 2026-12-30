@@ -359,6 +359,9 @@ Read through the service, a computer needs no folder of the practice for these f
 | Maintenance: a step's picture, a file that is a result | into the item's folder and from there | `uploadMaintFile`, `getMaintStepPicture`, `getMaintRecordValueFile` |
 
 - **The copies on this computer** are in the program's temporary folder, which is emptied when the program closes, as with every other file that is opened.
+- **Received e-mail** is the service's since the e-mail area moved. When it can't store an attachment, the message comes in and the file follows from its raw text. The program's own way to receive (only without the area, as in tests) stores a message with its attachments or not at all:
+  before the first new message it looks whether the image folder is reached, and receives nothing when it isn't. When the folder is lost meanwhile, it stops there. What isn't stored isn't remembered as downloaded and stays in the mailbox, so it comes with a later check, there or on another
+  computer. The Email Inbox says so once for each address while it is open, with one line in the log. One file that can't be written keeps no other message back (`AttachStoreException`).
 - **Not sent after all:** the service removes a file that no message and no template names after 7 days.
 - **After a refusal** the same file is sent by the same key again, so that there is one, not two.
 - **A file that can't be read** is said when somebody opens it. The signature that a message shows by itself is then missing, and the log says why.

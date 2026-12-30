@@ -161,6 +161,23 @@ namespace VendorDirectTests.Email {
 			});
 		}
 
+		///<summary>Before the first new message is downloaded, it is asked whether its attachments could be stored: when not, nothing is downloaded. With nothing new nobody asks.</summary>
+		[TestMethod]
+		public void Gmail_Receive_AsksForTheAttachmentsFolderBeforeTheFirstNewMessage() {
+			int countAsked=0;
+			int Receive(string storedUid) => EmailMessages.DownloadGmailInbox(MakeAddress(OAuthType.Google),() => new List<string> { storedUid },(messageId,raw) => true,() => {
+				countAsked++;
+				throw new AttachStoreException("Synthetic",isFolderMissing:true);
+			});
+			EnqueueListPage("","id-1");
+			Assert.AreEqual(0,Receive("id-1"));
+			Assert.AreEqual(0,countAsked);
+			EnqueueListPage("","id-1");
+			AssertEx.Throws<AttachStoreException>(() => Receive("id-0"));
+			Assert.AreEqual(1,countAsked);
+			Assert.IsTrue(_handler.Requests.All(IsListRequest),"No message was downloaded.");
+		}
+
 		///<summary>Turns the Microsoft 365 program link on in the cache and sends Graph calls to the fake handler, with no real waits.</summary>
 		private List<TimeSpan> UseMicrosoftFakeGraph() {
 			Program program=new Program();

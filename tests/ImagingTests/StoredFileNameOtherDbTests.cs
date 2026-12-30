@@ -99,8 +99,12 @@ namespace ImagingTests {
 				Prefs.UpdateString(PrefName.DocPath,Path.Combine(_atoZ,"gone"));
 				ImagingDb.SetStorage(DataStorageType.LocalAtoZ,"");
 				Assert.IsNull(ImageStore.GetPreferredAtoZpath());
-				StringAssert.Contains(Assert.ThrowsExactly<ODException>(() => EmailAttaches.GetAttachPath()).Message,"image folder");
-				Assert.ThrowsExactly<ODException>(() => EmailAttaches.CreateAttach("Letter.png",Png()));
+				StringAssert.Contains(Assert.ThrowsExactly<AttachStoreException>(() => EmailAttaches.GetAttachPath()).Message,"image folder");
+				Assert.ThrowsExactly<AttachStoreException>(() => EmailAttaches.CreateAttach("Letter.png",Png()));
+				Assert.ThrowsExactly<AttachStoreException>(EmailAttaches.CheckFolder);
+				ImagingDb.SetStorage(DataStorageType.LocalAtoZ,Path.Combine(_atoZ,OTHER));//a path is set, and no folder can be made there
+				Assert.IsTrue(Assert.ThrowsExactly<AttachStoreException>(EmailAttaches.CheckFolder).IsFolderMissing);
+				ImagingDb.SetStorage(DataStorageType.LocalAtoZ,"");
 				string? path=StoredFiles.TryGetAttachPath(new EmailAttach { ActualFileName="20260302_1234.png" });
 				Assert.IsTrue(Path.IsPathFullyQualified(path!) && !File.Exists(path),"Opening one says that it is not there.");
 				Assert.IsFalse(Directory.Exists(folderHere));

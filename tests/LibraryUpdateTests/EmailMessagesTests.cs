@@ -38,6 +38,9 @@ namespace LibraryUpdateTests {
 		private static string _skipReason;
 		private static bool _isBuilt;
 		private bool _isUnitTestOld;
+		///<summary>An image folder of each test's own, for the attachments of received messages.</summary>
+		private string _folderAtoZ;
+		private string _localAtoZpathOld;
 
 		///<summary>The database from the committed new-database file and the fork migrations, the user the legacy harness logged in as, and the
 		///DentalOffice connection that the UnitTestsCore helpers which run on a thread of their own (DataAction.RunPractice, as StatementT does)
@@ -105,6 +108,10 @@ namespace LibraryUpdateTests {
 			if(isOtherDatabase) {
 				Cache.Refresh(InvalidType.AllLocal);
 			}
+			_localAtoZpathOld=FileAtoZ.LocalAtoZpath;
+			_folderAtoZ=System.IO.Path.Combine(System.IO.Path.GetTempPath(),"s0t_atoz_"+Guid.NewGuid().ToString("N"));
+			System.IO.Directory.CreateDirectory(System.IO.Path.Combine(_folderAtoZ,"A"));
+			FileAtoZ.LocalAtoZpath=_folderAtoZ;
 			Security.CurUser=Userods.GetUserByName(UNIT_TEST_USER_NAME,false);
 			Security.PasswordTyped=UNIT_TEST_PASSWORD;
 			PrefT.RevertPrefChanges();
@@ -114,6 +121,10 @@ namespace LibraryUpdateTests {
 		///<summary>What the legacy TestBase did after every test.</summary>
 		[TestCleanup]
 		public void TestCleanup() {
+			if(_folderAtoZ!=null) {
+				FileAtoZ.LocalAtoZpath=_localAtoZpathOld;
+				System.IO.Directory.Delete(_folderAtoZ,true);
+			}
 			if(_skipReason!=null) {
 				return;
 			}

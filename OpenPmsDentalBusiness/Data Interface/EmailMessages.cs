@@ -1199,6 +1199,18 @@ namespace OpenPmsDentalBusiness {
 				}
 				return emailReceiveResult.Received;
 			}
+			try {
+				return ReceiveDirect(emailAddress);
+			}
+			catch(AttachStoreException ex) when(ex.IsFolderMissing) {
+				throw new ODException(Lans.g("EmailMessages","This computer doesn't reach the image folder, where the attachments of e-mails are kept, so it receives no new e-mail now. Nothing is lost: new e-mail stays in the "
+					+"mailbox, and comes in when a computer that reaches the folder checks for it, this one too."),ex);
+			}
+		}
+
+		///<summary>ReceiveFromInbox by this computer itself. New messages are downloaded only while the folder of the attachments is reached (EmailAttaches.CheckFolder). When it is lost meanwhile, the download stops:
+		///AttachStoreException, and the message it was at isn't remembered as downloaded. Nothing is ever deleted from the server.</summary>
+		private static int ReceiveDirect(EmailAddress emailAddress) {
 			if(emailAddress.DownloadInbox && emailAddress.AuthenticationType.In(OAuthType.Google,OAuthType.Microsoft)) {
 				return RetrieveFromInboxOAuth(emailAddress);
 			}
@@ -1209,7 +1221,7 @@ namespace OpenPmsDentalBusiness {
 					emailMessageUid.RecipientAddress=emailAddress.EmailUsername.Trim();
 					emailMessageUid.MsgId=msgId;
 					EmailMessageUids.Insert(emailMessageUid);//Remember Uid was downloaded, to avoid email duplication the next time the inbox is refreshed.
-				});
+				},EmailAttaches.CheckFolder);
 			//Since this function is fired automatically based on the inbox check interval, we also try to send the oldest unsent Ack.
 			//The goal is to keep trying to send the Acks at a reasonable interval until they are successfully delivered.
 			SendOldestUnsentAck(emailAddress);
@@ -1218,9 +1230,10 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>The POP3 download behind ReceiveFromInbox. funcGetStoredUids gives the IDs already downloaded, actionImport stores one raw email,
 		///actionStoreUid remembers an ID as downloaded. Those three are the database side, which tests replace. Returns the count of new emails.
-		///Throws if the server can't be reached, its certificate is not trusted, or it refuses the user name and password.</summary>
+		///Throws if the server can't be reached, its certificate is not trusted, or it refuses the user name and password. actionBeforeFirst: once, before the first new message is downloaded; what it throws
+		///stops the download.</summary>
 		internal static int DownloadPop3Inbox(EmailAddress emailAddress,Func<List<string>> funcGetStoredUids,Action<string> actionImport,
-			Action<string> actionStoreUid)
+			Action<string> actionStoreUid,Action actionBeforeFirst=null)
 		{
 			int countNewEmails=0;
 			//MailKit's POP3 client (OpenPop.NET until the library updates). UseSSL means TLS from the first byte (POP3S, usually port 995), as with
@@ -1276,6 +1289,8 @@ namespace OpenPmsDentalBusiness {
 						}
 					}
 					//At this point, we know that the email is one which we have not downloaded yet.
+					actionBeforeFirst?.Invoke();
+					actionBeforeFirst=null;
 					byte[] arrayRawMessage;
 					try {
 						arrayRawMessage=GetPop3RawMessage(client,msgIndex);//This is where the entire raw email is downloaded.
@@ -1317,6 +1332,9 @@ namespace OpenPmsDentalBusiness {
 					}
 					catch(OperationCanceledException) {
 						throw;//The user cancelled (S3a-1b): the database layer refused the import's next write. Not a failed email; stop.
+					}
+					catch(AttachStoreException ex) when(ex.IsFolderMissing) {
+						throw;//Every message with a file would fail now. Not remembered, so it and those after it come with a later check.
 					}
 					catch(Exception ex) {
 						//If one particular email fails to download, then skip it for now and move on to the next email.
@@ -1443,12 +1461,12 @@ namespace OpenPmsDentalBusiness {
 		///stops. Returns the count of new emails that were downloaded.</summary>
 		private static int RetrieveFromGmailInbox(EmailAddress emailAddressInbox) {
 			return DownloadGmailInbox(emailAddressInbox,() => EmailMessageUids.GetMsgIdsRecipientAddress(emailAddressInbox.EmailUsername),
-				(messageId,raw) => ImportGmailMessage(emailAddressInbox,messageId,raw));
+				(messageId,raw) => ImportGmailMessage(emailAddressInbox,messageId,raw),EmailAttaches.CheckFolder);
 		}
 
 		///<summary>The Gmail download loop behind RetrieveFromGmailInbox. funcGetStoredUids gives the IDs already downloaded. funcImport stores one
-		///message from its ID and "raw" field and returns true if it counts as a new email. Those two are the database side, which tests replace.</summary>
-		internal static int DownloadGmailInbox(EmailAddress emailAddressInbox,Func<List<string>> funcGetStoredUids,Func<string,string,bool> funcImport) {
+		///message from its ID and "raw" field and returns true if it counts as a new email. Those two are the database side, which tests replace. actionBeforeFirst: as in DownloadPop3Inbox.</summary>
+		internal static int DownloadGmailInbox(EmailAddress emailAddressInbox,Func<List<string>> funcGetStoredUids,Func<string,string,bool> funcImport,Action actionBeforeFirst=null) {
 			BasicEmailAddress basicEmailAddress=ODEmailAddressToBasic(emailAddressInbox);
 			bool hasRefreshed=false;
 			int countBackoff=0;
@@ -1477,6 +1495,9 @@ namespace OpenPmsDentalBusiness {
 				}
 			}
 			List<string> listNewIds=GmailInbox.GetNewMessageIds(listMessageIds,funcGetStoredUids());
+			if(listNewIds.Count>0) {
+				actionBeforeFirst?.Invoke();
+			}
 			int countNewEmails=0;
 			GmailApi.GmailService gmailService=GoogleApiConnector.CreateGmailService(basicEmailAddress);
 			try {
@@ -1580,6 +1601,9 @@ namespace OpenPmsDentalBusiness {
 			catch(OperationCanceledException) {
 				throw;//The user cancelled (S3a-1b): the import's next write was refused. No uid either, so the message comes again next time.
 			}
+			catch(AttachStoreException ex) when(ex.IsFolderMissing) {
+				throw;//As with POP3: the download stops, and this message and those after it come with a later check.
+			}
 			catch(Exception ex) {
 				FailureLog.Write("A downloaded e-mail of address "+emailAddressInbox.EmailAddressNum+" could not be stored. It is downloaded again with the next check",ex);
 				return false;
@@ -1635,6 +1659,9 @@ namespace OpenPmsDentalBusiness {
 			//Filter out messages that have already been received. Graph IDs are case-sensitive and stored without a prefix.
 			List<string> listNewIds=GetNewMicrosoftMessageIds(listMessageRefs.Select(x => x.Id),
 				EmailMessageUids.GetMsgIdsRecipientAddress(emailAddressInbox.EmailUsername));
+			if(listNewIds.Count>0) {
+				EmailAttaches.CheckFolder();
+			}
 			int countNewEmails=0;
 			for(int i=0;i<listNewIds.Count;i++) {
 				//The user cancelled the progress window that receives (FormEmailInbox): download no further message (S3a-1b). A no-op elsewhere.
@@ -1963,6 +1990,9 @@ namespace OpenPmsDentalBusiness {
 				emailMessage.SentOrReceived=EmailSentOrReceived.ReceivedDirect;
 				emailMessage.RecipientAddress=emailAddressReceiver.EmailUsername.Trim();
 				AddSenderSignatures(incomingMessage,emailMessage,listEmailAttachesWritten);
+			}
+			catch(AttachStoreException) {
+				throw;//It was decrypted, and an attachment could not be stored: received later, whole. Before, a new message was stored as one that can't be decrypted, without its attachments, and remembered.
 			}
 			catch(Exception) {
 				//SentOrReceived will be ReceivedEncrypted, indicating to the calling code that decryption failed.

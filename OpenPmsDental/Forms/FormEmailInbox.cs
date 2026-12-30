@@ -319,6 +319,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			_hashSetEmailAddressNumsWarned.Add(emailAddress.EmailAddressNum);
+			FailureLog.Write("New e-mail of address "+emailAddress.EmailAddressNum+" was not received",exception.InnerException is AttachStoreException ? exception.InnerException : exception);
 			string message=(exception is ODException) ? exception.Message : Lan.g(this,"The email download failed.")+" "+exception.Message;
 			MessageBox.Show(this,Lan.g(this,"New email could not be downloaded for")+" "+emailAddress.EmailUsername+".\r\n\r\n"+message);
 		}

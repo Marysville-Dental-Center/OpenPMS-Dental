@@ -105,7 +105,12 @@ namespace OpenPmsDentalBusiness{
 				subDir="Out";
 			}			
 			if(!FileAtoZ.IsInCloud(attachDir) && !Directory.Exists(ODFileUtils.CombinePaths(attachDir,subDir))) {
-				Directory.CreateDirectory(ODFileUtils.CombinePaths(attachDir,subDir));
+				try {
+					Directory.CreateDirectory(ODFileUtils.CombinePaths(attachDir,subDir));
+				}
+				catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+					throw new AttachStoreException(ex.Message,isFolderMissing:false,ex);
+				}
 			}
 			if(String.IsNullOrEmpty(actualFileName)) {
 				while(true) {
@@ -129,22 +134,21 @@ namespace OpenPmsDentalBusiness{
 			try {
 				FileAtoZ.WriteAllBytes(attachFilePath,byteArrayData);
 			}
-			catch {
-				if(!FileAtoZ.Exists(attachFilePath)) { 
-					throw;//Show the initial error message
-				}
+			catch(Exception ex) {
 				try {
-					FileAtoZ.Delete(attachFilePath);
+					if(FileAtoZ.Exists(attachFilePath)) {
+						FileAtoZ.Delete(attachFilePath);
+					}
 				}
 				catch {
 					//We tried our best to delete the file, and there is nothing else to try.
 				}
-				throw;//Show the initial error message, even if the Delete() failed.
+				throw new AttachStoreException(ex.Message,isFolderMissing:false,ex);//Show the initial error message, even if the Delete() failed.
 			}
 			return emailAttach;
 		}
 
-		///<summary>Returns patient's AtoZ path if local AtoZ is used.  Returns Cloud AtoZ path if Dropbox is used. Returns temp path if in database. Throws ODException when this computer doesn't reach the image
+		///<summary>Returns patient's AtoZ path if local AtoZ is used.  Returns Cloud AtoZ path if Dropbox is used. Returns temp path if in database. Throws AttachStoreException when this computer doesn't reach the image
 		///folder: without it the path would be one in the folder where the program runs, and a patient's file would stay on this computer.</summary>
 		public static string GetAttachPath() {
 			Meth.NoCheckMiddleTierRole();
@@ -155,11 +159,19 @@ namespace OpenPmsDentalBusiness{
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
 				string pathImages=ImageStore.GetPreferredAtoZpath();
 				if(!IsImageFolder(pathImages)) {
-					throw new ODException(Lans.g("EmailAttaches","This computer doesn't reach the image folder, so a file can't be attached or opened. Nothing was saved."));
+					throw new AttachStoreException(TextFolderMissing,isFolderMissing:true);
 				}
 				attachPath=ODFileUtils.CombinePaths(pathImages,"EmailAttachments");
 				if(!Directory.Exists(attachPath)) {
-					Directory.CreateDirectory(attachPath);
+					if(!Directory.Exists(pathImages)) {//a path is set for this computer, and nothing is there: no folder of that name is begun
+						throw new AttachStoreException(TextFolderMissing,isFolderMissing:true);
+					}
+					try {
+						Directory.CreateDirectory(attachPath);
+					}
+					catch(Exception ex) when(ex is IOException || ex is UnauthorizedAccessException) {
+						throw new AttachStoreException(TextFolderMissing,isFolderMissing:true,ex);
+					}
 				}
 				return attachPath;
 			}
@@ -172,6 +184,17 @@ namespace OpenPmsDentalBusiness{
 			//but probably not later.
 			attachPath=ODFileUtils.CombinePaths(Path.GetTempPath(),ProgramNames.TempFolderName);//Have to use Path.GetTempPath() here instead of PrefL.GetTempPathFolder() because we can't access PrefL.
 			return attachPath;
+		}
+
+		private static string TextFolderMissing => Lans.g("EmailAttaches","This computer doesn't reach the image folder, so a file can't be attached or opened. Nothing was saved.");
+
+		///<summary>Before new e-mail is received: throws AttachStoreException when this computer doesn't reach the place where the attachments go.</summary>
+		public static void CheckFolder() {
+			Meth.NoCheckMiddleTierRole();
+			GetAttachPath();
+			if(CloudStorage.IsCloudStorage && !CloudStorage.FileExists(FileAtoZ.CombinePaths(ImageStore.GetPreferredAtoZpath(),"A"))) {//as at the program's start
+				throw new AttachStoreException(TextFolderMissing,isFolderMissing:true);
+			}
 		}
 
 		///<summary>False for none, and for one that would be looked for in the folder where the program runs.</summary>

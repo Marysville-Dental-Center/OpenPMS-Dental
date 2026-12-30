@@ -302,7 +302,7 @@ the program sends, and when, in the [privacy statement](../privacy.md).
 ### E-mail
 
 - **Without the image folder no attachment is made.** When a computer lost its connection to the image folder, a receipt, a statement or another file for an e-mail or a claim was written into a folder beside the program and stayed there. Now
-  a message says that the folder can't be reached, and nothing is written.
+  a message says that the folder can't be reached, and nothing is written. New e-mail is not affected: the OpenPMS API receives it, whatever this computer reaches.
 - **Hiding an e-mail that was sent or received works again.** It ended with an error in the Email Inbox (the list of places to show it in, and Delete for a message of a patient) and in the message's window (Delete, and Save), and when the program was closed with such a message open.
 - An e-mail whose sending failed can be changed, saved and sent again from the same window. The second Send ended with an error, and Save kept the text as it was when sending failed.
 - **An e-mail that may have been sent is called that, not failed**, when the mail server took it without a clear end, or refused one of several recipients. Its window says so and
