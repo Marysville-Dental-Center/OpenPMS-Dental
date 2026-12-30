@@ -99,6 +99,9 @@ namespace OpenPmsDentalBusiness {
 
 		public static List<Recall> GetList(long patNum) {
 			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Recalls)) {
+				return Api.ApiRecalls.GetForPat(patNum);
+			}
 			List<long> patNums=new List<long>();
 			patNums.Add(patNum);
 			return GetList(patNums);

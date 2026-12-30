@@ -106,7 +106,7 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please enter an amount.");
 				return;
 			}
-			if(comboProv.GetSelectedProvNum()!=_procedureOld.ProvNum && PrefC.GetBool(PrefName.ProcProvChangesClaimProcWithClaim)) {
+			if(_procedureOld.ProcNum!=0 && comboProv.GetSelectedProvNum()!=_procedureOld.ProvNum && PrefC.GetBool(PrefName.ProcProvChangesClaimProcWithClaim)) {
 				List<ClaimProc> listClaimProcs=ClaimProcs.GetForProc(ClaimProcs.Refresh(_procedureOld.PatNum),_procedureOld.ProcNum);
 				if(listClaimProcs.Any(x => x.Status==ClaimProcStatus.Received
 					|| x.Status==ClaimProcStatus.Supplemental

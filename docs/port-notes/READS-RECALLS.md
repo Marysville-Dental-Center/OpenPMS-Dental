@@ -154,9 +154,16 @@ The service starts from the recalls due in the range, over the index that begins
 
 **Cost.** Today the query goes through all completed procedures of all patients and all contacts ever made, and only then looks at the range. That is a table read from end to end (api-reads 5.4). The service goes the other way: patients of the status, clinic and provider first, then for each the last completed procedure and the next appointment by the indexes that begin with the patient. If that is still too slow on the trial's data, it is kept as a worklist that the service brings up to date.
 
-**One reactivation** (`FormReactivationEdit`): the row has all of it, with the patient's name and the last contact. Nothing is asked, unless the row is old: `getReactivation`.
+**One reactivation** (`FormReactivationEdit`): the row has all of it, with the patient's name and the last contact. Nothing is asked: the list follows every change by itself, and the save says when the reactivation is gone. **Built.** From the
+database the row gives the name and the last contact, and a reactivation that was deleted meanwhile is said; it stopped with an error (`RecallListWindowTests.EditReactivation_TakesWhatTheRowShows`).
 
 `setReactivationStatus` takes many already; it and `createReactivation`, `updateReactivation`, `deleteReactivation` name the list.
+
+## 3a. The recalls of one patient: `listRecalls`
+
+`Forms/FormRecallsPat.cs`, from the Family module and Other Appointments. `GET /recalls?PatNum=`, a plain list that is specified already. The window lists the recalls, has them synchronized, and lists them again, in the background; until they
+are there Set Perio is off, because it goes by them. `Recalls.GetList` of one patient asks the same for whoever else needs it. The operation is not in the client yet: a stand-in is used, and it is not in the list of what a server must have
+(`ApiRouting.GetReadOperationIds`) until then.
 
 # Part 2. Statements and billing
 

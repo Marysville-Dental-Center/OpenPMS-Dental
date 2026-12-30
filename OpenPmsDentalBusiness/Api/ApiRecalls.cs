@@ -169,6 +169,17 @@ namespace OpenPmsDentalBusiness.Api {
 		#endregion The recall rule after the program's own writes
 
 		#region Recalls
+		///<summary>listRecalls is not in the generated client yet: with it this line goes, and "listRecalls" into ApiRouting.GetReadOperationIds.</summary>
+		private static readonly ApiOperation _apiOperationListRecalls=new ApiOperation("listRecalls","GET","/recalls","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,
+			permission:"AppointmentsModule,FamilyModule",typeRequest:null,typeResponse:typeof(RecallList));
+
+		///<summary>As Recalls.GetList of one patient, who has at most one recall of each type: one page.</summary>
+		public static List<DbRecall> GetForPat(long patNum) {
+			RecallList recallList=SendRead<RecallList>(new ApiCall(_apiOperationListRecalls) { Query=new[] { KeyValuePair.Create("PatNum",patNum.ToString(CultureInfo.InvariantCulture)),
+				KeyValuePair.Create("Limit","1000") } }).Value!;
+			return recallList.Next==null ? recallList.Items.Select(ToDb).ToList() : throw Rows.ApiRowValues.MakeInvalidAnswer(_apiOperationListRecalls.OperationId,nameof(recallList.Next));
+		}
+
 		///<summary>createRecall: the patient's new recall; sets and returns its RecallNum.</summary>
 		public static long Insert(DbRecall recall) {
 			RecallCreate recallCreate=new RecallCreate {

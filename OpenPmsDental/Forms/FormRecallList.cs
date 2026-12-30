@@ -1654,6 +1654,10 @@ namespace OpenPmsDental {
 				patRowTag.PatNum=PIn.Long(tableReacts.Rows[i]["PatNum"].ToString());
 				patRowTag.PriKeyNum=PIn.Long(tableReacts.Rows[i]["ReactivationNum"].ToString());
 				patRowTag.StatusDefNum=status;
+				patRowTag.PatientShown=(Patients.GetNameFL(tableReacts.Rows[i]["LName"].ToString(),tableReacts.Rows[i]["FName"].ToString(),tableReacts.Rows[i]["Preferred"].ToString(),tableReacts.Rows[i]["MiddleI"].ToString()),
+					tableReacts.Rows[i]["DateLastContacted"].ToString());
+				patRowTag.Reactivation=new Reactivation { ReactivationNum=patRowTag.PriKeyNum,PatNum=patRowTag.PatNum,ReactivationStatus=status,ReactivationNote=tableReacts.Rows[i]["ReactivationNote"].ToString(),
+					DoNotContact=PIn.Bool(tableReacts.Rows[i]["DoNotContact"].ToString()) };
 				patRowTag.NumReminders=PIn.Int(tableReacts.Rows[i]["ContactedCount"].ToString());
 				patRowTag.Email=tableReacts.Rows[i]["Email"].ToString();
 				patRowTag.ContactMethodRecallPref=PIn.Enum<ContactMethod>(tableReacts.Rows[i]["PreferRecallMethod"].ToString());
@@ -1675,8 +1679,15 @@ namespace OpenPmsDental {
 				formReactivationEdit=new FormReactivationEdit(patRowTag.PatNum);
 			}
 			else {
-				formReactivationEdit=new FormReactivationEdit(Reactivations.GetOne(patRowTag.PriKeyNum));
+				Reactivation reactivation=IsReadThroughApi ? patRowTag.Reactivation.Copy() : Reactivations.GetOne(patRowTag.PriKeyNum);//the API's list follows every change by itself
+				if(reactivation==null) {
+					MsgBox.Show(this,"This reactivation was deleted.");
+					FillReactivationGrid();
+					return;
+				}
+				formReactivationEdit=new FormReactivationEdit(reactivation);
 			}
+			formReactivationEdit.PatientShown=patRowTag.PatientShown;
 			formReactivationEdit.ShowDialog();
 			if(formReactivationEdit.DialogResult==DialogResult.Yes) { //indicates the reactivation status changed
 				CommCreate(CommItemTypeAuto.REACT,doIncludeNote:true,defNumStatus:formReactivationEdit.ReactivationCur.ReactivationStatus);
@@ -1903,6 +1914,10 @@ namespace OpenPmsDental {
 			public long ClinicNum;
 			public DateTime DateDue;
 			public string WirelessPhone;
+			///<summary>Reactivations only: for Edit Reactivation (FormReactivationEdit.PatientShown).</summary>
+			public (string name,string lastContact) PatientShown;
+			///<summary>Reactivations only: as the list has it.</summary>
+			public Reactivation Reactivation;
 		}
 
 		///<summary>Rebuilds the context menu when the user right-clicks on the grids in this form. Rebuilding the context menu each time rather than just once on form_load is necessary to ensure that the correct context values are passed along to the user's selected function.</summary>

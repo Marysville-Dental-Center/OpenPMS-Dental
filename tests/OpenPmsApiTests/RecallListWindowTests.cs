@@ -327,6 +327,95 @@ namespace OpenPmsApi.Tests {
 		}
 		#endregion The same in both ways to read
 
+		#region The windows of one patient
+		private static JsonObject ToAnswer(Recall recall) {
+			return ScreenPractice.ToNode(new OpenPmsDentalBusiness.Api.Recall { RecallNum=recall.RecallNum,PatNum=recall.PatNum,RecallTypeNum=recall.RecallTypeNum,DateDue=DateOnly.FromDateTime(recall.DateDue),
+				DateDueCalc=DateOnly.FromDateTime(recall.DateDueCalc),RecallInterval=new OpenPmsDentalBusiness.Api.RecallRecallInterval { Months=recall.RecallInterval.Months },RecallStatus=recall.RecallStatus,Note=recall.Note,
+				IsDisabled=false,DisableUntilBalance=0,Priority="Normal",TimePatternOverride=recall.TimePatternOverride,DateTStamp=DateTimeOffset.Now });
+		}
+
+		///<summary>READS-RECALLS, section 3a: the same rows; read in the background, with Set Perio off until they are there. Without an answer it is said.</summary>
+		[TestMethod]
+		public void RecallsOfAPatient_AreTheSame_InBothWaysToRead() {
+			ApiOperation apiOperationList=new ApiOperation("listRecalls","GET","/recalls","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,permission:"AppointmentsModule,FamilyModule",
+				typeRequest:null,typeResponse:typeof(RecallList));
+			long patNum=_dictPatients["Anna"].PatNum;
+			List<string> listShown=new List<string>();
+			foreach(bool isApi in new[] { false,true }) {
+				using Rig rig=new Rig(isApi);
+				rig.Kit?.Api.Serve(apiOperationList,call => new JsonObject { ["Items"]=new JsonArray((JsonNode)ToAnswer(_dictRecalls["Anna"])),["Next"]=null,["ServerDateTime"]=DateTimeOffset.Now });
+				List<string> listMessages=InWindow(() => new FormRecallsPat { PatNum=patNum },"FormRecallsPat_Load",form => {
+					GridOD grid=WindowRig.Get<GridOD>(form,"gridMain");
+					Control butPerio=WindowRig.Get<Control>(form,"butPerio");
+					Assert.AreEqual(!isApi,butPerio.Enabled);
+					WaitUntil(() => butPerio.Enabled,"the recalls");
+					Pump(300);//the sync, and the recalls after it
+					listShown.Add(string.Join("\n",GetRows(grid)));
+					if(isApi) {
+						string[] arrayAsked=rig.TakeAsked().Split('\n');
+						Assert.AreEqual("/recalls?PatNum="+patNum+"&Limit=1000",arrayAsked[0]);
+						Assert.IsTrue(arrayAsked.All(x => x==arrayAsked[0] || x=="POST /recalls/Synch"),string.Join("\n",arrayAsked));
+					}
+				});
+				Assert.AreEqual(0,listMessages.Count,string.Join("\n",listMessages));
+			}
+			Assert.AreEqual(listShown[0],listShown[1]);
+			StringAssert.Contains(listShown[0],"Sample recall|");
+			using Rig rigAway=new Rig(isApi:true);
+			rigAway.Kit!.Api.Serve(apiOperationList,call => throw new FakeSetupListsApi.Refusal(403,"forbidden","Not allowed."));
+			Assert.AreEqual(1,InWindow(() => new FormRecallsPat { PatNum=patNum },"FormRecallsPat_Load",form => {
+				Pump(500);
+				Assert.IsFalse(WindowRig.Get<Control>(form,"butPerio").Enabled,"Nobody knows whether the patient is a perio patient.");
+			}).Count);
+		}
+
+		///<summary>READS-RECALLS, section 3: Edit Reactivation has the name, the last contact and, through the API, the reactivation itself from the row: nothing is asked. One that was deleted meanwhile is said; it stopped with an error.</summary>
+		[TestMethod]
+		public void EditReactivation_TakesWhatTheRowShows() {
+			List<string> listShown=new List<string>();
+			foreach(bool isApi in new[] { false,true }) {
+				using Rig rig=new Rig(isApi);
+				if(isApi) {
+					rig.Practice.DictLists[ListsPractice.REACTIVATIONS]=MakeReactivations;
+				}
+				string asked="";
+				listShown.Add(string.Join("\n",InWindow(() => new FormRecallList(),"FormRecallList_Load",form => {
+					GridOD grid=OpenReactivations(form);
+					rig.Kit?.Server.ClearRequests();
+					WindowRig.CallWith(form,"gridReactivations_CellDoubleClick",new ODGridClickEventArgs(0,GetRows(grid).FindIndex(x => x.Contains("Cleo")),MouseButtons.Left));
+					asked=isApi ? rig.TakeAsked() : "";
+				})));
+				Assert.AreEqual("",asked);
+			}
+			Assert.AreEqual(listShown[0],listShown[1]);
+			StringAssert.Contains(listShown[0],"Cleo Sampleton");
+			StringAssert.Contains(listShown[0],_commlogReact.CommDateTime.ToString());
+			using Rig rigDatabase=new Rig(isApi:false);
+			try {
+				List<string> listMessages=InWindow(() => new FormRecallList(),"FormRecallList_Load",form => {
+					GridOD grid=OpenReactivations(form);
+					int row=GetRows(grid).FindIndex(x => x.Contains("Cleo"));
+					DataCore.NonQ("DELETE FROM reactivation WHERE ReactivationNum="+_reactivation.ReactivationNum);
+					WindowRig.CallWith(form,"gridReactivations_CellDoubleClick",new ODGridClickEventArgs(0,row,MouseButtons.Left));
+				});
+				StringAssert.Contains(listMessages.Single(),"This reactivation was deleted.");
+			}
+			finally {
+				Crud.ReactivationCrud.Insert(_reactivation,true);
+			}
+		}
+
+		private static GridOD OpenReactivations(FormRecallList form) {
+			SelectTab(form,"tabPageReactivations");
+			SetDays(form,"datePickerReact",DateTime.Today.AddYears(-3),DateTime.Today.AddDays(-30));
+			WindowRig.Call(form,"FillReactivationGrid");
+			GridOD grid=WindowRig.Get<GridOD>(form,"gridReactivations");
+			WaitUntil(() => GetRows(grid).Exists(x => x.Contains("Cleo")),"the list");
+			Pump(300);
+			return grid;
+		}
+		#endregion The windows of one patient
+
 		#region An open list
 		///<summary>Each recall is saved by itself; the list is asked for once, when all are saved, with the same rows chosen.</summary>
 		[TestMethod]

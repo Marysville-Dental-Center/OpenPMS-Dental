@@ -13,7 +13,9 @@ namespace OpenPmsDental {
 	public partial class FormRecallsPat:FormODBase {
 		public long PatNum;
 		///<summary>This is just the list for the current patient.</summary>
-		private List<Recall> _listRecalls;
+		private List<Recall> _listRecalls=new List<Recall>();
+		///<summary>READS-RECALLS: of the reads through the API, so that an older answer does not come over a newer one.</summary>
+		private int _countReads;
 		private bool _isPerio;
 
 		public FormRecallsPat() {
@@ -41,6 +43,10 @@ namespace OpenPmsDental {
 		///dates) and lists them again when the sync has run. PERF-FIX (docs/specs/performance-fixes.md, 2.4): the sync runs on the recall queue's
 		///worker and the window awaits it, never blocking.</summary>
 		private void FillGrid() {
+			if(OpenPmsDentalBusiness.Api.ApiRouting.IsReadInThisBuild(OpenPmsDentalBusiness.Api.ApiArea.Recalls)) {
+				_=ReadThenSynchThenReadAsync();
+				return;
+			}
 			FillGridFromDb();
 			_=SynchThenFillGridAsync();
 		}
@@ -59,8 +65,42 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>READS-RECALLS: the same through the API, in the background. Until the recalls are there Set Perio is off, which goes by them. A read without an answer is said, and what was listed stays.</summary>
+		private async System.Threading.Tasks.Task ReadThenSynchThenReadAsync() {
+			int countReads=++_countReads;
+			butPerio.Enabled=false;
+			try {
+				if(await ReadAsync(countReads)) {
+					await Recalls.SynchAsync(PatNum);//never faults: a refusal is logged
+					await ReadAsync(countReads);
+				}
+			}
+			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
+				if(!IsDisposed && countReads==_countReads) {
+					MessageBox.Show(this,ex.Message);
+				}
+			}
+		}
+
+		///<summary>False when the window is closed, or reads anew already.</summary>
+		private async System.Threading.Tasks.Task<bool> ReadAsync(int countReads) {
+			long patNum=PatNum;
+			List<Recall> listRecalls=await System.Threading.Tasks.Task.Run(() => Recalls.GetList(patNum));
+			if(IsDisposed || countReads!=_countReads) {
+				return false;
+			}
+			_listRecalls=listRecalls;
+			ShowRecalls();
+			butPerio.Enabled=true;
+			return true;
+		}
+
 		private void FillGridFromDb() {
 			_listRecalls=Recalls.GetList(PatNum);
+			ShowRecalls();
+		}
+
+		private void ShowRecalls() {
 			gridMain.BeginUpdate();
 			gridMain.Columns.Clear();
 			GridColumn col=new GridColumn(Lan.g("TableRecallsPat","Type"),90);

@@ -533,6 +533,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
   - By provider time, a blockout in another provider's operatory is no longer offered when you search for a blockout type and a provider.
 
   The server searches. While it does, the window says so and has Cancel, which keeps the openings found until then.
+- Recall List, Reactivations: opening a reactivation that another computer deleted meanwhile says so; it stopped with an error.
 - Lab Cases: going to an appointment that was deleted meanwhile says so; it stopped with an error. Edit Lab Case no longer opens a lab slip that another computer deleted meanwhile; it says so.
 - Unscheduled List and Planned Appointment Tracker: with the first date left empty, they also have the appointments of an old database that never had a date. They were missing.
 - When you pick one of a patient's unscheduled appointments, the list shows the name of the status instead of a number. In Other Appointments, the appointment you chose stays chosen when the list is drawn again.
