@@ -4,6 +4,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.IO;
 using System.Linq;
 using System.Reflection;
@@ -19,12 +20,17 @@ using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.ImagesArea;
 using OpenPmsDentalBusiness.Api.Rows;
+using OpenPmsDentalBusiness.SheetFramework;
 using static OpenPmsApi.Tests.ListWindowRig;
 using Crud=OpenPmsDentalBusiness.Crud;
 using Document=OpenPmsDentalBusiness.Document;
 using EForm=OpenPmsDentalBusiness.EForm;
 using EFormField=OpenPmsDentalBusiness.EFormField;
+using LabCase=OpenPmsDentalBusiness.LabCase;
+using Laboratory=OpenPmsDentalBusiness.Laboratory;
 using Patient=OpenPmsDentalBusiness.Patient;
+using Procedure=OpenPmsDentalBusiness.Procedure;
+using ProcedureCode=OpenPmsDentalBusiness.ProcedureCode;
 using Sheet=OpenPmsDentalBusiness.Sheet;
 using SheetField=OpenPmsDentalBusiness.SheetField;
 
@@ -40,6 +46,8 @@ namespace OpenPmsApi.Tests {
 		private static long _defNumForms;
 		private static long _sheetNum;
 		private static long _eFormNum;
+		private static long _sheetNumSlip;
+		private static long _labCaseNum;
 
 		private sealed class Rig:ListWindowRig {
 			public Rig(bool isApi):base(_dbName,ApiArea.Images,isApi) {
@@ -50,6 +58,9 @@ namespace OpenPmsApi.Tests {
 				Practice.DictLists[PATIENTS]=x => ListsPractice.MakePage(x,new List<JsonObject> { ApiRowValues.ToJson(ApiRowTables.Get<Patient>(),Patients.GetPat(_patient.PatNum)) });
 				Practice.DictLists["/api/v1/sheets/"+_sheetNum+"/Whole"]=_ => MakeSheet(_sheetNum);
 				Practice.DictLists["/api/v1/eforms/"+_eFormNum+"/Whole"]=_ => MakeEForm(_eFormNum);
+				Practice.DictLists["/api/v1/sheets/"+_sheetNumSlip+"/Whole"]=_ => MakeSheet(_sheetNumSlip);
+				Practice.DictLists["/api/v1/labcases/"+_labCaseNum]=_ => ApiRowValues.ToJson(ApiRowTables.Get<LabCase>(),LabCases.GetOne(_labCaseNum));
+				Practice.DictLists["/api/v1/laboratories"]=x => ListsPractice.MakePage(x,Crud.LaboratoryCrud.SelectMany("SELECT * FROM laboratory").Select(y => ApiRowValues.ToJson(ApiRowTables.Get<Laboratory>(),y)).ToList());
 			}
 		}
 
@@ -72,13 +83,26 @@ namespace OpenPmsApi.Tests {
 			_defNumForms=Crud.DefCrud.Insert(new Def { Category=DefCat.ImageCats,ItemName="Scanned forms",ItemValue="F",ItemOrder=90 });
 			long defNumOther=Crud.DefCrud.Insert(new Def { Category=DefCat.ImageCats,ItemName="Other",ItemValue="",ItemOrder=91 });
 			Cache.Refresh(InvalidType.AllLocal);
-			_patient=new Patient { LName="Sample",FName="Alex",MiddleI="Q",PatStatus=PatientStatus.Patient,Language="" };
+			_patient=new Patient { LName="Sample",FName="Alex",MiddleI="Q",PatStatus=PatientStatus.Patient,Language="",Email="alex@example.com" };
 			_patient.PatNum=Crud.PatientCrud.Insert(_patient);
 			_patient.Guarantor=_patient.PatNum;
 			Crud.PatientCrud.Update(_patient);
 			_sheetNum=AddSheet(SheetTypeEnum.PatientForm,"Registration",_dateTime,showInTerminal:2,isWebForm:true,dateTimeSubmitted:_dateTime.AddHours(1));
 			Crud.SheetFieldCrud.Insert(new SheetField { SheetNum=_sheetNum,FieldType=SheetFieldType.InputField,FieldName="LName",FieldValue="Sample",Width=100,Height=20,XPos=5,YPos=6,FontName="Segoe UI",FontSize=9 });
 			Crud.SheetFieldCrud.Insert(new SheetField { SheetNum=_sheetNum,FieldType=SheetFieldType.Parameter,FieldName="PatNum",FieldValue=_patient.PatNum.ToString() });
+			//A lab slip with its laboratory, and both grids of chosen procedures; it is of a kind that Patient Forms does not list
+			long laboratoryNum=Crud.LaboratoryCrud.Insert(new Laboratory { Description="Sample Lab",Email="lab@example.com" });
+			_labCaseNum=Crud.LabCaseCrud.Insert(new LabCase { PatNum=_patient.PatNum,LaboratoryNum=laboratoryNum });
+			long codeNum=Crud.ProcedureCodeCrud.Insert(new ProcedureCode { ProcCode="D9998",Descript="Sample work" });
+			Cache.Refresh(InvalidType.AllLocal);
+			long[] arrayProcNums=new[] { "3","" }.Select(x => Crud.ProcedureCrud.Insert(new Procedure { PatNum=_patient.PatNum,CodeNum=codeNum,ToothNum=x,Surf=x=="" ? "" : "MOD",ProcFee=x=="" ? 12.5 : 1250,ProcDate=_dateTime.Date })).ToArray();
+			_sheetNumSlip=AddSheet(SheetTypeEnum.LabSlip,"Lab Slip",_dateTime);
+			foreach((string name,string value) in new[] { ("PatNum",_patient.PatNum.ToString()),("LabCaseNum",_labCaseNum.ToString()),("ListProcNums",string.Join(",",arrayProcNums)) }) {
+				Crud.SheetFieldCrud.Insert(new SheetField { SheetNum=_sheetNumSlip,FieldType=SheetFieldType.Parameter,FieldName=name,FieldValue=value });
+			}
+			foreach(string grid in new[] { "ProcsWithFee","ProcsNoFee" }) {
+				Crud.SheetFieldCrud.Insert(new SheetField { SheetNum=_sheetNumSlip,FieldType=SheetFieldType.Grid,FieldName=grid,Width=500,Height=100,XPos=5,YPos=50 });
+			}
 			long sheetNumHistory=AddSheet(SheetTypeEnum.MedicalHistory,"Medical History",_dateTime);
 			AddLog(EnumPermType.SheetEdit,sheetNumHistory,PatientFormsList.GetImportLogTextSheet(sheetNumHistory,"Medical History"));
 			AddSheet(SheetTypeEnum.Consent,"Consent",_dateTime.Date);
@@ -171,8 +195,23 @@ namespace OpenPmsApi.Tests {
 
 		private static JsonObject MakeSheet(long sheetNum) {
 			Sheet sheet=Crud.SheetCrud.SelectOne(sheetNum);
-			return new JsonObject { ["Sheet"]=FormsKit.ToJson(sheet),["Signatures"]=new JsonArray(),
-				["Fields"]=ScreenPractice.ToArray(Crud.SheetFieldCrud.SelectMany("SELECT * FROM sheetfield WHERE SheetNum="+sheetNum+" ORDER BY SheetFieldNum").Select(x => FormsKit.ToJson(x))) };
+			List<SheetField> listSheetFields=Crud.SheetFieldCrud.SelectMany("SELECT * FROM sheetfield WHERE SheetNum="+sheetNum+" ORDER BY SheetFieldNum");
+			JsonObject whole=new JsonObject { ["Sheet"]=FormsKit.ToJson(sheet),["Signatures"]=new JsonArray(),["Fields"]=ScreenPractice.ToArray(listSheetFields.Select(x => FormsKit.ToJson(x))) };
+			List<string> listGrids=listSheetFields.Where(x => x.FieldType==SheetFieldType.Grid).Select(x => x.FieldName).ToList();
+			if(listGrids.Count>0) {
+				List<Procedure> listProcedures=Crud.ProcedureCrud.SelectMany("SELECT * FROM procedurelog WHERE ProcNum IN ("+listSheetFields.Single(x => x.FieldName=="ListProcNums").FieldValue+") ORDER BY ProcNum");
+				whole["Grids"]=ScreenPractice.ToArray(listGrids.Select(x => new JsonObject { ["FieldName"]=x,["Rows"]=ScreenPractice.ToArray(listProcedures.Select(y => {
+					JsonObject row=new JsonObject { ["ProcNum"]=y.ProcNum,["ProcDate"]=y.ProcDate.ToString("yyyy-MM-dd"),["ProcCode"]="D9998",["Descript"]="Sample work",["ToothNum"]=y.ToothNum,["Surf"]=y.Surf };
+					if(x=="ProcsWithFee") {
+						row["ProcFee"]=y.ProcFee;
+					}
+					return row;
+				})) }));
+			}
+			if(sheet.SheetType==SheetTypeEnum.LabSlip) {
+				whole["LaboratoryEmail"]="lab@example.com";
+			}
+			return whole;
 		}
 
 		private static JsonObject MakeEForm(long eFormNum) {
@@ -301,6 +340,44 @@ namespace OpenPmsApi.Tests {
 				arrayTexts[i]=string.Join("\n",new TableBase[] { sheet }.Concat(sheet.SheetFields).Append(eForm!).Concat(eForm!.ListEFormFields).Select(Describe));
 			}
 			Assert.AreEqual(arrayTexts[0],arrayTexts[1]);
+		}
+
+		///<summary>What Fill Sheet draws and sends of a lab slip: both grids, and the addresses that E-mail starts with.</summary>
+		[TestMethod]
+		public void ALabSlip_HasTheSameGrids_AndGoesToTheSameAddress() {
+			string[] arrayTexts=new string[2];
+			for(int i=0;i<2;i++) {
+				using Rig rig=new Rig(i==1);
+				CollectionAssert.AreEqual(Array.Empty<string>(),WindowRig.Run(() => {
+					Assert.IsTrue(FormOpenL.TryGetSheet(_sheetNumSlip,out Sheet? sheet));
+					arrayTexts[i]=string.Join("\n",new[] { "ProcsWithFee","ProcsNoFee" }.Select(x => SheetDataTableUtil.GetDataTableForGridType(sheet,null,x,null,null)).Select(x => string.Join("|",x.Columns.Cast<DataColumn>().Select(y => y.ColumnName))
+						+"\n"+string.Join("\n",x.Rows.Cast<DataRow>().Select(y => string.Join("|",y.ItemArray)))));
+					using FormSheetFillEdit formSheetFillEdit=new FormSheetFillEdit { SheetCur=sheet };
+					object? Call(string method) => typeof(FormSheetFillEdit).GetMethod(method,BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(formSheetFillEdit,null);
+					Patient patient=(Patient)Call("GetPatientOfSheet")!;
+					arrayTexts[i]+="\n"+patient.GetNameLF()+", "+patient.Email+", "+Call("GetLabEmail");
+				}));
+			}
+			Assert.AreEqual(arrayTexts[0],arrayTexts[1]);
+			foreach(string part in new[] { "D9998|Sample work|3|MOD|$1,250.00","Sample, Alex Q, alex@example.com, lab@example.com" }) {
+				StringAssert.Contains(arrayTexts[1],part);
+			}
+		}
+
+		///<summary>An e-mail can be written without a right to the patient's or the lab case's own fields: it then starts without an address.</summary>
+		[TestMethod]
+		public void WithoutTheRight_TheEmailStartsWithoutAnAddress() {
+			using Rig rig=new Rig(isApi:true);
+			WindowRig.Run(() => {
+				Assert.IsTrue(FormOpenL.TryGetSheet(_sheetNumSlip,out Sheet? sheet));
+				rig.Practice.CodeRefusal="permission_required";
+				using FormSheetFillEdit formSheetFillEdit=new FormSheetFillEdit { SheetCur=sheet };
+				Patient patient=(Patient)typeof(FormSheetFillEdit).GetMethod("GetPatientOfSheet",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(formSheetFillEdit,null)!;
+				Assert.AreEqual((_patient.PatNum,""),(patient.PatNum,patient.Email));
+				Assert.AreEqual("lab@example.com",typeof(FormSheetFillEdit).GetMethod("GetLabEmail",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(formSheetFillEdit,null),"It came with the slip.");
+				sheet.LaboratoryEmail=null!;//a new one
+				Assert.AreEqual("",typeof(FormSheetFillEdit).GetMethod("GetLabEmail",BindingFlags.Instance|BindingFlags.NonPublic)!.Invoke(formSheetFillEdit,null));
+			});
 		}
 
 		private static string Describe(TableBase row) {

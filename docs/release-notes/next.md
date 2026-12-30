@@ -1705,6 +1705,8 @@ too long at Save (an auto note, for example), the window names the box and stays
   large again, and a click well beside a text still colored or erased it. The number in an empty place of a mount is in its middle, and no longer smaller in upright places when the program's zoom is larger.
 - **The toolbar of Images and of View EOB with a larger zoom of the program:** its words grow as the zoom says. Before, they grew twice.
 - A mount whose picture is there but cannot be opened says so; before, it said that the file was not found.
+- A letter that quotes a combo box of an exam sheet by its field name has what is selected. Before, all the box's options came with it. Of two exam sheets with the same time the later added is quoted.
+- A lab slip whose lab case was deleted can be e-mailed: the address is empty. Before, an error window came.
 - **A sheet or eForm that somebody else has deleted meanwhile:** opening, copying or importing it says so, and Patient Forms fills its list again. Before, an error window came. The same from the Account, the Chart and the kiosk.
 - Reconcile Medications shows the chosen image as Images does, turned and cropped. Before, it showed the file as it was scanned.
 - Move to Patient keeps everything on the image: teeth, provider, date, note, signature, filters, drawings. It is refused, with the reason, for an image attached to a task or lab order, shown on a

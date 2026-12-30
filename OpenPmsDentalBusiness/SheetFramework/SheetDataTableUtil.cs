@@ -12,6 +12,9 @@ namespace OpenPmsDentalBusiness.SheetFramework {
 		private static List<MedLabResult> _listResults;
 		///<Summary>DataSet should be prefilled with AccountModules.GetAccount() before calling this method if getting a table for a statement.</Summary>
 		public static DataTable GetDataTableForGridType(Sheet sheet,DataSet dataSet,string gridType,Statement stmt,MedLab medLab,Patient patGuar = null) {
+			if(sheet?.DictGrids!=null && gridType.In("ProcsWithFee","ProcsNoFee","ReferralLetterProceduresCompleted")) {//READS-FORMS
+				return MakeGridOfProcs(gridType,sheet.DictGrids.TryGetValue(gridType,out List<Api.SheetGridRowsItem> listRows) ? listRows : new List<Api.SheetGridRowsItem>());
+			}
 			DataTable retVal=new DataTable();
 			switch(gridType) {
 				case "StatementMain":
@@ -1095,6 +1098,33 @@ namespace OpenPmsDentalBusiness.SheetFramework {
 				retVal.Rows.Add(dRow);
 			}
 			return retVal;
+		}
+
+		///<summary>READS-FORMS: one of the three grids of procedures from the rows that came with the sheet.</summary>
+		private static DataTable MakeGridOfProcs(string gridType,List<Api.SheetGridRowsItem> listRows) {
+			DataTable table=new DataTable();
+			if(gridType=="ReferralLetterProceduresCompleted") {
+				new[] { "Date","Prov","ProcCode","Tth","Surf","Description","Note" }.ToList().ForEach(x => table.Columns.Add(x,typeof(string)));
+				foreach(Api.SheetGridRowsItem row in listRows) {
+					table.Rows.Add((row.ProcDate==null ? DateTime.MinValue : row.ProcDate.Value.ToDateTime(TimeOnly.MinValue)).ToShortDateString(),row.ProvAbbr??"",row.ProcCode,row.ToothNum,row.Surf,row.Descript,row.Note??"");
+				}
+				return table;
+			}
+			if(listRows.Count==0) {
+				return table;//as without chosen procedures
+			}
+			new[] { "Procedure Code","Description","ToothNum","Surface" }.ToList().ForEach(x => table.Columns.Add(x,typeof(string)));
+			bool isWithFee=gridType=="ProcsWithFee";
+			if(isWithFee) {
+				table.Columns.Add("Fee",typeof(string));
+			}
+			foreach(Api.SheetGridRowsItem row in listRows) {
+				DataRow dataRow=table.Rows.Add(row.ProcCode,row.Descript,row.ToothNum,row.Surf);
+				if(isWithFee) {
+					dataRow["Fee"]=((double)(row.ProcFee??0)).ToStringNetFx("C");
+				}
+			}
+			return table;
 		}
 
 		public static DataTable GetTable_ProcsWithFee(Sheet sheet) {

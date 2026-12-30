@@ -60,6 +60,9 @@ patient's latest exam sheet of that name, as the program does (M8).
 - **The list** (Patient Forms) has its rule in the specification, and the saves bring it along (`x-screens`).
 - **An open form is never filled anew by an event.** When `sheet.updated` or `eform.updated` comes with its number, it says that somebody else
   changed it; the save would refuse it by the `ETag`. One without typed text is read again.
+- **What is printed, e-mailed or made into a PDF right after a save** is the sheet as the save's own answer has it, with its grids and the laboratory's
+  address, and never a new read. Somebody without Sheet Edit may go on saving a sheet that they made: for 12 hours while it isn't signed, for one
+  hour once it is (settings of the service). Reading it again needs the right.
 - **The kiosk** follows `frontdesk.kiosk.updated` and no longer asks every four seconds. When the connection is gone, it says so as today, and asks
   once when it is back.
 - **The import** reads when it opens. What changes meanwhile is refused by the saves, each with its own check.

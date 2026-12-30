@@ -183,9 +183,9 @@ namespace OpenPmsDental {
 				if(hasSheetFromDb) {
 					//We need to refresh SheetCur with the sheet from the database due to signature printing.
 					//Without this line, a user could create a new sheet, sign it, click print and the signature would not show correctly.
-					DisposeOfImages();
-					SheetCur=Sheets.GetSheet(SheetCur.SheetNum);
-					LoadImages();
+					if(!TryReadSavedSheet(isWithImages:true)) {
+						return;
+					}
 				}
 			}
 			//whether this is a new sheet, or one pulled from the database,
@@ -195,11 +195,9 @@ namespace OpenPmsDental {
 			string strEmailAddress="";
 			string subject=SheetCur.Description.ToString();
 			if(SheetCur.PatNum!=0 && SheetCur.SheetType!=SheetTypeEnum.DepositSlip) {
-				patient=Patients.GetPat(SheetCur.PatNum);
+				patient=GetPatientOfSheet();
 				if(SheetCur.SheetType==SheetTypeEnum.LabSlip) {
-					SheetParameter sheetParamLabCaseNum=SheetParameter.GetParamByName(SheetCur.Parameters,"LabCaseNum");//auto populate lab email.
-					LabCase labCase=LabCases.GetOne(PIn.Long(sheetParamLabCaseNum.ParamValue.ToString()));
-					strEmailAddress=Laboratories.GetOne(labCase.LaboratoryNum).Email;
+					strEmailAddress=GetLabEmail();//auto populate lab email.
 				}
 				else if(patient.Email!="") {
 					strEmailAddress=patient.Email;
@@ -222,7 +220,7 @@ namespace OpenPmsDental {
 					if(referral !=null && referral.EMail!="") {
 						strEmailAddress=referral.EMail;
 					}
-					subject=Lan.g(this,"RE: ")+Patients.GetLim(SheetCur.PatNum).GetNameLF();
+					subject=Lan.g(this,"RE: ")+GetPatientOfSheet()?.GetNameLF();
 				}
 			}
 			string pdfFile=EmailSheet(strEmailAddress,subject);
@@ -262,8 +260,8 @@ namespace OpenPmsDental {
 				if(!OkToSaveBecauseNoOtherEdits() || !TryToSaveData(isRequiredSkipped:true)) {
 					return;
 				}
-				if(hasSheetFromDb && SheetCur.SheetType!=SheetTypeEnum.TreatmentPlan) {
-					SheetCur=Sheets.GetSheet(SheetCur.SheetNum);
+				if(hasSheetFromDb && SheetCur.SheetType!=SheetTypeEnum.TreatmentPlan && !TryReadSavedSheet()) {
+					return;
 				}
 			}
 			string filePathAndName;
@@ -324,18 +322,11 @@ namespace OpenPmsDental {
 				if(!OkToSaveBecauseNoOtherEdits() || !TryToSaveData(isRequiredSkipped:true)) {
 					return;
 				}
-				if(hasSheetFromDb) {
-					//We need to refresh SheetCur with the sheet from the database due to signature printing.
-					//Without this line, a user could create a new sheet, sign it, click print and the signature would not show correctly.
-					SheetCur=Sheets.GetSheet(SheetCur.SheetNum);
+				//We need to refresh SheetCur with the sheet from the database due to signature printing.
+				//Without this line, a user could create a new sheet, sign it, click print and the signature would not show correctly.
+				if(hasSheetFromDb && !TryReadSavedSheet()) {
+					return;
 				}
-			}
-			if(SheetCur==null) {
-				//sheet was deleted.
-				MsgBox.Show(this,"The sheet has been deleted.");
-				DialogResult=DialogResult.Cancel;
-				Close();
-				return;
 			}
 			if(IsStatement) {
 				SheetPrinting.Print(SheetCur,DataSet_,1,IsRxControlled,StatementCur,MedLabCur);
@@ -381,9 +372,9 @@ namespace OpenPmsDental {
 				if(hasSheetFromDb) {
 					//We need to refresh SheetCur with the sheet from the database due to signature printing.
 					//Without this line, a user could create a new sheet, sign it, click print and the signature would not show correctly.
-					DisposeOfImages();
-					SheetCur=Sheets.GetSheet(SheetCur.SheetNum);
-					LoadImages();
+					if(!TryReadSavedSheet(isWithImages:true)) {
+						return;
+					}
 				}
 			}
 			//whether this is a new sheet, or one pulled from the database,
@@ -401,12 +392,10 @@ namespace OpenPmsDental {
 			if(SheetCur.PatNum!=0
 				&& SheetCur.SheetType!=SheetTypeEnum.DepositSlip) 
 			{
-				Patient patient=Patients.GetPat(SheetCur.PatNum);
+				Patient patient=GetPatientOfSheet();
 				if(SheetCur.SheetType==SheetTypeEnum.LabSlip) {
 					formSheetOutputFormat.IsForLab=true;//Changes label to "E-mail to Lab:"
-					SheetParameter sheetParamLabCaseNum=SheetParameter.GetParamByName(SheetCur.Parameters,"LabCaseNum");//auto populate lab email.
-					LabCase labCase=LabCases.GetOne(PIn.Long(sheetParamLabCaseNum.ParamValue.ToString()));
-					formSheetOutputFormat.EmailPatOrLabAddress=Laboratories.GetOne(labCase.LaboratoryNum).Email;
+					formSheetOutputFormat.EmailPatOrLabAddress=GetLabEmail();//auto populate lab email.
 				}
 				else if(patient.Email!="") {
 					formSheetOutputFormat.EmailPatOrLabAddress=patient.Email;
@@ -471,7 +460,7 @@ namespace OpenPmsDental {
 			}
 			if((SheetCur.SheetType==SheetTypeEnum.ReferralSlip || SheetCur.SheetType==SheetTypeEnum.ReferralLetter) && formSheetOutputFormat.Email2) {
 				//subject will work even if patnum invalid
-				pdfFile=EmailSheet(formSheetOutputFormat.Email2Address,Lan.g(this,"RE: ")+Patients.GetLim(SheetCur.PatNum).GetNameLF());
+				pdfFile=EmailSheet(formSheetOutputFormat.Email2Address,Lan.g(this,"RE: ")+GetPatientOfSheet()?.GetNameLF());
 			}
 			if(SheetCur.SheetType==SheetTypeEnum.Statement && SaveStatementToDocDelegate!=null) {
 				SaveStatementToDocDelegate(StatementCur,SheetCur,DataSet_,pdfFile);
@@ -1522,7 +1511,7 @@ namespace OpenPmsDental {
 			string fileName;
 			string filePathAndName;
 			EmailAddress emailAddress;
-			Patient patient=Patients.GetPat(SheetCur.PatNum);
+			Patient patient=GetPatientOfSheet();
 			if(patient==null) {
 				emailAddress=EmailAddresses.GetNewEmailDefault(Security.CurUser.UserNum,Clinics.ClinicNum);
 			}
@@ -2747,7 +2736,7 @@ namespace OpenPmsDental {
 			if(listDefsImageCat.IsNullOrEmpty()) {
 				return true;
 			}
-			Patient patient=Patients.GetPat(SheetCur.PatNum);
+			Patient patient=GetPatientOfSheet();
 			string tempFile=PrefC.GetRandomTempFile(".pdf");
 			SheetPrinting.CreatePdf(SheetCur,tempFile,StatementCur);
 			//Check for an explicit image category to potentially override the autosave category.

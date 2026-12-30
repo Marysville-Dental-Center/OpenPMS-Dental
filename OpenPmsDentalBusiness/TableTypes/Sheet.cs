@@ -85,6 +85,16 @@ namespace OpenPmsDentalBusiness{
 		[XmlIgnore]
 		public List<SheetField> SheetFields;
 
+		///<summary>READS-FORMS: the rows of its grids of procedures as the OpenPMS API gave them with the sheet, by the grid's name. Null: they are read from the database when they are drawn.</summary>
+		[XmlIgnore]
+		[JsonIgnore]
+		public Dictionary<string,List<Api.SheetGridRowsItem>> DictGrids { get; set; }
+
+		///<summary>READS-FORMS: not a column. Of a lab slip that the OpenPMS API answered: the laboratory's e-mail address, "" when it has none. Null: not known.</summary>
+		[XmlIgnore]
+		[JsonIgnore]
+		public string LaboratoryEmail { get; set; }
+
 		///<summary>Vertical height per page taking into account the IsLandscape flag.</summary>
 		public int HeightPage {
 			get {

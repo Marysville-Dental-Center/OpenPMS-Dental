@@ -108,6 +108,9 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 				ApiResponse<JsonObject> apiResponse=ImagesCalls.Save<JsonObject>(this,ApiOperations.SaveSheet,body,eTag:sheet.IsNew ? "" : _eTag,what:What,
 					listSigners:listSigners);
 				TakeStored(apiResponse.Value!,apiResponse.ETag,ApiOperations.SaveSheet);
+				if(PatientFormsReads.IsOn) {
+					FormReads.TakeBeside(sheet,ApiOperations.SaveSheet,apiResponse.Value!);
+				}
 			}
 			SheetSaves.Take(sheet,_sheetStored!,_listSheetFieldsStored);
 			_dateTEditedSeen=_sheetStored!.DateTSheetEdited;

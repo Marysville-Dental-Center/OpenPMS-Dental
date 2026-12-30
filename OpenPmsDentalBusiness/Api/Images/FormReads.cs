@@ -2,6 +2,7 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Data;
 using System.Linq;
 using System.Text.Json;
@@ -97,7 +98,24 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			}
 			DbSheet sheet=ImagesCalls.ToRow<DbSheet>(answer["Sheet"],ApiOperations.GetSheetWhole,"Sheet");
 			SheetFields.GetFieldsAndParameters(sheet,ImagesCalls.ToRows<DbSheetField>(answer["Fields"],ApiOperations.GetSheetWhole,"Fields"));
+			TakeBeside(sheet,ApiOperations.GetSheetWhole,answer);
 			return sheet;
+		}
+
+		///<summary>What an answer has beside the sheet and its fields, and the program would ask for when it draws or sends it.</summary>
+		internal static void TakeBeside(DbSheet sheet,ApiOperation apiOperation,JsonObject answer) {
+			sheet.DictGrids=ReadGrids(apiOperation,answer["Grids"]);
+			sheet.LaboratoryEmail=(string?)answer["LaboratoryEmail"];
+		}
+
+		///<summary>By the name of their field. Left out when the sheet has none.</summary>
+		private static Dictionary<string,List<SheetGridRowsItem>> ReadGrids(ApiOperation apiOperation,JsonNode? jsonNode) {
+			try {
+				return (jsonNode?.Deserialize<List<SheetGrid>>(ApiJson.Options)??new List<SheetGrid>()).GroupBy(x => x.FieldName).ToDictionary(x => x.Key,x => x.First().Rows);
+			}
+			catch(Exception ex) when(ex is JsonException || ex is InvalidOperationException) {
+				throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,"Grids");//the reason could quote a value
+			}
 		}
 
 		///<summary>With its fields, as EForms.GetEForm gives it. Null when there is none.</summary>
