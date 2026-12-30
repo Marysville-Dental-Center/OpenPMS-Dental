@@ -284,6 +284,34 @@ namespace OpenPmsDental {
 			return patient;
 		}
 
+		///<summary>CLICKS: the patient on the screen, read again without the window waiting. Until the answer is there, and when there is none, they stay as they are. False: it is somebody else, or patients are not
+		///read through the API.</summary>
+		private bool TryRefreshPatientBehind(long patNum) {
+			if(!OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.IsOn() || patNum==0 || _patient?.PatNum!=patNum) {
+				return false;
+			}
+			ReadPatientBehind(patNum);
+			return true;
+		}
+
+		private async void ReadPatientBehind(long patNum) {
+			Patient? patient;
+			try {
+				patient=await System.Threading.Tasks.Task.Run(() => Patients.GetPat(patNum));
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("Appointments: the patient could not be read again after a save: "+ex.ToLogLine());
+				return;
+			}
+			if(IsDisposed || patient==null || _patient?.PatNum!=patNum) {//another one was chosen meanwhile
+				return;
+			}
+			_patient=patient;
+			Plugins.HookAddCode(this,"ContrAppt.RefreshModuleDataPatient_end");
+			LeavePatientWhoIsGone();
+			RefreshModuleScreenButtonsRight();
+		}
+
 		private AppointmentPeriodRow? GetRowShown(long aptNum) {
 			return _appointmentPeriodScreen?.Shown is AppointmentPeriodData appointmentPeriodData && appointmentPeriodData.DictRows.TryGetValue(aptNum,out AppointmentPeriodRow? appointmentPeriodRow) ? appointmentPeriodRow : null;
 		}

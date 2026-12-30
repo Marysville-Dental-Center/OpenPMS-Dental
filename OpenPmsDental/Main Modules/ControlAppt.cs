@@ -130,7 +130,7 @@ namespace OpenPmsDental {
 			formApptEdit.ShowDialog();
 			if(formApptEdit.DialogResult==DialogResult.OK && AppointmentCalls.IsOn()) {//MA-ROUTE-APPT: fitted into its place by its save
 				Routed_ShowPlacement(contrApptPanel.SelectedAptNum);
-				ModuleSelected(patnum);
+				ModuleSelected(patnum,isPatientBehind:true);
 			}
 			else if(formApptEdit.DialogResult==DialogResult.OK) {//appt already saved or deleted inside that window
 				Appointment appointment=Appointments.GetOneApt(contrApptPanel.SelectedAptNum);
@@ -3057,7 +3057,8 @@ namespace OpenPmsDental {
 		public event EventHandler<long> ModuleRefreshed;
 
 		///<summary>Refreshes the module for the passed in patient.  A patNum of 0 is acceptable.  Any ApptNums within listPinApptNums will get forcefully added to the main DataSet for the appointment module.</summary>
-		public void ModuleSelected(long patNum,List<long> listPinApptNums=null,List<long> listOpNums=null,List<long> listProvNums=null){
+		///<param name="isPatientBehind">CLICKS: this patient is on the screen already, and what the save changed about them comes without the window waiting for it.</param>
+		public void ModuleSelected(long patNum,List<long> listPinApptNums=null,List<long> listOpNums=null,List<long> listProvNums=null,bool isPatientBehind=false){
 			LayoutControls();
 			if(IsHqNoneView()) {
 				_appointmentPeriodScreen?.Pause();
@@ -3068,7 +3069,9 @@ namespace OpenPmsDental {
 					SetWeeklyView(true,skipModuleSelection:true);//in case they changed the pref for start day of week
 				}
 				PeriodAsk(listPinApptNums);//CLICKS: on its way while this thread waits for the patient
-				RefreshModuleDataPatientChecked(patNum);
+				if(!isPatientBehind || !TryRefreshPatientBehind(patNum)) {
+					RefreshModuleDataPatientChecked(patNum);
+				}
 				RefreshModuleScreenButtonsRight();
 			}
 			else {
@@ -3106,6 +3109,10 @@ namespace OpenPmsDental {
 		///<summary>RefreshModuleDataPatient, and no patient at all when this one was deleted or archived meanwhile.</summary>
 		private void RefreshModuleDataPatientChecked(long patNum) {
 			RefreshModuleDataPatient(patNum);
+			LeavePatientWhoIsGone();
+		}
+
+		private void LeavePatientWhoIsGone() {
 			if(_patient!=null && _patient.PatStatus==PatientStatus.Deleted) {
 				MsgBox.Show("Selected patient has been deleted by another workstation.");
 				PatientL.RemoveFromMenu(_patient.PatNum);

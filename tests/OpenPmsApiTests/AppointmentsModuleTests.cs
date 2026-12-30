@@ -357,6 +357,32 @@ namespace OpenPmsApi.Tests {
 			});
 		}
 
+		///<summary>CLICKS: after Edit Appointment's save the patient on the screen is read again, and the window does not wait for it.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AfterASave_ThePatientOnTheScreen_IsReadBehind() {
+			WindowRig.Run(() => {
+				using ModuleRig moduleRig=new ModuleRig(isApi:true);
+				moduleRig.ShowDay(_date);
+				Func<ApiArea,bool>? funcBefore=ApiRouting.FuncIsReadRoutedOverride;
+				ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Patients || funcBefore!(x);
+				try {
+					long patNum=_dictAppointments["Anna"].PatNum;
+					moduleRig.Module.RefreshModuleDataPatient(patNum);
+					Patient patientShown=WindowRig.Get<Patient>(moduleRig.Module,"_patient");
+					moduleRig.Kit!.Server.ClearRequests();
+					moduleRig.Module.ModuleSelected(patNum,isPatientBehind:true);
+					Assert.AreSame(patientShown,WindowRig.Get<Patient>(moduleRig.Module,"_patient"),"the window did not wait");
+					moduleRig.WaitUntil(() => !ReferenceEquals(patientShown,WindowRig.Get<Patient>(moduleRig.Module,"_patient")),"the patient");
+					Assert.AreEqual(patNum,WindowRig.Get<Patient>(moduleRig.Module,"_patient").PatNum);
+					Assert.AreEqual(1,moduleRig.GetCalls().Count(x => x=="GET /patients/"+patNum));
+				}
+				finally {
+					ApiRouting.FuncIsReadRoutedOverride=funcBefore;
+				}
+			});
+		}
+
 		///<summary>From a list, for an appointment of another day: it comes with the day, once, and the production of the day stays that of the day (port note, part D, 1).</summary>
 		[TestMethod]
 		[Timeout(180000)]

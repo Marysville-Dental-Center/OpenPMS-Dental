@@ -36,6 +36,8 @@ namespace OpenPmsDental {
 		private bool _isShownDeleted;
 		///<summary>Tried for the patient shown, and not in step since: not tried again at each refresh.</summary>
 		private bool _isInStepTried;
+		///<summary>BringInStep's save is on its way: what is shown changes with its answer.</summary>
+		private bool _isBeingBroughtInStep;
 
 		///<summary>READS-ASOF: until when what is shown is known to be right, for the line across the main window; null while nothing is, or the module is read from the database.</summary>
 		public ApiShownAsOf? ShownAsOf => IsReadThroughApi ? _apiScreenTreat?.ShownAsOf : null;
@@ -53,7 +55,7 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Somebody was chosen, and the answer is on its way: there is nobody yet to work on. The grids and toolbars raise nothing then (HeldCommands).</summary>
-		public bool IsHoldingCommands => IsReadThroughApi && PatientCur==null && _apiScreenTreat?.Question!=null;
+		public bool IsHoldingCommands => _isBeingBroughtInStep || (IsReadThroughApi && PatientCur==null && _apiScreenTreat?.Question!=null);
 
 		///<summary>Around what a handler saves: the answer of a save brings the module. Null, which does nothing, while the module is read from the database.</summary>
 		private ApiSaveScope? SavesOfTreat() {
@@ -397,15 +399,26 @@ namespace OpenPmsDental {
 			BringInStep(patNum);
 		}
 
-		///<summary>The plans, or the stored estimates of the active one, are behind the procedures: they are stored once, behind the open screen, and the answer brings the module again. Only as of today, as ever.</summary>
-		private void BringInStep(long patNum) {
+		///<summary>The plans, or the stored estimates of the active one, are behind the procedures: they are stored once, behind the open screen, and the answer brings the module again. Only as of today, as ever.
+		///CLICKS: the window does not wait for it; until the answer is there no command works on the rows before it (IsHoldingCommands).</summary>
+		private async void BringInStep(long patNum) {
 			TreatPlanModuleData? treatPlanModuleData=_apiScreenTreat?.Shown;
 			if(treatPlanModuleData==null || treatPlanModuleData.IsInStep || treatPlanModuleData.Question.PatNum!=patNum || treatPlanModuleData.Question.DateAsOf!=null || _isInStepTried || !TreatPlanCalls.IsOn()) {
 				return;
 			}
 			_isInStepTried=true;
-			using ApiSaveScope? apiSaveScope=SavesOfTreat();
-			TreatPlansL.ShowNotInStep(gridPlans,TreatPlanSaves.Synchronize(patNum,isStoringEstimates:true));
+			_isBeingBroughtInStep=true;
+			string textNotInStep;
+			try {
+				using ApiSaveScope? apiSaveScope=SavesOfTreat();
+				textNotInStep=await System.Threading.Tasks.Task.Run(() => TreatPlanSaves.Synchronize(patNum,isStoringEstimates:true));//it says what went wrong, and does not throw
+			}
+			finally {
+				_isBeingBroughtInStep=false;
+			}
+			if(!IsDisposed && _apiScreenTreat?.Question?.PatNum==patNum) {
+				TreatPlansL.ShowNotInStep(gridPlans,textNotInStep);
+			}
 		}
 
 		private void PatientIsGone(long patNum) {
