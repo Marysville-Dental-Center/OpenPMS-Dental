@@ -228,13 +228,16 @@ nothing but lists and answers that are routed already.
 
 ## 13. The summary of care
 
-`EhrCCD` makes the document of a patient's whole record (summary of care, clinical summary, electronic copy, patient export) and reads a received one. It reads each list of the patient once, through the readers that the windows use; what was asked row by row is asked at once:
+`EhrCCD` makes the document of a patient's whole record (summary of care, clinical summary, electronic copy, patient export) and reads a received one. It reads each list of the patient once (the problems for each of their two sections), through the readers that the windows use; what was asked row by row is asked at once:
 
 - **Codes.** SNOMED CT, LOINC and ICD-10 codes of a section are asked for in one call before they are looked up, and a code that several places name is asked for once in a document (`CodeSystemReads.Remember`, `Prepare`). CPT and HCPCS have no question for several codes.
 - **Laboratory results** take their orders from one list, and the list of units is read once instead of for each number.
-- **Vaccine codes** come from `listCvxs`.
+- **Vaccine codes** come from `listCvxs`, which has no question for several codes: for a document the list is read whole, once, however many vaccines there are.
+- **Rows without an order** (allergies, problems, laboratory results) stand in the document by their numbers. The database gave them as they were stored, which is the same unless rows were deleted before.
 - **The patient of a received document** is found by `searchPatients`, with the program's own rule afterwards: the whole last and first name and the birthday; capitals, accents and the kind of apostrophe do not count, and an archived patient is not taken. The names stand in the body of
   the question, never in an address.
 
 **Not to be switched on before `listPatientRaces` names each race** (`Description`, `HeirarchicalCode`, `IsEthnicity`) and is open to somebody with the Chart alone (`PatientRaceReads`, `FALLBACK until`): until then the answer is refused as incomplete, so that no document says that a patient has no race on record. For the program's own three codes (race declined, ethnicity declined, multiracial) both texts are empty: their words are the program's.
 Rights and the lines of the audit trail are as before; Social Security number and birthday come unmasked only by the way that writes who saw them (`PatientRows.WithHiddenValues`).
+
+`SummaryOfCareTests` makes the whole document of six made-up charts from the database and through the API, with no question to the tables of the patient or of the codes, and none asked twice.

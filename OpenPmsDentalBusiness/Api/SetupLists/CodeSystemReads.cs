@@ -15,12 +15,20 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		///<summary>What this thread has asked while somebody remembers; null else.</summary>
 		[ThreadStatic]
 		private static Dictionary<(Type,string),TableBase?>? _dictRemembered;
+		///<summary>With it: the lists that were read whole.</summary>
+		[ThreadStatic]
+		private static Dictionary<Type,object>? _dictListsRemembered;
 
 		///<summary>READS-CLINICAL: until it is disposed, this thread asks for each code once, also for one that does not exist: for a document that names the same codes in several places.</summary>
 		public static IDisposable Remember() {
 			Dictionary<(Type,string),TableBase?>? dictBefore=_dictRemembered;
+			Dictionary<Type,object>? dictListsBefore=_dictListsRemembered;
 			_dictRemembered??=new Dictionary<(Type,string),TableBase?>();
-			return new Remembering(() => _dictRemembered=dictBefore);
+			_dictListsRemembered??=new Dictionary<Type,object>();
+			return new Remembering(() => {
+				_dictRemembered=dictBefore;
+				_dictListsRemembered=dictListsBefore;
+			});
 		}
 
 		private sealed class Remembering:IDisposable {
@@ -47,6 +55,19 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			}
 			List<T> listRows=GetByCodes(listCodes,funcFilter);
 			listCodes.ForEach(x => dictRemembered[(typeof(T),x)]=listRows.Find(y => DatabaseText.IsSame(funcCode(y),x)));
+		}
+
+		///<summary>For a short list whose service has no question for several codes: read whole, once while somebody remembers. Null while nobody does.</summary>
+		public static List<T>? GetWholeIfRemembering<T>(Func<List<T>> funcRead) where T:TableBase {
+			Dictionary<Type,object>? dictLists=_dictListsRemembered;
+			if(dictLists==null) {
+				return null;
+			}
+			if(!dictLists.TryGetValue(typeof(T),out object? listRows)) {
+				listRows=funcRead();
+				dictLists[typeof(T)]=listRows;
+			}
+			return (List<T>)listRows;
 		}
 
 		///<summary>The first row of the code; null when there is none, or no code.</summary>

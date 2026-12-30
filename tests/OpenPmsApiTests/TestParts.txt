@@ -21,6 +21,7 @@
 1 OpenPmsApi.Tests.ClaimsToSendReadTests
 1 OpenPmsApi.Tests.ClinicalEhrTests
 1 OpenPmsApi.Tests.ClinicalReadsTests
+1 OpenPmsApi.Tests.SummaryOfCareTests
 1 OpenPmsApi.Tests.CommClientTests
 1 OpenPmsApi.Tests.DepositReadTests
 1 OpenPmsApi.Tests.DictationKeptTests

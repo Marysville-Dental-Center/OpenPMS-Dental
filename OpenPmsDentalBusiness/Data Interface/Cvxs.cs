@@ -177,7 +177,10 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Null without a code, for which nobody is asked.</summary>
 		private static Cvx GetByCodeApi(string cvxCode) {
 			Meth.NoCheckMiddleTierRole();
-			return string.IsNullOrWhiteSpace(cvxCode) ? null : ListApi(cvxCode.TrimEnd()).Find(x => DatabaseText.IsSame(x.CvxCode,cvxCode));
+			if(string.IsNullOrWhiteSpace(cvxCode)) {
+				return null;
+			}
+			return (Api.SetupLists.CodeSystemReads.GetWholeIfRemembering(() => ListApi(null))??ListApi(cvxCode.TrimEnd())).Find(x => DatabaseText.IsSame(x.CvxCode,cvxCode));
 		}
 
 		///<summary>Whether the practice's list has any.</summary>
