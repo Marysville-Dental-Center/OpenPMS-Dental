@@ -669,7 +669,7 @@ namespace OpenPmsDental{
 				}
 				OpenPmsDentalBusiness.Screen screenOpened=_listScreens[i].Copy();
 				//Don't unintelligently overwrite the screen's values.  They may have entered in patient information not pertaining to the screen such as address.
-				if (patient.Birthdate!=DateTime.MinValue) {
+				if (patient.IsBirthdateTold && patient.Birthdate!=DateTime.MinValue) {
 					_listScreens[i].Birthdate=patient.Birthdate;
 					_listScreens[i].Age=(byte)patient.Age;
 				}

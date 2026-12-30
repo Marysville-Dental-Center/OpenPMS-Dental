@@ -17,6 +17,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 
 		///<summary>Creates the Message object and fills it with data.</summary>
 		public void InitializeEcw(long aptNum,long provNum,Patient pat,string pdfDataAsBase64,string pdfDescription,bool justPDF,List<Procedure> listProcs){
+			pat=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(pat,OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Message);
 			msg=new MessageHL7(MessageTypeHL7.DFT);
 			MSH();
 			EVN();

@@ -151,7 +151,7 @@ namespace ApiTrialTests.Reads {
 						: apiOperation==ApiOperations.CountUnusedInsPlans ? new JsonObject { ["Count"]=GetNums(mySqlConnection,"SELECT COUNT(*) FROM insplan LEFT JOIN inssub ON inssub.PlanNum=insplan.PlanNum "
 							+"WHERE inssub.InsSubNum IS NULL AND insplan.IsHidden=0")[0] }
 						: apiOperation==ApiOperations.ListUserodApptViews ? MakeUserViews(mySqlConnection,dictQuery)
-						: AnswerInsPayments(mySqlConnection,apiOperation,path,dictQuery)??AnswerAccountPayments(mySqlConnection,apiOperation,path,dictQuery)??AnswerPayPlans(mySqlConnection,apiOperation,path,dictQuery)??AnswerOrtho(mySqlConnection,apiOperation,path,dictQuery)??MakePage(mySqlConnection,_arrayTables.Single(x => x.List!.OperationId==apiOperation.OperationId),dictQuery);
+						: AnswerInsPayments(mySqlConnection,apiOperation,path,dictQuery)??AnswerAccountPayments(mySqlConnection,apiOperation,path,dictQuery)??AnswerPayPlans(mySqlConnection,apiOperation,path,dictQuery)??AnswerOrtho(mySqlConnection,apiOperation,path,dictQuery)??AnswerPlain(mySqlConnection,apiOperation,path,dictQuery)??MakePage(mySqlConnection,_arrayTables.Single(x => x.List!.OperationId==apiOperation.OperationId),dictQuery);
 					if(jsonObject["code"]!=null) {
 						return MakeAnswer((int)jsonObject["status"]!,jsonObject,"application/problem+json");
 					}

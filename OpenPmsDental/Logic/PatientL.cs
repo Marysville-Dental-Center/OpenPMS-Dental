@@ -137,7 +137,7 @@ namespace OpenPmsDental{
 				retVal+=" - "+patient.PatNum.ToString();
 			}
 			else if(PrefC.GetLong(PrefName.ShowIDinTitleBar)==3) {
-				if(patient.Birthdate.Year>1880 && !Patients.IsBirthdateHidden()) {//the title has no View, so nothing in its place
+				if(!Patients.IsBirthdateHidden() && patient.IsBirthdateTold && patient.Birthdate.Year>1880) {//the title has no View, so nothing in its place
 					retVal+=" - "+patient.Birthdate.ToShortDateString();
 				}
 			}
@@ -199,7 +199,7 @@ namespace OpenPmsDental{
 				retVal+=" - "+_patientSelected.PatNum.ToString();
 			}
 			else if(PrefC.GetLong(PrefName.ShowIDinTitleBar)==3) {
-				if(_patientSelected.Birthdate.Year>1880 && !Patients.IsBirthdateHidden()) {
+				if(!Patients.IsBirthdateHidden() && _patientSelected.IsBirthdateTold && _patientSelected.Birthdate.Year>1880) {
 					retVal+=" - "+_patientSelected.Birthdate.ToShortDateString();
 				}
 			}

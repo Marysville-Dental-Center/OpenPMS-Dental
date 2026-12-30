@@ -1646,8 +1646,8 @@ namespace OpenPmsDental {
 		#region Methods - Show
 		private string GetBannerText() {
 			string text=_patient.GetNameLF();
-			if(_patient.Birthdate.Year>1880) {
-				text+="  |  "+Lan.g(this,"DOB")+" "+_patient.Birthdate.ToShortDateString();
+			if(!_patient.IsBirthdateTold || _patient.Birthdate.Year>1880) {
+				text+="  |  "+Lan.g(this,"DOB")+" "+Patients.GetBirthdateForPrint(_patient);
 			}
 			text+="  |  "+Lan.g(this,"Patient")+" "+_patient.PatNum.ToString();//CHART-PATNUM: the patient number staff use, never the chart number
 			text+="      "+(_mount==null ? Lan.g(this,"Quick photos") : _mount.Description)+"  |  "+DateTime.Today.ToShortDateString();

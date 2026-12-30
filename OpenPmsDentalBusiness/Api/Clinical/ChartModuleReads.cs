@@ -324,9 +324,7 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 				if(!_dictMemberFacts.TryGetValue(patient.PatNum,out PatientMemberFacts? patientMemberFacts)) {
 					throw ApiRowValues.MakeInvalidAnswer(_operationId,nameof(ChartModule.MemberFacts));
 				}
-				if(patient.Birthdate.Year<1880) {//left out for a user who may not see it; the age is told all the same
-					patient.AgeTold=patientMemberFacts.AgeYears;
-				}
+				PatientsArea.PatientEditReads.TakeAge(patient,patientMemberFacts.AgeYears);
 			}
 			_patientData.PatNum=Question.PatNum;
 			_patientData.ListPatients=listPatients;

@@ -12,6 +12,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Returns a message string used to place a patient or guarantor account with TSI for collection.</summary>
 		public static string GeneratePlacement(PatAging patAge,string clientID,TsiServiceType serviceType) {
+			using System.IDisposable keptWhole=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.KeepWhole(OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Collections);
 			Family fam=Patients.GetFamily(patAge.PatNum);
 			Patient pat=fam.ListPats.FirstOrDefault(x => x.PatNum==patAge.PatNum);
 			Patient guar=fam.ListPats[0];

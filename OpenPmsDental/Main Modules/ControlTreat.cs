@@ -1852,7 +1852,7 @@ namespace OpenPmsDental{
 			}
 			paragraph.AddText(text);
 			paragraph.AddLineBreak();
-			text=PatientCur.GetNameFLFormal()+", DOB "+PatientCur.Birthdate.ToShortDateString();
+			text=PatientCur.GetNameFLFormal()+", DOB "+Patients.GetBirthdateForPrint(PatientCur);
 			paragraph.AddText(text);
 			paragraph.AddLineBreak();
 			if(gridPlans.SelectedIndices[0]>0){//not the default plan

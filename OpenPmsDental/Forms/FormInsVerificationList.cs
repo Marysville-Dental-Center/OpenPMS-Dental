@@ -146,14 +146,14 @@ namespace OpenPmsDental {
 			Patient patientSubscriberVerify=Patients.GetPat(insSubVerify.Subscriber);
 			if(patientSubscriberVerify!=null) {
 				textSubscriberName.Text=patientSubscriberVerify.GetNameFL();
-				_patientFieldBoxSubscriberBirthdate.Set(PatientFieldShown.Birthdate(patientSubscriberVerify.PatNum,patientSubscriberVerify.Birthdate,
+				_patientFieldBoxSubscriberBirthdate.Set(PatientFieldShown.Birthdate(patientSubscriberVerify,
 					OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.InsVerificationList));
-				_patientFieldBoxSubscriberSSN.Set(PatientFieldShown.Ssn(patientSubscriberVerify.PatNum,patientSubscriberVerify.SSN,
+				_patientFieldBoxSubscriberSSN.Set(PatientFieldShown.Ssn(patientSubscriberVerify.PatNum,patientSubscriberVerify.SsnShown,
 					OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.InsVerificationList));
 			}
 			FillInsuranceDisplay(InsPlans.GetPlan(insSubVerify.PlanNum,null));
 			Patient patientVerify=Patients.GetPat(insVerifyGridObject.GetPatNum());
-			_patientFieldBoxPatBirthdate.Set(PatientFieldShown.Birthdate(patientVerify.PatNum,patientVerify.Birthdate,
+			_patientFieldBoxPatBirthdate.Set(PatientFieldShown.Birthdate(patientVerify,
 				OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.InsVerificationList));
 			if(insVerifyGridObject.IsOnlyInsRow()) {
 				textInsVerifyReadOnlyNote.Text=_insVerifyGridObjectRowSelected.InsVerifyPlan.Note;

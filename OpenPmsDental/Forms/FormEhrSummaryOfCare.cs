@@ -495,6 +495,7 @@ namespace OpenPmsDental {
 #region OldCode
 /*
 		public static StringBuilder GenerateCCD(Patient pat) {
+			pat=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(pat,OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Message);
 			XmlWriterSettings xmlSettings=new XmlWriterSettings();
 			xmlSettings.Encoding=Encoding.UTF8;
 			xmlSettings.OmitXmlDeclaration=true;

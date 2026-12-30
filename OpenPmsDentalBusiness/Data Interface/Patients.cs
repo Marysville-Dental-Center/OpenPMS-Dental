@@ -1269,6 +1269,18 @@ namespace OpenPmsDentalBusiness {
 			return PatientLinks.ArePatientsClonesOfEachOther(patNum1,patNum2);
 		}
 
+		///<summary>For a text that names neither field: the row with empty ones, so that nothing is asked for them.</summary>
+		private static Patient WithoutHiddenValues(Patient patient) {
+			Meth.NoCheckMiddleTierRole();
+			if(patient.IsBirthdateTold && !patient.IsSsnMasked) {
+				return patient;
+			}
+			Patient patientCopy=patient.Copy();
+			PatientEditReads.TellBirthdate(patientCopy,DateTime.MinValue);
+			patientCopy.SSN="";
+			return patientCopy;
+		}
+
 		///<summary>Replaces all patient fields in the given message with the given patient's information.  Returns the resulting string.
 		///Replaces: [FName], [LName], [LNameLetter], [NameF], [NameFL], [PatNum], 
 		///[ChartNumber], [HmPhone], [WkPhone], [WirelessPhone], [ReferredFromProvNameFL], etc.</summary>
@@ -1276,6 +1288,7 @@ namespace OpenPmsDentalBusiness {
 			if(pat==null) {
 				return message;
 			}
+			pat=message.Contains("[Birthdate") || message.Contains("[SSN]") ? PatientRows.WithHiddenValues(pat,HiddenValuesFor.Letter) : WithoutHiddenValues(pat);
 			//Use patient's preferred name if they have one, otherwise default to first name.
 			string strPatPreferredOrFName=pat.FName;
 			if(!string.IsNullOrWhiteSpace(pat.Preferred)) {
@@ -1494,6 +1507,9 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Most modules pull this data when refreshing family info for patients.  It is essential that we include deleted patients to avoid concurrency issues.  Not including deleted patients will crash OD when switching between modules after a patient has been deleted by another workstation.</summary>
 		public static List<Family> GetFamilies(List<long> listPatNums) {
+			if(listPatNums!=null && PatientRows.IsOn()) {//PLAIN-READS
+				return PatientRows.GetFamilies(listPatNums);
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Family>>(MethodBase.GetCurrentMethod(),listPatNums);
 			}
@@ -1566,6 +1582,9 @@ namespace OpenPmsDentalBusiness {
 		public static Patient GetPat(long patNum) {
 			if(patNum==0) {
 				return null;
+			}
+			if(PatientRows.IsOn()) {//PLAIN-READS
+				return PatientRows.Get(patNum);
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Patient>(MethodBase.GetCurrentMethod(),patNum);
@@ -2228,6 +2247,9 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Used when filling appointments for an entire day. Gets a list of Pats, multPats, of all the specified patients.  Then, use GetOnePat to pull one patient from this list.  This process requires only one call to the database.</summary>
 		public static Patient[] GetMultPats(List<long> patNums) {
+			if(PatientRows.IsOn()) {//PLAIN-READS
+				return PatientRows.GetMany(patNums).ToArray();
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Patient[]>(MethodBase.GetCurrentMethod(),patNums);
 			}
@@ -2262,6 +2284,10 @@ namespace OpenPmsDentalBusiness {
 
 		/// <summary>Gets the most useful fields from the db for the given patnum.  If invalid PatNum, returns new Patient rather than null.</summary>
 		public static Patient GetLim(long patNum) {
+			if(patNum!=0 && PatientRows.IsOn()) {//PLAIN-READS
+				Patient patient=PatientRows.Get(patNum);
+				return patient==null ? new Patient() : PatientRows.ToLim(patient,PatientRows.ColumnsLim);
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<Patient>(MethodBase.GetCurrentMethod(),patNum);
 			}
@@ -2337,6 +2363,10 @@ namespace OpenPmsDentalBusiness {
 		public static List<Patient> GetLimForPats(List<long> listPatNums,bool doIncludeClinicNum=false) {
 			if(listPatNums==null || listPatNums.Count < 1) {
 				return new List<Patient>();
+			}
+			if(PatientRows.IsOn()) {//PLAIN-READS
+				List<string> listColumns=PatientRows.ColumnsLim.Where(x => x!=nameof(Patient.Birthdate) && (doIncludeClinicNum || x!=nameof(Patient.ClinicNum))).ToList();
+				return PatientRows.GetMany(listPatNums).ConvertAll(x => PatientRows.ToLim(x,listColumns));
 			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Patient>>(MethodBase.GetCurrentMethod(),listPatNums,doIncludeClinicNum);
@@ -4884,6 +4914,18 @@ namespace OpenPmsDentalBusiness {
 			return DOBFormatHelper(new DateTime(2000,10,10),true);
 		}
 
+		///<summary>A patient's birth date on a screen: hidden by the rule of Patients.FieldMask, and also when it is not on this computer, because the OpenPMS API did not tell it.</summary>
+		public static string GetBirthdateShown(Patient patient) {
+			Meth.NoCheckMiddleTierRole();
+			return patient.IsBirthdateTold ? GetBirthdateShown(patient.Birthdate) : GetBirthdateMask();
+		}
+
+		///<summary>On paper it is never hidden (owner, 2026-12-27).</summary>
+		public static string GetBirthdateForPrint(Patient patient) {
+			Meth.NoCheckMiddleTierRole();
+			return PatientRows.WithHiddenValues(patient,HiddenValuesFor.Paper).Birthdate.ToShortDateString();
+		}
+
 		///<summary>Whether this is a birth date hidden as DOBFormatHelper hides it (xx/xx/xxxx), all of it or a part (xx/xx/1980).</summary>
 		public static bool IsDOBMasked(string birthdate) {
 			Meth.NoCheckMiddleTierRole();
@@ -5056,7 +5098,7 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(CultureInfo.CurrentCulture.Name.EndsWith("CA")) {//Canadian. en-CA or fr-CA
 				if(patient.CanadianEligibilityCode==1//FT student
-					&& string.IsNullOrEmpty(patient.SchoolName) && (patient.AgeTold==null || patient.Birthdate.Year>=1880 ? patient.Birthdate.AddYears(18)<=DateTime.Today : patient.AgeTold>=18))
+					&& string.IsNullOrEmpty(patient.SchoolName) && (patient.AgeTold==null || (patient.IsBirthdateTold && patient.Birthdate.Year>=1880) ? patient.Birthdate.AddYears(18)<=DateTime.Today : patient.AgeTold>=18))
 				{
 					result.Msg="School should be entered if full-time student and patient is 18 or older.";
 					return result;
@@ -5202,7 +5244,7 @@ namespace OpenPmsDentalBusiness {
 				return "";
 			}
 			if(isHiddenFilled) {//READS-EDITPAT: the other system never gets a mask
-				patient=Api.PatientsArea.PatientEditReads.WithHiddenValues(patient);
+				patient=PatientRows.WithHiddenValues(patient,HiddenValuesFor.Message);
 			}
 			//new patients get the A04 ADT, updating existing patients we send an A08
 			MessageHL7 messageHL7=MessageConstructor.GenerateADT(patient,GetPat(patient.Guarantor),isNew ? EventTypeHL7.A04 : EventTypeHL7.A08);

@@ -137,6 +137,7 @@ namespace OpenPmsDentalBusiness {
 			DateTime date,out string warnings,bool canValidate=true) 
 		{
 			Medications.RefreshCache();
+			pat=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(pat,OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Message);
 			string strErrors="";
 			List<string> listWarnings=new List<string>();
 			if(canValidate) {

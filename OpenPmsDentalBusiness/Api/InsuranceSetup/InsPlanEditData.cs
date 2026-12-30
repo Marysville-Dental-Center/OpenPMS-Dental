@@ -402,10 +402,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 			if(patient==null) {
 				return new Family { ListPats=Array.Empty<Patient>() };
 			}
-			List<Patient> listPatients=ApiRows.List(new PatientFilter { Guarantor=patient.Guarantor }).OrderBy(x => x.PatNum!=x.Guarantor).ThenBy(x => x.Birthdate).ToList();
-			foreach(Patient patientFam in listPatients) {
-				patientFam.Age=Patients.DateToAge(patientFam.Birthdate);
-			}
+			List<Patient> listPatients=ApiRows.List(new PatientFilter { Guarantor=patient.Guarantor }).OrderBy(x => x.PatNum!=x.Guarantor).ThenBy(x => x.IsBirthdateTold ? x.Birthdate : DateTime.MinValue).ToList();
 			return new Family { ListPats=listPatients.ToArray() };
 		}
 

@@ -246,7 +246,7 @@ namespace OpenPmsDental{
 			//Guaranteed to be clicking on a valid row & column.
 			int rowClick=gridPat.PointToRow(_pointLastClicked.Y);
 			DateTime birthdate=DateTime.MinValue;
-			if(!SetupListsL.TrySave(() => birthdate=Patients.ViewBirthdate(_patient.PatNum,_patient.Birthdate,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.FamilyModule))) {
+			if(!SetupListsL.TrySave(() => birthdate=Patients.ViewBirthdate(_patient.PatNum,_patient.IsBirthdateTold ? _patient.Birthdate : DateTime.MinValue,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.FamilyModule))) {
 				return;//its line in the Audit Trail was not written: it stays masked
 			}
 			gridPat.BeginUpdate();
@@ -260,7 +260,7 @@ namespace OpenPmsDental{
 			//Guaranteed to be clicking on a valid row & column.
 			int rowClick=gridPat.PointToRow(_pointLastClicked.Y);
 			string ssn="";
-			if(!SetupListsL.TrySave(() => ssn=Patients.ViewSsn(_patient.PatNum,_patient.SSN,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.FamilyModule))) {
+			if(!SetupListsL.TrySave(() => ssn=Patients.ViewSsn(_patient.PatNum,_patient.SsnShown,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.FamilyModule))) {
 				return;//its line in the Audit Trail was not written: it stays masked
 			}
 			gridPat.BeginUpdate();
@@ -1216,11 +1216,11 @@ namespace OpenPmsDental{
 					#region SS#
 					case "SS#":
 						if(Patients.IsSsnHidden()) {
-							row.Cells.Add(Patients.SSNFormatHelper(_patient.SSN,true));
+							row.Cells.Add(Patients.SSNFormatHelper(_patient.SsnShown,true));
 							row.Tag="SS#";//Used later to tell if we're right clicking on the SSN row
 							break;
 						}
-						row.Cells.Add(Patients.SSNFormatHelper(_patient.SSN,false));
+						row.Cells.Add(Patients.SSNFormatHelper(_patient.SsnShown,false));
 						break;
 					#endregion SS#
 					#region State

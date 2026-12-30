@@ -41,9 +41,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 				if(!dictFacts.TryGetValue(patient.PatNum,out PatientMemberFacts? patientMemberFacts)) {
 					throw ApiRowValues.MakeInvalidAnswer(operationId,"MemberFacts");
 				}
-				if(patient.Birthdate.Year<1880) {//left out for a user who may not see it; the age is told all the same
-					patient.AgeTold=patientMemberFacts.AgeYears;
-				}
+				PatientEditReads.TakeAge(patient,patientMemberFacts.AgeYears);
 				patient.Specialty=patientMemberFacts.Specialty==null ? "" : Defs.GetName(DefCat.ClinicSpecialty,patientMemberFacts.Specialty.Value);
 			}
 			return new DbFamily(listPatients);

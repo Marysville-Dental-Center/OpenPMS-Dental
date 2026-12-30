@@ -145,7 +145,7 @@ namespace OpenPmsDentalBusiness {
 
 			///<summary>There is a birth date, and the answer is without it.</summary>
 			public bool IsBirthdateLeftOut(Patient patient) {
-				return patient.Birthdate.Year<1880 && ListAges!=null && ListAges.Exists(x => x.PatNum==patient.PatNum && x.Years>=0);
+				return (!patient.IsBirthdateTold || patient.Birthdate.Year<1880) && ListAges!=null && ListAges.Exists(x => x.PatNum==patient.PatNum && x.Years>=0);
 			}
 
 			///<summary>As InsHistDates.GetDatesText; "" for a row without a date.</summary>

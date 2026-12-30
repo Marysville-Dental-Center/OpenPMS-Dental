@@ -101,7 +101,7 @@ namespace OpenPmsDentalBusiness {
 			if(!IsOnScheduledAppointment(procedure)) {
 				return _patient.Age;
 			}
-			return Patients.DateToAge(_patient.Birthdate,GetDateAsOf(procedure));
+			return Patients.DateToAge(OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(_patient,OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.AgeOnADay).Birthdate,GetDateAsOf(procedure));
 		}
 
 		///<summary>For the estimate of one procedure when the plan does not change procedure dates (frequency checking off): a copy dated as of the

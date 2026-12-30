@@ -276,6 +276,7 @@ namespace OpenPmsDentalBusiness {
 		public static Vitalsign CreateVitalsign(Patient patient,DateTime dateTaken,List<EFormVitalImport> listImports,Func<string,bool> loincExists,
 			Func<string,bool> snomedExists)
 		{
+			patient=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(patient,OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.AgeOnADay);
 			Vitalsign vitalsign=new Vitalsign();
 			vitalsign.PatNum=patient.PatNum;
 			vitalsign.DateTaken=dateTaken.Date;

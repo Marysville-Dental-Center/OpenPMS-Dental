@@ -9,6 +9,8 @@ namespace OpenPmsDentalBusiness.HL7 {
 
 		///<summary>Returns null if there is no HL7Def enabled or if there is no outbound DFT defined for the enabled HL7Def.</summary>
 		public static MessageHL7 GenerateDFT(List<Procedure> listProcs,EventTypeHL7 eventType,Patient pat,Patient guar,long aptNum,string pdfDescription,string pdfDataString) {
+			pat=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(pat,OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Message);
+			guar=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(guar,OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Message);
 			//In \\SERVERFILES\storage\OPEN DENTAL\Programmers Documents\Standards (X12, ADA, etc)\HL7\Version2.6\V26_CH02_Control_M4_JAN2007.doc
 			//On page 28, there is a Message Construction Pseudocode as well as a flowchart which might help.
 			MessageHL7 msgHl7=new MessageHL7(MessageTypeHL7.DFT);
@@ -91,6 +93,8 @@ namespace OpenPmsDentalBusiness.HL7 {
 
 		///<summary>Returns null if there is no HL7Def enabled or if there is no outbound ADT defined for the enabled HL7Def.</summary>
 		public static MessageHL7 GenerateADT(Patient pat,Patient guar,EventTypeHL7 eventType) {
+			pat=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(pat,OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Message);
+			guar=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(guar,OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Message);
 			HL7Def hl7Def=HL7Defs.GetOneDeepEnabled();
 			if(hl7Def==null) {
 				return null;
@@ -165,6 +169,8 @@ namespace OpenPmsDentalBusiness.HL7 {
 
 		///<summary>Returns null if there is no HL7Def enabled or if there is no outbound SIU defined for the enabled HL7Def.</summary>
 		public static MessageHL7 GenerateSIU(Patient pat,Patient guar,EventTypeHL7 eventType,Appointment apt) {
+			pat=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(pat,OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Message);
+			guar=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(guar,OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Message);
 			HL7Def hl7Def=HL7Defs.GetOneDeepEnabled();
 			if(hl7Def==null) {
 				return null;
@@ -260,6 +266,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 
 		///<summary>Returns null if no HL7 def is enabled or no SRR is defined in the enabled def.  An SRR - Schedule Request Response message is sent when an SRM - Schedule Request Message is received.  The SRM is acknowledged just like any inbound message, but the SRR notifies the placer application that the requested modification took place.  Currently the only appointment modifications allowed are updating the appt note, setting the dentist and hygienist, updating the confirmation status, and changing the ClinicNum.  Setting the appointment status to Broken is also supported.</summary>
 		public static MessageHL7 GenerateSRR(Patient pat,Appointment apt,EventTypeHL7 eventType,string controlId,bool isAck,string ackEvent) {
+			pat=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(pat,OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Message);
 			HL7Def hl7Def=HL7Defs.GetOneDeepEnabled();
 			if(hl7Def==null) {
 				return null;

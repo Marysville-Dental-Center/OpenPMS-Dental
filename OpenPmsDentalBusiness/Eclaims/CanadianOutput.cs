@@ -25,6 +25,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public delegate void PrintCCD(Etrans pEtrans,string messageText,bool pAutoPrint);
 
 		public static List<long> SendAttachments(Clearinghouse clearinghouseClin,long patNum,InsPlan plan,InsSub insSub,Claim claim) {
+			using System.IDisposable keptWhole=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.KeepWhole(OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Claim);
 			Canadian.ValidateExportPath(clearinghouseClin);
 			List<FileInfo> listFileInfoAttachments=GetInfoForAttachments(claim.Attachments);//Loaded here as part of validation.  Throws exceptions.
 			Carrier carrier=Carriers.GetCarrier(plan.CarrierNum);
@@ -211,6 +212,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///This class is also responsible for saving the returned message to the etrans table, and for printing out the required form.</summary>
 		public static long SendElegibility(Clearinghouse clearinghouseClin,long patNum,InsPlan plan,DateTime date,Relat relat,string patID,bool doPrint,
 			InsSub insSub,bool isAutomatic,PrintCCD printCCD) {
+			using System.IDisposable keptWhole=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.KeepWhole(OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Claim);
 			//string electID,long patNum,string groupNumber,string divisionNo,
 			//string subscriberID,string patID,Relat patRelat,long subscNum,string dentaideCardSequence)
 			//Note: This might be the only class of this kind that returns a string.  It's a special situation.
@@ -552,6 +554,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		///<summary>Throws exceptions.</summary>
 		public static long SendClaimReversal(Clearinghouse clearinghouseClin,Claim claim,InsPlan plan,InsSub insSub,bool isAutomatic,PrintCCD printCCD) {
+			using System.IDisposable keptWhole=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.KeepWhole(OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Claim);
 			StringBuilder strb=new StringBuilder();
 			Carrier carrier=Carriers.GetCarrier(plan.CarrierNum);
 			if(clearinghouseClin==null) {

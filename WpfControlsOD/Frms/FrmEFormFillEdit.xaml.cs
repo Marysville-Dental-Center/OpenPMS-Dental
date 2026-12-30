@@ -469,7 +469,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			DateTime dateFilled=EFormCur.DateTimeShown.Year<1880 ? DateTime.Today : EFormCur.DateTimeShown.Date;
-			DateTime dateBirth=patient.Birthdate;
+			DateTime dateBirth=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(patient,OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.AgeOnADay).Birthdate;
 			EFormMinorRules.SetPatientMinor(listEFormFields,EFormMinorRules.Resolve(dateBirth,dateFilled,EFormMinorRules.MinorAgeDefault));
 			if(!EFormMinorRules.NeedsMinorAge(dateBirth,dateFilled)){
 				return;

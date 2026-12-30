@@ -320,8 +320,8 @@ namespace OpenPmsDental {
 			textPatLName.Text=PatCur.LName;
 			textPatFName.Text=PatCur.FName;
 			textPatMiddleI.Text=PatCur.MiddleI;
-			textPatSSN.Text="****-**-"+PatCur.SSN.PadLeft(4,' ').Substring(PatCur.SSN.PadLeft(4,' ').Length-4,4);//mask all but the last 4 digits. Ex: ****-**-1234
-			_patientFieldBoxBirthdate.Set(PatientFieldShown.Birthdate(PatCur.PatNum,PatCur.Birthdate,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.MedLabEdit));
+			textPatSSN.Text="****-**-"+PatCur.SsnShown.PadLeft(4,' ').Substring(PatCur.SsnShown.PadLeft(4,' ').Length-4,4);//mask all but the last 4 digits. Ex: ****-**-1234
+			_patientFieldBoxBirthdate.Set(PatientFieldShown.Birthdate(PatCur,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.MedLabEdit));
 			textGender.Text=Lan.g("enumPatientGender",PatCur.Gender.ToString());
 		}
 

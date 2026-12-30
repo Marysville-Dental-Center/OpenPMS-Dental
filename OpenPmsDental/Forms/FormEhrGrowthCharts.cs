@@ -36,7 +36,7 @@ namespace OpenPmsDental {
 
 		private void FormGrowthCharts_Load(object sender,EventArgs e) {
 			listVS = Vitalsigns.Refresh(PatNum);
-			pat=Patients.GetPat(PatNum);
+			pat=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(Patients.GetPat(PatNum),OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.AgeOnADay);
 			Text+=" - "+pat.Gender.ToString()+" Growth Chart for "+pat.FName+" "+pat.LName+" age "+pat.Age;
 			this.Paint-=FormGrowthCharts_Paint;
 			this.PanelClient.Paint+=FormGrowthCharts_Paint;

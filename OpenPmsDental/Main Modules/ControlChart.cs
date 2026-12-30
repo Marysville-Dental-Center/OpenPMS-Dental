@@ -1757,7 +1757,7 @@ namespace OpenPmsDental {
 				text=Pd.Patient.GetNameFL();
 				g.DrawString(text,fontSubHeading,Brushes.Black,center-g.MeasureString(text,fontSubHeading).Width/2,yPos);
 				yPos+=(int)g.MeasureString(text,fontSubHeading).Height;
-				text="Birthdate: "+GetPatientWhole().Birthdate.ToShortDateString();
+				text="Birthdate: "+Patients.GetBirthdateForPrint(GetPatientWhole());
 				g.DrawString(text,fontSubHeading,Brushes.Black,center-g.MeasureString(text,fontSubHeading).Width/2,yPos);
 				yPos+=(int)g.MeasureString(text,fontSubHeading).Height;
 				text="Printed: "+DateTime.Today.ToShortDateString();
@@ -4169,7 +4169,7 @@ namespace OpenPmsDental {
 					#region Birthdate
 					case "Birthdate":
 						if(PrefC.GetBool(PrefName.PatientDOBMasked) || !Security.IsAuthorized(EnumPermType.PatientDOBView,true)) {
-							row.Cells.Add(Patients.DOBFormatHelper(Pd.Patient.Birthdate,true));
+							row.Cells.Add(Pd.Patient.IsBirthdateTold ? Patients.DOBFormatHelper(Pd.Patient.Birthdate,true) : Patients.GetBirthdateMask());
 							row.Tag="DOB";//Used later to tell if we're right clicking on the DOB row
 							break;
 						}

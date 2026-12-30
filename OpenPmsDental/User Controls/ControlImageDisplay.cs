@@ -928,7 +928,7 @@ Here is the desired behavior:
 					widthStr=(int)g.MeasureString(str,fontTitle).Width;
 					g.DrawString(str,fontTitle,Brushes.Black,xTitle-widthStr/2,yTitle);
 					yTitle+=fontTitle.Height+4;
-					str="DOB: "+PatientCur.Birthdate.ToShortDateString();
+					str="DOB: "+Patients.GetBirthdateForPrint(PatientCur);
 					widthStr=(int)g.MeasureString(str,fontSubTitles).Width;
 					g.DrawString(str,fontSubTitles,Brushes.Black,xTitle-widthStr/2,yTitle);
 					yTitle+=fontSubTitles.Height;
@@ -986,7 +986,7 @@ Here is the desired behavior:
 					widthStr=(int)g.MeasureString(str,fontTitle).Width;
 					g.DrawString(str,fontTitle,Brushes.Black,xTitle-widthStr/2,yTitle);
 					yTitle+=fontTitle.Height+4;
-					str="DOB: "+PatientCur.Birthdate.ToShortDateString();
+					str="DOB: "+Patients.GetBirthdateForPrint(PatientCur);
 					widthStr=(int)g.MeasureString(str,fontSubTitles).Width;
 					g.DrawString(str,fontSubTitles,Brushes.Black,xTitle-widthStr/2,yTitle);
 					yTitle+=fontSubTitles.Height;
@@ -1061,7 +1061,7 @@ Here is the desired behavior:
 			widthStr=(int)g.MeasureString(str,fontTitle).Width;
 			g.DrawString(str,fontTitle,Brushes.Black,xTitle-widthStr/2,yTitle);
 			yTitle+=fontTitle.Height+4;
-			str="DOB: "+PatientCur.Birthdate.ToShortDateString();
+			str="DOB: "+Patients.GetBirthdateForPrint(PatientCur);
 			widthStr=(int)g.MeasureString(str,fontSubTitles).Width;
 			g.DrawString(str,fontSubTitles,Brushes.Black,xTitle-widthStr/2,yTitle);
 			yTitle+=fontSubTitles.Height;
@@ -1108,7 +1108,7 @@ Here is the desired behavior:
 				XBrush xbrush=Brushes.Black;
 				xg.DrawString(str,xFontTitle,xbrush,GraphicsHelper.PixelsToPoints(xTitle-widthStr/2),GraphicsHelper.PixelsToPoints(yTitle));
 				yTitle+=xFontTitle.Height+4;
-				str="DOB: "+PatientCur.Birthdate.ToShortDateString();
+				str="DOB: "+Patients.GetBirthdateForPrint(PatientCur);
 				widthStr=(int)xg.MeasureString(str,xFontTitle).Width;
 				xg.DrawString(str,xFontTitle,xbrush,GraphicsHelper.PixelsToPoints(xTitle - widthStr / 2),GraphicsHelper.PixelsToPoints(yTitle));
 				yTitle+=xFontTitle.Height;

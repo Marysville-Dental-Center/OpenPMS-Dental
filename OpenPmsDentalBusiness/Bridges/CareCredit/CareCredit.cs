@@ -261,7 +261,7 @@ namespace OpenPmsDentalBusiness.Bridges {
 		#region Patients and locations
 		///<summary>True for a patient with a real birth date (year after 1880) under 18. Matches the minor rule in CareCreditWebResponses.</summary>
 		public static bool IsPatAMinor(Patient patient) {
-			if(patient==null || patient.Birthdate.Year<=1880) {
+			if(patient==null || (patient.IsBirthdateTold && patient.Birthdate.Year<=1880)) {
 				return false;
 			}
 			return patient.Age<18;

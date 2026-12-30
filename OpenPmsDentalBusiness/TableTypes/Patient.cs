@@ -27,9 +27,19 @@ namespace OpenPmsDentalBusiness{
 		/// <summary>Enum:PatientPosition Marital status would probably be a better name for this column.</summary>
 		public PatientPosition Position;
 		/// <summary>Age is not stored in the database.  Age is always calculated as needed from birthdate.</summary>
-		public DateTime Birthdate;
+		public DateTime Birthdate {
+			get { return GetIfKnown(_birthdate,nameof(Birthdate)); }
+			set { _birthdate=value; }
+		}
+		[ColumnField(nameof(Birthdate))]
+		private DateTime _birthdate;
 		/// <summary>In the US, this is 9 digits, no dashes. For all other countries, any punctuation or format is allowed.</summary>
-		public string SSN;
+		public string SSN {
+			get { return IsSsnMasked ? ThrowNotKnown<string>(nameof(SSN)) : GetIfKnown(_sSN,nameof(SSN)); }
+			set { _sSN=value; }
+		}
+		[ColumnField(nameof(SSN))]
+		private string _sSN;
 		/// <summary>.</summary>
 		[CrudColumn(SpecialType=CrudSpecialColType.CleanText)]
 		public string Address;
@@ -262,10 +272,22 @@ namespace OpenPmsDentalBusiness{
 		[XmlIgnore, JsonIgnore]
 		public int? AgeTold { get; set; }
 
-		///<summary>Calculated from birthdate.</summary>
+		///<summary>False: the OpenPMS API's answer is without the birth date, because the user may not see it, and reading Birthdate is an error. A screen shows the mask then (Patients.GetBirthdateMask).</summary>
+		[XmlIgnore, JsonIgnore]
+		public bool IsBirthdateTold => !IsColumnNotKnown(nameof(Birthdate)) || _birthdate!=DateTime.MinValue;
+
+		///<summary>True: SSN came as the API's mask (xxxxx1234), because the user may not see it, and reading SSN is an error.</summary>
+		[XmlIgnore, JsonIgnore]
+		public bool IsSsnMasked => IsColumnNotKnown(nameof(SSN)) && Api.PatientsArea.PatientCalls.IsSsnMask(_sSN);
+
+		///<summary>For a screen only: the number, or the API's mask of it. Never to be stored, compared or sent.</summary>
+		[XmlIgnore, JsonIgnore]
+		public string SsnShown => _sSN;
+
+		///<summary>Calculated from birthdate. An error when neither the birth date nor the age is told.</summary>
 		public int Age {
 			get {
-				_age=Birthdate.Year<1880 && AgeTold!=null ? AgeTold.Value : Patients.DateToAge(Birthdate);
+				_age=AgeTold!=null && (!IsBirthdateTold || Birthdate.Year<1880) ? AgeTold.Value : Patients.DateToAge(Birthdate);
 				return _age;
 			}
 			set {//for backwards cvompatibility

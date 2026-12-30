@@ -515,6 +515,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		
 		/// <summary>Throws exceptions. Returns a JSON blob with all the info needed to request an attachmentid from EDS. </summary>
 		private static string CreateGetAttachmentIdJSON(Claim claim) {
+			using System.IDisposable keptWhole=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.KeepWhole(OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Claim);
 			Clearinghouse clearinghouse=GetClearinghouse(claim.ClinicNum);
 			PMSLocation pmsLocation=GetPMSLocation(claim);
 			PatPlan patPlan=PatPlans.GetPatPlansForPat(claim.PatNum).FirstOrDefault();

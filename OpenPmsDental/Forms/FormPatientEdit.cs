@@ -359,7 +359,7 @@ End of Checklist================================================================
 				_listGuardiansForFamNew=_listGuardiansForFamOld.Select(x => x.Clone()).ToList();
 			}
 			FillGuardians();
-			odDatePickerBirthDate.SetDateTime(Patient.Birthdate);
+			odDatePickerBirthDate.SetDateTime(Patient.IsBirthdateTold ? Patient.Birthdate : DateTime.MinValue);
 			bool isBirthdateLeftOut=patientEditParts.IsBirthdateLeftOut;//there is one, which this computer was not told
 			textBirthdateMask.Text=isBirthdateLeftOut ? Patients.GetBirthdateMask()
 				: Patients.DOBFormatHelper(Patient.Birthdate,doMask:true);//If birthdate is not set this will set text to empty string.
@@ -385,7 +385,7 @@ End of Checklist================================================================
 			textAge.Text=patientEditParts.AgeText;
 			if(PrefC.GetBool(PrefName.PatientSSNMasked) || !Security.IsAuthorized(EnumPermType.PatientSSNView,true) || patientEditParts.IsSsnMasked) {
 				//turn off validation until the user unmasks SSN.
-				textSSN.Text=Patients.SSNFormatHelper(Patient.SSN,true);//If PatCur.SSN is null or empty, returns empty string.
+				textSSN.Text=Patients.SSNFormatHelper(Patient.SsnShown,true);//If PatCur.SSN is null or empty, returns empty string.
 				if(textSSN.Text!="") {
 					textSSN.ReadOnly=true;
 				}
@@ -2520,12 +2520,12 @@ End of Checklist================================================================
 		}
 
 		private void butViewSSN_Click(object sender,EventArgs e) {
-			if(textSSN.Text!=_maskedSSNOld && textSSN.Text!=_patientOld.SSN) {
+			if(textSSN.Text!=_maskedSSNOld && textSSN.Text!=_patientOld.SsnShown) {
 				//SSN text field has changed since the form was loaded, just return.
 				return;
 			}
 			string ssn="";
-			if(!SetupListsL.TrySave(() => ssn=Patients.ViewSsn(Patient.PatNum,_patientOld.SSN,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.PatientEdit))) {
+			if(!SetupListsL.TrySave(() => ssn=Patients.ViewSsn(Patient.PatNum,_patientOld.SsnShown,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.PatientEdit))) {
 				return;//its line in the Audit Trail was not written: it stays masked
 			}
 			KeepShownSsn(ssn);
@@ -2535,12 +2535,13 @@ End of Checklist================================================================
 
 		private void butViewBirthdate_Click(object sender,EventArgs e) {
 			//Button not visible unless Birthdate is masked
-			if(odDatePickerBirthDate.GetDateTime()!=_patientOld.Birthdate) {
+			DateTime birthdateOld=_patientOld.IsBirthdateTold ? _patientOld.Birthdate : DateTime.MinValue;
+			if(odDatePickerBirthDate.GetDateTime()!=birthdateOld) {
 				//Birthdate text field has changed since form was loaded and would be "unmasked" already. return.
 				return;
 			}
 			DateTime birthdate=DateTime.MinValue;
-			if(!SetupListsL.TrySave(() => birthdate=Patients.ViewBirthdate(Patient.PatNum,_patientOld.Birthdate,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.PatientEdit))) {
+			if(!SetupListsL.TrySave(() => birthdate=Patients.ViewBirthdate(Patient.PatNum,birthdateOld,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.PatientEdit))) {
 				return;//its line in the Audit Trail was not written: it stays masked
 			}
 			KeepShownBirthdate(birthdate);
@@ -2755,7 +2756,7 @@ End of Checklist================================================================
 					clinicNum=Patient.ClinicNum;
 				}
 				//Create a temporary patient to set important information to give to DoseSpot in case a patient is needed to be created in DoseSpot.
-				Patient patientForDoseSpot=PatientEditReads.WithHiddenValues(Patient).Copy();
+				Patient patientForDoseSpot=PatientRows.WithHiddenValues(Patient,HiddenValuesFor.Prescription).Copy();
 				patientForDoseSpot.HmPhone=textHmPhone.Text;
 				patientForDoseSpot.WkPhone=textWkPhone.Text;
 				patientForDoseSpot.WirelessPhone=textWirelessPhone.Text;

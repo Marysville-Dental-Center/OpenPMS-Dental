@@ -133,7 +133,7 @@ namespace OpenPmsDental {
 					ReferralCur.LName=patient.LName;	
 					ReferralCur.MName=patient.MiddleI;	
 					//RefCur.PatNum=Patients.Cur.PatNum;//already handled
-					ReferralCur.SSN=patient.SSN;
+					ReferralCur.SSN=patient.SsnShown;
 					ReferralCur.Telephone=ReferralPhones.FromPatientPhone(patient.HmPhone);
 					if(patient.WkPhone==""){
 						ReferralCur.Phone2=patient.WirelessPhone;

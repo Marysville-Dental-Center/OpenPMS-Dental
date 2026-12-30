@@ -58,6 +58,7 @@ namespace OpenPmsDentalBusiness{
 		///<summary>Fills in what the patient's chart says for a new screening: nothing of the person screened before stays, also where the chart says nothing.</summary>
 		public static void SetFromPatient(Screen screen,Patient patient) {
 			Meth.NoCheckMiddleTierRole();
+			patient=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(patient,OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Screening);
 			screen.Birthdate=patient.Birthdate;
 			screen.Age=0;
 			if(patient.Birthdate.Year>1880) {

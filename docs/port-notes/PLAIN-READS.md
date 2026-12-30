@@ -1,0 +1,79 @@
+# PLAIN-READS: the plain readers of the data layer through the API
+
+A window that needs one patient, one procedure or a family's subscriptions asks a method of the data layer (`Patients.GetPat`, `Procedures.GetOneProc`, `InsSubs.RefreshForFam`). This note is the design of those methods through the OpenPMS API, and says which are done.
+Everything here is switched off: a reader asks the API where its area is read through it (`ApiRouting.IsReadRouted`), which no area is in this build. What it rests on: [api-reads.md](../specs/api-reads.md) and [api-rows.md](../specs/api-rows.md).
+
+## The rules
+
+- **In the data layer, not in the windows.** The method keeps its name, its parameters and what it returns, so each window that uses it is moved with it.
+- **No operation of its own.** Each reader uses the table's own get and list, with the filters they have (`ApiRows`, by the generated description of the table). A question that the list cannot answer yet asks for a filter or a field there, never for a new operation.
+- **Many records are one question,** in pieces of as many keys as the operation takes; never one question for each record.
+- **The same few columns.** A method that gives eleven columns of a patient from the database gives the same eleven, and the others stay empty.
+- **Not inside a save that still writes the tables itself** (`KeepDirect` of the area): it works on the database's rows.
+- **What the user may not see is not known.** It is never empty, 0 or 1/1/0001: see the next section.
+- **Nobody is nobody:** null, a new row or an empty list, as the method gave it before.
+
+## What the user may not see
+
+The API leaves a patient's birth date out for a user without `PatientDOBView`, and masks the Social Security number for one without `PatientSSNView`. The row says so:
+
+| | Told | Not told |
+|---|---|---|
+| `Patient.Birthdate` | the date | `ColumnNotKnownException`, with the column's name |
+| `Patient.Age` | counted from it | the age that the answer tells beside the row (`AgeYears`), else the same error; an answer that says there is no age means that there is no birth date |
+| `Patient.SSN` | the number | the same error |
+| `Patient.IsBirthdateTold`, `IsSsnMasked` | true, false | false, true |
+| `Patient.SsnShown` | the number | the API's mask; for a screen only |
+| `Patients.GetBirthdateShown`, `PatientFieldShown.Birthdate(patient, ...)` | as before | the mask |
+
+- **What shows it shows the mask:** the Chart and Family modules, Edit Patient, the import of a form, Insurance Verification List, Edit Med Lab, Add Clone and the Infobutton. The title bar has nothing in its place.
+- **What compares, stores or sends it** never gets a mask or a wrong date: it stops with the error, unless it is one of the purposes below.
+- A mask that stands in the database, from an import of long ago, is a text like any other. Only an answer of the API marks its number.
+- **The class.** The two columns are properties over a private field, as the columns of other tables that an answer can be without ([api-rows.md](../specs/api-rows.md)). Whoever reads the class by reflection goes through `TableColumns` and finds them in their old places;
+  the older remoting layer's XML and a copy of the row have them. A row of the database has all its columns, so nothing changes for it.
+
+### Needed all the same
+
+The program does more with the two values than show them, for every user: what is printed is printed in full, and a claim or a message has them whole. Until an operation carries them for such a purpose, the program reads that patient from the database, and only when the user lacks one of the two rights:
+
+| `HiddenValuesFor` | Where | Ends with |
+|---|---|---|
+| `Paper` | the headings of Medical, the chart's notes, treatment plans, images and perio charts, and the banner over an image capture | an answer of `getPatient` for paper |
+| `Claim` | the paper form, a batch and its check, where the program writes them itself; Canada's claims, questions about coverage and their printout; the attachments and checks of ClaimConnect and EDS | the server's files and forms |
+| `Message` | the practice's own HL7 messages, health records, immunization and laboratory messages, the Infobutton's request | the server's messages |
+| `Prescription` | the patient's data for electronic prescriptions | |
+| `Letter` | an e-mail or letter whose text names one of the fields; the birth date that goes with a picture to be analysed | |
+| `AgeOnADay` | vital signs on the day of the exam, the growth chart, the minors of an eForm on the form's day, child recalls, the age limit of a planned procedure | an age, or the decision, with the row that has the day |
+| `Screening` | a school screening, which keeps the birth date | the server's save taking it from the patient |
+| `Collections` | the placement of an account that the program sends itself | |
+| `Masking` | to find the value in a message's text and hide it there | |
+
+`PatientRows.WithHiddenValues(patient, purpose)` completes one patient that is handed over. `PatientRows.KeepWhole(purpose)` is for work that reads its patients itself: inside it the plain readers of patients keep the database. Neither is for a window. A program link asks `getPatientForProgramLink`.
+
+## Patients
+
+| Reader | Asks | |
+|---|---|---|
+| `Patients.GetPat` | `getPatient` | also of a deleted patient |
+| `Patients.GetLim`, `Family.GetLim` | `getPatient` | eleven columns, and nine |
+| `Patients.GetFamily`, `GetFamilies` for one patient | `getPatientFamily` | the guarantor first, then by age, in the API's order, which knows the ages that the user may not see |
+| `Patients.GetFamilies` for several | `listPatients` twice: the patients, then everybody with their guarantors | the same order as far as the birth dates are told |
+| `Patients.GetLimForPats`, `GetMultPats` | `listPatients` by numbers | by number, each once |
+
+The API's list has no deleted patients unless they are asked for. Whoever is missing in the answer is asked for once more among the deleted (`PatientRows.GetMany`), because an old row can still name one. The names beside lists (`NamesOfPatients`, Card Transactions) and the eligibility request go the same way now.
+
+## Rights
+
+The operations ask these rights, any one of which is enough. A user without them is refused, where the database gave every user every row:
+
+| Operation | Rights |
+|---|---|
+| `getPatient`, `listPatients` | Family, Appointments, Chart, Account or Treatment Plan module |
+| `getPatientFamily` | Family module |
+
+## Tests
+
+| What | Where |
+|---|---|
+| Each reader both ways, every column, for every user of the trial: patients of each status, large families, without a birth date, deleted, nobody, 2,500 at once | `tests/ApiTrialTests/Reads/PlainReads.cs` |
+| The questions counted; what is hidden, typed, stored as a mask; the class by reflection, in XML and as a copy; deleted and missing patients; `KeepDirect` and `KeepWhole` | `tests/OpenPmsApiTests/PatientRowsTests.cs` |

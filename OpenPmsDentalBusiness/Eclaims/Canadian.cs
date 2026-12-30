@@ -48,6 +48,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			FormCCDPrintDelegate formCCDPrint,ShowProviderTransferWindowDelegate showProviderTransferWindow,
 			PrintCdaClaimFormDelegate printCdaClaimFormDelegate) 
 		{
+			using System.IDisposable keptWhole=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.KeepWhole(OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Claim);
 			ValidateExportPath(clearinghouseClin);
 			Etrans etrans;
 			Claim claim;

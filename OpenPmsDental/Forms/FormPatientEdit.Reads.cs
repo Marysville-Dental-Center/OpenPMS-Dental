@@ -133,7 +133,7 @@ namespace OpenPmsDental {
 
 		///<summary>What was shown on request is from then on what the window opened with: only another value is a change.</summary>
 		private void KeepShownSsn(string ssn) {
-			if(!PatientCalls.IsSsnMask(_patientOld.SSN)) {
+			if(!PatientCalls.IsSsnMask(_patientOld.SsnShown)) {
 				return;
 			}
 			_patientOld.SSN=ssn;

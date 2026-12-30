@@ -301,6 +301,9 @@ namespace OpenPmsApi.Tests {
 			ActionBeforeList?.Invoke(offset);
 			Type typeFilter=typeof(ApiRows).Assembly.GetType("OpenPmsDentalBusiness.Api.Rows."+apiRowTable.TypeRow.Name+"Filter",throwOnError:true)!;
 			IEnumerable<JsonObject> enumerableRows=IsNewestFirst ? _dictRows[apiRowTable.Collection].Values.Reverse() : _dictRows[apiRowTable.Collection].Values;
+			if(apiRowTable.TypeRow==typeof(OpenPmsDentalBusiness.Patient) && !dictQuery.ContainsKey("PatStatus")) {//as the specification says of the patients' list
+				enumerableRows=enumerableRows.Where(x => (string?)x["PatStatus"]!="Deleted");
+			}
 			foreach((string name,string value) in dictQuery.Select(x => (x.Key,x.Value))) {
 				if(name=="Search" && HashSetSearched.Contains(apiRowTable.TypeRow)) {//one of the texts has it
 					enumerableRows=enumerableRows.Where(x => apiRowTable.Columns.Any(y => x[y.Name]?.GetValueKind()==JsonValueKind.String && OpenPmsDentalBusiness.DatabaseText.Contains(x[y.Name]!.GetValue<string>(),value)));

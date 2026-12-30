@@ -312,6 +312,7 @@ namespace OpenPmsDental{
 				_listClaimProcs=new List<ClaimProc>();
 				return true;
 			}
+			using System.IDisposable keptWhole=OpenPmsDentalBusiness.Api.ClaimsArea.ClaimReads.IsOn() ? null : OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.KeepWhole(OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Claim);
 			Family family=Patients.GetFamily(PatNum);
 			Patient patient=family.GetPatient(PatNum);
 			if(patient==null) {

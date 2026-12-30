@@ -265,7 +265,7 @@ namespace OpenPmsDental {
 			g.DrawString(patNameStr,font,Brushes.Black,new PointF(rectangleMarginBounds.Width/2f-sizeF.Width/2f,y));
 			y+=sizeF.Height;
 			//Birthdate on its own line (25.2), skipped when the patient has none.
-			string birthdateStr=PerioMeasures.GetBirthdateForPrint(patient.Birthdate);
+			string birthdateStr=PerioMeasures.GetBirthdateForPrint(patient);
 			if(birthdateStr!="") {
 				birthdateStr=Lan.g(this,"DOB:")+" "+birthdateStr;
 				sizeF=g.MeasureString(birthdateStr,font);

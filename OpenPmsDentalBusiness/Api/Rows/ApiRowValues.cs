@@ -332,6 +332,10 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 			if(row is Benefit benefit) {
 				benefit.YearlyMaximum=ToYearlyMaximum(jsonObject);
 			}
+			NoteMaskedSsn(row);
+			if(row is Patient patient && jsonObject.TryGetPropertyValue("AgeYears",out JsonNode? jsonNodeAge)) {//PLAIN-READS: beside the columns, so that an age is known where the birth date is not
+				PatientsArea.PatientEditReads.TakeAge(patient,jsonNodeAge?.GetValue<int>());
+			}
 			return row;
 		}
 
@@ -343,6 +347,14 @@ namespace OpenPmsDentalBusiness.Api.Rows {
 				ApiRowField apiRowField=apiRowTable.Fields.First(x => x.Column.Name==column);
 				object? value=FromAnswer(apiRowField,jsonObject,operationId);
 				apiRowField.FieldInfo.SetValue(row,apiRowField.Column.Kind==ApiRowKind.Text ? jsonObject[column]?.GetValue<string>()??"" : ToFieldValue(apiRowField,value));
+			}
+			NoteMaskedSsn(row);
+		}
+
+		///<summary>PLAIN-READS: a Social Security number that came as the API's mask is one that is not known here (Patient.IsSsnMasked).</summary>
+		private static void NoteMaskedSsn(TableBase row) {
+			if(row is Patient patient && PatientsArea.PatientCalls.IsSsnMask(patient.SsnShown)) {
+				patient.AddColumnNotKnown(nameof(Patient.SSN));
 			}
 		}
 

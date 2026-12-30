@@ -823,6 +823,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Throws exceptions for invalid Patient data.</summary>
 		public static void ValidatePatientData(Patient patient) {
+			patient=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(patient,OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Prescription);
 			string primaryPhone=GetPhoneAndType(patient,0,out string phoneType);
 			StringBuilder stringBuilder=new StringBuilder();
 			if(patient.FName=="") {

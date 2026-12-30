@@ -39,6 +39,11 @@ namespace OpenPmsDentalBusiness {
 			return new PatientFieldShown(patNum,isSsn:false,Patients.DOBFormatHelper(birthdate,false),Patients.DOBFormatHelper(birthdate,true),Patients.IsBirthdateHidden(),fieldViewPlace);
 		}
 
+		///<summary>Of the patient's row, also one that came without the birth date.</summary>
+		public static PatientFieldShown Birthdate(Patient patient,PatientImports.FieldViewPlace fieldViewPlace) {
+			return patient.IsBirthdateTold ? Birthdate(patient.PatNum,patient.Birthdate,fieldViewPlace) : BirthdateLeftOut(patient.PatNum,fieldViewPlace);
+		}
+
 		///<summary>READS-APPT: a birth date that the OpenPMS API left out for this user. It is drawn as a masked one, and View asks for it.</summary>
 		public static PatientFieldShown BirthdateLeftOut(long patNum,PatientImports.FieldViewPlace fieldViewPlace) {
 			return new PatientFieldShown(patNum,isSsn:false,"",Patients.GetBirthdateMask(),isHidden:true,fieldViewPlace) { _isLeftOut=true };

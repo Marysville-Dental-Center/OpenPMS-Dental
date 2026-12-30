@@ -21,6 +21,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		public static Etrans RequestBenefits(Clearinghouse clearinghouseClin,InsPlan plan,long patNum,Carrier carrier,InsSub insSub,out string error,
 			CancellationToken cancellationToken=default)
 		{
+			using System.IDisposable keptWhole=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.KeepWhole(OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Claim);
 			error="";
 			//CLAIMS-MOVE-11 (G29; design sections 4.6 and 8): with the claims area served the eligibility transactions and the batch number are the
 			//API's to write: requestEligibility builds, sends and records the 270 and its answer as the code below does, the only path then (neither

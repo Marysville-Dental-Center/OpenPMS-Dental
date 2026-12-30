@@ -35,7 +35,7 @@ namespace OpenPmsDentalBusiness.HL7 {
 				throw new Exception(errors);
 			}
 			_appt=appt;
-			_pat=Patients.GetPat(appt.PatNum);
+			_pat=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(Patients.GetPat(appt.PatNum),OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Message);
 			InitializeVariables();
 			BuildMessage();
 		}

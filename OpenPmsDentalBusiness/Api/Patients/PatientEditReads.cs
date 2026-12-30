@@ -90,14 +90,14 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			patient.Specialty=patientOfFamily.Specialty;
 			PatientMemberFacts patientMemberFacts=listFacts.First(x => x.PatNum==patNum);
 			patientEditParts.IsBirthdateLeftOut=patient.IsColumnNotKnown(nameof(DbPatient.Birthdate)) && patientMemberFacts.AgeYears!=null;
+			PatientEditReads.TakeAge(patient,patientMemberFacts.AgeYears);
 			if(patientEditParts.IsBirthdateLeftOut) {
-				patient.AgeTold=patientMemberFacts.AgeYears;
 				patientEditParts.AgeText=PatientLogic.GetAgeText(patientMemberFacts.AgeYears!.Value,patientMemberFacts.AgeMonths??0);
 			}
 			else {
 				patientEditParts.AgeText=PatientLogic.DateToAgeString(patient.Birthdate,patient.DateTimeDeceased);
 			}
-			patientEditParts.IsSsnMasked=PatientCalls.IsSsnMask(patient.SSN);
+			patientEditParts.IsSsnMasked=PatientCalls.IsSsnMask(patient.SsnShown);
 			patientEditParts.Patient=patient;
 			patientEditParts.PatientNote=new DbPatientNote { PatNum=patNum,FamFinancial="",ApptPhone="",Medical="",Service="",MedicalComp="",Treatment="" };
 			ApiRowValues.Fill(patientEditParts.PatientNote,GetPart("Note").AsObject(),operationId,nameof(DbPatientNote.ICEName),nameof(DbPatientNote.ICEPhone),nameof(DbPatientNote.Pronoun),
@@ -240,23 +240,14 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 			patient.SetColumnsNotKnown(ApiLeftOut.GetColumns(typeof(DbPatient)).Where(x => x!=nameof(DbPatient.Birthdate) && patient.IsColumnNotKnown(x)).ToArray());
 		}
 
-		///<summary>What the user was not told of the patient, for a message of the program to another system: from the database, and never into a window. It goes when the OpenPMS API writes the messages
-		///itself (docs/specs/api-hl7.md, section 5.1). A value that somebody typed stays.</summary>
-		public static DbPatient WithHiddenValues(DbPatient patient) {
-			bool isBirthdateHidden=ApiLeftOut.IsNotKnown(patient,nameof(DbPatient.Birthdate));
-			bool isSsnHidden=PatientCalls.IsSsnMask(patient.SSN);
-			if(!isBirthdateHidden && !isSsnHidden) {
-				return patient;
+		///<summary>The age that an answer tells beside a patient's row. A row without the birth date and without an age is of somebody who has no birth date: that is known then.</summary>
+		public static void TakeAge(DbPatient patient,int? ageYears) {
+			if(!patient.IsBirthdateTold && ageYears==null) {
+				TellBirthdate(patient,DateTime.MinValue);
 			}
-			DbPatient patientWhole=Patients.GetPat(patient.PatNum);
-			DbPatient patientCopy=patient.Copy();
-			if(isBirthdateHidden) {
-				patientCopy.Birthdate=patientWhole.Birthdate;
+			if(!patient.IsBirthdateTold || patient.Birthdate.Year<1880) {
+				patient.AgeTold=ageYears;
 			}
-			if(isSsnHidden) {
-				patientCopy.SSN=patientWhole.SSN;
-			}
-			return patientCopy;
 		}
 	}
 }

@@ -54,7 +54,7 @@ Edit Patient's 14 are one question when it is read through the API, however larg
 - **A Social Security number** comes masked. The mask is shown, read-only, and never sent.
 - **View** asks `showPatientField`, which writes the line in the audit trail. What it shows is from then on what the window opened with: saving it unchanged sends nothing, and clearing it clears it.
 - **A referral source that is a patient** shows the number masked in the same way, and View names the source (`Place` `ReferralEdit`). A new source made of a patient whose number is masked is saved with `SSNFromPatient`: the service takes the number from the patient, and the mask is never sent.
-- **Messages to other systems** carry the whole values: the program reads the patient from the database for them, and never into a window (`PatientEditReads.WithHiddenValues`: the HL7 ADT message, and DoseSpot's patient). The ADT message goes with [the HL7 step](../specs/api-hl7.md#51-operations-needed), in which the service writes it itself; until then this is one of the direct reads that remain.
+- **Messages to other systems** carry the whole values: the program reads the patient from the database for them, and never into a window (`PatientRows.WithHiddenValues`, [PLAIN-READS](PLAIN-READS.md): the HL7 ADT message, and DoseSpot's patient). The ADT message goes with [the HL7 step](../specs/api-hl7.md#51-operations-needed), in which the service writes it itself; until then this is one of the direct reads that remain.
 
 ## What is different then
 

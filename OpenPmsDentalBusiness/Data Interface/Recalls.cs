@@ -250,7 +250,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary> Checks the patient's birth date in regards to the age they will be when the recall is due. 
 		///E.g. if pt's 12th birthday falls after recall date.</summary>
 		public static bool IsChildRecall(Patient patCur,DateTime recallDue) {
-			return (patCur.Birthdate.AddYears(PrefC.GetInt(PrefName.RecallAgeAdult)) > ((recallDue>DateTime.Today) ? recallDue : DateTime.Today));
+			return (OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(patCur,OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.AgeOnADay).Birthdate.AddYears(PrefC.GetInt(PrefName.RecallAgeAdult)) > ((recallDue>DateTime.Today) ? recallDue : DateTime.Today));
 		}
 
 		public static List<Recall> GetChangedSince(DateTime changedSince) {

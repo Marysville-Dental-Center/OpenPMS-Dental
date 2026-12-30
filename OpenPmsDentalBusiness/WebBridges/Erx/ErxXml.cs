@@ -20,6 +20,7 @@ namespace OpenPmsDentalBusiness {
 		///<summary>BuildNewCropClickThroughXml with the NewCrop settings passed in: the credentials, product name, account ID and site ID all come
 		///from newCropConfig (the office's own, from eRx Setup). Nothing is compiled in.</summary>
 		public static string BuildNewCropClickThroughXml(NewCropConfig newCropConfig,Provider prov,Employee emp,Patient pat,long clinicNum,out NCScript ncScript) {
+			pat=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(pat,OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Prescription);
 			string deaNumDefault=ProviderClinics.GetDEANum(prov.ProvNum);
 			ncScript=new NCScript();
 			ncScript.Credentials=new CredentialsType();

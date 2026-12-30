@@ -16,6 +16,8 @@ namespace OpenPmsDentalBusiness {
 		private static readonly Regex _regexDateWords=new Regex(@"\G(?:(?<month>[A-Za-z]{3,9})\.?[ -](?<day>[0-9]{1,2}),?[ -](?<year>[0-9]{4})|(?<day>[0-9]{1,2})[ -](?<month>[A-Za-z]{3,9})\.?,?[ -](?<year>[0-9]{4}))(?![0-9])");
 
 		private static string MaskOwn(string shown,bool isBirthdateHidden,bool isSsnHidden,List<Patient>? listPatients) {
+			//PLAIN-READS: a value that the API did not tell this user is fetched for the masking alone.
+			listPatients=listPatients?.ConvertAll(x => OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(x,OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Masking)!);
 			if(isSsnHidden) {
 				shown=MaskOwnNumbers(shown,new HashSet<string>((listPatients??new List<Patient>()).Where(x => IsNineDigits(x.SSN??"")).Select(x => Strip(x.SSN!)),StringComparer.Ordinal));
 			}

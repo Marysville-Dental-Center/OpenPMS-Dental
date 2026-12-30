@@ -56,7 +56,7 @@ namespace OpenPmsDental {
 			#region SetHWBPAndVisibility
 			_diseaseDefNumPreg=0;
 			groupInterventions.Visible=false;
-			_patient=Patients.GetPat(VitalsignCur.PatNum);
+			_patient=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(Patients.GetPat(VitalsignCur.PatNum),OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.AgeOnADay);
 			textDateTaken.Text=VitalsignCur.DateTaken.ToShortDateString();
 			AgeOnDateTaken=Vitalsigns.GetAgeForVitalSignWindow(_patient.Birthdate,PIn.Date(textDateTaken.Text));
 			if(VitalsignCur.Height!=0) {

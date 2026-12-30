@@ -61,6 +61,7 @@ namespace OpenPmsDentalBusiness.Eclaims
 			IFormClaimFormItemEdit formClaimFormItemEdit,Renaissance.FillRenaissanceDelegate fillRenaissance,Action<string> actionShow,bool isAutomatic,
 			ClaimLaunchReport claimLaunchReport)
 		{
+			using System.IDisposable keptWhole=OpenPmsDentalBusiness.Api.ClaimsArea.ClaimReads.IsOn() ? null : OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.KeepWhole(OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Claim);
 			Api.ClaimsSender claimsSender;
 			try {
 				claimsSender=Api.ApiClaims.GetSender();
@@ -426,6 +427,7 @@ namespace OpenPmsDentalBusiness.Eclaims
 
 		///<summary>Fills the missing data field on the queueItem that was passed in.  This contains all missing data on this claim.  Claim will not be allowed to be sent electronically unless this string comes back empty.  Set skipUB04 true to skip validating fields within the UB04 group box in the Claim Edit window.</summary>
 		public static ClaimSendQueueItem GetMissingData(Clearinghouse clearinghouseClin,ClaimSendQueueItem queueItem,bool skipUB04=false,bool isNewClaim=false) {
+			using System.IDisposable keptWhole=OpenPmsDentalBusiness.Api.ClaimsArea.ClaimReads.IsOn() ? null : OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.KeepWhole(OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Claim);
 			//Middle Tier check is a necessary part of speed enhancements implemented in job E3915. 
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<ClaimSendQueueItem>(MethodBase.GetCurrentMethod(),clearinghouseClin,queueItem,skipUB04,isNewClaim);

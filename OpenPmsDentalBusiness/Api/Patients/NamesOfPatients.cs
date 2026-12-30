@@ -12,7 +12,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 		public static List<Patient> Get(IEnumerable<long> enumerablePatNums) {
 			List<long> listPatNums=enumerablePatNums.Where(x => x>0).Distinct().ToList();
 			if(ApiRouting.IsReadRouted(ApiArea.Patients)) {
-				return ApiRows.GetMany<Patient>(listPatNums);
+				return PatientRows.GetMany(listPatNums);
 			}
 			return OpenPmsDentalBusiness.Patients.GetLimForPats(listPatNums);
 		}

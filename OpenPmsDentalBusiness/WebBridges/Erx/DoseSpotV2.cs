@@ -113,6 +113,7 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>BuildPatientBody without database reads, for tests.</summary>
 		public static object BuildPatientBody(Patient patient,Vitalsign vitalsign,string primaryPhone,string phoneType) {
+			patient=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(patient,OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Prescription);
 			if(patient.Age<18 && vitalsign==null) {
 				throw new ODException(Lans.g("DoseSpot","All patients under 18 must have a vital sign reading that includes height and weight. "
 					+"To add a vital sign to the patient, go to the 'Chart' module, and double click on the pink medical area. "

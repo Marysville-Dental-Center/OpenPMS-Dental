@@ -414,13 +414,17 @@ namespace OpenPmsDental {
 					bool isBirthdateMasked=Patients.IsDOBMasked(fieldVal);
 					importRow=new ImportRow();
 					importRow.FieldName="Birthdate";
-					if(_patient.Birthdate.Year<1880) {
+					if(!_patient.IsBirthdateTold) {//there is one perhaps, which this computer was not told
+						importRow.OldValDisplay=Patients.GetBirthdateMask();
+						_patientFieldShownBirthdate??=PatientFieldShown.BirthdateLeftOut(_patient.PatNum,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.FormImport);
+					}
+					else if(_patient.Birthdate.Year<1880) {
 						importRow.OldValDisplay="";
 					}
 					else {
 						importRow.OldValDisplay=_patient.Birthdate.ToShortDateString();
 					}
-					importRow.OldValObj=_patient.Birthdate;
+					importRow.OldValObj=_patient.IsBirthdateTold ? _patient.Birthdate : DateTime.MinValue;
 					if(EFormCur!=null){
 						importRow.NewValObj=PIn.Date(fieldVal);
 					}
@@ -458,10 +462,10 @@ namespace OpenPmsDental {
 				if(fieldVal!=null) {
 					importRow=new ImportRow();
 					importRow.FieldName="SSN";
-					importRow.OldValDisplay=_patient.SSN;
-					importRow.OldValObj=_patient.SSN;
+					importRow.OldValDisplay=_patient.SsnShown;
+					importRow.OldValObj=_patient.SsnShown;
 					importRow.NewValDisplay=fieldVal.Replace("-","");//quickly strip dashes
-					bool isSsnMasked=Patients.IsSSNMasked(fieldVal,_patient.SSN);
+					bool isSsnMasked=Patients.IsSSNMasked(fieldVal,_patient.SsnShown);
 					if(isSsnMasked) {//not answered: the row shows what the form has, and the patient's own number stays, ticked or not
 						importRow.NewValDisplay=fieldVal;
 						importRow.IsImpValStored=true;
@@ -2463,7 +2467,7 @@ namespace OpenPmsDental {
 				if(inputBox.IsDialogCancel || (inputBox.StringResult=="" && IsImpValHidden(_listImportRows[e.Row]))) {
 					return;
 				}
-				if(_listImportRows[e.Row].FieldName=="SSN" && Patients.IsSSNMasked(inputBox.StringResult,_patient.SSN)) {
+				if(_listImportRows[e.Row].FieldName=="SSN" && Patients.IsSSNMasked(inputBox.StringResult,_patient.SsnShown)) {
 					MsgBox.Show(this,"Please enter the whole number.  A masked one cannot be saved.");
 					return;
 				}

@@ -370,7 +370,7 @@ namespace OpenPmsDental {
 			text=Lan.g(this,"Medical History For ")+_patient.FName+" "+_patient.LName;
 			g.DrawString(text,fontHeading,Brushes.Black,center-g.MeasureString(text,fontHeading).Width/2,yPos);
 			yPos+=(int)g.MeasureString(text,fontHeading).Height;
-			text=Lan.g(this,"Birthdate: ")+_patient.Birthdate.ToShortDateString();
+			text=Lan.g(this,"Birthdate: ")+Patients.GetBirthdateForPrint(_patient);
 			g.DrawString(text,fontSubHeading,Brushes.Black,center-g.MeasureString(text,fontSubHeading).Width/2,yPos);
 			yPos+=(int)g.MeasureString(text,fontSubHeading).Height;
 			text=Lan.g(this,"Created ")+DateTime.Now.ToString();

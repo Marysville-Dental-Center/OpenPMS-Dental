@@ -380,6 +380,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///Throws an ODException if the user has not enabled attachment sending or if the API call failed for some reason.
 		///Callers of this method should catch that scenario. This method does optional file I/O for trouble shooting, do not call from Middle Tier.</summary>
 		public static ValidateClaimResponse ValidateClaim(Claim claim,bool doValidateForAttachment) {
+			using System.IDisposable keptWhole=OpenPmsDentalBusiness.Api.ClaimsArea.ClaimReads.IsOn() ? null : OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.KeepWhole(OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Claim);
 			Clearinghouse clearingHouse=GetClearingHouseForClaim(claim);
 			if(!clearingHouse.IsAttachmentSendAllowed) {
 				throw new ODException(Lans.g("ClaimConnect","Attachment sending is not enabled. Please see our manual for instructions."));
@@ -660,6 +661,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///This method throws when claim fkeys are invalid.
 		///Callers of this method should consider this scenario.</summary>
 		private static DentalxchangePartnerService.Attachment BuildAttachmentRequest(Claim claim,string narrative) {
+			using System.IDisposable keptWhole=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.KeepWhole(OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Claim);
 			DentalxchangePartnerService.Attachment attachment=new DentalxchangePartnerService.Attachment();
 			//Clinic on claim
 			Clinic clinic=Clinics.GetClinic(claim.ClinicNum);
@@ -1283,6 +1285,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		///<summary>Call before making any API call. This fills necessary fields to complete creation of objects for the call.</summary>
 		public static void SetData(Claim claim) {
+			using System.IDisposable keptWhole=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.KeepWhole(OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Claim);
 			_patient=Patients.GetPat(claim.PatNum);
 			_listProceduresForPat=Procedures.Refresh(claim.PatNum);
 			_listClaimProcsForPat=ClaimProcs.Refresh(claim.PatNum);
@@ -1612,6 +1615,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		///<summary>Creates a new attachment. Returns a dxcAttachmentId. Can throw exceptions.</summary>
 		public static string AttachmentCreate(Claim claim,string narrative) {
+			using System.IDisposable keptWhole=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.KeepWhole(OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Claim);
 			//Setup and validation
 			//Clinic on claim
 			Clinic clinic=Clinics.GetClinic(claim.ClinicNum);
@@ -2372,6 +2376,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		///<summary></summary>
 		public static XConnectClaim FromClaim(Claim claim) {
+			using System.IDisposable keptWhole=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.KeepWhole(OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Claim);
 			XConnectClaim xconnectClaim=new XConnectClaim();
 			Patient patient=Patients.GetPat(claim.PatNum);
 			Clinic clinic=Clinics.GetClinic(claim.ClinicNum);

@@ -66,7 +66,7 @@ namespace OpenPmsDentalBusiness {
 			if(!ApiRouting.IsReadRouted(ApiArea.InsuranceSetup)) {
 				return ReadFromDb(patNum,patNumSubscriber);
 			}
-			List<Patient> listPatients=ApiRows.GetMany<Patient>(new[] { patNum,patNumSubscriber }.Where(x => x!=0).Distinct().ToArray());
+			List<Patient> listPatients=Api.PatientsArea.PatientRows.GetMany(new[] { patNum,patNumSubscriber });
 			return FromRows(listPatients.Find(x => x.PatNum==patNum),listPatients.Find(x => x.PatNum==patNumSubscriber));
 		}
 

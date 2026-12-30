@@ -172,9 +172,7 @@ namespace OpenPmsDentalBusiness.Api.AccountArea {
 			}
 			foreach(Patient patient in listPatients) {
 				PatientMemberFacts patientMemberFacts=MemberFacts.FirstOrDefault(x => x.PatNum==patient.PatNum)??throw ApiRowValues.MakeInvalidAnswer(operationId,"MemberFacts");
-				if(patient.Birthdate.Year<1880) {//left out for a user who may not see it; the age is told all the same
-					patient.AgeTold=patientMemberFacts.AgeYears;
-				}
+				PatientsArea.PatientEditReads.TakeAge(patient,patientMemberFacts.AgeYears);
 				patient.Specialty=patientMemberFacts.Specialty==null ? "" : Defs.GetName(DefCat.ClinicSpecialty,patientMemberFacts.Specialty.Value);//else it is read when the title bar asks for it
 				patient.EstBalance=dictBalances.GetValueOrDefault(patient.PatNum);
 				if(patient.PatNum==_guarantor) {

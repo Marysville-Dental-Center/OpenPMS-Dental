@@ -35,6 +35,9 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 				: !ApiRouting.AreasInThisBuild.Contains(ApiArea.Patients));
 		}
 
+		///<summary>Inside KeepDirect.</summary>
+		internal static bool IsKeptDirect => _asyncLocalKeptDirect.Value>0;
+
 		///<summary>First in a writer that no routed save calls: were it called, it would write beside the API.</summary>
 		public static void CheckDirect(string what) {
 			if(!IsDirect()) {

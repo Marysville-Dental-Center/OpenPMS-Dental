@@ -419,10 +419,15 @@ namespace OpenPmsDentalBusiness{
 			return birthdate.ToShortDateString();
 		}
 
+		public static string GetBirthdateForPrint(Patient patient) {
+			Meth.NoCheckMiddleTierRole();
+			return GetBirthdateForPrint(OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(patient,OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Paper).Birthdate);
+		}
+
 		///<summary>The patient's line of the printed Perio Chart: the name, and the birthdate when the patient has one.</summary>
 		public static string GetNameAndBirthdateForPrint(Patient patient) {
 			Meth.NoCheckMiddleTierRole();
-			string birthdate=GetBirthdateForPrint(patient.Birthdate);
+			string birthdate=GetBirthdateForPrint(patient);
 			return patient.GetNameFLFormal()+(birthdate=="" ? "" : " (DOB: "+birthdate+")");
 		}
 		#endregion Perio Chart rules (Open Dental 24.4 and 25.2)

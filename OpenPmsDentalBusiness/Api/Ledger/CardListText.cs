@@ -46,7 +46,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			List<CardRow> listRowsLeft=cardListRead==null ? listRows.ToList() : listRows.Where(x => x.Kind!=CardRowKind.Transaction && x.Kind!=CardRowKind.Recurring).ToList();
 			List<long> listPatNums=listRowsLeft.SelectMany(x => (x.Transaction?.UnallocatedSplits??new List<UnallocatedSplit>()).Select(y => y.PatNum)
 				.Concat(x.Save?.PatNums??new List<long>()).Append(x.PatNum)).Where(x => x>0 && !cardListNames.DictPatients.ContainsKey(x)).Distinct().ToList();
-			foreach(Patient patient in listPatNums.Count==0 ? new List<Patient>() : isReadThroughApi ? ApiRows.GetMany<Patient>(listPatNums) : Patients.GetLimForPats(listPatNums)) {
+			foreach(Patient patient in listPatNums.Count==0 ? new List<Patient>() : isReadThroughApi ? PatientsArea.PatientRows.GetMany(listPatNums) : Patients.GetLimForPats(listPatNums)) {
 				cardListNames.DictPatients[patient.PatNum]=patient.GetNameLF();
 			}
 			List<long> listPayNums=listRowsLeft.SelectMany(x => new[] { x.PayNum,x.Transaction?.PossiblePayNum??0 }).Where(x => x>0 && !cardListNames.DictPayments.ContainsKey(x)).Distinct().ToList();

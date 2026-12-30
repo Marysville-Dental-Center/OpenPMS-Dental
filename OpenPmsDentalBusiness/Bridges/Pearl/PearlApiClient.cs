@@ -62,7 +62,7 @@ namespace OpenPmsDentalBusiness.Pearl {
 				patient_id=patient.PatNum.ToString(),
 				study_date=DateTime.Now.ToString("yyyy-MM-dd"),
 				patient_name=patient.GetNameLF(),
-				patient_dob=patient.Birthdate.ToString("yyyy-MM-dd"),
+				patient_dob=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(patient,OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Letter).Birthdate.ToString("yyyy-MM-dd"),
 				office_id=officeId,
 				organization_id=organizationId
 			});

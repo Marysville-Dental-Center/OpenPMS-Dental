@@ -222,7 +222,7 @@ namespace OpenPmsDentalBusiness{
 		///<summary>withRecords: false when no rule needs more than what is entered.</summary>
 		private static EhrTriggerPatient GetPatientFacts(Patient patient,long patNum,bool withRecords) {
 			Meth.NoCheckMiddleTierRole();
-			EhrTriggerPatient ehrTriggerPatient=new EhrTriggerPatient { Age=patient.Birthdate.Year<1880 && patient.AgeTold==null ? (int?)null : patient.Age,Gender=patient.Gender };
+			EhrTriggerPatient ehrTriggerPatient=new EhrTriggerPatient { Age=patient.AgeTold==null && patient.Birthdate.Year<1880 ? (int?)null : patient.Age,Gender=patient.Gender };
 			if(!withRecords) {
 				return ehrTriggerPatient;
 			}

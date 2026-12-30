@@ -88,7 +88,7 @@ namespace OpenPmsDental {
 			//Fill Patient-------------------------------------------------------------------------------------------------------------------
 			if(PatientCur!=null) {
 				textPatName.Text=PatientCur.GetNameFL();
-				_patientFieldBoxBirth.Set(PatientFieldShown.Birthdate(PatientCur.PatNum,PatientCur.Birthdate,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.Infobutton));
+				_patientFieldBoxBirth.Set(PatientFieldShown.Birthdate(PatientCur,OpenPmsDentalBusiness.Api.PatientsArea.PatientImports.FieldViewPlace.Infobutton));
 				comboPatLang.SelectedIndex=comboPatLang.Items.IndexOf(System.Globalization.CultureInfo.CurrentCulture.DisplayName);
 				switch(PatientCur.Gender) {
 					case PatientGender.Female:
@@ -187,7 +187,7 @@ namespace OpenPmsDental {
 
 					warnings+=bullet+Lan.g(this,"Birthday.")+"\r\n";
 				}
-				if(PatientCur.Birthdate==DateTime.MinValue) {
+				if(PatientCur.IsBirthdateTold && PatientCur.Birthdate==DateTime.MinValue) {
 					warnings+=bullet+Lan.g(this,"Patient does not have a valid birthday.")+"\r\n";
 				}
 			}
@@ -286,6 +286,7 @@ namespace OpenPmsDental {
 		}
 
 		private string GenerateKnowledgeRequestNotification() {
+			PatientCur=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.WithHiddenValues(PatientCur,OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Message);//the request has the age or its group
 //		KnowledgeRequestNotification.KnowledgeRequestNotification krn = new KnowledgeRequestNotification.KnowledgeRequestNotification();
 //		if(ODBuild.IsDebug()) {
 //			krn.subject4List.Add(

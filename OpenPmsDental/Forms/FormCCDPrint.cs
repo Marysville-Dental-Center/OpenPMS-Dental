@@ -152,6 +152,7 @@ namespace OpenPmsDental {
 				return;
 			}
 			_penBreakLine.Width=2;
+			using System.IDisposable keptWhole=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.KeepWhole(OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Claim);
 			if(_claim==null) {//ex: for eligibility, when there is no claim to overwrite _carrier below.
 				if(_etrans.CarrierNum!=0) {
 					_carrier=Carriers.GetCarrier(_etrans.CarrierNum);

@@ -118,7 +118,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			if(isSuperFamily) {//the answer does not say who is of the super family and who only of a plan
 				long superFamily=paymentEditQuestion.SuperFamily;
 				ListPatientsSuperFamily=superFamily<=0 ? new List<Patient>() : ApiRows.List(new PatientFilter { SuperFamily=superFamily }).FindAll(x => x.PatStatus!=PatientStatus.Deleted)
-					.OrderByDescending(x => x.PatNum==superFamily).ThenBy(x => x.Guarantor).ThenByDescending(x => x.PatNum==x.Guarantor).ThenBy(x => x.Birthdate).ToList();
+					.OrderByDescending(x => x.PatNum==superFamily).ThenBy(x => x.Guarantor).ThenByDescending(x => x.PatNum==x.Guarantor).ThenBy(x => x.IsBirthdateTold ? x.Birthdate : DateTime.MinValue).ToList();
 			}
 			SavedCards=new SavedCards(new SavedCardList { Items=Answer.CreditCards });
 			List<PayPlan> listPayPlans=Answer.PayPlans.Where(x => !x.IsClosed && (x.Type=="Patient" || x.Type=="Dynamic")).Select(x => new PayPlan { PayPlanNum=x.PayPlanNum??0,PatNum=x.PatNum,Guarantor=x.Guarantor??0,

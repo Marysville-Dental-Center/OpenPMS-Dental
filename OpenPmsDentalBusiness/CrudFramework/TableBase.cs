@@ -59,6 +59,12 @@ namespace OpenPmsDentalBusiness {
 			return GetIfKnownOfAnswer(value,column,nameOfRow);
 		}
 
+		///<summary>For the property of a column whose text came as a mask: always the error.</summary>
+		private protected T ThrowNotKnown<T>(string column) {
+			ColumnNotKnownException.NoteReader(GetType().Name+"."+column);
+			throw new ColumnNotKnownException(GetType().Name,column,"");
+		}
+
 		///<summary>What was typed or set since is known (Api.Rows.ApiLeftOut.IsNotKnown).</summary>
 		private T GetIfKnownOfAnswer<T>(T value,string column,string nameOfRow) {
 			if(IsColumnNotKnown(column) && (EqualityComparer<T>.Default.Equals(value,default(T)) || (value is string text && text==""))) {
@@ -75,6 +81,13 @@ namespace OpenPmsDentalBusiness {
 
 		internal void SetColumnsNotKnown(string[] arrayColumns) {
 			_arrayColumnsNotKnown=arrayColumns.Length==0 ? null : arrayColumns;
+		}
+
+		///<summary>One more. The array of the others stays as it is: a copy of the row has the same one.</summary>
+		internal void AddColumnNotKnown(string column) {
+			if(!IsColumnNotKnown(column)) {
+				_arrayColumnsNotKnown=_arrayColumnsNotKnown==null ? new[] { column } : new List<string>(_arrayColumnsNotKnown) { column }.ToArray();
+			}
 		}
 
 		private static int _maxAllowedPacket=0;
