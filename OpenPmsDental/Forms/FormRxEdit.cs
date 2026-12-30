@@ -457,14 +457,16 @@ namespace OpenPmsDental{
 				return;
 			}
 			if(_rxPatEditData!=null) {
-				Sheet sheet=Sheets.GetOne(_sheet.SheetNum);
+				Sheet sheet=Sheets.GetSheet(_sheet.SheetNum);//with its fields
 				if(sheet==null) {
 					MsgBox.Show(this,"The printed prescription has been deleted.");
 					return;
 				}
 				_sheet=sheet;
 			}
-			SheetFields.GetFieldsAndParameters(_sheet);
+			else {
+				SheetFields.GetFieldsAndParameters(_sheet);
+			}
 			FormSheetFillEdit.ShowForm(_sheet,FormSheetFillEdit_FormClosing);
 		}
 
