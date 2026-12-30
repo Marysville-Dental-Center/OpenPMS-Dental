@@ -207,7 +207,7 @@ namespace OpenPmsDentalBusiness {
 			PdfRectangle pdfRectangle=pdfDictionaryWidget.Elements.GetRectangle("/Rect");
 			double width=Math.Abs(pdfRectangle.X2-pdfRectangle.X1);
 			double height=Math.Abs(pdfRectangle.Y2-pdfRectangle.Y1);
-			string ToText(double number) => number.ToString("0.###",CultureInfo.InvariantCulture);
+			string ToText(double number) => number.ToStringNetFx("0.###",CultureInfo.InvariantCulture);
 			PdfDictionary pdfDictionaryCross=new PdfDictionary(pdfDocument);
 			pdfDictionaryCross.Elements.SetName("/Type","/XObject");
 			pdfDictionaryCross.Elements.SetName("/Subtype","/Form");
