@@ -57,6 +57,26 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(0,plainRowsKit.TakeRequests().Count);
 		}
 
+		[TestMethod]
+		public void PayorTypes_PendingInsurance_AndRestrictions_ComeInTheirOrder() {
+			using PlainRowsKit plainRowsKit=new PlainRowsKit(ApiArea.Patients);
+			foreach(string dateStart in new[] { "2026-05-01","2024-01-01" }) {
+				plainRowsKit.Add<OpenPmsDentalBusiness.PayorType>(new JsonObject { ["PatNum"]=7,["DateStart"]=dateStart,["SopCode"]="1" });
+			}
+			foreach((long patNum,int ordinal) in new[] { (8L,1),(7L,2),(7L,1) }) {
+				plainRowsKit.Add<OpenPmsDentalBusiness.InsPending>(new JsonObject { ["PatNum"]=patNum,["Ordinal"]=ordinal,["CarrierName"]="Fictional Dental" });
+			}
+			plainRowsKit.Add<OpenPmsDentalBusiness.PatRestriction>(new JsonObject { ["PatNum"]=7,["PatRestrictType"]=nameof(PatRestrict.ApptSchedule) });
+			plainRowsKit.TakeRequests();
+			CollectionAssert.AreEqual(new[] { 2024,2026 },PayorTypes.GetPatientData(7).Select(x => x.DateStart.Year).ToList());
+			Assert.AreEqual(2026,PayorTypes.GetCurrentType(7).DateStart.Year);
+			Assert.IsNull(PayorTypes.GetCurrentType(9));
+			CollectionAssert.AreEqual(new[] { "7:1","7:2","8:1" },InsPendings.GetForPats(new List<long> { 8,7 }).Select(x => x.PatNum+":"+x.Ordinal).ToList());
+			Assert.AreEqual(2,InsPendings.GetForPat(7).Count);
+			Assert.IsTrue(PatRestrictions.IsRestricted(7,PatRestrict.ApptSchedule));
+			Assert.IsFalse(PatRestrictions.IsRestricted(8,PatRestrict.ApptSchedule));
+		}
+
 		///<summary>A merge archives the chart it is made from: of a family only those are asked for, one by one, since the API has the answer for one patient.</summary>
 		[TestMethod]
 		public void WhoWasMerged_IsAskedForTheArchivedOnesOfAFamily() {

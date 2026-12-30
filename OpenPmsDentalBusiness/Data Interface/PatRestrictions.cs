@@ -14,6 +14,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PatRestriction>>(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(Api.PatientsArea.FamilyRows.IsOn()) {//PLAIN-READS
+				return Api.PatientsArea.FamilyRows.GetRestrictions(patNum);
+			}
 			string command="SELECT * FROM patrestriction WHERE PatNum="+POut.Long(patNum);
 			return Crud.PatRestrictionCrud.SelectMany(command);
 		}
@@ -22,6 +25,9 @@ namespace OpenPmsDentalBusiness {
 		public static List<PatRestriction> GetAllForPat(long patNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PatRestriction>>(MethodBase.GetCurrentMethod(),patNum);
+			}
+			if(Api.PatientsArea.FamilyRows.IsOn()) {//PLAIN-READS
+				return Api.PatientsArea.FamilyRows.GetRestrictions(patNum);
 			}
 			string command="SELECT * FROM patrestriction WHERE PatNum="+POut.Long(patNum);
 			return Crud.PatRestrictionCrud.SelectMany(command);
@@ -69,6 +75,9 @@ namespace OpenPmsDentalBusiness {
 		public static bool IsRestricted(long patNum,PatRestrict patRestrictType) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT){
 				return Meth.GetBool(MethodBase.GetCurrentMethod(),patNum,patRestrictType);
+			}
+			if(Api.PatientsArea.FamilyRows.IsOn()) {//PLAIN-READS
+				return Api.PatientsArea.FamilyRows.GetRestrictions(patNum).Exists(x => x.PatRestrictType==patRestrictType);
 			}
 			string command="SELECT COUNT(*) FROM patrestriction WHERE PatNum="+POut.Long(patNum)+" AND PatRestrictType="+POut.Int((int)patRestrictType);
 			if(PIn.Int(Db.GetCount(command))>0) {

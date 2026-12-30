@@ -23,6 +23,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<InsPending>>(MethodBase.GetCurrentMethod(),patNum);
 			}
+			if(Api.PatientsArea.FamilyRows.IsOn()) {//PLAIN-READS
+				return Api.PatientsArea.FamilyRows.GetInsPendings(new[] { patNum });
+			}
 			string command="SELECT * FROM inspending WHERE PatNum="+POut.Long(patNum)+" ORDER BY Ordinal,InsPendingNum";
 			return Crud.InsPendingCrud.SelectMany(command);
 		}
@@ -34,6 +37,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(listPatNums.IsNullOrEmpty()) {
 				return new List<InsPending>();
+			}
+			if(Api.PatientsArea.FamilyRows.IsOn()) {//PLAIN-READS
+				return Api.PatientsArea.FamilyRows.GetInsPendings(listPatNums);
 			}
 			string command="SELECT * FROM inspending WHERE PatNum IN("+string.Join(",",listPatNums.Select(x => POut.Long(x)))+") "
 				+"ORDER BY PatNum,Ordinal,InsPendingNum";

@@ -2353,6 +2353,11 @@ namespace OpenPmsDentalBusiness {
 				return Meth.GetObject<List<PatientFor834Import>>(MethodBase.GetCurrentMethod());
 			}
 			List<PatientFor834Import> retVal=new List<PatientFor834Import>();
+			//FALLBACK until listPatients.<birth dates to match an enrollment file by>: null for a user who may not see them, and then the database is read.
+			List<Patient> listPatients=Api.PatientsArea.FamilyRows.IsOn() ? Api.PatientsArea.FamilyRows.GetEverybodyForImport() : null;
+			if(listPatients!=null) {//PLAIN-READS
+				return listPatients.ConvertAll(x => new PatientFor834Import(x));
+			}
 			string command= "SELECT PatNum,LName,FName,BirthDate,PatStatus FROM patient";
 			DataTable table=Db.GetTable(command);
 			foreach(DataRow row in table.Rows) {
@@ -3856,13 +3861,11 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetString(MethodBase.GetCurrentMethod(),patId);
 			}
-			string command = @"SELECT FName,LName,"+DbHelper.DateFormatColumn("birthdate","%m/%d/%Y")+" BirthDate,Gender "
-				+"FROM patient WHERE patient.PatNum=" + POut.Long(patId);
-			DataTable table = Db.GetTable(command);
-			if(table.Rows.Count == 0) {
+			Patient patient=GetLim(patId);
+			if(patient.PatNum==0) {
 				return "Patient(???) is Eligible";
 			}
-			return PIn.String(table.Rows[0][1].ToString()) + ", "+ PIn.String(table.Rows[0][0].ToString()) + " is Eligible";
+			return patient.LName + ", "+ patient.FName + " is Eligible";
 		}
 
 		///<summary>Only a partial folderName will be sent in.  Not the .rvg part.</summary>

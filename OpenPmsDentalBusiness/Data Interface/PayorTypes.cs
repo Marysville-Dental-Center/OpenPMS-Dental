@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.Linq;
 using System.Reflection;
 using System.Text;
 
@@ -11,6 +12,9 @@ namespace OpenPmsDentalBusiness{
 		public static List<PayorType> GetPatientData(long patNum){
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<PayorType>>(MethodBase.GetCurrentMethod(),patNum);
+			}
+			if(Api.PatientsArea.FamilyRows.IsOn()) {//PLAIN-READS
+				return Api.PatientsArea.FamilyRows.GetPayorTypes(patNum);
 			}
 			string command="SELECT * FROM payortype WHERE PatNum = "+POut.Long(patNum)+" ORDER BY DateStart";
 			return Crud.PayorTypeCrud.SelectMany(command);
@@ -37,6 +41,9 @@ namespace OpenPmsDentalBusiness{
 		public static PayorType GetCurrentType(long patNum) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<PayorType>(MethodBase.GetCurrentMethod(),patNum);
+			}
+			if(Api.PatientsArea.FamilyRows.IsOn()) {//PLAIN-READS
+				return Api.PatientsArea.FamilyRows.GetPayorTypes(patNum).LastOrDefault();
 			}
 			string command=DbHelper.LimitOrderBy("SELECT * FROM payortype WHERE PatNum="+POut.Long(patNum)+" ORDER BY DateStart DESC",1);
 			return Crud.PayorTypeCrud.SelectOne(command);

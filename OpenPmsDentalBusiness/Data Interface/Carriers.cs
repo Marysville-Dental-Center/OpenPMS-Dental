@@ -230,6 +230,8 @@ namespace OpenPmsDentalBusiness{
 						throw new ApplicationException(Lans.g("Carriers","Carrier Identification Number must be exactly 6 numbers."));
 					}
 				}
+			}
+			if(CultureInfo.CurrentCulture.Name.EndsWith("CA") && !(InsuranceCalls.IsRouted() && Api.ApiRouting.IsReadInThisBuild(Api.ApiArea.InsuranceSetup))) {//updateCarrier refuses it itself
 				//so the edited carrier looks good, but now we need to make sure that the original was allowed to be changed.
 				command="SELECT ElectID,IsCDA FROM carrier WHERE CarrierNum = '"+POut.Long(carrier.CarrierNum)+"'";
 				table=Db.GetTable(command);
