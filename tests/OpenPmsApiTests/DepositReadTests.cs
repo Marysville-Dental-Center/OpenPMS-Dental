@@ -157,6 +157,8 @@ namespace OpenPmsApi.Tests {
 			public volatile int PageSize=1000;
 			public volatile ManualResetEventSlim? HoldOlder;
 			public volatile string PartMissing="";
+			///<summary>DepositNum: its QuickBooksOnlineState in the list.</summary>
+			public Dictionary<long,string> DictQuickBooksStates { get; }=new Dictionary<long,string>();
 			public volatile string BankAccountInfo="Example Bank 555";
 
 			public DepositPractice(FakeApiServer fakeApiServer):base(fakeApiServer) {
@@ -290,6 +292,9 @@ namespace OpenPmsApi.Tests {
 					jsonObject["ClinicNums"]=new JsonArray(listClinicNumsOfDeposit.Select(x => (JsonNode)x).ToArray());
 					jsonObject["TransactionNum"]=transactionNum==0 ? (long?)null : transactionNum;
 					jsonObject["IsDraft"]=false;
+					if(DictQuickBooksStates.TryGetValue(deposit.DepositNum,out string? state)) {
+						jsonObject["QuickBooksOnlineState"]=state;
+					}
 					listItems.Add(jsonObject);
 				}
 				List<JsonObject> listPage=listItems.Skip(Math.Max(0,listItems.Count-PageSize)).ToList();//each day has one deposit here
@@ -480,6 +485,27 @@ namespace OpenPmsApi.Tests {
 				rigPages.WaitUntil(() => gridOD.ListGridRows.Count==4,"all");
 				CollectionAssert.AreEqual(new[] { 2 },gridOD.SelectedIndices);
 				Assert.IsFalse(gridOD.Title.Contains("loading",StringComparison.Ordinal));
+			});
+		}
+
+		///<summary>A deposit whose send to QuickBooks Online has to be checked can be found without opening each. Without one the column isn't there; a state of a later version counts as in doubt.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void TheList_SaysWhichDepositHasToBeCheckedInQuickBooks() {
+			WindowRig.Run(() => {
+				using Rig rig=new Rig(isApi:true);
+				void ShowAll() => rig.ShowList(x => WindowRig.Get<ComboBoxClinicPicker>(x,"comboClinics").IsAllSelected=true);
+				ShowAll();
+				GridOD gridOD=rig.Get("grid");
+				Assert.AreNotEqual("QuickBooks",gridOD.Columns[gridOD.Columns.Count-1].Heading);
+				List<B.Deposit> listDeposits=WindowRig.Get<List<B.Deposit>>(rig.WindowShown!,"_listDeposits");
+				rig.Practice!.DictQuickBooksStates[listDeposits[0].DepositNum]="InDoubt";
+				rig.Practice.DictQuickBooksStates[listDeposits[1].DepositNum]="Sending";
+				rig.Practice.DictQuickBooksStates[listDeposits[2].DepositNum]="SomethingNew";
+				ShowAll();
+				gridOD=rig.Get("grid");
+				Assert.AreEqual("QuickBooks",gridOD.Columns[gridOD.Columns.Count-1].Heading);
+				Assert.AreEqual("Check QBO,Sending,Check QBO,",string.Join(",",gridOD.ListGridRows.Take(4).Select(x => x.Cells.Last().Text)));
 			});
 		}
 		#endregion The list

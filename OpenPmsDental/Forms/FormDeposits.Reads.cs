@@ -11,6 +11,8 @@ namespace OpenPmsDental {
 	public partial class FormDeposits {
 		///<summary>Null: read from the database.</summary>
 		private ReadsPagedGrid<DepositListQuestion,DepositListData>? _readsPagedGrid;
+		///<summary>By DepositNum: sent to QuickBooks Online, and not settled. Empty as long as the program sends itself.</summary>
+		private IReadOnlyDictionary<long,QuickBooksOnlineOutcome> _dictUnsettled=new Dictionary<long,QuickBooksOnlineOutcome>();
 
 		///<summary>False: not read this way.</summary>
 		private bool Reads_Ask() {
@@ -20,6 +22,7 @@ namespace OpenPmsDental {
 			_readsPagedGrid??=new ReadsPagedGrid<DepositListQuestion,DepositListData>(this,grid,LayoutManager,"Deposits",Lan.g(this,"The deposits cannot be shown now."),(x,y) => new DepositListData(x,y),
 				depositListData => {
 					_listDeposits=depositListData.ListDeposits.ToList();
+					_dictUnsettled=depositListData.GetUnsettled();
 					DrawGrid();
 				},x => _listDeposits[x].DepositNum);
 			List<long>? listClinicNums=null;//all that the user may see: the API knows which those are
@@ -33,6 +36,14 @@ namespace OpenPmsDental {
 			}
 			_readsPagedGrid.Ask(new DepositListQuestion(listClinicNums,IsSelectionMode));
 			return true;
+		}
+
+		///<summary>"Check QBO", as the button in the deposit reads then; "" for a deposit that has nothing open.</summary>
+		private string GetQuickBooksText(long depositNum) {
+			if(!_dictUnsettled.TryGetValue(depositNum,out QuickBooksOnlineOutcome quickBooksOnlineOutcome)) {
+				return "";
+			}
+			return quickBooksOnlineOutcome==QuickBooksOnlineOutcome.Sending ? Lan.g("TableDepositSlips","Sending") : Lan.g("TableDepositSlips","Check QBO");
 		}
 	}
 }

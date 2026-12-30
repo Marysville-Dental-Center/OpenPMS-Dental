@@ -69,12 +69,17 @@ namespace OpenPmsDental{
 		private void DrawGrid() {
 			grid.BeginUpdate();
 			grid.Columns.Clear();
+			bool isQuickBooksShown=_dictUnsettled.Count>0;//only while a deposit has something to check there
 			GridColumn col=new GridColumn(Lan.g("TableDepositSlips","Date"),80);
 			grid.Columns.Add(col);
-			col=new GridColumn(Lan.g("TableDepositSlips","Amount"),90,HorizontalAlignment.Right);
+			col=new GridColumn(Lan.g("TableDepositSlips","Amount"),isQuickBooksShown ? 80 : 90,HorizontalAlignment.Right);
 			grid.Columns.Add(col);
 			if(PrefC.HasClinicsEnabled) {
-				col=new GridColumn(Lan.g("TableDepositSlips","Clinic"),150);
+				col=new GridColumn(Lan.g("TableDepositSlips","Clinic"),isQuickBooksShown ? 95 : 150);
+				grid.Columns.Add(col);
+			}
+			if(isQuickBooksShown) {
+				col=new GridColumn(Lan.g("TableDepositSlips","QuickBooks"),80,HorizontalAlignment.Center);
 				grid.Columns.Add(col);
 			}
 			grid.ListGridRows.Clear();
@@ -85,6 +90,9 @@ namespace OpenPmsDental{
 				row.Cells.Add(_listDeposits[i].Amount.ToStringNetFx("F"));
 				if(PrefC.HasClinicsEnabled) {
 					row.Cells.Add(" "+_listDeposits[i].ClinicAbbr);//padding left with space to add separation between amount and clinic abbr
+				}
+				if(isQuickBooksShown) {
+					row.Cells.Add(GetQuickBooksText(_listDeposits[i].DepositNum));
 				}
 				grid.ListGridRows.Add(row);
 			}
@@ -102,9 +110,10 @@ namespace OpenPmsDental{
 				return;
 			}
 			//not selection mode.
+			bool isUnsettled=GetQuickBooksText(_listDeposits[e.Row].DepositNum)!="";
 			using FormDepositEdit formDepositEdit=new FormDepositEdit(_listDeposits[e.Row]);
 			formDepositEdit.ShowDialog();
-			if(formDepositEdit.DialogResult==DialogResult.Cancel){
+			if(formDepositEdit.DialogResult==DialogResult.Cancel && !isUnsettled) {//else it may have been settled there
 				return;
 			}
 			FillGrid();

@@ -57,6 +57,8 @@ Refusals before anything was sent (`quickbooks_not_connected`, `quickbooks_recon
 
 **While it is unsettled** the server refuses another date or memo during `Sending`, and Delete; in doubt, Delete asks first.
 
+**The list of deposits** names them: while a deposit's last send is under way or in doubt (`QuickBooksOnlineState` of `getDepositList`), the list has a column QuickBooks, with "Sending" or "Check QBO" at that deposit. Otherwise the list looks as today.
+
 **The connection's end.** The warning 14 days before it stays, from the link's setting, once per session as today. The server renews by itself, so it comes only before the last day that Intuit allows.
 
 ## Rights

@@ -257,6 +257,7 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 	///<summary>An answer, made off the window's thread; afterwards only one thread uses it.</summary>
 	public sealed class DepositListData:InsurancePaymentAnswer,IApiPagedData<DepositListQuestion> {
 		private DateTime _dateNext;
+		private readonly Dictionary<long,string> _dictQuickBooksStates=new Dictionary<long,string>();
 		public DepositListQuestion Question { get; }
 		///<summary>The oldest first, with ClinicAbbr as Deposits.GetForClinics has it.</summary>
 		public IReadOnlyList<DbDeposit> ListDeposits { get; private set; }
@@ -272,9 +273,18 @@ namespace OpenPmsDentalBusiness.Api.Ledger {
 			return ReadList(jsonObject,"Items").Select(x => {
 				DbDeposit deposit=ReadRow<DbDeposit>(x);
 				List<long> listClinicNums=ReadFacts<List<long>>(Need(x,"ClinicNums"),"ClinicNums");
+				if(x["QuickBooksOnlineState"] is JsonNode jsonNodeState) {
+					_dictQuickBooksStates[deposit.DepositNum]=ReadFacts<string>(jsonNodeState,"QuickBooksOnlineState");
+				}
 				deposit.ClinicAbbr=listClinicNums.Count==0 ? "" : listClinicNums.Count>1 ? "("+listClinicNums.Count+")" : listClinicNums[0]==0 ? "(None)" : Clinics.GetAbbr(listClinicNums[0]);
 				return deposit;
 			}).ToList();
+		}
+
+		///<summary>What became of the last send to QuickBooks Online, by DepositNum: only of deposits where it is under way or in doubt.</summary>
+		public IReadOnlyDictionary<long,QuickBooksOnlineOutcome> GetUnsettled() {
+			return _dictQuickBooksStates.Select(x => (x.Key,Outcome:QuickBooksOnlineSends.GetOutcome(x.Value))).Where(x => x.Outcome==QuickBooksOnlineOutcome.Sending || x.Outcome==QuickBooksOnlineOutcome.InDoubt)
+				.ToDictionary(x => x.Key,x => x.Outcome);
 		}
 
 		public bool IsOlderLeft => _dateNext.Year>1;
