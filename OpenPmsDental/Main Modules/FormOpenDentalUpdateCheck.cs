@@ -7,6 +7,7 @@
 using System;
 using CodeBase;
 using OpenPmsDentalBusiness;
+using OpenPmsDentalBusiness.Api;
 
 namespace OpenPmsDental {
 	public partial class FormOpenDental {
@@ -44,8 +45,17 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>Reads the version rows (ForkVersions.ReadState: ForkProgramVersion and the markers) and, only when another build is named, the
-		///published manifest, and returns the notice for this computer or "". Off the UI thread.</summary>
+		///published manifest, and returns the notice for this computer or "". Where this build reads through the OpenPMS API, it says which build is published (ProgramGate); without an answer this
+		///throws, and what Alerts say stays as it is until the next check. Off the UI thread.</summary>
 		private static string GetUpdateNotice() {
+			if(ApiRouting.IsReadOn()) {
+				ProgramGate? programGate=ApiConnection.ProgramGateCur;
+				if(programGate==null) {
+					return "";//the program closes, or has no address of the API
+				}
+				return programGate.AskUpdateNoticeAsync(ForkReleases.GetRunningIdentity(),x => ODEnvironment.IdIsThisComputer(x.ToLower()),ODBuild.IsDebug(),
+					System.Threading.CancellationToken.None).GetAwaiter().GetResult();
+			}
 			ForkDbState forkDbState=ForkVersions.ReadState();
 			ReleaseIdentity releaseIdentityPublished=ForkReleases.ParseProgramVersion(forkDbState.ForkProgramVersion);
 			return UpdateCheck.GetNotice(releaseIdentityPublished,() => ForkReleases.GetPublishedManifestOrMarker(releaseIdentityPublished),

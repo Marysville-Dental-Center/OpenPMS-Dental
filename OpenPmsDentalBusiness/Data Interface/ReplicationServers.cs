@@ -119,6 +119,9 @@ namespace OpenPmsDentalBusiness{
 		/// <summary>The first time this is accessed, the value is obtained using a query.  Will be 0 unless a server id was set in my.ini.</summary>
 		public static long GetServerId() {
 			Meth.NoCheckMiddleTierRole();
+			if(Api.ApiLists.IsOn()) {
+				return 0;//READS-TP: only the service is connected to a server of the database, and that one is set up at the host. Not kept: a test may switch.
+			}
 			if(_serverId==-1) {
 				_serverId=GetServerIdFromDb();
 			}

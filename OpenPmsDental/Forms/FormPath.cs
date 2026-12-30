@@ -53,7 +53,7 @@ namespace OpenPmsDental{
 			}
 			textDocPath.Text=PrefC.GetString(PrefName.DocPath);
 			//ComputerPref compPref=ComputerPrefs.GetForLocalComputer();
-			if(ReplicationServers.GetCount()==0) {
+			if(ReplicationServers.GetCount()==0 || OpenPmsDentalBusiness.Api.ApiLists.IsOn()) {//READS-TP: through the API this computer is connected to no server of the database, so there is no path of one
 				labelServerPath.Visible=false;
 				textServerPath.Visible=false;
 				butBrowseServer.Visible=false;

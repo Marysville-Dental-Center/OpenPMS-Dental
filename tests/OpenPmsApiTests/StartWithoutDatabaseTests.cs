@@ -222,6 +222,31 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(Ask().Message,"OpenPmsDentalDbSettings.exe");
 		}
 
+		///<summary>READS-TP: the check for a new version while somebody works (UPDATE-CHECK) asks the service only, and says what the startup rules would do.</summary>
+		[TestMethod]
+		public void ANewVersionWhileSomebodyWorks_IsToldFromTheServicesAnswer() {
+			string GetNotice(bool isDebugBuild=false) => ApiConnection.ProgramGateCur!.AskUpdateNoticeAsync(_releaseIdentityRunning,x => x=="SERVER-1",isDebugBuild,CancellationToken.None)
+				.GetAwaiter().GetResult();
+			using DatabaseGuard.Scope scope=DatabaseGuard.On();
+			Assert.AreEqual("",GetNotice(),"This build is the published one.");
+			SystemProgramStatus systemProgramStatus=Current();
+			systemProgramStatus.ReleaseVersion="0.7";
+			systemProgramStatus.BuildId="bbbbbbbbbbbb2222";
+			systemProgramStatus.UpdateServerName="SERVER-2";
+			SetStatus(systemProgramStatus);
+			Assert.AreEqual(UpdateCheck.GetNoticeText("0.7"),GetNotice());
+			Assert.AreSame(systemProgramStatus,ApiConnection.ProgramGateCur!.StatusLast);
+			Assert.AreEqual("",GetNotice(isDebugBuild:true));
+			systemProgramStatus.UpdateServerName="SERVER-1";//this computer publishes, it is not updated
+			Assert.AreEqual("",GetNotice());
+			systemProgramStatus.ReleaseVersion=null;
+			systemProgramStatus.BuildId=null;
+			Assert.AreEqual("",GetNotice(),"Nothing is published.");
+			ApiConnection.ProgramGateCur=MakeGate(() => throw new ApiException("getProgramStatus",0,"","","The OpenPMS API is not available right now."));
+			Assert.ThrowsExactly<ApiException>(() => GetNotice(),"The main window keeps what it showed.");
+			Assert.AreEqual("",string.Join("\r\n",scope.Refusals));
+		}
+
 		///<summary>The main window goes through its start with every question to a database refused. Returns the windows that opened.</summary>
 		private static (List<string> windows,List<string> messages) Start(Func<Form,bool>? funcActOn=null) {
 			List<string> listWindows=new List<string>();

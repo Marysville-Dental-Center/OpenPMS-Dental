@@ -47,6 +47,7 @@ Everything else that the start asks comes after the sign-in with the user's list
 | Help > Update, and the updater: the published release with its signature | `ForkReleases.GetPublishedManifest`, `UpdaterSupport.cs:145` | `getPublishedRelease` |
 | The files | `ForkReleaseParts.GetSegments`, `UpdaterSupport.cs:155` | `downloadReleaseFiles`; the updater checks the signature itself, as now |
 | Publishing | `PrefL.PublishRelease`, `ForkReleases.Publish` | `publishReleasePart`, `finishReleasePublish`, `replaceReleaseKey`, by somebody who is signed in |
+| The check for a new version while somebody works, every `UpdateCheckMinutes` | `ForkVersions.ReadState`, `ForkReleases.GetPublishedManifestOrMarker` | `getProgramStatus`, by the same rule (`ProgramGate.AskUpdateNoticeAsync`): built, switched off. Without an answer Alerts keep what they said until the next check |
 | A release that was refused | the log of the computer | `logReleaseRefusal`, so that it is in the audit trail |
 | When this release was installed, the history | `UpdateHistories` | with the lists (`getReferenceData`) |
 
@@ -75,6 +76,7 @@ It is the server's work, or there is nothing left to ask. None of it has an oper
 | Repair and optimize | `ClassesShared.cs:74` | a tool on the server |
 | The copy of the database, restoring it | `MiscData.cs:145`, `FormBackup.cs:379`, `FormBackup.cs:495` | the server's backup |
 | Replication | `FormReplicationSetup.cs` | the service's settings |
+| Which server of the database this computer is connected to, and the image folder set for that server | `ReplicationServers.GetServerId`, `GetAtoZpath`, Data Paths | nothing: only the service is connected to one. The practice's folder counts, or the computer's own path in Data Paths, for a site that keeps its images nearer. Built, switched off |
 | Is there an administrator, and one without a password | `Userods.cs:30`, `Userods.cs:158` | end with the passwords ([8.6](../specs/api-reads.md#86-what-goes)) |
 | A sign-in that the database refuses later | `FormLoginFailed.cs` | the session's own end |
 

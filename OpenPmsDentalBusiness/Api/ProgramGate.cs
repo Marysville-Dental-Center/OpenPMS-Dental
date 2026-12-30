@@ -91,6 +91,19 @@ namespace OpenPmsDentalBusiness.Api {
 			throw new ApiException(ApiOperations.GetProgramStatus.OperationId,0,CODE_MUST_CLOSE,"",runningProgramCheck.Message);
 		}
 
+		///<summary>UPDATE-CHECK, while somebody works: asks anew, and answers what Alerts say of a build that this computer would update to; "" for none. Stops nobody. Throws ApiException when
+		///the API cannot say it.</summary>
+		public async System.Threading.Tasks.Task<string> AskUpdateNoticeAsync(ReleaseIdentity releaseIdentityRunning,Func<string,bool> funcIsThisComputer,bool isDebugBuild,
+			CancellationToken cancellationToken)
+		{
+			SystemProgramStatus systemProgramStatus=await _funcAsk(cancellationToken).ConfigureAwait(false);
+			StatusLast=systemProgramStatus;
+			RunningProgramFacts runningProgramFacts=GetFacts(systemProgramStatus,funcIsThisComputer);
+			ReleaseIdentity? releaseIdentityPublished=ForkReleases.ParseProgramVersion(runningProgramFacts.State.ForkProgramVersion);
+			return UpdateCheck.GetNotice(releaseIdentityPublished,() => runningProgramFacts.FuncGetManifest(releaseIdentityPublished!),releaseIdentityRunning,
+				runningProgramFacts.FuncGetUpdateServerRole(),isDebugBuild);
+		}
+
 		private static async System.Threading.Tasks.Task<SystemProgramStatus> AskAsync(CancellationToken cancellationToken) {
 			ApiTransport apiTransport=ApiConnection.TransportOverride??ApiConnection.GetTransport();
 			ApiResponse<SystemProgramStatus> apiResponse=await apiTransport.SendAsync<SystemProgramStatus>(
