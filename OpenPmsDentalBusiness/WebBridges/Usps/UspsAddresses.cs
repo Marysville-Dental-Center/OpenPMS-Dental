@@ -58,6 +58,9 @@ namespace OpenPmsDentalBusiness {
 		///Never calls USPS. The caller refreshes the caches and signals InvalidType.Programs.</summary>
 		public static bool EnsureProgram() {
 			Meth.NoCheckMiddleTierRole();
+			if(Api.SetupLists.ProgramLinkSave.IsLinkEnsuredWhole) {//with its settings, in one question
+				return OpenPmsDentalBusiness.VendorDirect.ProgramLinks.BridgeLinkRows.EnsureThroughApi(ProgramName.USPSAddresses);
+			}
 			bool isInserted=Programs.InsertIfMissing(ProgramName.USPSAddresses,ProgDesc);
 			long programNum=Programs.GetProgramNum(ProgramName.USPSAddresses);
 			if(programNum==0) {

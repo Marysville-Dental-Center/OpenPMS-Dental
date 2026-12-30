@@ -49,6 +49,9 @@ namespace OpenPmsDentalBusiness.VendorDirect.ProgramLinks {
 		///InvalidType.ToolButsAndMounts.</summary>
 		public static bool EnsureProgram() {
 			Meth.NoCheckMiddleTierRole();
+			if(Api.SetupLists.ProgramLinkSave.IsLinkEnsuredWhole) {//with its settings, in one question
+				return BridgeLinkRows.EnsureThroughApi(ProgramName.Clerri);
+			}
 			bool isInserted=BridgeLinkRows.EnsureProgram(GetDefinition());
 			Program program=Programs.GetCur(ProgramName.Clerri);
 			if(program==null) {

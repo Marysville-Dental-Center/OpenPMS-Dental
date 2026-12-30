@@ -24,6 +24,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Cert>>(MethodBase.GetCurrentMethod(),showHidden);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.SetupLists)) {//READS-SETUP: a small list, read whole
+				return Api.Rows.ApiRows.List<Cert>().Where(x => showHidden || !x.IsHidden).OrderBy(x => x.ItemOrder).ThenBy(x => x.CertNum).ToList();
+			}
 			string command="SELECT * FROM cert";
 			if(!showHidden) {
 				command+=" WHERE IsHidden=0";

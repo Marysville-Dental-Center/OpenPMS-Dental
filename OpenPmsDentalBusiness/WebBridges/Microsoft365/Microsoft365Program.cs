@@ -82,6 +82,9 @@ namespace OpenPmsDentalBusiness.Microsoft365 {
 		///Called by Setup > Program Links each time it opens.</summary>
 		public static bool EnsureProgram() {
 			Meth.NoCheckMiddleTierRole();
+			if(Api.SetupLists.ProgramLinkSave.IsLinkEnsuredWhole) {//with its settings, in one question
+				return OpenPmsDentalBusiness.VendorDirect.ProgramLinks.BridgeLinkRows.EnsureThroughApi(ProgramName.Microsoft365Email);
+			}
 			bool isInserted=Programs.InsertIfMissing(ProgramName.Microsoft365Email,ProgDesc);
 			if(isInserted || Programs.GetProgramNum(ProgramName.Microsoft365Email)==0) {
 				Programs.RefreshCache();

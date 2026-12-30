@@ -77,6 +77,9 @@ namespace OpenPmsDentalBusiness.VendorDirect.ProgramLinks {
 			bool isChanged=Api.SetupLists.ProgramLinkSave.Ensure(programName);
 			if(isChanged) {
 				Programs.RefreshCache();
+				if(Api.ApiLists.IsOn()) {//the settings that were added
+					ProgramProperties.RefreshCache();
+				}
 			}
 			return isChanged;
 		}

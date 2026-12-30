@@ -532,6 +532,13 @@ namespace OpenPmsApi.Tests {
 				//The report server's password, compared for the Audit Trail, and the two values of DentalXChange
 				Assert.AreEqual("",B.ReportServerSettings.FromPrefCache().MySqlPassHash);
 				Assert.IsFalse(B.VendorDirect.DentalXChange.DxcPartnerIdentity.IsKnown());
+				//Of these only what was typed is sent, and without the value from before, which nobody was told: null would say that there was none
+				Assert.IsTrue(PreferenceSave.Run(null,new object(),() => {
+					typeof(PreferenceSave).GetMethod("CollectProgramSettings",BindingFlags.Static|BindingFlags.NonPublic)!.Invoke(null,new object[] {
+						new List<B.ForkSetting> { new B.ForkSetting { SettingKey=B.VendorDirect.DentalXChange.DxcPartnerIdentity.KEY_SERVICE_ID,SettingValue="SAMPLE-0002" } },"" });
+					return true;
+				},null));
+				Assert.AreEqual("[{\"SettingKey\":\""+B.VendorDirect.DentalXChange.DxcPartnerIdentity.KEY_SERVICE_ID+"\",\"SettingValue\":\"SAMPLE-0002\"}]",listBodies.Last()["ProgramSettings"]!.ToJsonString());
 			}
 			finally {
 				ApiRouting.FuncIsRoutedOverride=null;

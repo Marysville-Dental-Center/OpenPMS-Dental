@@ -434,6 +434,9 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			SetupListsApi.DeleteWhole(_apiWhole,programNum);
 		}
 
+		///<summary>Whether one Ensure is enough for a link: the API adds its settings with it, and the lists are the API's, so that nobody looks for each setting afterwards.</summary>
+		public static bool IsLinkEnsuredWhole => SetupListsApi.IsOn() && ApiLists.IsOn();
+
 		///<summary>ensureProgramLinks: the rows the program expects of this link, or of every link (null), added where they are missing. Returns whether
 		///anything was. It is asked as windows open and the Chart checks something, so when the API cannot do it now that is logged and nothing stops:
 		///the rows are added the next time.</summary>

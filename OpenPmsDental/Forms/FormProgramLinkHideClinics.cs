@@ -15,6 +15,8 @@ using OpenPmsDentalBusiness.Api;
 namespace OpenPmsDental {
 	public partial class FormProgramLinkHideClinics:FormODBase {
 		private readonly long _programNum;
+		///<summary>The clinics the button is hidden for, as the window shows them. For a new link, which has no number yet, the caller saves them once the link is stored (SaveHidden).</summary>
+		public List<long> ListClinicNumsHidden => listboxHiddenClinics.Items.GetAll<Clinic>().ConvertAll(x => x.ClinicNum);
 		private List<Clinic> _listClinics;
 
 		public FormProgramLinkHideClinics(Program program,List<ProgramProperty> listProgramProperties,List<Clinic> listClinicsUser) {
@@ -52,26 +54,25 @@ namespace OpenPmsDental {
 
 		///<summary>Syncs any changes made by the user to the list of Program Properties that indicates this Program Link's button should be hidden
 		///per clinic.  Only syncs changes made to ProgramProperties for clinics the user has access to.</summary>
-		private void SyncHiddenProgramProperties() {
+		public static void SaveHidden(long programNum,List<long> listClinicNumsHidden) {
 			//Get the users total list of unrestricted clinics, then acquire their list of ProgramProperties so we can tell which PL buttons 
 			//should be hidden based upon the ProgramProperty PropertyDesc indicator. 
-			List<Clinic> listClinicsUser=Clinics.GetForUserod(Security.CurUser,doIncludeHQ:true,hqClinicName:Lan.g(this,"HQ"));
+			List<Clinic> listClinicsUser=Clinics.GetForUserod(Security.CurUser,doIncludeHQ:true,hqClinicName:Lan.g("FormProgramLinkHideClinics","HQ"));
 			//Get the cached list of button hiding ProgramProperties for clinics this user has access to, i.e. the "Old" list.
-			List<ProgramProperty> listProgramPropertiesHidden=ProgramProperties.GetForProgram(_programNum)
+			List<ProgramProperty> listProgramPropertiesHidden=ProgramProperties.GetForProgram(programNum)
 				.Where(x => x.PropertyDesc==ProgramProperties.PropertyDescs.ClinicHideButton 
 					&& listClinicsUser.Select(y => y.ClinicNum).Contains(x.ClinicNum)).ToList();
 			// A list of ProgramProperties populated by the listboxHiddenClinics listbox
 			List<ProgramProperty> listProgramPropertiesHiddenClinics= new List<ProgramProperty>();
-			List<Clinic> listClinics=listboxHiddenClinics.Items.GetAll<Clinic>();
 			if(ApiRouting.IsRouted(ApiArea.SetupLists)) {
-				ProgramLinkSave.SaveHiddenClinics(_programNum,listClinics.ConvertAll(x => x.ClinicNum));
+				ProgramLinkSave.SaveHiddenClinics(programNum,listClinicNumsHidden);
 				return;
 			}
-			for(int i=0;i<listClinics.Count;i++){
+			for(int i=0;i<listClinicNumsHidden.Count;i++){
 				ProgramProperty programProperty=new ProgramProperty();
-				programProperty.ProgramNum=_programNum;
+				programProperty.ProgramNum=programNum;
 				programProperty.PropertyDesc=ProgramProperties.PropertyDescs.ClinicHideButton;
-				programProperty.ClinicNum=listClinics[i].ClinicNum;
+				programProperty.ClinicNum=listClinicNumsHidden[i];
 				listProgramPropertiesHiddenClinics.Add(programProperty);
 			}
 			//Compares the old list of ProgramProperties to the new one, if a clinic exists in the old list but not the new list then it was deleted by the 
@@ -193,7 +194,9 @@ namespace OpenPmsDental {
 
 		private void butSave_Click(object sender,EventArgs e) {
 			//ProgramProperties will only sync in the case of the OK click, on a cancel they will not be saved.
-			SyncHiddenProgramProperties();
+			if(_programNum!=0 && !SetupListsL.TrySave(() => SaveHidden(_programNum,ListClinicNumsHidden))) {
+				return;
+			}
 			DialogResult=DialogResult.OK;
 		}
 

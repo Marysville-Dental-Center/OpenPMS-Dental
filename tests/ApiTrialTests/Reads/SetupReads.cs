@@ -36,7 +36,8 @@ namespace ApiTrialTests.Reads {
 				.Concat(EachText("SELECT Description FROM allergydef ORDER BY AllergyDefNum",y => AllergyDefs.GetForName(y)))
 				.Concat(Each(x,"allergydef","MedicationNum",y => AllergyDefs.GetAllergyDefFromMedication(y),"medication")));
 			yield return MakeRows<AutoNote>("AutoNoteProcCodes",new[] { "AutoNoteProcCodes.GetAll" },"",x => new[] { Ask("all",() => AutoNoteProcCodes.GetAll().Select(y => y.AutoNoteNum+" "+y.ProcCodes).ToList()) });
-			yield return MakeRows<Cert>("Certs",new[] { "Certs.GetAllForCategory","Certs.GetOne" },nameof(Cert.ItemOrder),x => Each(x,"cert","CertCategoryNum",y => Certs.GetAllForCategory(y)).Concat(Each(x,"cert","CertNum",y => Certs.GetOne(y),"one")));
+			yield return MakeRows<Cert>("Certs",new[] { "Certs.GetAllForCategory","Certs.GetOne","Certs.GetAll" },nameof(Cert.ItemOrder),x => Each(x,"cert","CertCategoryNum",y => Certs.GetAllForCategory(y))
+				.Concat(new[] { Ask("all",() => Certs.GetAll(true)),Ask("not hidden",() => Certs.GetAll(false)) }).Concat(Each(x,"cert","CertNum",y => Certs.GetOne(y),"one")));
 			yield return MakeRows<SupplySetting>("SupplySettings",new[] { "SupplySettings.GetForSupplies","SupplySettings.GetAll" },"",x => new[] { Ask("all",() => SupplySettings.GetAll()),
 				Ask("some",() => SupplySettings.GetForSupplies(GetNums(x,"supplysetting","SupplyNum"))) }.Concat(Each(x,"supplysetting","SupplyNum",y => SupplySettings.GetForSupplies(new List<long> { y }))));
 			yield return For(() => Security.IsAuthorized(EnumPermType.SecurityAdmin,true),MakeRows<Userod>("Users, with their Windows accounts",new[] { "WindowsAccountList.GetUserods" },"",x => new[] {

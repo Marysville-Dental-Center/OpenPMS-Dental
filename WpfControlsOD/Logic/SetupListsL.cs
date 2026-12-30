@@ -83,7 +83,8 @@ namespace OpenPmsDental {
 		///<summary>The API's words for staff: its sentence, and what it says of each field when that says more.</summary>
 		public static string GetText(ApiException apiException) {
 			List<string> listTexts=new List<string> { apiException.Message };
-			listTexts.AddRange(apiException.FieldErrors.Select(x => x.Message).Where(x => !string.IsNullOrWhiteSpace(x)));
+			//a word alone ("required") says nothing without the field
+			listTexts.AddRange(apiException.FieldErrors.Where(x => !string.IsNullOrWhiteSpace(x.Message)).Select(x => x.Message.Trim().Contains(' ') || x.Field=="" ? x.Message : x.Field+": "+x.Message));
 			if(apiException is ApiInUseException apiInUseException && apiInUseException.UsedBy.Count>0) {//Named on the screen alone, by the API's names for staff.
 				listTexts.Add(SetupListsApi.GetNames(apiInUseException,6).TrimEnd());
 			}

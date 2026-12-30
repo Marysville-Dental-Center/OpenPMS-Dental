@@ -46,6 +46,13 @@ namespace OpenPmsDental.VendorDirect {
 		///<summary>Calls EnsureProgram on every setup. A setup that fails is logged and skipped, so one broken package never keeps Program Links from
 		///opening. Returns true if anything was inserted; the program property cache is then refreshed here, and the caller signals the change.</summary>
 		public static bool EnsureAllPrograms() {
+			if(OpenPmsDentalBusiness.Api.SetupLists.ProgramLinkSave.IsLinkEnsuredWhole) {//READS-SETUP: the API knows them all, so it is asked once
+				bool isAnyChanged=OpenPmsDentalBusiness.Api.SetupLists.ProgramLinkSave.Ensure(null);
+				if(isAnyChanged) {
+					ProgramProperties.RefreshCache();
+				}
+				return isAnyChanged;
+			}
 			bool isAnyInserted=false;
 			List<IProgramLinkSetup> listSetups=GetAll();
 			for(int i=0;i<listSetups.Count;i++) {

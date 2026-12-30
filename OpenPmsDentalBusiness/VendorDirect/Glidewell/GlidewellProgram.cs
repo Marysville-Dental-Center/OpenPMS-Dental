@@ -30,6 +30,9 @@ namespace OpenPmsDentalBusiness.VendorDirect.Glidewell {
 		///Returns true if it inserted anything; the caller refreshes the caches and signals InvalidType.Programs. Never calls Glidewell.</summary>
 		public static bool EnsureProgram() {
 			Meth.NoCheckMiddleTierRole();
+			if(Api.SetupLists.ProgramLinkSave.IsLinkEnsuredWhole) {//with its settings, in one question
+				return OpenPmsDentalBusiness.VendorDirect.ProgramLinks.BridgeLinkRows.EnsureThroughApi(ProgramName.Glidewell);
+			}
 			bool isInserted=Programs.InsertIfMissing(ProgramName.Glidewell,ProgDesc);
 			if(isInserted || Programs.GetCur(ProgramName.Glidewell)==null) {
 				Programs.RefreshCache();

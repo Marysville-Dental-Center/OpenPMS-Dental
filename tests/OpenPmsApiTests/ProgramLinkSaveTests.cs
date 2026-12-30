@@ -494,6 +494,35 @@ namespace OpenPmsApi.Tests {
 		#endregion One save
 
 		#region The other operations
+		///<summary>Program Links opens with one question for every link, not one for each and another for each setting; a setup window with one for its own.</summary>
+		[TestMethod]
+		public void TheRowsOfEveryLink_AreEnsuredInOneQuestion() {
+			_isNothingMissing=true;
+			ApiRouting.FuncIsReadRoutedOverride=x => true;
+			try {
+				Assert.IsFalse(OpenPmsDental.VendorDirect.ProgramLinkSetupRegistry.EnsureAllPrograms());
+				Assert.AreEqual("{}",GetBodySent().ToJsonString(),"Every link.");
+				CollectionAssert.AreEqual(new[] { "POST /programs/Ensure" },TakeRequests());
+				Assert.IsFalse(UspsAddresses.EnsureProgram());
+				Assert.AreEqual("{\"ProgNames\":[\"USPSAddresses\"]}",GetBodySent().ToJsonString());
+				CollectionAssert.AreEqual(new[] { "POST /programs/Ensure" },TakeRequests());
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
+		}
+
+		///<summary>A refusal that has one word for a field names the field.</summary>
+		[TestMethod]
+		public void ARefusalOfOneWord_NamesItsField() {
+			JsonObject problem=FakeSetupWholesApi.MakeProblem(400,"validation_failed","The request is not valid");
+			problem["errors"]=new JsonArray(new JsonObject { ["field"]="ProgDesc",["code"]="required",["message"]="required" },
+				new JsonObject { ["field"]="Path",["code"]="invalid",["message"]="Please enter a full address." });
+			_server.SetupWholes!.NextRefusal=problem;
+			Assert.IsFalse(SetupListsL.TrySave(() => ProgramLinkSave.SaveHiddenClinics(NUM_OWN,new List<long> { 5 })));
+			Assert.AreEqual("The request is not valid\r\nProgDesc: required\r\nPlease enter a full address.",_listShown.Single());
+		}
+
 		[TestMethod]
 		public void EnsuredRows_HiddenClinics_Copies_Rotation_ErxAndTheChecksFix() {
 			Assert.IsTrue(Programs.InsertIfMissing(ProgramName.PostcardMania,"PostcardMania"));

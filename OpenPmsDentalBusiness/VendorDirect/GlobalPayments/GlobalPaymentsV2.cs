@@ -112,6 +112,9 @@ namespace OpenPmsDentalBusiness.VendorDirect.GlobalPayments {
 		///caches and signals InvalidType.Programs.</summary>
 		public static bool EnsureProgram() {
 			Meth.NoCheckMiddleTierRole();
+			if(Api.SetupLists.ProgramLinkSave.IsLinkEnsuredWhole) {//with its settings, in one question
+				return OpenPmsDentalBusiness.VendorDirect.ProgramLinks.BridgeLinkRows.EnsureThroughApi(ProgramName.MeetInTheCloud);
+			}
 			bool isInserted=Programs.InsertIfMissing(ProgramName.MeetInTheCloud,ProgDesc);
 			long programNum=Programs.GetProgramNum(ProgramName.MeetInTheCloud);
 			if(programNum==0) {

@@ -1896,3 +1896,4 @@ too long at Save (an auto note, for example), the window names the box and stays
 - **The patient dashboard** says when it could not be refreshed, and shows nothing of the patient before then; it kept the old boxes without a word. A double-click on an appointment opens that appointment also when a completed planned one
   is left out above it. A text with the family's next appointments keeps the whole family when a module is opened, and texts and tooth chart follow a changed appointment. It asks the database for each thing once
   ([READS-CLINICAL](../port-notes/READS-CLINICAL.md#10-the-patient-dashboard)).
+- **Program Links, Hide for Clinics** on a link that is only being added: the chosen clinics are saved with the link. Before, they were stored for no link at all, so its button showed in every clinic.

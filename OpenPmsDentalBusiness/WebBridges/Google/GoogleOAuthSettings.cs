@@ -41,6 +41,9 @@ namespace OpenPmsDentalBusiness {
 		///Safe on two workstations at once: Programs.InsertIfMissing and ProgramProperties.InsertIfMissing remove a racing duplicate.</summary>
 		public static bool EnsureProgram() {
 			Meth.NoCheckMiddleTierRole();
+			if(Api.SetupLists.ProgramLinkSave.IsLinkEnsuredWhole) {//with its settings, in one question
+				return OpenPmsDentalBusiness.VendorDirect.ProgramLinks.BridgeLinkRows.EnsureThroughApi(ProgramName.GmailApi);
+			}
 			bool isInserted=Programs.InsertIfMissing(ProgramName.GmailApi,ProgDesc);
 			Program program=Programs.GetCur(ProgramName.GmailApi);
 			if(program==null) {

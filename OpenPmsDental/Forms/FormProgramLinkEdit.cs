@@ -22,6 +22,8 @@ namespace OpenPmsDental{
 		public bool IsNew;
 		public Program ProgramCur;
 		private string _pathOverrideOld;
+		///<summary>For a new link: the clinics its button is to be hidden for, saved once the link is stored. Null: nobody chose any.</summary>
+		private List<long> _listClinicNumsHiddenNew;
 
 		///<summary>Set to false if we do not want to allow assigning program link to toolbars.</summary>
 		public bool AllowToolbarChanges=true;
@@ -295,7 +297,7 @@ namespace OpenPmsDental{
 		private void ShowPLButHiddenLabel() {
 			List<ProgramProperty> listProgramProperties=ProgramProperties.GetForProgram(ProgramCur.ProgramNum)
 				.Where(x => x.PropertyDesc==ProgramProperties.PropertyDescs.ClinicHideButton).ToList();
-			if(PrefC.HasClinicsEnabled && !listProgramProperties.IsNullOrEmpty()) {//If anything is in list, they have a hidden clinic.
+			if(PrefC.HasClinicsEnabled && (!listProgramProperties.IsNullOrEmpty() || !_listClinicNumsHiddenNew.IsNullOrEmpty())) {//If anything is in list, they have a hidden clinic.
 				labelClinicStateWarning.Visible=true;
 				return;
 			}
@@ -464,8 +466,16 @@ namespace OpenPmsDental{
 			List<ProgramProperty> listProgramPropertiesForUser=ProgramProperties.GetForProgram(ProgramCur.ProgramNum)
 				.FindAll(x =>  x.PropertyDesc==ProgramProperties.PropertyDescs.ClinicHideButton 
 					&& listClinics.Select(y => y.ClinicNum).Contains(x.ClinicNum));
+			if(_listClinicNumsHiddenNew!=null) {
+				listProgramPropertiesForUser=_listClinicNumsHiddenNew.ConvertAll(x => new ProgramProperty { ClinicNum=x });
+			}
 			using FormProgramLinkHideClinics formProgramLinkHideClinics=new FormProgramLinkHideClinics(ProgramCur,listProgramPropertiesForUser,listClinics);
 			if(formProgramLinkHideClinics.ShowDialog()==DialogResult.OK) {
+				if(ProgramCur.ProgramNum==0) {
+					_listClinicNumsHiddenNew=formProgramLinkHideClinics.ListClinicNumsHidden;
+					ShowPLButHiddenLabel();
+					return;
+				}
 				//Ensure other WS update their "hidden by clinic" properties.
 				SetupListsL.SetInvalid(InvalidType.Programs,InvalidType.ToolButsAndMounts);
 			}
@@ -491,6 +501,10 @@ namespace OpenPmsDental{
 				if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"If both a path and a plug-in are specified, the path will be ignored.  Continue anyway?")) {
 					return;
 				}
+			}
+			if(textProgDesc.Text.Trim()=="" && SetupListsApi.IsOn()) {//the API takes no link without one
+				MsgBox.Show(this,"Please enter a description first.");
+				return;
 			}
 			//Web program links (Overjet, Insurance Answers Plus) take only a full https:// address.
 			string pathProblem=OpenPmsDentalBusiness.VendorDirect.ProgramLinks.BridgeLinkRows.GetPathSaveProblem(textProgName.Text,textPath.Text);
@@ -533,6 +547,14 @@ namespace OpenPmsDental{
 			});
 			if(!isSaved) {
 				return;
+			}
+			if(_listClinicNumsHiddenNew!=null) {
+				IsNew=false;//it is stored: Save pressed again changes it, and Cancel leaves it
+				if(!SetupListsL.TrySave(() => FormProgramLinkHideClinics.SaveHidden(ProgramCur.ProgramNum,_listClinicNumsHiddenNew))) {
+					return;
+				}
+				_listClinicNumsHiddenNew=null;
+				SetupListsL.SetInvalid(InvalidType.Programs,InvalidType.ToolButsAndMounts);
 			}
 			DialogResult=DialogResult.OK;
 		}

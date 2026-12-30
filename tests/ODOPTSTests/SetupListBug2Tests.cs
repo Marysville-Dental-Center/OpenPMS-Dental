@@ -143,6 +143,29 @@ namespace ODOPTSTests {
 			Assert.AreEqual("0",count);
 		}
 
+		///<summary>Hide for Clinics on a link that is only being added: it has no number yet, so the choice is stored with it and not for the number 0.</summary>
+		[TestMethod]
+		public void NewProgramLink_KeepsTheClinicsItsButtonIsHiddenFor() {
+			string name=SetupBugKit.NewName("Synthetic link ");
+			SetupBugKit.RunSta(() => {
+				using FormProgramLinkEdit formProgramLinkEdit=new FormProgramLinkEdit();
+				formProgramLinkEdit.IsNew=true;
+				formProgramLinkEdit.ProgramCur=new Program();
+				SetupBugKit.Call(formProgramLinkEdit,"FormProgramLinkEdit_Load");
+				SetupBugKit.Get<Control>(formProgramLinkEdit,"textProgDesc").Text=name;
+				typeof(FormProgramLinkEdit).GetField("_listClinicNumsHiddenNew",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)!.SetValue(formProgramLinkEdit,new List<long> { 0 });
+				SetupBugKit.Call(formProgramLinkEdit,"butSave_Click");
+				Assert.AreEqual(DialogResult.OK,formProgramLinkEdit.DialogResult);
+			});
+			string programNum=SetupBugKit.Scalar("SELECT ProgramNum FROM program WHERE ProgDesc='"+POut.String(name)+"'");
+			string count=SetupBugKit.Scalar("SELECT COUNT(*) FROM programproperty WHERE ClinicNum=0 AND PropertyDesc='"+POut.String(ProgramProperties.PropertyDescs.ClinicHideButton)+"' AND ProgramNum="+programNum);
+			string countNone=SetupBugKit.Scalar("SELECT COUNT(*) FROM programproperty WHERE ProgramNum=0");
+			DataCore.NonQ("DELETE FROM programproperty WHERE ProgramNum IN(0,"+programNum+")");
+			DataCore.NonQ("DELETE FROM program WHERE ProgramNum="+programNum);
+			Cache.Refresh(InvalidType.Programs);
+			Assert.AreEqual(("1","0"),(count,countNone));
+		}
+
 		[TestMethod]
 		public void XChargeAuthKey_IsStoredEncrypted_AndAPlainOneIsStillRead() {
 			const string key="0123456789abcdef0123456789ABCDEF";

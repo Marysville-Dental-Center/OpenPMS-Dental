@@ -361,8 +361,12 @@ namespace OpenPmsDentalBusiness.Api.PreferencesArea {
 			if(collected.ListSettings.Count>0) {
 				JsonArray jsonArray=new JsonArray();
 				foreach(Item item in collected.ListSettings) {
-					jsonArray.Add(new JsonObject { [nameof(SavePreferencesRequestProgramSettingsItem.SettingKey)]=item.PrefName,
-						[nameof(SavePreferencesRequestProgramSettingsItem.SettingValue)]=item.ValueNew,[nameof(SavePreferencesRequestProgramSettingsItem.ValueOld)]=item.ValueOld });
+					JsonObject jsonObjectItem=new JsonObject { [nameof(SavePreferencesRequestProgramSettingsItem.SettingKey)]=item.PrefName,
+						[nameof(SavePreferencesRequestProgramSettingsItem.SettingValue)]=item.ValueNew };
+					if(item.IsValueOldKnown) {//left out for the two of DentalXChange, which are not told; null says that there was none
+						jsonObjectItem[nameof(SavePreferencesRequestProgramSettingsItem.ValueOld)]=item.ValueOld;
+					}
+					jsonArray.Add(jsonObjectItem);
 				}
 				jsonObject[nameof(SavePreferencesRequest.ProgramSettings)]=jsonArray;
 			}
