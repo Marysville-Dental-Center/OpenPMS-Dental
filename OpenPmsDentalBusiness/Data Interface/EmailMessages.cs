@@ -48,6 +48,9 @@ namespace OpenPmsDentalBusiness {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<EmailMessage>(MethodBase.GetCurrentMethod(),emailMessageNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Email)) {//READS-TASKS B8
+				return Api.Email.MessageReads.GetOne(emailMessageNum);
+			}
 			string command="SELECT * FROM emailmessage WHERE EmailMessageNum = "+POut.Long(emailMessageNum);
 			EmailMessage emailMessage=Crud.EmailMessageCrud.SelectOne(emailMessageNum);
 			if(emailMessage!=null) {

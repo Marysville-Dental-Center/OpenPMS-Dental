@@ -33,12 +33,30 @@ namespace OpenPmsDentalBusiness.Api.Email {
 
 		///<summary>emailMessageRow: as the inbox has it, with its state and its attachments. Null: it is not there any more. Throws ApiException.
 		///The raw text can be many megabytes. It comes with a received message only: that is shown from it (EmailPreviewControl.ParseMIME), and quoted from it in a reply.</summary>
-		public static async Task<DbEmailMessage?> ReadAsync(DbEmailMessage emailMessageRow,CancellationToken cancellationToken) {
-			string num=emailMessageRow.EmailMessageNum.ToString(CultureInfo.InvariantCulture);
-			ApiCall apiCall=new ApiCall(ApiOperations.GetEmailMessage) { PathValues=new Dictionary<string,long> { ["EmailMessageNum"]=emailMessageRow.EmailMessageNum },Timeout=_timeout,
-				CancellationToken=cancellationToken,Query=new[] { KeyValuePair.Create("WithRaw",EmailMessages.IsReceived(emailMessageRow.SentOrReceived) ? "true" : "false") } };
+		public static Task<DbEmailMessage?> ReadAsync(DbEmailMessage emailMessageRow,CancellationToken cancellationToken) {
+			return ReadAsync(emailMessageRow.EmailMessageNum,EmailMessages.IsReceived(emailMessageRow.SentOrReceived),emailMessageRow.Attachments.Count>0,cancellationToken);
+		}
+
+		///<summary>EmailMessages.GetOne: by its number alone, so its raw text and its attachments are asked for whatever it is. Null: it is not there. Throws ApiException.</summary>
+		public static DbEmailMessage? GetOne(long emailMessageNum) {
+			return emailMessageNum==0 ? null : System.Threading.Tasks.Task.Run(() => ReadAsync(emailMessageNum,isRawAsked:true,isAttachesAsked:true,CancellationToken.None)).GetAwaiter().GetResult();
+		}
+
+		///<summary>EmailAttaches.GetForTemplate. Throws ApiException.</summary>
+		public static List<DbEmailAttach> GetAttachesOfTemplate(long emailTemplateNum) {
+			if(emailTemplateNum==0) {
+				return new List<DbEmailAttach>();//a new template has none yet
+			}
+			return TaskCalls.GetSession().Send<EmailAttachList>(new ApiCall(ApiOperations.ListEmailAttaches) { Timeout=_timeout,
+				Query=new[] { KeyValuePair.Create("EmailTemplateNum",emailTemplateNum.ToString(CultureInfo.InvariantCulture)),KeyValuePair.Create("Limit","1000") } }).Value!.Items.Select(ToAttach).ToList();
+		}
+
+		private static async Task<DbEmailMessage?> ReadAsync(long emailMessageNum,bool isRawAsked,bool isAttachesAsked,CancellationToken cancellationToken) {
+			string num=emailMessageNum.ToString(CultureInfo.InvariantCulture);
+			ApiCall apiCall=new ApiCall(ApiOperations.GetEmailMessage) { PathValues=new Dictionary<string,long> { ["EmailMessageNum"]=emailMessageNum },Timeout=_timeout,
+				CancellationToken=cancellationToken,Query=new[] { KeyValuePair.Create("WithRaw",isRawAsked ? "true" : "false") } };
 			Task<ApiResponse<EmailAttachList>>? taskAttaches=null;
-			if(emailMessageRow.Attachments.Count>0) {//the row has their names, but not those of their files
+			if(isAttachesAsked) {//the inbox's row has their names, but not those of their files
 				taskAttaches=TaskCalls.GetSession().SendAsync<EmailAttachList>(new ApiCall(ApiOperations.ListEmailAttaches) { Timeout=_timeout,CancellationToken=cancellationToken,
 					Query=new[] { KeyValuePair.Create("EmailMessageNum",num),KeyValuePair.Create("Limit","1000") } });
 			}

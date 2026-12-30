@@ -783,8 +783,10 @@ namespace OpenPmsDental {
 				return;
 			}
 			if(_dataSetMain.Tables["Commlog"].Rows[row]["EmailMessageNum"].ToString()!="0") {
-				EmailMessage emailMessage=
-					EmailMessages.GetOne(PIn.Long(_dataSetMain.Tables["Commlog"].Rows[row]["EmailMessageNum"].ToString()));
+				EmailMessage emailMessage=EmailReadsL.GetOne(FindForm(),PIn.Long(_dataSetMain.Tables["Commlog"].Rows[row]["EmailMessageNum"].ToString()));
+				if(emailMessage==null) {
+					return;//said
+				}
 				using FormEmailMessageEdit formEmailMessageEdit=new FormEmailMessageEdit(emailMessage);
 				formEmailMessageEdit.ShowDialog();
 				if(formEmailMessageEdit.DialogResult==DialogResult.OK) {

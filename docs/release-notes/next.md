@@ -1607,6 +1607,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 - The lists of vaccines, manufacturers and units: what is added, changed or deleted reaches the other computers at once. They offered the old list until Open PMS was started again there.
 - Screening groups: Save writes only what was changed in the window. Before, it also wrote back what the window had opened with, over what somebody else had saved meanwhile, and it emptied a county or a
   school that is no longer in its list. A group that another computer deleted is named; before, the window closed as if it was saved.
+- **Chart and Account: an e-mail that somebody else has deleted meanwhile** is said to be deleted when it is opened from the list. The program showed an error.
 
 ### Tasks and commlogs
 

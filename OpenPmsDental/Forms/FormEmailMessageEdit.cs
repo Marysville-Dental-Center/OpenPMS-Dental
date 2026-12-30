@@ -348,9 +348,12 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
-			ChangeViewToPlainText();//reset the view to plaintext, to show that body text was replaced.
 			List<EmailTemplate> listEmailTemplates=_listEmailTemplates;
-			List<EmailAttach> listEmailAttaches=EmailAttaches.GetForTemplate(listEmailTemplates[listTemplates.SelectedIndex].EmailTemplateNum);
+			List<EmailAttach> listEmailAttaches=EmailReadsL.GetAttachesOfTemplate(this,listEmailTemplates[listTemplates.SelectedIndex].EmailTemplateNum);
+			if(listEmailAttaches==null) {
+				return;//said; the message is as it was
+			}
+			ChangeViewToPlainText();//reset the view to plaintext, to show that body text was replaced.
 			listEmailAttaches.ForEach(x => x.EmailTemplateNum=0); //Unattach the emailattachments from the email template.
 			EmailTemplate emailTemplateSelected=listEmailTemplates[listTemplates.SelectedIndex];
 			if(EmailMessages.IsHtmlEmail(emailTemplateSelected.TemplateType)) {

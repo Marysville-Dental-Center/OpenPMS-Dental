@@ -91,9 +91,12 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("invalid_answer",Assert.ThrowsExactly<ApiException>(() => MailboxAnswer.ToScreen(new ApiAsOf(),FakeTasksApi.FromNetwork(jsonObject),"")).Code);
 		}
 
-		///<summary>MB4: one question for the box, whatever is signed or attached; and again for its own events only.</summary>
+		///<summary>MB4: one question for the box, whatever is signed or attached; and again for its own events only: new mail, and what others do with a message (read, hidden, moved to another patient, deleted).</summary>
 		[TestMethod]
-		public void TheBox_IsAskedOnce_AndForItsOwnEventsOnly() {
+		[DataRow("emailmessage.received")]
+		[DataRow("emailmessage.updated")]
+		[DataRow("emailmessage.deleted")]
+		public void TheBox_IsAskedOnce_AndForItsOwnEventsOnly(string type) {
 			_api.DictAnswers["/emailmessages/Search"]=MakeAnswer(false,MakeRow(1,"One","Trusted"),MakeRow(2,"Two","NotTrusted"));
 			List<string> listShown=new List<string>();
 			using ApiScreenRefresh<MailboxAnswer> apiScreenRefresh=MailboxReads.Create(new MailboxQuestion { EmailAddressNum=3 },TasksKit.UserNumMe,
@@ -101,13 +104,13 @@ namespace OpenPmsApi.Tests {
 			apiScreenRefresh.Start();
 			WaitUntil(() => { lock(listShown) { return listShown.Count==1; } },"the first answer");
 			Assert.AreEqual("POST /emailmessages/Search",_api.ListAsked.Single().request);
-			Happens(apiScreenRefresh,"emailmessage.updated",5);//another mailbox
+			Happens(apiScreenRefresh,type,5);//another mailbox
 			Happens(apiScreenRefresh,"task.updated");
 			_clock.Advance(TimeSpan.FromMinutes(5));
 			Thread.Sleep(100);
 			Assert.AreEqual(1,_api.ListAsked.Count);
 			_api.DictAnswers["/emailmessages/Search"]=MakeAnswer(false,MakeRow(4,"New"));
-			Happens(apiScreenRefresh,"emailmessage.received",3);
+			Happens(apiScreenRefresh,type,3);
 			_clock.Advance(TimeSpan.FromSeconds(5));
 			WaitUntil(() => { lock(listShown) { return listShown.Count==2; } },"the second answer");
 			Assert.AreEqual("One,Two|New",string.Join("|",listShown));

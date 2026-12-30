@@ -49,7 +49,13 @@ namespace OpenPmsDental {
 				EmailTemplateCur.BodyText="";
 			}
 			else {
-				_listEmailAttachesDisplayed=EmailAttaches.GetForTemplate(EmailTemplateCur.EmailTemplateNum); 
+				_listEmailAttachesDisplayed=EmailReadsL.GetAttachesOfTemplate(this,EmailTemplateCur.EmailTemplateNum);
+				if(_listEmailAttachesDisplayed==null) {//said
+					_listEmailAttachesDisplayed=new List<EmailAttach>();
+					DialogResult=DialogResult.Cancel;
+					Close();
+					return;
+				}
 				for(int i=0;i<_listEmailAttachesDisplayed.Count;i++) {
 					_listEmailAttachesOld.Add(_listEmailAttachesDisplayed[i].Copy());
 				}

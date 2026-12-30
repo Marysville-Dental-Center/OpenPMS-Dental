@@ -2361,7 +2361,10 @@ namespace OpenPmsDental {
 					}
 					break;
 				case ProgNotesRowType.EmailMessage:
-					EmailMessage emailMessage=EmailMessages.GetOne(rowPk);
+					EmailMessage emailMessage=EmailReadsL.GetOne(FindForm(),rowPk);
+					if(emailMessage==null) {
+						return;//said
+					}
 					using(FormEmailMessageEdit formEmailMessageEdit=new FormEmailMessageEdit(emailMessage)) {
 						formEmailMessageEdit.ShowDialog();
 						if(formEmailMessageEdit.DialogResult!=DialogResult.OK) {

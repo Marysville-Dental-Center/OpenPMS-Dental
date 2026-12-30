@@ -64,11 +64,54 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("GET /emailmessages/4?WithRaw=false",GetAsked());
 		}
 
+		///<summary>EmailMessages.GetOne and EmailAttaches.GetForTemplate: what Edit Email Message reads again after a message was decrypted or read anew, the reply, the preview in Chart and Account, and a template.</summary>
+		[TestMethod]
+		public void ByItsNumberAlone_AMessageComesWhole_AndATemplateWithItsFiles() {
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Email;
+			try {
+				B.EmailMessage emailMessage=B.EmailMessages.GetOne(4);
+				Assert.AreEqual("GET /emailattaches?EmailMessageNum=4&Limit=1000|GET /emailmessages/4?WithRaw=true",GetAsked());
+				Assert.AreEqual("The whole text",emailMessage.BodyText);
+				Assert.AreEqual("letter.pdf",emailMessage.Attachments.Single().DisplayedFileName);
+				_api.ListAsked.Clear();
+				Assert.AreEqual("letter.pdf",B.EmailAttaches.GetForTemplate(6).Single().DisplayedFileName);
+				Assert.AreEqual("GET /emailattaches?EmailTemplateNum=6&Limit=1000",GetAsked());
+				_api.ListAsked.Clear();
+				Assert.AreEqual(0,B.EmailAttaches.GetForTemplate(0).Count,"A new template.");
+				Assert.IsNull(B.EmailMessages.GetOne(0));
+				Assert.AreEqual("",GetAsked());
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
+		}
+
 		[TestMethod]
 		public void AMessageThatIsGone_IsNull() {
 			_kit.Server.FuncRaw=x => new FakeRawAnswer { Status=404,ContentType="application/problem+json",
 				Body=System.Text.Encoding.UTF8.GetBytes("{\"Type\":\"https://api.example.com/problems/not_found\",\"Title\":\"Not found\",\"Status\":404,\"Code\":\"not_found\",\"Instance\":\"req-404\",\"Detail\":\"No such message (synthetic)\"}") };
 			Assert.IsNull(MessageReads.ReadAsync(MakeRow(B.EmailSentOrReceived.Received,hasAttachment:true),CancellationToken.None).GetAwaiter().GetResult());
+		}
+
+		///<summary>Chart and Account: the list still shows a message that somebody deleted since. A template whose files can't be read isn't shown as one without files.</summary>
+		[TestMethod]
+		public void OpenedFromAList_AMessageThatIsGone_IsSaid_AndNoAnswerIsNoEmptyTemplate() {
+			List<string> listShown=new List<string>();
+			OpenPmsDental.EmailReadsL.ActionShowOverride=x => listShown.Add(x);
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Email;
+			try {
+				Assert.AreEqual("Crown",OpenPmsDental.EmailReadsL.GetOne(null,4)!.Subject);
+				Assert.AreEqual("letter.pdf",OpenPmsDental.EmailReadsL.GetAttachesOfTemplate(null,6)!.Single().DisplayedFileName);
+				Assert.AreEqual(0,listShown.Count);
+				Assert.IsNull(OpenPmsDental.EmailReadsL.GetOne(null,0));
+				Assert.AreEqual("This e-mail has been deleted by another user.",listShown.Single());
+				_api.DictAnswers.Remove("/emailattaches");
+				Assert.Throws<ApiException>(() => OpenPmsDental.EmailReadsL.GetAttachesOfTemplate(null,6));
+			}
+			finally {
+				OpenPmsDental.EmailReadsL.ActionShowOverride=null;
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
 		}
 
 		[TestMethod]

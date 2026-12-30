@@ -171,6 +171,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<EmailAttach>>(MethodBase.GetCurrentMethod(),emailTemplateNum);
 			}
+			if(Api.ApiRouting.IsReadRouted(Api.ApiArea.Email)) {//READS-TASKS B8
+				return Api.Email.MessageReads.GetAttachesOfTemplate(emailTemplateNum);
+			}
 			string command="SELECT * FROM emailattach WHERE EmailTemplateNum="+POut.Long(emailTemplateNum);
 			return Crud.EmailAttachCrud.SelectMany(command);
 		}
