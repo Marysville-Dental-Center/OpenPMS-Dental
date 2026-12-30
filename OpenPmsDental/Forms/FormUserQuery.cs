@@ -64,6 +64,12 @@ namespace OpenPmsDental {
 
 		#endregion Fields
 
+		///<summary>API-READS (docs/specs/api-reads.md, section 9.1; owner, 2026-12-27): false when the reports are read through the OpenPMS API, which takes no SQL: queries of the practice's own, their favorites,
+		///report files and the Query Monitor end then. This window stays, for a table that is read already. Asked by all that opens them.</summary>
+		public static bool AreQueriesOffered() {
+			return !OpenPmsDentalBusiness.Api.ApiRouting.IsReadInThisBuild(OpenPmsDentalBusiness.Api.ApiArea.Reports);
+		}
+
 		#region Constructor
 		public FormUserQuery(string query = "",bool submitQueryOnLoad = false,UserQuery userQuery=null):this(query,submitQueryOnLoad,userQuery,null,null) {
 		}

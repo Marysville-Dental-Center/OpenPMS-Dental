@@ -236,7 +236,7 @@ Beside the saves, which move with their areas:
 | Unfinalized Insurance Payments | Create Check reads the claim's payments once more, and stores the check itself while the claims are saved in the database | the claims |
 | Treatment Finder | the letters, filled from the patient's data | the forms |
 | Routing Slips | the slips themselves | the forms |
-| User Query and report files | their own SQL | nothing: they end ([api-reads.md, 9.1](../specs/api-reads.md)) |
+| User Query and report files | their own SQL | nothing: they end ([api-reads.md, 9.1](../specs/api-reads.md)). Once the reports are read through the API nothing opens them (`FormUserQuery.AreQueriesOffered`): not in the menu are User Query, User Query Favorites, Custom Reports and Query Monitor, not in the Reports window its button, not in the patient list for mailings the box User Query. Their code goes with the program's direct way |
 
 The name of the patient chosen in Procedures Overpaid, Payment Plans Overcharged and Laser Labels comes through `NamesOfPatients`. Outstanding Insurance Claims no longer reads who works on which claim beside its report.
 

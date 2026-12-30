@@ -49,6 +49,7 @@ namespace OpenPmsDental {
 		private void FormReportsMore_Load(object sender,EventArgs e) {
 			Plugins.HookAddCode(this,"FormReportsMore.FormReportsMore_Load_beginning");
 			butPW.Visible=Programs.IsEnabled(ProgramName.PracticeWebReports);
+			butUserQuery.Visible=FormUserQuery.AreQueriesOffered();
 			//hiding feature for 13.3
 			//butPatList.Visible=PrefC.GetBool(PrefName.ShowFeatureEhr);
 			butPatExport.Visible=PrefC.GetBool(PrefName.ShowFeatureEhr);

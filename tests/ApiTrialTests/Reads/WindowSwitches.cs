@@ -98,6 +98,7 @@ namespace ApiTrialTests.Reads {
 			["Carriers.Update"]="a save: through the API it is the service that refuses a changed number of a Canadian carrier, which the program looks up before it saves to the database",
 			["ForkSettings.UpdateValueIfUnchanged"]="a save",
 			["ErxServer.IsAlwaysByServer"]="reads nothing: says that the server asks DoseSpot, not this computer",
+			["FormUserQuery.AreQueriesOffered"]="reads nothing: whether the menus have queries and report files of the practice's own, which end",
 			["FormReplicationSetup.IsOffered"]="reads nothing: whether the menu has the window",
 			["PracticeFiles.IsOn"]="files, not rows: what comes and what becomes of it is tried by PracticeFilesTests, LetterFilesTests and WikiFilesTests (OpenPmsApiTests)",
 			["PdmpCalls.IsOn"]="asks the prescription monitoring service, which the trial never calls",

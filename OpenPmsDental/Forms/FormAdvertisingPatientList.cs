@@ -59,6 +59,7 @@ namespace OpenPmsDental {
 			datePickerPatientsSeenSince.SetDateTime(DateTime.Now.AddYears(-3));
 			checkHidePatientsNotSeenSince.Checked=true;
 			checkUserQuery.Enabled=Security.IsAuthorized(EnumPermType.UserQuery,true);
+			checkUserQuery.Visible=FormUserQuery.AreQueriesOffered();
 		}
 
 		private void gridMain_CellClick(object sender,ODGridClickEventArgs e) {

@@ -1319,7 +1319,7 @@ namespace OpenPmsDental{
 			//If on a Middle Tier client, show the Payload Monitor
 			_menuItemPayloadMonitor.Available=(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT);
 			//Query Monitor does not capture queries from a Middle Tier client, only show Query Monitor menu item when directly connected to the database.
-			_menuItemQueryMonitor.Available=(RemotingClient.MiddleTierRole==MiddleTierRole.ClientDirect);
+			_menuItemQueryMonitor.Available=(RemotingClient.MiddleTierRole==MiddleTierRole.ClientDirect) && FormUserQuery.AreQueriesOffered();
 		}
 
 		private void StartTimerSignals() {
@@ -1905,14 +1905,7 @@ namespace OpenPmsDental{
 			_dictionaryTaskListPrefsCache.Add(PrefName.TasksNewTrackedByUser.ToString(),PrefC.GetBool(PrefName.TasksNewTrackedByUser));
 			_dictionaryTaskListPrefsCache.Add(PrefName.TasksShowOpenTickets.ToString(),PrefC.GetBool(PrefName.TasksShowOpenTickets));
 			_dictionaryTaskListPrefsCache.Add("TaskKeepListHidden",ComputerPrefs.LocalComputer.TaskKeepListHidden);
-			if(Security.IsAuthorized(EnumPermType.UserQueryAdmin,true)) {
-				_menuItemUserQuery.Available=true;
-			}
-			else {
-				_menuItemUserQuery.Available=false;
-			}
-			_menuItemQueryFavorites.Available=Security.IsAuthorized(EnumPermType.UserQuery,true);
-
+			SetMenuQueries();
 		}
 
 		///<summary>Compares preferences related to sections of the program that require redraws and returns true if a redraw is necessary, false otherwise.  If anything goes wrong with checking the status of any preference this method will return true.</summary>
@@ -1952,6 +1945,10 @@ namespace OpenPmsDental{
 		///<summary>Sets up the custom reports list in the main menu when certain requirements are met, or disables the custom reports menu item when those same conditions are not met. This function is called during initialization, and on the event that the A to Z folder usage has changed.</summary>
 		private void CheckCustomReports(){
 			_menuItemCustomReports.DropDown.Items.Clear();
+			if(!FormUserQuery.AreQueriesOffered()) {
+				_menuItemCustomReports.Available=false;//their files have SQL of their own
+				return;
+			}
 			//Try to load custom reports, but only if using the A to Z folders.
 			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
 				try {
@@ -5955,9 +5952,13 @@ namespace OpenPmsDental{
 			_menuItemUnfinalizedPay.Text=Lan.g(this,"Unfinalized Payments")+": "+signalod.MsgValue;
 		}
 
+		private void SetMenuQueries() {
+			_menuItemUserQuery.Available=FormUserQuery.AreQueriesOffered() && Security.IsAuthorized(EnumPermType.UserQueryAdmin,true);
+			_menuItemQueryFavorites.Available=FormUserQuery.AreQueriesOffered() && Security.IsAuthorized(EnumPermType.UserQuery,true);
+		}
+
 		private void RefreshMenuReports() {
-			_menuItemUserQuery.Available=Security.IsAuthorized(EnumPermType.UserQueryAdmin,true);
-			_menuItemQueryFavorites.Available=Security.IsAuthorized(EnumPermType.UserQuery,true);
+			SetMenuQueries();
 			//Find the index of the last separator which separates the static menu items from the dynamic menu items.
 			int separatorIndex=-1;
 			for(int i=0;i<_menuItemReports.DropDown.Items.Count;i++) {
