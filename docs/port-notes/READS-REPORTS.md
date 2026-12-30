@@ -86,6 +86,8 @@ The defaults of the window that go with them:
 - **Unearned money** is included.
 
 **The lines of the Audit Trail.** Today each report that is opened from the menu writes one, when its window closes; a report that is opened from another window writes none (Outstanding Insurance Claims and Procedures Not Billed from Insurance Claims, Unfinalized Payments in the menu bar). The raw ones write a line of `UserQuery` with each run, also from the recall and confirmation lists, but without a word of what was asked. For the graphs none is written. A work list is read again with each filter and each Refresh, so one line for each run would be many in place of one.
+Referred Procedure Tracking and ERAs Automatically Processed have an operation of their own: their first question says that the window was opened (`Opened`), and the API enters one line, when it has the feature `OpenedReports`
+(`ReportOpenings`). Without it the program writes its line, and without a database there is none.
 
 ## Built: the common part
 

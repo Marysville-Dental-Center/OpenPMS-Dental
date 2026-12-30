@@ -33,6 +33,8 @@ namespace OpenPmsDental {
 			SetFiltersAndDefaults();
 			BuildContextMenuGridEras();
 			BuildContextMenuGridClaims();
+			_isOpeningTold=OpenPmsDentalBusiness.Api.ReportsArea.ReportOpenings.IsTold(OpenPmsDentalBusiness.Api.ApiOperations.GetEraAutoProcessedReport);
+			_isOpening=_isOpeningTold;
 			FillGridEras();
 			FillGridClaims(null);//Just to init columns for the Claims and Claim Adjustment Procedures grids.
 		}
@@ -696,7 +698,9 @@ namespace OpenPmsDental {
 		}
 
 		private void FormRpEraAutoProcessed_Shown(object sender,EventArgs e) {
-			SecurityLogs.MakeLogEntry(EnumPermType.InsPayCreate,0,"Window 'ERA's Automatically Processed' opened.");
+			if(!_isOpeningTold) {
+				OpenPmsDentalBusiness.Api.ReportsArea.ReportOpenings.Enter(EnumPermType.InsPayCreate,"Window 'ERA's Automatically Processed' opened.");
+			}
 		}
 
 	}

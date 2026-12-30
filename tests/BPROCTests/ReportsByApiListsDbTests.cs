@@ -483,6 +483,40 @@ namespace BPROCTests {
 			Assert.AreEqual(2,_listCalls.Count,"One question for each page, and none for a row.");
 		}
 
+		///<summary>Told with the first question only, and only an API that has the feature. The program writes its line otherwise, and without a database none, and no error.</summary>
+		[TestMethod]
+		public void ReferredProcedures_TheOpening_IsToldOnce_OrWrittenHere_OrLeftOut() {
+			string text=Unique("Referred ");
+			long CountLines() => PIn.Long(DataCore.GetScalar("SELECT COUNT(*) FROM securitylog WHERE LogText='"+POut.String(text)+"'"));
+			RouteByApi();
+			try {
+				foreach((bool isServed,bool hasDatabase,int countLines) in new[] { (true,true,0),(false,true,1),(false,false,1) }) {
+					ReportOpenings.FuncIsServedOverride=() => isServed;
+					ReportOpenings.FuncHasDatabaseOverride=() => hasDatabase;
+					_listCalls.Clear();
+					WindowRig.Run(() => {
+						using FormReferralProcTrack form=new FormReferralProcTrack();
+						WindowRig.Call(form,"FormReferralProcTrack_Load");
+						SetText(form,"textDateFrom",DATE.ToShortDateString());
+						SetText(form,"textDateTo",DATE.AddDays(9).ToShortDateString());
+						WindowRig.Call(form,"butRefresh_Click");
+						Assert.AreEqual(isServed,form.IsOpeningTold);
+						if(!form.IsOpeningTold) {//as FormReportsMore
+							ReportRunL.LogOpened(DisplayReports.ReportNames.ReferredProcTracking,text);
+						}
+					});
+					Assert.IsTrue(_listCalls.Count>1);
+					Assert.AreEqual(isServed ? 1 : 0,_listCalls.Count(x => x.Query!.Any(y => y.Key=="Opened")));
+					Assert.AreEqual(isServed,_listCalls[0].Query!.Any(x => x.Key=="Opened" && x.Value=="true"));
+					Assert.AreEqual((long)countLines,CountLines());
+				}
+			}
+			finally {
+				ReportOpenings.FuncIsServedOverride=null;
+				ReportOpenings.FuncHasDatabaseOverride=null;
+			}
+		}
+
 		[TestMethod]
 		public void SupplyUsage_ByItemAndByCode_ShowsTheSame() {
 			long category=DefT.CreateDefinition(DefCat.SupplyCats,Unique("Supplies ")).DefNum;

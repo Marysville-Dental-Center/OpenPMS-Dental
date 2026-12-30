@@ -777,8 +777,10 @@ namespace OpenPmsDental {
 				case DisplayReports.ReportNames.ReferredProcTracking://Referred Proc Tracking
 					using(FormReferralProcTrack formReferralProcTrack=new FormReferralProcTrack()) {
 						formReferralProcTrack.ShowDialog();
+						if(!formReferralProcTrack.IsOpeningTold) {//else the OpenPMS API entered it with the first question
+							ReportRunL.LogOpened(displayReport.InternalName,"ReferredProcTracking report run.");
+						}
 					}
-					ReportRunL.LogOpened(displayReport.InternalName,"ReferredProcTracking report run.");
 					break;
 				case DisplayReports.ReportNames.TreatmentFinder://Treatment Finder
 					ReportRunL.LogOpened(displayReport.InternalName,"Treatment Finder report run.");
@@ -850,7 +852,9 @@ namespace OpenPmsDental {
 					ReportRunL.LogOpened(displayReport.InternalName,"Payment Plans Overcharged report run.");
 					return ReportNonModalSelection.DPPOvercharged;
 				case DisplayReports.ReportNames.EraAutoProcessed:
-					ReportRunL.LogOpened(displayReport.InternalName,"ERAs Automatically Processed report run.");
+					if(!OpenPmsDentalBusiness.Api.ReportsArea.ReportOpenings.IsTold(OpenPmsDentalBusiness.Api.ApiOperations.GetEraAutoProcessedReport)) {//else the OpenPMS API enters it with the window's first question
+						ReportRunL.LogOpened(displayReport.InternalName,"ERAs Automatically Processed report run.");
+					}
 					return ReportNonModalSelection.EraAutoProcessed;
 				case DisplayReports.ReportNames.InsPendingSupplementals://Insurance Pending Supplementals (non-modal)
 					ReportRunL.LogOpened(displayReport.InternalName,"Insurance Pending Supplementals report run.");

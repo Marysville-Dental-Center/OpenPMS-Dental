@@ -56,7 +56,7 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("DateFrom=2026-11-20&DateTo=2026-11-20",GetQuery(question));
 			EraListQuestion questionReport=MakeQuestion(isReport:true);
 			questionReport.IsOpening=true;
-			Assert.IsFalse(GetQuery(questionReport).Contains("Opened"),"getEraAutoProcessedReport has no such parameter.");
+			Assert.AreEqual("DateFrom=2026-11-20&DateTo=2026-11-20&Opened=true",GetQuery(questionReport));
 		}
 
 		private static JsonObject MakeItem(long etransNum,string day,decimal? insPaid=12.5m,params long[] arrayClinicNums) {

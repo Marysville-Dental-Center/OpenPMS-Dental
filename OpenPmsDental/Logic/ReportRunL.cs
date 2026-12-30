@@ -54,10 +54,11 @@ namespace OpenPmsDental {
 			MsgBox.Show(apiException.Message);
 		}
 
-		///<summary>The line of the Audit Trail for a report that the menu opened. None for one that is read through the API: the service writes it with the run.</summary>
+		///<summary>The line of the Audit Trail for a report that the menu opened. None for one that is read through the API: the service writes it with the run. The two that have an operation of their own
+		///come here only when the service was not told with the window's first question (ReportOpenings).</summary>
 		public static void LogOpened(string internalName,string logText) {
 			if(!ReportRuns.IsByApi(internalName)) {
-				SecurityLogs.MakeLogEntry(EnumPermType.Reports,0,logText);
+				ReportOpenings.Enter(EnumPermType.Reports,logText);
 			}
 		}
 

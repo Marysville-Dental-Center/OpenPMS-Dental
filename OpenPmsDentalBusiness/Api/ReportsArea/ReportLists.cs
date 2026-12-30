@@ -26,10 +26,12 @@ namespace OpenPmsDentalBusiness.Api.ReportsArea {
 			return ListsInThisBuild.Contains(list) && ApiRouting.IsReadInThisBuild(ApiArea.Reports);
 		}
 
-		///<summary>The referrals of procedures, by day. withCompleted: also those whose procedure is done.</summary>
-		public static List<ProcedureReferred> GetProceduresReferred(DateTime dateFrom,DateTime dateTo,bool withCompleted,CancellationToken cancellationToken=default) {
+		///<summary>The referrals of procedures, by day. withCompleted: also those whose procedure is done. isOpening (ReportOpenings.IsTold): the first page is asked for as the opening of the window, which
+		///the API enters in the Audit Trail before it answers.</summary>
+		public static List<ProcedureReferred> GetProceduresReferred(DateTime dateFrom,DateTime dateTo,bool withCompleted,CancellationToken cancellationToken=default,bool isOpening=false) {
 			return ReadPages<ProceduresReferred,ProcedureReferred>(offset => new ApiCall(ApiOperations.ListProceduresReferred) {
 				Query=ToQuery(("DateFrom",ToText(dateFrom)),("DateTo",ToText(dateTo)),("WithCompleted",withCompleted ? "true" : "false"),("Offset",ToText(offset)),("Limit",ToText(LIMIT)))
+					.Concat(isOpening && offset==0 ? ToQuery((ReportOpenings.Parameter,"true")) : ToQuery()).ToArray()
 			},x => x.Items,(x,count) => x.Count>count,cancellationToken);
 		}
 

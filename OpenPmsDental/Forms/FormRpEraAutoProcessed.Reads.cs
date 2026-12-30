@@ -18,14 +18,33 @@ namespace OpenPmsDental {
 		///<summary>Null: read from the database.</summary>
 		private ReadsPagedGrid<EraListQuestion,EraListRows>? _readsPagedGrid;
 		private ApiScreen<EraQuestion,EraRead>? _apiScreenClaims;
+		///<summary>The OpenPMS API enters in the Audit Trail that the window was opened, so the window doesn't.</summary>
+		private bool _isOpeningTold;
+		///<summary>The window opens with the next question, or with the one that has no answer yet.</summary>
+		private bool _isOpening;
+		private EraListQuestion? _eraListQuestionOpening;
 		private ReadsNotice? _readsNoticeClaims;
 		///<summary>The payment that somebody chose of a message with several, for the ERA that is selected. Else "".</summary>
 		private string _transactionSetChosen="";
 
 		private void Reads_Ask(EraListFilter eraListFilter) {
 			_readsPagedGrid??=new ReadsPagedGrid<EraListQuestion,EraListRows>(this,gridEras,LayoutManager,"ERAs Automatically Processed",Lan.g(this,"The ERAs cannot be shown now."),
-				(x,y) => new EraListRows(x,y),x => DrawGridEras(x.Data),x => ((EraRowData)gridEras.ListGridRows[x].Tag).EtransForRow.EtransNum);
-			_readsPagedGrid.Ask(EraListQuestion.Of(eraListFilter,isReport:true));
+				(x,y) => new EraListRows(x,y),Reads_DrawEras,x => ((EraRowData)gridEras.ListGridRows[x].Tag).EtransForRow.EtransNum);
+			EraListQuestion eraListQuestion=EraListQuestion.Of(eraListFilter,isReport:true);
+			if(_isOpening) {
+				eraListQuestion.IsOpening=true;
+				_eraListQuestionOpening=eraListQuestion;
+			}
+			_readsPagedGrid.Ask(eraListQuestion);
+		}
+
+		private void Reads_DrawEras(EraListRows eraListRows) {
+			_isOpening=false;
+			if(_eraListQuestionOpening!=null) {
+				_eraListQuestionOpening.IsOpening=false;
+				_eraListQuestionOpening=null;
+			}
+			DrawGridEras(eraListRows.Data);
 		}
 
 		///<summary>etransNum: 0 when none is selected.</summary>

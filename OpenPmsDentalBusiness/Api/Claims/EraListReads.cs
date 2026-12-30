@@ -47,10 +47,11 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 		///<summary>For the older ones alone: those before this day. Year 1 for the first question.</summary>
 		public DateTime DateBefore { get; }
 		private volatile bool _isOpening;
-		///<summary>The window is opened with it (getEraList alone): the API enters that in the Audit Trail before it answers. False once an answer has come: what is asked again opens nothing.</summary>
+		///<summary>The window is opened with it: the API enters that in the Audit Trail before it answers (for the report only when ReportOpenings.IsTold). False once an answer has come: what is asked again
+		///opens nothing.</summary>
 		public bool IsOpening {
 			get => _isOpening;
-			set => _isOpening=value && !IsReport;
+			set => _isOpening=value;
 		}
 
 		private EraListQuestion(ApiOperation apiOperation,KeyValuePair<string,string>[] arrayParameters,DateTime dateBefore) {
@@ -102,7 +103,7 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 		}
 
 		public ApiCall MakeCall() {
-			return new ApiCall(Operation) { Query=IsOpening ? _arrayParameters.Append(KeyValuePair.Create("Opened","true")).ToArray() : _arrayParameters };
+			return new ApiCall(Operation) { Query=IsOpening ? _arrayParameters.Append(KeyValuePair.Create(ReportsArea.ReportOpenings.Parameter,"true")).ToArray() : _arrayParameters };
 		}
 
 		public ApiNamedScreen? ToNamed() {

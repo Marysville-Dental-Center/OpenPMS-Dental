@@ -24,6 +24,8 @@ namespace OpenPmsDental {
 		private int _pagesPrinted;
 		private bool _isHeadPrinted;
 		private int _heightHeadingPrint;
+		///<summary>The OpenPMS API has entered in the Audit Trail that the window was opened.</summary>
+		public bool IsOpeningTold { get; private set; }
 
 		public FormReferralProcTrack() {
 			InitializeComponent();
@@ -52,10 +54,12 @@ namespace OpenPmsDental {
 			}
 			List<ProcedureReferred> listProceduresReferred=null;//null: read from the database
 			if(ReportLists.IsByApi("ReferredProcTracking")) {
-				listProceduresReferred=ReportRunL.Read("ReferredProcTracking",x => ReportLists.GetProceduresReferred(_dateFrom,_dateTo,checkComplete.Checked,x));
+				bool isOpening=!IsOpeningTold && ReportOpenings.IsTold(OpenPmsDentalBusiness.Api.ApiOperations.ListProceduresReferred);
+				listProceduresReferred=ReportRunL.Read("ReferredProcTracking",x => ReportLists.GetProceduresReferred(_dateFrom,_dateTo,checkComplete.Checked,x,isOpening));
 				if(listProceduresReferred==null) {
 					return;//cancelled, or the user was told; the list stays
 				}
+				IsOpeningTold|=isOpening;
 				try {
 					_listRefAttaches=listProceduresReferred.ConvertAll(x => ToRefAttach(x));
 				}
