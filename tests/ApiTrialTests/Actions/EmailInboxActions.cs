@@ -47,7 +47,7 @@ namespace ApiTrialTests.Actions {
 			new TrialAction("A new message without a patient, in the mailbox of a clinic, is marked read and gets a patient",x => {
 				ArrangeMailboxes(x);
 				AddMessage(x,"first",EmailSentOrReceived.Received,patient:"",actionChange:y => y.ToAddress=y.RecipientAddress=DataCore.GetScalar("SELECT EmailUsername FROM emailaddress WHERE EmailAddressNum="
-					+POut.Long(x.Keys["another clinic's"])));
+					+POut.Long(x.Keys["own clinic's"])));
 			},x => MarkAndGive(x,"patient")),
 			new TrialAction("A new message of a patient, in one's own mailbox, is marked read and gets another patient",ArrangeTwoPatients,x => MarkAndGive(x,"other")),
 			new TrialAction("A new message is opened with a double click",ArrangeUnread,x => InInbox(x,form => {
