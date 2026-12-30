@@ -160,6 +160,16 @@ namespace OpenPmsDentalBusiness.Api {
 			return createClaimsFromProceduresRequest;
 		}
 
+		///<summary>READS-SETUP: a preauthorization of the Treatment Plan module that nobody pressed a button for: the provider ticked its procedures. True when the API is told, and enters it in the
+		///Audit Trail; false when its version doesn't take it, and the line is the caller's.</summary>
+		public static bool SetTickedByProvider(CreateClaimsFromProceduresRequest createClaimsFromProceduresRequest) {
+			if(!SecurityArea.AuditTrailMembers.AreTaken()) {
+				return false;
+			}
+			createClaimsFromProceduresRequest.IsTickedByProvider=true;
+			return true;
+		}
+
 		///<summary>CLAIMS-MOVE-13 (S18): Procedures Not Billed's group with a claim already (CreateClaimFromWrapper's hasPrimaryClaim,
 		///hasSecondaryClaim, hasTertiaryClaim): each flag sent only when set, so a request without them is as before.</summary>
 		public static CreateClaimsFromProceduresRequest SetHasClaims(CreateClaimsFromProceduresRequest createClaimsFromProceduresRequest,bool hasPrimaryClaim,

@@ -122,7 +122,7 @@ namespace OpenPmsDentalBusiness {
 			List<long> listClaimNumsToSend=new List<long>(predetPlan.ListClaimNumsToSend);
 			if(predetPlan.ListProcNumsToCreate.Count>0) {
 				PreAuthClaimResult preAuthClaimResult=PreAuthClaims.Create(patient,family,predetPlan.ListProcNumsToCreate,predetPlan.PlanNum,predetPlan.InsSubNum,
-					x => true);//The provider's yes answers the button's $0 question.
+					x => true,isTickedByProvider:true);//The provider's yes answers the button's $0 question.
 				if(preAuthClaimResult.Claim==null) {
 					AddNotSent(predetRunResult,patNum,predetPlan.PlanNum,predetPlan.ListProcNumsToCreate,
 						new PredetCheck(preAuthClaimResult.ReasonCode,preAuthClaimResult.Reason),0);
@@ -131,8 +131,10 @@ namespace OpenPmsDentalBusiness {
 					predetRunResult.ListClaimNumsCreated.Add(preAuthClaimResult.Claim.ClaimNum);
 					listClaimNumsToSend.Add(preAuthClaimResult.Claim.ClaimNum);
 					dictProcNumsByClaim[preAuthClaimResult.Claim.ClaimNum]=predetPlan.ListProcNumsToCreate.Except(preAuthClaimResult.ListProcNumsLeft).ToList();
-					SecurityLogs.MakeLogEntry(EnumPermType.ClaimEdit,patNum,"Predetermination made by Open PMS for the procedures the provider ticked in the "
-						+"Treatment Plan module.",preAuthClaimResult.Claim.ClaimNum,DateTime.MinValue);
+					if(!preAuthClaimResult.IsTickedToldToApi) {
+						SecurityLogs.MakeLogEntry(EnumPermType.ClaimEdit,patNum,"Predetermination made by Open PMS for the procedures the provider ticked in the "
+							+"Treatment Plan module.",preAuthClaimResult.Claim.ClaimNum,DateTime.MinValue);
+					}
 					Logger.WriteLine("PREDET: preauthorization "+preAuthClaimResult.Claim.ClaimNum.ToString(CultureInfo.InvariantCulture)+" made for patient "
 						+patNum.ToString(CultureInfo.InvariantCulture)+".","OpenPmsApi");
 				}

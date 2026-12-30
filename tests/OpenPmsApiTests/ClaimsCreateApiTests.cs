@@ -53,6 +53,28 @@ namespace OpenPmsApi.Tests {
 			return new ClaimCreateResult { Claims=arrayClaimNums.Select(x => new Claim { ClaimNum=x }).ToList() };
 		}
 
+		///<summary>READS-SETUP: what the provider ticked is said with the claim that is made of it, whose line it is then; the program writes its own only for a server that doesn't take it.</summary>
+		[TestMethod]
+		public void TickedByTheProvider_IsSaidWithTheClaim_OrTheProgramWritesTheLine() {
+			CreateClaimsFromProceduresRequest MakeRequest() => ApiClaims.MakeCreateRequest(7,new long[] { 31 },"PreAuth",61,62,"Self",ApiClaims.SourceTreatPlan);
+			string ToText(CreateClaimsFromProceduresRequest request) => System.Text.Json.JsonSerializer.Serialize(request,ApiJson.Options);
+			CreateClaimsFromProceduresRequest createClaimsFromProceduresRequest=MakeRequest();
+			Assert.IsFalse(ToText(createClaimsFromProceduresRequest).Contains("IsTickedByProvider"),"Of the button nothing is said.");
+			try {
+				OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailMembers.FuncAreTakenOverride=() => false;
+				Assert.IsFalse(ApiClaims.SetTickedByProvider(createClaimsFromProceduresRequest));
+				Assert.IsFalse(ToText(createClaimsFromProceduresRequest).Contains("IsTickedByProvider"));
+				OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailMembers.FuncAreTakenOverride=() => true;
+				Assert.IsTrue(ApiClaims.SetTickedByProvider(createClaimsFromProceduresRequest));
+				StringAssert.Contains(ToText(createClaimsFromProceduresRequest),"\"IsTickedByProvider\":true");
+			}
+			finally {
+				OpenPmsDentalBusiness.Api.SecurityArea.AuditTrailMembers.FuncAreTakenOverride=null;
+			}
+			string source=ApiAreaTests.ReadSource("OpenPmsDentalBusiness","Data Interface","PredetPreAuths.cs").Replace("\r","");
+			StringAssert.Contains(source,"if(!preAuthClaimResult.IsTickedToldToApi) {\n\t\t\t\t\t\tSecurityLogs.MakeLogEntry(EnumPermType.ClaimEdit,patNum,\"Predetermination made by");
+		}
+
 		[TestMethod]
 		public void MakeCreateRequest_TheProgramsChoices_OtherWithItsPlan_TheRestWithout() {
 			CreateClaimsFromProceduresRequest createClaimsFromProceduresRequest=ApiClaims.MakeCreateRequest(7,new long[] { 31,0,32,31 },"Other",61,62,

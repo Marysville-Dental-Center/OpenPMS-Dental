@@ -25,6 +25,8 @@ namespace OpenPmsDentalBusiness {
 		public List<long> ListProcNumsLeft { get; set; }=new List<long>();
 		///<summary>True when the caller's question ($0 procedures) was answered no.</summary>
 		public bool IsCancelled { get; set; }
+		///<summary>READS-SETUP: the OpenPMS API was told that the provider ticked the procedures, and its line in the Audit Trail says so.</summary>
+		public bool IsTickedToldToApi { get; set; }
 	}
 
 	public static class PreAuthClaims {
@@ -88,8 +90,8 @@ namespace OpenPmsDentalBusiness {
 		///<summary>Makes the preauthorization for the procedures and the patient's plan (PlanNum and InsSubNum) as the PreAuthorization button does,
 		///without opening Edit Claim: the claim (status W), a preauth claimproc for each procedure with the plan's estimate, the codes' default claim
 		///notes, then the estimates calculated. funcConfirm answers the button's one question (a $0 procedure when the practice warns); the program's own
-		///predeterminations answer yes. Stops with a reason where the button stops.</summary>
-		public static PreAuthClaimResult Create(Patient patient,Family family,List<long> listProcNums,long planNum,long insSubNum,Func<string,bool> funcConfirm) {
+		///predeterminations answer yes. Stops with a reason where the button stops. isTickedByProvider: nobody is at the button, the provider ticked the procedures.</summary>
+		public static PreAuthClaimResult Create(Patient patient,Family family,List<long> listProcNums,long planNum,long insSubNum,Func<string,bool> funcConfirm,bool isTickedByProvider=false) {
 			Meth.NoCheckMiddleTierRole();
 			PreAuthClaimResult preAuthClaimResult=new PreAuthClaimResult();
 			SetCheck(preAuthClaimResult,GetClearinghouseCheck(PrefC.GetLong(PrefName.ClearinghouseDefaultDent),PrefC.GetBool(PrefName.ShowFeatureMedicalInsurance),
@@ -131,7 +133,7 @@ namespace OpenPmsDentalBusiness {
 				return preAuthClaimResult;
 			}
 			if(isClaimsAreaServed) {
-				return CreateRouted(preAuthClaimResult,patient,listProcedures,insPlan,insSub,patPlan,funcConfirm);
+				return CreateRouted(preAuthClaimResult,patient,listProcedures,insPlan,insSub,patPlan,funcConfirm,isTickedByProvider);
 			}
 			if(claimZeroDollarProcBehavior==ClaimZeroDollarProcBehavior.Warn && listProcedures.Any(x => CompareDouble.IsZero(x.ProcFee))
 				&& !funcConfirm(Lans.g("ContrTreat","You are about to make a claim that will include a $0 procedure.  Continue?")))
@@ -238,10 +240,11 @@ namespace OpenPmsDentalBusiness {
 		///is made by createClaimsFromProcedures (ClaimType PreAuth, the plan and subscriber, Source TreatPlan) after the program's own checks above; the
 		///$0 question comes back from the API and goes to funcConfirm. The claim is read back as the program's code returns it.</summary>
 		private static PreAuthClaimResult CreateRouted(PreAuthClaimResult preAuthClaimResult,Patient patient,List<Procedure> listProcedures,InsPlan insPlan,
-			InsSub insSub,PatPlan patPlan,Func<string,bool> funcConfirm)
+			InsSub insSub,PatPlan patPlan,Func<string,bool> funcConfirm,bool isTickedByProvider)
 		{
 			Api.CreateClaimsFromProceduresRequest createClaimsFromProceduresRequest=Api.ApiClaims.MakeCreateRequest(patient.PatNum,
 				listProcedures.Select(x => x.ProcNum),"PreAuth",insPlan.PlanNum,insSub.InsSubNum,patPlan.Relationship.ToString(),Api.ApiClaims.SourceTreatPlan);
+			preAuthClaimResult.IsTickedToldToApi=isTickedByProvider && Api.ApiClaims.SetTickedByProvider(createClaimsFromProceduresRequest);
 			ClaimsRoutedCreate claimsRoutedCreate=ClaimsAreaRouted.CreateClaims(createClaimsFromProceduresRequest,Api.ApiClaims.MakeConfirmAsker(funcConfirm));
 			if(claimsRoutedCreate.IsCancelled) {
 				preAuthClaimResult.IsCancelled=true;
