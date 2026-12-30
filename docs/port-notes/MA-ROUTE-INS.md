@@ -4,7 +4,7 @@ Design: [api-insurance-setup.md](../specs/api-insurance-setup.md), part of the [
 **The program is unchanged:** `ApiArea.InsuranceSetup` is not in `ApiRouting.AreasInThisBuild`, so every save below still runs the program's own code. It is switched on together with [patients](MA-ROUTE-PAT.md).
 
 Routed, a save makes no direct write, signals nothing and writes no log line that the API writes; this computer reads its own lists again. What the program checks before a save it still checks first, by reading, so staff read its own refusals
-(`InsuranceCalls.CheckFirst`); the API checks the same again. Its refusal is shown in its words and the window stays open; nothing unsaved is shown as saved.
+(`InsuranceCalls.IsCheckedFirst`); the API checks the same again. Its refusal is shown in its words and the window stays open; nothing unsaved is shown as saved.
 Windows still read the database. What a window saves is compared with what the API has at that moment: someone else's change of the same thing stops the save.
 
 ## Tables and saves

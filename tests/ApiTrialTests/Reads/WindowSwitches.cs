@@ -93,6 +93,7 @@ namespace ApiTrialTests.Reads {
 			["ClaimsEditRouted.GetNoteToSend"]="reads nothing: the service takes card numbers out of the note of an insurance payment",
 			["ImportCalls.IsCanadianListKept"]="reads nothing: through the API the service keeps the list that was imported last",
 			["InsuranceCalls.CheckFirst"]="reads nothing: through the API the save checks it",
+			["InsuranceCalls.IsCheckedFirst"]="reads nothing: through the API the save checks it",
 			["FormProviderSetup.butReassign_Click"]="reads nothing: through the API the save finds the patients",
 			["FormStatementOptions.SaveToDb"]="a save",
 			["Carriers.Update"]="a save: through the API it is the service that refuses a changed number of a Canadian carrier, which the program looks up before it saves to the database",
