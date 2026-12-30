@@ -330,7 +330,7 @@ namespace ApiTrialTests.Actions {
 
 		#region Transfers of a total payment
 		///<summary>The filling and the crown have these payments (null: the row waits), and the total payment beside them was spread over both as the income transfer does it.</summary>
-		private static void ArrangeSpread(TrialContext trialContext,double paidFilling,double? paidCrown,double paidAsTotal) {
+		public static void ArrangeSpread(TrialContext trialContext,double paidFilling,double? paidCrown,double paidAsTotal) {
 			ArrangeSent(trialContext);
 			Claim claim=Claims.GetClaim(trialContext.Keys["claim"]);
 			foreach(ClaimProc claimProc in GetRows(claim.ClaimNum)) {
@@ -371,7 +371,7 @@ namespace ApiTrialTests.Actions {
 		}
 
 		///<summary>The claim's rows, and what is left of each procedure's fee.</summary>
-		private static void SayShares(TrialContext trialContext,string when) {
+		public static void SayShares(TrialContext trialContext,string when) {
 			List<ClaimProc> listClaimProcs=GetRows(trialContext.Keys["claim"]);
 			foreach(ClaimProc claimProc in listClaimProcs.OrderBy(x => x.ProcNum).ThenBy(x => x.IsTransfer).ThenBy(x => x.InsPayAmt)) {
 				trialContext.Say(when,(claimProc.ProcNum==trialContext.Keys["filling"] ? "filling" : claimProc.ProcNum==trialContext.Keys["crown"] ? "crown" : "total")+(claimProc.IsTransfer ? ", transfer" : "")+", "
@@ -401,14 +401,14 @@ namespace ApiTrialTests.Actions {
 		}
 
 		///<summary>The plan has a schedule of allowed fees (800 for the crown, none for the filling) and doesn't take them from the blue book, and a claim's snapshot is taken when insurance pays, not when it is made.</summary>
-		private static void ArrangeBesides(TrialContext trialContext,Action<TrialContext> arrange) {
+		public static void ArrangeBesides(TrialContext trialContext,Action<TrialContext> arrange) {
 			SetPrefs((PrefName.AllowedFeeSchedsAutomate,"0"),(PrefName.ClaimSnapshotEnabled,"1"),(PrefName.ClaimSnapshotTriggerType,"InsPayment"));
 			arrange(trialContext);
 			trialContext.Keys["allowed"]=InsuranceSetupRows.NewFeeSched(FeeScheduleType.OutNetwork,"Example Allowed",800,60);
 			DataCore.NonQ("UPDATE insplan INNER JOIN claim ON claim.PlanNum=insplan.PlanNum SET insplan.AllowedFeeSched="+POut.Long(trialContext.Keys["allowed"])+" WHERE claim.ClaimNum="+POut.Long(trialContext.Keys["claim"]));
 		}
 
-		private static void SayBesides(TrialContext trialContext) {
+		public static void SayBesides(TrialContext trialContext) {
 			trialContext.Say("Snapshots",DataCore.GetScalar("SELECT COUNT(*) FROM claimsnapshot INNER JOIN claimproc ON claimproc.ClaimProcNum=claimsnapshot.ClaimProcNum WHERE claimproc.ClaimNum="+POut.Long(trialContext.Keys["claim"])));
 			trialContext.Say("Allowed fees",DataCore.GetScalar("SELECT GROUP_CONCAT(Amount ORDER BY Amount SEPARATOR ', ') FROM fee WHERE FeeSched="+POut.Long(trialContext.Keys["allowed"])));
 			SetPrefs((PrefName.ClaimSnapshotTriggerType,"ClaimCreate"));//as the practice has it, for the actions after it

@@ -36,6 +36,43 @@ namespace ApiTrialTests.Actions {
 				});
 				Open(x,form => DoubleClick(form,"gridClaimDetails"));
 			}) { Permission=EnumPermType.InsPayCreate },
+			#region An ERA for a claim whose total payment was spread over its procedures, with a snapshot at the payment and a schedule of allowed fees
+			new TrialAction("The payment of an ERA's claim is entered, for a claim that waits and has a total payment that was spread",x => ArrangeEraOfSpread(x,null,false),x => {
+				On(x,nameof(FormEtrans835ClaimPay),form => SayPayments(x,form,"Before it is entered"));
+				Open(x,form => DoubleClick(form,"gridClaimDetails"));
+				ClaimsPaymentsActions.SayBesides(x);
+				ClaimsPaymentsActions.SayShares(x,"After the ERA");
+			}) { Permission=EnumPermType.InsPayCreate,User=TrialUser.Administrator },
+			new TrialAction("An ERA is processed by one click, for a claim that waits and has a total payment that was spread",x => ArrangeEraOfSpread(x,null,false),x => {
+				Open(x,form => Press(form,"butAutoProcess_Click"),"");
+				ClaimsPaymentsActions.SayBesides(x);
+				ClaimsPaymentsActions.SayShares(x,"After the ERA");
+			}) { Permission=EnumPermType.InsPayCreate,User=TrialUser.Administrator },
+			new TrialAction("The payment of an ERA's claim is entered, for a received claim with a total payment that was spread",x => ArrangeEraOfSpread(x,400,false),x => {
+				On(x,nameof(FormEtrans835ClaimPay),form => SayPayments(x,form,"Before it is entered"));
+				Open(x,form => DoubleClick(form,"gridClaimDetails"));
+				ClaimsPaymentsActions.SayBesides(x);
+				ClaimsPaymentsActions.SayShares(x,"After the ERA");
+			}) { Permission=EnumPermType.InsPayCreate,User=TrialUser.Administrator },
+			new TrialAction("An ERA is processed by one click, for a received claim with a total payment that was spread",x => ArrangeEraOfSpread(x,400,false),x => {
+				Open(x,form => Press(form,"butAutoProcess_Click"),"");
+				ClaimsPaymentsActions.SayBesides(x);
+				ClaimsPaymentsActions.SayShares(x,"After the ERA");
+			}) { Permission=EnumPermType.InsPayCreate,User=TrialUser.Administrator },
+			new TrialAction("The payment of an ERA's claim is entered, which takes back and corrects what was paid for a claim with a total payment that was spread",x => ArrangeEraOfSpread(x,400,true),x => {
+				On(x,nameof(FormEtrans835ClaimPay),form => SayPayments(x,form,"Before it is entered"));
+				Open(x,form => DoubleClick(form,"gridClaimDetails"));
+				ClaimsPaymentsActions.SayShares(x,"Taken back");
+				Open(x,form => DoubleClick(form,"gridClaimDetails",1));
+				ClaimsPaymentsActions.SayBesides(x);
+				ClaimsPaymentsActions.SayShares(x,"After the ERA");
+			}) { Permission=EnumPermType.InsPayCreate,User=TrialUser.Administrator },
+			new TrialAction("An ERA is processed by one click, which takes back and corrects what was paid for a claim with a total payment that was spread",x => ArrangeEraOfSpread(x,400,true),x => {
+				Open(x,form => Press(form,"butAutoProcess_Click"),"");
+				ClaimsPaymentsActions.SayBesides(x);
+				ClaimsPaymentsActions.SayShares(x,"After the ERA");
+			}) { Permission=EnumPermType.InsPayCreate,User=TrialUser.Administrator },
+			#endregion An ERA for a claim whose total payment was spread over its procedures
 			#region A split, and the total payment that the ERA then has for the procedure that left
 			new TrialAction("A procedure that an ERA denies is split off in Edit Claim, and then the payment is entered, as staff are told",x => ArrangeEra(x,100,0),x => {
 				On(x,nameof(FormEtrans835ClaimPay),form => SayPayments(x,form,"First"),"");
@@ -275,6 +312,26 @@ namespace ApiTrialTests.Actions {
 		private static void ArrangeEraOfPayersReduction(TrialContext trialContext) {
 			ArrangeSent(trialContext);
 			AddEra(trialContext,100,500,"PI");
+		}
+
+		///<summary>60.00 for the filling, a total payment of 240.00 that was spread, and for the crown paidCrown (null: the claim waits). The ERA pays 100.00 and 500.00; isCorrection: it first takes back
+		///what was paid for the two procedures (claim status 22), and then tells 75.00 and 500.00 in its place.</summary>
+		private static void ArrangeEraOfSpread(TrialContext trialContext,double? paidCrown,bool isCorrection) {
+			ClaimsPaymentsActions.ArrangeBesides(trialContext,x => ClaimsPaymentsActions.ArrangeSpread(x,60,paidCrown,240));
+			if(paidCrown==null) {
+				DataCore.NonQ("UPDATE claim SET ClaimStatus='S',DateReceived='0001-01-01' WHERE ClaimNum="+POut.Long(trialContext.Keys["claim"]));
+			}
+			AddEra(trialContext,isCorrection ? 75 : 100,500);
+			if(!isCorrection) {
+				return;
+			}
+			Patient patient=Patients.GetPat(trialContext.Keys["patient"]);
+			string dayDone=DateTime.Today.AddDays(-DAYS_AGO).ToString("yyyyMMdd",CultureInfo.InvariantCulture);
+			string[] arrayTakenBack=new[] { "CLP*"+IDENTIFIER+"*22*-1400*-460*0*12*EXAMPLECONTROL*11","NM1*QC*1*"+patient.LName.ToUpperInvariant()+"*"+patient.FName.ToUpperInvariant()+"****MI*1234",
+				"SVC*AD:"+FILLING+"*-200*-60**1","DTM*472*"+dayDone,"CAS*CO*45*-140","SVC*AD:"+CROWN+"*-1200*-400**1","DTM*472*"+dayDone,"CAS*CO*45*-800" };
+			string start="~CLP*"+IDENTIFIER+"*1*";
+			ChangeMessage(trialContext,x => x.Replace(start,"~"+string.Join("~",arrayTakenBack)+start).Replace("BPR*I*575*","BPR*I*115*")
+				.Replace("~SE*"+CountSegments(x)+"*","~SE*"+(CountSegments(x)+arrayTakenBack.Length)+"*"));
 		}
 
 		private static void ArrangeEraPaid(TrialContext trialContext) {

@@ -135,7 +135,7 @@ namespace ApiTrialTests {
 			}
 			CodeBase.MsgBoxCopyPaste? msgBoxCopyPaste=Application.OpenForms.OfType<CodeBase.MsgBoxCopyPaste>().FirstOrDefault(x => !x.Modal && x.Visible);
 			if(msgBoxCopyPaste!=null) {//a message that stays open beside the window
-				_funcGetTrialContext().Say("Message []",msgBoxCopyPaste.textMain.Text);
+				_funcGetTrialContext().Say("Message []",msgBoxCopyPaste.textMain.Text.TrimEnd());//an empty line at its end says nothing
 				msgBoxCopyPaste.Close();
 				return;
 			}
