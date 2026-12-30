@@ -354,11 +354,11 @@ namespace ImagingCapture.Tests {
 			using(RecoveryHarness harness=Kept(new FilingStore { CodeRefused="patient_deleted" })) {
 				ImagesNotTakenCounter imagesNotTakenCounter=new ImagesNotTakenCounter { IsServed=true };
 				string Beat(bool isAnswered=true) {
-					string text=imagesNotTakenCounter.Make(ListNotInChart(harness))?.ToJsonString()??"";
+					string textBeat=imagesNotTakenCounter.Make(ListNotInChart(harness))?.ToJsonString()??"";
 					if(isAnswered) {
 						imagesNotTakenCounter.Answered();
 					}
-					return text;
+					return textBeat;
 				}
 				const string NONE="{\"Count\":0,\"PatNums\":[],\"Oldest\":null}";
 				Assert.AreEqual(NONE,Beat(isAnswered:false));

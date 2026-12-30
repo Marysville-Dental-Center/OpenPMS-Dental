@@ -32,6 +32,7 @@
     <ProjectReference Include="..\..\OpenPmsDentalBusiness\OpenPmsDentalBusiness.csproj" />
     <ProjectReference Include="..\..\WpfControlsOD\WpfControlsOD.csproj" />
     <!-- SCRIBE-1c: DictationHost and the note windows, with the fake API; no window is shown. -->
+    <ProjectReference Include="..\..\ImagingCapture\xImagingCapture.csproj" />
     <ProjectReference Include="..\..\OpenPmsDental\OpenPmsDental.csproj" />
   </ItemGroup>
   <ItemGroup>

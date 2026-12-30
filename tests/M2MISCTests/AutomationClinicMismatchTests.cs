@@ -122,7 +122,7 @@ namespace M2MISCTests {
 		private static List<string> Fire(EnumAutomationTrigger automationTrigger,List<string> listProcCodes,long patNum,object triggerObj=null) {
 			List<string> listMessages=new List<string>();
 			Automations.Trigger<object>(automationTrigger,listProcCodes,patNum,new Dictionary<long,Dictionary<long,DateTime>>(),
-				(msg) => listMessages.Add(msg),(msg,caption) => true,(commlog) => { },(sheet) => { },(listProcs) => (Image)null,0,triggerObj);
+				(msg) => listMessages.Add(msg),(msg,caption) => true,(commlog) => { },(sheet) => { },(listProcs,facts) => (Image)null,0,triggerObj);
 			return listMessages;
 		}
 
