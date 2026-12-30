@@ -45,6 +45,8 @@ namespace ApiTrialTests.Reads {
 			yield return new ReadTrial("Procedures by their numbers") { Covers=new[] { "Procedures.GetManyProc" },Operations=new[] { ApiRowTables.Get<DbProcedure>().List!,ApiRowTables.Get<ProcNote>().List! },
 				Rights=new[] { EnumPermType.ChartModule },
 				Cases=x => new[] { false,true }.Select(withNotes => new ReadCase(withNotes ? "with their notes" : "without notes",() => FamilyReads.MakeRows("Procedures",Procedures.GetManyProc(GetProcNumsThere(x),withNotes).OrderBy(y => y.ProcNum)))) };
+			yield return new ReadTrial("The links of a group note") { Covers=new[] { "ProcGroupItems.GetForGroup" },Operations=new[] { ApiOperations.GetProcedureGroupNote },Rights=new[] { EnumPermType.ChartModule },
+				Cases=x => GetGroupNums(x).Select(groupNum => new ReadCase("ProcNum "+groupNum,() => string.Join(",",ProcGroupItems.GetForGroup(groupNum).Select(y => y.ProcGroupItemNum+" "+y.ProcNum)))) };
 			yield return new ReadTrial("A questionnaire") { Covers=new[] { "FormPats.GetOne" },Operations=new[] { ApiRowTables.Get<FormPat>().Get!,ApiRowTables.Get<Question>().List! },
 				Rights=new[] { EnumPermType.ChartModule,EnumPermType.AccountModule },
 				Cases=x => x.GetNums("SELECT FormPatNum FROM formpat WHERE PatNum>0 ORDER BY FormPatNum DESC LIMIT 2").Select(formPatNum => new ReadCase("FormPatNum "+formPatNum,() => {

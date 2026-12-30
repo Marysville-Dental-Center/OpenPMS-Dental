@@ -544,13 +544,13 @@ namespace OpenPmsDental{
 		///<summary>Unchanged from 24.3 (see GroupNotes.GetSignatureKey), so existing signatures stay valid. Reads the links from the database, so it must
 		///run after added or removed procedures are saved.</summary>
 		private string GetSignatureKey(){
-			ListProcGroupItems=ReadLinks();//Orders the list to ensure same key in all cases.
+			ListProcGroupItems=ProcGroupItems.GetForGroup(ProcedureGroup.ProcNum);//Orders the list to ensure same key in all cases.
 			return GroupNotes.GetSignatureKey(ProcedureGroup,ListProcGroupItems);
 		}
 
 		///<summary>Shows both stored signatures, with the links as they are in the database now.</summary>
 		private void FillStoredSignatures() {
-			ListProcGroupItems=ReadLinks();
+			ListProcGroupItems=ProcGroupItems.GetForGroup(ProcedureGroup.ProcNum);
 			FillSignature(signatureBoxWrapper,ProcedureGroup.SigIsTopaz,GroupNotes.GetSignatureKeys(ProcedureGroup,ListProcGroupItems),ProcedureGroup.Signature);
 			FillSignature(signatureBoxWrapper2,ProcedureGroup.SigIsTopaz2,GroupNoteSignatures.GetSignatureKeys2(ProcedureGroup,ListProcGroupItems),ProcedureGroup.Signature2);
 		}
@@ -630,7 +630,7 @@ namespace OpenPmsDental{
 				return true;
 			}
 			//The links as SaveSignature will read them (GetSignatureKey): those in the database, less the ones ProcGroupItems.SyncForGroup removes.
-			List<ProcGroupItem> listProcGroupItems=ReadLinks();
+			List<ProcGroupItem> listProcGroupItems=ProcGroupItems.GetForGroup(ProcedureGroup.ProcNum);
 			if(isSyncingLinks) {
 				List<long> listProcNumsWanted=ListProcedures.Select(x => x.ProcNum).Where(x => x!=0 && x!=ProcedureGroup.ProcNum).Distinct().ToList();
 				if(listProcNumsWanted.Any(x => !listProcGroupItems.Exists(y => y.ProcNum==x))) {

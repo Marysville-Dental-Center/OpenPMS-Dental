@@ -504,7 +504,7 @@ namespace OpenPmsApi.Tests {
 				foreach(bool isApi in new[] { false,true }) {
 					using Rig rig=new Rig(isApi);
 					using FormProcGroup formProcGroup=rig.OpenGroup(_procNumGroupTwice);
-					List<string> listCommands=GetCommands(() => arrayTexts[isApi ? 1 : 0]=string.Join(",",((List<B.ProcGroupItem>)typeof(FormProcGroup).GetMethod("ReadLinks",FLAGS)!.Invoke(formProcGroup,null)!)
+					List<string> listCommands=GetCommands(() => arrayTexts[isApi ? 1 : 0]=string.Join(",",B.ProcGroupItems.GetForGroup(formProcGroup.ProcedureGroup.ProcNum)
 						.Select(x => x.ProcGroupItemNum+" "+x.ProcNum))+" "+string.Join(",",B.ProcNoteEditing.GetGroupProcStats(_procNumGroupTwice).Distinct())+" "+B.ProcNoteEditing.GetGroupProcStats(9876543).Count);
 					if(isApi) {
 						Assert.AreEqual("",string.Join("\n",listCommands));

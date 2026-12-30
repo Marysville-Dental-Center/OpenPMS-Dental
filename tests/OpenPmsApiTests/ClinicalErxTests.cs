@@ -134,6 +134,25 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(ErxServer.MayAskByItself(false),"Read from the database, as before.");
 		}
 
+		///<summary>READS-CLINICAL: with the area read through the API there is no other way, whatever the setting says or the API answers.</summary>
+		[TestMethod]
+		public void WithTheAreaReadThroughTheApi_OnlyTheServerAsks() {
+			SetByServer(false);
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Clinical;
+			try {
+				Assert.IsTrue(ErxServer.IsAlwaysByServer() && ErxServer.IsByServer());
+				ApiException apiException=new ApiException("refreshErx",409,ErxServer.CodeNotByServer,"","The other way.");
+				int count=0;
+				Assert.Throws<ApiException>(() => ErxServer.Run(() => throw apiException,() => count++));
+				Assert.AreEqual(0,count);
+				Assert.IsFalse(ErxServer.IsOtherWay(apiException));
+			}
+			finally {
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
+			Assert.IsFalse(ErxServer.IsAlwaysByServer() || ErxServer.IsByServer());
+		}
+
 		[TestMethod]
 		public void ASettingChangedElsewhere_TakesTheOtherWay_Once() {
 			foreach(bool isByServer in new[] { true,false }) {

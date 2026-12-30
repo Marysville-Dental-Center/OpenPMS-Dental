@@ -7273,7 +7273,7 @@ namespace OpenPmsDental {
 			if(!ErxServer.IsByServer() && ErxPollThrottle.Default.IsPaused(DoseSpotApiClient.VendorName)) {
 				return;//DoseSpot asked us to wait (HTTP 429).
 			}
-			Patient patient=GetPatientWhole();
+			Patient patient=ErxServer.IsByServer() ? Pd.Patient : GetPatientWhole();//the server has the patient; here only the clinic counts
 			PatientNote patientNote=Pd.PatientNote;
 			long patNum=Pd.PatNum;
 			long clinicNum=Clinics.ClinicNum;

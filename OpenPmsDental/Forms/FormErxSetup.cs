@@ -123,7 +123,7 @@ namespace OpenPmsDental {
 					_listProgramProperties.Add(MakeProperty(Erx.PropertyDescs.ClinicKey,listClinicNums[i],true));
 				}
 			}
-			checkDoseSpotByServer.Visible=ClinicalCalls.IsOn();
+			checkDoseSpotByServer.Visible=ClinicalCalls.IsOn() && !ErxServer.IsAlwaysByServer();
 			checkDoseSpotByServer.Checked=GetListValue(ErxServer.PropThroughService)=="1";
 			FillGridDoseSpot();
 		}

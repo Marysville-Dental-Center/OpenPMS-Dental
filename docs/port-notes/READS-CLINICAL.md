@@ -193,7 +193,7 @@ Opening Edit Procedure, a group note and the Chart is one answer each. What thei
 | Where | What | From |
 |---|---|---|
 | Edit Procedure | the estimates after another code was chosen, the laboratory procedures at the save, what the patient paid before the collections warning | `getProcedureEditData` again (`ProcedureEditData.ReadNow`): the lists of claims' and payments' rows need rights that a clinical user need not have |
-| Group note | the links to its procedures, in the order of the signature's text, before a signature is made or shown; the statuses for the audit trail | `getProcedureGroupNote` again (`GroupNoteData.ReadNow`) |
+| Group note | the links to its procedures, in the order of the signature's text, before a signature is made or shown; the statuses for the audit trail | `getProcedureGroupNote` again (`ProcGroupItems.GetForGroup`, `GroupNoteData.ReadNow`) |
 | Both, and the note in the Chart's row | the newest note, before a changed note is saved over somebody else's | `listProcNotes` (`ProcNotes.GetNewestForProc`) |
 | Attaching procedures to a group note | the chosen procedures, at once instead of one by one | `Procedures.GetManyProc` |
 | Chart | whether a procedure is on a claim, the procedures of an appointment, today's appointments, which teeth will be missing, the clinic on the printed day sheet, the question about a planned appointment on leaving | the rows that it shows (`ControlChart.Reads.cs`) |
@@ -210,5 +210,8 @@ until `lookupFee` is in the client (`FALLBACK until lookupFee`).
 Dictated findings and treatment are saved the same way: the chart is read again before, without the coverage and what the insurance paid.
 
 The reminder about preauthorizations takes the coverage that the Chart has, and asks for the procedures and for what the claims have of them only when a carrier's or the practice's list is in use.
+
+**The prescribing services.** With the area read through the API the server asks DoseSpot, whatever the setting `DoseSpot Through Service` says (`ErxServer.IsAlwaysByServer`), and eRx Setup does not show the setting any more: the numbers and matches that a computer needed to ask DoseSpot itself are not read here.
+**Not to be switched on before the service counts the setting as on too:** until then it refuses with `not_by_server`, and staff are told. NewCrop stays with the computer: its page and its prescriptions need nothing but rows that are read through the API, and the matching is the service's.
 
 Not moved yet: the histories for the window of an estimate, which that window works out amounts with.

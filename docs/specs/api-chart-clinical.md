@@ -566,6 +566,7 @@ Audit Trail name them, `Allergies left in the chart (the patient removed them fr
 
 *Built, and off with the area.* The program no longer reads the credentials of DoseSpot and NewCrop from the database once the area is the API's. There are two ways to DoseSpot, and the practice chooses with a setting of the
 eRx link, `DoseSpot Through Service` (eRx Setup, the DoseSpot tab, "The server contacts DoseSpot (keys stay on the server)"; off at first). NewCrop has the first way only.
+Once the area is read through the API too, DoseSpot has the second way only, whatever the setting says ([READS-CLINICAL](../port-notes/READS-CLINICAL.md), section 11).
 
 **This computer asks** (the setting is off). `showErxCredentials` gives the credentials of one service and one clinic to a user with RxCreate, and records it. The program (`Api/Clinical/ErxService.cs`, `ErxKeys`):
 

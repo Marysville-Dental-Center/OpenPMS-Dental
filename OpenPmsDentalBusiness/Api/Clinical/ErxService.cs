@@ -104,9 +104,14 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 		public static IReadOnlyList<ApiOperation> Operations => _arrayOperations;
 
 		#region Which way
+		///<summary>READS-CLINICAL: once the area is read through the API too, the server asks DoseSpot whatever the setting says: this computer has nothing of its own left to do it with.</summary>
+		public static bool IsAlwaysByServer() {
+			return ClinicalCalls.IsOn() && ApiRouting.IsReadInThisBuild(ApiArea.Clinical);
+		}
+
 		///<summary>Whether the server asks DoseSpot, as this computer knows the setting.</summary>
 		public static bool IsByServer() {
-			return ClinicalCalls.IsOn() && ProgramProperties.GetValOrDefault(DoseSpotConfig.GetProgramNum(),PropThroughService,0)=="1";
+			return IsAlwaysByServer() || ClinicalCalls.IsOn() && ProgramProperties.GetValOrDefault(DoseSpotConfig.GetProgramNum(),PropThroughService,0)=="1";
 		}
 
 		///<summary>Whether this user may be given the credentials, which this computer needs to ask a prescribing service itself. True as long as it reads them from the database. mayCreateRx: whether the user has Rx Create.</summary>
@@ -117,6 +122,10 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 		///<summary>Carries out the one of the two that the setting asks for; when the API says that the setting was changed since this computer read it, the other one. Each is refused before it did
 		///anything.</summary>
 		public static void Run(Action actionByServer,Action actionByProgram) {
+			if(IsAlwaysByServer()) {
+				actionByServer();
+				return;
+			}
 			bool isByServer=IsByServer();
 			try {
 				(isByServer ? actionByServer : actionByProgram)();
@@ -129,7 +138,7 @@ namespace OpenPmsDentalBusiness.Api.Clinical {
 
 		///<summary>Whether the refusal is one that Run answers by going the other way: who catches everything lets it pass.</summary>
 		public static bool IsOtherWay(Exception ex) {
-			return ex is ApiException apiException && (apiException.Code==CodeNotByServer || apiException.Code==CodeByServer);
+			return !IsAlwaysByServer() && ex is ApiException apiException && (apiException.Code==CodeNotByServer || apiException.Code==CodeByServer);
 		}
 		#endregion Which way
 

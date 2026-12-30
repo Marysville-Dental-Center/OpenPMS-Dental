@@ -240,8 +240,10 @@ namespace OpenPmsDentalBusiness {
 							break;
 						case "prescriptionguid"://32 characters with 4 hyphens. ex ba4d4a84-af0a-4cbf-9437-36feda97d1b6
 							rx.ErxGuid=nodeRxField.Value;
-							rxOld=RxPats.GetErxByIdForPat(nodeRxField.Value);
-							medOrderOld=MedicationPats.GetMedicationOrderByErxIdAndPat(nodeRxField.Value,patNum);
+							if(!isRouted) {
+								rxOld=RxPats.GetErxByIdForPat(nodeRxField.Value);
+								medOrderOld=MedicationPats.GetMedicationOrderByErxIdAndPat(nodeRxField.Value,patNum);
+							}
 							break;
 						case "prescriptionnotes"://from the Additional Sig box at the bottom: directions for the patient, not notes
 							additionalSig=nodeRxField.Value;
@@ -289,7 +291,10 @@ namespace OpenPmsDentalBusiness {
 			}//end foreach
 			if(isRouted) {
 				Api.ErxSynced erxSynced=Api.Clinical.PrescriptionSaves.Sync(patNum,ErxOption.NewCrop,listErxPrescriptions);
-				listNewRx.AddRange(erxSynced.New.FindAll(x => x.RxNum!=null).ConvertAll(x => RxPats.GetRx(x.RxNum.Value)));
+				List<long> listRxNums=erxSynced.New.FindAll(x => x.RxNum!=null).ConvertAll(x => x.RxNum.Value);
+				if(listRxNums.Count>0) {
+					listNewRx.AddRange(RxPats.GetAllForPat(patNum).FindAll(x => listRxNums.Contains(x.RxNum)));
+				}
 				return true;
 			}
 			List<MedicationPat> listAllMedicationsForPatient=MedicationPats.Refresh(patNum,false);
