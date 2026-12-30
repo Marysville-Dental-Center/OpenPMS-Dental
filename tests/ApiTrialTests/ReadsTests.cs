@@ -28,9 +28,10 @@ using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Rows;
 
 namespace ApiTrialTests {
-	[TestClass]
-	public class ReadsTests {
-		private const string DAY="Schedule, the day as the module shows it";
+	///<summary>What the three projects of the reads share: the made-up rows, the databases, and the comparing of a group of the reads (ReadGroup). Their tests stand in ApiTrialReadsTests, ApiTrialReportsTests and
+	///ApiTrialReportListsTests, which can run at the same time: each run has databases, folders and processes of its own.</summary>
+	public abstract class ReadsTests {
+		protected const string DAY="Schedule, the day as the module shows it";
 		///<summary>So many databases with the same rows, for so many tests at the same time (AssemblySetup), or for a long comparison that uses all of them (ReadRun.Beside).</summary>
 		private const int COUNT_DATABASES=AssemblySetup.WORKERS;
 		private static ScratchPair? _scratchPair;
@@ -40,8 +41,8 @@ namespace ApiTrialTests {
 			("ReadsTests.SQL_PLANS",SQL_PLANS),("ReadsTests.SQL_ORTHO",SQL_ORTHO),("ReadsTests.SQL_OFFICE",SQL_OFFICE),("ReportReadsRows.SQL",ReportReadsRows.SQL) };
 		public TestContext TestContext { get; set; }=null!;
 
-		[ClassInitialize]
-		public static void ClassInitialize(TestContext testContext) {
+		///<summary>For the class's [ClassInitialize].</summary>
+		protected static void MakeDatabases() {
 			if(ScratchPair.GetSkipReason()!=null) {
 				return;
 			}
@@ -59,15 +60,15 @@ namespace ApiTrialTests {
 			}
 		}
 
-		[ClassCleanup]
-		public static void ClassCleanup() {
+		///<summary>For the class's [ClassCleanup].</summary>
+		protected static void DropDatabases() {
 			_scratchPair?.Dispose();
 			_scratchPair=null;
 			ApiTestKit.AssemblyCleanup();
 		}
 
 		///<summary>A test's own databases, until it is done with them: what one test writes would be found by another in the same one.</summary>
-		private sealed class Databases:IDisposable {
+		protected sealed class Databases:IDisposable {
 			public List<TrialDatabaseAddress> Addresses { get; }=new List<TrialDatabaseAddress>();
 
 			public Databases(int count=1) {
@@ -445,7 +446,7 @@ INSERT INTO deposit (DepositNum,DateDeposit,BankAccountInfo,Amount,Memo,Batch,De
 		///<summary>What only the service answers differently, or only the rows of its kit: with the stand-in and its data it does not happen.</summary>
 		internal static string FolderAllowedService => Path.Combine(FolderAllowed,"Service");
 
-		///<summary>Parts of the reads' names, separated by |, for whoever works on a few of them: the three tests of every read compare only these. Empty: all of them.</summary>
+		///<summary>Parts of the reads' names, separated by |, for whoever works on a few of them: the tests of every read, in each of the three projects, compare only these. Empty: all of them.</summary>
 		private const string VARIABLE_READS="OPMS_TRIAL_READS";
 
 		private static bool AreSomeChosen => (Environment.GetEnvironmentVariable(VARIABLE_READS)??"").Trim(' ','|')!="";
@@ -463,7 +464,7 @@ INSERT INTO deposit (DepositNum,DateDeposit,BankAccountInfo,Amount,Memo,Batch,De
 			return string.Join(";;",listReadTrials.Select(x => x.Name));
 		}
 
-		private ReadRun Run(ReadsStandIn readsStandIn,string words="",string user="",string pathKnown="") {
+		protected ReadRun Run(ReadsStandIn readsStandIn,string words="",string user="",string pathKnown="") {
 			return Run(new[] { (readsStandIn.Address,readsStandIn.PathSettings) },isRouted:true,words,user,pathKnown:pathKnown);
 		}
 
@@ -482,21 +483,18 @@ INSERT INTO deposit (DepositNum,DateDeposit,BankAccountInfo,Amount,Memo,Batch,De
 			return readRun;
 		}
 
-		[TestMethod]
-		[DoNotParallelize]//it uses all databases
-		public void DirectAgainstDirect_EveryReadAndUser_NoDifference() {
-			string words=AreSomeChosen ? ToWords(Choose(ReadLists.All)) : "";
+		///<summary>Every read of the group, for every user. It uses all databases.</summary>
+		protected void CompareDirect(ReadGroup readGroup) {
 			using Databases databases=new Databases(COUNT_DATABASES);
 			using Visit visit=new Visit(databases);
-			ReadRun readRun=Run(databases.Addresses.Select(x => (x,"")).ToList(),isRouted:false,words,areWholeNames:true);
+			ReadRun readRun=Run(databases.Addresses.Select(x => (x,"")).ToList(),isRouted:false,ToWords(Choose(ReadLists.Get(readGroup))),areWholeNames:true);
 			Assert.IsTrue(readRun.IsGood,readRun.ToString());
 			AssertReportsHaveRows(readRun);
 		}
 
-		[TestMethod]
-		[DoNotParallelize]//it uses all databases
-		public void DirectAgainstDirect_EveryReport_WithoutClinics() {
-			string words=ToWords(Choose(ReportReads.Get()));
+		///<summary>Every report of the group, as in a practice without clinics. It uses all databases.</summary>
+		protected void CompareDirectWithoutClinics(ReadGroup readGroup) {
+			string words=ToWords(Choose(ReadLists.Get(readGroup)));
 			using Databases databases=new Databases(COUNT_DATABASES);
 			using Visit visit=new Visit(databases);
 			ReadRun readRun=new ReadRun(databases.Addresses[0],isRouted:false,"") { Words=words,AreWholeNames=true,UserAsked=TrialUser.Administrator,IsMeasured=false,
@@ -515,11 +513,9 @@ INSERT INTO deposit (DepositNum,DateDeposit,BankAccountInfo,Amount,Memo,Batch,De
 			Assert.AreEqual("",string.Join(", ",readRun.NamesWithoutRow.Intersect(ReportReads.Get().Select(x => x.Name).Where(x => x!=ReportReads.SHARED_EMAIL))));
 		}
 
-		///<summary>One answer for the whole day, one call for the lists, and each user as the specification has it. The report is that of a run against the service.</summary>
-		[TestMethod]
-		[DoNotParallelize]//it uses all databases
-		public void ThroughTheStandIn_EveryReadAndUser_NoDifference_AndTimes() {
-			List<ReadTrial> listReadTrials=Choose(GetReadsOfTheStandIn());
+		///<summary>One answer for the whole day, one call for the lists, and each user as the specification has it. The report is that of a run against the service. It uses all databases.</summary>
+		protected void CompareThroughTheStandIn(ReadGroup readGroup) {
+			List<ReadTrial> listReadTrials=Choose(GetReadsOfTheStandIn().Intersect(ReadLists.Get(readGroup)));
 			using Databases databases=new Databases(COUNT_DATABASES);
 			List<ReadsStandIn> listReadsStandIns=databases.Addresses.Select(x => new ReadsStandIn(x)).ToList();
 			try {
@@ -562,7 +558,7 @@ INSERT INTO deposit (DepositNum,DateDeposit,BankAccountInfo,Amount,Memo,Batch,De
 			Assert.AreEqual("",string.Join("\r\n",listReadsStandIns.SelectMany(x => x.Problems)));
 			Assert.IsTrue(readRun.IsAsKnown,readRun.ToString());
 			Assert.AreEqual(listReadTrials.Count,readRun.Times.Count);
-			if(AreSomeChosen) {
+			if(AreSomeChosen || !listReadTrials.Exists(x => x.Name==DAY)) {
 				AssertWritten(readRun,readRun.IsGood);
 				return;//the budget of a day, and a run of one read alone, belong to the whole
 			}
@@ -586,7 +582,7 @@ INSERT INTO deposit (DepositNum,DateDeposit,BankAccountInfo,Amount,Memo,Batch,De
 		}
 
 		#region One fault of each kind
-		private void AssertFound(string words,string user,Action<ReadsStandIn> action,params string[] arrayExpected) {
+		protected void AssertFound(string words,string user,Action<ReadsStandIn> action,params string[] arrayExpected) {
 			using Databases databases=new Databases();
 			using ReadsStandIn readsStandIn=new ReadsStandIn(databases.Addresses[0]);
 			action(readsStandIn);
@@ -597,311 +593,6 @@ INSERT INTO deposit (DepositNum,DateDeposit,BankAccountInfo,Amount,Memo,Batch,De
 				StringAssert.Matches(readRun.ToString(),new Regex(expected));
 			}
 		}
-
-		[TestMethod]
-		public void AFieldOfAnAppointment_IsFound() {
-			AssertFound(DAY,TrialUser.Administrator,x => x.ActionOnAnswer=(operationId,jsonObject) => {
-				foreach(JsonNode? jsonNode in jsonObject["Appointments"]!.AsArray().Where(y => (long?)y!["AptNum"]==8000001)) {
-					jsonNode!["Production"]=0.01m;
-				}
-			},"DIFFERENT",@"result\.Appointments\.productionVal.*8000001");
-		}
-
-		[TestMethod]
-		public void OneWhoWaits_IsMissing() {
-			AssertFound("Appointments.GetPeriodWaitingRoomTable",TrialUser.Administrator,x => x.ActionOnAnswer=(operationId,jsonObject) => jsonObject["Items"]!.AsArray().RemoveAt(1),"Missing.*8000012");
-		}
-
-		///<summary>A fault that is known for this build is named as such, and the read is not the same all the same.</summary>
-		[TestMethod]
-		public void AKnownFault_IsNamed_AndAllowsNothing() {
-			string path=Path.GetTempFileName();
-			try {
-				File.WriteAllText(path,"Appointments.GetPeriodWaitingRoomTable\tMissing\tresult\t\t*\t*\tcorrected in the next kit\r\n");
-				using Databases databases=new Databases();
-				using ReadsStandIn readsStandIn=new ReadsStandIn(databases.Addresses[0]);
-				readsStandIn.ActionOnAnswer=(operationId,jsonObject) => jsonObject["Items"]!.AsArray().RemoveAt(1);
-				ReadRun readRun=Run(readsStandIn,"Appointments.GetPeriodWaitingRoomTable",TrialUser.Administrator,path);
-				Assert.IsFalse(readRun.IsGood);
-				Assert.AreEqual(1,readRun.CountKnown,readRun.ToString());
-				StringAssert.Contains(readRun.ToString(),"KNOWN (corrected in the next kit) ");
-				//Corrected: the row has to go, so that nothing stays known for good
-				readsStandIn.ActionOnAnswer=null;
-				readRun=Run(readsStandIn,"Appointments.GetPeriodWaitingRoomTable",pathKnown:path);
-				Assert.IsFalse(readRun.IsGood);
-				StringAssert.Contains(readRun.ToString(),"A known fault that is gone, take it off KnownFaults/Reads: ");
-			}
-			finally {
-				File.Delete(path);
-			}
-		}
-
-		[TestMethod]
-		public void AListInAnotherOrder_AndAPreferenceThatIsWithheld_AreFound() {
-			AssertFound("List Defs;;List Prefs",TrialUser.Administrator,x => x.ActionOnList=(name,jsonArray) => {
-				if(name=="Defs") {
-					JsonNode? jsonNode=jsonArray[0];
-					jsonArray.RemoveAt(0);
-					jsonArray.Add(jsonNode);
-				}
-				else if(name=="Prefs") {
-					JsonObject jsonObject=jsonArray[0]!.DeepClone().AsObject();
-					jsonObject["PrefName"]="ArchiveKey";
-					jsonArray.Add(jsonObject);
-				}
-			},"Order.*result","Refused.*ArchiveKey");
-		}
-
-		[TestMethod]
-		public void WhoMaySeeIt_IsRefused_AndWhoMayNot_IsAnswered() {
-			AssertFound("Appointments.GetPeriodApptsTable",TrialUser.FrontDesk,x => x.FuncIsRefused=y => y==ApiOperations.GetAppointmentPeriod.OperationId ? true : (bool?)null,"Refused.*refused");
-			AssertFound("Appointments.GetPeriodApptsTable",TrialUser.NoPermission,x => x.FuncIsRefused=y => false,"Refused.*answered");
-		}
-
-		[TestMethod]
-		public void WhatIsWrittenWhileItIsRead_IsFound() {
-			AssertFound("VaccinePats.Refresh",TrialUser.Administrator,x => x.ActionWrite=(operationId,userNum,mySqlConnection) => {
-				if(operationId==ApiOperations.GetReferenceData.OperationId) {
-					return;
-				}
-				using MySqlCommand mySqlCommand=new MySqlCommand("INSERT INTO securitylog (PermType,UserNum,LogDateTime,LogText,PatNum) VALUES ("+(int)EnumPermType.ChartModule+","+userNum+",NOW(),'Opened',8000001);"
-					+"UPDATE patient SET AskToArriveEarly=AskToArriveEarly+1 WHERE PatNum=8000003",mySqlConnection);
-				mySqlCommand.ExecuteNonQuery();
-			},"Wrote.*securitylog","Wrote.*patient.*AskToArriveEarly");
-		}
-
-		///<summary>One line for each showing, no matter how soon after the one before; a second for the same one is a fault, and so is none.</summary>
-		[TestMethod]
-		public void AMaskedNumberShown_HasOneLineEachTime() {
-			void Write(MySqlConnection mySqlConnection,long userNum) {
-				using MySqlCommand mySqlCommand=new MySqlCommand("INSERT INTO securitylog (PermType,UserNum,LogDateTime,LogText,PatNum) VALUES ("+(int)EnumPermType.PatientDOBView+","+userNum+",NOW(),'Date of birth unmasked in Family Module',8000001),("
-					+(int)EnumPermType.PatientDOBView+","+userNum+",NOW(),'Date of birth unmasked in Family Module',8000001)",mySqlConnection);
-				mySqlCommand.ExecuteNonQuery();
-			}
-			AssertFound("Patients.ViewBirthdate",TrialUser.Administrator,x => x.ActionWrite=(operationId,userNum,mySqlConnection) => {
-				if(operationId==ApiOperations.ShowPatientField.OperationId) {
-					Write(mySqlConnection,userNum);
-				}
-			},"Wrote.*securitylog.*a second one for the same showing");
-		}
-
-		///<summary>The relationship goes with the only coverage: some windows take that without asking.</summary>
-		[TestMethod]
-		public void APlanToChoose_ThatIsMissing_AndAnotherRelationship_AreFound() {
-			AssertFound("Select Insurance Plan",TrialUser.Administrator,x => x.ActionOnAnswer=(operationId,jsonObject) => {
-				if(((long)jsonObject["PatNum"]!)==8000009) {
-					jsonObject["InsSubs"]!.AsArray().RemoveAt(0);
-				}
-				if(((long)jsonObject["PatNum"]!)==8000011) {
-					jsonObject["PatPlans"]![0]!["Relationship"]="Employee";
-				}
-			},@"PatNum 8000009: Missing result\.Items",@"PatNum 8000011: .*RelatOfOnly");
-		}
-
-		///<summary>An amount on the bank's slip, a deposit without a payment that nobody could open any more, a claim's place on its payment, and an outstanding claim of the page before.</summary>
-		[TestMethod]
-		public void AnInsurancePayment_AndADeposit_ThatAreWrong_AreFound() {
-			AssertFound(InsPaymentReads.DEPOSIT,TrialUser.FrontDesk,x => x.ActionOnAnswer=(operationId,jsonObject) => {
-				if(jsonObject["Payments"] is JsonArray jsonArray && jsonArray.Count>0) {
-					jsonArray[0]!["PayAmt"]=0.01m;
-				}
-			},"DIFFERENT",@"DepositNum 8000322: .*result\.Payments.*PayAmt");
-			AssertFound(InsPaymentReads.DEPOSITS,TrialUser.OneClinic,x => x.ActionOnAnswer=(operationId,jsonObject) => {
-				JsonArray jsonArray=jsonObject["Items"]!.AsArray();
-				jsonArray.Remove(jsonArray.FirstOrDefault(y => (long)y!["DepositNum"]! ==8000323));
-			},"Missing.*8000323");
-			AssertFound(InsPaymentReads.PAYMENT,TrialUser.Administrator,x => x.ActionOnAnswer=(operationId,jsonObject) => {
-				if(jsonObject["ClaimPaymentNum"] is JsonNode jsonNode && (long)jsonNode==8000321) {//the payment, not the outstanding claims beside it
-					jsonObject["Claims"]![1]!["PaymentRow"]=5;
-				}
-			},@"ClaimPaymentNum 8000321: .*PaymentRow");
-			AssertFound(InsPaymentReads.OUTSTANDING,TrialUser.Administrator,x => x.ActionOnAnswer=(operationId,jsonObject) => {
-				JsonArray jsonArray=jsonObject["Items"]!.AsArray();
-				jsonArray.Remove(jsonArray.FirstOrDefault(y => (long)y!["ClaimNum"]! ==8000324));
-			},"Missing.*8000324");
-		}
-
-		///<summary>What is left of a procedure, a payment that keeps an adjustment where it is, and a recurring charge that failed.</summary>
-		[TestMethod]
-		public void AnAdjustment_AndARecurringCharge_ThatAreWrong_AreFound() {
-			AssertFound(AccountPaymentReads.ADJUSTMENT,TrialUser.FrontDesk,x => x.ActionOnAnswer=(operationId,jsonObject) => {
-				if(jsonObject["Procedure"] is JsonObject jsonObjectProcedure) {
-					jsonObjectProcedure["PatientPortion"]=0.01m;
-				}
-				jsonObject["Splits"]!.AsArray().Clear();
-			},"DIFFERENT",@"AdjNum 8000331: .*result\.Facts\.Value \(row PatientPortion",@"AdjNum 8000333: .*result\.Splits");
-			AssertFound(AccountPaymentReads.HISTORY,TrialUser.Administrator,x => x.ActionOnAnswer=(operationId,jsonObject) => {
-				foreach(JsonNode? jsonNode in jsonObject["Items"]!.AsArray().Where(y => (long)y!["RecurringChargeNum"]! ==8000322)) {
-					jsonNode!["ChargeStatus"]="ChargeSuccessful";
-				}
-			},"DIFFERENT","ChargeStatus.*8000322");
-		}
-
-		[TestMethod]
-		public void AnOrthoClaim_ACase_AndAChart_ThatAreWrong_AreFound() {
-			AssertFound(OrthoReads.CLAIMS,TrialUser.Administrator,x => x.ActionOnAnswer=(operationId,jsonObject) => {
-				foreach(JsonNode? jsonNode in jsonObject["Items"]!.AsArray().Where(y => (long)y!["PatPlanNum"]! ==8000401)) {
-					jsonNode!["SentCount"]=7;
-				}
-			},"DIFFERENT","NumSent.*8000401");
-			AssertFound(OrthoReads.CASE,TrialUser.FrontDesk,x => x.ActionOnAnswer=(operationId,jsonObject) => {
-				if(jsonObject["Procedures"]!.AsArray().Count>0) {
-					jsonObject["Procedures"]!.AsArray().RemoveAt(1);
-				}
-				jsonObject["HasSecondaryInsurance"]=false;
-			},"DIFFERENT",@"OrthoCaseNum 8000401: .*result\.Procedures",@"result\.Facts\.Value \(row HasSecondaryInsurance");
-			AssertFound(OrthoReads.CHART,TrialUser.Administrator,x => x.ActionOnAnswer=(operationId,jsonObject) => {
-				foreach(JsonNode? jsonNode in jsonObject["Rows"]!.AsArray().SelectMany(y => y!["Cells"]!.AsArray())) {
-					jsonNode!["FieldValue"]="Another";
-				}
-				jsonObject["Lock"]!["Holder"]="Free";
-			},"DIFFERENT",@"result\.Cells\.FieldValue",@"PatNum 8000401.*result\.Facts\.Value \(row UserNumLocked");
-		}
-
-		///<summary>A payment on a plan that is missing, a charge's day, and what is left of a procedure.</summary>
-		[TestMethod]
-		public void APaymentPlan_AndItsCredits_ThatAreWrong_AreFound() {
-			AssertFound(PayPlanTrialReads.PLAN,TrialUser.FrontDesk,x => x.ActionOnAnswer=(operationId,jsonObject) => {
-				if((long)jsonObject["PayPlan"]!["PayPlanNum"]! ==8000331) {
-					jsonObject["Splits"]!.AsArray().RemoveAt(0);
-					jsonObject["Charges"]![0]!["ChargeDate"]="2026-01-01";
-				}
-			},"DIFFERENT",@"PayPlanNum 8000331: .*result\.Charges.*ChargeDate",@"PayPlanNum 8000331: .*result\.Payments",@"PayPlanNum 8000331: .*AmountPaid");
-			AssertFound(PayPlanTrialReads.CREDITS,TrialUser.Administrator,x => x.ActionOnAnswer=(operationId,jsonObject) => {
-				foreach(JsonNode? jsonNode in jsonObject["Charges"]!.AsArray().Where(y => (long)y!["ProcNum"]! ==8000131)) {
-					jsonNode!["LeftAttached"]=1.01m;
-				}
-			},"DIFFERENT",@"PayPlanNum 8000331, only what is attached: .*RemainingBefore");
-		}
-
-		///<summary>An amount in a row, and a sum that does not fit the rows: each is told by its place.</summary>
-		[TestMethod]
-		public void AReport_AnAmount_AndASum_AreFound() {
-			AssertFound(ReportReads.ADJUSTMENTS,TrialUser.Administrator,x => x.ActionOnAnswer=(operationId,jsonObject) => {
-				JsonNode? jsonNodeRow=jsonObject["Tables"]![0]!["Rows"]!.AsArray().FirstOrDefault();
-				if(jsonNodeRow!=null) {//the month without any has none
-					jsonNodeRow[6]=0.01m;
-				}
-			},"DIFFERENT",@"result\.Date: [^:]*Amount");//a table by its title, which is the day here
-			AssertFound(ReportReads.ADJUSTMENTS,TrialUser.Administrator,x => x.ActionOnAnswer=(operationId,jsonObject) => jsonObject["Tables"]![0]!["Sums"]!["Amount"]=0.01m,"DIFFERENT",@"result\.Texts\.Text.*sums");
-		}
-
-		///<summary>A name in a row, and the second page.</summary>
-		[TestMethod]
-		public void AListOfTheReports_AName_AndTheNextPage_AreFound() {
-			AssertFound(ReportReads.REFERRED,TrialUser.Administrator,x => x.ActionOnAnswer=(operationId,jsonObject) => {
-				foreach(JsonNode? jsonNode in jsonObject["Items"]!.AsArray().Where(y => (long?)y!["RefAttachNum"]==8000001)) {
-					jsonNode!["ReferralLName"]="Another";
-				}
-			},"DIFFERENT",@"result\.List\..*Referred To");
-			AssertFound(ReportReads.REFERRED,TrialUser.Administrator,x => x.ActionOnAnswer=(operationId,jsonObject) => jsonObject["Count"]=jsonObject["Items"]!.AsArray().Count,"DIFFERENT",@"Missing result\.List");
-		}
-
-		///<summary>A run that fails is told in a message, and no page opens.</summary>
-		[TestMethod]
-		public void AReportThatFails_IsFound() {
-			AssertFound(ReportReads.ADJUSTMENTS,TrialUser.Administrator,x => x.ActionOnAnswer=(operationId,jsonObject) => jsonObject["State"]="Failed","DIFFERENT",@"result\.Said",@"Column result\.Date: .*not there");
-		}
-
-		[TestMethod]
-		public void AnOperationThatTheServiceDoesNotList_IsSaid() {
-			AssertFound("VaccinePats.Refresh",TrialUser.Administrator,x => x.LeaveOut("listVaccinePats"),"NOT SERVED VaccinePats.Refresh: the service does not list listVaccinePats");
-		}
 		#endregion One fault of each kind
-
-		///<summary>Every way asks and is answered, over one connection each; the last way needs a machine that the stand-in does not have.</summary>
-		[TestMethod]
-		public void WhereTheTimeGoes_EveryWayIsMeasured_OnOneConnection() {
-			using Databases databases=new Databases();
-			using ReadsStandIn readsStandIn=new ReadsStandIn(databases.Addresses[0]);
-			string text=ReadRun.RunParts(readsStandIn.Address,ReadRun.NamesOfParts.Where(x => !x.StartsWith("Family",StringComparison.Ordinal)).ToArray(),readsStandIn.PathSettings);//the stand-in does not answer that one
-			TestContext.WriteLine(text);
-			Assert.AreEqual("",string.Join("\r\n",readsStandIn.Problems));
-			string[] arrayLines=text.Split("\r\n");
-			foreach((string way,int count) in new[] { (CallParts.WAY_PROGRAM,2),(CallParts.WAY_ANSWER_KEPT,2),(CallParts.WAY_WITHOUT_RECORDER,2),(CallParts.WAY_HANDLER,3),(CallParts.WAY_BARE,3) }) {
-				string[][] arrayFound=arrayLines.Where(x => x.StartsWith(way+"\t",StringComparison.Ordinal)).Select(x => x.Split('\t')).ToArray();
-				Assert.AreEqual(count,arrayFound.Length,way);
-				Assert.IsTrue(arrayFound.All(x => x.Length>14),way);
-				Assert.IsTrue(arrayFound.All(x => x[13]=="" || x[13]=="1"),way+": more than one connection");
-			}
-			Assert.AreEqual(3,arrayLines.Count(x => x.StartsWith(CallParts.WAY_CURL_INSIDE+"\tnot measured",StringComparison.Ordinal)));
-		}
-
-		#region The lists while the event stream runs
-		private FollowAnswer Follow(Action<ReadsStandIn>? action=null) {
-			using Databases databases=new Databases();
-			using ReadsStandIn readsStandIn=new ReadsStandIn(databases.Addresses[0]);
-			action?.Invoke(readsStandIn);
-			FollowAnswer followAnswer=ReadRun.Follow(readsStandIn.Address,readsStandIn.PathSettings);
-			TestContext.WriteLine(followAnswer.ToString());
-			Assert.AreEqual("",string.Join("\r\n",readsStandIn.Problems));
-			return followAnswer;
-		}
-
-		[TestMethod]
-		public void TheLists_FollowTheEventStream() {
-			FollowAnswer followAnswer=Follow();
-			Assert.AreEqual(0,followAnswer.Problems.Count,followAnswer.ToString());
-			StringAssert.Contains(followAnswer.ToString(),"After a reset the 3 lists held were asked for again");
-		}
-
-		[TestMethod]
-		public void AChangeThatNoEventTells_IsFound() {
-			StringAssert.Matches(Follow(x => x.Events.IsSilent=true).ToString(),new Regex("somebody else added did not reach the list.*no event told of it"));
-		}
-
-		[TestMethod]
-		public void AResetAgainAndAgain_IsFound() {
-			StringAssert.Matches(Follow(x => x.Events.IsResetRepeated=true).ToString(),new Regex("One reset was due, and [0-9]+ came"));
-		}
-
-		[TestMethod]
-		public void AListLeftOutOfTheAnswer_FailsLoudly() {
-			string answer=Follow(x => x.ActionOnLists=jsonArray => {//only after the reset, when they are held already
-				if(x.Events.IsResetSent) {
-					jsonArray.Remove(jsonArray.FirstOrDefault(y => (string?)y!["Name"]=="Sites"));
-				}
-			}).ToString();
-			StringAssert.Matches(answer,new Regex("getReferenceData for .*Sites.* failed with .*Sites"));
-		}
-
-		///<summary>An answer from before the change comes after it, as from a server's other thread: it is found, and it takes nothing away.</summary>
-		[TestMethod]
-		public void AnAnswerOlderThanTheEvent_IsFound_AndTakesNothingAway() {
-			string answer=Follow(x => {
-				x.FuncAsOfLess=() => x.Events.IsResetSent ? 50 : 0;
-				x.ActionOnLists=jsonArray => {
-					if(x.Events.IsResetSent && jsonArray.FirstOrDefault(y => (string?)y!["Name"]=="Defs") is JsonObject jsonObject) {
-						jsonObject["Version"]="older";
-						jsonObject["Rows"]=new JsonArray();
-					}
-				};
-			}).ToString();
-			StringAssert.Contains(answer,"is older than the one before it");
-			Assert.IsFalse(answer.Contains("newer rows were taken away",StringComparison.Ordinal),answer);
-		}
-		#endregion The lists while the event stream runs
-
-		///<summary>Each row of Allowed/Reads names the port note and the section that decide it, and the note names the column.</summary>
-		[TestMethod]
-		public void AllowedReads_EachHasItsSection() {
-			List<string> listProblems=new List<string>();
-			foreach(AllowedDifference allowedDifference in AllowedList.ReadFolder(FolderAllowed+"|"+FolderAllowedService).Entries) {
-				Match match=Regex.Match(allowedDifference.ParityRow,"^(READS-[A-Z0-9-]+) ([A-Z])$");
-				if(!match.Success) {
-					listProblems.Add(allowedDifference+": its reason is no \"READS-S2 C\"");
-					continue;
-				}
-				string[] arraySections=Regex.Split(File.ReadAllText(RepoFile.Find("docs","port-notes",match.Groups[1].Value+".md")),@"^## ",RegexOptions.Multiline);
-				string? section=arraySections.FirstOrDefault(x => x.StartsWith(match.Groups[2].Value+". ",StringComparison.Ordinal));
-				if(section==null || !section.Contains(allowedDifference.Column,StringComparison.Ordinal)) {
-					listProblems.Add(allowedDifference+": "+allowedDifference.ParityRow+" does not name "+allowedDifference.Column);
-				}
-				if(allowedDifference.Action!="*" && !ReadLists.All.Any(x => x.Name==allowedDifference.Action)) {
-					listProblems.Add(allowedDifference+": no read has this name");
-				}
-			}
-			Assert.AreEqual("",string.Join("\r\n",listProblems));
-		}
 	}
 }

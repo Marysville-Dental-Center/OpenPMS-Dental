@@ -148,7 +148,7 @@ Incomplete Procedure Notes has no money: it lists notes that staff still have to
 ## Tests
 
 - `ReadComparerTests`: each kind of difference by itself, the lines written, medians, and the reads' permissions against the specification. No database.
-- `ReadsTests`: every read and user, direct against direct and through the stand-in, on a scratch database; then one fault of each kind in the stand-in's answers, which must be found. The same for the lists while the event stream runs.
+- `ApiTrialReadsTests`, `ApiTrialReportsTests` and `ApiTrialReportListsTests`, on the base `ReadsTests`: every read and user, direct against direct and through the stand-in, on a scratch database; then one fault of each kind in the stand-in's answers, which must be found. The same for the lists while the event stream runs.
 - `ReadsRoutedTests`: the run against the service's kit. Not run without one.
 
 ## Open

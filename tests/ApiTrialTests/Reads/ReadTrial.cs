@@ -126,10 +126,27 @@ namespace ApiTrialTests.Reads {
 	}
 
 	///<summary>Every read of the trial.</summary>
+	///<summary>The reads by the project that compares them with themselves and with the stand-in, so that the projects can run at the same time and take about as long.</summary>
+	public enum ReadGroup {
+		///<summary>ApiTrialReadsTests: the windows and the lists, all that is no report.</summary>
+		Windows,
+		///<summary>ApiTrialReportsTests: the reports of the groups 1 and 2 of docs/port-notes/READS-REPORTS.md, and Referred Procedure Tracking.</summary>
+		Reports,
+		///<summary>ApiTrialReportListsTests: those of the groups 3 to 5, monthly, lists, raw, accounting and the graphs.</summary>
+		ReportLists,
+	}
+
 	public static class ReadLists {
 		private static readonly Lazy<ReadTrial[]> _lazyAll=new Lazy<ReadTrial[]>(() => ScheduleReads.Get().Concat(FamilyReads.Get()).Concat(PatientEditTrialReads.Get()).Concat(ChartReads.Get()).Concat(ClinicalReads.Get()).Concat(SearchReads.Get()).Concat(AuditReads.Get()).Concat(TaskAreaReads.Get()).Concat(AppointmentWindowReads.Get()).Concat(TimeReads.Get()).Concat(SupplyAreaReads.Get()).Concat(AccountingAreaReads.Get()).Concat(TimeClockAreaReads.Get()).Concat(VaccineReads.Get()).Concat(OrthoReads.Get()).Concat(ListReads.Get()).Concat(ReportReads.Get()).Concat(InsuranceReads.Get()).Concat(ProgramLinkReads.Get()).Concat(InsPlanEditReads.Get()).Concat(SetupReads.Get()).Concat(ImagesReads.Get()).Concat(TreatPlanReads.Get()).Concat(ClaimWindowReads.Get()).Concat(ClaimListReadTrials.Get()).Concat(InsPlanListReads.Get()).Concat(CoverageReads.Get()).Concat(VerifyListReads.Get()).Concat(InsPaymentReads.Get()).Concat(AccountPaymentReads.Get()).Concat(PayPlanTrialReads.Get()).Concat(PaymentTrialReads.Get()).Concat(LetterReads.Get()).ToArray());
 
 		public static IReadOnlyList<ReadTrial> All => _lazyAll.Value;
+
+		///<summary>Each read is in exactly one group: what no list of reports has is of the windows.</summary>
+		public static List<ReadTrial> Get(ReadGroup readGroup) {
+			HashSet<string> hashSetReports=ReportReads.Get().Select(x => x.Name).ToHashSet(StringComparer.Ordinal);
+			HashSet<string> hashSetReportLists=ReportReads.GetGroups3To5().Select(x => x.Name).ToHashSet(StringComparer.Ordinal);
+			return All.Where(x => readGroup==(hashSetReportLists.Contains(x.Name) ? ReadGroup.ReportLists : hashSetReports.Contains(x.Name) ? ReadGroup.Reports : ReadGroup.Windows)).ToList();
+		}
 
 		public static ReadTrial Find(string name) {
 			return All.Single(x => x.Name==name);

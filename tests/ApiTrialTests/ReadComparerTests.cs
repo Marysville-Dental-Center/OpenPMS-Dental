@@ -4,8 +4,10 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
+using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using ApiTrialTests.Reads;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness;
@@ -466,5 +468,36 @@ namespace ApiTrialTests {
 			Assert.AreEqual("",string.Join("\r\n",listProblems));
 		}
 		#endregion The table of the reads
+
+		///<summary>A read in no project would be compared by none.</summary>
+		[TestMethod]
+		public void EveryRead_IsInOneGroup() {
+			ReadGroup[] arrayReadGroups=Enum.GetValues<ReadGroup>();
+			Assert.IsTrue(arrayReadGroups.All(x => ReadLists.Get(x).Count>10));
+			CollectionAssert.AreEquivalent(ReadLists.All.Select(x => x.Name).ToList(),arrayReadGroups.SelectMany(ReadLists.Get).Select(x => x.Name).ToList());
+			CollectionAssert.AreEquivalent(ReportReads.Get().Select(x => x.Name).ToList(),ReadLists.Get(ReadGroup.Reports).Concat(ReadLists.Get(ReadGroup.ReportLists)).Select(x => x.Name).ToList());
+		}
+
+		///<summary>Each row of Allowed/Reads names the port note and the section that decide it, and the note names the column.</summary>
+		[TestMethod]
+		public void AllowedReads_EachHasItsSection() {
+			List<string> listProblems=new List<string>();
+			foreach(AllowedDifference allowedDifference in AllowedList.ReadFolder(ReadsTests.FolderAllowed+"|"+ReadsTests.FolderAllowedService).Entries) {
+				Match match=Regex.Match(allowedDifference.ParityRow,"^(READS-[A-Z0-9-]+) ([A-Z])$");
+				if(!match.Success) {
+					listProblems.Add(allowedDifference+": its reason is no \"READS-S2 C\"");
+					continue;
+				}
+				string[] arraySections=Regex.Split(File.ReadAllText(RepoFile.Find("docs","port-notes",match.Groups[1].Value+".md")),@"^## ",RegexOptions.Multiline);
+				string? section=arraySections.FirstOrDefault(x => x.StartsWith(match.Groups[2].Value+". ",StringComparison.Ordinal));
+				if(section==null || !section.Contains(allowedDifference.Column,StringComparison.Ordinal)) {
+					listProblems.Add(allowedDifference+": "+allowedDifference.ParityRow+" does not name "+allowedDifference.Column);
+				}
+				if(allowedDifference.Action!="*" && !ReadLists.All.Any(x => x.Name==allowedDifference.Action)) {
+					listProblems.Add(allowedDifference+": no read has this name");
+				}
+			}
+			Assert.AreEqual("",string.Join("\r\n",listProblems));
+		}
 	}
 }

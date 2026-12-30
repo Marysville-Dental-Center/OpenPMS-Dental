@@ -20,7 +20,7 @@ Counts are `[TestMethod]`/`[DataTestMethod]` attributes in the repository on 202
 | Independence from Open Dental Software, Inc. | `NoHqTests`: nothing calls Open Dental's servers, no registration keys, the brand texts | 140 |
 | Security | `DbConnectionSecurityTests`, `DbGrantsTests`, `CryptoTests`, `SshHostKeyTests`, `PrintGuardTests` | 380 |
 | The database | `ForkMigrationTests`, `InitSqlTests`, `P262SchemaTests`, `MaintenanceTests`, `InventoryTests` | 300 |
-| The program against the OpenPMS API | `ApiTrialTests`: each action run twice from the same start and the two databases compared ([how it works](../../tests/ApiTrialTests/README.md)); without the API's trial service, the program against itself | 40 |
+| The program against the OpenPMS API | `ApiTrialTests`: each action run twice from the same start and the two databases compared ([how it works](../../tests/ApiTrialTests/README.md)); without the API's trial service, the program against itself. `ApiTrialReadsTests`, `ApiTrialReportsTests`, `ApiTrialReportListsTests`: what the windows and reports read, both ways compared | 260 |
 | The look and the layout | `UiRefreshTests` (every window on the layout grid, fonts and colours from the theme, calendars), `WindowChecksTests` (the program started and its windows checked) | 500 |
 | Build, libraries and release | `ReleaseFlowTests`, `ProjectFileTests`, `LibraryUpdateTests`, `LibraryBindingTests`, `NativeFirstTests`, `AttributionTests` | 700 |
 

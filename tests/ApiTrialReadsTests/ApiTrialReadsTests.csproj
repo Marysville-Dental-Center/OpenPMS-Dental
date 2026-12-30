@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- READS-G10 (docs/port-notes/READS-G10.md; tests/ApiTrialTests/README.md, "Reads"): the windows and lists, read both ways and compared, on scratch databases of the local MariaDB (names start
+       with apitrial_, dropped at the end). A project of its own beside the other two of the reads, so that they can run at the same time. Synthetic data only. -->
+  <PropertyGroup>
+    <UseWindowsForms>true</UseWindowsForms>
+    <UseWPF>true</UseWPF>
+    <!-- tests\Shared\TrialReadsAssemblySetup.cs registers the code pages (tests\Shared\TestCodePages.cs). -->
+    <ODOwnAssemblyInitialize>true</ODOwnAssemblyInitialize>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\Shared\TrialReadsAssemblySetup.cs" Link="Shared\TrialReadsAssemblySetup.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- The harness, with the reads, the made-up rows and the base of the test class (ReadsTests.cs). The others are its own references: the process of a side starts from this folder and needs what they bring. -->
+    <ProjectReference Include="..\ApiTrialTests\ApiTrialTests.csproj" />
+    <ProjectReference Include="..\..\CodeBase\xCodeBase.csproj" />
+    <ProjectReference Include="..\..\DataConnectionBase\xDataConnectionBase.csproj" />
+    <ProjectReference Include="..\..\OpenPmsDentalBusiness\OpenPmsDentalBusiness.csproj" />
+    <ProjectReference Include="..\..\OpenPmsDental\OpenPmsDental.csproj" />
+    <ProjectReference Include="..\..\WpfControlsOD\WpfControlsOD.csproj" />
+    <ProjectReference Include="..\..\OpenPmsDentalGraph\OpenPmsDentalGraph.csproj" />
+    <ProjectReference Include="..\..\ImagingCapture\xImagingCapture.csproj" />
+    <ProjectReference Include="..\..\ImagingDeviceManager\xImagingDeviceManager.csproj" />
+    <ProjectReference Include="..\..\UnitTestsCore\UnitTestsCore.csproj" />
+    <ProjectReference Include="..\TestProbeHost\TestProbeHost.csproj" />
+    <ProjectReference Include="..\OpenPmsApiTests\OpenPmsApiTests.csproj" />
+  </ItemGroup>
+  <!-- The fake API brings ASP.NET Core, and with it the build leaves out of this folder what that framework has (Microsoft.Extensions.Logging.Abstractions, which the database driver needs). So the
+       process of a side, started from this folder, runs with the same frameworks as the tests. -->
+  <Target Name="SideProcessFrameworks" AfterTargets="Build">
+    <Copy SourceFiles="$(TargetDir)$(AssemblyName).runtimeconfig.json" DestinationFiles="$(TargetDir)TestProbeHost.runtimeconfig.json" />
+  </Target>
+</Project>

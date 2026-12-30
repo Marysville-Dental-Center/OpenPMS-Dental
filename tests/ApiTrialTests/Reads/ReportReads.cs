@@ -27,12 +27,16 @@ namespace ApiTrialTests.Reads {
 		///<summary>Nothing was done in it.</summary>
 		private static readonly DateTime _dateBefore=new DateTime(1950,1,1);
 
+		public static IEnumerable<ReadTrial> GetGroups3To5() {
+			return GetLists().Concat(GetRaw());
+		}
+
 		public static IEnumerable<ReadTrial> Get() {
 			yield return Make(PRODUCTION,GetProductionCases);
 			yield return Make(ADJUSTMENTS,GetAdjustmentsCases);
 			//A list of what is open, without a period
 			yield return Make(UNFINALIZED,GetUnfinalizedCases);
-			foreach(ReadTrial readTrial in GetMore().Concat(GetLists()).Concat(GetRaw())) {
+			foreach(ReadTrial readTrial in GetMore().Concat(GetGroups3To5())) {
 				yield return readTrial;
 			}
 			//A list with an operation of its own, page by page
