@@ -47,6 +47,7 @@ namespace ODOPTSTests {
 				RecallTriggers.RefreshCache();
 				SetupBugKit.RunSta(() => {
 					using FormRecallTypes formRecallTypes=new FormRecallTypes();
+					_=formRecallTypes.Handle;//as when the program shows it: without the OpenPMS API, Load leaves a message for later
 					SetupBugKit.Call(formRecallTypes,"FormRecallTypes_Load");
 					OpenPmsDental.UI.GridOD gridMain=AccessRig.Get<OpenPmsDental.UI.GridOD>(formRecallTypes,"gridMain");
 					Assert.IsTrue(gridMain.ListGridRows.Any(x => x.Cells[0].Text=="Sample recall" && x.Cells[2].Text=="(missing code)"));
