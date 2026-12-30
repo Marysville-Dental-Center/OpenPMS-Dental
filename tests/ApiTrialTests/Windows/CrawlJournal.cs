@@ -47,6 +47,8 @@ namespace ApiTrialTests.Windows {
 		public int MsQuiet { get; set; }
 		public bool IsClosed { get; set; }
 		public List<string> Requests { get; set; }=new List<string>();
+		///<summary>The same requests in time: when each began and ended, in milliseconds since the press, and "waits" when the window stood still for it. Without what the program asks by itself.</summary>
+		public List<string> Times { get; set; }=new List<string>();
 		///<summary>Message boxes, and windows that only say something.</summary>
 		public List<string> Messages { get; set; }=new List<string>();
 		public List<string> Exceptions { get; set; }=new List<string>();

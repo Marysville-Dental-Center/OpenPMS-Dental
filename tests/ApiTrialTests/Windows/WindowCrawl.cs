@@ -334,6 +334,7 @@ namespace ApiTrialTests.Windows {
 			}
 			crawlLine.Messages.AddRange(crawlLineChosen.Messages);
 			crawlLine.Requests.AddRange(crawlLineChosen.Requests);
+			crawlLine.Times=crawlLineChosen.Times;//as MsShown: of the press that counts
 			crawlLine.Exceptions.AddRange(crawlLineChosen.Exceptions);
 			return hwndOpened;
 		}
@@ -343,6 +344,7 @@ namespace ApiTrialTests.Windows {
 			List<IntPtr> listBefore=GetWindows();
 			int countExceptions=_ui.CountExceptions;
 			_requestRecorder?.Clear();
+			long timestampPress=Stopwatch.GetTimestamp();
 			_messageLast="";
 			Stopwatch stopwatch=Stopwatch.StartNew();
 			//As a click of the mouse: in the context of the window's thread, and not of this one. What a dialog's caller keeps for the saves made in it (ApiSaveScope) is not found else.
@@ -410,6 +412,8 @@ namespace ApiTrialTests.Windows {
 			}
 			crawlLine.IsClosed=hwnd!=GetMain() && !Native.IsWindowVisible(hwnd);
 			crawlLine.Requests=_requestRecorder?.GetRequests()??new List<string>();
+			crawlLine.Times=(_requestRecorder?.GetTimes(timestampPress)??new List<SentTime>()).Where(x => !x.IsByItself)
+				.Select(x => FormattableString.Invariant($"{x.Operation} {x.MsStart:0}-{x.MsEnd:0}{(x.IsWindowWaiting ? " waits" : "")}")).ToList();
 			crawlLine.Exceptions=_ui.GetExceptionsFrom(countExceptions).Select(Shorten).ToList();
 			if(posted.Exception!=null) {
 				Exception exception=posted.Exception is System.Reflection.TargetInvocationException ? posted.Exception.GetBaseException() : posted.Exception;

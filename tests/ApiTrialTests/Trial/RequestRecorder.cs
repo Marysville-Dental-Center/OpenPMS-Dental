@@ -568,7 +568,8 @@ namespace ApiTrialTests {
 
 		private static string Describe(Exchange exchange) {
 			return (exchange.OperationId=="" ? exchange.Method.Method+" "+exchange.Uri.AbsolutePath : exchange.OperationId)+" "+((int)exchange.Status)+" "+exchange.RequestId
-				+(exchange.IsSuccess || exchange.Answer=="" ? "" : ", "+(exchange.Answer.Length>500 ? exchange.Answer.Substring(0,500)+"..." : exchange.Answer).ReplaceLineEndings(" "));//the data is made up
+				+(exchange.IsSuccess || exchange.Answer=="" ? "" : ", "+(exchange.Answer.Length>500 ? exchange.Answer.Substring(0,500)+"..." : exchange.Answer).ReplaceLineEndings(" "))//the data is made up
+				+(exchange.Status==HttpStatusCode.NotFound ? " "+exchange.Uri.AbsolutePath : "");//which one isn't there
 		}
 
 		internal static ApiOperation? FindOperation(string operationId) {
