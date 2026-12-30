@@ -83,7 +83,7 @@ As in P7 the answer of the start alone decides (`RunBy`). The start says `CanRun
 |---|---|
 | PayConnect, Import terminals | `listCardTerminals`, with what is typed and not saved yet |
 | Global Payments V2, Test terminal | `checkCardTerminal` |
-| Test connection, both: still the program's, until its client has `TestDetails` | `testSystemProgramLink` with the feature `TestDetails`: the test environment as ticked; the answer has the merchant (PayConnect), the accounts and the name for charges (V2), which fills the empty field. Refused values are an answer, not an error |
+| Test connection, both | `testSystemProgramLink` with the feature `TestDetails`: the test environment as ticked; the answer has the merchant (PayConnect), the accounts and the name for charges (V2), which fills the empty field. With nothing new typed no values go, and the server tests the credentials it charges with. Refused values are an answer, not an error |
 
 PayConnect has one key for the practice and a secret for each clinic.
 
@@ -111,5 +111,4 @@ Pictures at 100 and 150 % for the owner: PayConnect's window before and while it
 
 ## Not built yet
 
-- Test connection of the two setup windows, see above.
 - With `card_transaction_open`, going on to watch the open transaction in the same window: Card Transactions shows it.

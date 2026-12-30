@@ -8,6 +8,8 @@ using OpenPmsDental.UI;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.VendorDirect;
 using static OpenPmsDentalBusiness.PayConnect2;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Ledger;
 using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental{
@@ -282,6 +284,10 @@ namespace OpenPmsDental{
 			string apiKey=textAPIKey.Text;
 			string secret=textAPISecret.Text;
 			bool useSandbox=checkUseSandbox.Checked;
+			if(CardTerminals.IsTestOffered()) {
+				TestByServer(apiKey,secret,useSandbox);
+				return;
+			}
 			PayConnect2Response payConnect2Response=null;
 			ProgressWin progressWin=new ProgressWin();
 			progressWin.ActionMain=() => { payConnect2Response=PayConnect2.TestConnection(apiKey,secret,useSandbox); };
@@ -310,7 +316,40 @@ namespace OpenPmsDental{
 				MsgBox.Show(Lan.g(this,"Test connection failed.")+"\r\n"+message+apiTestLine);
 				return;
 			}
-			string data=Lan.g(this,"Connected.")+(useSandbox ? " "+Lan.g(this,"(sandbox)") : "")+"\n\n"+
+			MsgBox.Show(GetMerchantText(merchantInfo,useSandbox)+apiTestLine);
+		}
+
+		///<summary>The OpenPMS API asks PayConnect, with what is typed here.</summary>
+		private void TestByServer(string apiKey,string secret,bool useSandbox) {
+			long clinicNum=PrefC.HasClinicsEnabled ? _listUserClinicNums[comboClinic.SelectedIndex] : 0;
+			SystemProgramLinkTest systemProgramLinkTest=null;
+			ApiException apiException=null;
+			ProgressWin progressWin=new ProgressWin { StartingMessage=Lan.g(this,"Testing the connection to PayConnect"),ShowCancelButton=false };
+			progressWin.ActionMain=() => {
+				try {
+					systemProgramLinkTest=CardTerminals.Test(_program.ProgramNum,clinicNum,useSandbox,("ApiKey",apiKey),("Secret",secret));
+				}
+				catch(ApiException ex) {
+					apiException=ex;
+				}
+			};
+			progressWin.ShowDialog();
+			if(apiException!=null || systemProgramLinkTest==null || !systemProgramLinkTest.Passed) {
+				MsgBox.Show(Lan.g(this,"Test connection failed.")+"\r\n"+(apiException==null ? systemProgramLinkTest?.Message??"" : LedgerCalls.GetUserText(apiException)));
+				return;
+			}
+			SystemProgramLinkMerchant merchant=systemProgramLinkTest.Merchant??new SystemProgramLinkMerchant();
+			MsgBox.Show(GetMerchantText(new GetMerchantInfoResponse { MerchantId=ToNumber(merchant.MerchantID),Name=merchant.Name,Status=merchant.Status,Address1=merchant.Address1,Address2=merchant.Address2,City=merchant.City,
+				State=merchant.State,ZipCode=merchant.Zip,PhoneNumber=merchant.Phone,Email=merchant.Email,DxcGroupId=ToNumber(merchant.DxcGroupID),ReportingEmails=merchant.ReportingEmails?.ToArray(),
+				RefundWithoutReferenceEnabled=merchant.IsRefundWithoutReferenceEnabled??false },systemProgramLinkTest.IsSandbox??useSandbox));
+		}
+
+		private static int ToNumber(string text) {
+			return int.TryParse(text,System.Globalization.NumberStyles.None,System.Globalization.CultureInfo.InvariantCulture,out int number) ? number : 0;
+		}
+
+		private string GetMerchantText(GetMerchantInfoResponse merchantInfo,bool useSandbox) {
+			return Lan.g(this,"Connected.")+(useSandbox ? " "+Lan.g(this,"(sandbox)") : "")+"\n\n"+
 									Lan.g(this,"Merchant ID")+$": {merchantInfo.MerchantId}\n"+
 									Lan.g(this,"Name")+$": {merchantInfo.Name}\n"+
 									Lan.g(this,"Status")+$": {merchantInfo.Status}\n"+
@@ -324,7 +363,6 @@ namespace OpenPmsDental{
 									Lan.g(this,"DXC Group ID")+$": {merchantInfo.DxcGroupId}\n"+
 									Lan.g(this,"Reporting Emails")+$": {string.Join(", ",merchantInfo.ReportingEmails??new string[0])}\n"+
 									Lan.g(this,"Refund Without Reference Enabled")+$": {merchantInfo.RefundWithoutReferenceEnabled}\n";
-			MsgBox.Show(data+apiTestLine);
 		}
 
 		///<summary>Adds the merchant's terminals (GET /terminals) to the selected clinic, skipping any whose ID is already there.</summary>
@@ -332,6 +370,10 @@ namespace OpenPmsDental{
 			long clinicNum=0;
 			if(PrefC.HasClinicsEnabled) {
 				clinicNum=_listUserClinicNums[comboClinic.SelectedIndex];
+			}
+			if(CardTerminals.IsOffered()) {
+				ImportTerminalsByServer(clinicNum);
+				return;
 			}
 			ApiCredentials apiCredentials;
 			try {
@@ -359,20 +401,46 @@ namespace OpenPmsDental{
 				MsgBox.Show(Lan.g(this,"Could not get the terminals.")+"\r\n"+(payConnect2Response.ErrorResponse?.Message??""));
 				return;
 			}
+			//The serial is what a terminal sale sends as "terminal"; fall back to the vendor's terminal ID.
+			AddTerminals(clinicNum,payConnect2Response.ListTerminals.Select(x => (string.IsNullOrWhiteSpace(x.Serial) ? x.TerminalId : x.Serial,x.Name)).ToList());
+		}
+
+		///<summary>The OpenPMS API asks PayConnect, with what is typed here.</summary>
+		private void ImportTerminalsByServer(long clinicNum) {
+			List<(string terminalID,string name)> listTerminals=null;
+			string apiKey=textAPIKey.Text;
+			string secret=textAPISecret.Text;
+			bool useSandbox=checkUseSandbox.Checked;
+			ProgressWin progressWin=new ProgressWin { StartingMessage=Lan.g(this,"Getting terminals from PayConnect"),ShowCancelButton=false };
+			ApiException apiException=null;
+			progressWin.ActionMain=() => {
+				try {
+					listTerminals=CardTerminals.GetAtPayConnect(clinicNum,apiKey,secret,useSandbox);
+				}
+				catch(ApiException ex) {
+					apiException=ex;
+				}
+			};
+			progressWin.ShowDialog();
+			if(apiException!=null) {
+				MsgBox.Show(Lan.g(this,"Could not get the terminals.")+"\r\n"+LedgerCalls.GetUserText(apiException));
+				return;
+			}
+			if(listTerminals!=null) {
+				AddTerminals(clinicNum,listTerminals);
+			}
+		}
+
+		///<summary>Those that the clinic doesn't have yet.</summary>
+		private void AddTerminals(long clinicNum,List<(string terminalID,string name)> listTerminals) {
 			List<PayTerminal> listPayTerminals=PayTerminals.Refresh(clinicNum);
 			int countAdded=0;
-			for(int i=0;i<payConnect2Response.ListTerminals.Count;i++) {
-				PayConnectTerminalInfo payConnectTerminalInfo=payConnect2Response.ListTerminals[i];
-				//The serial is what a terminal sale sends as "terminal"; fall back to the vendor's terminal ID.
-				string terminalId=payConnectTerminalInfo.Serial;
-				if(string.IsNullOrWhiteSpace(terminalId)) {
-					terminalId=payConnectTerminalInfo.TerminalId;
-				}
+			foreach((string terminalId,string name) in listTerminals) {
 				if(string.IsNullOrWhiteSpace(terminalId) || listPayTerminals.Any(x => x.TerminalID==terminalId)) {
 					continue;
 				}
 				PayTerminal payTerminal=new PayTerminal();
-				payTerminal.Name=payConnectTerminalInfo.Name;
+				payTerminal.Name=name;
 				payTerminal.ClinicNum=clinicNum;
 				payTerminal.TerminalID=terminalId;
 				if(!LedgerL.TrySave(this,() => PayTerminals.Insert(payTerminal))) {

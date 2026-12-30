@@ -13,6 +13,8 @@ using OpenPmsDental.VendorDirect;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.VendorDirect;
 using OpenPmsDentalBusiness.VendorDirect.GlobalPayments;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Ledger;
 using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDental {
@@ -241,6 +243,10 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Enter the App ID and App Key first.");
 				return;
 			}
+			if(CardTerminals.IsTestOffered()) {
+				TestByServer(config);
+				return;
+			}
 			GpV2Client gpV2Client=GlobalPaymentsV2.GetClient();
 			gpV2Client.Reset(config);
 			Exception exception=null;
@@ -268,16 +274,52 @@ namespace OpenPmsDental {
 				MessageBox.Show(this,apiTest,GlobalPaymentsV2.DisplayName);
 			}
 			if(exception!=null) {
-				labelTestResult.ForeColor=System.Drawing.Color.Firebrick;
-				labelTestResult.Text=Lan.g(this,"Not connected.")+" "+exception.Message;
+				ShowNotConnected(exception.Message);
 				return;
 			}
 			List<GpV2Account> listAccounts=gpV2Client.GetAccounts(config);
 			string accountForCharges=gpV2Client.GetAccountNameForCharges(new GlobalPaymentsV2Config {
 				AppId=config.AppId,AppKey=config.AppKey,UseSandbox=config.UseSandbox,AccountName="" });
+			ShowConnected(listAccounts.Select(x => x.Name).ToList(),accountForCharges);
+		}
+
+		///<summary>The OpenPMS API asks Global Payments, with what is typed here. With nothing new typed it takes the credentials it has stored.</summary>
+		private void TestByServer(GlobalPaymentsV2Config config) {
+			ClinicSettings clinicSettings=GetClinicSettings(_clinicNumCur);
+			long clinicNumOfSettings=_clinicNumCur;
+			if(_clinicNumCur!=0 && clinicSettings.AppId=="") {//as GetConfigFromForm: the practice's
+				clinicNumOfSettings=0;
+				clinicSettings=GetClinicSettings(0);
+			}
+			bool isAsStored=clinicSettings.AppKeyEntered=="" && clinicSettings.AppId==GetOwnValue(GlobalPaymentsV2.PropAppId,clinicNumOfSettings);
+			SystemProgramLinkTest systemProgramLinkTest=null;
+			ApiException apiException=null;
+			ProgressWin progressWin=new ProgressWin { StartingMessage=Lan.g(this,"Contacting Global Payments..."),ShowCancelButton=false };
+			progressWin.ActionMain=() => {
+				try {
+					systemProgramLinkTest=CardTerminals.Test(_program.ProgramNum,_clinicNumCur,config.UseSandbox,("AppId",isAsStored ? "" : clinicSettings.AppId),("AppKey",clinicSettings.AppKeyEntered));
+				}
+				catch(ApiException ex) {
+					apiException=ex;
+				}
+			};
+			progressWin.ShowDialog();
+			if(apiException!=null || systemProgramLinkTest==null || !systemProgramLinkTest.Passed) {
+				ShowNotConnected(apiException==null ? systemProgramLinkTest?.Message??"" : LedgerCalls.GetUserText(apiException));
+				return;
+			}
+			ShowConnected(systemProgramLinkTest.Accounts?.Names??new List<string>(),systemProgramLinkTest.Accounts?.NameForCharges??"");
+		}
+
+		private void ShowNotConnected(string reason) {
+			labelTestResult.ForeColor=System.Drawing.Color.Firebrick;
+			labelTestResult.Text=Lan.g(this,"Not connected.")+" "+reason;
+		}
+
+		///<summary>The name for charges fills the empty box.</summary>
+		private void ShowConnected(List<string> listNames,string accountForCharges) {
 			labelTestResult.ForeColor=System.Drawing.Color.DarkGreen;
-			labelTestResult.Text=Lan.g(this,"Connected.")+(listAccounts.Count==0 ? "" : " "+Lan.g(this,"Accounts")+": "
-				+string.Join(", ",listAccounts.Select(x => x.Name)));
+			labelTestResult.Text=Lan.g(this,"Connected.")+(listNames.Count==0 ? "" : " "+Lan.g(this,"Accounts")+": "+string.Join(", ",listNames));
 			if(textAccountName.Text.Trim()=="" && accountForCharges!="" && (_clinicNumCur==0 || textAppId.Text.Trim()!="")) {
 				textAccountName.Text=accountForCharges;
 			}
@@ -297,13 +339,22 @@ namespace OpenPmsDental {
 			}
 			string status="";
 			Exception exception=null;
-			GpV2Client gpV2Client=GlobalPaymentsV2.GetClient();
+			bool isByServer=CardTerminals.IsOffered();
+			ClinicSettings clinicSettings=GetClinicSettings(_clinicNumCur);
+			if(_clinicNumCur!=0 && clinicSettings.AppId=="") {//as GetConfigFromForm: the practice's
+				clinicSettings=GetClinicSettings(0);
+			}
+			GpV2Client gpV2Client=isByServer ? null : GlobalPaymentsV2.GetClient();
 			ProgressWin progressWin=new ProgressWin();
 			progressWin.StartingMessage=Lan.g(this,"Checking the terminal...");
 			progressWin.ShowCancelButton=false;
 			progressWin.ActionMain=() => {
 				try {
-					status=VendorHttp.RunSync(() => gpV2Client.PingDeviceAsync(config,payTerminal.TerminalID,CancellationToken.None));
+					status=isByServer ? CardTerminals.Check(_clinicNumCur,payTerminal.TerminalID,clinicSettings.AppId,clinicSettings.AppKeyEntered,config.UseSandbox)
+						: VendorHttp.RunSync(() => gpV2Client.PingDeviceAsync(config,payTerminal.TerminalID,CancellationToken.None));
+				}
+				catch(ApiException ex) {
+					exception=new ODException(LedgerCalls.GetUserText(ex),ex);
 				}
 				catch(Exception ex) {
 					exception=ex;
