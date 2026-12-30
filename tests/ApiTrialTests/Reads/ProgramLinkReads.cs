@@ -36,6 +36,18 @@ namespace ApiTrialTests.Reads {
 	public static class ProgramLinkReads {
 		private const int COUNT=3;
 
+		///<summary>As the file has them, all texts, in one order: the program's query has none.</summary>
+		private static System.Data.DataTable ShowCalls(System.Data.DataTable table) {
+			System.Data.DataTable tableShown=new System.Data.DataTable(ReadResult.NAME);
+			table.Columns.Cast<System.Data.DataColumn>().ToList().ForEach(x => tableShown.Columns.Add(x.ColumnName,typeof(string)));
+			foreach(string[] row in table.Rows.Cast<System.Data.DataRow>().Select(x => x.ItemArray.Select(y => y is DateTime dateTime ? dateTime.ToString("yyyy-MM-dd HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture) : y?.ToString()??"").ToArray())
+				.OrderBy(x => string.Join("|",x),StringComparer.Ordinal))
+			{
+				tableShown.Rows.Add(row.ToArray<object>());
+			}
+			return tableShown;
+		}
+
 		public static IEnumerable<ReadTrial> Get() {
 			yield return new ReadTrial("Program link credentials, for one start of the other program") { Operations=new[] { ApiOperations.ShowProgramLinkCredentials },
 				Writes=new[] { EnumPermType.Setup },IsLineEachTime=true,Cases=GetLinks };
@@ -59,8 +71,8 @@ namespace ApiTrialTests.Reads {
 			//Not for a user who is limited to clinics: the API gives the appointments of theirs (READS-LINKS.md).
 			yield return new ReadTrial("HouseCalls, the appointments of its file") { Operations=new[] { ApiRowTables.Get<Appointment>().List!,ApiRowTables.Get<Patient>().List! },Rights=new[] { EnumPermType.AppointmentsModule },Cases=x => x.User.ClinicIsRestricted
 				? Array.Empty<ReadCase>() : x.GetDates("SELECT DATE(AptDateTime) FROM appointment WHERE AptStatus=1 GROUP BY DATE(AptDateTime) ORDER BY COUNT(*) DESC,DATE(AptDateTime) LIMIT "+COUNT).Select(date =>
-					new ReadCase(date.ToString("yyyy-MM-dd"),() => { System.Data.DataTable table=HouseCallsQueries.GetHouseCalls(date,date.AddDays(1));table.TableName="Calls";return table; }) {
-						Rules=new ReadRules { Keys={ ["Calls"]="AptDateTime,PatNum" },TablesWithoutOrder=new[] { "Calls" } } }) };
+					new ReadCase(date.ToString("yyyy-MM-dd"),() => ShowCalls(HouseCallsQueries.GetHouseCalls(date,date.AddDays(1)))) {
+						Rules=new ReadRules { TablesWithoutOrder=new[] { ReadResult.NAME } } }) };
 			yield return new ReadTrial("X-Charge's saved cards, the list of the check") { Covers=new[] { "XChargeTokenCheck.GetCards" },Operations=new[] { ApiOperations.ListCreditCardsStoredAtXCharge },
 				Rights=new[] { EnumPermType.Setup },Cases=x => new[] { new ReadCase("all",() => XChargeTokenCheck.GetCards().Select(WithoutToken).ToList()) {
 					Rules=new ReadRules { Keys={ [ReadResult.NAME]=nameof(XChargeCheckCard.CreditCardNum) } } } } };

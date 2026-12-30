@@ -286,6 +286,7 @@ namespace ApiTrialTests.Reads {
 				readAnswerAll.CountRefused+=readAnswer.CountRefused;
 				readAnswerAll.Differences.AddRange(readAnswer.Differences);
 				readAnswerAll.LeftOut.UnionWith(readAnswer.LeftOut);
+				readAnswerAll.Rounded.UnionWith(readAnswer.Rounded);
 				readAnswerAll.SortedAlike.UnionWith(readAnswer.SortedAlike);
 				if(readAnswer.RowsLargest>readAnswerAll.RowsLargest) {
 					readAnswerAll.RowsLargest=readAnswer.RowsLargest;
@@ -307,6 +308,7 @@ namespace ApiTrialTests.Reads {
 			_dictLines.Add(place,readTrial.Name+" as "+user+": "+(readAnswerAll.CountDifferences==0 ? "the same" : "DIFFERENT, "+readAnswerAll.CountDifferences)+" ["+readAnswerAll.CountCompared+" cases, "
 				+readAnswerAll.CountRows+" rows, "+readAnswerAll.CountRequests+" requests"+(readAnswerAll.CountRefused==0 ? "" : ", "+readAnswerAll.CountRefused+" refused as they must be")+"]"
 				+(readAnswerAll.LeftOut.Count==0 ? "" : "\r\n    left out by the specification: "+string.Join(", ",readAnswerAll.LeftOut))
+				+(readAnswerAll.Rounded.Count==0 ? "" : "\r\n    more than two decimals in the database, rounded to the cent by the API: "+string.Join(", ",readAnswerAll.Rounded))
 				+(readAnswerAll.SortedAlike.Count==0 ? "" : "\r\n    rows that are sorted alike came in another order: "+string.Join(", ",readAnswerAll.SortedAlike))
 				+string.Concat(readAnswerAll.Differences.Select(x => "\r\n    "+x.ReplaceLineEndings(" "))));
 			return readAnswerAll;

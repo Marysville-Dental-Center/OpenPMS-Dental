@@ -113,7 +113,7 @@ namespace ApiTrialTests.Reads {
 
 		private static ReadCase MakeCase(string name,Func<IEnumerable<Patient>> funcRead,params string[] arrayColumns) {
 			return new ReadCase(name,() => Show(funcRead(),isRouted:false,arrayColumns),() => Show(funcRead(),isRouted:true,arrayColumns)) {
-				Rules=new ReadRules { Keys={ [ReadResult.NAME]="PatNum" } } };
+				Rules=new ReadRules { Keys={ [ReadResult.NAME]="PatNum" },TablesWithoutOrder=new[] { ReadResult.NAME } } };//each is found by its number
 		}
 
 		private static DataTable Show(IEnumerable<Patient> enumerablePatients,bool isRouted,string[] arrayColumns) {
@@ -429,11 +429,12 @@ namespace ApiTrialTests.Reads {
 		}
 
 		///<summary>More than one question takes, the last first, and nobody among them. keyOfRows: where the rows are another table's than the numbers.</summary>
+		///<summary>Many rows by their numbers. The program asks the database for no order.</summary>
 		private static ReadTrial MakeByKeys<T>(string name,string table,string key,ApiOperation apiOperation,EnumPermType[] arrayRights,Func<List<long>,IEnumerable<T>> funcRead,string keyOfRows="") where T:TableBase {
-			return new ReadTrial(name) { Operations=new[] { apiOperation },Rights=arrayRights,Cases=x => {
+			return WithoutOrder(new ReadTrial(name) { Operations=new[] { apiOperation },Rights=arrayRights,Cases=x => {
 				List<long> listNums=x.GetNums("SELECT "+key+" FROM "+table+" ORDER BY "+key+" DESC LIMIT 1200").Append(NOBODY).ToList();
 				return new[] { MakeRowsCase("the last ones",keyOfRows=="" ? key : keyOfRows,() => funcRead(listNums.ToList())) };
-			} };
+			} });
 		}
 
 		///<summary>The program asks the database for no order.</summary>

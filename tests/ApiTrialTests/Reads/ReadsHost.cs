@@ -29,6 +29,7 @@ namespace ApiTrialTests.Reads {
 		///<summary>The rows of Allowed/Reads that explained one, by their place.</summary>
 		public HashSet<int> AllowedSeen { get; set; }=new HashSet<int>();
 		public SortedSet<string> LeftOut { get; set; }=new SortedSet<string>(StringComparer.Ordinal);
+		public SortedSet<string> Rounded { get; set; }=new SortedSet<string>(StringComparer.Ordinal);
 		public SortedSet<string> SortedAlike { get; set; }=new SortedSet<string>(StringComparer.Ordinal);
 		///<summary>The API was asked, with whatever outcome.</summary>
 		public int CountRequests { get; set; }
@@ -317,6 +318,7 @@ namespace ApiTrialTests.Reads {
 			}
 			ReadComparison readComparison=ReadComparer.Compare(outcomeDirect.Result!,outcomeRouted.Result!,_requestRecorder==null ? readCase.Rules.WithoutLeftOut() : readCase.Rules);
 			readAnswer.LeftOut.UnionWith(readComparison.LeftOut);
+			readAnswer.Rounded.UnionWith(readComparison.Rounded);
 			readAnswer.SortedAlike.UnionWith(readComparison.SortedAlike);
 			return readComparison.Differences;
 		}

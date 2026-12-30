@@ -232,6 +232,21 @@ namespace ApiTrialTests {
 			return new List<Provider> { provider };
 		}
 
+		///<summary>The API answers money in cents. An old row with half a cent is told, and is no difference; any other cent is one.</summary>
+		[TestMethod]
+		public void AnAmountWithMoreThanTwoDecimals_RoundedToTheCent() {
+			List<Provider> MakeGoal(double amount) => new List<Provider> { new Provider { ProvNum=1,HourlyProdGoalAmt=amount } };
+			ReadComparison CompareAmounts(double direct,double routed) => Compare(MakeGoal(direct),MakeGoal(routed),new ReadRules());
+			foreach((double direct,double routed) in new[] { (80.005,80.01),(33.333333333333336,33.33),(-0.004,0),(12.345,12.35) }) {
+				ReadComparison readComparison=CompareAmounts(direct,routed);
+				AssertNone(readComparison);
+				Assert.AreEqual("result.HourlyProdGoalAmt",string.Join(",",readComparison.Rounded));
+			}
+			AssertOne(CompareAmounts(80.005,80),DifferenceKind.Value,"HourlyProdGoalAmt");
+			AssertOne(CompareAmounts(80.01,80),DifferenceKind.Value,"HourlyProdGoalAmt");
+			AssertOne(CompareAmounts(80,80.005),DifferenceKind.Value,"HourlyProdGoalAmt");
+		}
+
 		///<summary>A field that a list comes without is told apart: named by the specification it is only counted, and any other is a difference. Reading it would not give an empty value but an error.</summary>
 		[TestMethod]
 		public void ListFieldLeftOut() {

@@ -37,6 +37,8 @@ namespace ApiTrialTests {
 		public List<Difference> Differences { get; }=new List<Difference>();
 		///<summary>What the specification leaves out and the answer was without: "table.column", or "table (row)".</summary>
 		public SortedSet<string> LeftOut { get; }=new SortedSet<string>(StringComparer.Ordinal);
+		///<summary>"table.column" of amounts that an old row has with more than two decimals: the API answers money in cents (docs/port-notes/READS-G10.md, section D).</summary>
+		public SortedSet<string> Rounded { get; }=new SortedSet<string>(StringComparer.Ordinal);
 		///<summary>The tables with rows that are sorted alike and came in another order (ReadRules.OrderColumns): no difference, but on a screen that shows such rows together a line can jump between two readings.</summary>
 		public SortedSet<string> SortedAlike { get; }=new SortedSet<string>(StringComparer.Ordinal);
 	}
@@ -112,6 +114,10 @@ namespace ApiTrialTests {
 					if(valueDirect==valueRouted || (valueRouted==ReadTable.NOT_KNOWN && !IsNotKnownIn(readTableDirect,positionDirect)) || IsNumberWithoutName(readTableDirect.Columns[positionDirect],valueDirect,valueRouted) || IsToldAsGiven(readTableRouted,routed,column,readRules) || (readRules.NumberColumns.Contains(column) && AreSameNumber(valueDirect,valueRouted))) {
 						continue;
 					}
+					if(IsRoundedToCents(valueDirect,valueRouted)) {
+						readComparison.Rounded.Add(name+"."+column);
+						continue;
+					}
 					listDifferences.Add(new Difference(DifferenceKind.Value,name,column,GetKey(readTableDirect,direct,arrayKeys),GetKey(readTableRouted,routed,arrayKeys),valueDirect,valueRouted,
 						GetHint(valueDirect,valueRouted)));
 				}
@@ -171,6 +177,12 @@ namespace ApiTrialTests {
 		private static bool AreSameNumber(string? value1,string? value2) {
 			return decimal.TryParse(value1,NumberStyles.Number,CultureInfo.InvariantCulture,out decimal number1) && decimal.TryParse(value2,NumberStyles.Number,CultureInfo.InvariantCulture,out decimal number2)
 				&& number1==number2;
+		}
+
+		///<summary>Only what has more than two decimals from the database and is the very cent that it is rounded to: half a cent away from zero.</summary>
+		private static bool IsRoundedToCents(string? valueDirect,string? valueRouted) {
+			return decimal.TryParse(valueDirect,NumberStyles.Number,CultureInfo.InvariantCulture,out decimal direct) && decimal.TryParse(valueRouted,NumberStyles.Number,CultureInfo.InvariantCulture,out decimal routed)
+				&& direct!=Math.Round(direct,2) && routed==Math.Round(direct,2,MidpointRounding.AwayFromZero);
 		}
 
 		private static string GetHint(string? valueDirect,string? valueRouted) {

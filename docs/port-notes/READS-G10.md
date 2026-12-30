@@ -174,6 +174,11 @@ Found by ReadTrial, each allowed there by a line that names this section.
 | A clinic of -1 in an old row (`ClinicNum`, `guarClinicNum`), of an appointment, a patient or a guarantor | -1 | 0, no clinic; there is no clinic -1 |
 | General Ledger, an account whose only entry has no date | its opening row, and one without a day | the opening row alone: it has the entry |
 | Such a row in "Unassigned" of the reports Active Patients, Appointments and Payment Plans | before the rows without a clinic | among them, in the report's order |
+| HouseCalls, an appointment with the status 4 of old versions (ASAP), which a conversion turned into Scheduled long ago | in the file | not in it |
+| The ERAs of a claim, one that is tied to a message which is no ERA | listed, without a date | left out |
+| Chart, a log entry without a source (`CommSource`) | no value | 0, the first kind, as everywhere in the program |
+| Chart, a referral whose referral source is no longer in the database | a row without a name | left out |
+| An amount with more than two decimals in an old row | as it is stored | rounded to the cent. The comparison tells it, and counts it as no difference |
 | Account, a payment's row whose payment is no longer in the database (`ProcCode`) | "Pay" | "Txfr", as for every payment without a type |
 | Billing List, a statement without a date; one whose patient is no longer in the database | the first is never listed; the second under "All" clinics only, without the day of the last statement | listed; the second also as one without a clinic, and with that day |
 | Edit Statement, a statement whose document is no longer there (`DocNum`) | its number, though it can't be opened | none |

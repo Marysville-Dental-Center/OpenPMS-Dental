@@ -144,6 +144,7 @@ namespace ApiTrialTests.Reads {
 					yield return new ReadCase("PatNum "+patNum+", "+(eFormDef.InternalType?.ToString()??"EFormDefNum "+eFormDef.EFormDefNum),() => {
 						EForm eForm=EForms.CreateEFormFromEFormDef(eFormDef,patNum,EnumEFormStatus.None);
 						EFormFiller.TranslateAndFill(eForm,Patients.GetPat(patNum).Language);
+						eForm.ListEFormFields.ForEach(x => x.PatNum=patNum);//as the save of the form does; the API's answer has it from the start
 						return new DataSet { Tables={ ImagesReads.MakeRows("Fields",eForm.ListEFormFields) } };
 					});
 				}

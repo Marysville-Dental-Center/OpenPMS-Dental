@@ -430,13 +430,28 @@ namespace ApiTrialTests.Reads {
 			}
 		}
 
+		///<summary>The two ways to pay on the web have words of their own for the same states, which the window shows alike. The API has the state alone.</summary>
+		private static string ToState(string? status) {
+			switch((XWebTransactionStatus)PIn.Int(status)) {
+				case XWebTransactionStatus.EdgeExpressExpired:
+					return XWebTransactionStatus.HpfExpired.ToString();
+				case XWebTransactionStatus.EdgeExpressCompletePaymentApproved:
+					return XWebTransactionStatus.HpfCompletePaymentApproved.ToString();
+				case XWebTransactionStatus.EdgeExpressCompletePaymentApprovedPartial:
+					return XWebTransactionStatus.HpfCompletePaymentApprovedPartial.ToString();
+				default:
+					return ((XWebTransactionStatus)PIn.Int(status)).ToString();
+			}
+		}
+
 		private static IEnumerable<ReadCase> GetPortalCases(ReadData readData) {
 			DataTable Show(DataTable table) {
 				DataTable tableShown=MakeTable("Payments","Transaction","Patient","PatNum","Clinic","Time","MaskedAcctNum","ExpDate","Amount","PayNum","TransactionID","Status","IsPaymentThere");
 				foreach(DataRow dataRow in table.Rows) {
 					tableShown.Rows.Add((PIn.Long(dataRow["isXWeb"].ToString())==1 ? "XWeb " : "PayConnect ")+dataRow["ResponseNum"],PIn.String(dataRow["Patient"].ToString()),PIn.Long(dataRow["PatNum"].ToString()),
-						PIn.String(dataRow["Clinic"].ToString()),PIn.DateT(dataRow["DateTUpdate"].ToString()),PIn.String(dataRow["MaskedAcctNum"].ToString()),PIn.String(dataRow["ExpDate"].ToString()),
-						(decimal)PIn.Double(dataRow["Amount"].ToString()),PIn.Long(dataRow["PaymentNum"].ToString()),PIn.String(dataRow["TransactionID"].ToString()),PIn.String(dataRow["TransactionStatus"].ToString()),
+						PIn.String(dataRow["Clinic"].ToString()),PIn.DateT(dataRow["DateTUpdate"].ToString()),PIn.String(dataRow["MaskedAcctNum"].ToString()),dataRow["ExpDate"].ToString()=="01/01" ? "" : PIn.String(dataRow["ExpDate"].ToString()),//a row without the card's last month
+						(decimal)PIn.Double(dataRow["Amount"].ToString()),PIn.Long(dataRow["PaymentNum"].ToString()),PIn.String(dataRow["TransactionID"].ToString()),
+						PIn.Long(dataRow["isXWeb"].ToString())==1 ? ToState(dataRow["TransactionStatus"].ToString()) : PIn.String(dataRow["TransactionStatus"].ToString()),
 						PIn.Long(dataRow["doesPaymentExist"].ToString()));
 				}
 				return tableShown;
