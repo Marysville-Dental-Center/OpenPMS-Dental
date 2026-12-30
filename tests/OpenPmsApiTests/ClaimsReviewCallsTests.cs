@@ -63,7 +63,7 @@ namespace OpenPmsApi.Tests {
 			revert=revert.Substring(0,revert.IndexOf("#endregion",StringComparison.Ordinal));
 			StringAssert.Contains(revert,"null,null,IsEstimateSavedWhileOpen(),","F14: no saving recompute after the served ClearClaimProcs.");
 			Assert.IsFalse(revert.Contains("null,null,true,"),"F14");
-			AssertBefore(revert,"if(IsEstimateSavedWhileOpen()) {","_listClaimProcs=ClaimProcs.RefreshForProc(_procedure.ProcNum);");
+			AssertBefore(revert,"if(IsEstimateSavedWhileOpen()) {","_listClaimProcs=ReadClaimProcs();");
 			AssertBefore(body,"if(IsEstimateSavedWhileOpen()) {//CLAIMS-MOVE-12 (F15)","double sumWriteoff=ClaimProcs.ProcWriteoff(_listClaimProcs");
 			StringAssert.Contains(body,"FillIns(IsEstimateSavedWhileOpen());");
 		}
