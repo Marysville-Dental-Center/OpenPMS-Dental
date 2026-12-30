@@ -1,0 +1,36 @@
+{
+  "Rows": "Rows.json",
+  "Claims": [
+    "B"
+  ],
+  "BatchNum": 7,
+  "Settings": {
+    "EasyNoClinics": "0"
+  },
+  "Changed": [
+    {
+      "Table": "clearinghouse",
+      "Key": 18,
+      "Column": "CommBridge",
+      "Value": "17"
+    },
+    {
+      "Table": "clearinghouse",
+      "Key": 18,
+      "Column": "LocationID",
+      "Value": "LOC0001"
+    },
+    {
+      "Table": "claim",
+      "Key": 50003,
+      "Column": "ClinicNum",
+      "Value": "50001"
+    },
+    {
+      "Table": "clinic",
+      "Key": 50001,
+      "Column": "UseBillAddrOnClaims",
+      "Value": "1"
+    }
+  ]
+}

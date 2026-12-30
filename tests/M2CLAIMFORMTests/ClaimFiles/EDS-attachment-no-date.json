@@ -1,0 +1,27 @@
+{
+  "Rows": "Rows.json",
+  "Claims": [
+    "A"
+  ],
+  "BatchNum": 7,
+  "Changed": [
+    {
+      "Table": "clearinghouse",
+      "Key": 18,
+      "Column": "CommBridge",
+      "Value": "17"
+    },
+    {
+      "Table": "clearinghouse",
+      "Key": 18,
+      "Column": "LocationID",
+      "Value": "LOC0001"
+    },
+    {
+      "Table": "claim",
+      "Key": 50001,
+      "Column": "DateService",
+      "Value": "0001-01-01"
+    }
+  ]
+}

@@ -1,0 +1,1 @@
+REFUSED: Invalid patient subscriber associated to claim.

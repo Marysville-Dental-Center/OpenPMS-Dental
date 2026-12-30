@@ -698,7 +698,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			}
 			//Subscriber
 			Patient subscriber=Patients.GetPat(insSub.Subscriber);
-			if(carrier==null) {
+			if(subscriber==null) {
 				throw new ODException(Lans.g("ClaimConnect","Invalid patient subscriber associated to claim."));
 			}
 			attachment.BillProviderFirstName=prov.FName;
@@ -1615,6 +1615,33 @@ namespace OpenPmsDentalBusiness.Eclaims {
 
 		///<summary>Creates a new attachment. Returns a dxcAttachmentId. Can throw exceptions.</summary>
 		public static string AttachmentCreate(Claim claim,string narrative) {
+			XConnectAttachmentCreate xConnectAttachmentCreate=MakeAttachmentCreate(claim,narrative);
+			//Call API and handle response
+			Clearinghouse clearinghouse=ClaimConnect.GetClearingHouseForClaim(claim);
+			_httpMethod=HttpMethod.Post;
+			XConnectAttachmentCreateResponse xConnectAttachmentCreateResponse=CallAPI<XConnectAttachmentCreateResponse>(clearinghouse,"/attachments/create",xConnectAttachmentCreate,_httpMethod);
+			if(xConnectAttachmentCreateResponse==null) {
+				throw new ODException(Lans.g("ClaimConnect","No response from XConnect was received."));
+			}
+			if(!xConnectAttachmentCreateResponse.success 
+				|| xConnectAttachmentCreateResponse.status==null 
+				|| xConnectAttachmentCreateResponse.status.code!=0) 
+			{
+				if(xConnectAttachmentCreateResponse.status==null) {
+					throw new ODException(Lans.g("ClaimConnect","Invalid XConnect response status"));
+				}
+				else {
+					throw new ODException(xConnectAttachmentCreateResponse.status.description);
+				}
+			}
+			if(xConnectAttachmentCreateResponse.response==null) {
+				throw new ODException(Lans.g("ClaimConnect","Invalid attachment response recieved."));
+			}
+			return xConnectAttachmentCreateResponse.response.dxcAttachmentId;
+		}
+
+		///<summary>What XConnect is told of the claim. Throws an ODException when something of it is gone.</summary>
+		public static XConnectAttachmentCreate MakeAttachmentCreate(Claim claim,string narrative) {
 			using System.IDisposable keptWhole=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.KeepWhole(OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Claim);
 			//Setup and validation
 			//Clinic on claim
@@ -1749,28 +1776,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				xConnectAttachmentRenderingProvider.zipCode=clinic.Zip;
 			}
 			xConnectAttachmentCreate.renderingProvider=xConnectAttachmentRenderingProvider;
-			//Call API and handle response
-			Clearinghouse clearinghouse=ClaimConnect.GetClearingHouseForClaim(claim);
-			_httpMethod=HttpMethod.Post;
-			XConnectAttachmentCreateResponse xConnectAttachmentCreateResponse=CallAPI<XConnectAttachmentCreateResponse>(clearinghouse,"/attachments/create",xConnectAttachmentCreate,_httpMethod);
-			if(xConnectAttachmentCreateResponse==null) {
-				throw new ODException(Lans.g("ClaimConnect","No response from XConnect was received."));
-			}
-			if(!xConnectAttachmentCreateResponse.success 
-				|| xConnectAttachmentCreateResponse.status==null 
-				|| xConnectAttachmentCreateResponse.status.code!=0) 
-			{
-				if(xConnectAttachmentCreateResponse.status==null) {
-					throw new ODException(Lans.g("ClaimConnect","Invalid XConnect response status"));
-				}
-				else {
-					throw new ODException(xConnectAttachmentCreateResponse.status.description);
-				}
-			}
-			if(xConnectAttachmentCreateResponse.response==null) {
-				throw new ODException(Lans.g("ClaimConnect","Invalid attachment response recieved."));
-			}
-			return xConnectAttachmentCreateResponse.response.dxcAttachmentId;
+			return xConnectAttachmentCreate;
 		}
 
 		private static string TruncateClaimIdentifierIfNeeded(string inputStr) {

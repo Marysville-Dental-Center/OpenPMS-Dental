@@ -1,0 +1,16 @@
+{
+  "Rows": "Rows.json",
+  "Claims": [
+    "A"
+  ],
+  "Narrative": "Synthetic narrative",
+  "BatchNum": 7,
+  "Changed": [
+    {
+      "Table": "claim",
+      "Key": 50001,
+      "Column": "InsSubNum",
+      "Value": "999999"
+    }
+  ]
+}

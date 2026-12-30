@@ -518,17 +518,14 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			using System.IDisposable keptWhole=OpenPmsDentalBusiness.Api.PatientsArea.PatientRows.KeepWhole(OpenPmsDentalBusiness.Api.PatientsArea.HiddenValuesFor.Claim);
 			Clearinghouse clearinghouse=GetClearinghouse(claim.ClinicNum);
 			PMSLocation pmsLocation=GetPMSLocation(claim);
-			PatPlan patPlan=PatPlans.GetPatPlansForPat(claim.PatNum).FirstOrDefault();
-			InsSub insSub=null;
-			if(patPlan!=null) {
-				insSub=InsSubs.GetOne(patPlan.InsSubNum);
-			}
+			InsSub insSub=InsSubs.GetOne(claim.InsSubNum);//the claim's own: the patient's first coverage is another one for a secondary claim, and may be gone by now
+			InsPlan insPlan=InsPlans.GetPlan(claim.PlanNum,null);
 			Provider providerBill=Providers.GetFirstOrDefault(x => x.ProvNum==claim.ProvBill);
 			Provider providerTreat=Providers.GetFirstOrDefault(x => x.ProvNum==claim.ProvTreat);
 			Patient patient=Patients.GetPat(claim.PatNum);
-			Patient patientInsured=Patients.GetPat(insSub.Subscriber);
-			Carrier carrier = Carriers.GetForClaim(claim).FirstOrDefault();
-			string error=ValidateAttatchmentResources(patPlan,insSub,providerBill,providerTreat,patient,patientInsured,carrier);
+			Patient patientInsured=insSub==null ? null : Patients.GetPat(insSub.Subscriber);
+			Carrier carrier=insPlan==null ? null : Carriers.GetCarrier(insPlan.CarrierNum);
+			string error=ValidateAttatchmentResources(insSub,providerBill,providerTreat,patient,patientInsured,carrier);
 			if(!string.IsNullOrEmpty(error)) {
 				throw new ODException("Unable to retrieve attachment ID for claim:\r\n"+error);
 			}
@@ -564,9 +561,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		}
 
 		/// <summary>Helper method to validate all the objects used to create an AttachmentID request. Returns error message(s) if any of the passed in arguments are invalid, otherwise returns an empty string.</summary>
-		private static string ValidateAttatchmentResources(PatPlan patPlan,InsSub insSub,Provider providerBill,Provider providerTreat,Patient patient,Patient patientInsured,Carrier carrier) {
+		private static string ValidateAttatchmentResources(InsSub insSub,Provider providerBill,Provider providerTreat,Patient patient,Patient patientInsured,Carrier carrier) {
 			StringBuilder stringBuilder=new StringBuilder();
-			if(insSub==null || patientInsured==null || patPlan==null) {
+			if(insSub==null || patientInsured==null) {
 				stringBuilder.AppendLine("Insurance subscriber not found");
 			}
 			if(providerBill==null) {
@@ -594,7 +591,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 			if(patient==null) {
 				stringBuilder.AppendLine("Patient not found");
 			}
-			if(carrier==null) {
+			if(carrier==null || carrier.CarrierNum==0) {
 				stringBuilder.AppendLine("Insurance carrier not found");
 			}
 			return stringBuilder.ToString();
@@ -638,6 +635,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					billingZip=clinic.Zip;
 				}
 			}
+			billingZip=(billingZip??"").Replace("-","").Replace(" ","");
 			if(billingZip.Length!=9) {
 				throw new ODException("Error: EDS requires the billing zipcode to be 9 digits.");
 			}

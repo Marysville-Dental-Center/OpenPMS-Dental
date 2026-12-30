@@ -1,0 +1,16 @@
+{
+  "Rows": "Rows.json",
+  "Claims": [
+    "A"
+  ],
+  "Narrative": "Synthetic narrative",
+  "BatchNum": 7,
+  "Changed": [
+    {
+      "Table": "provider",
+      "Key": 50001,
+      "Column": "UsingTIN",
+      "Value": "0"
+    }
+  ]
+}

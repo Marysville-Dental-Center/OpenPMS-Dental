@@ -1,0 +1,33 @@
+{
+  "Rows": "Rows.json",
+  "Claims": [
+    "A"
+  ],
+  "BatchNum": 7,
+  "Changed": [
+    {
+      "Table": "clearinghouse",
+      "Key": 18,
+      "Column": "CommBridge",
+      "Value": "17"
+    },
+    {
+      "Table": "clearinghouse",
+      "Key": 18,
+      "Column": "LocationID",
+      "Value": "LOC0001"
+    },
+    {
+      "Table": "claim",
+      "Key": 50001,
+      "Column": "ClaimIdentifier",
+      "Value": "5012/6012-SAMPLE-ID-0001"
+    },
+    {
+      "Table": "provider",
+      "Key": 50001,
+      "Column": "LName",
+      "Value": "O'Brien \"Sample\" & Søn Dental"
+    }
+  ]
+}

@@ -1,0 +1,2 @@
+REFUSED: Unable to retrieve attachment ID for claim:
+Insurance subscriber not found

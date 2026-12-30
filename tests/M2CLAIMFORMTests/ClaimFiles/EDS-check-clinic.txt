@@ -1,0 +1,1 @@
+{"payers":[{"id":"50002","date":"@TODAY@","payerId":"ZZ102","locationId":"LOC0001","pmsLocation":{"id":50001,"name":"North","address1":"10 North Street","address2":"Suite 3","city":"Northton","state":"OR","zipcode":"97011-0021","phoneNumber":"(503)555-0131"},"procedureCodes":[{"procId":"Z0001"},{"procId":"Z0002"},{"procId":"Z0004"}]}]}

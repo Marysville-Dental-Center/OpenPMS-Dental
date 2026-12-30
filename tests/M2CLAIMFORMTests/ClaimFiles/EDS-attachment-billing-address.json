@@ -1,0 +1,28 @@
+{
+  "Rows": "Rows.json",
+  "Claims": [
+    "A"
+  ],
+  "BatchNum": 7,
+  "Settings": {
+    "UseBillingAddressOnClaims": "1",
+    "PracticeBillingAddress": "7 Billing Way",
+    "PracticeBillingCity": "Billton",
+    "PracticeBillingST": "OR",
+    "PracticeBillingZip": "97014-0014"
+  },
+  "Changed": [
+    {
+      "Table": "clearinghouse",
+      "Key": 18,
+      "Column": "CommBridge",
+      "Value": "17"
+    },
+    {
+      "Table": "clearinghouse",
+      "Key": 18,
+      "Column": "LocationID",
+      "Value": "LOC0001"
+    }
+  ]
+}
