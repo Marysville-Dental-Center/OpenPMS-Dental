@@ -201,8 +201,11 @@ namespace ApiTrialTests.Windows {
 					case OpenPmsDental.UI.ListBox listBox when listBox.Enabled && IsEveryRow(Join(prefix,name)):
 						for(int i=0;i<Math.Min(listBox.Items.Count,MAX_ROWS);i++) {
 							int item=i;
-							int y=Enumerable.Range(0,listBox.Height).FirstOrDefault(x => listBox.IndexFromPoint(new System.Drawing.Point(5,x))==item);
-							Add(listClickables,prefix,name+":row "+Clean(listBox.Items.GetTextShowingAt(i)),"",ClickKind.Row,() => Ui.Call(listBox,"OnMouseDown",new MouseEventArgs(MouseButtons.Left,1,5,y,0)));
+							Add(listClickables,prefix,name+":row "+Clean(listBox.Items.GetTextShowingAt(i)),"",ClickKind.Row,() => {
+								//Below the lower edge for a row that is not scrolled into view: the list counts on from there.
+								int y=Enumerable.Range(0,20000).First(x => listBox.IndexFromPoint(new System.Drawing.Point(5,x))==item);
+								Ui.Call(listBox,"OnMouseDown",new MouseEventArgs(MouseButtons.Left,1,5,y,0));
+							});
 						}
 						continue;
 					case OpenPmsDental.UI.TabControl tabControl:
