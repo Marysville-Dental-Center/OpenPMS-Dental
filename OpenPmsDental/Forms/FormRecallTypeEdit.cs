@@ -165,7 +165,7 @@ namespace OpenPmsDental{
 			}
 			string str;
 			for(int i=0;i<_listRecallTriggers.Count;i++){
-				str=ProcedureCodes.GetStringProcCode(_listRecallTriggers[i].CodeNum);
+				str=GetCodeShown(_listRecallTriggers[i].CodeNum);
 				str+="- "+ProcedureCodes.GetLaymanTerm(_listRecallTriggers[i].CodeNum);
 				listTriggers.Items.Add(str);
 			}
@@ -192,6 +192,12 @@ namespace OpenPmsDental{
 			}
 			_listRecallTriggers.RemoveAt(listTriggers.SelectedIndex);
 			FillTriggers();
+		}
+
+		///<summary>The code of a trigger; "(missing code)" for one that is gone from the procedure codes, so that the window opens and the trigger can be taken away.</summary>
+		internal static string GetCodeShown(long codeNum) {
+			string procCode=ProcedureCodes.GetStringProcCode(codeNum,doThrowIfMissing:false);
+			return procCode=="" ? Lans.g("FormRecallTypeEdit","(missing code)") : procCode;
 		}
 
 		private void FillProcs(){

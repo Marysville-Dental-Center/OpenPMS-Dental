@@ -114,7 +114,7 @@ namespace OpenPmsDental{
 				if(i>0){
 					retVal+=",";
 				}
-				retVal+=ProcedureCodes.GetStringProcCode(listRecallTriggers[i].CodeNum);
+				retVal+=FormRecallTypeEdit.GetCodeShown(listRecallTriggers[i].CodeNum);
 			}
 			return retVal;
 		}

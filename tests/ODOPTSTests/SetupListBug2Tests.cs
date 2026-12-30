@@ -35,6 +35,33 @@ namespace ODOPTSTests {
 			});
 		}
 
+		///<summary>A trigger of a recall type whose procedure code is gone: the list and the window open and say so, and the trigger can be taken away there. Both stopped with "Missing codenum".</summary>
+		[TestMethod]
+		public void ARecallType_WithACodeThatIsGone_IsShown() {
+			long recallTypeNum=0;
+			try {
+				DataCore.NonQ("INSERT INTO recalltype (Description,DefaultInterval,TimePattern,Procedures,AppendToSpecial) VALUES ('Sample recall',0,'','',0)");
+				recallTypeNum=PIn.Long(DataCore.GetScalar("SELECT MAX(RecallTypeNum) FROM recalltype"));
+				DataCore.NonQ("INSERT INTO recalltrigger (RecallTypeNum,CodeNum) VALUES ("+POut.Long(recallTypeNum)+",987654321)");
+				RecallTypes.RefreshCache();
+				RecallTriggers.RefreshCache();
+				SetupBugKit.RunSta(() => {
+					using FormRecallTypes formRecallTypes=new FormRecallTypes();
+					SetupBugKit.Call(formRecallTypes,"FormRecallTypes_Load");
+					OpenPmsDental.UI.GridOD gridMain=AccessRig.Get<OpenPmsDental.UI.GridOD>(formRecallTypes,"gridMain");
+					Assert.IsTrue(gridMain.ListGridRows.Any(x => x.Cells[0].Text=="Sample recall" && x.Cells[2].Text=="(missing code)"));
+					using FormRecallTypeEdit formRecallTypeEdit=new FormRecallTypeEdit { RecallTypeCur=RecallTypes.GetDeepCopy().Single(x => x.RecallTypeNum==recallTypeNum) };
+					SetupBugKit.Call(formRecallTypeEdit,"FormRecallTypeEdit_Load");
+				});
+			}
+			finally {
+				DataCore.NonQ("DELETE FROM recalltrigger WHERE RecallTypeNum="+POut.Long(recallTypeNum));
+				DataCore.NonQ("DELETE FROM recalltype WHERE RecallTypeNum="+POut.Long(recallTypeNum));
+				RecallTypes.RefreshCache();
+				RecallTriggers.RefreshCache();
+			}
+		}
+
 		#region Program links (1, 6, 12, 13)
 		private static ProgramProperty InsertProperty(string propertyDesc,string value,bool isMasked,bool isHighSecurity) {
 			ProgramProperty programProperty=new ProgramProperty { ProgramNum=Programs.GetProgramNum(ProgramName.XDR),PropertyDesc=propertyDesc,PropertyValue=value,

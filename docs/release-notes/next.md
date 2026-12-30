@@ -583,6 +583,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 
 ([port note](../port-notes/BUGS-SETUP.md))
 
+- **Recall Types** opens when the procedure code of a trigger is gone from the procedure codes, and shows "(missing code)" in its place; the trigger can be taken away in Edit Recall Type. Both windows stopped with "Missing codenum".
 - **Adopt Database looks for patients who share an e-mail address before it begins,** and lists them with Print and Export. The adoption stopped half-way before, with a copy that could not be used. Correct them in Open Dental, then restore a new copy
   ([runbook, step 0.2.1](../admin/adoption-runbook.md#0-preparation-the-week-before)).
 - **Hiding a fee schedule** now also says so when insurance plans use it as their out of network or manual blue book fee schedule. Before, such a fee schedule was hidden without a word.
