@@ -429,3 +429,6 @@ Userod.MobileWebPin a credential
 Userod.MobileWebPinFailedAttempts of the sign-in
 Userod.EClipboardClinicalPin a credential
 Userod.BadgeId a credential
+# A patient's races and ethnicities, with the names of their codes.
+PatientRace
+PatientRace!save saved with the patient (PatientEdit)
