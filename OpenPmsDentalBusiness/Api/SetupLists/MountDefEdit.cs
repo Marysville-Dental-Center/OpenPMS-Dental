@@ -30,18 +30,20 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 			_mountDef=mountDef;
 			IsInMemory=SetupListsApi.IsOn();
 			if(IsInMemory && mountDef.MountDefNum!=0) {
-				if(ApiRouting.IsReadRouted(ApiArea.SetupLists)) {//slots and guides are one answer
-					List<DbMountItemDefGuide> listMountItemDefGuides;
-					(_listMountItemDefs,listMountItemDefGuides)=MountDefReads.Read(mountDef.MountDefNum);
-					_dictGuides=listMountItemDefGuides.ToDictionary(x => x.MountItemDefNum);
-				}
-				else {
-					_listMountItemDefs=MountItemDefs.GetForMountDef(mountDef.MountDefNum);
-					_dictGuides=MountItemDefGuides.GetForMountItemDefs(_listMountItemDefs.Select(x => x.MountItemDefNum).ToList()).ToDictionary(x => x.MountItemDefNum);
-				}
+				List<DbMountItemDefGuide> listMountItemDefGuides;
+				(_listMountItemDefs,listMountItemDefGuides)=ReadSlots(mountDef.MountDefNum);
+				_dictGuides=listMountItemDefGuides.ToDictionary(x => x.MountItemDefNum);
 				_dictPlacesOld=GetPlaces();
 				_jsonObjectOld=MakeBody(null);
 			}
+		}
+
+		private static (List<DbMountItemDef> listMountItemDefs,List<DbMountItemDefGuide> listMountItemDefGuides) ReadSlots(long mountDefNum) {
+			if(ApiRouting.IsReadRouted(ApiArea.SetupLists)) {//slots and guides are one answer
+				return MountDefReads.Read(mountDefNum);
+			}
+			List<DbMountItemDef> listMountItemDefs=MountItemDefs.GetForMountDef(mountDefNum);
+			return (listMountItemDefs,MountItemDefGuides.GetForMountItemDefs(listMountItemDefs.Select(x => x.MountItemDefNum).ToList()));
 		}
 
 		///<summary>A layout through the API with its slots and guides as they were loaded, or as the program made them for a new one, so without the

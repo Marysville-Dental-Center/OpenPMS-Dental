@@ -14,6 +14,7 @@ namespace ApiTrialTests.Reads {
 		///<summary>Class.Method or Class.Property, and the name of a read.</summary>
 		public static readonly IReadOnlyDictionary<string,string> ComparedBy=new Dictionary<string,string>(StringComparer.Ordinal) {
 			["ControlAppt.IsPeriodReadThroughApi"]="Schedule, the day as the module shows it",
+			["ControlApptPanel.IsReadThroughApi"]="Schedule, the day as the module shows it",//which draws that answer
 			["ScheduleCopies.IsInThisBuild"]="Schedule, the day as the module shows it",//the copy that is kept is that answer
 			["FormApptEdit.IsReadThroughApi"]="Edit Appointment",//and a new one, by its own name
 			["ApiListWindow.IsReadThroughApi"]="Unscheduled List",//and the other lists of appointments, each by its own name
@@ -85,6 +86,7 @@ namespace ApiTrialTests.Reads {
 			["EhrPatients.IsReadThroughApi"]=EhrReads.PATIENT,
 			["EhrCCD.PrepareCodes"]="Setup, Snomeds",//the codes of a section at once; and Loincs and Icd10s, each by its own name
 			["TreatmentPlanModules.GetDateOfVersion17_1"]="Lists, all at once",//from the list of the updates
+			["MountDefEdit.ReadSlots"]="Setup, Slots and guides of a mount layout",
 		};
 
 		///<summary>Class.Method or Class.Property, and why no read compares it.</summary>
@@ -98,7 +100,13 @@ namespace ApiTrialTests.Reads {
 			["FormProviderSetup.butReassign_Click"]="reads nothing: through the API the save finds the patients",
 			["FormStatementOptions.SaveToDb"]="a save",
 			["Carriers.Update"]="a save: through the API it is the service that refuses a changed number of a Canadian carrier, which the program looks up before it saves to the database",
-			["ForkSettings.UpdateValueIfUnchanged"]="a save",
+			["ForkSettings.SaveOwnByApi"]="a save: after one that was refused the settings in memory are read anew, which are compared by themselves",
+			["FormTPsign.GetRowsOfPlan"]="reads nothing through the API: who opens the window hands over the rows of the plan, which are compared with the plan",
+			["SheetDataTableUtil.GetTable_StatementInvoicePayment"]="reads nothing: through the API the service makes the invoices",
+			["SheetDrawingJob.CreatePdf"]="reads nothing: through the API the account of a statement comes from who prints it",
+			["SheetPrintingJob.Print"]="reads nothing: through the API the account of a statement comes from who prints it",
+			["Patients.GetHiddenFieldNamed"]="reads nothing: by the user's rights alone (PatientRowsTests)",
+			["PatientRows.WithHiddenValues"]="reads nothing for a user who may see birth dates and Social Security numbers, as the trial's; for others PatientRowsTests (OpenPmsApiTests)",
 			["ErxServer.IsAlwaysByServer"]="reads nothing: says that the server asks DoseSpot, not this computer",
 			["FormUserQuery.AreQueriesOffered"]="reads nothing: whether the menus have queries and report files of the practice's own, which end",
 			["FormReplicationSetup.IsOffered"]="reads nothing: whether the menu has the window",

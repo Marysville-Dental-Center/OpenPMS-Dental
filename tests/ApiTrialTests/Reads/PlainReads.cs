@@ -151,7 +151,7 @@ namespace ApiTrialTests.Reads {
 				List<PatPlan> listPatPlans=PatPlans.Refresh(x);
 				return Benefits.Refresh(listPatPlans,InsSubs.GetMany(listPatPlans.ConvertAll(y => y.InsSubNum)));
 			});
-			yield return MakeByKeys("Benefits.GetForPlanOrPatPlan","insplan","PlanNum",ApiRowTables.Get<Benefit>().List!,new[] { EnumPermType.FamilyModule },
+			yield return MakeByKeys("Benefits.GetForPlanOrPatPlan","insplan","PlanNum",ApiRowTables.Get<Benefit>().List!,new[] { EnumPermType.FamilyModule,EnumPermType.TPModule,EnumPermType.ClaimView },
 				x => x.SelectMany(y => Benefits.GetForPlanOrPatPlan(y,0)).OrderBy(y => y.BenefitNum),"BenefitNum");
 			yield return MakeByKeys("SubstitutionLinks.GetAllForPlans","insplan","PlanNum",ApiRowTables.Get<SubstitutionLink>().List!,new[] { EnumPermType.FamilyModule,EnumPermType.TPModule },
 				x => SubstitutionLinks.GetAllForPlans(x.ToArray()),"SubstitutionLinkNum");
