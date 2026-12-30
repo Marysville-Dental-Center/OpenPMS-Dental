@@ -79,7 +79,7 @@ namespace OpenPmsApi.Tests {
 		///<summary>A transport to address with the test client certificate and the office CA (or another collection), logging into listLog;
 		///apiFailFast, when given, is told of each answer and each call that got none (PERF-FIX).</summary>
 		public static ApiTransport CreateTransport(string address,List<string> listLog,TimeProvider? timeProvider=null,
-			X509Certificate2Collection? x509Certificate2CollectionCa=null,ApiFailFast? apiFailFast=null)
+			X509Certificate2Collection? x509Certificate2CollectionCa=null,ApiFailFast? apiFailFast=null,ApiServerClock? apiServerClock=null)
 		{
 			ApiAddress apiAddress=ApiAddress.Parse(address);
 			ApiServerCertificateValidator apiServerCertificateValidator=new ApiServerCertificateValidator(
@@ -90,7 +90,7 @@ namespace OpenPmsApi.Tests {
 				}
 			};
 			HttpClient httpClient=ApiHttp.CreateHttpClient(apiAddress,Pki.Client,apiServerCertificateValidator,actionLog);
-			return new ApiTransport(apiAddress,httpClient,apiServerCertificateValidator,actionLog,true,timeProvider,apiFailFast);
+			return new ApiTransport(apiAddress,httpClient,apiServerCertificateValidator,actionLog,true,timeProvider,apiFailFast,apiServerClock);
 		}
 	}
 

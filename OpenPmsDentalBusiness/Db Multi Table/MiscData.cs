@@ -17,6 +17,9 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Gets the current date/Time direcly from the server.  Mostly used to prevent uesr from altering the workstation date to bypass security.</summary>
 		public static DateTime GetNowDateTime() {
+			if(Api.ServerNow.IsOn()) {//READS-RD9: from the API's answers, without a question
+				return Api.ServerNow.GetNow();
+			}
 			if(ODBuild.IsDebug()) {
 				return DateTime_.Now;
 			}
@@ -30,6 +33,9 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Gets the current date/Time with milliseconds directly from server.  In Mysql we must query the server until the second rolls over, which may take up to one second.  Used to confirm synchronization in time for EHR.</summary>
 		public static DateTime GetNowDateTimeWithMilli() {
+			if(Api.ServerNow.IsOn()) {//READS-RD9
+				return Api.ServerNow.GetNowWithMilli();
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<DateTime>(MethodBase.GetCurrentMethod());
 			}

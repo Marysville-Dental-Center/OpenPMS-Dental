@@ -99,9 +99,9 @@ namespace OpenPmsDental {
 			return false;
 		}
 
-		///<summary>The server's time as the program has always asked for it, or, read through the API, the practice's time of this computer's clock without a call.</summary>
+		///<summary>The server's time as the program has always asked for it, or, read through the API, the same from its answers without a call.</summary>
 		private DateTime GetNow() {
-			return _adjustmentData==null ? MiscData.GetNowDateTime() : PracticeClock.FromApi(DateTimeOffset.Now);
+			return _adjustmentData==null ? MiscData.GetNowDateTime() : PracticeClock.GetNow();
 		}
 
 		private bool IsGuarantorInCollections() {

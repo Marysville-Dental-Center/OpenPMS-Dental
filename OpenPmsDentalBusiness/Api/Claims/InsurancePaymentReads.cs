@@ -55,9 +55,9 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 			}
 		}
 
-		///<summary>For whether a day is in the future: the server's time as the program has always asked for it, or, read through the API, the practice's time of this computer's clock without a call.</summary>
+		///<summary>For whether a day is in the future: the server's time as the program has always asked for it, or, read through the API, the same from its answers without a call.</summary>
 		public static DateTime GetNow() {
-			return IsOn() ? PracticeClock.FromApi(DateTimeOffset.Now) : MiscData.GetNowDateTime();
+			return IsOn() ? PracticeClock.GetNow() : MiscData.GetNowDateTime();
 		}
 
 		internal static ApiScreenScope MakeScope(KeyValuePair<string,string>[] arrayParameters,long? key=null) {

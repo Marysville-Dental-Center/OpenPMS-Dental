@@ -345,7 +345,7 @@ namespace OpenPmsDentalBusiness{
 			}
 			//If global lock is days based.
 			int lockDays = PrefC.GetInt(PrefName.SecurityLockDays);
-			if(lockDays>0 && date<=DateTime.Today.AddDays(-lockDays)) {
+			if(lockDays>0 && date<=Api.ServerNow.GetToday().AddDays(-lockDays)) {
 				string msg=Lans.g("Security", "Locked by Administrator before") + " " + lockDays.ToString() + " days.";
 				if(!suppressMsgBox) {
 					MessageBox.Show(msg);

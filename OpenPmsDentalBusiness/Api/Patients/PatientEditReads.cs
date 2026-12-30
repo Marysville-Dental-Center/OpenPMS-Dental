@@ -230,7 +230,7 @@ namespace OpenPmsDentalBusiness.Api.PatientsArea {
 
 		///<summary>As Appointments.GetFutureSchedApts, for the appointments of a patient who died that are deleted after the save.</summary>
 		public static List<Appointment> GetFutureSchedApts(long patNum) {
-			DateTime dateTimeNow=PracticeClock.FromApi(DateTimeOffset.Now);
+			DateTime dateTimeNow=PracticeClock.GetNow();
 			return ApiRows.List<Appointment>(new AppointmentFilter { PatNum=patNum,AptStatus=ApptStatus.Scheduled,DateStart=dateTimeNow }).FindAll(x => x.AptDateTime>dateTimeNow);
 		}
 

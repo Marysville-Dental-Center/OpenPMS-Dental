@@ -16,7 +16,7 @@ Everything else that the start asks comes after the sign-in with the user's list
 | Enabled plug-ins | `PluginLoader.LoadAllPlugins` | `getSignInScreen` names them: section 4 |
 | All preferences | `PrefsStartup` | after the sign-in, with the user's lists (`ApiLists`); what the log-on window needs is in `getSignInScreen` |
 | The version of the program and the database, the update server, an update that is running or failed | `ForkVersions.ReadState`, `PrefL.CheckForkVersionGuard`, `CheckProgramVersion`, `DataConnection` | `getProgramStatus`; built, used where reads are on (`ProgramGate`) |
-| The database's time | `MiscData.GetNowDateTime` | `ServerDateTime` of `getProgramStatus`, then of every answer |
+| The database's time | `MiscData.GetNowDateTime` | `ServerDateTime` of `getProgramStatus`, then of every answer and of the event stream; built, used where reads are on (`ApiServerClock`, `ServerNow`). Between two answers it goes on by the computer's running time. The date limits of the permissions and the lock by days go by the server's date (`ServerNow.GetToday`), without the API too: there the database is asked once, and again after ten minutes or when the computer slept |
 | The computer's sign of life | `Computers` | `recordComputerHeartbeat`; built |
 
 ## 2. Signing in
@@ -60,7 +60,7 @@ that folder is, is known after the sign-in, so that copy is fetched then (`Plugi
 ## 5. Backup
 
 `getBackupStatus` says when the records were last backed up well, and whether that is as it should be; `startBackup` starts one where the server can. The window keeps the status, Back up now and Remove Old Data. Before a step that asks for a backup first
-(Fee Schedules, Database Maintenance): a new one where it can be started, else a good one within the hours that count, else a question with the date of the last one; whoever goes on is in the audit trail (`logStepWithoutBackup`).
+(Fee Schedules, Database Maintenance): a new one where it can be started, else a good one within the hours that count, else a question with the date of the last one; whoever goes on is in the audit trail (`logStepWithoutBackup`). Built, switched off ([READS-SETUP](READS-SETUP.md), section 11). No server can start one yet: the question names the last good one, also when it is recent enough.
 
 ## 6. What ends in the program
 

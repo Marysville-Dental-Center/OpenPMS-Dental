@@ -69,6 +69,11 @@ namespace OpenPmsDentalBusiness.Api {
 			}
 			return dateTimeOffset.Value.Offset==TimeSpan.Zero ? dateTimeOffset.Value.LocalDateTime : dateTimeOffset.Value.DateTime;
 		}
+
+		///<summary>Now by the server's clock, for a screen that was read through the API; by this computer's only while the server has not said it (ServerNow.GetNow asks for it then).</summary>
+		public static DateTime GetNow() {
+			return FromApi(ApiConnection.ServerClock.GetNow()??DateTimeOffset.UtcNow);
+		}
 		#endregion From the API
 
 		///<summary>Null when it is not known. isOpening: a session is opened when none was yet, which can throw ApiException.</summary>

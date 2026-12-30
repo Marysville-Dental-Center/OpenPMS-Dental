@@ -267,6 +267,8 @@ namespace OpenPmsDentalBusiness.Api {
 		private readonly TimeProvider _timeProvider;
 		///<summary>PERF-FIX (docs/specs/performance-fixes.md, 2.1): told of every call that got no answer and every answer; null notes nothing.</summary>
 		private readonly ApiFailFast? _apiFailFast;
+		///<summary>READS-RD9: told of the time that each answer says; null notes nothing.</summary>
+		private readonly ApiServerClock? _apiServerClock;
 
 		public ApiAddress Address { get; }
 
@@ -274,7 +276,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///folder OpenPmsApi. apiFailFast, when given, is told of each call that got no answer (it could not connect, or the time ran out) and of
 		///each answer, whatever its status.</summary>
 		public ApiTransport(ApiAddress apiAddress,HttpClient httpClient,ApiServerCertificateValidator? apiServerCertificateValidator,
-			Action<string>? actionLog=null,bool isHttpClientOwned=true,TimeProvider? timeProvider=null,ApiFailFast? apiFailFast=null)
+			Action<string>? actionLog=null,bool isHttpClientOwned=true,TimeProvider? timeProvider=null,ApiFailFast? apiFailFast=null,ApiServerClock? apiServerClock=null)
 		{
 			Address=apiAddress;
 			_httpClient=httpClient;
@@ -283,6 +285,7 @@ namespace OpenPmsDentalBusiness.Api {
 			_isHttpClientOwned=isHttpClientOwned;
 			_timeProvider=timeProvider??TimeProvider.System;
 			_apiFailFast=apiFailFast;
+			_apiServerClock=apiServerClock;
 		}
 
 		///<summary>Sends the call and returns the answer, or throws ApiException (ApiUnavailableException, ApiPreconditionFailedException,
@@ -847,6 +850,7 @@ namespace OpenPmsDentalBusiness.Api {
 				}
 			}
 			if(isUnchanged) {//the version is the one that was asked about
+				_apiServerClock?.NoteAnswer(dateAnswer,null,isReplayed:false);
 				return new ApiResponse<T>(status,null,apiCall.IfNoneMatch!,false,idempotencyKey,dateAnswer,dateTimeReceived) { AsOf=asOf,
 					ServerTiming=ApiAnswerSays.GetServerTiming(httpResponseMessage.Headers) };
 			}
@@ -873,6 +877,7 @@ namespace OpenPmsDentalBusiness.Api {
 				}
 				return Complete(value);
 				ApiResponse<T> Complete(T? valueAnswer) {
+					_apiServerClock?.NoteAnswer(dateAnswer,valueAnswer,isReplayed);
 					ApiNamedScreenAnswer? apiNamedScreenAnswer=null;
 					if(apiCall.Screen!=null) {
 						bool isJson=string.Equals(mediaType,MediaJson,StringComparison.OrdinalIgnoreCase);//a 204 has none

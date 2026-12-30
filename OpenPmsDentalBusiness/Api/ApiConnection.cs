@@ -40,6 +40,8 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>Fail fast after the API did not answer (MAINT-API-1), for every routed area of this workstation; the transport notes every call's
 		///answer or its absence, and a background getHealth finds the API again (PERF-FIX, docs/specs/performance-fixes.md, 2.1).</summary>
 		public static ApiFailFast FailFast { get; }=new ApiFailFast(TimeProvider.System);
+		///<summary>READS-RD9: the server's time, from every answer and from the event stream. ServerNow gives it to the program.</summary>
+		public static ApiServerClock ServerClock { get; }=new ApiServerClock(TimeProvider.System);
 		///<summary>PERF-FIX (docs/specs/performance-fixes.md, 2.4): the recall syncs that follow the program's writes, run in the background in the
 		///sign-in they were asked in; EndSession lets them finish first.</summary>
 		public static RecallSyncQueue RecallSyncs { get; }=new RecallSyncQueue(ApiRecalls.RunQueuedSync,GetGenerationSignIn);
@@ -156,7 +158,7 @@ namespace OpenPmsDentalBusiness.Api {
 		///<summary>Under _lock.</summary>
 		private static ApiTransport GetTransport(ApiAddress apiAddress) {
 			if(_apiTransport==null) {
-				_apiTransport=ApiHttp.CreateTransportForThisComputer(apiAddress,TimeProvider.System,FailFast);
+				_apiTransport=ApiHttp.CreateTransportForThisComputer(apiAddress,TimeProvider.System,FailFast,ServerClock);
 				FailFast.SetRecheck(ApiFailFast.MakeHealthCheck(_apiTransport));//PERF-FIX: the background recheck while the API does not answer
 			}
 			return _apiTransport;
@@ -243,7 +245,7 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		private static ApiEventStream MakeEvents(bool isPosition,Func<ApiEventStreamRequest,System.Threading.CancellationToken,System.Threading.Tasks.Task<ApiEventConnection>> funcOpen) {
-			ApiEventStream apiEventStream=new ApiEventStream(funcOpen,TimeProvider.System,isPosition);
+			ApiEventStream apiEventStream=new ApiEventStream(funcOpen,TimeProvider.System,isPosition,apiServerClock:ServerClock);
 			ApiLists.FollowIfOn(apiEventStream,GetUserNumSignedIn,TimeProvider.System);
 			return apiEventStream;
 		}

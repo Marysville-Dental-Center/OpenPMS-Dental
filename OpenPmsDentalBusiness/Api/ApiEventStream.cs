@@ -247,8 +247,8 @@ namespace OpenPmsDentalBusiness.Api {
 		private readonly List<IApiEventFollower> _listFollowers=new List<IApiEventFollower>();
 		///<summary>"Up to N" of the last such line: what the stream goes on from. Not the highest event: a lower one may still have been on its way.</summary>
 		private long _eventNumPosition;
-		///<summary>The API's time at the last "up to N", and when that was.</summary>
-		private (DateTimeOffset dateTime,long timestamp)? _timeServer;
+		///<summary>Told of the API's time by each "up to N"; the program's own is told by every answer as well.</summary>
+		private readonly ApiServerClock _apiServerClock;
 		private bool _isOpenedBefore;
 		///<summary>The attempt that is opening or reading, and the wait before the next one: ComputerWoke ends either.</summary>
 		private CancellationTokenSource? _cancellationTokenSourceAttempt;
@@ -272,13 +272,14 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>funcOpen: ApiSession.OpenEventsAsync. isPosition: IsPositionServed.</summary>
 		public ApiEventStream(Func<ApiEventStreamRequest,CancellationToken,Task<ApiEventConnection>> funcOpen,TimeProvider timeProvider,bool isPosition,
-			Action<string>? actionLog=null,ApiEventStreamOptions? apiEventStreamOptions=null)
+			Action<string>? actionLog=null,ApiEventStreamOptions? apiEventStreamOptions=null,ApiServerClock? apiServerClock=null)
 		{
 			_funcOpen=funcOpen;
 			_isPosition=isPosition;
 			_timeProvider=timeProvider;
 			_actionLog=actionLog??ApiLog.Write;
 			_apiEventStreamOptions=apiEventStreamOptions??new ApiEventStreamOptions();
+			_apiServerClock=apiServerClock??new ApiServerClock(timeProvider);
 		}
 
 		///<summary>Called (on the stream's thread) when the state changes: the state and why it is not connected ("" when it is).</summary>
@@ -312,9 +313,7 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>Now by the API's clock, as "up to N" says it every 5 seconds; by this computer's before the first.</summary>
 		public DateTimeOffset GetNow() {
-			lock(_lock) {
-				return _timeServer==null ? _timeProvider.GetUtcNow() : _timeServer.Value.dateTime+_timeProvider.GetElapsedTime(_timeServer.Value.timestamp);
-			}
+			return _apiServerClock.GetNow()??_timeProvider.GetUtcNow();
 		}
 
 		///<summary>Whether somebody uses the computer. While nobody does, the stream is closed and no screen asks by itself.</summary>
@@ -748,8 +747,8 @@ namespace OpenPmsDentalBusiness.Api {
 			bool isAnew=History.NotePosition(apiEventPosition,out bool isSeriesNew);
 			lock(_lock) {
 				_eventNumPosition=apiEventPosition.EventNum;
-				_timeServer=(apiEventPosition.ServerDateTime,_timeProvider.GetTimestamp());
 			}
+			_apiServerClock.Note(apiEventPosition.ServerDateTime);
 			if(isSeriesNew) {
 				_actionLog("Events: the API's numbers begin again; every subscriber reads again.");
 				foreach(ApiEventSubscription apiEventSubscription in GetSubscriptions()) {

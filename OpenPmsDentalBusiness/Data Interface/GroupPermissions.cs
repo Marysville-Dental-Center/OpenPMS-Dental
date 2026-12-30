@@ -32,7 +32,7 @@ namespace OpenPmsDentalBusiness{
 			DateTime nowDate=DateTime.MinValue;
 			Func<DateTime> getNowDate=new Func<DateTime>(() => {
 				if(nowDate.Year < 1880) {
-					nowDate=MiscData.GetNowDateTime().Date;
+					nowDate=Api.ServerNow.GetToday();
 				}
 				return nowDate;
 			});

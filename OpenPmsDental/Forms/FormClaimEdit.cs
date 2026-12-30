@@ -251,7 +251,7 @@ namespace OpenPmsDental{
 				groupAccident.Visible=false;
 				labelNote.Text=Lan.g(this,"Claim Note (will only show on printed claims)");
 				tabControlMain.SelectedTab=tabCanadian;
-				if(_claim.DateSent.Date==(IsReadThroughApi ? OpenPmsDentalBusiness.Api.PracticeClock.FromApi(DateTimeOffset.UtcNow) : MiscData.GetNowDateTime()).Date) { //Reversal can only happen on the same day that the claim was originally sent.
+				if(_claim.DateSent.Date==(IsReadThroughApi ? OpenPmsDentalBusiness.Api.PracticeClock.GetNow() : MiscData.GetNowDateTime()).Date) { //Reversal can only happen on the same day that the claim was originally sent.
 					butReverse.Enabled=(_claim.CanadaTransRefNum!=null && _claim.CanadaTransRefNum.Trim()!="")
 						&& !IsReverseRefusedServed();//CLAIMS-MOVE-12 (F32): no operation sends a reversal while the API serves claims
 				}

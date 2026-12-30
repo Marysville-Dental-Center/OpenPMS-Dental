@@ -561,6 +561,7 @@ An old database can hold an empty date in another form than Open PMS writes toda
 
 - **Hiding a fee schedule** now also says so when insurance plans use it as their out of network or manual blue book fee schedule. Before, such a fee schedule was hidden without a word.
 - **Merge Referrals** counts each patient once, also one who was referred several times.
+- The lock by days goes by the server's date on every computer.
 - **Discount Plans** counts each patient once, also one who had the plan twice.
 - **Repeating charges, changing an amount for many patients:** without a start date every charge of that amount is changed. Before, an old charge that has no start date was left out.
 - **Edit Medication** names each patient once, by name, also one who has the medication or the allergy several times in the chart.
