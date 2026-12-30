@@ -503,6 +503,62 @@ namespace OpenPmsApi.Tests {
 				}
 			}));
 		}
+
+		///<summary>The practice's directory, which is away or answers.</summary>
+		private sealed class DirectoryStandIn:IDomainDirectory {
+			public volatile bool IsAway;
+
+			public string GetDomainObjectGuid(string ldapPath) => IsAway ? throw new InvalidOperationException("The server is not operational.") : "5f0c2a7e-2222-4c3b-9d2e-000000000003";
+			public string GetDistinguishedName(string ldapPath) => IsAway ? throw new InvalidOperationException("The server is not operational.") : "DC=example,DC=local";
+			public string GetDefaultNamingContext() => IsAway ? throw new InvalidOperationException("The server is not operational.") : "DC=example,DC=local";
+			public DirectoryReply CheckPassword(string ldapPath,string accountName,string password) => throw new InvalidOperationException("Nobody signs in here.");
+			public DirectoryAccountState GetAccountState(string ldapPath,string accountName) => DirectoryAccountState.NoAnswer;
+			public List<DirectoryAccount> GetAccounts(string ldapPath) => new List<DirectoryAccount>();
+		}
+
+		///<summary>api-reads.md, section 6: also when the OpenPMS API answers and the practice's directory does not, as nobody can sign in with Windows then.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void TheLogOnWindow_OffersTheCopy_WhenTheDirectoryIsAway() {
+			WithCopy(scheduleCopyStore => WindowRig.Run(() => {
+				KeepWindowContext();
+				ScratchDb.Connect(_dbName);
+				using AppointmentsApiKit appointmentsApiKit=new AppointmentsApiKit();
+				using ApiTransport apiTransport=ApiTestKit.CreateTransport(appointmentsApiKit.Server.Address,new List<string>());
+				DirectoryStandIn directoryStandIn=new DirectoryStandIn();
+				string pathWas=PrefC.GetString(PrefName.DomainLoginPath);
+				bool isEnabledWas=PrefC.GetBool(PrefName.DomainLoginEnabled);
+				ApiConnection.TransportOverride=apiTransport;
+				ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Appointments;
+				DomainLogin.Directory=directoryStandIn;
+				Prefs.UpdateBool(PrefName.DomainLoginEnabled,true);
+				Prefs.UpdateString(PrefName.DomainLoginPath,"LDAP://DC=example,DC=local");
+				Security.CurUser=null;
+				try {
+					scheduleCopyStore.Write(MakeCopy(1,DateTime.Today),DateTime.Today);
+					foreach(bool isAway in new[] { true,false }) {
+						directoryStandIn.IsAway=isAway;
+						using FormLogOn formLogOn=new FormLogOn() { StartPosition=FormStartPosition.Manual,Location=new Point(-6000,0),ShowInTaskbar=false };
+						formLogOn.Show();
+						Control butScheduleCopy=WindowRig.Get<Control>(formLogOn,"butScheduleCopy");
+						DateTime dateTimeEnd=DateTime.Now.AddSeconds(isAway ? 30 : 2);
+						while(DateTime.Now<dateTimeEnd && !butScheduleCopy.Visible) {
+							Application.DoEvents();
+							Thread.Sleep(5);
+						}
+						Assert.AreEqual(isAway,butScheduleCopy.Visible,"The directory is "+(isAway ? "away." : "there."));
+						formLogOn.Close();
+					}
+				}
+				finally {
+					Prefs.UpdateBool(PrefName.DomainLoginEnabled,isEnabledWas);
+					Prefs.UpdateString(PrefName.DomainLoginPath,pathWas);
+					DomainLogin.Directory=null;
+					ApiConnection.TransportOverride=null;
+					ApiRouting.FuncIsReadRoutedOverride=null;
+				}
+			}));
+		}
 		#endregion The copy of the schedule
 
 		///<summary>An operatory of the view that was moved to a clinic the user may not see: its column is not empty, it says that it is not shown, and nothing goes into it.</summary>
