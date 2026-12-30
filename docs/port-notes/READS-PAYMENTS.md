@@ -100,7 +100,9 @@ Switched off, with [LedgerListsTests.Plans](../../tests/OpenPmsApiTests/LedgerLi
 - **Opened from the Account** a plan is not looked up first: the account knows its kind, and the window says when the plan is gone.
 - **A bug corrected in both ways:** Tx Credits refused a procedure on a dynamic plan only when that plan had a charge for it. One on a dynamic plan that has charged nothing yet is refused too: both plans took it off the account. Two older
   plans can share a procedure, as before.
-- **Still read from the database:** the payment and the claim that are opened from the plan's grid; the plan's sheet when it is printed or signed; Change Plan.
+- **The plan's sheet,** printed or signed, takes its schedule and the guarantor from one more answer of the plan, as it is stored then (`PayPlanSheetData`). The saved cards that pay the plan are asked for only when the sheet has their field, for the patient and
+  the plan's guarantor.
+- **Still read from the database:** the payment and the claim that are opened from the plan's grid; the patient's row for the texts of a sheet's layout, which every sheet reads.
 - **Taken from the answers when they are there:** the status of a dynamic plan's procedures (`Production.ProcStatus`) and of an older plan's credits (`CreditedProcedures`), the periods without a charge (`PeriodsSkipped`), and whether a plan is
   dynamic (`IsDynamic`, on a plan's charge and in `OnPlans`). An API of before leaves them out. Then the procedures and the plans are a second question (`listProcedures`, `listPayPlans`), and the periods are worked out from the charges and the
   projection, which a closed plan doesn't have.

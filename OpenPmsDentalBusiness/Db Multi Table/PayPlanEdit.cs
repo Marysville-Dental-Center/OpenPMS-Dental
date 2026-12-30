@@ -200,7 +200,9 @@ namespace OpenPmsDentalBusiness {
 		}
 
 		///<summary>Creates charge rows for display on the form from the data table input. Similar to CreateRowForPayPlanCharge but for use with sheets/datatables. The payPlanCharge argument will only have Principal, Interest, and ChargeDate set if it is for a Dynamic Pay Plan aggregate row.</summary>
-		public static DataRow CreateRowForPayPlanChargeDT(DataTable table,PayPlanCharge payPlanCharge,int payPlanChargeOrdinal,bool isDynamic,bool hasExpectedChargesAwaitingCompletion=false) {
+		public static DataRow CreateRowForPayPlanChargeDT(DataTable table,PayPlanCharge payPlanCharge,int payPlanChargeOrdinal,bool isDynamic,bool hasExpectedChargesAwaitingCompletion=false,
+			PayPlanFacts payPlanFacts=null)
+		{
 			EnsureDownPaymentColumn(table);
 			DataRow retVal=table.NewRow();
 			retVal[COLUMN_IS_DOWN_PAYMENT]=payPlanCharge.IsDownPayment;
@@ -210,7 +212,7 @@ namespace OpenPmsDentalBusiness {
 			string descript="#"+(payPlanChargeOrdinal+1);
 			//payPlanCharge.FKey will be zero if payPlanCharge represents an aggregate row.
 			if(isDynamic && payPlanCharge.LinkType==PayPlanLinkType.Procedure && payPlanCharge.FKey!=0) {
-				Procedure curProc=Procedures.GetOneProc(payPlanCharge.FKey,false);
+				Procedure curProc=payPlanFacts?.GetProcedure(payPlanCharge.FKey)??Procedures.GetOneProc(payPlanCharge.FKey,false);
 				//If Procedure has a TP status and the payPlanCharge.ChargeDate is MaxValue, the Dynamic Payment Plan is awaiting completion.
 				if(payPlanCharge.ChargeDate==DateTime.MaxValue && (curProc.ProcStatus==ProcStat.TP || curProc.ProcStatus==ProcStat.TPi)) {
 					chargeDate="TBD";
@@ -473,7 +475,9 @@ namespace OpenPmsDentalBusiness {
 
 		///<summary>Fills the passed in dataTable with rows for all charges in DB, expected charges, pay splits consolidated by date.
 		///listPayPlanCharges must be sorted by ChargeDate in ascending order with expected charges awaiting completion at the end.</summary>
-		public static void AddRowsForDynamicPayPlanDT(DataTable dataTablePayPlan,PayPlan payPlan,List<PayPlanCharge> listPayPlanCharges,List<PaySplit> listPaySplits,bool hasExpectedChargesAwaitingCompletion) {
+		public static void AddRowsForDynamicPayPlanDT(DataTable dataTablePayPlan,PayPlan payPlan,List<PayPlanCharge> listPayPlanCharges,List<PaySplit> listPaySplits,bool hasExpectedChargesAwaitingCompletion,
+			PayPlanFacts payPlanFacts=null)
+		{
 			List<PayPlanCharge> listPayPlanChargesMerged=new List<PayPlanCharge>();
 			List<PaySplit> listPaySplitsMerged=new List<PaySplit>();
 			//Treatment planned procedures awaiting completion have a ChargeDate of DateTime.MaxValue.
@@ -495,7 +499,7 @@ namespace OpenPmsDentalBusiness {
 			listPayPlanChargesMerged.AddRange(listPayPlanCharges.FindAll(x=>x.ChargeDate==DateTime.MaxValue));
 			List<DataRow> listPayPlanDataRows=new List<DataRow>();
 			for(int i=0;i<listPayPlanChargesMerged.Count;i++) {
-				listPayPlanDataRows.Add(PayPlanEdit.CreateRowForPayPlanChargeDT(dataTablePayPlan,listPayPlanChargesMerged[i],i,payPlan.IsDynamic,hasExpectedChargesAwaitingCompletion));
+				listPayPlanDataRows.Add(PayPlanEdit.CreateRowForPayPlanChargeDT(dataTablePayPlan,listPayPlanChargesMerged[i],i,payPlan.IsDynamic,hasExpectedChargesAwaitingCompletion,payPlanFacts));
 			}
 			List<long> listPayNums=listPaySplits.Select(x=>x.PayNum).Distinct().ToList();
 			for(int i=0;i<listPayNums.Count;i++) {
@@ -507,7 +511,7 @@ namespace OpenPmsDentalBusiness {
 				listPaySplitsMerged.Add(paySplitMerged);
 			}
 			//===payplan payments===
-			DataTable bundledPayments=PaySplits.GetForPayPlan(payPlan.PayPlanNum);
+			DataTable bundledPayments=payPlanFacts?.TablePaySplits??PaySplits.GetForPayPlan(payPlan.PayPlanNum);
 			for(int i = 0;i<listPaySplitsMerged.Count;i++) {
 				listPayPlanDataRows.Add(PayPlanEdit.CreateRowForPayPlanSplitDT(dataTablePayPlan,listPaySplitsMerged[i],bundledPayments.Rows[i],payPlan.IsDynamic));
 			}

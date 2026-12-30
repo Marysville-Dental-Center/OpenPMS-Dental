@@ -1147,6 +1147,9 @@ namespace OpenPmsDental {
 			}
 			Sheet sheet=null;
 			sheet=PayPlanToSheet(_dynamicPaymentPlanData.PayPlan);
+			if(sheet==null) {
+				return;
+			}
 			string keyData="";
 			if(!LedgerL.TrySave(this,() => keyData=LedgerCalls.IsOn() ? PayPlanSaves.ReadKeyData(_dynamicPaymentPlanData.PayPlan.PayPlanNum) : PayPlans.GetKeyDataForSignature(_dynamicPaymentPlanData.PayPlan))) {
 				return;
@@ -1227,6 +1230,9 @@ namespace OpenPmsDental {
 			if(PrefC.GetBool(PrefName.PayPlansUseSheets)) {
 				Sheet sheet=null;
 				sheet=PayPlanToSheet(_dynamicPaymentPlanData.PayPlan);
+				if(sheet==null) {
+					return;
+				}
 				SheetPrinting.Print(sheet);
 			}
 			else {
@@ -1443,7 +1449,7 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>Creates a new sheet from a given Pay plan.</summary>
+		///<summary>Creates a new sheet from a given Pay plan. Null: the OpenPMS API gave no answer for it, which was said.</summary>
 		private Sheet PayPlanToSheet(PayPlan payPlan) {
 			//24.4: the sheet chosen for this plan; 0 or a deleted sheet falls back to the first custom PaymentPlan sheet, then the internal one.
 			Sheet sheet=SheetUtil.CreateSheet(SheetDefs.GetForPayPlan(GetSelectedSheetDefNum()),_dynamicPaymentPlanData.Patient.PatNum);
@@ -1454,6 +1460,9 @@ namespace OpenPmsDental {
 			//PAYPLAN-PROJ: the charges to come the window shows (the OpenPMS API's schedule), for the sheet's schedule.
 			sheet.Parameters.Add(new SheetParameter(false,OpenPmsDentalBusiness.SheetFramework.SheetDataTableUtil.ParamPayPlanChargesToCome) {
 				ParamValue=_dynamicPaymentPlanData.ListPayPlanChargesExpected.FindAll(x => x.PayPlanChargeNum==0 && !x.IsDownPayment) });
+			if(_apiDialog!=null && !LedgerL.TrySave(this,() => PayPlanSheetData.AddTo(sheet,payPlan))) {
+				return null;
+			}
 			SheetFiller.FillFields(sheet);
 			return sheet;
 		}

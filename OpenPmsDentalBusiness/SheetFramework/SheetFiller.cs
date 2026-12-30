@@ -4077,8 +4077,9 @@ namespace OpenPmsDentalBusiness {
 			SheetParameter principal=GetParamByName(sheet,"Principal");
 			SheetParameter totFinCharge=GetParamByName(sheet,"totalFinanceCharge");
 			SheetParameter totCostLoan=GetParamByName(sheet,"totalCostOfLoan");
-			Patient PatGuar=Patients.GetPat(pat.Guarantor);
-			List<CreditCard> listCreditCard=CreditCards.GetForPayPlan(payPlan.PayPlanNum);
+			Api.Ledger.PayPlanSheetData payPlanSheetData=Api.Ledger.PayPlanSheetData.Of(sheet);//READS-PAYMENTS: read through the OpenPMS API
+			Patient PatGuar=payPlanSheetData==null ? Patients.GetPat(pat.Guarantor) : payPlanSheetData.PatientGuarantor;
+			List<CreditCard> listCreditCard=payPlanSheetData==null ? CreditCards.GetForPayPlan(payPlan.PayPlanNum) : payPlanSheetData.ListCreditCards;
 			foreach(SheetField field in sheet.SheetFields) {
 				switch(field.FieldName) {
 					case "PracticeTitle":

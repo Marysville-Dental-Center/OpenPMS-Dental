@@ -719,6 +719,9 @@ namespace OpenPmsDental{
 			_apiDialog?.Ask(PayPlanEditQuestion.For(_payPlan));//a new plan has a number now
 			Sheet sheet=null;
 			sheet=PayPlanToSheet(_payPlan);
+			if(sheet==null) {
+				return;
+			}
 			_payPlan.IsNew=IsNew;
 			string keyData="";
 			if(!LedgerL.TrySave(this,() => keyData=LedgerCalls.IsOn() ? PayPlanSaves.ReadKeyData(_payPlan.PayPlanNum) : PayPlans.GetKeyDataForSignature(_payPlan))) {
@@ -759,6 +762,9 @@ namespace OpenPmsDental{
 			if(PrefC.GetBool(PrefName.PayPlansUseSheets)) {
 				Sheet sheet=null;
 				sheet=PayPlanToSheet(_payPlan);
+				if(sheet==null) {
+					return;
+				}
 				SheetPrinting.Print(sheet);
 				return;
 			}
@@ -1067,7 +1073,7 @@ namespace OpenPmsDental{
 			}
 		}
 
-		///<summary>Creates a new sheet from a given Pay plan.</summary>
+		///<summary>Creates a new sheet from a given Pay plan. Null: the OpenPMS API gave no answer for it, which was said.</summary>
 		private Sheet PayPlanToSheet(PayPlan payPlan) {
 			//24.4: the sheet chosen for this plan; 0 or a deleted sheet falls back to the first custom PaymentPlan sheet, then the internal one.
 			Sheet sheet=SheetUtil.CreateSheet(SheetDefs.GetForPayPlan(GetSelectedSheetDefNum()),_patient.PatNum);
@@ -1075,6 +1081,9 @@ namespace OpenPmsDental{
 			sheet.Parameters.Add(new SheetParameter(true,"Principal") { ParamValue=_totPrinc.ToStringNetFx("n") });
 			sheet.Parameters.Add(new SheetParameter(true,"totalFinanceCharge") { ParamValue=_totInt });
 			sheet.Parameters.Add(new SheetParameter(true,"totalCostOfLoan") { ParamValue=_totPrincIntAdj.ToStringNetFx("n") });
+			if(_apiDialog!=null && !LedgerL.TrySave(this,() => PayPlanSheetData.AddTo(sheet,payPlan))) {
+				return null;
+			}
 			SheetFiller.FillFields(sheet);
 			return sheet;
 		}

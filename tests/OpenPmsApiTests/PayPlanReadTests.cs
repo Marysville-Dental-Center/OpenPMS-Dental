@@ -4,6 +4,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Data;
 using System.Drawing;
 using System.Globalization;
 using System.IO;
@@ -158,6 +159,12 @@ namespace OpenPmsApi.Tests {
 				Crud.ClaimProcCrud.Insert(new B.ClaimProc { PatNum=_patient.PatNum,ClaimNum=claimNum,ProcNum=0,Status=claimProcStatus,InsPayAmt=amount,ClaimPaymentNum=claimPaymentNumOf,DateCP=_date.AddMonths(months),
 					PayPlanNum=_payPlanNumIns,PlanNum=planNum,InsSubNum=insSubNum,ProvNum=provNum });
 			}
+			Crud.CreditCardCrud.Insert(new B.CreditCard { PatNum=_patient.Guarantor,PayPlanNum=_payPlanNum,CCNumberMasked="XXXXXXXXXXXX4321",CCExpiration=new DateTime(2031,5,1) });
+			B.SheetDef sheetDef=B.SheetsInternal.GetSheetDef(B.SheetInternalType.PaymentPlan);
+			sheetDef.IsNew=true;
+			sheetDef.Description="Sample plan sheet";
+			sheetDef.SheetFieldDefs.Add(B.SheetFieldDef.NewOutput("ccNumberMaskedWithExp",8,"Arial",false,50,900,300,14));
+			B.SheetDefs.InsertOrUpdate(sheetDef);
 			B.Cache.Refresh(B.InvalidType.AllLocal);
 		}
 		#endregion The practice
@@ -173,7 +180,9 @@ namespace OpenPmsApi.Tests {
 			private readonly List<B.ClaimProc> _listClaimProcs;
 			private readonly List<B.ClaimPayment> _listClaimPayments;
 			private readonly List<B.InsSub> _listInsSubs;
+			private const string CARDS="/api/v1/creditcards";
 			private readonly List<B.Patient> _listPatients;
+			private readonly List<B.CreditCard> _listCreditCards;
 			private readonly JsonArray _jsonArrayCharges;
 			private readonly JsonArray _jsonArrayUnattached;
 			private readonly Dictionary<long,JsonObject> _dictDynamic;
@@ -188,6 +197,7 @@ namespace OpenPmsApi.Tests {
 				_listClaimPayments=Crud.ClaimPaymentCrud.SelectMany("SELECT * FROM claimpayment");
 				_listInsSubs=Crud.InsSubCrud.SelectMany("SELECT * FROM inssub");
 				_listPatients=Crud.PatientCrud.SelectMany("SELECT * FROM patient ORDER BY PatNum");
+				_listCreditCards=Crud.CreditCardCrud.SelectMany("SELECT * FROM creditcard ORDER BY CreditCardNum");
 				_jsonArrayCharges=MakeCharges();
 				_jsonArrayUnattached=MakeUnattached();
 				_dictDynamic=_listPayPlans.Where(x => x.IsDynamic).ToDictionary(x => x.PayPlanNum,MakeDynamicParts);
@@ -246,7 +256,7 @@ namespace OpenPmsApi.Tests {
 
 			protected override bool IsOfScreen(string path) {
 				return (path.StartsWith("/api/v1/payplans/",StringComparison.Ordinal) && path.EndsWith("Edit",StringComparison.Ordinal))
-					|| (path.StartsWith("/api/v1/accountmodules/",StringComparison.Ordinal) && path.EndsWith("/Charges",StringComparison.Ordinal));
+					|| path==CARDS || (path.StartsWith("/api/v1/accountmodules/",StringComparison.Ordinal) && path.EndsWith("/Charges",StringComparison.Ordinal));
 			}
 
 			///<summary>Somebody takes a payment on another computer. In the stand-in only: the database stays as it is.</summary>
@@ -278,6 +288,10 @@ namespace OpenPmsApi.Tests {
 			}
 
 			protected override JsonObject? Make(string path,Dictionary<string,string> dictQuery,JsonObject? jsonObjectSaved) {
+				if(path==CARDS) {
+					return new JsonObject { ["Items"]=ToArray(_listCreditCards.Where(x => x.PatNum.ToString(CultureInfo.InvariantCulture)==dictQuery["PatNum"]).Select(x => new JsonObject { ["CreditCardNum"]=x.CreditCardNum,
+						["PatNum"]=x.PatNum,["CCNumberMasked"]=x.CCNumberMasked,["CCExpiration"]=ToDate(x.CCExpiration),["CCSource"]=x.CCSource.ToString(),["PayPlanNum"]=ToKey(x.PayPlanNum),["HasToken"]=false,["ItemOrder"]=x.ItemOrder })) };
+				}
 				JsonObject jsonObject;
 				lock(_lockFacts) {
 					if(path.EndsWith("/Charges",StringComparison.Ordinal)) {
@@ -601,6 +615,41 @@ namespace OpenPmsApi.Tests {
 				});
 				Assert.HasCount(1,listMessages);
 				StringAssert.StartsWith(listMessages[0].Trim(),"This procedure is already linked to a payment plan.");
+			}
+		}
+
+		///<summary>The sheet that is printed and signed: its fields, with the card that pays the plan, and its schedule. From one more answer, and the cards' where the sheet has their field.</summary>
+		[TestMethod]
+		[Timeout(300000)]
+		public void TheSheetOfAPlan_IsTheSame() {
+			foreach(long payPlanNum in new[] { _payPlanNum,_payPlanNumIns,_payPlanNumOther,_payPlanNumDynamic }) {
+				string[] arrayTexts=new string[2];
+				for(int i=0;i<2;i++) {
+					WindowRig.Run(() => {
+						using Rig rig=new Rig(isApi:i==1);
+						if(payPlanNum==_payPlanNumDynamic) {
+							rig.ShowDynamic(payPlanNum);
+						}
+						else {
+							rig.Show(payPlanNum);
+						}
+						if(i==1) {
+							rig.TakeCalls();
+						}
+						B.PayPlan payPlan=B.PayPlans.GetOne(payPlanNum);
+						B.Sheet sheet=(B.Sheet)rig.WindowShown!.GetType().GetMethod("PayPlanToSheet",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(rig.WindowShown,new object[] { payPlan })!;
+						using DataTable table=B.SheetFramework.SheetDataTableUtil.GetDataTableForGridType(sheet,null,"PayPlanMain",null,null);
+						arrayTexts[i]=string.Join("\n",sheet.SheetFields.Where(x => x.FieldName!="").Select(x => x.FieldName+": "+x.FieldValue))+"\n"
+							+string.Join("\n",table.Rows.Cast<DataRow>().Select(x => string.Join("|",table.Columns.Cast<DataColumn>().Select(y => x[y]))));
+						if(i==1) {
+							List<string> listCalls=rig.TakeCalls();
+							Assert.AreEqual("GET /payplans/"+payPlanNum+"/Edit",listCalls[0]);
+							Assert.IsTrue(listCalls.Skip(1).All(x => x.StartsWith("GET /creditcards?PatNum=") || x.StartsWith("GET /procedurelogs?")),string.Join("\n",listCalls));
+						}
+					});
+				}
+				Assert.AreEqual(arrayTexts[0],arrayTexts[1],"Plan "+payPlanNum);
+				Assert.AreEqual(payPlanNum==_payPlanNum,arrayTexts[1].Contains("ccNumberMaskedWithExp: XXXXXXXXXXXX4321 Exp "),arrayTexts[1]);
 			}
 		}
 

@@ -488,15 +488,16 @@ namespace OpenPmsDentalBusiness.SheetFramework {
 				new DataColumn("Type",typeof(string)),
 				new DataColumn("paramIsBold",typeof(bool)),
 			});
-			Patient patCur=Patients.GetPat(payPlan.PatNum);
+			Api.Ledger.PayPlanEditData payPlanEditData=Api.Ledger.PayPlanSheetData.Of(sheet)?.PlanData;//READS-PAYMENTS: read through the OpenPMS API
+			Patient patCur=payPlanEditData==null ? Patients.GetPat(payPlan.PatNum) : payPlanEditData.Patient;
 			if(payPlan.PatNum==0 || patCur==null) {//Pay plan should never exist without a patnum or be null.
 				return retVal;//return an empty data table that has the correct format.
 			}
 			//Fill data table if neccessary ===============================================================================
-			List<PayPlanCharge> payPlanChargeList=PayPlanCharges.GetForPayPlan(payPlan.PayPlanNum);
-			DataTable bundledPayments=PaySplits.GetForPayPlan(payPlan.PayPlanNum);
-			List<PaySplit> payPlanSplitList=PaySplits.GetFromBundled(bundledPayments);
-			DataTable bundledClaimProcs=ClaimProcs.GetBundlesForPayPlan(payPlan.PayPlanNum);
+			List<PayPlanCharge> payPlanChargeList=payPlanEditData?.Stored.ListCharges??PayPlanCharges.GetForPayPlan(payPlan.PayPlanNum);
+			DataTable bundledPayments=payPlanEditData?.TablePaySplits??PaySplits.GetForPayPlan(payPlan.PayPlanNum);
+			List<PaySplit> payPlanSplitList=payPlanEditData?.ListPaySplits.ToList()??PaySplits.GetFromBundled(bundledPayments);
+			DataTable bundledClaimProcs=payPlanEditData?.TableInsurancePayments??ClaimProcs.GetBundlesForPayPlan(payPlan.PayPlanNum);
 			int count=0;//used to set Note decription
 						//===payplan charges===
 			for(int i = 0;i<payPlanChargeList.Count;i++) {
@@ -590,21 +591,23 @@ namespace OpenPmsDentalBusiness.SheetFramework {
 
 		private static DataTable GetTable_DynamicPayPlanMain(Sheet sheet) {
 			PayPlan payPlan=(PayPlan)SheetParameter.GetParamByName(sheet.Parameters,"payplan").ParamValue;
-			List<PayPlanCharge> listPayPlanCharges=PayPlanCharges.GetForPayPlan(payPlan.PayPlanNum);
-			List<PayPlanLink> listPayPlanLinks=PayPlanLinks.GetListForPayplan(payPlan.PayPlanNum);
-			PayPlanTerms terms=PayPlanEdit.GetPayPlanTerms(payPlan,listPayPlanLinks);
-			Family family=Patients.GetFamily(payPlan.PatNum);
+			DynamicPaymentPlanModuleData moduleData=Api.Ledger.PayPlanSheetData.Of(sheet)?.PlanData.ToModuleData(payPlan);//READS-PAYMENTS: read through the OpenPMS API
+			PayPlanFacts payPlanFacts=moduleData?.Facts;
+			List<PayPlanCharge> listPayPlanCharges=moduleData?.ListPayPlanChargesDb??PayPlanCharges.GetForPayPlan(payPlan.PayPlanNum);
+			List<PayPlanLink> listPayPlanLinks=moduleData?.ListPayPlanLinks??PayPlanLinks.GetListForPayplan(payPlan.PayPlanNum);
+			PayPlanTerms terms=PayPlanEdit.GetPayPlanTerms(payPlan,listPayPlanLinks,payPlanFacts);
+			Family family=moduleData?.Family??Patients.GetFamily(payPlan.PatNum);
 			List<PayPlanCharge> listExpectedCharges;
 			if(SheetParameter.GetParamByName(sheet.Parameters,ParamPayPlanChargesToCome)?.ParamValue is List<PayPlanCharge> listChargesToCome) {
 				listExpectedCharges=listChargesToCome.Select(x => x.Copy()).ToList();
 			}
 			else {
-				listExpectedCharges=PayPlanEdit.GetListExpectedCharges(listPayPlanCharges,terms,family,listPayPlanLinks,payPlan,false);
+				listExpectedCharges=PayPlanEdit.GetListExpectedCharges(listPayPlanCharges,terms,family,listPayPlanLinks,payPlan,false,payPlanFacts:payPlanFacts);
 			}
 			bool hasExpectedChargesAwaitingCompletion=false;
 			if(payPlan.DynamicPayPlanTPOption==DynamicPayPlanTPOptions.AwaitComplete) {
 				List<PayPlanCharge> listExpectedPayPlanChargesAwaitingCompletion=PayPlanEdit.GetListExpectedChargesAwaitingCompletion(listPayPlanCharges
-				,terms,family,listPayPlanLinks,payPlan,false);
+				,terms,family,listPayPlanLinks,payPlan,false,payPlanFacts:payPlanFacts);
 				if(listExpectedPayPlanChargesAwaitingCompletion.Count>0) {
 					hasExpectedChargesAwaitingCompletion=true;
 				}
@@ -627,14 +630,14 @@ namespace OpenPmsDentalBusiness.SheetFramework {
 				new DataColumn("Type",typeof(string)),
 				new DataColumn("paramIsBold",typeof(bool)),
 			});
-			Patient patCur=Patients.GetPat(payPlan.PatNum);
+			Patient patCur=moduleData==null ? Patients.GetPat(payPlan.PatNum) : moduleData.Patient;
 			if(payPlan.PatNum==0 || patCur==null) {//Pay plan should never exist without a patnum or be null.
 				return dataTablePayPlan;//return an empty data table that has the correct format.
 			}
 			//Fill data table if neccessary ===============================================================================
-			List<PaySplit> listPaySplits=PaySplits.GetForPayPlans(new List<long>(){ payPlan.PayPlanNum });
+			List<PaySplit> listPaySplits=moduleData?.ListPaySplits??PaySplits.GetForPayPlans(new List<long>(){ payPlan.PayPlanNum });
 			//=============This is where you need to merge the rows for Pay Plan Charges and Pay Plan Splits==============================
-			PayPlanEdit.AddRowsForDynamicPayPlanDT(dataTablePayPlan,payPlan,listPayPlanCharges,listPaySplits,hasExpectedChargesAwaitingCompletion);
+			PayPlanEdit.AddRowsForDynamicPayPlanDT(dataTablePayPlan,payPlan,listPayPlanCharges,listPaySplits,hasExpectedChargesAwaitingCompletion,payPlanFacts);
 			//Calculate running totals and add to sortRetVal DataTable ===============================================================================
 			double totPrincipal=0;
 			double totInterest=0;
