@@ -76,6 +76,20 @@ namespace ApiTrialTests.Actions {
 				Press(form,"butSavePayment_Click");
 			})) { Permission=EnumPermType.InsPayEdit },
 			new TrialAction("A supplemental payment for the crown",ArrangePaid,PaySupplemental) { Permission=EnumPermType.InsPayCreate },
+			#region A plan whose group number is not known to the database (NULL): what insurance paid goes into the blue book with it
+			new TrialAction("By Procedure: both procedures are paid by a plan whose group number is NULL",x => ArrangeWithoutGroup(x,ArrangeSent),PayByProcedure) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("What insurance paid is corrected in the row of Edit Claim, and the plan's group number is NULL",x => ArrangeWithoutGroup(x,ArrangePaid),x => Edit(x,form => {
+				TypeInRow(x,form,"crown",("Ins Pay","450"),("Write-off","50"));
+				Press(form,"butSavePayment_Click");
+			})) { Permission=EnumPermType.InsPayEdit },
+			new TrialAction("Payments are typed into the rows of Edit Claim and saved with the claim, and the plan's group number is NULL",x => ArrangeWithoutGroup(x,ArrangeSent),x => Edit(x,form => {
+				TypeInRow(x,form,"filling",("Ins Pay","100"));
+				TypeInRow(x,form,"crown",("Ins Pay","500"));
+			})) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("A supplemental payment of a plan whose group number is NULL",x => ArrangeWithoutGroup(x,ArrangePaid),PaySupplemental) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("The note of a paid claim is changed, and the plan's group number is NULL",x => ArrangeWithoutGroup(x,ArrangePaid),x => Edit(x,form => Type(form,"textNote","Example note"))) {
+				Permission=EnumPermType.ClaimSentEdit },
+			#endregion A plan whose group number is not known to the database (NULL): what insurance paid goes into the blue book with it
 			new TrialAction("A payment as a total",ArrangeSent,x => {
 				On(x,nameof(FormClaimProc),form => {
 					Type(form,"textInsPayAmt","600");
@@ -195,6 +209,11 @@ namespace ApiTrialTests.Actions {
 				SelectRows(form);
 				Press(form,"butPayProc_Click");
 			});
+		}
+
+		private static void ArrangeWithoutGroup(TrialContext trialContext,Action<TrialContext> arrange) {
+			arrange(trialContext);
+			DataCore.NonQ("UPDATE insplan INNER JOIN claim ON claim.PlanNum=insplan.PlanNum SET insplan.GroupNum=NULL,insplan.PlanType='',insplan.IsBlueBookEnabled=1 WHERE claim.ClaimNum="+POut.Long(trialContext.Keys["claim"]));
 		}
 
 		private static void PaySupplemental(TrialContext trialContext) {

@@ -197,3 +197,23 @@ INSERT INTO procedurelog (ProcNum,PatNum,AptNum,ProcDate,ProcFee,ProcStatus,Prov
 INSERT INTO sheetdef (SheetDefNum,Description,SheetType,FontSize,FontName,Width,Height,DateTCreated) VALUES (8000091,'Sample letter with a tooth chart',8,9,'Arial',850,1100,NOW());
 INSERT INTO sheetfielddef (SheetFieldDefNum,SheetDefNum,FieldType,FieldName,FieldValue,FontSize,FontName,XPos,YPos,Width,Height,RadioButtonValue,RadioButtonGroup,ReportableName,UiLabelMobile,UiLabelMobileRadioButton,Language)
   VALUES (8000091,8000091,11,'toothChart','',0,'',100,300,500,370,'','','','','','');
+/* A plan without a group number (NULL, not empty) with two claims: one paid, which the blue book has, and one that waits to be sent. */
+SET @readcarrier=(SELECT CarrierNum FROM insplan WHERE PlanNum=@eraplan);
+INSERT INTO patient (PatNum,LName,FName,Birthdate,Guarantor,PriProv,ClinicNum) VALUES (8000901,'Example','Nia','1984-03-09',8000901,1,6000001);
+INSERT INTO insplan (PlanNum,GroupName,GroupNum,PlanType,CarrierNum,ClaimFormNum,IsBlueBookEnabled) VALUES (8000901,'Sample group',NULL,'',@readcarrier,(SELECT MIN(ClaimFormNum) FROM claimform),1);
+INSERT INTO inssub (InsSubNum,PlanNum,Subscriber,SubscriberID,DateEffective) VALUES (8000901,8000901,8000901,'N901','2025-02-01');
+INSERT INTO patplan (PatPlanNum,PatNum,Ordinal,Relationship,InsSubNum) VALUES (8000901,8000901,1,0,8000901);
+INSERT INTO procedurelog (ProcNum,PatNum,ProcDate,DateEntryC,ProcFee,ProcStatus,ProvNum,ClinicNum,CodeNum,ToothNum,Surf,UnitQty) VALUES
+  (8000901,8000901,@readday-INTERVAL 22 DAY,@readday-INTERVAL 22 DAY,100,2,1,6000001,(SELECT MIN(CodeNum) FROM procedurecode WHERE ProcCode='D0120'),'','',1),
+  (8000902,8000901,@readday-INTERVAL 4 DAY,@readday-INTERVAL 4 DAY,200,2,1,6000001,(SELECT MIN(CodeNum) FROM procedurecode WHERE ProcCode='D1110'),'','',1);
+INSERT INTO claim (ClaimNum,PatNum,DateService,DateSent,DateSentOrig,ClaimStatus,DateReceived,PlanNum,InsSubNum,ProvTreat,ProvBill,ClaimFee,InsPayEst,InsPayAmt,WriteOff,ClaimType,ClinicNum,ClaimIdentifier,SecDateEntry) VALUES
+  (8000901,8000901,@readday-INTERVAL 22 DAY,@readday-INTERVAL 21 DAY,@readday-INTERVAL 21 DAY,'R',@readday-INTERVAL 8 DAY,8000901,8000901,1,1,100,80,80,0,'P',6000001,'8000901/8000901',@readday-INTERVAL 22 DAY),
+  (8000902,8000901,@readday-INTERVAL 4 DAY,'0001-01-01','0001-01-01','W','0001-01-01',8000901,8000901,1,1,200,160,0,0,'P',6000001,'8000901/8000902',@readday-INTERVAL 4 DAY);
+INSERT INTO claimproc (ClaimProcNum,ProcNum,ClaimNum,PatNum,ProvNum,FeeBilled,InsPayEst,InsPayAmt,WriteOff,Status,ClaimPaymentNum,PaymentRow,PlanNum,InsSubNum,DateCP,ProcDate,DateEntry,SecDateEntry,CodeSent,Percentage,
+  BaseEst,InsEstTotal,PercentOverride,CopayAmt,CopayOverride,AllowedOverride,DedEst,DedEstOverride,InsEstTotalOverride,PaidOtherIns,PaidOtherInsOverride,WriteOffEst,WriteOffEstOverride,ClinicNum,LineNumber,Etrans835AttachNum) VALUES
+  (8000901,8000901,8000901,8000901,1,100,80,80,0,1,0,0,8000901,8000901,@readday-INTERVAL 8 DAY,@readday-INTERVAL 22 DAY,@readday-INTERVAL 8 DAY,@readday-INTERVAL 22 DAY,'D0120',80,
+    80,80,-1,-1,-1,-1,0,-1,-1,-1,-1,-1,-1,6000001,1,0),
+  (8000902,8000902,8000902,8000901,1,200,160,0,0,0,0,0,8000901,8000901,@readday-INTERVAL 4 DAY,@readday-INTERVAL 4 DAY,'0001-01-01',@readday-INTERVAL 4 DAY,'D1110',80,
+    160,160,-1,-1,-1,-1,0,-1,-1,-1,-1,-1,-1,6000001,1,0);
+INSERT INTO insbluebook (InsBlueBookNum,ProcCodeNum,CarrierNum,PlanNum,GroupNum,InsPayAmt,AllowedOverride,DateTEntry,ProcNum,ProcDate,ClaimType,ClaimNum) VALUES
+  (8000901,(SELECT MIN(CodeNum) FROM procedurecode WHERE ProcCode='D0120'),@readcarrier,8000901,'',80,-1,@readday-INTERVAL 8 DAY,8000901,@readday-INTERVAL 22 DAY,'P',8000901);

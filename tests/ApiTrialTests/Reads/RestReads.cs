@@ -236,7 +236,8 @@ namespace ApiTrialTests.Reads {
 			foreach(long clinicNum in listClinicNums) {
 				Appointment appointment=new Appointment { PatNum=patNum,ProvNum=provNum,ClinicNum=clinicNum };
 				foreach(long codeNum in listCodeNums) {
-					Procedure procedure=Procedures.ConstructProcedureForAppt(codeNum,appointment,patient,listPatPlans,listInsPlans,listInsSubs,funcGetFee:isLookup ? ProcedureFees.Lookup : (Func<Procedure,double>?)null);
+					Procedure procedure=isLookup ? Procedures.ConstructProcedureForAppt(codeNum,appointment,patient,ProcedureFees.Lookup)
+						: Procedures.ConstructProcedureForAppt(codeNum,appointment,patient,listPatPlans,listInsPlans,listInsSubs);
 					table.Rows.Add(ProcedureCodes.GetStringProcCode(codeNum),clinicNum,procedure.ProvNum,procedure.ProcFee.ToString("0.00",CultureInfo.InvariantCulture));
 				}
 			}
