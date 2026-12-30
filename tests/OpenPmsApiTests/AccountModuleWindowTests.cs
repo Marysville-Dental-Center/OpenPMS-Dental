@@ -290,6 +290,7 @@ namespace OpenPmsApi.Tests {
 			WindowRig.Run(() => {
 				using ModuleRig moduleRig=new ModuleRig(isApi:true);
 				moduleRig.Show(_accountDb.Anna);
+				ModulePictures.Save(moduleRig.Window,"account-shown");
 				moduleRig.ListTold.Clear();
 				using ManualResetEventSlim holdReads=new ManualResetEventSlim();
 				moduleRig.Practice!.HoldReads=holdReads;
@@ -303,6 +304,7 @@ namespace OpenPmsApi.Tests {
 				Assert.IsTrue(moduleRig.Grid("gridAccount").ListGridRows.Count>0,"The old content stays for the moment.");
 				moduleRig.Pump(700);
 				Assert.AreEqual(ScreenLoadNoticeKind.Loading,moduleRig.Notice.Kind);
+				ModulePictures.Save(moduleRig.Window,"account-loading");
 				Assert.AreEqual(0,moduleRig.Grid("gridAccount").ListGridRows.Count);
 				Assert.IsFalse(moduleRig.GetText().Contains("Sample",StringComparison.Ordinal),moduleRig.GetText());
 				Assert.AreEqual(0,moduleRig.ListTold.Count,string.Join(", ",moduleRig.ListTold));
@@ -316,6 +318,7 @@ namespace OpenPmsApi.Tests {
 				moduleRig.Practice.IsDown=true;
 				moduleRig.Module.ModuleSelected(_accountDb.Anna.PatNum);
 				moduleRig.WaitUntil(() => moduleRig.Notice.Text.StartsWith("The account cannot be shown now.",StringComparison.Ordinal),"the reason");
+				ModulePictures.Save(moduleRig.Window,"account-no-answer");
 				Assert.AreEqual(0,moduleRig.Grid("gridAccount").ListGridRows.Count);
 				moduleRig.Practice.IsDown=false;
 				moduleRig.WaitShown();

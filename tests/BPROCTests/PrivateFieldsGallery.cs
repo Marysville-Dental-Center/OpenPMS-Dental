@@ -67,7 +67,11 @@ namespace BPROCTests {
 						using FormMedLabEdit formMedLabEdit=new FormMedLabEdit { PatCur=patient,ListMedLabs=new List<MedLab> { medLab } };
 						Draw(formMedLabEdit,Name("2-medlab"),percent);
 						using FormInfobutton formInfobutton=new FormInfobutton { PatientCur=patient.Copy() };
-						Draw(formInfobutton,Name("3-infobutton"),percent);
+						Draw(formInfobutton,Name("3-infobutton"),percent,() => {
+							foreach((string name,string text) in new[] { ("textProvName","Example Provider"),("textProvID",""),("textOrgName","Example Practice") }) {
+								WindowRig.Get<Control>(formInfobutton,name).Text=text;
+							}
+						});
 						using FormScreenEdit formScreenEdit=new FormScreenEdit { ScreenGroupCur=new ScreenGroup { Description="Sample school" },ScreenPatCur=new ScreenPat { PatNum=patient.PatNum },
 							ScreenCur=new OpenPmsDentalBusiness.Screen { Birthdate=patient.Birthdate,Age=42,Comments="" } };
 						Draw(formScreenEdit,Name("4-edit-screening"),percent);

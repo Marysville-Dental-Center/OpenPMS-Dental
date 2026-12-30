@@ -467,6 +467,7 @@ namespace OpenPmsApi.Tests {
 			WindowRig.Run(() => {
 				using ModuleRig moduleRig=new ModuleRig(isApi:true);
 				moduleRig.Show(_chartDb.Anna);
+				ModulePictures.Save(moduleRig.FormMain,"chart-shown");
 				moduleRig.ListTold.Clear();
 				using ManualResetEventSlim holdReads=new ManualResetEventSlim();
 				moduleRig.Practice!.HoldReads=holdReads;
@@ -480,6 +481,7 @@ namespace OpenPmsApi.Tests {
 				moduleRig.Pump(700);
 				Assert.AreEqual(ScreenLoadNoticeKind.Loading,moduleRig.Notice.Kind);
 				Assert.AreEqual("Loading...",moduleRig.Notice.Text);
+				ModulePictures.Save(moduleRig.FormMain,"chart-loading");
 				Assert.IsFalse(moduleRig.GetText().Contains("Sample",StringComparison.Ordinal),moduleRig.GetText());
 				Assert.AreEqual(0,moduleRig.ListTold.Count,string.Join(", ",moduleRig.ListTold));
 				holdReads.Set();
@@ -492,6 +494,7 @@ namespace OpenPmsApi.Tests {
 				moduleRig.Practice.IsDown=true;
 				moduleRig.Module.ModuleSelected(_chartDb.Anna.PatNum);
 				moduleRig.WaitUntil(() => moduleRig.Notice.Text.StartsWith("The chart cannot be shown now.",StringComparison.Ordinal),"the reason");
+				ModulePictures.Save(moduleRig.FormMain,"chart-no-answer");
 				Assert.IsNull(moduleRig.Module.Pd.Patient);
 				moduleRig.Practice.IsDown=false;
 				moduleRig.WaitShown();
