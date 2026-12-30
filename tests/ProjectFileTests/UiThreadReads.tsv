@@ -25,6 +25,7 @@
 # Added on purpose since (batch 127, no read): ControlAppt asks whether patients are read through the OpenPMS API, FormApptEdit makes the description out of what it has, FormClearinghouseEdit and FrmPatientAddAll save.
 # Added on purpose since (batch 127): FormEhrLabOrders counts, after it has saved an order that was another patient's, the images that stay with that patient; it goes with the database's way.
 # Added on purpose since (batch 127, READS-SETUP): the lists in memory from the OpenPMS API are without payroll and tax numbers, so FormEmployeeSelect, FormSetupWizard and the Setup Wizard's pages for employees and providers read the rows whole, under a progress window.
+# Added on purpose since (batch 128): FormClaimPayBatch compares the payment's EOBs before and after its EOB window, for its line in the Audit Trail, on the database's way only; FormPractice and FormRpStatement ask for the practice's bank number as before (PreferenceReads.Get), which is a read of the generated client now and so is counted.
 AccountChargeRunL	2
 AiDental	1
 Allocator	2
@@ -164,7 +165,7 @@ FormClaimCustomTrackingUpdate	1
 FormClaimEdit	56
 FormClaimFormEdit	2
 FormClaimOverpay	2
-FormClaimPayBatch	10
+FormClaimPayBatch	11
 FormClaimPayEdit	5
 FormClaimPayEditOld	2
 FormClaimPayList	2
@@ -429,6 +430,7 @@ FormPharmacyEdit	1
 FormPlansForFamily	2
 FormPopupDisplay	2
 FormPopupsForFam	1
+FormPractice	1
 FormPredeterminationSetup	3
 FormPreferences	1
 FormProcBandingSelect	1
@@ -542,7 +544,7 @@ FormRpReferralAnalysis	1
 FormRpReferrals	2
 FormRpRouting	1
 FormRpServiceDateView	3
-FormRpStatement	1
+FormRpStatement	2
 FormRpTreatPlanPresentationStatistics	1
 FormRpTreatmentFinder	4
 FormRpUdsPlus	2
