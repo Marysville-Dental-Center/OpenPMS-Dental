@@ -86,6 +86,7 @@ namespace ApiTrialTests {
 			foreach((string key,string text) in new[] { ("butPrint","Print"),("butDelete","Delete"),("butSend","Send"),("ToolBarMain:Email","Send Email"),("menu:File > Log Off","Log Off"),("butCharge","Charge") }) {
 				Assert.AreNotEqual("",GetWhy(key,text),key);
 			}
+			Assert.AreEqual("",NotPressed.GetWhy(listNotPressed,"FormOpenDental",new Clickable { Key="ControlManage/butSendClaims",Text="Send Claims" }),"it only opens a window");
 			foreach((string key,string text) in new[] { ("butOK","OK"),("butAdd","Add"),("menu:Setup > Definitions","Definitions"),("menu:Setup > Printers","Printers"),("ToolBarMain:Recall","Recall"),
 				("module:Account","") }) {
 				Assert.AreEqual("",GetWhy(key,text),key);

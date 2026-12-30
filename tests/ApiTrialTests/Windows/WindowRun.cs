@@ -140,7 +140,12 @@ namespace ApiTrialTests.Windows {
 			using MySqlConnection mySqlConnection=_trialDatabaseAddress.Open();
 			//The monthly question about backups would stand before the main window.
 			using MySqlCommand mySqlCommand=new MySqlCommand("UPDATE userod SET Password=@password WHERE UserName=@name;"
-				+"UPDATE preference SET ValueString=DATE_FORMAT(CURDATE(),'%Y-%m-%d') WHERE PrefName='BackupReminderLastDateRun'",mySqlConnection);
+				+"UPDATE preference SET ValueString=DATE_FORMAT(CURDATE(),'%Y-%m-%d') WHERE PrefName='BackupReminderLastDateRun';"
+				//Setup > Show Features: everything, so that its menus and buttons are there.
+				+"UPDATE preference SET ValueString='0' WHERE PrefName IN('EasyHideCapitation','EasyHideMedicaid','EasyHidePublicHealth','EasyHideDentalSchools','EasyHideHospitals','EasyHideInsurance',"
+				+"'EasyHideClinical','EasyHideRepeatCharges','EasyBasicModules');"
+				+"UPDATE preference SET ValueString='1' WHERE PrefName IN('ShowFeatureEhr','ShowFeatureMedicalInsurance','ShowFeatureSuperfamilies','ShowFeaturePatientClone','ShowFeatureEnterprise',"
+				+"'ShowFeatureReactivations','ShowFeeSchedGroups','EraShowControlIdFilter','ChildDaycare')",mySqlConnection);
 			mySqlCommand.Parameters.AddWithValue("@password",Authentication.GenerateLoginDetails(PASSWORD,HashTypes.SHA3_512).ToString());
 			mySqlCommand.Parameters.AddWithValue("@name",UserName);
 			mySqlCommand.ExecuteNonQuery();
@@ -244,7 +249,7 @@ namespace ApiTrialTests.Windows {
 					string.Join(" || ",crawlLine.Requests) }.Select(Field))+"\r\n");
 			}
 			File.WriteAllText(Path.Combine(_folder,"Windows-presses.tsv"),stringBuilder.ToString(),new UTF8Encoding(true));
-			File.WriteAllText(Path.Combine(_folder,"Windows-routed.txt"),DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss",CultureInfo.InvariantCulture)+"\r\n"+this+"\r\n");
+			File.WriteAllText(Path.Combine(_folder,"Windows-routed"+(UserName==TrialUser.Administrator ? "" : "-"+UserName)+".txt"),DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss",CultureInfo.InvariantCulture)+"\r\n"+this+"\r\n");
 			return path;
 		}
 

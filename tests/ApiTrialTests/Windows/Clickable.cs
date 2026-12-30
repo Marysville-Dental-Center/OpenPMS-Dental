@@ -35,7 +35,7 @@ namespace ApiTrialTests.Windows {
 		}
 	}
 
-	///<summary>A line of notpressed.tsv: nothing of it is done in a run, and the result says so.</summary>
+	///<summary>A line of notpressed.tsv: nothing of it is done in a run, and the result says so. "-" as the reason: it is pressed, whatever the lines after it say.</summary>
 	public sealed class NotPressed {
 		private readonly Regex _regexWindow;
 		private readonly Regex _regexWhat;
@@ -53,7 +53,8 @@ namespace ApiTrialTests.Windows {
 
 		///<summary>"" for what may be pressed.</summary>
 		public static string GetWhy(IEnumerable<NotPressed> notPressed,string window,Clickable clickable) {
-			return notPressed.FirstOrDefault(x => x._regexWindow.IsMatch(window) && (x._regexWhat.IsMatch(clickable.Key) || x._regexWhat.IsMatch(clickable.Text)))?.Why??"";
+			string why=notPressed.FirstOrDefault(x => x._regexWindow.IsMatch(window) && (x._regexWhat.IsMatch(clickable.Key) || x._regexWhat.IsMatch(clickable.Text)))?.Why??"";
+			return why=="-" ? "" : why;
 		}
 	}
 
