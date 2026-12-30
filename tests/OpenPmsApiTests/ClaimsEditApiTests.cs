@@ -660,10 +660,10 @@ namespace OpenPmsApi.Tests {
 			//nothing attached: no order
 			Assert.AreEqual(0,B.ClaimsEditRouted.AttachClaimsInOne(90,new long[] { 82 },4,() => new long[] { 70 }).Count);
 			Assert.AreEqual(1,Fake.Calls.Count(x => x.OperationId=="setClaimPaymentRowOrder"));
+			Fake.AnswerProblem("attachClaimsToClaimPayment",409,"conflict","The payment is on a deposit.");//the call after the next
 			//attached, but what is on the payment has no answer: no claim is said to have nothing
 			CollectionAssert.AreEqual(new long[] { 82 },B.ClaimsEditRouted.AttachClaimsInOne(90,new long[] { 82 },4,() => throw new ApiException("getClaimPaymentEdit",0,"","","No answer.")));
 			//refused: told, never taken for "nothing to attach"
-			Fake.AnswerProblem("attachClaimsToClaimPayment",409,"conflict","The payment is on a deposit.");
 			Assert.ThrowsExactly<ApiException>(() => B.ClaimsEditRouted.AttachClaimsInOne(90,new long[] { 82 },4,() => throw new InvalidOperationException("not read")));
 		}
 
