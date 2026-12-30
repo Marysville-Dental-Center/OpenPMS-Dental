@@ -95,6 +95,36 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("Out\\old.pdf",listEmailAttaches[1].ActualFileName,"One that is stored stays.");
 		}
 
+		///<summary>Images on an SFTP server: the API puts an e-mail's file there. This computer connects to no store (here there is none, and a call would fail).</summary>
+		[TestMethod]
+		public void WithACloudStore_ThisComputerWritesNothingThere() {
+			Start(ApiArea.Email);
+			ServeUpload();
+			B.Pref pref=B.Prefs.GetOne(B.PrefName.AtoZfolderUsed);
+			B.Prefs.UpdateValueForKey(new B.Pref { PrefNum=pref.PrefNum,PrefName=pref.PrefName,ValueString=((int)B.DataStorageType.SftpAtoZ).ToString() });
+			try {
+				Assert.IsTrue(B.FileIO.FileAtoZ.IsInCloud("/Images/A/Sample1/a.png"));
+				string pathTemp=B.PrefC.GetRandomTempFile(".pdf");
+				File.WriteAllBytes(pathTemp,_arrayFile);
+				_listPaths.Add(pathTemp);
+				string nameOfWindow="20260304"+Guid.NewGuid().ToString("N")+".pdf";
+				string pathOfWindow=OpenPmsDental.FileAtoZ.CombinePaths(B.EmailAttaches.GetAttachPath(),nameOfWindow);
+				_listPaths.Add(pathOfWindow);
+				OpenPmsDental.FileAtoZ.Copy(pathTemp,pathOfWindow,B.FileAtoZSourceDestination.LocalToAtoZ);//as Payment does with a receipt
+				Assert.IsTrue(File.Exists(pathOfWindow));
+				List<B.EmailAttach> listEmailAttaches=new List<B.EmailAttach> { new B.EmailAttach { DisplayedFileName="Receipt.pdf",ActualFileName=nameOfWindow } };
+				ApiEmail.MoveUnallocatedAttaches(ApiEmail.GetClient(),listEmailAttaches);
+				Assert.AreEqual(1,_kit.Api.ListFiles.Count);
+				string path=B.StoredFiles.TryGetAttachPath(listEmailAttaches[0])!;
+				_listPaths.Add(path);
+				Assert.IsTrue(B.FileIO.FileAtoZ.Exists(path));
+				CollectionAssert.AreEqual(_arrayFile,B.FileIO.FileAtoZ.ReadAllBytes(path));
+			}
+			finally {
+				B.Prefs.UpdateValueForKey(pref);
+			}
+		}
+
 		[TestMethod]
 		public void AStoredFile_IsReadOnce_AndOneThatIsGoneIsNotFound() {
 			Start(ApiArea.Email);

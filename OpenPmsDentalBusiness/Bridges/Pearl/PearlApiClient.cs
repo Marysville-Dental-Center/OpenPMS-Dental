@@ -42,6 +42,14 @@ namespace OpenPmsDentalBusiness.Pearl {
 			}
 		}
 
+		///<summary>With the program link's own client ID and secret, which are read only when a new token is needed (READS-SETUP: the OpenPMS API is asked for the secret then).</summary>
+		private void RefreshAuthTokenOfLink() {
+			if(DateTime_.Now<_dateTimeLastAuthTokenRefresh) {
+				return;
+			}
+			RefreshAuthTokenIfNeeded(ProgramProperties.GetPropVal(ProgramName.Pearl,Bridges.Pearl.PEARL_CLIENT_ID_PROPERTY),VendorDirect.ProgramLinks.ProgramLinkSecrets.GetPearlClientSecret());
+		}
+
 		///<summary>PLAIN-READS: Pearl gets the birth date from every user, as each program link sends what it sends (owner, 2026-12-28).</summary>
 		private static Patient GetPatientForLink(Patient patient) {
 			return patient.IsBirthdateTold ? patient : Api.ProgramLinks.BridgeReads.AskPatient(Programs.GetCur(ProgramName.Pearl),patient.PatNum,isOriginalOfClone:false)??patient;
@@ -52,15 +60,13 @@ namespace OpenPmsDentalBusiness.Pearl {
 			if(bitmap==null) {
 				return null;
 			}
-			string clientId=ProgramProperties.GetPropVal(ProgramName.Pearl,Bridges.Pearl.PEARL_CLIENT_ID_PROPERTY);
-			string clientSecret=VendorDirect.ProgramLinks.ProgramLinkSecrets.GetPearlClientSecret();
 			string officeId=ProgramProperties.GetPropVal(ProgramName.Pearl,Bridges.Pearl.PEARL_OFFICE_ID_PROPERTY);
 			string organizationId=ProgramProperties.GetPropVal(ProgramName.Pearl,Bridges.Pearl.PEARL_ORGANIZATION_ID_PROPERTY);
 			string requestId=Guid.NewGuid().ToString();
 			PearlRequest pearlRequest=new PearlRequest();
 			pearlRequest.RequestId=requestId;
 			pearlRequest.DocNum=docNum;
-			RefreshAuthTokenIfNeeded(clientId,clientSecret);
+			RefreshAuthTokenOfLink();
 			ImageResponse imageResponse=GetAwsPresignedUrlInfo(new ImageRequest() {
 				request_id=requestId,
 				extension=".jpg",//ImageFormat.Jpeg below for temp image path
@@ -99,8 +105,7 @@ namespace OpenPmsDentalBusiness.Pearl {
 			}
 			string organizationId=ProgramProperties.GetPropVal(ProgramName.Pearl,Bridges.Pearl.PEARL_ORGANIZATION_ID_PROPERTY);
 			//V-PEARL1: a request polled again (timed out, processing failed) may not have been uploaded in this session, so there may be no token yet.
-			RefreshAuthTokenIfNeeded(ProgramProperties.GetPropVal(ProgramName.Pearl,Bridges.Pearl.PEARL_CLIENT_ID_PROPERTY),
-				VendorDirect.ProgramLinks.ProgramLinkSecrets.GetPearlClientSecret());
+			RefreshAuthTokenOfLink();
 			Result result=GetImageByRequestId(organizationId,requestId).result;
 			return result;
 		}

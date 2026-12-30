@@ -335,6 +335,32 @@ namespace OpenPmsApi.Tests {
 			Assert.Throws<ApiException>(() => XChargeTokenCheck.GetNumsOfPatient(7),"The window says so and keeps its list: no card is taken for deleted.");
 		}
 
+		///<summary>Keys whose row has no mark are not told either: the service goes by the name. For a call that this computer makes it is asked for them; the two whose connection is still to be rebuilt (O-10)
+		///ask nobody.</summary>
+		[TestMethod]
+		public void KeysThatAreHiddenByTheirName_AreAskedForWhenThisComputerMakesTheCall() {
+			B.Program program=AddLink(B.ProgramName.DentalTekSmartOfficePhone,ProgramLinkSecrets.DescDentalTekApiToken);
+			AddLink(B.ProgramName.DemandForce,ProgramLinkSecrets.DescDemandForceLicenseKey);
+			AddLink(B.ProgramName.Pearl,B.Bridges.Pearl.PEARL_CLIENT_SECRET_PROPERTY);
+			AddLink(B.ProgramName.CallFire,ProgramLinkSecrets.DescCallFireKey);
+			B.Program programDivvy=AddLink(B.ProgramName.Divvy,ProgramLinkSecrets.DescDivvyApiKey);
+			_listProperties.Add(UntoldSettings.Make(_listProperties.Count+1,programDivvy.ProgramNum,ProgramLinkSecrets.DescDivvyPassword,0));
+			FillCaches();
+			_kit.Api.Serve(ApiOperations.ShowProgramLinkCredentials,call => new JsonObject { ["ProgName"]="Any",["ClinicNum"]=0,["ApiKey"]=SECRET });
+			_kit.TakeRequests();
+			Assert.AreEqual(SECRET,ProgramLinkCredentialsL.GetApiKey(program,ProgramLinkSecrets.DescDentalTekApiToken));
+			Assert.AreEqual(SECRET,ProgramLinkSecrets.GetDemandForceLicenseKey());
+			Assert.AreEqual(SECRET,ProgramLinkSecrets.GetPearlClientSecret());
+			CollectionAssert.AreEqual(new[] { "POST /programs/1/Credentials","POST /programs/2/Credentials","POST /programs/3/Credentials" },_kit.TakeRequests());
+			Assert.AreEqual("||",ProgramLinkSecrets.GetCallFireKey()+"|"+ProgramLinkSecrets.GetDivvyApiKey()+"|"+ProgramLinkSecrets.GetDivvyPassword());
+			Assert.AreEqual(0,_kit.TakeRequests().Count);
+			//A service that doesn't hand them out yet: nothing is dialled, and staff read why.
+			_kit.Api.Serve(ApiOperations.ShowProgramLinkCredentials,call => throw new FakeSetupListsApi.Refusal(409,"by_server","This link has no credentials here."));
+			Assert.IsNull(ProgramLinkCredentialsL.GetApiKey(program,ProgramLinkSecrets.DescDentalTekApiToken));
+			StringAssert.Contains(_listMessages.Single(),"was not started:");
+			Assert.AreEqual("by_server",Assert.ThrowsExactly<ApiException>(() => ProgramLinkSecrets.GetDemandForceLicenseKey()).Code);
+		}
+
 		///<summary>XVWeb: the server signs in and answers a token for the address, anew for each start. Without one the viewer is opened as well, and asks for its own sign-in.</summary>
 		[TestMethod]
 		public void AToken_IsAskedForEachStart_AndNoneStopsNothing() {

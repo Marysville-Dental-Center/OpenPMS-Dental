@@ -68,9 +68,10 @@ namespace OpenPmsDental {
 			bool isLocalFileSelected=false;
 			OpenFileDialog openFileDialog=new OpenFileDialog();
 			openFileDialog.Multiselect=true;
-			if(patient != null && PrefC.AtoZfolderUsed != DataStorageType.InDatabase) {
+			bool isInCloud=CloudStorage.IsCloudStorage && !OpenPmsDentalBusiness.Api.Email.EmailAttachStore.IsOn;//READS-SETUP: through the OpenPMS API this computer doesn't reach the store
+			if(patient != null && PrefC.AtoZfolderUsed != DataStorageType.InDatabase && (isInCloud || !CloudStorage.IsCloudStorage)) {
 				string patFolder=ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath());
-				if(CloudStorage.IsCloudStorage) {
+				if(isInCloud) {
 					using FormFilePicker formFilePicker=new FormFilePicker(patFolder);
 					if(formFilePicker.ShowDialog() != DialogResult.OK) {
 						return listEmailAttaches;
@@ -97,7 +98,7 @@ namespace OpenPmsDental {
 				listFileNames=openFileDialog.FileNames.ToList();
 			}
 			for(int i=0;i<listFileNames.Count;i++){
-				if(!CloudStorage.IsCloudStorage){
+				if(!isInCloud){
 					try {
 						listEmailAttaches.Add(EmailAttaches.CreateAttach(Path.GetFileName(listFileNames[i]),File.ReadAllBytes(listFileNames[i])));
 					}
@@ -241,7 +242,7 @@ namespace OpenPmsDental {
 				byteArray=memoryStream.ToArray();
 				bitmap.Dispose();
 			}
-			if(!CloudStorage.IsCloudStorage){
+			if(!CloudStorage.IsCloudStorage || OpenPmsDentalBusiness.Api.Email.EmailAttachStore.IsOn){
 				try {
 					emailAttach=EmailAttaches.CreateAttach(displayedFileName,byteArray);
 				}

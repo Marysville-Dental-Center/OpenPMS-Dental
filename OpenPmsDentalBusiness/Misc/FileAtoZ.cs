@@ -82,10 +82,16 @@ namespace OpenPmsDentalBusiness.FileIO {
 			Directory.CreateDirectory(CombinePaths(GetPreferredAtoZpath(),folder));
 		}
 
+		///<summary>Whether the file is in the practice's cloud store. A file in this computer's temporary folder is not, wherever the practice keeps its files: a copy that the OpenPMS API gave, or an e-mail's file
+		///that is given to it (READS-SETUP).</summary>
+		public static bool IsInCloud(string fileFullPath) {
+			return CloudStorage.IsCloudStorage && !(fileFullPath??"").Replace('/','\\').StartsWith(PrefC.GetTempFolderPath().TrimEnd('\\')+"\\",StringComparison.OrdinalIgnoreCase);
+		}
+
 		///<summary>Returns the string contents of the file. Sychronous for cloud storage.</summary>
 		public static string ReadAllText(string fileFullPath) {
 			using FileMonitorScope fileMonitorScope=FileMonitor.Begin(FileMonitorAction.Read,fileFullPath);
-			if(CloudStorage.IsCloudStorage) {
+			if(IsInCloud(fileFullPath)) {
 				byte[] byteArray=CloudStorage.Download(Path.GetDirectoryName(fileFullPath),Path.GetFileName(fileFullPath));
 				return Encoding.UTF8.GetString(byteArray);
 			}
@@ -97,7 +103,7 @@ namespace OpenPmsDentalBusiness.FileIO {
 		///<summary>Returns the byte contents of the file. Sychronous for cloud storage.</summary>
 		public static byte[] ReadAllBytes(string fileFullPath) {
 			using FileMonitorScope fileMonitorScope=FileMonitor.Begin(FileMonitorAction.Read,fileFullPath);
-			if(CloudStorage.IsCloudStorage) {
+			if(IsInCloud(fileFullPath)) {
 				byte[] byteArray=CloudStorage.Download(Path.GetDirectoryName(fileFullPath),Path.GetFileName(fileFullPath));
 				return byteArray;
 			}
@@ -109,7 +115,7 @@ namespace OpenPmsDentalBusiness.FileIO {
 		///<summary>Writes or uploads the text to the specified file name.  Sychronous for cloud storage.  Throws exceptions.</summary>
 		public static void WriteAllText(string fileFullPath,string contents) {
 			using FileMonitorScope fileMonitorScope=FileMonitor.Begin(FileMonitorAction.Write,fileFullPath);
-			if(CloudStorage.IsCloudStorage) {
+			if(IsInCloud(fileFullPath)) {
 				CloudStorage.Upload(Path.GetDirectoryName(fileFullPath),Path.GetFileName(fileFullPath),Encoding.UTF8.GetBytes(contents));
 			}
 			else {//Not cloud
@@ -128,7 +134,7 @@ namespace OpenPmsDentalBusiness.FileIO {
 		///<summary>Writes or uploads the bytes to the specified file name. Sychronous for cloud storage.</summary>
 		public static void WriteAllBytes(string fileFullPath,byte[] byteArray) {
 			using FileMonitorScope fileMonitorScope=FileMonitor.Begin(FileMonitorAction.Write,fileFullPath);
-			if(CloudStorage.IsCloudStorage) {
+			if(IsInCloud(fileFullPath)) {
 				CloudStorage.Upload(Path.GetDirectoryName(fileFullPath),Path.GetFileName(fileFullPath),byteArray);
 			}
 			else {//Not cloud
@@ -166,7 +172,7 @@ namespace OpenPmsDentalBusiness.FileIO {
 		///<summary>Returns true if the file exists.  Sychronous for cloud storage. Throws exceptions.</summary>
 		public static bool Exists(string fileFullPath) {
 			using FileMonitorScope fileMonitorScope=FileMonitor.Begin(FileMonitorAction.Exists,fileFullPath);
-			if(CloudStorage.IsCloudStorage) {
+			if(IsInCloud(fileFullPath)) {
 				return CloudStorage.FileExists(fileFullPath);
 			}
 			return File.Exists(fileFullPath);
@@ -184,7 +190,7 @@ namespace OpenPmsDentalBusiness.FileIO {
 		public static void Copy(string sourceFileName,string destinationFileName,FileAtoZSourceDestination sourceDestination,bool isFolder=false,
 			bool doOverwrite=false) {
 			using FileMonitorScope fileMonitorScope=FileMonitor.BeginTransfer(FileMonitorAction.Copy,sourceFileName,destinationFileName);
-			if(CloudStorage.IsCloudStorage) {
+			if(CloudStorage.IsCloudStorage && !IsLocalCopy(sourceFileName,destinationFileName,ref sourceDestination)) {
 				sourceFileName=CloudStorage.PathTidy(sourceFileName);
 				destinationFileName=CloudStorage.PathTidy(destinationFileName);
 				if(sourceDestination==FileAtoZSourceDestination.AtoZToAtoZ) {
@@ -209,6 +215,17 @@ namespace OpenPmsDentalBusiness.FileIO {
 			}
 		}
 
+		///<summary>For a copy of a practice with a cloud store: true when both files are on this computer. Else sourceDestination says which of them is, also for one that was meant for the store and stays here
+		///(IsInCloud).</summary>
+		public static bool IsLocalCopy(string sourceFileName,string destinationFileName,ref FileAtoZSourceDestination sourceDestination) {
+			bool isSourceHere=sourceDestination==FileAtoZSourceDestination.LocalToAtoZ || !IsInCloud(sourceFileName);
+			bool isDestinationHere=sourceDestination==FileAtoZSourceDestination.AtoZToLocal || !IsInCloud(destinationFileName);
+			if(isSourceHere!=isDestinationHere) {
+				sourceDestination=isSourceHere ? FileAtoZSourceDestination.LocalToAtoZ : FileAtoZSourceDestination.AtoZToLocal;
+			}
+			return isSourceHere && isDestinationHere;
+		}
+
 		public static void Move(string sourceFileFullPath,string destinationFileFullPath) {
 			using FileMonitorScope fileMonitorScope=FileMonitor.BeginTransfer(FileMonitorAction.Move,sourceFileFullPath,destinationFileFullPath);
 			if(CloudStorage.IsCloudStorage) {
@@ -222,7 +239,7 @@ namespace OpenPmsDentalBusiness.FileIO {
 		///<summary>Deletes the file. Sychronous for cloud storage.</summary>
 		public static void Delete(string fileFullPath) {
 			using FileMonitorScope fileMonitorScope=FileMonitor.Begin(FileMonitorAction.Delete,fileFullPath);
-			if(CloudStorage.IsCloudStorage) {
+			if(IsInCloud(fileFullPath)) {
 				CloudStorage.Delete(fileFullPath);
 			}
 			else {
@@ -250,7 +267,7 @@ namespace OpenPmsDentalBusiness.FileIO {
 		///<summary>Returns null if the the image could not be downloaded. Sychronous.</summary>
 		public static Bitmap GetImage(string imagePath) {
 			using FileMonitorScope fileMonitorScope=FileMonitor.Begin(FileMonitorAction.Read,imagePath);
-			if(CloudStorage.IsCloudStorage) {
+			if(IsInCloud(imagePath)) {
 				byte[] byteArray=CloudStorage.Download(Path.GetDirectoryName(imagePath),Path.GetFileName(imagePath));
 				if(byteArray==null || byteArray.Length<2){
 					return null;

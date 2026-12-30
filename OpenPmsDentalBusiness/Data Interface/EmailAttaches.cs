@@ -104,7 +104,7 @@ namespace OpenPmsDentalBusiness{
 			if(isOutbound) {
 				subDir="Out";
 			}			
-			if(!CloudStorage.IsCloudStorage && !Directory.Exists(ODFileUtils.CombinePaths(attachDir,subDir))) {
+			if(!FileAtoZ.IsInCloud(attachDir) && !Directory.Exists(ODFileUtils.CombinePaths(attachDir,subDir))) {
 				Directory.CreateDirectory(ODFileUtils.CombinePaths(attachDir,subDir));
 			}
 			if(String.IsNullOrEmpty(actualFileName)) {

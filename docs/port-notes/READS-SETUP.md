@@ -328,6 +328,8 @@ A list in memory from the API is without passwords, keys and some numbers ([READ
 | USPS address validation, Test; the check of a patient's address | stopped at the Consumer Secret | `testPostalAddressCheck` and `checkPostalAddress`: this computer asks the postal service nothing (`PostalAddressCalls`) |
 | The setups of X-Charge, Global Payments V1, PayConnect and PaySimple | stopped when they opened, at the password or key | "(not shown)", as in section 12: blank keeps what is stored, and it counts as filled in |
 | Data Paths with images on an SFTP server | stopped at the password | "(not shown)"; Clear, then type another one. Nothing is checked when the folder is as it was; for another one the password is typed again |
+| DentalTek, DemandForce, Pearl | stopped at the key, whose row has no mark: the service hides it by its name | the service is asked for it for each call (each sign-in at Pearl); while it doesn't hand it out, staff read why |
+| CallFire, Divvy | stopped at the key | the message that nothing was sent, as before: both connections are still to be rebuilt |
 | XVWeb | stopped at the password | the server signs in (`getProgramLinkToken`); without a token the viewer opens and asks for its own sign-in |
 
 **What differs in the four card setups** while a password or key is not told:
@@ -360,8 +362,9 @@ Read through the service, a computer needs no folder of the practice for these f
 - **Not sent after all:** the service removes a file that no message and no template names after 7 days.
 - **After a refusal** the same file is sent by the same key again, so that there is one, not two.
 - **A file that can't be read** is said when somebody opens it. The signature that a message shows by itself is then missing, and the log says why.
-- **Images in a cloud store or on an SFTP server:** the windows that make a file for an e-mail still write there themselves (`EmailAttachStore.IsOn` is false).
-- **With images in the database** attachments of e-mails are kept now; before, they were gone with the temporary folder. Pictures and files of maintenance still need a folder at the server.
+- **Images on an SFTP server or in Dropbox:** the service puts an e-mail's file there too, as every other. A file in this computer's temporary folder is never looked for in the store (`FileAtoZ.IsInCloud`). Attaching a file opens this computer's folders, since it doesn't reach the store; Attach
+  Image has the patient's images.
+- **With images in the database** an e-mail with a file can't be sent, as before: the service takes the file and gives it back, but its sending finds attachments in a folder or store only. Pictures and files of maintenance need a folder at the server, too.
 
 ## A. What the trial of the reads takes as decided
 

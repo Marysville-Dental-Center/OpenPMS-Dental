@@ -688,7 +688,8 @@ namespace OpenPmsDental {
 			SetPracticeListValue(CareCreditSettings.TokenScope,config.Scope);
 			//The token Open Dental's HQ handed out was issued to Open Dental's app. It is never used; clear it.
 			_listProgramProperties.FindAll(x => x.PropertyDesc==ProgramProperties.PropertyDescs.CareCredit.CareCreditOAuthToken)
-				.ForEach(x => x.PropertyValue="");
+				.FindAll(x => x.IsValueTold() || Security.IsAuthorized(EnumPermType.ManageHighSecurityProgProperties,true))//READS-SETUP: the OpenPMS API lets nobody else change one that it doesn't tell
+				.ForEach(x => x.SetValueTyped(""));
 			#region Save
 			bool isPrefSaved=false;
 			bool isSaved=SetupListsL.TrySaveProgramLink(_program,() => {

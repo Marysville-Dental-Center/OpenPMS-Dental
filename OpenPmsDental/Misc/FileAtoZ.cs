@@ -16,7 +16,7 @@ namespace OpenPmsDental {
 
 		///<summary>Returns the string contents of the file.</summary>
 		public static string ReadAllText(string fileName) {
-			if(CloudStorage.IsCloudStorage) {
+			if(OpenPmsDentalBusiness.FileIO.FileAtoZ.IsInCloud(fileName)) {
 				UI.ProgressWin progressWin=new UI.ProgressWin();
 				progressWin.StartingMessage="Downloading...";
 				byte[] byteArray=null;
@@ -36,7 +36,7 @@ namespace OpenPmsDental {
 
 		///<summary>Writes or uploads the text to the specified file name.</summary>
 		public static void WriteAllText(string fileName,string textForFile,string uploadMessage="Uploading file") {
-			if(CloudStorage.IsCloudStorage) {
+			if(OpenPmsDentalBusiness.FileIO.FileAtoZ.IsInCloud(fileName)) {
 				UI.ProgressWin progressWin=new UI.ProgressWin();
 				progressWin.StartingMessage="Uploading...";
 				progressWin.ActionMain=() => {
@@ -79,7 +79,7 @@ namespace OpenPmsDental {
 					}
 				}
 				string tempFile=ODFileUtils.CombinePaths(PrefC.GetTempFolderPath(),fileName);
-				if(CloudStorage.IsCloudStorage) {
+				if(OpenPmsDentalBusiness.FileIO.FileAtoZ.IsInCloud(actualFilePath)) {
 					UI.ProgressWin progressWin=new UI.ProgressWin();
 					progressWin.StartingMessage="Downloading...";
 					byte[] byteArray=null;
@@ -123,7 +123,7 @@ namespace OpenPmsDental {
 
 		///<summary>Returns null if the the image could not be downloaded or the user canceled the download.</summary>
 		public static Bitmap GetImage(string imagePath) {
-			if(CloudStorage.IsCloudStorage) {
+			if(OpenPmsDentalBusiness.FileIO.FileAtoZ.IsInCloud(imagePath)) {
 				UI.ProgressWin progressWin=new UI.ProgressWin();
 				progressWin.StartingMessage="Downloading...";
 				byte[] byteArray=null;
@@ -145,7 +145,7 @@ namespace OpenPmsDental {
 		///Downloads it from the cloud if necessary.</summary>
 		public static void StartProcess(string fileFullPath) {
 			string filePathToOpen;
-			if(CloudStorage.IsCloudStorage) {
+			if(OpenPmsDentalBusiness.FileIO.FileAtoZ.IsInCloud(fileFullPath)) {
 				UI.ProgressWin progressWin=new UI.ProgressWin();
 				progressWin.StartingMessage="Downloading...";
 				byte[] byteArray=null;
@@ -177,7 +177,7 @@ namespace OpenPmsDental {
 		public static void Copy(string sourceFileName,string destinationFileName,FileAtoZSourceDestination sourceDestination,
 			string uploadMessage="Copying file...",bool isFolder=false,bool doOverwrite=false) 
 		{
-			if(CloudStorage.IsCloudStorage) {
+			if(CloudStorage.IsCloudStorage && !OpenPmsDentalBusiness.FileIO.FileAtoZ.IsLocalCopy(sourceFileName,destinationFileName,ref sourceDestination)) {
 				sourceFileName=CloudStorage.PathTidy(sourceFileName);
 				destinationFileName=CloudStorage.PathTidy(destinationFileName);
 				UI.ProgressWin progressWin = new UI.ProgressWin();

@@ -10,7 +10,6 @@ using System.Text;
 using CodeBase;
 using OpenPmsDentalBusiness.Api.ClaimsArea;
 using OpenPmsDentalBusiness.Api.ImagesArea;
-using OpenPmsDentalBusiness.FileIO;
 using DbEmailAttach=OpenPmsDentalBusiness.EmailAttach;
 
 namespace OpenPmsDentalBusiness.Api.Email {
@@ -24,8 +23,8 @@ namespace OpenPmsDentalBusiness.Api.Email {
 		public static ApiOperation GetEmailAttachFile { get; }=new ApiOperation("getEmailAttachFile","GET","/emailattaches/{EmailAttachNum}/File","1.0",needsToken:true,takesIdempotencyKey:false,requiresIfMatch:false,
 			permission:"EmailSend,ChartModule",typeRequest:null,typeResponse:null);
 
-		///<summary>Claims keep their attachments in the same folder, so both go together. Images in a cloud store: the windows still write there themselves.</summary>
-		public static bool IsOn => MailboxReads.IsOn() && ClaimAttachStore.IsOn && !CloudStorage.IsCloudStorage;
+		///<summary>Claims keep their attachments in the same folder, so both go together. Wherever the practice keeps its images: the API puts these files there too.</summary>
+		public static bool IsOn => MailboxReads.IsOn() && ClaimAttachStore.IsOn;
 
 		///<summary>In place of the attachments folder: where a window writes the file that it composes, and where the copies are.</summary>
 		public static string GetFolder() {

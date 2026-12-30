@@ -1,8 +1,10 @@
 // MA-ROUTE-2 (docs/specs/api-setup-lists-2.md, section 3.15, "Credentials in programproperty"): the program link credentials that are stored as they were
 // typed. Every reader of one goes through here, so a value stored encrypted (osd1$) works as well as plain text, and they can be encrypted later.
+// READS-SETUP (docs/port-notes/READS-SETUP.md, section 13): the list from the OpenPMS API tells none of them, marked or not. For a call that this computer makes, the service is asked for it each time.
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using CodeBase;
+using OpenPmsDentalBusiness.Api.SetupLists;
 
 namespace OpenPmsDentalBusiness.VendorDirect.ProgramLinks {
 	///<summary>The credentials of program links that no setup window of their own encrypts. Each comes from the cache, plain, and is never logged. As
@@ -10,37 +12,49 @@ namespace OpenPmsDentalBusiness.VendorDirect.ProgramLinks {
 	public static class ProgramLinkSecrets {
 		public const string DescCallFireKey="Key From CallFire";
 		public const string DescDemandForceLicenseKey="Enter your DemandForce license key (required)";
+		///<summary>Read by the bridge (ProgramLinkCredentialsL.GetApiKey).</summary>
 		public const string DescDentalTekApiToken="Enter your API Token";
 		public const string DescDivvyApiKey="API Key";
 		public const string DescDivvyPassword="Password";
 
 		public static string GetCallFireKey() {
-			return Read(ProgramName.CallFire,DescCallFireKey);
+			return ReadOrBlank(ProgramName.CallFire,DescCallFireKey);
 		}
 
+		///<summary>For the file that the program on this computer takes over. Asks the OpenPMS API when it was not told, so not on the window's thread; throws ApiException then.</summary>
 		public static string GetDemandForceLicenseKey() {
-			return Read(ProgramName.DemandForce,DescDemandForceLicenseKey);
-		}
-
-		///<summary>"" when none is set: DentalTek then knows the caller by the Windows user.</summary>
-		public static string GetDentalTekApiToken() {
-			return Read(ProgramName.DentalTekSmartOfficePhone,DescDentalTekApiToken);
+			return ReadOrAsk(ProgramName.DemandForce,DescDemandForceLicenseKey);
 		}
 
 		public static string GetDivvyApiKey() {
-			return Read(ProgramName.Divvy,DescDivvyApiKey);
+			return ReadOrBlank(ProgramName.Divvy,DescDivvyApiKey);
 		}
 
 		public static string GetDivvyPassword() {
-			return Read(ProgramName.Divvy,DescDivvyPassword);
+			return ReadOrBlank(ProgramName.Divvy,DescDivvyPassword);
 		}
 
+		///<summary>As GetDemandForceLicenseKey: for the sign-in at Pearl, which lasts some days.</summary>
 		public static string GetPearlClientSecret() {
-			return Read(ProgramName.Pearl,Bridges.Pearl.PEARL_CLIENT_SECRET_PROPERTY);
+			return ReadOrAsk(ProgramName.Pearl,Bridges.Pearl.PEARL_CLIENT_SECRET_PROPERTY);
 		}
 
 		private static string Read(ProgramName programName,string desc) {
 			return Secrets.TryDecrypt(ProgramProperties.GetPropVal(programName,desc));
+		}
+
+		private static bool IsNotTold(ProgramName programName,string desc,out long programNum) {
+			programNum=Programs.GetCur(programName)?.ProgramNum??0;
+			return programNum!=0 && ProgramLinkCredentialCalls.IsNotTold(programNum,desc,0);
+		}
+
+		///<summary>For a connection that is still to be rebuilt (O-10): it sends nothing yet and says so, whatever the key is.</summary>
+		private static string ReadOrBlank(ProgramName programName,string desc) {
+			return IsNotTold(programName,desc,out _) ? "" : Read(programName,desc);
+		}
+
+		private static string ReadOrAsk(ProgramName programName,string desc) {
+			return IsNotTold(programName,desc,out long programNum) ? ProgramLinkCredentialCalls.Show(programNum,0).ApiKey??"" : Read(programName,desc);
 		}
 	}
 }

@@ -38,7 +38,7 @@ namespace OpenPmsDental {
 
 		///<summary>Puts a file into the folder of attachments. False when the upload was cancelled.</summary>
 		public static bool StoreAttachment(string attachPath,string fileName,byte[] arrayBytes) {
-			if(!CloudStorage.IsCloudStorage) {
+			if(!OpenPmsDentalBusiness.FileIO.FileAtoZ.IsInCloud(attachPath)) {
 				File.WriteAllBytes(ODFileUtils.CombinePaths(attachPath,fileName),arrayBytes);
 				return true;
 			}

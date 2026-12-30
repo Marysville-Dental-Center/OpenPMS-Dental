@@ -80,13 +80,14 @@ A preference that only the jobs of the API write (the last day of aging, for exa
 The list of program link settings says that a credential is stored, never what it is. Windows and buttons that only ask whether one is entered work with that (Payment and Insurance Payment too, whether X-Charge is offered). The general window of a link, QuickBooks Online, Postcards, USPS, Clerri and Global Payments V2 show that one is saved, and save nothing of it when it was not typed anew. Whatever needs the credential itself stops with the setting's name. The list is not switched on before each row below has what its last column names, and nothing in it is missing. An own window or call that isn't here needs no credential.
 
 **Whose call it is** (owner, 2026-12-28): the server makes every call to such a service itself, but for those that only this computer can make: to a card terminal, a card form for a typed number, or another program that is installed here. For these the program asks the
-server for the credentials with `showProgramLinkCredentials`: for each call anew, on another thread than the window's, used for that call and kept nowhere, not in memory, a file, a log or a message (`ProgramLinkCredentialCalls`). Six links have any:
+server for the credentials with `showProgramLinkCredentials`: for each call anew, on another thread than the window's, used for that call and kept nowhere, not in memory, a file, a log or a message (`ProgramLinkCredentialCalls`). These links have any:
 
 | Link | With | Who may |
 |---|---|---|
 | X-Charge, EdgeExpress's terminal, PaySimple's typed number | the card transaction that was started (`startCardTransaction`) | who may start it |
 | X-Charge, for a saved card | the card | `AccountModule` to change or remove it; `Setup` for the check in Database Maintenance |
 | PreXion, Dental Studio, Clerri | nothing | whoever may click the link's button: the right is the button's, not one of its own |
+| DentalTek, DemandForce, Pearl (each the practice's, as `ApiKey`) | nothing | the same. No server hands these out yet: until one does, it refuses (409 `by_server`) and staff read why |
 
 Each answer is a line in the Audit Trail. When it is refused, the user reads why and the other program is not started. PreXion, Dental Studio, Clerri and the X-Charge Token Tool ask in this way (`ProgramLinkCredentialsL`, `FormXchargeTokenTool`) as soon as the list
 doesn't tell the credential, so there is no switch of its own. Clerri asks only when the address of its dashboard has `[ClientKey]`. The card windows ask just after the start of a transaction that this computer sends (`CardLogins`), and Edit Credit Card for each card.
@@ -122,7 +123,11 @@ No computer gets the password of the SFTP server for images: files go through th
 | USPS: the check of an address, the test | `Consumer Secret` | every request | `checkPostalAddress`, `testPostalAddressCheck` |
 | PDMP: the report of a patient, the check of the setup | passwords, client key, the client certificate and its password | every request | `requestPdmpReport`, `openPdmpReport` (each writes its record itself), `testPdmpSetup`, `importPdmpCertificate`. A client certificate that is kept in a computer's own store can't be used by the server: it has to be imported into the link, and the setup window says so |
 | XVWeb | password | signs in at the viewer | `getProgramLinkToken`. Program: the bridge |
-| Recall postcards through Divvy | `Password` | the request that sends them | none needed: the connection stays in the program (owner, 2026-11-08) and is still to be rebuilt; the button says so |
+| Recall postcards through Divvy | `API Key`, `Password` | the request that sends them | none needed: the connection stays in the program (owner, 2026-11-08) and is still to be rebuilt; the button says so |
+| DentalTek: a click on a telephone number | `Enter your API Token` | the request that dials. Without a token it has the name of the Windows user, and with "premise" what the vendor's program on this computer gives: so the call is this computer's | `showProgramLinkCredentials` |
+| DemandForce | `Enter your DemandForce license key (required)` | goes into the file that the program on this computer takes over | `showProgramLinkCredentials` |
+| Pearl: an image is sent and its findings are fetched | `Client Secret` | the sign-in, once in some days | `showProgramLinkCredentials` for now. `saveImageAnalysis` keeps the state of a request already; the server could make the whole request itself |
+| Text messages through CallFire | `Key From CallFire` | every message | none needed: the connection is still to be rebuilt (owner, 2026-11-08), and the window says that nothing was sent |
 | E-mail through Google | `Client Secret` | the sign-in of an address, and each connection | `startEmailAddressSignIn`, `completeEmailAddressSignIn`; sending and receiving are the API's. Program: the sign-in's window |
 | Recurring charges and the credentials of the API's own calls | those of the four processors | the setup windows send a changed credential to the API's key store too | `setSystemProgramLinkCredentials`. The first copy is made before the list is switched on: afterwards the program has nothing to copy. One that can't be told here is never sent, neither as unchanged nor as empty: the window names it (`BillingCredentials.GetNotKnown`) |
 
@@ -142,7 +147,9 @@ check that stops says so, and no longer shows as invalid the cards that it did n
 **In the trial** (`tests/ApiTrialTests/Reads/ProgramLinkReads.cs`) the reads say whether a credential or token is there and is the stored one, never what it is. A build of the service that doesn't list `showProgramLinkCredentials` is said as "NOT SERVED". Its line in the
 Audit Trail is under `Setup`: "Program link credentials read: PreXionViewer, for the practice.", or for the clinic by its name.
 
-A credential whose row is not marked is told as any other setting, so whoever reads it goes on: those of CallFire, DemandForce, DentalTek, Dropbox and Pearl, Divvy's `API Key`, PayConnect's `Patient Portal Payments Token`; also one that its own window marks at its first save (the `AuthKey` of X-Charge, the `API Secret` of PayConnect, the key of PaySimple) until then. Marked passwords of UAppoint, AvaTax and TrojanExpressCollect, and the old one of PayConnect, are read by nothing. That any signed-in user's program reads them is as it was with the database.
+**A credential whose row is not marked isn't told either.** The service goes by the setting's name, too: "password", "secret", "api key", "api token", "license key" and others. So are hidden those of CallFire, DemandForce, DentalTek, Dropbox, Pearl and Podium, Divvy's `API Key`, PayConnect's `Patient Portal Payments Token`, the `AuthKey` of X-Charge, the `API Secret` of PayConnect and the key of PaySimple before their windows marked them, and any value that is stored encrypted. `UntoldPropertyReadersTests` has the same words. **The answer has to mark such a row** (`IsMasked`), as the specification says from the next version of the server on: until then the program takes the list as damaged and refuses it as a whole.
+
+Marked passwords of UAppoint, AvaTax and TrojanExpressCollect, and the old one of PayConnect, are read by nothing. That any signed-in user's program reads them is as it was with the database.
 
 ## Tests
 

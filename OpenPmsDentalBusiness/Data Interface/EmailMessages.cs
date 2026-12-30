@@ -2670,7 +2670,7 @@ namespace OpenPmsDentalBusiness {
 			string attachPath=EmailAttaches.GetAttachPath();
 			for(int i=0;i<emailAttachArray.Count();i++) {
 				string attachFullPath=StoredFiles.GetAttachPath(emailAttachArray[i]);
-				if(CloudStorage.IsCloudStorage) {
+				if(FileAtoZ.IsInCloud(attachFullPath)) {
 					byte[] byteArray=CloudStorage.Download(attachPath,emailAttachArray[i].ActualFileName);
 					attachFullPath=PrefC.GetRandomTempFile(Path.GetExtension(emailAttachArray[i].ActualFileName));
 					File.WriteAllBytes(attachFullPath,byteArray);
