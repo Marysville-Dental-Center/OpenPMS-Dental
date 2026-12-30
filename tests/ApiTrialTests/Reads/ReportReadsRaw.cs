@@ -120,7 +120,9 @@ namespace ApiTrialTests.Reads {
 			}
 			bool isBirthdateSeen=Security.IsAuthorized(EnumPermType.PatientDOBView,true);
 			string ToText(object value) => value is DateTime date ? (date.Year<1880 ? "" : date.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture)) : Convert.ToString(value,CultureInfo.InvariantCulture)??"";
-			return string.Join("\n",ehrPatientList.Table.Rows.Cast<DataRow>().Select(x => string.Join("|",x.ItemArray.Select((value,i) => hashSetBirthdates.Contains(i) && !isBirthdateSeen ? "" : ToText(value!))))
+			//The age of somebody whose birth date lies in the future has no meaning, and the two ways count it differently.
+			string ToAge(string text) => long.TryParse(text,NumberStyles.AllowLeadingSign,CultureInfo.InvariantCulture,out long age) && age<0 ? "not born" : text;
+			return string.Join("\n",ehrPatientList.Table.Rows.Cast<DataRow>().Select(x => string.Join("|",x.ItemArray.Select((value,i) => hashSetBirthdates.Contains(i) && !isBirthdateSeen ? "" : hashSetBirthdates.Contains(i-1) ? ToAge(ToText(value!)) : ToText(value!))))
 				.OrderBy(x => x,StringComparer.Ordinal));
 		}
 		#endregion The patient list of the EHR windows
@@ -539,8 +541,8 @@ namespace ApiTrialTests.Reads {
 			}
 		}
 
-		///<summary>The points as the picture shows them (DashboardCacheBase.Run): of all days where the program does not limit the query, without those before 1880, and what is below 0 for a clinic is none. The
-		///amounts and counts of one day, provider and clinic are added up: the picture does so, and the program has a point for each patient where the service has one for all of them.</summary>
+		///<summary>The points as the picture shows them (DashboardCacheBase.Run): of all days where the program does not limit the query, without those before 1880, and what is below 0 for a clinic is none, as is every
+		///clinic in a practice without them: its pictures can't be grouped by clinic, and the service leaves the column out. The amounts and counts of one day, provider and clinic are added up: the picture does so, and the program has a point for each patient where the service has one for all of them.</summary>
 		private static DataTable MakePoints(object cache,DashboardFilter dashboardFilter) {
 			dashboardFilter.UseDateFilter&=(bool)Invoke(cache,"AllowQueryDateFilter")!;
 			IList listPoints=(IList)Invoke(cache,"GetCache",dashboardFilter)!;
@@ -548,7 +550,7 @@ namespace ApiTrialTests.Reads {
 			DataTable table=new DataTable("Points");
 			FieldInfo[] arrayFields=listPoints.Count==0 ? Array.Empty<FieldInfo>() : listPoints[0]!.GetType().GetFields().Where(x => x.Name!="DashboardARNum").OrderBy(x => x.Name,StringComparer.Ordinal).ToArray();
 			AddColumns(table,arrayFields.Select(x => x.Name));
-			List<object[]> listRows=listPoints.Cast<object>().Select(x => arrayFields.Select(y => y.Name=="ClinicNum" ? Math.Max(0,(long)y.GetValue(x)!) : y.GetValue(x)!).ToArray()).ToList();
+			List<object[]> listRows=listPoints.Cast<object>().Select(x => arrayFields.Select(y => y.Name=="ClinicNum" ? (PrefC.HasClinicsEnabled ? Math.Max(0,(long)y.GetValue(x)!) : 0L) : y.GetValue(x)!).ToArray()).ToList();
 			int indexVal=Array.FindIndex(arrayFields,x => x.Name=="Val");
 			int indexCount=Array.FindIndex(arrayFields,x => x.Name=="Count");
 			if(indexVal>=0 && indexCount>=0) {//the months of Accounts Receivable are no points
