@@ -223,7 +223,7 @@ Off in this build (`InsurancePaymentReads.IsOn`), where the database is read and
 Whether the credits are larger than the fee is asked when the payment is saved or split (the question of `receiveEraClaim` and `splitEraClaim`), and no longer before a row is opened or the deductible is moved as well. The program writes the
 entry that the list was opened, as before; `Opened` is not sent.
 
-**The trial** ([READS-G10](READS-G10.md)) compares the list with what the program reads, by filter and clinic. One ERA is compared by `EraEditReadTests`: every value that a window shows, from the message and from the answer.
+**The trial** ([READS-G10](READS-G10.md)) compares the list and the report with what the program reads, by filter and clinic, and each ERA of its data: every value that a window shows, the match and what is entered, the claims to match one with and the ERAs of a claim (`EraWindowReads.cs`). `EraEditReadTests` compares what a window shows of the message and of the answer without a service.
 
 # Part 3. For the service
 

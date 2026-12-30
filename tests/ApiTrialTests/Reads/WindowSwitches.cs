@@ -56,7 +56,7 @@ namespace ApiTrialTests.Reads {
 			["ControlTreat.IsReadThroughApi"]="Treatment Plan, a patient as the module shows them",
 			["FormInsRemain.IsReadThroughApi"]="Insurance Remaining",
 			["FormImportRecords.IsOn"]="The import of a form, what the patient's records say",
-			["ClaimReads.IsOn"]="Edit Claim",
+			["ClaimReads.IsOn"]="Edit Claim",//and its parts, Edit Claim Procedure and the others of ClaimPartReads and EraWindowReads, each by its own name
 			["ClearinghouseCalls.IsReadOn"]="Setup, Edit Clearinghouse",
 			["MaintenanceChecks.IsOn"]="Setup, Database Maintenance, the checks",
 			["ControlAccount.IsReadThroughApi"]=AccountReads.ACCOUNT,

@@ -74,6 +74,20 @@ namespace ApiTrialTests.Actions {
 				On(x,nameof(FormEtransEdit),formEtrans => Type(formEtrans,"textNote","Asked the payer on the phone"));
 				Press(form,"butHistory_Click");
 			},"")) { Permission=EnumPermType.ClaimSend },
+			new TrialAction("The notes of a sent claim and of the answer to it are changed in its history",x => {
+				ArrangeToSend(x);
+				Etrans etrans=Etranss.SetClaimSentOrPrinted(x.Keys["claim"],"W",x.Keys["patient"],0,EtransType.ClaimPrinted,0,0);
+				EtransMessageText etransMessageText=new EtransMessageText { MessageText="Example report: the claim was accepted." };
+				EtransMessageTexts.Insert(etransMessageText);
+				long etransNumAnswer=Etranss.Insert(new Etrans { DateTimeTrans=DateTime.Today.AddHours(9),PatNum=x.Keys["patient"],Etype=EtransType.TextReport,EtransMessageTextNum=etransMessageText.EtransMessageTextNum,Note="" });
+				DataCore.NonQ("UPDATE etrans SET AckEtransNum="+POut.Long(etransNumAnswer)+" WHERE EtransNum="+POut.Long(etrans.EtransNum));
+			},x => Edit(x,form => {
+				On(x,nameof(FormEtransEdit),formEtrans => {
+					Type(formEtrans,"textNote","Asked the payer on the phone");
+					Type(formEtrans,"textAckNote","The payer has it");
+				});
+				Press(form,"butHistory_Click");
+			},"")) { Permission=EnumPermType.ClaimSend },
 			#endregion Insurance Claims
 
 			#region Printed

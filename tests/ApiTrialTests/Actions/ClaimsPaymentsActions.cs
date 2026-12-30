@@ -62,6 +62,19 @@ namespace ApiTrialTests.Actions {
 					Press(form,"butPayProc_Click");
 				});
 			}) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("Payments are typed into the rows of Edit Claim and saved with Save Payment",ArrangeSent,x => Edit(x,form => {
+				TypeInRow(x,form,"filling",("Deduct","50"),("Ins Pay","75"));
+				TypeInRow(x,form,"crown",("Ins Pay","500"),("Write-off","100"));
+				Press(form,"butSavePayment_Click");
+			})) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("Payments are typed into the rows of Edit Claim and saved with the claim",ArrangeSent,x => Edit(x,form => {
+				TypeInRow(x,form,"filling",("Ins Pay","100"));
+				TypeInRow(x,form,"crown",("Ins Pay","500"));
+			})) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("What insurance paid is corrected in the row of Edit Claim",ArrangePaid,x => Edit(x,form => {
+				TypeInRow(x,form,"crown",("Ins Pay","450"),("Write-off","50"));
+				Press(form,"butSavePayment_Click");
+			})) { Permission=EnumPermType.InsPayEdit },
 			new TrialAction("A supplemental payment for the crown",ArrangePaid,PaySupplemental) { Permission=EnumPermType.InsPayCreate },
 			new TrialAction("A payment as a total",ArrangeSent,x => {
 				On(x,nameof(FormClaimProc),form => {
@@ -221,6 +234,22 @@ namespace ApiTrialTests.Actions {
 			}
 			trialContext.Keys["check"]=claimPayment.ClaimPaymentNum;
 			Batch(trialContext,form => AttachClaims(trialContext,form,arrayClaimNums));
+		}
+
+		///<summary>Typed where the claim's procedures stand in Edit Claim (FormClaimEdit.PayInPlace.cs). procedure: its name in Keys. arrayCells: the headings of the columns, and what is typed.</summary>
+		private static void TypeInRow(TrialContext trialContext,Form formClaimEdit,string procedure,params (string column,string text)[] arrayCells) {
+			GridOD gridOD=Get<GridOD>(formClaimEdit,"gridProc");
+			int row=gridOD.ListGridRows.FindIndex(x => x.Tag is ClaimProc claimProc && claimProc.ProcNum==trialContext.Keys[procedure]);
+			foreach((string column,string text) in arrayCells) {
+				int col=gridOD.Columns.GetIndex(column);
+				string refusal=(string)formClaimEdit.GetType().GetMethod("PayInPlace_GetRefusal",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(formClaimEdit,new object[] { col,row })!;
+				if(refusal!="") {//the grid opens no editor there
+					trialContext.Say("Not typed",refusal);
+					continue;
+				}
+				Press(formClaimEdit,"gridProc_PayCellEnter",formClaimEdit,new ODGridClickEventArgs(col,row,MouseButtons.Left));
+				gridOD.ListGridRows[row].Cells[col].Text=text;
+			}
 		}
 
 		public static void AttachClaims(TrialContext trialContext,Form formClaimPayBatch,params long[] arrayClaimNums) {

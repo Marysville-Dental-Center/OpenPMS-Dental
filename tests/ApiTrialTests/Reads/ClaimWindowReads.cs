@@ -36,7 +36,7 @@ namespace ApiTrialTests.Reads {
 		}
 
 		///<summary>A few of each kind. A claim whose patient or plan is gone is none of them: the window names that and closes.</summary>
-		private static List<long> GetClaimNums(ReadData readData) {
+		internal static List<long> GetClaimNums(ReadData readData) {
 			List<long> listClaimNums=new List<long>();
 			const string FROM="SELECT claim.ClaimNum FROM claim INNER JOIN patient ON patient.PatNum=claim.PatNum INNER JOIN insplan ON insplan.PlanNum=claim.PlanNum INNER JOIN inssub ON inssub.InsSubNum=claim.InsSubNum ";
 			void Add(string command) => listClaimNums.AddRange(readData.GetNums(FROM+command));

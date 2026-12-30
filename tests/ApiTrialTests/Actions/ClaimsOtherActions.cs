@@ -97,6 +97,10 @@ namespace ApiTrialTests.Actions {
 				Press(form,"butPayProc_Click");
 			})) { Permission=EnumPermType.InsPayCreate },
 			new TrialAction("A preauthorization is deleted",ArrangePreAuth,x => Edit(x,form => Press(form,"butDelete_Click"),"")) { Permission=EnumPermType.ClaimDelete },
+			new TrialAction("A preauthorization with a scanned EOB is deleted",x => {
+				ArrangePreAuth(x);
+				DataCore.NonQ("INSERT INTO eobattach (ClaimPaymentNum,DateTCreated,FileName,RawBase64,ClaimNumPreAuth) VALUES (0,CURDATE(),'estimate.pdf','',"+POut.Long(x.Keys["claim"])+")");
+			},x => Edit(x,form => Press(form,"butDelete_Click"),"")) { Permission=EnumPermType.ClaimDelete },
 			#endregion Preauthorizations
 
 			#region Edit Procedure
@@ -332,12 +336,14 @@ namespace ApiTrialTests.Actions {
 			List<Claim> listClaims=arrayKeys.Select(x => Claims.GetClaim(trialContext.Keys[x])).ToList();
 			using FormClaimCustomTrackingUpdate formClaimCustomTrackingUpdate=trackingNum==null ? new FormClaimCustomTrackingUpdate(listClaims)
 				: new FormClaimCustomTrackingUpdate(listClaims[0],ClaimTrackings.RefreshForClaim(ClaimTrackingType.StatusHistory,listClaims[0].ClaimNum).Find(x => x.ClaimTrackingNum==trackingNum));
-			Show(trialContext,formClaimCustomTrackingUpdate,form => {
-				List<Def> listDefs=Defs.GetDefsForCategory(DefCat.ClaimCustomTracking,true);
-				Get<OpenPmsDental.UI.ComboBox>(form,"comboCustomTracking").SetSelectedDefNum(isNone ? 0 : listDefs[Math.Min(1,listDefs.Count-1)].DefNum);
-				Type(form,"textNotes",note);
-			});
+			Show(trialContext,formClaimCustomTrackingUpdate,form => ChooseTracking(form,note,isNone));
 			SayClaims(trialContext);
+		}
+
+		internal static void ChooseTracking(Form form,string note,bool isNone=false) {
+			List<Def> listDefs=Defs.GetDefsForCategory(DefCat.ClaimCustomTracking,true);
+			Get<OpenPmsDental.UI.ComboBox>(form,"comboCustomTracking").SetSelectedDefNum(isNone ? 0 : listDefs[Math.Min(1,listDefs.Count-1)].DefNum);
+			Type(form,"textNotes",note);
 		}
 
 		private static void Assign(TrialContext trialContext,long trackingNum,long userNum) {

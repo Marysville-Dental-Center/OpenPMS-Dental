@@ -165,6 +165,20 @@ namespace ApiTrialReadsTests {
 			},"Missing.*8000324");
 		}
 
+		///<summary>An ERA that only names a claim and is said to be matched with it, and one that is left out.</summary>
+		[TestMethod]
+		public void TheErasOfAClaim_ThatAreWrong_AreFound() {
+			AssertFound(EraWindowReads.OF_CLAIMS,TrialUser.Administrator,x => x.ActionOnAnswer=(operationId,jsonObject) => {
+				JsonArray jsonArray=jsonObject["Items"]!.AsArray();
+				if(jsonArray.Count==1 && (long)jsonArray[0]!["ClaimNum"]! ==8000803) {
+					jsonArray[0]!["IsMatched"]=true;
+				}
+				if(jsonArray.Count==1 && (long)jsonArray[0]!["ClaimNum"]! ==8000801) {
+					jsonArray.RemoveAt(0);
+				}
+			},@"ClaimNum 8000803: .*IsMatched",@"ClaimNum 8000801: Missing");
+		}
+
 		///<summary>What is left of a procedure, a payment that keeps an adjustment where it is, and a recurring charge that failed.</summary>
 		[TestMethod]
 		public void AnAdjustment_AndARecurringCharge_ThatAreWrong_AreFound() {

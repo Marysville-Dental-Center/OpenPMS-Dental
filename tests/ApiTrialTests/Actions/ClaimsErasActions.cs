@@ -176,6 +176,22 @@ namespace ApiTrialTests.Actions {
 				Get<GridOD>(form,"gridClaimDetails").SetSelected(0,true);
 				Press(form,"buttonFindClaimMatch_Click");
 			})) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("The claim of an ERA is picked from the patient's claims, and its payment is entered",ArrangeEraNotFound,x => {
+				On(x,nameof(FormEtrans835ClaimSelect),form => Get<GridOD>(form,"gridClaims").SetSelected(0,true),"butOK_Click");//says that the date of service is another one, and goes on
+				On(x,nameof(FormEtrans835ClaimPay),form => SayPayments(x,form,"To be saved"));
+				Open(x,form => DoubleClick(form,"gridClaimDetails"));
+			}) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("The claim of an ERA gets a custom tracking entry from the ERA's window",ArrangeEra,x => {
+				On(x,nameof(FormClaimCustomTrackingUpdate),form => ClaimsOtherActions.ChooseTracking(form,"Asked the payer about the denial"));
+				Open(x,form => {
+					Get<GridOD>(form,"gridClaimDetails").SetSelected(0,true);
+					Press(form,"gridClaimDetails_RightClickHelper",Get<ContextMenuStrip>(form,"_contextMenuClaimDetails").Items[1],EventArgs.Empty);
+				});
+			}) { Permission=EnumPermType.InsPayCreate },
+			new TrialAction("The payment of a claim that the payer split into two is entered",ArrangeEraOfTwoParts,x => {
+				On(x,nameof(FormEtrans835ClaimPay),form => SayPayments(x,form,"To be saved"));
+				Open(x,form => DoubleClick(form,"gridClaimDetails"));
+			}) { Permission=EnumPermType.InsPayCreate },
 			new TrialAction("An ERA is deleted",ArrangeEra,x => Open(x,form => Press(form,"butDelete_Click"),"")) { Permission=EnumPermType.InsPayCreate },
 			new TrialAction("An ERA whose claim is received is not deleted",ArrangeEraPaid,x => Open(x,form => Press(form,"butDelete_Click"),"")) { Permission=EnumPermType.InsPayCreate },
 			new TrialAction("The list of ERAs makes the summaries that are missing",ArrangeEra,x => EtransL.AddMissingEtrans835s(DateTime.Today.AddDays(-1),DateTime.Today.AddDays(1))) { Permission=EnumPermType.InsPayCreate },
@@ -263,6 +279,44 @@ namespace ApiTrialTests.Actions {
 			Patient patient=Patients.GetPat(trialContext.Keys["patient"]);
 			trialContext.Keys["era"]=EtransT.Insert835Etrans(GetMessage(patient,(FILLING,200,paidFilling),(CROWN,1200,paidCrown)),DateTime.Today).EtransNum;
 			trialContext.Keys["era_text"]=Etranss.GetEtrans(trialContext.Keys["era"]).EtransMessageTextNum;
+		}
+
+		///<summary>The ERA has a control number that no claim has and another date of service, so nothing is found. Only the patient's name leads to the claim: nobody else may have it.</summary>
+		private static void ArrangeEraNotFound(TrialContext trialContext) {
+			ArrangeSent(trialContext);
+			DataCore.NonQ("UPDATE patient SET LName='Example',FName='Robin' WHERE LName='Pickering' AND FName='Nell'");//of the action before
+			DataCore.NonQ("UPDATE patient SET LName='Pickering',FName='Nell' WHERE PatNum="+POut.Long(trialContext.Keys["patient"]));
+			AddEra(trialContext,100,500);
+			DataCore.NonQ("UPDATE claim SET ClaimIdentifier='' WHERE ClaimNum="+POut.Long(trialContext.Keys["claim"]));
+			string ToDay(int daysAgo) => DateTime.Today.AddDays(-daysAgo).ToString("yyyyMMdd",CultureInfo.InvariantCulture);
+			ChangeMessage(trialContext,x => x.Replace("DTM*472*"+ToDay(DAYS_AGO),"DTM*472*"+ToDay(DAYS_AGO+1)));
+		}
+
+		///<summary>The same payment with the filling and the crown each in a claim of its own, both under the one control number.</summary>
+		private static void ArrangeEraOfTwoParts(TrialContext trialContext) {
+			ArrangeEra(trialContext);
+			Patient patient=Patients.GetPat(trialContext.Keys["patient"]);
+			string start="CLP*"+IDENTIFIER+"*1*";
+			string end="*0*12*EXAMPLECONTROL*11";
+			string second="~"+start+"1200*500"+end+"~NM1*QC*1*"+patient.LName.ToUpperInvariant()+"*"+patient.FName.ToUpperInvariant()+"****MI*1234";
+			ChangeMessage(trialContext,x => x.Replace(start+"1400*600"+end,start+"200*100"+end).Replace("~SVC*AD:"+CROWN+"*",second+"~SVC*AD:"+CROWN+"*")
+				.Replace("~SE*"+CountSegments(x)+"*","~SE*"+(CountSegments(x)+2)+"*"));
+		}
+
+		///<summary>From ST to SE, as SE says it.</summary>
+		private static int CountSegments(string message) {
+			List<string> listSegments=message.Split('~').ToList();
+			return listSegments.FindIndex(x => x.StartsWith("SE*",StringComparison.Ordinal))-listSegments.FindIndex(x => x.StartsWith("ST*",StringComparison.Ordinal))+1;
+		}
+
+		private static void ChangeMessage(TrialContext trialContext,Func<string,string> funcChange) {
+			string where=" WHERE EtransMessageTextNum="+POut.Long(trialContext.Keys["era_text"]);
+			string message=DataCore.GetScalar("SELECT MessageText FROM etransmessagetext"+where);
+			string messageNew=funcChange(message);
+			if(messageNew==message) {
+				throw new InvalidOperationException("The ERA's message is not as this action expects it: nothing was changed in it.");
+			}
+			DataCore.NonQ("UPDATE etransmessagetext SET MessageText='"+POut.String(messageNew)+"'"+where);
 		}
 
 		///<summary>The second one is a payment of its own, 20.00 and 30.00 more for the same claim. The import gives all ERAs of a file one time.</summary>
