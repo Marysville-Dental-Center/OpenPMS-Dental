@@ -2,6 +2,12 @@
 # "-" as the reason: it only opens a window, and is pressed.
 FormOpenDental	ControlManage/but(SendClaims|Backup)|menu:.*> (Printers?|Merge .*)$	-
 FormReportsMore	list\w+:row	-
+FormOpenDental	ControlAppt/toolBarMain:Print$|> Send to Unscheduled List$	-
+Form(Carriers|Operatories|RxSetup)	^butCombine$	-
+FormInsPlans	^butMerge$	-
+Form(CarrierCombine|OperatoryPick|RxCombine|InsPlansMerge)	^but(OK|Save)$|:first row$	takes something away
+FormApptPrintSetup|FormRpRouting	^but(OK|Save)$	prints
+FormOpenDental	> Routing Slip$	prints
 .*	\bprint(er)?\b|print(all|preview|list|label|one|menu)|label ?writer|\bfax\b	prints
 .*	\b(send|resend|e-?mail (statement|now)|text (message|patient)|butsend\w*|transmit|submit)\b	sends to somebody
 .*	\b(dial|call|butcall\w*|butphone\w*)\b	calls somebody

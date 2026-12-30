@@ -62,7 +62,7 @@ namespace ApiTrialTests.Windows {
 				PathNotPressed=RepoFile.Find("tests","ApiTrialTests","Windows","notpressed.tsv"),
 				PathEveryRow=RepoFile.Find("tests","ApiTrialTests","Windows","everyrow.tsv"),Folder=_folder,Words=Words,Limit=_dateTimeLimit };
 			GiveRows(windowCrawlOrder.PatNum);
-			(windowCrawlOrder.AptNum,windowCrawlOrder.AptDate)=FindAppointment(windowCrawlOrder.PatNum);
+			(windowCrawlOrder.AptNum,windowCrawlOrder.AptDate,windowCrawlOrder.ApptViewNum)=FindAppointment(windowCrawlOrder.PatNum);
 			int countNoProgress=0;
 			while(true) {
 				int countBefore=new CrawlJournal(_folder).Lines.Count(x => x.Kind!=CrawlLineKind.Process);
@@ -150,7 +150,9 @@ namespace ApiTrialTests.Windows {
 				+"UPDATE preference SET ValueString='0' WHERE PrefName IN('EasyHideCapitation','EasyHideMedicaid','EasyHidePublicHealth','EasyHideDentalSchools','EasyHideHospitals','EasyHideInsurance',"
 				+"'EasyHideClinical','EasyHideRepeatCharges','EasyBasicModules');"
 				+"UPDATE preference SET ValueString='1' WHERE PrefName IN('ShowFeatureEhr','ShowFeatureMedicalInsurance','ShowFeatureSuperfamilies','ShowFeaturePatientClone','ShowFeatureEnterprise',"
-				+"'ShowFeatureReactivations','ShowFeeSchedGroups','EraShowControlIdFilter','ChildDaycare')",mySqlConnection);
+				+"'ShowFeatureReactivations','ShowFeeSchedGroups','EraShowControlIdFilter');"
+				//Its tables are not in the schema: every window of it stops there.
+				+"UPDATE preference SET ValueString='0' WHERE PrefName='ChildDaycare'",mySqlConnection);
 			mySqlCommand.Parameters.AddWithValue("@password",Authentication.GenerateLoginDetails(PASSWORD,HashTypes.SHA3_512).ToString());
 			mySqlCommand.Parameters.AddWithValue("@name",UserName);
 			mySqlCommand.ExecuteNonQuery();
@@ -198,13 +200,15 @@ namespace ApiTrialTests.Windows {
 		}
 
 		///<summary>Of the patient, else of anybody. Their latest one in the schedule.</summary>
-		private (long aptNum,DateTime aptDate) FindAppointment(long patNum) {
+		private (long aptNum,DateTime aptDate,long apptViewNum) FindAppointment(long patNum) {
 			using MySqlConnection mySqlConnection=_trialDatabaseAddress.Open();
-			using MySqlCommand mySqlCommand=new MySqlCommand("SELECT AptNum,DATE(AptDateTime) FROM appointment WHERE AptStatus IN(1,2) AND Op<>0 AND AptDateTime>'1900-01-01' "
+			using MySqlCommand mySqlCommand=new MySqlCommand("SELECT AptNum,DATE(AptDateTime),apptview.ApptViewNum FROM appointment "
+				+"INNER JOIN operatory ON operatory.OperatoryNum=appointment.Op AND operatory.IsHidden=0 INNER JOIN apptviewitem ON apptviewitem.OpNum=appointment.Op "
+				+"INNER JOIN apptview ON apptview.ApptViewNum=apptviewitem.ApptViewNum AND apptview.ClinicNum=0 AND apptview.OnlyScheduledProvs=0 WHERE AptStatus IN(1,2) AND AptDateTime>'1900-01-01' "
 				+"ORDER BY PatNum=@patNum DESC,AptDateTime DESC LIMIT 1",mySqlConnection);
 			mySqlCommand.Parameters.AddWithValue("@patNum",patNum);
 			using MySqlDataReader mySqlDataReader=mySqlCommand.ExecuteReader();
-			return mySqlDataReader.Read() ? (mySqlDataReader.GetInt64(0),mySqlDataReader.GetDateTime(1)) : (0,DateTime.MinValue);
+			return mySqlDataReader.Read() ? (mySqlDataReader.GetInt64(0),mySqlDataReader.GetDateTime(1),mySqlDataReader.GetInt64(2)) : (0,DateTime.MinValue,0);
 		}
 		#endregion What it needs in the database
 

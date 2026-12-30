@@ -3,3 +3,4 @@ FormReportsMore	list\w+
 FormProgramLinks	gridProgram
 FormOpenDental	ControlFamily/grid(Pat|Ins|Recall)
 FormApptEdit	grid(Patient|Fields)
+FormEHR	gridMu

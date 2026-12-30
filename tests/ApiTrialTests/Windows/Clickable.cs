@@ -62,6 +62,8 @@ namespace ApiTrialTests.Windows {
 		///<summary>The schedule goes to this day when the one it shows has no appointment. 0 for none.</summary>
 		public static long AptNum;
 		public static DateTime AptDate;
+		///<summary>A view of the schedule that shows its operatory.</summary>
+		public static long ApptViewNum;
 		///<summary>Of everyrow.tsv: the window, and the key of a grid or list whose rows are pressed one by one.</summary>
 		public static List<(Regex window,Regex key)> EveryRow=new List<(Regex window,Regex key)>();
 		private const int MAX_ROWS=250;
@@ -71,6 +73,7 @@ namespace ApiTrialTests.Windows {
 			return EveryRow.Any(x => x.window.IsMatch(_window) && x.key.IsMatch(key));
 		}
 		private static readonly Regex _regexSave=new Regex(@"^(ok|save|save and close|but(ok|save|saveclose))$",RegexOptions.CultureInvariant|RegexOptions.IgnoreCase);
+		private static readonly Regex _regexChangesAppointment=new Regex(@"^(Send to Unscheduled List|Break Appointment|Mark as ASAP|Set Complete|Cut Blockout|Paste Blockout)$",RegexOptions.CultureInvariant);
 		private static readonly Regex _regexClose=new Regex(@"^(cancel|close|exit|but(cancel|close|exit))$",RegexOptions.CultureInvariant|RegexOptions.IgnoreCase);
 
 		///<summary>Those that are shown and on now. The buttons that only close the window are left out: the run closes it itself.</summary>
@@ -109,14 +112,18 @@ namespace ApiTrialTests.Windows {
 			}
 		}
 
-		///<summary>As staff do when a window says that something has to be chosen first: the first row of each grid and list that is shown and has nothing chosen. False when there was nothing to choose.</summary>
-		public static bool ChooseFirst(Control root) {
+		///<summary>As staff do when a window says that something has to be chosen first: the first row of each grid and list that is shown and has nothing chosen. isTwo: the second row too. False when there was nothing to
+		///choose.</summary>
+		public static bool ChooseFirst(Control root,bool isTwo=false) {
 			bool isChosen=false;
 			foreach(Control control in Ui.AllControls(root).Where(x => x.Visible && x.Enabled).ToList()) {
 				if(control is GridOD gridOD && gridOD.ListGridRows.Count>0 && gridOD.SelectionMode!=OpenPmsDental.UI.GridSelectionMode.None && gridOD.GetSelectedIndex()==-1) {
 					int y=Enumerable.Range(0,gridOD.Height).FirstOrDefault(x => gridOD.PointToRow(x)==0);
 					Ui.Call(gridOD,"OnMouseDown",new MouseEventArgs(MouseButtons.Left,1,10,y,0));//some windows note the choice when a row is clicked
 					Ui.Call(gridOD,"OnMouseUp",new MouseEventArgs(MouseButtons.Left,1,10,y,0));
+					if(isTwo && gridOD.SelectionMode==OpenPmsDental.UI.GridSelectionMode.MultiExtended && gridOD.ListGridRows.Count>1) {
+						gridOD.SetSelected(1,true);
+					}
 					isChosen=true;
 				}
 				else if(control is OpenPmsDental.UI.ListBox listBox && listBox.Items.Count>0 && listBox.SelectionMode!=OpenPmsDental.UI.SelectionMode.None && listBox.SelectedIndices.Count==0) {
@@ -192,6 +199,16 @@ namespace ApiTrialTests.Windows {
 								int row=i;
 								Add(listClickables,prefix,name+":row "+Clean(gridOD.ListGridRows[i].Cells.Select(x => x.Text).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x))),"",ClickKind.Row,
 									() => DoubleClickRow(gridOD,row));
+							}
+						}
+						else if(gridOD.Enabled && Ui.GetField(gridOD,"CellClick")!=null && IsEveryRow(Join(prefix,name))) {//links in the cells
+							for(int i=0;i<Math.Min(gridOD.ListGridRows.Count,MAX_ROWS);i++) {
+								for(int j=0;j<gridOD.ListGridRows[i].Cells.Count;j++) {
+									int row=i;
+									int column=j;
+									Add(listClickables,prefix,name+":row "+Clean(gridOD.ListGridRows[i].Cells.Select(x => x.Text).FirstOrDefault(x => !string.IsNullOrWhiteSpace(x)))+", column "+(j+1),"",
+										ClickKind.Row,() => (Ui.GetField(gridOD,"CellClick") as Delegate)?.DynamicInvoke(gridOD,new ODGridClickEventArgs(column,row,MouseButtons.Left)));
+								}
 							}
 						}
 						else if(gridOD.Enabled && gridOD.ListGridRows.Count>0 && Ui.GetField(gridOD,"CellDoubleClick")!=null) {
@@ -329,21 +346,55 @@ namespace ApiTrialTests.Windows {
 			if(controlApptPanel==null) {
 				return;
 			}
-			DataRow? dataRow=controlApptPanel.TableAppointments?.Rows.Cast<DataRow>().FirstOrDefault(x => PIn.Long(x["PatNum"].ToString())!=0);
+			DataRow? dataRow=controlApptPanel.TableAppointments?.Rows.Cast<DataRow>().FirstOrDefault(x => PIn.Long(x["PatNum"].ToString())!=0
+				&& new[] { ApptStatus.Scheduled,ApptStatus.Complete }.Contains(PIn.Enum<ApptStatus>(x["AptStatus"].ToString())));//and no note
 			if(dataRow!=null) {
 				long aptNum=PIn.Long(dataRow["AptNum"].ToString());
 				Add(listClickables,"ControlAppt","the first appointment","",ClickKind.Row,() => {
 					controlApptPanel.SelectedAptNum=aptNum;
 					Ui.Call(controlAppt,"contrApptPanel_ApptDoubleClicked",controlApptPanel,new ApptEventArgs { Appt=new Appointment { AptNum=aptNum,PatNum=PIn.Long(dataRow["PatNum"].ToString()) } });
 				});
+				AddMenuOfSchedule(controlAppt,"menuApt","the first appointment:context",() => {
+					controlApptPanel.SelectedAptNum=aptNum;
+					Ui.Call(controlAppt,"ContrApptPanel_ApptRightClicked",controlApptPanel,new ApptRightClickEventArgs());
+				},listClickables);
 			}
 			else if(AptNum!=0) {
-				Add(listClickables,"ControlAppt","day:with an appointment","",ClickKind.Tab,() => ((ControlAppt)controlAppt).ModuleSelectedGoToAppt(AptNum,AptDate));
+				Add(listClickables,"ControlAppt","day:with an appointment","",ClickKind.Tab,() => {
+					Ui.Call(controlAppt,"SetView",ApptViewNum,false);
+					((ControlAppt)controlAppt).ModuleSelectedGoToAppt(AptNum,AptDate);
+				});
 			}
 			List<Operatory> listOperatories=Operatories.GetDeepCopy(true);
 			if(listOperatories.Count>0) {
 				Add(listClickables,"ControlAppt","an empty time","",ClickKind.Row,() => Ui.Call(controlAppt,"contrApptPanel_ApptMainAreaDoubleClicked",controlApptPanel,
 					new ApptMainClickEventArgs { DateT=controlApptPanel.DateSelected.Date.AddHours(6),OpNum=listOperatories[0].OperatoryNum }));
+				AddMenuOfSchedule(controlAppt,"menuBlockout","an empty time:context",() => Ui.Call(controlAppt,"ContrApptPanel_ApptMainAreaRightClicked",controlApptPanel,
+					new ApptMainClickEventArgs { DateT=controlApptPanel.DateSelected.Date.AddHours(6),OpNum=listOperatories[0].OperatoryNum }),listClickables);
+			}
+		}
+
+		///<summary>The schedule shows its menus itself: a right click makes them ready, and the entry is pressed when the menu is still offering it.</summary>
+		private static void AddMenuOfSchedule(Control controlAppt,string field,string name,Action rightClick,List<Clickable> listClickables) {
+			if(!(Ui.GetField(controlAppt,field) is ContextMenuStrip contextMenuStrip)) {
+				return;
+			}
+			int count=listClickables.Count;
+			string prefix=Join("ControlAppt",name);
+			AddItems(contextMenuStrip.Items,prefix,listClickables);
+			foreach(Clickable clickable in listClickables.Skip(count)) {
+				string text=clickable.Key.Substring(prefix.Length);
+				if(_regexChangesAppointment.IsMatch(clickable.Text)) {
+					clickable.Kind=ClickKind.Save;//last: the others need the appointment as it is
+				}
+				clickable.Press=() => {
+					rightClick();
+					List<Clickable> listOffered=new List<Clickable>();
+					AddItems(contextMenuStrip.Items,"",listOffered);
+					Clickable? clickableOffered=listOffered.FirstOrDefault(x => text.EndsWith(x.Key,StringComparison.Ordinal));
+					contextMenuStrip.Close();
+					clickableOffered?.Press();
+				};
 			}
 		}
 		#endregion Windows Forms

@@ -31,7 +31,11 @@ namespace ApiTrialTests.Windows {
 		private const int DEPTH=6;
 		///<summary>A button that closes its window makes it open again for the rest. So often at most.</summary>
 		private const int REOPENED=60;
+		///<summary>A window that comes in another form (to pick from instead of to edit, for a row that is new) is gone through again for what is new in it. So often at most.</summary>
+		private const int FORMS=4;
 		private const int LENGTH_TEXT=400;
+		///<summary>Combine asks this before it lets one be picked that the others become. Nothing is done until then, and the pick is not pressed (notpressed.tsv).</summary>
+		private const string QUESTION_COMBINE=" into a single ";
 		///<summary>They only say something: their words are kept, and nothing is pressed in them.</summary>
 		private static readonly string[] _arraySaying=new[] { "MsgBoxCopyPaste","FormFriendlyException","FormMsgBoxCopyPaste","FrmFriendlyException","FrmMsgBoxCopyPaste","FormNotice","FrmNotice" };
 		///<summary>They come and go by themselves while something is done.</summary>
@@ -42,6 +46,7 @@ namespace ApiTrialTests.Windows {
 		private readonly List<NotPressed> _listNotPressed;
 		private readonly HashSet<string> _hashSetDone;
 		private readonly HashSet<string> _hashSetBegun;
+		private readonly Dictionary<string,int> _dictForms=new Dictionary<string,int>(StringComparer.Ordinal);
 		///<summary>Of the main window: only what has one of these words. Empty for all.</summary>
 		private readonly string[] _arrayWords;
 		private readonly DateTime _dateTimeLimit;
@@ -142,7 +147,7 @@ namespace ApiTrialTests.Windows {
 						_crawlJournal.Add(new CrawlLine { Kind=CrawlLineKind.NotPressed,Window=window,Key=clickable.Key,Text=clickable.Text,Why=why });
 					}
 				}
-				Clickable? clickableNext=listClickables.Where(x => !_hashSetDone.Contains(CrawlJournal.GetName(window,x.Key)) && IsWanted(window,x)).OrderBy(x => x.Kind).FirstOrDefault();
+				Clickable? clickableNext=listClickables.Where(x => !_hashSetDone.Contains(CrawlJournal.GetName(window,x.Key)) && IsWanted(window,x)).OrderBy(x => x.Kind).ThenBy(GetOrderOfClinic).FirstOrDefault();
 				if(clickableNext!=null && clickableNext.Kind==ClickKind.Save && GetHidden(window,listClickables)!=null) {
 					clickableNext=null;//what other tabs have comes before the save
 				}
@@ -172,6 +177,11 @@ namespace ApiTrialTests.Windows {
 				PressOnce(hwnd,window,clickableNext,listWay,listKeep);
 			}
 			return false;
+		}
+
+		///<summary>The clinics after every other button, since the program stays in the one that was chosen; and at the end back to all of them.</summary>
+		private static int GetOrderOfClinic(Clickable clickable) {
+			return !clickable.Key.StartsWith("menu:Clinics > ",StringComparison.Ordinal) ? 0 : clickable.Text=="Headquarters" ? 2 : 1;
 		}
 
 		///<summary>Of the main window, in a run that was asked for only some.</summary>
@@ -245,7 +255,9 @@ namespace ApiTrialTests.Windows {
 			List<CrawlStep> listWayOpened=listWay.Append(new CrawlStep { Window=window,Key=clickable.Key }).ToList();
 			for(int i=0;i<REOPENED && hwndOpened!=IntPtr.Zero && listWayOpened.Count<=DEPTH && !IsTimeUp;i++) {
 				string opened=GetTypeName(hwndOpened);
-				if(_crawlJournal.Lines.Any(x => x.Kind==CrawlLineKind.WindowEnds && x.Window==opened) || (i==0 && _hashSetBegun.Contains(opened))) {
+				if((_crawlJournal.Lines.Any(x => x.Kind==CrawlLineKind.WindowEnds && x.Window==opened) || (i==0 && _hashSetBegun.Contains(opened)))
+					&& !IsAnotherForm(hwndOpened,opened,listWayOpened,isFirst:i==0))
+				{
 					break;
 				}
 				int countDone=_hashSetDone.Count;
@@ -266,12 +278,27 @@ namespace ApiTrialTests.Windows {
 			CloseBut(listKeep);
 		}
 
+		///<summary>Whether a window that was gone through before has something now that it did not have then. Not one that is on the way itself.</summary>
+		private bool IsAnotherForm(IntPtr hwnd,string window,List<CrawlStep> listWay,bool isFirst) {
+			_dictForms.TryGetValue(window,out int count);
+			if(count>=FORMS || listWay.Any(x => x.Window==window)
+				|| !FindIn(hwnd).Any(x => !_hashSetDone.Contains(CrawlJournal.GetName(window,x.Key)) && NotPressed.GetWhy(_listNotPressed,window,x)==""))
+			{
+				return false;
+			}
+			if(isFirst) {//else it was only opened again, because a press had closed it
+				_dictForms[window]=count+1;
+			}
+			return true;
+		}
+
+		private static readonly Regex _regexChooseTwo=new Regex(@"\b(two|multiple|more than one)\b",RegexOptions.CultureInvariant|RegexOptions.IgnoreCase);
 		private static readonly Regex _regexChooseFirst=new Regex(@"\b(select|choose|pick|highlight)(ed)?\b",RegexOptions.CultureInvariant|RegexOptions.IgnoreCase);
 
 		///<summary>What the window itself does wrong when a row is chosen is a finding, and not the end of the run.</summary>
 		private static bool ChooseFirst(IntPtr hwnd,CrawlLine crawlLine) {
 			try {
-				return Control.FromHandle(hwnd) is Control control && Clickables.ChooseFirst(control);
+				return Control.FromHandle(hwnd) is Control control && Clickables.ChooseFirst(control,isTwo:crawlLine.Messages.Any(_regexChooseTwo.IsMatch));
 			}
 			catch(Exception ex) when(!(ex is OutOfMemoryException)) {
 				crawlLine.Exceptions.Add(Shorten("Choosing the first row: "+ex.GetType().Name+": "+ex.Message+" "+Ui.Frames(ex)));
@@ -282,7 +309,7 @@ namespace ApiTrialTests.Windows {
 		///<summary>Press; and when the window says that something has to be chosen first, once more with the first row chosen.</summary>
 		private IntPtr PressChosen(IntPtr hwnd,string window,Clickable clickable,CrawlLine crawlLine) {
 			IntPtr hwndOpened=Press(hwnd,window,clickable,crawlLine,out _);
-			if(hwndOpened!=IntPtr.Zero || window==MAIN || crawlLine.IsClosed || !crawlLine.Messages.Any(_regexChooseFirst.IsMatch)
+			if(hwndOpened!=IntPtr.Zero || crawlLine.IsClosed || !crawlLine.Messages.Any(_regexChooseFirst.IsMatch)
 				|| !Ask(() => ChooseFirst(hwnd,crawlLine)))
 			{
 				return hwndOpened;
@@ -472,7 +499,7 @@ namespace ApiTrialTests.Windows {
 				string message=Native.GetDialogMessage(hwnd);
 				_countMessageLast=message==_messageLast ? _countMessageLast+1 : 0;
 				_messageLast=message;
-				bool isOther=_countMessageLast>=3 || Ui.ArrayDiscardQuestions.Any(x => message.Contains(x,StringComparison.Ordinal));
+				bool isOther=_countMessageLast>=3 || Ui.ArrayDiscardQuestions.Append(QUESTION_COMBINE).Any(x => message.Contains(x,StringComparison.Ordinal));
 				if(!(isOther && _arrayAnswersOther.Any(x => Native.ClickDialogButton(hwnd,x))) && !_arrayAnswers.Any(x => Native.ClickDialogButton(hwnd,x))) {
 					Native.CancelDialog(hwnd);
 				}

@@ -26,6 +26,7 @@ namespace ApiTrialTests.Windows {
 		public long PatNum { get; set; }
 		///<summary>An appointment of theirs, and its day. 0 for none.</summary>
 		public long AptNum { get; set; }
+		public long ApptViewNum { get; set; }
 		public DateTime AptDate { get; set; }
 		public string PathNotPressed { get; set; }="";
 		public string PathEveryRow { get; set; }="";
@@ -80,6 +81,7 @@ namespace ApiTrialTests.Windows {
 			}
 			InProcChecks.PatNumStart=_windowCrawlOrder.PatNum;
 			Clickables.AptNum=_windowCrawlOrder.AptNum;
+			Clickables.ApptViewNum=_windowCrawlOrder.ApptViewNum;
 			Clickables.AptDate=_windowCrawlOrder.AptDate;
 			Clickables.EveryRow=Tsv.Read(_windowCrawlOrder.PathEveryRow,2).Select(x => (new Regex("^(?:"+x[0]+")$"),new Regex("^(?:"+x[1]+")$"))).ToList();
 			_programDriver.ActionStartThread=action => OwnDesktop.StartThread(() => {
