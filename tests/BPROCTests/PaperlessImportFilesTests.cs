@@ -51,6 +51,25 @@ namespace BPROCTests {
 			Assert.AreEqual(expected+" "+isUnreadableExpected,birthdate.ToString("yyyy-MM-dd")+" "+isUnreadable);
 		}
 
+		///<summary>Through the OpenPMS API the patient comes without what the user may not see: reading it stopped every import of such a user.</summary>
+		[TestMethod]
+		public void WhatTheUserMayNotSee_IsLeftAsItIs_AndTheRestIsImported() {
+			Patient patient=new Patient { PatNum=5,SSN="xxxxx1234" };
+			typeof(TableBase).GetMethod("SetColumnsNotKnown",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!
+				.Invoke(patient,new object[] { new[] { nameof(Patient.Birthdate),nameof(Patient.SSN) } });
+			Assert.IsTrue(!patient.IsBirthdateTold && patient.IsSsnMasked);
+			string note=PaperlessTechnology.TakeBirthdateAndSsn(patient,"19800210","000451234");
+			Assert.IsTrue(!patient.IsBirthdateTold && patient.IsSsnMasked,"Neither is replaced.");
+			StringAssert.Contains(note,"Birth date: not compared");
+			StringAssert.Contains(note,"Social Security number: not compared");
+			Assert.IsFalse(note.Contains("1980") || note.Contains("1234"),"The commlog names neither.");
+			Assert.AreEqual("",PaperlessTechnology.TakeBirthdateAndSsn(patient,"xx/xx/xxxx",""));
+			Patient patientTold=new Patient { PatNum=6,SSN="" };
+			Assert.AreEqual("Birth date (not imported): spring\r\n",PaperlessTechnology.TakeBirthdateAndSsn(patientTold,"spring",""));
+			Assert.AreEqual("",PaperlessTechnology.TakeBirthdateAndSsn(patientTold,"19800210",""));
+			Assert.AreEqual(new DateTime(1980,2,10),patientTold.Birthdate);
+		}
+
 		///<summary>Bug 47: a woman was made a man.</summary>
 		[TestMethod]
 		[DataRow("F",PatientGender.Female)]

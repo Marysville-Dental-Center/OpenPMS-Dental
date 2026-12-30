@@ -20,7 +20,7 @@ A program link starts another program with the patient, or reads what that progr
 
 | Bridge | Reads |
 |---|---|
-| Paperless Technology | sends: the first coverage with plan, carrier and employer, and the referral, now read before the file is begun. Imports: the patient, and the problem whose note grows |
+| Paperless Technology | sends: the first coverage with plan, carrier and employer, and the referral, now read before the file is begun. Imports: the patient, and the problem whose note grows. A birth date or a Social Security number that the user may not see stays as it is stored; the commlog says so without the value |
 | TigerView | the patient of an image in its folder. The patient's own folder is made only when the program stores the image itself |
 | PandaPerio, PandaPerioAdvanced | the referrals; the guarantor |
 | Dexis Integrator | the next patient, when another is selected while the connection is open. Without an answer the connection is closed and the user told: Dexis would stay with the patient before |

@@ -201,15 +201,7 @@ namespace OpenPmsDental.Bridges{
 				case "Single": pat.Position=PatientPosition.Single; break;
 				case "Widowed": pat.Position=PatientPosition.Widowed; break;
 			}
-			txt=GetVal("PAT_BIRTH");
-			pat.Birthdate=ReadBirthdate(txt,pat.Birthdate,out bool isUnreadable);
-			if(isUnreadable){
-				note+="Birth date (not imported): "+txt+"\r\n";
-			}
-			txt=GetVal("PAT_SSN");// No punct
-			if(txt!=""){
-				pat.SSN=Patients.GetSSNToStore(txt,pat.SSN);
-			}
+			note+=TakeBirthdateAndSsn(pat,GetVal("PAT_BIRTH"),GetVal("PAT_SSN"));// No punct
 			txt=GetVal("PAT_NOCALL");// T if no call
 			if(txt!=""){
 				note+="No Call Patient: "+txt+"\r\n";
@@ -369,6 +361,29 @@ namespace OpenPmsDental.Bridges{
 		///<summary>The patient's gender after a file with this PAT_SEX, M or F; anything else leaves the stored one.</summary>
 		public static PatientGender ReadGender(string txt,PatientGender genderStored) {
 			return txt=="M" ? PatientGender.Male : txt=="F" ? PatientGender.Female : genderStored;
+		}
+
+		///<summary>Puts the two of the file into the patient, and returns the lines for the commlog. One that the OpenPMS API does not tell this user stays as it is stored, and the API would refuse another from them: the rest of
+		///the file is imported, and the line says so without the value. Reading it was an error, so that nothing of a file was ever imported by such a user.</summary>
+		public static string TakeBirthdateAndSsn(Patient pat,string txtBirthdate,string txtSsn) {
+			string note="";
+			if(pat.IsBirthdateTold) {
+				pat.Birthdate=ReadBirthdate(txtBirthdate,pat.Birthdate,out bool isUnreadable);
+				if(isUnreadable) {
+					note+="Birth date (not imported): "+txtBirthdate+"\r\n";
+				}
+			}
+			else if(txtBirthdate!="" && !Patients.IsDOBMasked(txtBirthdate)) {
+				note+="Birth date: not compared with the file, because the user who was signed in may not see it.\r\n";
+			}
+			if(txtSsn=="" || Patients.IsSSNMasked(txtSsn,pat.SsnShown)) {
+				return note;
+			}
+			if(pat.IsSsnMasked || (OpenPmsDentalBusiness.Api.PatientsArea.PatientCalls.IsRouted() && !Security.IsAuthorized(EnumPermType.PatientSSNView,true))) {
+				return note+"Social Security number: not compared with the file, because the user who was signed in may not see it.\r\n";
+			}
+			pat.SSN=Patients.GetSSNToStore(txtSsn,pat.SSN);
+			return note;
 		}
 
 		///<summary>The patient's birth date after a file with this PAT_BIRTH, yyyyMMdd or a date as the export writes it. An empty one, a mask and what is no date (isUnreadable) leave the stored one.</summary>
