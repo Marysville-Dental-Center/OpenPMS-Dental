@@ -23,6 +23,7 @@ namespace OpenPmsDental {
 		///<summary>The last edit date of the current popup.  Should be set before this form loads.</summary>
 		public DateTime DateLastEdit;
 		private Patient _patient;
+		private bool _isClosed;
 
 		///<summary></summary>
 		public FrmPopupEdit()
@@ -30,6 +31,7 @@ namespace OpenPmsDental {
 			InitializeComponent();
 			_textLimits.Set<Popup>(textDescription,nameof(Popup.Description));
 			Load+=FrmPopupEdit_Load;
+			FormClosed+=(sender,e) => _isClosed=true;
 			PreviewKeyDown+=FrmPopupEdit_PreviewKeyDown;
 		}
 
@@ -108,17 +110,32 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>The entry date of the last change that was archived for this popup. Through the OpenPMS API it is filled in as soon as it is there; without an answer it stays blank.</summary>
-		private async void ShowLastEdit() {
-			try {
-				long popupNum=PopupCur.PopupNum;
-				DateTime dateT=FamilyPopupList.IsOn ? await System.Threading.Tasks.Task.Run(() => Popups.GetLastEditDateTimeForPopup(popupNum)) : Popups.GetLastEditDateTimeForPopup(popupNum);
-				if(dateT.Year > 1880) {
-					textEditDate.Text=dateT.ToShortDateString()+" "+dateT.ToShortTimeString();
-				}
+		///<summary>The entry date of the last change that was archived for this popup. Through the OpenPMS API it is asked for behind the window and filled in on its thread as soon as it is there, while the window is
+		///still open; without an answer it stays blank. Whatever goes wrong is logged and ends there.</summary>
+		private void ShowLastEdit() {
+			long popupNum=PopupCur.PopupNum;
+			if(!FamilyPopupList.IsOn) {
+				ShowEditDate(Popups.GetLastEditDateTimeForPopup(popupNum));
+				return;
 			}
-			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
-				OpenPmsDentalBusiness.Api.ApiLog.Write("Popup: when it was changed last was not read: "+ex.ToLogLine());
+			System.Threading.Tasks.Task.Run(() => {
+				try {
+					DateTime dateT=Popups.GetLastEditDateTimeForPopup(popupNum);
+					Dispatcher.BeginInvoke(new Action(() => {
+						if(!_isClosed) {
+							ShowEditDate(dateT);
+						}
+					}));
+				}
+				catch(Exception ex) when(!(ex is OutOfMemoryException)) {//no answer, or the window closed meanwhile
+					OpenPmsDentalBusiness.Api.ApiLog.Write("Popup: when it was changed last was not shown: "+((ex as OpenPmsDentalBusiness.Api.ApiException)?.ToLogLine()??ex.GetType().Name));
+				}
+			});
+		}
+
+		private void ShowEditDate(DateTime dateT) {
+			if(dateT.Year > 1880) {
+				textEditDate.Text=dateT.ToShortDateString()+" "+dateT.ToShortTimeString();
 			}
 		}
 

@@ -652,6 +652,9 @@ namespace OpenPmsApi.Tests {
 						using(isApi ? DatabaseGuard.On() : null) {
 							FrmPopupEdit frmPopupEdit=new FrmPopupEdit { PopupCur=popup };
 							WindowRig.Call(frmPopupEdit,"FrmPopupEdit_Load");
+							if(isApi) {//the date comes behind the window
+								WaitForDate(() => WindowRig.Get<WpfControls.UI.TextBox>(frmPopupEdit,"textEditDate").Text,arrayTexts[0][arrayTexts[1].Count].Split(" | ")[1]);
+							}
 							arrayTexts[isApi ? 1 : 0].Add(WindowRig.Get<WpfControls.UI.TextBox>(frmPopupEdit,"textPatient").Text+" | "+WindowRig.Get<WpfControls.UI.TextBox>(frmPopupEdit,"textEditDate").Text+" | "
 								+WindowRig.Get<WpfControls.UI.ComboBox>(frmPopupEdit,"comboPopupLevel").Items.Count);
 						}
@@ -662,6 +665,69 @@ namespace OpenPmsApi.Tests {
 			CollectionAssert.AreEqual(arrayTexts[0],arrayTexts[1]);
 			StringAssert.StartsWith(arrayTexts[0][0],"Sampleton, 'Annie' Ann | 3/3/2026");
 			StringAssert.StartsWith(arrayTexts[0][1],"Sampleton, Ben Q");
+		}
+
+		///<summary>Lets the window take what comes behind it.</summary>
+		private static void WaitForDate(Func<string> funcGetText,string textExpected) {
+			DateTime dateTimeEnd=DateTime.Now.AddSeconds(20);
+			while(funcGetText()!=textExpected && DateTime.Now<dateTimeEnd) {
+				Application.DoEvents();
+				FrmODBase.DoEvents();
+				System.Threading.Thread.Sleep(10);
+			}
+			Assert.AreEqual(textExpected,funcGetText());
+		}
+
+		///<summary>The popup that comes up and the one that is edited: the date of the last change, as from the database; and blank, without a word and without an end of the program, when the API refuses or its
+		///answer can't be used, and when the window was closed before.</summary>
+		[TestMethod]
+		public void APopupsLastChange_ComesBehindTheWindow_OrStaysBlank() {
+			WindowRig.Run(() => {
+				ScratchDb.Connect(_dbName);
+				Popup popup=Crud.PopupCrud.SelectOne(901);
+				string dateExpected="";
+				string Open(bool isClosedAtOnce,Action<Func<string>>? actionWait) {
+					FormPopupDisplay formPopupDisplay=new FormPopupDisplay { PopupCur=popup.Copy() };
+					FrmPopupEdit frmPopupEdit=new FrmPopupEdit { PopupCur=popup.Copy() };
+					WindowRig.Call(formPopupDisplay,"FormPopupDisplay_Load");
+					WindowRig.Call(frmPopupEdit,"FrmPopupEdit_Load");
+					string GetText() => WindowRig.Get<Control>(formPopupDisplay,"textEditDate").Text+"|"+WindowRig.Get<WpfControls.UI.TextBox>(frmPopupEdit,"textEditDate").Text;
+					if(isClosedAtOnce) {
+						formPopupDisplay.Dispose();
+					}
+					actionWait?.Invoke(GetText);
+					string text=GetText();
+					formPopupDisplay.Dispose();
+					return text;
+				}
+				ApiRouting.FuncIsReadRoutedOverride=x => false;
+				dateExpected=Open(false,null);
+				StringAssert.StartsWith(dateExpected,"3/3/2026");
+				AreaKit areaKit=MakeKit();
+				ApiRouting.FuncIsReadRoutedOverride=x => true;
+				int status=0;
+				Func<RecordedRequest,FakeRawAnswer?>? funcRaw=areaKit.Server.FuncRaw;
+				areaKit.Server.FuncRaw=x => status==0 || !x.PathAndQuery.Contains("/popups?") ? funcRaw?.Invoke(x) : new FakeRawAnswer { Status=status,ContentType=status==200 ? "application/json" : "application/problem+json",
+					Body=System.Text.Encoding.UTF8.GetBytes(status==200 ? "{}" : "{\"type\":\"about:blank\",\"title\":\"Not allowed.\",\"status\":403,\"code\":\"forbidden\"}") };
+				Assert.AreEqual(dateExpected,Open(false,x => WaitForDate(x,dateExpected)));
+				void WaitForAnswers(Func<string> _) {
+					DateTime dateTimeEnd=DateTime.Now.AddSeconds(20);
+					while(areaKit.Server.GetRequests().Count(x => x.PathAndQuery.Contains("/popups?"))<2 && DateTime.Now<dateTimeEnd) {
+						System.Threading.Thread.Sleep(10);
+					}
+					for(int i=0;i<30;i++) {
+						Application.DoEvents();
+						FrmODBase.DoEvents();
+						System.Threading.Thread.Sleep(10);
+					}
+				}
+				foreach((int statusOfAnswer,bool isClosedAtOnce) in new[] { (403,false),(200,false),(403,true),(0,true) }) {
+					status=statusOfAnswer;
+					areaKit.TakeRequests();
+					string text=Open(isClosedAtOnce,WaitForAnswers);
+					Assert.AreEqual(isClosedAtOnce && statusOfAnswer==0 ? "|"+dateExpected.Split('|')[1] : "|",text,statusOfAnswer+" "+isClosedAtOnce);
+				}
+			});
 		}
 
 		///<summary>The window Popups, with and without the deleted ones: the same rows in the same order, by one call.</summary>

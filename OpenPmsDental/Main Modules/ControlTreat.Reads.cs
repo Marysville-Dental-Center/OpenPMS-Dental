@@ -408,16 +408,21 @@ namespace OpenPmsDental {
 			}
 			_isInStepTried=true;
 			_isBeingBroughtInStep=true;
-			string textNotInStep;
 			try {
-				using ApiSaveScope? apiSaveScope=SavesOfTreat();
-				textNotInStep=await System.Threading.Tasks.Task.Run(() => TreatPlanSaves.Synchronize(patNum,isStoringEstimates:true));//it says what went wrong, and does not throw
+				string textNotInStep;
+				try {
+					using ApiSaveScope? apiSaveScope=SavesOfTreat();
+					textNotInStep=await System.Threading.Tasks.Task.Run(() => TreatPlanSaves.Synchronize(patNum,isStoringEstimates:true));//it says what went wrong
+				}
+				finally {
+					_isBeingBroughtInStep=false;
+				}
+				if(!IsDisposed && _apiScreenTreat?.Question?.PatNum==patNum) {
+					TreatPlansL.ShowNotInStep(gridPlans,textNotInStep);
+				}
 			}
-			finally {
-				_isBeingBroughtInStep=false;
-			}
-			if(!IsDisposed && _apiScreenTreat?.Question?.PatNum==patNum) {
-				TreatPlansL.ShowNotInStep(gridPlans,textNotInStep);
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {//nothing leaves an async void
+				ApiLog.Write("Treatment Plan: the plans could not be brought in step: "+ex.GetType().Name);
 			}
 		}
 

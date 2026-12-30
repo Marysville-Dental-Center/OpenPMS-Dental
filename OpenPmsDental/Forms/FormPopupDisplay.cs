@@ -54,17 +54,33 @@ namespace OpenPmsDental{
 			textDescription.ReadOnly=true;
 		}
 
-		///<summary>The entry date of the last change that was archived for this popup. Through the OpenPMS API it is filled in as soon as it is there; without an answer it stays blank.</summary>
-		private async void ShowLastEdit() {
-			try {
-				long popupNum=PopupCur.PopupNum;
-				DateTime dateT=OpenPmsDentalBusiness.Api.PatientsArea.FamilyPopupList.IsOn ? await System.Threading.Tasks.Task.Run(() => Popups.GetLastEditDateTimeForPopup(popupNum)) : Popups.GetLastEditDateTimeForPopup(popupNum);
-				if(dateT.Year > 1880 && !IsDisposed) {
-					textEditDate.Text=dateT.ToShortDateString()+" "+dateT.ToShortTimeString();
-				}
+		///<summary>The entry date of the last change that was archived for this popup. Through the OpenPMS API it is asked for behind the window and filled in on its thread as soon as it is there, while the window is
+		///still open; without an answer it stays blank. Whatever goes wrong is logged and ends there.</summary>
+		private void ShowLastEdit() {
+			long popupNum=PopupCur.PopupNum;
+			if(!OpenPmsDentalBusiness.Api.PatientsArea.FamilyPopupList.IsOn) {
+				ShowEditDate(Popups.GetLastEditDateTimeForPopup(popupNum));
+				return;
 			}
-			catch(OpenPmsDentalBusiness.Api.ApiException ex) {
-				OpenPmsDentalBusiness.Api.ApiLog.Write("Popup: when it was changed last was not read: "+ex.ToLogLine());
+			_=Handle;//BeginInvoke needs it
+			System.Threading.Tasks.Task.Run(() => {
+				try {
+					DateTime dateT=Popups.GetLastEditDateTimeForPopup(popupNum);
+					BeginInvoke(new Action(() => {
+						if(!IsDisposed) {
+							ShowEditDate(dateT);
+						}
+					}));
+				}
+				catch(Exception ex) when(!(ex is OutOfMemoryException)) {//no answer, or the window closed meanwhile
+					OpenPmsDentalBusiness.Api.ApiLog.Write("Popup: when it was changed last was not shown: "+((ex as OpenPmsDentalBusiness.Api.ApiException)?.ToLogLine()??ex.GetType().Name));
+				}
+			});
+		}
+
+		private void ShowEditDate(DateTime dateT) {
+			if(dateT.Year > 1880) {
+				textEditDate.Text=dateT.ToShortDateString()+" "+dateT.ToShortTimeString();
 			}
 		}
 

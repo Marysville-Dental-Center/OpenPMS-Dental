@@ -52,12 +52,18 @@ namespace OpenPmsDental.UI{
 				return;
 			}
 			_isAskingPrinter=false;
-			if(previewPrinter.Note!="") {
-				Text+=" - "+previewPrinter.Note;
+			try {
+				if(previewPrinter.Note!="") {
+					Text+=" - "+previewPrinter.Note;
+				}
+				LoadPrintDocument(_printout.PrintDoc,previewPrinter.SizePaper);
+				if(_isPrintPressed) {
+					OnPrint_Click();
+				}
 			}
-			LoadPrintDocument(_printout.PrintDoc,previewPrinter.SizePaper);
-			if(_isPrintPressed) {
-				OnPrint_Click();
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {//nothing leaves an async void
+				FriendlyException.Show(Lan.g(this,"The preview can't be shown."),ex);
+				DialogResult=DialogResult.Cancel;
 			}
 		}
 

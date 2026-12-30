@@ -295,21 +295,22 @@ namespace OpenPmsDental {
 		}
 
 		private async void ReadPatientBehind(long patNum) {
-			Patient? patient;
 			try {
-				patient=await System.Threading.Tasks.Task.Run(() => Patients.GetPat(patNum));
+				Patient? patient=await System.Threading.Tasks.Task.Run(() => Patients.GetPat(patNum));
+				if(IsDisposed || patient==null || _patient?.PatNum!=patNum) {//another one was chosen meanwhile
+					return;
+				}
+				_patient=patient;
+				Plugins.HookAddCode(this,"ContrAppt.RefreshModuleDataPatient_end");
+				LeavePatientWhoIsGone();
+				RefreshModuleScreenButtonsRight();
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("Appointments: the patient could not be read again after a save: "+ex.ToLogLine());
-				return;
 			}
-			if(IsDisposed || patient==null || _patient?.PatNum!=patNum) {//another one was chosen meanwhile
-				return;
+			catch(Exception ex) when(!(ex is OutOfMemoryException)) {//nothing leaves an async void
+				ApiLog.Write("Appointments: the patient could not be shown again after a save: "+ex.GetType().Name);
 			}
-			_patient=patient;
-			Plugins.HookAddCode(this,"ContrAppt.RefreshModuleDataPatient_end");
-			LeavePatientWhoIsGone();
-			RefreshModuleScreenButtonsRight();
 		}
 
 		private AppointmentPeriodRow? GetRowShown(long aptNum) {
