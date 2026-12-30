@@ -30,6 +30,7 @@ that need the service away for a moment are not in the lists.
 .PARAMETER Areas
 The areas, comma-separated. Reads: what the program reads, both ways compared (tests\ApiTrialTests\README.md, "Reads"). Windows: every window of the program is opened with every area on
 (docs\specs\complete-run.md; -Action: only what of the main window has these words; -Results with the folder of a run before goes on after it).
+Clicks: the start of the program and the clicks that staff do most, each five times, with the requests and the milliseconds of each (the same document, "The clicks").
 
 .PARAMETER Action
 Only the actions (or reads) with these words in their names; several are separated by ;;. Such a run never counts as a pass.
@@ -48,7 +49,7 @@ Instead of comparing: each save of an action that names an ETag is sent four tim
 Only with -Areas Reads: as in a practice without clinics. The preference is set for the run and back at its end. The result is Reads-routed-noclinics.txt.
 
 .PARAMETER WithoutDatabase
-Only with -Areas Windows: as the release without a database. The program signs in with a made-up Windows account, has no connection to a database, and whatever still asks one is refused.
+Only with -Areas Windows or Clicks: as the release without a database. The program signs in with a made-up Windows account, has no connection to a database, and whatever still asks one is refused.
 
 .PARAMETER MinutesPerArea
 No action begins after this many minutes; 15 minutes later the area is stopped. Default: 60.
@@ -87,8 +88,8 @@ param(
 $ErrorActionPreference = 'Stop'
 if ($ServiceCommand -and -not (Test-Path -LiteralPath $ServiceCommand -PathType Leaf)) { throw "-ServiceCommand: there is no file $ServiceCommand." }
 if ($WithoutClinics -and $Areas -ne 'Reads') { throw '-WithoutClinics is only for -Areas Reads.' }
-if ($WithoutDatabase -and $Areas -ne 'Windows') { throw '-WithoutDatabase is only for -Areas Windows.' }
-if (($Refusals -or $Together) -and ($Areas -split ',') -match '^(Reads|Windows)$') { throw 'Reads and Windows take neither -Refusals nor -Together.' }
+if ($WithoutDatabase -and $Areas -notin 'Windows', 'Clicks') { throw '-WithoutDatabase is only for -Areas Windows or Clicks.' }
+if (($Refusals -or $Together) -and ($Areas -split ',') -match '^(Reads|Windows|Clicks)$') { throw 'Reads, Windows and Clicks take neither -Refusals nor -Together.' }
 $root = Split-Path -Parent (Split-Path -Parent $PSScriptRoot)
 . (Join-Path $root 'tools\Initialize-BuildEnvironment.ps1')
 $vstest = Get-BuildToolPath -Tool VsTest -Toolset 2026
@@ -143,7 +144,7 @@ try {
 	foreach ($area in ($Areas -split ',')) {
 		$env:OPMS_API_TRIAL_AREAS = $area
 		$env:OPMS_API_TRIAL_READS = if ($area -ne 'Reads') { '' } elseif ($Action) { $Action } else { 'all' }
-		$tests = if ($area -eq 'Reads') { 'ApiTrialTests.ReadsRoutedTests' } elseif ($area -eq 'Windows') { 'ApiTrialTests.WindowsRoutedTests' } else { 'ApiTrialTests.RoutedTests' }
+		$tests = if ($area -eq 'Reads') { 'ApiTrialTests.ReadsRoutedTests' } elseif ($area -in 'Windows', 'Clicks') { "ApiTrialTests.WindowsRoutedTests.${area}_ThroughTheApi" } else { 'ApiTrialTests.RoutedTests' }
 		$log = Join-Path $Results "$area-$ending.log"
 		$result = Join-Path $Results "$area-$ending.txt"
 		if (Test-Path -LiteralPath $result) { Remove-Item -LiteralPath $result -Force -Confirm:$false }

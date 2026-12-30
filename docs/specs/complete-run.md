@@ -43,6 +43,19 @@ A window that doesn't answer within a minute, or a press that ends the program, 
 
 What isn't reached this way: drawings that are clicked (the tooth chart, an image), right-click menus of WPF windows, and windows that only another program or a device opens. `not reached` in the table is therefore a question, not a fault.
 
+## The clicks
+
+`Run-ApiTrial.ps1 -Areas Clicks`, with the same settings (`-WithoutDatabase` too), presses in the same program only what staff do most, and measures it: the start of the program, each module opened, a patient chosen with each module open, a search, the next day in the schedule, an appointment dragged, and Edit
+Appointment, Edit Procedure, New Payment, Edit Claim (one that was sent, one that waits to be sent) and a task, each opened and saved with a change. It takes about ten minutes.
+
+- Each click is done six times; the first time in a process pays for what the program loads once and stands in a column of its own. The start is measured in five processes.
+- **Requests, one after another, the window waits:** as [CLICKS](../port-notes/CLICKS.md) counts them. What the program asks for by itself, whoever clicks, is left out, and named in the last column.
+- **Milliseconds:** from the click until the last answer is drawn; the one in the middle of five, and the slowest. Beside them for how long of it the window takes no click.
+- **Not as counted:** the numbers counted by code are in `tests/ApiTrialTests/Windows/clicks.tsv`. A measured one that differs is a find: either the code asks for more than it needs, or the count is wrong.
+- Questions are answered with Yes, so that the click is done; their words stand in the table.
+
+The table is `Clicks.tsv`, each single click a line of `clicks.jsonl`. The code is `ClickRun.cs` and `ClickTable.cs`.
+
 ## The result
 
 `Windows.tsv`, one row for each window of the program:

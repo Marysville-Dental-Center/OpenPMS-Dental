@@ -3,6 +3,7 @@
 // Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
 #nullable enable
 using System;
+using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -14,6 +15,8 @@ namespace ApiTrialTests {
 	[DoNotParallelize]
 	public class WindowsRoutedTests {
 		public const string AREA="Windows";
+		///<summary>The clicks that staff do most instead (ClickRun): tools/ApiTrial/Run-ApiTrial.ps1 -Areas Clicks.</summary>
+		public const string AREA_CLICKS="Clicks";
 		///<summary>"1": as the release without a database (WindowRun.IsWithoutDatabase).</summary>
 		public const string VARIABLE_WITHOUT_DATABASE="OPMS_API_TRIAL_WITHOUT_DATABASE";
 		public TestContext TestContext { get; set; }=null!;
@@ -21,8 +24,26 @@ namespace ApiTrialTests {
 		[TestMethod]
 		[TestCategory("ApiTrialRouted")]
 		public void Windows_ThroughTheApi() {
-			if(Environment.GetEnvironmentVariable(RoutedTests.VARIABLE_AREAS)!=AREA || string.IsNullOrEmpty(Environment.GetEnvironmentVariable(TrialSettings.VARIABLE_FILE))) {
-				Assert.Inconclusive("API trial, Windows: NOT RUN. It needs "+TrialSettings.VARIABLE_FILE+", and "+RoutedTests.VARIABLE_AREAS+" with \""+AREA+"\".");
+			Run(AREA,windowRun => {
+				windowRun.Run();
+				TestContext.WriteLine("Written to "+windowRun.Write());
+				Assert.IsTrue(windowRun.IsGood,windowRun.ToString());
+			});
+		}
+
+		[TestMethod]
+		[TestCategory("ApiTrialRouted")]
+		public void Clicks_ThroughTheApi() {
+			Run(AREA_CLICKS,windowRun => {
+				ClickTable clickTable=windowRun.RunClicks();
+				TestContext.WriteLine("Written to "+clickTable.Write(TrialResult.GetFolder(),windowRun.UserName));
+				Assert.IsTrue(clickTable.IsGood,clickTable.ToString());
+			});
+		}
+
+		private static void Run(string area,Action<WindowRun> action) {
+			if(Environment.GetEnvironmentVariable(RoutedTests.VARIABLE_AREAS)!=area || string.IsNullOrEmpty(Environment.GetEnvironmentVariable(TrialSettings.VARIABLE_FILE))) {
+				Assert.Inconclusive("API trial, "+area+": NOT RUN. It needs "+TrialSettings.VARIABLE_FILE+", and "+RoutedTests.VARIABLE_AREAS+" with \""+area+"\".");
 			}
 			string pathSettings=Environment.GetEnvironmentVariable(TrialSettings.VARIABLE_FILE)!;
 			using KitPair kitPair=new KitPair(TrialSettings.ReadFile(pathSettings));
@@ -34,9 +55,49 @@ namespace ApiTrialTests {
 			if(userName!="") {
 				windowRun.UserName=userName;
 			}
-			windowRun.Run();
-			TestContext.WriteLine("Written to "+windowRun.Write());
-			Assert.IsTrue(windowRun.IsGood,windowRun.ToString());
+			action(windowRun);
+		}
+	}
+
+	///<summary>What the table makes of the clicks.</summary>
+	[TestClass]
+	public class ClickTableTests {
+		private static SentTime Sent(double msStart,double msEnd,bool isWaiting=false,bool isBackground=false) {
+			return new SentTime { Operation="getSample",Status=200,MsStart=msStart,MsEnd=msEnd,IsWindowWaiting=isWaiting,IsBackground=isBackground };
+		}
+
+		[TestMethod]
+		public void TheLongestChain_IsOfRequestsThatWaitedForOneAnother() {
+			Assert.AreEqual(0,ClickResult.CountChain(new List<SentTime>()));
+			Assert.AreEqual(1,ClickResult.CountChain(new List<SentTime> { Sent(0,10),Sent(1,9),Sent(2,30) }),"side by side");
+			Assert.AreEqual(3,ClickResult.CountChain(new List<SentTime> { Sent(21,30),Sent(0,10),Sent(11,20),Sent(5,40) }));
+		}
+
+		[TestMethod]
+		public void ANumberThatIsNotAsCounted_IsNamed_AndTheFirstTimeIsNotCounted() {
+			string path=Path.Combine(Path.GetTempPath(),"opms-clicks-"+Guid.NewGuid().ToString("N")+".tsv");
+			File.WriteAllText(path,"# Sample\nA click\t1\t1\t0\nAnother\t\t\t\n");
+			try {
+				List<ClickResult> listClickResults=new[] { 900d,20,30,10,50,40 }.Select((x,i) => new ClickResult { Click="A click",Round=i,MsDone=x,
+					Requests={ Sent(0,4),Sent(5,9,isWaiting:true),Sent(0,1,isBackground:true) } }).ToList();
+				ClickTable clickTable=new ClickTable(ClickCounted.ReadFile(path),listClickResults,"");
+				ClickRow clickRow=clickTable.Rows[0];
+				Assert.AreEqual("2 2 1",clickRow.Requests+" "+clickRow.Chain+" "+clickRow.Waited);
+				Assert.AreEqual("requests, one after another, the window waits",clickRow.Differs);
+				Assert.AreEqual((30d,50d,900d),(clickRow.MsMedian,clickRow.MsSlowest,clickRow.First!.MsDone));
+				Assert.IsFalse(clickTable.IsGood,"one click was not done");
+				StringAssert.Contains(clickTable.ToString(),"1 of 2 measured, 1 not as counted");
+			}
+			finally {
+				File.Delete(path);
+			}
+		}
+
+		[TestMethod]
+		public void TheCountedClicks_BeginWithTheStart_AndEachStandsOnce() {
+			List<ClickCounted> listClickCounteds=ClickCounted.ReadFile(RepoFile.Find("tests","ApiTrialTests","Windows","clicks.tsv"));
+			Assert.AreEqual(listClickCounteds.Count,listClickCounteds.Select(x => x.Click).Distinct().Count());
+			Assert.AreEqual(ClickRun.CLICK_START,listClickCounteds[0].Click);
 		}
 	}
 

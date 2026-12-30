@@ -53,7 +53,28 @@ namespace ApiTrialTests.Windows {
 			_dateTimeLimit=dateTimeLimit;
 		}
 
-		public void Run() {
+		///<summary>The starts of the program that are measured.</summary>
+		private const int STARTS=5;
+		///<summary>So often the clicks go on in a new process after one that ended.</summary>
+		private const int MAX_CLICK_PROCESSES=4;
+
+		///<summary>The clicks that staff do most (ClickRun) instead of every window, and the program's start.</summary>
+		public ClickTable RunClicks() {
+			WindowCrawlOrder windowCrawlOrder=Prepare();
+			windowCrawlOrder.Clicks=ClickRows.Find(_trialDatabaseAddress,windowCrawlOrder.PatNum);
+			string answer="";
+			for(int i=0;i<MAX_CLICK_PROCESSES && answer!=WindowCrawlHost.ANSWER_DONE && answer!=WindowCrawlHost.ANSWER_TIME;i++) {
+				answer=RunProcess(windowCrawlOrder);
+			}
+			Ended=answer==WindowCrawlHost.ANSWER_DONE ? "" : answer==WindowCrawlHost.ANSWER_TIME ? "the time was up" : answer;
+			windowCrawlOrder.IsStartOnly=true;
+			for(int i=0;i<STARTS && ClickRun.Read(_folder).Count(x => x.Click==ClickRun.CLICK_START)<STARTS && DateTime.Now<_dateTimeLimit;i++) {
+				RunProcess(windowCrawlOrder);
+			}
+			return new ClickTable(ClickCounted.ReadFile(RepoFile.Find("tests","ApiTrialTests","Windows","clicks.tsv")),ClickRun.Read(_folder),Ended);
+		}
+
+		private WindowCrawlOrder Prepare() {
 			Directory.CreateDirectory(_folder);
 			File.Delete(Path.Combine(_folder,CrawlJournal.FILE_STOP));
 			TrialGuard.CheckDatabase(_trialDatabaseAddress);
@@ -63,6 +84,11 @@ namespace ApiTrialTests.Windows {
 				PathEveryRow=RepoFile.Find("tests","ApiTrialTests","Windows","everyrow.tsv"),Folder=_folder,Words=Words,Limit=_dateTimeLimit };
 			GiveRows(windowCrawlOrder.PatNum);
 			(windowCrawlOrder.AptNum,windowCrawlOrder.AptDate,windowCrawlOrder.ApptViewNum)=FindAppointment(windowCrawlOrder.PatNum);
+			return windowCrawlOrder;
+		}
+
+		public void Run() {
+			WindowCrawlOrder windowCrawlOrder=Prepare();
 			int countNoProgress=0;
 			while(true) {
 				int countBefore=new CrawlJournal(_folder).Lines.Count(x => x.Kind!=CrawlLineKind.Process);

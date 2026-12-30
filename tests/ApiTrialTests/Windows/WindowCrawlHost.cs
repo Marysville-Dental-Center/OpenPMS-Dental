@@ -3,6 +3,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -34,6 +35,10 @@ namespace ApiTrialTests.Windows {
 		public string Folder { get; set; }="";
 		public string Words { get; set; }="";
 		public DateTime Limit { get; set; }
+		///<summary>The clicks of ClickRun instead of every window. Null: every window.</summary>
+		public ClickKeys? Clicks { get; set; }
+		///<summary>With Clicks: the start alone.</summary>
+		public bool IsStartOnly { get; set; }
 	}
 
 	public static class WindowCrawlHost {
@@ -94,11 +99,19 @@ namespace ApiTrialTests.Windows {
 				listArgs.AddRange(new[] { "ServerName="+database.Host+":"+database.Port.ToString(CultureInfo.InvariantCulture),"DatabaseName="+database.Name,"MySqlUser="+database.User,
 				"MySqlPassword="+database.Password,"UserName="+_windowCrawlOrder.UserName,"OdPassword="+_windowCrawlOrder.Password });
 			}
+			if(_requestRecorder!=null && _windowCrawlOrder.Clicks!=null) {
+				_requestRecorder.IsTimesOnly=true;//it adds nothing to the time then
+				_requestRecorder.Clear();
+			}
+			_timestampStart=Stopwatch.GetTimestamp();
 			string problem=_programDriver.Start(listArgs.ToArray(),SECONDS_START);
+			_timestampShown=Stopwatch.GetTimestamp();
 			return problem=="" ? "" : problem+string.Concat(_programDriver.GetExceptionsFrom(0).Select(x => " | "+x))
 				+string.Concat((_requestRecorder?.GetRequests()??new List<string>()).Where(x => !x.Contains(" 200 ")).Take(10).Select(x => " | "+x));
 		}
 
+		private static long _timestampStart;
+		private static long _timestampShown;
 		private static bool _isSignedIn;
 
 		///<summary>In the log-on window: the user is chosen where names are listed, else the account typed.</summary>
@@ -131,8 +144,15 @@ namespace ApiTrialTests.Windows {
 				Requests=_requestRecorder?.GetRequests()??new List<string>() };
 			crawlJournal.Add(crawlLine);
 			try {
-				return new WindowCrawl(_programDriver.UiCur,crawlJournal,_requestRecorder,NotPressed.ReadFile(_windowCrawlOrder.PathNotPressed),_windowCrawlOrder.Words,_windowCrawlOrder.Limit,
-					_windowCrawlOrder.PatNum).Run() ? ANSWER_DONE : ANSWER_TIME;
+				WindowCrawl windowCrawl=new WindowCrawl(_programDriver.UiCur,crawlJournal,_requestRecorder,NotPressed.ReadFile(_windowCrawlOrder.PathNotPressed),_windowCrawlOrder.Words,_windowCrawlOrder.Limit,
+					_windowCrawlOrder.PatNum);
+				if(_windowCrawlOrder.Clicks==null) {
+					return windowCrawl.Run() ? ANSWER_DONE : ANSWER_TIME;
+				}
+				ClickRun clickRun=new ClickRun(_programDriver.UiCur,windowCrawl,_requestRecorder??throw new InvalidOperationException("The clicks need the kit's service."),_windowCrawlOrder.Clicks,
+					_windowCrawlOrder.Folder,_windowCrawlOrder.Limit);
+				clickRun.NoteStart(_timestampStart,_timestampShown);
+				return _windowCrawlOrder.IsStartOnly || clickRun.Run() ? ANSWER_DONE : ANSWER_TIME;
 			}
 			catch(WindowLostException ex) {
 				return ANSWER_LOST+ex.Message;

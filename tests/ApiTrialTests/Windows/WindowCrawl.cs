@@ -77,7 +77,7 @@ namespace ApiTrialTests.Windows {
 			return Explore(GetMain(),MAIN,new List<CrawlStep>()) && !IsTimeUp;
 		}
 
-		private IntPtr GetMain() {
+		internal IntPtr GetMain() {
 			return Ask(() => _ui.FormMain.Handle);
 		}
 
@@ -236,8 +236,12 @@ namespace ApiTrialTests.Windows {
 
 		///<summary>Another window may have chosen somebody else, or nobody.</summary>
 		private void ChoosePatient() {
-			if(Ask(() => FormOpenDental.PatNumCur)!=_patNum) {
-				_ui.Post("Choose the patient",() => GlobalFormOpenDental.PatientSelected(Patients.GetPat(_patNum),true)).Wait(LIMIT_PRESS);
+			ChoosePatient(_patNum);
+		}
+
+		internal void ChoosePatient(long patNum) {
+			if(Ask(() => FormOpenDental.PatNumCur)!=patNum) {
+				_ui.Post("Choose the patient",() => GlobalFormOpenDental.PatientSelected(Patients.GetPat(patNum),true)).Wait(LIMIT_PRESS);
 				WaitUntilQuiet(Stopwatch.StartNew());//until then a panel lies over the module, and nobody presses its buttons
 				CloseAll();
 			}
@@ -335,7 +339,7 @@ namespace ApiTrialTests.Windows {
 		}
 
 		///<summary>Returns the window that opened, zero for none. Message boxes are answered with No, else Cancel, else OK, and their words kept.</summary>
-		private IntPtr Press(IntPtr hwnd,string window,Clickable clickable,CrawlLine crawlLine,out Ui.Posted posted) {
+		internal IntPtr Press(IntPtr hwnd,string window,Clickable clickable,CrawlLine crawlLine,out Ui.Posted posted) {
 			List<IntPtr> listBefore=GetWindows();
 			int countExceptions=_ui.CountExceptions;
 			_requestRecorder?.Clear();
@@ -431,7 +435,7 @@ namespace ApiTrialTests.Windows {
 		}
 
 		///<summary>When the last thing happened, in milliseconds of the stopwatch.</summary>
-		private int WaitUntilQuiet(Stopwatch stopwatch) {
+		internal int WaitUntilQuiet(Stopwatch stopwatch) {
 			long msChanged=stopwatch.ElapsedMilliseconds;
 			long msLimit=msChanged+LIMIT_QUIET;
 			int count=_requestRecorder?.CountSent??0;
@@ -487,6 +491,9 @@ namespace ApiTrialTests.Windows {
 
 		private static readonly string[] _arrayAnswers=new[] { "No","Cancel","OK" };
 		private static readonly string[] _arrayAnswersOther=new[] { "Yes","OK","Continue" };
+		private static readonly string[] _arrayAnswersYes=new[] { "Yes","OK","Continue","No","Cancel" };
+		///<summary>A click that is measured is done, whatever is asked first.</summary>
+		internal bool IsAnsweredYes { get; set; }
 		private string _messageLast="";
 		private int _countMessageLast;
 
@@ -500,7 +507,7 @@ namespace ApiTrialTests.Windows {
 				_countMessageLast=message==_messageLast ? _countMessageLast+1 : 0;
 				_messageLast=message;
 				bool isOther=_countMessageLast>=3 || Ui.ArrayDiscardQuestions.Append(QUESTION_COMBINE).Any(x => message.Contains(x,StringComparison.Ordinal));
-				if(!(isOther && _arrayAnswersOther.Any(x => Native.ClickDialogButton(hwnd,x))) && !_arrayAnswers.Any(x => Native.ClickDialogButton(hwnd,x))) {
+				if(!(isOther && _arrayAnswersOther.Any(x => Native.ClickDialogButton(hwnd,x))) && !(IsAnsweredYes ? _arrayAnswersYes : _arrayAnswers).Any(x => Native.ClickDialogButton(hwnd,x))) {
 					Native.CancelDialog(hwnd);
 				}
 			}
@@ -573,7 +580,7 @@ namespace ApiTrialTests.Windows {
 			});
 		}
 
-		private void CloseAll() {
+		internal void CloseAll() {
 			CloseBut(new List<IntPtr>());
 		}
 		#endregion Windows

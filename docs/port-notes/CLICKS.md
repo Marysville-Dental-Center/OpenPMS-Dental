@@ -73,4 +73,6 @@ More than one request is left where the window has more to do:
 
 ## Measuring
 
-`ClickLog` (OpenPmsApiTests) notes for each request of the window tests when it was sent and answered, whether the window's thread waited for it, and which methods asked. It is off unless `OPMS_CLICKS_OUT` names a file. Each answer then waits 5 ms, so that a chain shows. The tests have a stand-in for each screen and not for every save, and 5 ms is not a practice's network: the numbers compare one click with another and say nothing about seconds.
+**Against a service:** `Run-ApiTrial.ps1 -Areas Clicks` ([the complete run](../specs/complete-run.md#the-clicks)) does the clicks of the table above in the whole program and sets what it measures beside these counts. Whoever changes a count here changes `tests/ApiTrialTests/Windows/clicks.tsv` too.
+
+**In the window tests:** `ClickLog` (OpenPmsApiTests) notes for each request of the window tests when it was sent and answered, whether the window's thread waited for it, and which methods asked. It is off unless `OPMS_CLICKS_OUT` names a file. Each answer then waits 5 ms, so that a chain shows. The tests have a stand-in for each screen and not for every save, and 5 ms is not a practice's network: the numbers compare one click with another and say nothing about seconds.

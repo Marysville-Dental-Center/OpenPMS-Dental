@@ -4,6 +4,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.IO.Compression;
@@ -23,6 +24,19 @@ using OpenPmsDentalBusiness.Api;
 using OpenPmsDentalBusiness.Api.Rows;
 
 namespace ApiTrialTests {
+	///<summary>One request in time, in milliseconds since the moment that was asked from.</summary>
+	public sealed class SentTime {
+		public string Operation { get; set; }="";
+		///<summary>0: no answer.</summary>
+		public int Status { get; set; }
+		public double MsStart { get; set; }
+		public double MsEnd { get; set; }
+		///<summary>The window's own thread sent it and took no click until the answer was there.</summary>
+		public bool IsWindowWaiting { get; set; }
+		///<summary>What the program asks for by itself, whatever is clicked.</summary>
+		public bool IsBackground { get; set; }
+	}
+
 	public sealed class RequestRecorder:DelegatingHandler {
 		///<summary>On every answer of a service in trial, read from its database's mark; no other service has it.</summary>
 		public const string HEADER_MARK="openpms-trial";
@@ -143,12 +157,54 @@ namespace ApiTrialTests {
 		protected override HttpResponseMessage Send(HttpRequestMessage httpRequestMessage,CancellationToken cancellationToken) {
 			Interlocked.Increment(ref _countSent);
 			Interlocked.Increment(ref _countWaiting);
+			SentNow sentNow=NoteSent(httpRequestMessage,isWaiting:SynchronizationContext.Current is System.Windows.Forms.WindowsFormsSynchronizationContext
+				|| SynchronizationContext.Current is System.Windows.Threading.DispatcherSynchronizationContext);
 			try {
-				return SendRecorded(httpRequestMessage,cancellationToken);
+				HttpResponseMessage httpResponseMessage=SendRecorded(httpRequestMessage,cancellationToken);
+				sentNow.Status=(int)httpResponseMessage.StatusCode;
+				return httpResponseMessage;
 			}
 			finally {
+				Volatile.Write(ref sentNow.TimestampEnd,Stopwatch.GetTimestamp());
 				Interlocked.Decrement(ref _countWaiting);
 			}
+		}
+
+		private sealed class SentNow {
+			public string Method="";
+			public string Path="";
+			public int Status;
+			public long TimestampStart;
+			public long TimestampEnd;
+			public bool IsWaiting;
+			public bool IsBackground;
+		}
+
+		private readonly List<SentNow> _listSentNow=new List<SentNow>();
+
+		///<param name="isWaiting">The window's own thread sends it and stands still until the answer is there.</param>
+		private SentNow NoteSent(HttpRequestMessage httpRequestMessage,bool isWaiting) {
+			SentNow sentNow=new SentNow { Method=httpRequestMessage.Method.Method,Path=httpRequestMessage.RequestUri!.AbsolutePath,TimestampStart=Stopwatch.GetTimestamp(),IsWaiting=isWaiting,
+				IsBackground=httpRequestMessage.Headers.TryGetValues(ApiTransport.HeaderBackground,out IEnumerable<string>? values) && values.Contains("true") };//else it is a reread, which a click can ask for
+			lock(_lock) {
+				_listSentNow.Add(sentNow);
+			}
+			return sentNow;
+		}
+
+		///<summary>Each request that was sent since that moment (Stopwatch.GetTimestamp) and since Clear, whatever is recorded. One without an answer yet ends now.</summary>
+		public List<SentTime> GetTimes(long timestampFrom) {
+			List<SentNow> listSentNow;
+			lock(_lock) {
+				listSentNow=_listSentNow.Where(x => x.TimestampStart>=timestampFrom).ToList();
+			}
+			return listSentNow.Select(x => {
+				string operationId=FindOperationId(x.Method,x.Path);
+				long timestampEnd=Volatile.Read(ref x.TimestampEnd);
+				return new SentTime { Operation=operationId=="" ? x.Method+" "+x.Path : operationId,Status=x.Status,IsWindowWaiting=x.IsWaiting,IsBackground=x.IsBackground,
+					MsStart=Stopwatch.GetElapsedTime(timestampFrom,x.TimestampStart).TotalMilliseconds,
+					MsEnd=Stopwatch.GetElapsedTime(timestampFrom,timestampEnd==0 ? Stopwatch.GetTimestamp() : timestampEnd).TotalMilliseconds };
+			}).ToList();
 		}
 
 		private HttpResponseMessage SendRecorded(HttpRequestMessage httpRequestMessage,CancellationToken cancellationToken) {
@@ -173,10 +229,14 @@ namespace ApiTrialTests {
 		protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage httpRequestMessage,CancellationToken cancellationToken) {
 			Interlocked.Increment(ref _countSent);
 			Interlocked.Increment(ref _countWaiting);
+			SentNow sentNow=NoteSent(httpRequestMessage,isWaiting:false);
 			try {
-				return await SendRecordedAsync(httpRequestMessage,cancellationToken).ConfigureAwait(false);
+				HttpResponseMessage httpResponseMessage=await SendRecordedAsync(httpRequestMessage,cancellationToken).ConfigureAwait(false);
+				sentNow.Status=(int)httpResponseMessage.StatusCode;
+				return httpResponseMessage;
 			}
 			finally {
+				Volatile.Write(ref sentNow.TimestampEnd,Stopwatch.GetTimestamp());
 				Interlocked.Decrement(ref _countWaiting);
 			}
 		}
@@ -433,6 +493,7 @@ namespace ApiTrialTests {
 			lock(_lock) {
 				_listProblemsSigned.Clear();
 				_listExchanges.Clear();
+				_listSentNow.Clear();
 			}
 		}
 
