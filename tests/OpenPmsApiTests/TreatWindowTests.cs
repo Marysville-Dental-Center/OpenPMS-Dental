@@ -249,7 +249,7 @@ namespace OpenPmsApi.Tests {
 						using FormDiscountPlanSubEdit form=Place(new FormDiscountPlanSubEdit { DiscountPlanSubCur=discountPlanSub });
 						moduleRig.WaitUntil(() => form.DialogResult==DialogResult.Cancel,"the end");
 						Assert.IsTrue(form.IsChangedElsewhere);
-						moduleRig.Kit.Lists.Documents.Remove(path);
+						moduleRig.Kit.Lists.Delete(path);
 					}
 				}
 				Assert.AreEqual(listTexts[0],listTexts[1]);

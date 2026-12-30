@@ -131,7 +131,7 @@ namespace OpenPmsApi.Tests {
 		public void ASavedPlanThatIsGone_IsSaid_AndTheWindowCloses() {
 			List<string> listMessages=WindowRig.Run(() => {
 				using ModuleRig moduleRig=new ModuleRig(isApi:true);
-				moduleRig.Kit!.Lists.Documents.Remove(GetPath(_treatDb.TreatPlanNumDeclined));
+				moduleRig.Kit!.Lists.Delete(GetPath(_treatDb.TreatPlanNumDeclined));
 				using FormTreatPlanEdit formTreatPlanEdit=OpenPlan(TreatPlans.GetOne(_treatDb.TreatPlanNumDeclined));
 				moduleRig.WaitUntil(() => formTreatPlanEdit.DialogResult==DialogResult.Cancel,"the end");
 			});

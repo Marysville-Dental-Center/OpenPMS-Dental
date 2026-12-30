@@ -53,6 +53,8 @@ namespace OpenPmsApi.Tests {
 
 		///<summary>What a GET of the path answers, by path ("/lettermerges/5/Whole").</summary>
 		public Dictionary<string,JsonObject> Documents { get; }=new Dictionary<string,JsonObject>(StringComparer.Ordinal);
+		///<summary>Paths whose record somebody deleted: 404 also when the scratch database, which answers for what no test gave, still has the row.</summary>
+		public HashSet<string> PathsGone { get; }=new HashSet<string>(StringComparer.Ordinal);
 		///<summary>Each file that came with its record (multipart/form-data): the JSON part and the file.</summary>
 		public List<(JsonObject body,byte[] file)> ListFiles { get; }=new List<(JsonObject,byte[])>();
 		///<summary>This many of the next writes are carried out and then their connection aborted.</summary>
@@ -78,8 +80,14 @@ namespace OpenPmsApi.Tests {
 				Regex=new Regex("^"+Regex.Replace(apiOperation.PathTemplate,@"\{\w+\}","([^/]+)")+"$") });
 		}
 
+		///<summary>The record is deleted: no document any more, and none of the scratch database in its place.</summary>
+		public void Delete(string path) {
+			Documents.Remove(path);
+			PathsGone.Add(path);
+		}
+
 		public bool IsPath(string path) {
-			return Documents.ContainsKey(path) || _listHandlers.Any(x => x.Regex.IsMatch(path));
+			return Documents.ContainsKey(path) || PathsGone.Contains(path) || _listHandlers.Any(x => x.Regex.IsMatch(path));
 		}
 
 		public (int,string,string,string,bool,bool) Answer(RecordedRequest recordedRequest,string method,string path) {

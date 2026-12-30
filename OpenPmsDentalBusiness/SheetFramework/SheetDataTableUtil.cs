@@ -602,12 +602,12 @@ namespace OpenPmsDentalBusiness.SheetFramework {
 				listExpectedCharges=listChargesToCome.Select(x => x.Copy()).ToList();
 			}
 			else {
-				listExpectedCharges=PayPlanEdit.GetListExpectedCharges(listPayPlanCharges,terms,family,listPayPlanLinks,payPlan,false,payPlanFacts:payPlanFacts);
+				listExpectedCharges=PayPlanEdit.GetListExpectedCharges(listPayPlanCharges,terms,family,listPayPlanLinks,payPlan,false,listPaySplits:moduleData?.ListPaySplits,payPlanFacts:payPlanFacts);
 			}
 			bool hasExpectedChargesAwaitingCompletion=false;
 			if(payPlan.DynamicPayPlanTPOption==DynamicPayPlanTPOptions.AwaitComplete) {
 				List<PayPlanCharge> listExpectedPayPlanChargesAwaitingCompletion=PayPlanEdit.GetListExpectedChargesAwaitingCompletion(listPayPlanCharges
-				,terms,family,listPayPlanLinks,payPlan,false,payPlanFacts:payPlanFacts);
+				,terms,family,listPayPlanLinks,payPlan,false,listPaySplits:moduleData?.ListPaySplits,payPlanFacts:payPlanFacts);
 				if(listExpectedPayPlanChargesAwaitingCompletion.Count>0) {
 					hasExpectedChargesAwaitingCompletion=true;
 				}
