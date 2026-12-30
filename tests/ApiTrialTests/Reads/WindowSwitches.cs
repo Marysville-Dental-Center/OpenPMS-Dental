@@ -100,7 +100,6 @@ namespace ApiTrialTests.Reads {
 			["Patients.GetHiddenFieldNamed"]="reads nothing: which fields of a text this user may not see",
 			["ClaimsEditRouted.GetNoteToSend"]="reads nothing: the service takes card numbers out of the note of an insurance payment",
 			["ImportCalls.IsCanadianListKept"]="reads nothing: through the API the service keeps the list that was imported last",
-			["InsuranceCalls.CheckFirst"]="reads nothing: through the API the save checks it",
 			["InsuranceCalls.IsCheckedFirst"]="reads nothing: through the API the save checks it",
 			["FormProviderSetup.butReassign_Click"]="reads nothing: through the API the save finds the patients",
 			["FormStatementOptions.SaveToDb"]="a save",
