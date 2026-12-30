@@ -104,6 +104,34 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 			catch(ApiPreconditionFailedException ex) when(ex.Code!=CODE_CHANGED) {
 				throw ApiPreconditionFailedException.WithMessage(ex.OperationId,ex.Code,ex.RequestId,TextChanged);
 			}
+			return TakeStored(request,jsonObject);
+		}
+
+		///<summary>Whether a Save of this plan got no answer, or stopped part way, and its request is still kept: SaveAgain finishes it. isBefore: whether it was so before, which is the answer while nobody is signed in to the API.</summary>
+		public static bool IsUnanswered(InsPlan insPlan,bool isBefore) {
+			try {
+				return SetupListCalls.GetSession().KeptSaves.IsUnanswered(insPlan);
+			}
+			catch(ApiException) {
+				return isBefore;
+			}
+		}
+
+		///<summary>For request.Plan with IsUnanswered: the request of that Save once more, word for word and with its key, whatever the rows of request have by now. The API answers with what it did, or goes on
+		///from there. Of request only Plan, Sub and PatPlan are looked at: they are as stored afterwards. Throws as Save.</summary>
+		public static InsPlanEditResult SaveAgain(InsPlanEditRequest request,Func<ApiQuestion,bool> funcAsk) {
+			ApiOperation apiOperation=ApiOperations.SaveInsPlanEdit;
+			ApiKeptSave apiKeptSave=SetupListCalls.GetSession().KeptSaves.Get(request.Plan)??throw ApiPreconditionFailedException.WithMessage(apiOperation.OperationId,CODE_CHANGED,"",TextChanged);
+			try {
+				return TakeStored(request,InsuranceCalls.SaveKept<JsonObject>(request.Plan,apiOperation,apiKeptSave,x => funcAsk(x) ? InsuranceCalls.Yes : null));
+			}
+			catch(ApiPreconditionFailedException ex) {
+				throw ApiPreconditionFailedException.WithMessage(ex.OperationId,ex.Code,ex.RequestId,TextChanged);
+			}
+		}
+
+		private static InsPlanEditResult TakeStored(InsPlanEditRequest request,JsonObject jsonObject) {
+			ApiOperation apiOperation=ApiOperations.SaveInsPlanEdit;
 			JsonObject jsonObjectEdit=jsonObject["Edit"] as JsonObject??throw ApiRowValues.MakeInvalidAnswer(apiOperation.OperationId,"Edit");
 			SetupListRefusal.CopyColumns(InsuranceCalls.FromJson<InsPlan>(jsonObjectEdit["Plan"],apiOperation),request.Plan);
 			if(request.Sub!=null) {

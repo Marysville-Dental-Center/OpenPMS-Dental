@@ -6,6 +6,8 @@ Design: [api-insurance-setup.md](../specs/api-insurance-setup.md), part of the [
 Routed, a save makes no direct write, signals nothing and writes no log line that the API writes; this computer reads its own lists again. What the program checks before a save it still checks first, by reading, so staff read its own refusals
 (`InsuranceCalls.IsCheckedFirst`); the API checks the same again. Its refusal is shown in its words and the window stays open; nothing unsaved is shown as saved.
 Windows still read the database. What a window saves is compared with what the API has at that moment: someone else's change of the same thing stops the save.
+Edit Insurance Plan whose Save got no answer, or stopped part way, sends that same request with its key once more before any other check when Save is pressed again (`InsPlanEditCalls.SaveAgain`): the plan looks changed by then, by the
+window itself. What was changed in the window in between is not in it, which is said.
 
 ## Tables and saves
 

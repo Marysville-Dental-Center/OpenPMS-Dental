@@ -57,7 +57,7 @@ namespace M2INSPLANTests {
 		}
 
 		///<summary>With insurance setup read and saved through the stand-in, and the window loaded over it on a thread of its own, as the program shows it.</summary>
-		private void RunWindow(Action<InsuranceKit> actionBefore,Action<InsuranceKit,FormInsPlan,List<string>> action) {
+		private void RunWindow(Action<InsuranceKit> actionBefore,Action<InsuranceKit,FormInsPlan,List<string>> action,bool isNewPlan=false) {
 			ApiTestKit.MakeCertificates();
 			List<string> listShown=new List<string>();
 			Exception? exception=null;
@@ -72,7 +72,7 @@ namespace M2INSPLANTests {
 						Thread.CurrentThread.CurrentCulture=new CultureInfo("en-US");
 						//The rows of the caller are older than what is stored.
 						using FormInsPlan formInsPlan=new FormInsPlan(InsuranceKit.Filled(new InsPlan { PlanNum=PLAN,GroupName="Older" }),
-							InsuranceKit.Filled(new PatPlan { PatPlanNum=9000009,PatNum=9000011,InsSubNum=9000007 }),InsuranceKit.Filled(new InsSub { InsSubNum=9000007,PlanNum=PLAN,SubscriberID="OLDER" }));
+							InsuranceKit.Filled(new PatPlan { PatPlanNum=9000009,PatNum=9000011,InsSubNum=9000007 }),InsuranceKit.Filled(new InsSub { InsSubNum=9000007,PlanNum=PLAN,SubscriberID="OLDER" })) { IsNewPlan=isNewPlan };
 						typeof(Form).GetMethod("OnLoad",INSTANCE)!.Invoke(formInsPlan,new object[] { EventArgs.Empty });
 						action(kit,formInsPlan,listShown);
 					}
@@ -131,6 +131,132 @@ namespace M2INSPLANTests {
 				kit.AssertRequests(ASKED,ASKED,"POST /insplans/Save");
 			});
 		}
+
+		#region Save again after no answer
+		private static void PressSave(FormInsPlan formInsPlan) {
+			typeof(FormInsPlan).GetMethod("butSave_Click",INSTANCE)!.Invoke(formInsPlan,new object[] { formInsPlan,EventArgs.Empty });
+		}
+
+		///<summary>The save stores the group number typed, and carrierNum: the plan has another time of its last change then, as every save gives it.</summary>
+		private void ServeSave(InsuranceKit kit,long carrierNum) {
+			kit.Lists.Serve(ApiOperations.SaveInsPlanEdit,call => {
+				JsonObject jsonObject=MakeEdit(carrierNum);
+				InsPlan insPlan=MakePlan(carrierNum);
+				insPlan.GroupNum=(string?)call.Body["Plan"]?["GroupNum"]??"100";
+				insPlan.SecDateTEdit=new DateTime(2026,9,1,9,5,0);
+				jsonObject["Plan"]=InsuranceKit.ToJson(insPlan);
+				kit.Lists.Documents[EDIT]=jsonObject;
+				return new JsonObject { ["Edit"]=jsonObject.DeepClone(),["Warnings"]=new JsonArray() };
+			},call => EDIT);
+		}
+
+		private static List<string> GetKeys(InsuranceKit kit) => kit.Server.GetRequests().Where(x => x.Method=="POST").Select(x => x.GetHeader("Idempotency-Key")).ToList();
+
+		private static string GetGroupNumStored(InsuranceKit kit) => (string)kit.Lists.Documents[EDIT]["Plan"]!["GroupNum"]!;
+
+		///<summary>The API did it, but its answer never came: the second press sends the same with the same key, asks nothing of the plan, which looks changed by somebody else, and closes the window.</summary>
+		[TestMethod]
+		public void SaveAgain_AfterALostAnswer_ClosesAsSaved() {
+			RunWindow(kit => ServeSave(kit,_carrierNum),(kit,formInsPlan,listShown) => {
+				Get<Control>(formInsPlan,"textGroupNum").Text="200";
+				kit.Lists.CountAnswersToLose=10;//the transport's own tries too
+				PressSave(formInsPlan);
+				Assert.AreEqual((DialogResult.None,1,"200"),(formInsPlan.DialogResult,listShown.Count,GetGroupNumStored(kit)));
+				string key=GetKeys(kit).Distinct().Single();
+				string body=kit.GetBody();
+				kit.Lists.CountAnswersToLose=0;
+				kit.TakeRequests();
+				PressSave(formInsPlan);
+				Assert.AreEqual(DialogResult.OK,formInsPlan.DialogResult,string.Join("/",listShown));
+				Assert.AreEqual((key,body,1),(GetKeys(kit).Single(),kit.GetBody(),listShown.Count));
+				kit.AssertRequests("POST /insplans/Save");
+			});
+		}
+
+		///<summary>What was changed after the first Save is not in it: that one stands, and it is said.</summary>
+		[TestMethod]
+		public void SaveAgain_WithAChangeSince_FinishesTheFirst_AndSaysSo() {
+			RunWindow(kit => ServeSave(kit,_carrierNum),(kit,formInsPlan,listShown) => {
+				Get<Control>(formInsPlan,"textGroupNum").Text="200";
+				kit.Lists.CountAnswersToLose=10;
+				PressSave(formInsPlan);
+				Get<Control>(formInsPlan,"textGroupNum").Text="300";
+				PressSave(formInsPlan);//no answer once more
+				Assert.AreEqual((DialogResult.None,2),(formInsPlan.DialogResult,listShown.Count));
+				kit.Lists.CountAnswersToLose=0;
+				PressSave(formInsPlan);
+				Assert.AreEqual((DialogResult.OK,"200",1),(formInsPlan.DialogResult,GetGroupNumStored(kit),GetKeys(kit).Distinct().Count()));
+				StringAssert.Contains(listShown.Last(),"What you changed after it is not");
+			});
+		}
+
+		///<summary>New insurance with a carrier typed that did not exist: the first Save made it, so the second must not take it for a carrier chosen by somebody else, nor make another one.</summary>
+		[TestMethod]
+		public void SaveAgain_OfNewInsuranceWithANewCarrier_ClosesAsSaved() {
+			RunWindow(kit => {
+				kit.Lists.Documents[EDIT]=MakeEdit(0);
+				ServeSave(kit,_carrierNum);
+			},(kit,formInsPlan,listShown) => {
+				Get<Control>(formInsPlan,"textCarrier").Text="Synthetic New Dental";
+				kit.Lists.CountAnswersToLose=10;
+				PressSave(formInsPlan);
+				Assert.AreEqual((DialogResult.None,1),(formInsPlan.DialogResult,listShown.Count),string.Join("/",listShown));
+				Assert.AreEqual("Synthetic New Dental",(string?)JsonNode.Parse(kit.GetBody())!["Carrier"]!["CarrierName"]);
+				kit.Lists.CountAnswersToLose=0;
+				PressSave(formInsPlan);
+				Assert.AreEqual((DialogResult.OK,1,1),(formInsPlan.DialogResult,listShown.Count,GetKeys(kit).Distinct().Count()));
+			},isNewPlan:true);
+		}
+
+		///<summary>save_stopped, after its first write: the plan looks changed by somebody else, and only the same request finishes the rest.</summary>
+		[TestMethod]
+		public void SaveAgain_AfterItStoppedPartWay_FinishesIt() {
+			RunWindow(kit => ServeSave(kit,_carrierNum),(kit,formInsPlan,listShown) => {
+				Get<Control>(formInsPlan,"textGroupNum").Text="200";
+				kit.Lists.RefusalNext=new FakeSetupListsApi.Refusal(500,"save_stopped","The save stopped");
+				PressSave(formInsPlan);
+				Assert.AreEqual((DialogResult.None,1),(formInsPlan.DialogResult,listShown.Count));
+				List<string> listKeys=GetKeys(kit);
+				PressSave(formInsPlan);
+				Assert.AreEqual((DialogResult.OK,"200",1),(formInsPlan.DialogResult,GetGroupNumStored(kit),GetKeys(kit).Concat(listKeys).Distinct().Count()));
+			});
+		}
+
+		///<summary>Somebody else's change is refused as before: also when the first Save got no answer because it never arrived.</summary>
+		[TestMethod]
+		public void SaveAgain_AfterAChangeOfSomebodyElse_IsRefused() {
+			foreach(bool isUnanswered in new[] { false,true }) {
+				RunWindow(kit => ServeSave(kit,_carrierNum),(kit,formInsPlan,listShown) => {
+					Get<Control>(formInsPlan,"textGroupNum").Text="200";
+					if(isUnanswered) {
+						kit.Lists.RefusalNext=new FakeSetupListsApi.Refusal(500,"internal","An error");
+						PressSave(formInsPlan);
+						Assert.AreEqual(1,listShown.Count);
+					}
+					kit.Lists.Documents[EDIT]["Plan"]!["GroupNum"]="Theirs";
+					PressSave(formInsPlan);
+					Assert.AreEqual((DialogResult.None,"Theirs"),(formInsPlan.DialogResult,GetGroupNumStored(kit)));
+					StringAssert.Contains(listShown.Last(),"changed in another window or on another computer");
+					PressSave(formInsPlan);//refused once more: that Save is over, and nothing of it is kept
+					Assert.AreEqual((DialogResult.None,"Theirs"),(formInsPlan.DialogResult,GetGroupNumStored(kit)));
+				});
+			}
+		}
+
+		///<summary>A Save that was refused is no Save without an answer: the next one is a new request, with what the window has then.</summary>
+		[TestMethod]
+		public void SaveAgain_AfterARefusal_SendsWhatTheWindowHasNow() {
+			RunWindow(kit => ServeSave(kit,_carrierNum),(kit,formInsPlan,listShown) => {
+				Get<Control>(formInsPlan,"textGroupNum").Text="200";
+				kit.Lists.RefusalNext=InsuranceKit.Refused(422,"validation_failed","The group number is wrong.");
+				PressSave(formInsPlan);
+				Assert.AreEqual((DialogResult.None,1),(formInsPlan.DialogResult,listShown.Count));
+				Get<Control>(formInsPlan,"textGroupNum").Text="300";
+				PressSave(formInsPlan);
+				Assert.AreEqual((DialogResult.OK,"300",1),(formInsPlan.DialogResult,GetGroupNumStored(kit),listShown.Count));
+			});
+		}
+		#endregion Save again after no answer
 
 		///<summary>Label asked for a label of carrier 0.</summary>
 		[TestMethod]

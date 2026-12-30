@@ -3108,6 +3108,9 @@ namespace OpenPmsDental {
 		}
 
 		private void butSave_Click(object sender,System.EventArgs e) {
+			if(FinishUnansweredRouted()) {//FormInsPlan.Routed.cs
+				return;
+			}
 			#region Validation
 			if(!TryReadNow()) {
 				return;

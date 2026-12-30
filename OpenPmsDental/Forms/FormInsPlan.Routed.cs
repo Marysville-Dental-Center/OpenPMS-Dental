@@ -21,6 +21,10 @@ namespace OpenPmsDental {
 		///<summary>"Blank Plan" was chosen last: the window shows the plan it opened on as an empty one.</summary>
 		private bool _isBlankPlan;
 		private InsPlanEditResult? _insPlanEditResult;
+		///<summary>The plan of this window's last Save when that got no answer, or stopped part way: it may be stored, in whole or in part. Null otherwise.</summary>
+		private InsPlan? _insPlanUnanswered;
+		///<summary>What was changed in the window since that Save.</summary>
+		private UnsavedEditWatch? _unsavedEditWatchUnanswered;
 
 		///<summary>Whether a new carrier, employer or fee schedule is left to the API, which makes it with the save.</summary>
 		private static bool IsMadeByTheApi(bool isSaving) {
@@ -67,17 +71,59 @@ namespace OpenPmsDental {
 			request.HasInsHist=_didAddInsHistCP;
 			request.CanEditPlan=Security.IsAuthorized(EnumPermType.InsPlanEdit,true);
 			request.Answers=_dictAnswers;
-			Cursor=Cursors.WaitCursor;
-			bool isSaved=InsuranceL.TrySave(() => _insPlanEditResult=InsPlanEditCalls.Save(request,InsuranceL.Ask));
-			Cursor=Cursors.Default;
-			if(!isSaved) {
+			if(!TrySaveRouted(request.Plan,() => InsPlanEditCalls.Save(request,InsuranceL.Ask))) {
 				return false;
 			}
+			TellSavedRouted();
+			return true;
+		}
+
+		private bool TrySaveRouted(InsPlan insPlan,Func<InsPlanEditResult> funcSave) {
+			Cursor=Cursors.WaitCursor;
+			try {
+				_insPlanEditResult=funcSave();
+				_insPlanUnanswered=null;
+				return true;
+			}
+			catch(ApiException ex) {
+				Cursor=Cursors.Default;
+				bool isUnanswered=(_insPlanUnanswered!=null || ex.IsMaybeDone) && InsPlanEditCalls.IsUnanswered(insPlan,isBefore:_insPlanUnanswered!=null);
+				if(isUnanswered && _insPlanUnanswered==null) {
+					_unsavedEditWatchUnanswered??=UnsavedEditWatch.Attach(this,nameof(butSave),nameof(butHistoryElect),nameof(butAudit),nameof(butAuditPat),nameof(butLabel));
+					_unsavedEditWatchUnanswered.MarkUnchanged();
+				}
+				_insPlanUnanswered=isUnanswered ? insPlan : null;
+				InsuranceL.ShowRefusal(ex);
+				return false;
+			}
+			finally {
+				Cursor=Cursors.Default;
+			}
+		}
+
+		///<summary>At the start of Save, before any check: a Save without an answer may be stored, so the checks would take the window's own work for somebody else's. That one is sent once more, as it was: nothing
+		///is saved twice, and one that stopped part way is finished. True when this Save is done with it: the window closes, or the reason was shown.</summary>
+		private bool FinishUnansweredRouted() {
+			if(_insPlanUnanswered==null) {
+				return false;
+			}
+			InsPlanEditRequest request=new InsPlanEditRequest { Plan=_insPlanUnanswered,Sub=_insSub,PatPlan=_patPlan };
+			if(!TrySaveRouted(request.Plan,() => InsPlanEditCalls.SaveAgain(request,InsuranceL.Ask))) {
+				return true;
+			}
+			TellSavedRouted();
+			if(_unsavedEditWatchUnanswered!.IsChanged) {
+				TaskSideWindows.Tell(this,Lan.g(this,"Your first Save is stored now. What you changed after it is not: please open the plan again and enter those changes once more."));
+			}
+			DialogResult=DialogResult.OK;
+			return true;
+		}
+
+		private void TellSavedRouted() {
 			DataValid.SetInvalidNoSignal(InvalidType.Carriers,InvalidType.Employers,InvalidType.FeeScheds);//what the save can have made
 			if(_insPlanEditResult!.ListWarnings.Count>0) {
 				MessageBox.Show(this,string.Join("\r\n",_insPlanEditResult.ListWarnings));
 			}
-			return true;
 		}
 
 		///<summary>New primary coverage of a plan with a billing type of its own gave it to the patient, which the API says only when it was another one. It is saved and

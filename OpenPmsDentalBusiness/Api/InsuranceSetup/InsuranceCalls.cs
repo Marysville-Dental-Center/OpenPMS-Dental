@@ -109,9 +109,20 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 			if(apiKeptSave==null || apiKeptSave.Signature!=signature) {
 				apiKeptSave=new ApiKeptSave(signature,funcReadETag?.Invoke()??"",jsonObjectBody??new JsonObject(),isCreating ? apiKeptSave?.IdempotencyKey : null);
 			}
+			return Send<T>(apiSession,saved,apiOperation,apiKeptSave,jsonObjectBody!=null,what,funcAsk,pathName,key,timeout);
+		}
+
+		///<summary>The kept save of an operation without a path, once more: the same request with its key.</summary>
+		internal static T SaveKept<T>(object saved,ApiOperation apiOperation,ApiKeptSave apiKeptSave,Func<ApiQuestion,string?>? funcAsk) where T:class {
+			return Send<T>(SetupListCalls.GetSession(),saved,apiOperation,apiKeptSave,true,"",funcAsk,"",0,null);
+		}
+
+		private static T Send<T>(ApiSession apiSession,object saved,ApiOperation apiOperation,ApiKeptSave apiKeptSave,bool hasBody,string what,Func<ApiQuestion,string?>? funcAsk,string pathName,long key,
+			TimeSpan? timeout) where T:class
+		{
 			HashSet<string> hashSetAnswered=new HashSet<string>(StringComparer.Ordinal);
 			while(true) {
-				ApiCall apiCall=new ApiCall(apiOperation) { PathValues=pathName=="" ? null : SetupListCalls.Path(pathName,key),Body=jsonObjectBody==null ? null : apiKeptSave.Body };
+				ApiCall apiCall=new ApiCall(apiOperation) { PathValues=pathName=="" ? null : SetupListCalls.Path(pathName,key),Body=hasBody ? apiKeptSave.Body : null };
 				if(apiKeptSave.ETag!="") {
 					apiCall.IfMatch=apiKeptSave.ETag;
 				}
@@ -129,7 +140,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 				catch(ApiPreconditionFailedException ex) when(what!="") {
 					throw new ApiPreconditionFailedException(ex.OperationId,ex.Code,ex.RequestId,what);
 				}
-				catch(ApiException ex) when(ex.Question!=null && funcAsk!=null && jsonObjectBody!=null && hashSetAnswered.Count<QUESTIONS_MAX
+				catch(ApiException ex) when(ex.Question!=null && funcAsk!=null && hasBody && hashSetAnswered.Count<QUESTIONS_MAX
 					&& hashSetAnswered.Add(ex.Question.Code))
 				{
 					string? value=funcAsk(ex.Question);
@@ -142,7 +153,7 @@ namespace OpenPmsDentalBusiness.Api.InsuranceSetup {
 						bodyAnswered["Answers"]=jsonObjectAnswers=new JsonObject();
 					}
 					jsonObjectAnswers[ex.Question.Code]=value;
-					apiKeptSave=new ApiKeptSave(signature,apiKeptSave.ETag,bodyAnswered);
+					apiKeptSave=new ApiKeptSave(apiKeptSave.Signature,apiKeptSave.ETag,bodyAnswered);
 				}
 			}
 		}
