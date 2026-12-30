@@ -5,7 +5,7 @@ these a typed text could be lost, or a colleague's text written over without a w
 
 | Box | Before | Now |
 |---|---|---|
-| Chart, a group note typed in its row | Drawn again while it was typed (a procedure from the tooth chart is enough), the draft went on from the newest note. A colleague's note was written over, and Procedure Note Merge did not come | The draft keeps the note it was begun from (`_dictNoteDraftsBegun`), with its signatures. The save asks as it does in the Group Note window |
+| Chart, a group note typed in its row | Drawn again while it was typed (a procedure from the tooth chart is enough), the draft went on from the newest note. A colleague's note was written over, and Procedure Note Merge did not come | The draft keeps the note it was begun from (`_dictNoteDraftsBegun`), with its signatures. The save asks as it does in the Group Note window. What the user's own procedure has added meanwhile, a default note, is put at the end of the draft without a question (`ProcNoteEditing.AddToDraft`) |
 | The same, when somebody else has deleted, signed or locked the note | The draft was dropped with the message, or stayed in the list and could not be opened | It is shown to be copied, with the reason |
 | The same, at the log-off | A draft whose save was refused stayed in the module. The next user could save it under their own name | It is shown to be copied and dropped. When the program logs off by itself, it asks nothing, and the text waits for the same user (`PatientNoteL.Tell`) |
 | The same, when the program is closed | The note open in its row was not saved, and nobody was told | It is saved, or shown to be copied (`ControlChart.ProgramCloses`) |

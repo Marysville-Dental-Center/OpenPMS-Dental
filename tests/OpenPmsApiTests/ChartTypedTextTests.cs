@@ -89,6 +89,28 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(1,listTexts.Count,string.Join(" | ",listTexts));
 		}
 
+		///<summary>The ordinary day: the note is typed, and then a procedure is set complete, whose default note goes into the same note. Nothing is asked, and both texts are saved. Before, the draft wrote over the default note.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ANoteInItsRow_ToWhichTheUsersOwnProcedureAdds_HasBoth_AndAsksNothing() {
+			List<string> listTexts=RunWithDraft((moduleRig,procNum) => {
+				SaveNote(procNum,STORED+"\r\nThe default note of a filling.",Security.CurUser.UserNum);
+				moduleRig.Show(_chartDb.Ben);
+				Assert.IsTrue((bool)moduleRig.Call("NoteRow_Save")!);
+				Assert.AreEqual(TYPED+"\r\nThe default note of a filling.",ProcNoteEditing.NormalizeLineBreaks(ProcNotes.GetNewestForProc(procNum).Note));
+			});
+			Assert.AreEqual(0,listTexts.Count,string.Join(" | ",listTexts));
+		}
+
+		[TestMethod]
+		public void WhatIsAddedToADraft() {
+			Assert.AreEqual("Typed\r\nAdded",ProcNoteEditing.AddToDraft("Begun","Typed","Begun\nAdded"));
+			Assert.AreEqual("Typed\r\nAdded",ProcNoteEditing.AddToDraft("","Typed","Added"));
+			Assert.AreEqual("Typed",ProcNoteEditing.AddToDraft("Begun","Typed","Begun"));
+			Assert.IsNull(ProcNoteEditing.AddToDraft("Begun","Typed","Begun again\r\nAdded"));
+			Assert.IsNull(ProcNoteEditing.AddToDraft("Begun","Typed","Another note"));
+		}
+
 		///<summary>Where a practice lets the program put two notes together, no Procedure Note Merge comes: the signature that a colleague has made meanwhile is still asked about.</summary>
 		[TestMethod]
 		[Timeout(180000)]

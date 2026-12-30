@@ -558,7 +558,10 @@ namespace OpenPmsDental {
 			string text=_noteInRow.NoteSaved;
 			if(check.CanEdit && _dictNoteDrafts.TryGetValue(procNum,out string draft)) {
 				text=draft;
-				if(_dictNoteDraftsBegun.TryGetValue(procNum,out NoteInRowState noteInRowBegun)) {//TYPED-TEXT: not from what somebody else saved meanwhile, which nobody has seen here
+				if(NoteRow_TryTakeOwnAddition(_noteInRow,ref draft)) {
+					text=draft;
+				}
+				else if(_dictNoteDraftsBegun.TryGetValue(procNum,out NoteInRowState noteInRowBegun)) {//TYPED-TEXT: not from what somebody else saved meanwhile, which nobody has seen here
 					_noteInRow.ProcNoteAtLoad=noteInRowBegun.ProcNoteAtLoad;
 					_noteInRow.NoteSaved=noteInRowBegun.NoteSaved;
 					//The signers are those of now: the save would take away a signature that was made meanwhile, and asks first.
@@ -593,6 +596,29 @@ namespace OpenPmsDental {
 			if(check.CanEdit && PrefC.GetBool(PrefName.ProcPromptForAutoNote)) {
 				NoteRow_PromptForAutoNotes();//the user put the cursor in the note, so the prompts come now (3.2, Auto Notes)
 			}
+			return true;
+		}
+
+		///<summary>TYPED-TEXT: the user went on in the Chart while the draft was open, and a procedure that they set complete has put its default note into this note: that is no other user's change to be asked about. The draft gets
+		///what was added, and goes on from the note as it is stored now.</summary>
+		private bool NoteRow_TryTakeOwnAddition(NoteInRowState noteInRow,ref string draft) {
+			if(!_dictNoteDraftsBegun.TryGetValue(noteInRow.ProcNum,out NoteInRowState noteInRowBegun) || noteInRow.UserNumLoaded!=Security.CurUser.UserNum
+				|| noteInRow.SignatureLoaded!="" || noteInRow.Signature2Loaded!="" || (noteInRow.ProcNoteAtLoad?.ProcNoteNum??0)==(noteInRowBegun.ProcNoteAtLoad?.ProcNoteNum??0))
+			{
+				return false;
+			}
+			string noteBegun=noteInRowBegun.NoteSaved;
+			if(AutoNoteProcedures.HasPrompt(noteBegun)) {//filled by the same procedure; in the draft it is filled by the save
+				noteBegun=AutoNoteProcedures.FillForProcedures(noteBegun,AutoNoteProcedures.GetProceduresForNote(noteInRow.ProcNum));
+			}
+			string draftNow=ProcNoteEditing.AddToDraft(noteBegun,draft,noteInRow.NoteSaved);
+			if(draftNow==null) {
+				return false;
+			}
+			draft=draftNow;
+			_dictNoteDrafts[noteInRow.ProcNum]=draft;
+			_dictNoteDraftsBegun[noteInRow.ProcNum]=noteInRow;
+			NoteRow_ShowNote(noteInRow.ProcNum,draft);
 			return true;
 		}
 

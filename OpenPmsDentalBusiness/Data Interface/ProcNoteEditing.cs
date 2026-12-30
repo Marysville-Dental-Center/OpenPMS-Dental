@@ -171,6 +171,21 @@ namespace OpenPmsDentalBusiness {
 			return NormalizeLineBreaks(noteSaved)!=NormalizeLineBreaks(draft);
 		}
 
+		///<summary>TYPED-TEXT: a note was added to under the draft, for example by the default note of a procedure that the same user has just set complete: the draft with what was added at its end, on a new line. Null when
+		///noteStored is not noteBegun, the note that the draft was begun from, with something after it: then Procedure Note Merge asks.</summary>
+		public static string? AddToDraft(string noteBegun,string draft,string noteStored) {
+			string begun=NormalizeLineBreaks(noteBegun).TrimEnd('\r','\n');
+			string stored=NormalizeLineBreaks(noteStored);
+			if(!stored.StartsWith(begun,StringComparison.Ordinal)) {
+				return null;
+			}
+			string added=stored.Substring(begun.Length);
+			if(begun!="" && added!="" && added[0]!='\r') {//the last word goes on
+				return null;
+			}
+			return GroupNoteDefaultNotes.Append(draft,added.Trim('\r','\n'));
+		}
+
 		///<summary>\r\n for every line break, as the CRUD stores notes.</summary>
 		public static string NormalizeLineBreaks(string? text) {
 			if(string.IsNullOrEmpty(text)) {
