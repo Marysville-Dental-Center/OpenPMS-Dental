@@ -55,8 +55,8 @@ namespace OpenPmsApi.Tests {
 			return listTexts;
 		}
 
-		private static long SaveNote(long procNum,string note) {
-			return OpenPmsDentalBusiness.Crud.ProcNoteCrud.Insert(new ProcNote { PatNum=_chartDb.Ben.PatNum,ProcNum=procNum,UserNum=1,Note=note });
+		private static long SaveNote(long procNum,string note,long userNum=1,string signature="") {
+			return OpenPmsDentalBusiness.Crud.ProcNoteCrud.Insert(new ProcNote { PatNum=_chartDb.Ben.PatNum,ProcNum=procNum,UserNum=userNum,Note=note,Signature=signature });
 		}
 
 		private static void Open(ModuleRig moduleRig,long procNum) {
@@ -87,6 +87,27 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual(COLLEAGUE,moduleRig.Prog.ListGridRows[(int)moduleRig.Call("NoteRow_FindRowIndex",procNum)!].Note,"Without the draft the list shows what is stored.");
 			});
 			Assert.AreEqual(1,listTexts.Count,string.Join(" | ",listTexts));
+		}
+
+		///<summary>Where a practice lets the program put two notes together, no Procedure Note Merge comes: the signature that a colleague has made meanwhile is still asked about.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ANoteInItsRow_ThatAColleagueSignedMeanwhile_AsksBeforeTheSignatureGoes() {
+			List<string> listTexts=RunWithDraft((moduleRig,procNum) => {
+				bool isAutoMerge=PrefC.GetBool(PrefName.ProcNoteConcurrencyMerge);
+				Prefs.UpdateBool(PrefName.ProcNoteConcurrencyMerge,true);
+				try {
+					long procNoteNumColleague=SaveNote(procNum,COLLEAGUE,Security.CurUser.UserNum+500,"not a real signature");
+					moduleRig.Show(_chartDb.Ben);
+					Assert.AreEqual(TYPED,moduleRig.Get<Control>("_textNoteRow").Text);
+					Assert.IsFalse((bool)moduleRig.Call("NoteRow_Save")!,"The question was answered with Cancel.");
+					Assert.AreEqual(procNoteNumColleague,ProcNotes.GetNewestForProc(procNum).ProcNoteNum);
+				}
+				finally {
+					Prefs.UpdateBool(PrefName.ProcNoteConcurrencyMerge,isAutoMerge);
+				}
+			});
+			StringAssert.Contains(listTexts.Single(),"removes another user's signature");
 		}
 
 		[TestMethod]
@@ -172,27 +193,61 @@ namespace OpenPmsApi.Tests {
 			return moduleRig.Kit!.Server.GetRequests().Where(x => x.Method=="PUT" && x.PathAndQuery.Contains("/patientnotes/",StringComparison.Ordinal)).Select(x => x.Body).ToList();
 		}
 
+		private static FakeRawAnswer? RefuseNotes(RecordedRequest recordedRequest,Func<RecordedRequest,FakeRawAnswer?> funcRaw) {
+			return !recordedRequest.PathAndQuery.Contains("/patientnotes/",StringComparison.Ordinal) ? funcRaw(recordedRequest) : new FakeRawAnswer { Status=503,ContentType="application/problem+json",
+				Body=System.Text.Encoding.UTF8.GetBytes("{\"type\":\"about:blank\",\"title\":\"The database cannot be reached\",\"status\":503}") };
+		}
+
+		///<summary>The question whether the program closes takes the focus, and the note goes in the background: refused there, it was gone with the program.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ATreatmentNote_ThatIsRefusedInTheBackground_IsShown_WhenTheProgramCloses() {
+			List<string> listTold=new List<string>();
+			PatientNoteL.ActionShowOverride=listTold.Add;
+			try {
+				WindowRig.Run(() => {
+					using ModuleRig moduleRig=new ModuleRig(isApi:true);
+					moduleRig.Show(_chartDb.Anna);
+					ServeNote(moduleRig);
+					Func<RecordedRequest,FakeRawAnswer?> funcRaw=moduleRig.Kit!.Server.FuncRaw!;
+					moduleRig.Kit.Server.FuncRaw=x => RefuseNotes(x,funcRaw);
+					moduleRig.Get<Control>("textTreatmentNotes").Text=TYPED;
+					moduleRig.Module.UpdateTreatmentNote(EnumNoteSave.Unasked);
+					Assert.IsFalse(moduleRig.Module.IsTreatmentNoteChanged);
+					moduleRig.Module.ProgramCloses();
+				});
+			}
+			finally {
+				PatientNoteL.ActionShowOverride=null;
+			}
+			StringAssert.Contains(listTold.Single(),TYPED);
+		}
+
 		///<summary>The save was refused, and then something draws the patient once more: before, the box had the stored text again, and what was typed was gone.</summary>
 		[TestMethod]
 		[Timeout(180000)]
 		public void ATypedTreatmentNote_StaysWhenThePatientIsDrawnAgain_AndIsSavedLater() {
-			WindowRig.Run(() => {
+			List<string> listMessages=WindowRig.Run(() => {
 				using ModuleRig moduleRig=new ModuleRig(isApi:true);
 				moduleRig.Show(_chartDb.Anna);
 				ServeNote(moduleRig);
 				Func<RecordedRequest,FakeRawAnswer?> funcRaw=moduleRig.Kit!.Server.FuncRaw!;
-				moduleRig.Kit.Server.FuncRaw=x => !x.PathAndQuery.Contains("/patientnotes/",StringComparison.Ordinal) ? funcRaw(x) : new FakeRawAnswer { Status=503,ContentType="application/problem+json",
-					Body=System.Text.Encoding.UTF8.GetBytes("{\"type\":\"about:blank\",\"title\":\"The database cannot be reached\",\"status\":503}") };
+				moduleRig.Kit.Server.FuncRaw=x => RefuseNotes(x,funcRaw);
 				moduleRig.Get<Control>("textTreatmentNotes").Text=TYPED;
 				moduleRig.Show(_chartDb.Anna);
 				Assert.AreEqual(TYPED,moduleRig.Get<Control>("textTreatmentNotes").Text);
 				Assert.IsTrue(moduleRig.Module.IsTreatmentNoteChanged);
+				moduleRig.Show(_chartDb.Anna);//tried again behind the screen, without another message
+				moduleRig.WaitUntil(() => moduleRig.Module.IsTreatmentNoteChanged,"the second refusal");
+				Assert.AreEqual(TYPED,moduleRig.Get<Control>("textTreatmentNotes").Text);
+				OpenPmsDentalBusiness.Api.PatientsArea.BackgroundSaves.Shared.WaitForClosing(TimeSpan.FromSeconds(20));
 				moduleRig.Kit.Server.FuncRaw=funcRaw;
 				moduleRig.Kit.Server.ClearRequests();
 				moduleRig.Module.UpdateTreatmentNote();
 				Assert.AreEqual("{\"Treatment\":\""+TYPED+"\"}",GetNotesSent(moduleRig).Single());
 				Assert.IsFalse(moduleRig.Module.IsTreatmentNoteChanged);
 			});
+			Assert.AreEqual(1,listMessages.Count,"Said once: "+string.Join(" | ",listMessages));
 		}
 
 		///<summary>The colleague's note comes with an event while somebody types: before, the save took it for the text that it started from, and wrote over it.</summary>

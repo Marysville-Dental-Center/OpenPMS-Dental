@@ -378,8 +378,7 @@ namespace OpenPmsApi.Tests {
 				using Rig rig=new Rig(isApi:true);
 				rig.Kit.AddDocument(ApiRowTables.Get<B.PerioExam>(),ApiRowTables.Get<B.PerioExam>().Update!,GetExamNew());
 				Func<RecordedRequest,FakeRawAnswer?>? funcRaw=rig.Kit.Server.FuncRaw;
-				rig.Kit.Server.FuncRaw=x => !x.PathAndQuery.EndsWith("/perioexams/"+_perioExamNumNew,StringComparison.Ordinal) ? funcRaw?.Invoke(x) : new FakeRawAnswer { Status=503,
-					ContentType="application/problem+json",Body=System.Text.Encoding.UTF8.GetBytes("{\"type\":\"about:blank\",\"title\":\"The database cannot be reached\",\"status\":503}") };
+				rig.Kit.Server.FuncRaw=x => RefuseExam(x,funcRaw);
 				rig.Note.Text="Typed while the server was away.";
 				rig.TakeCalls();
 				rig.ClickExam(0);
@@ -399,6 +398,40 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual("Typed while the server was away.",(string?)rig.Kit.Lists.Documents["/perioexams/"+_perioExamNumNew]["Note"]);
 			});
 			Assert.AreEqual(5,listMessages.Count,"Four refusals and one question: "+string.Join(" | ",listMessages));
+		}
+
+		private static FakeRawAnswer? RefuseExam(RecordedRequest recordedRequest,Func<RecordedRequest,FakeRawAnswer?>? funcRaw) {
+			return !recordedRequest.PathAndQuery.EndsWith("/perioexams/"+_perioExamNumNew,StringComparison.Ordinal) ? funcRaw?.Invoke(recordedRequest) : new FakeRawAnswer { Status=503,
+				ContentType="application/problem+json",Body=System.Text.Encoding.UTF8.GetBytes("{\"type\":\"about:blank\",\"title\":\"The database cannot be reached\",\"status\":503}") };
+		}
+
+		///<summary>TYPED-TEXT: the program logs off by itself: no message stands on the screen, the window closes, and the user reads the text at the next sign-in.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AtAForcedLogOff_TheWindowClosesWithoutAQuestion_AndTheNoteWaitsForItsUser() {
+			List<string> listTold=new List<string>();
+			PatientNoteL.ActionShowOverride=listTold.Add;
+			try {
+				List<string> listMessages=WindowRig.Run(() => {
+					using Rig rig=new Rig(isApi:true);
+					rig.Kit.AddDocument(ApiRowTables.Get<B.PerioExam>(),ApiRowTables.Get<B.PerioExam>().Update!,GetExamNew());
+					Func<RecordedRequest,FakeRawAnswer?>? funcRaw=rig.Kit.Server.FuncRaw;
+					rig.Kit.Server.FuncRaw=x => RefuseExam(x,funcRaw);
+					rig.Note.Text="Typed before the log-off.";
+					PatientNoteL.IsLogOffForced=true;
+					rig.Window.Close();
+					Assert.IsFalse(rig.Window.Visible);
+					Assert.AreEqual(0,listTold.Count);
+					PatientNoteL.TellWaiting();
+				});
+				Assert.AreEqual(0,listMessages.Count,string.Join(" | ",listMessages));
+				StringAssert.Contains(listTold.Single(),"Typed before the log-off.");
+				StringAssert.Contains(listTold.Single(),_patient.GetNameLF());
+			}
+			finally {
+				PatientNoteL.ActionShowOverride=null;
+				PatientNoteL.IsLogOffForced=false;
+			}
 		}
 
 		///<summary>TYPED-TEXT: a colleague saved another note of the same exam while this one was typed: before, it was written over.</summary>

@@ -578,6 +578,37 @@ namespace OpenPmsApi.Tests {
 			},AnswerNo);
 		}
 
+		///<summary>TYPED-TEXT: a click on the toolbar does not take the focus from the note: before, the plan was saved without the words typed last.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void SaveTP_WhileTheNoteCannotBeSaved_SavesNoPlanWithoutIt() {
+			List<string> listTold=new List<string>();
+			PatientNoteL.ActionShowOverride=listTold.Add;
+			try {
+				WindowRig.Run(() => {
+					using ModuleRig moduleRig=new ModuleRig(isApi:true);
+					moduleRig.SwitchSavesOn();
+					moduleRig.Show(_treatDb.Tina);
+					moduleRig.ClickPlan(_treatDb.TreatPlanNumInactive);
+					Func<RecordedRequest,FakeRawAnswer?>? funcRaw=moduleRig.Kit!.Server.FuncRaw;
+					moduleRig.Kit.Server.FuncRaw=x => !x.PathAndQuery.EndsWith("/treatplans/"+_treatDb.TreatPlanNumInactive,StringComparison.Ordinal) ? funcRaw?.Invoke(x) : new FakeRawAnswer { Status=503,
+						ContentType="application/problem+json",Body=System.Text.Encoding.UTF8.GetBytes("{\"type\":\"about:blank\",\"title\":\"The database cannot be reached\",\"status\":503}") };
+					moduleRig.Note.Text="Half a sentence";
+					moduleRig.TakeCalls();
+					moduleRig.Call("ToolBarMainCreate_Click");
+					Assert.IsFalse(moduleRig.TakeCalls().Any(x => x.StartsWith("POST ",StringComparison.Ordinal)));
+					Assert.AreEqual("Half a sentence",moduleRig.Note.Text);
+					Assert.IsTrue(moduleRig.Module.HasNoteChanged);
+					moduleRig.Module.HasNoteChanged=false;//it is not saved here
+				},AnswerNo);
+			}
+			finally {
+				PatientNoteL.ActionShowOverride=null;
+			}
+			StringAssert.Contains(listTold.Single(),"Half a sentence");
+			StringAssert.Contains(listTold.Single(),_treatDb.Tina.GetNameLF());
+		}
+
 		///<summary>TYPED-TEXT: a colleague's note of the plan comes while another one is typed: before, the save took it for the text that it began from, and wrote over it without the question.</summary>
 		[TestMethod]
 		[Timeout(180000)]

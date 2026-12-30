@@ -148,7 +148,7 @@ namespace OpenPmsDental {
 			if(!IsNoteTyped()) {
 				return true;
 			}
-			if(_textLimits.IsTooLong()) {
+			if(!PatientNoteL.IsLogOffForced && _textLimits.IsTooLong()) {
 				return false;
 			}
 			PerioExam perioExamOld=_perioExam.Copy();
@@ -158,6 +158,10 @@ namespace OpenPmsDental {
 			bool isSaved=false;
 			using IDisposable? scope=Reads_Saves();
 			try {
+				if(PatientNoteL.IsLogOffForced) {//nobody is there to be asked
+					PerioExams.UpdateNote(perioExam,perioExamOld);
+					return true;
+				}
 				ChangedElsewhereL.Save(this,() => isSaved=PerioExams.UpdateNote(perioExam,perioExamOld),entered:perioExam.Note);
 			}
 			catch(ApiConfirmDeclinedException ex) when(ex.InnerException is ApiFieldsChangedException) {//the colleague's note stays, and takes the place of the typed one, which the question has shown
@@ -168,6 +172,10 @@ namespace OpenPmsDental {
 				return true;
 			}
 			catch(ApiException ex) {//MA-ROUTE-CHART
+				if(PatientNoteL.IsLogOffForced) {
+					PatientNoteL.Tell(Lan.g(this,"This note was not saved:")+" "+SetupListsL.GetText(ex)+"\r\n\r\n"+GetExamOf()+":\r\n\r\n"+perioExam.Note);
+					return true;
+				}
 				SetupListsL.ShowRefusal(ex);
 				return false;
 			}
@@ -177,6 +185,25 @@ namespace OpenPmsDental {
 				isChanged=true;
 			}
 			return true;
+		}
+
+		///<summary>For a message that is read later: which exam of whom.</summary>
+		private string GetExamOf() {
+			return Lan.g(this,"Perio exam of")+" "+_patient.GetNameLF()+", "+_perioExam!.ExamDate.ToShortDateString();
+		}
+
+		///<summary>The program logs off by itself: the note and the readings are saved without a message, which would stand on the screen and keep the user signed in.</summary>
+		private void SaveAtForcedLogOff() {
+			TrySaveNote(out _);
+			if(_perioExam==null || gridODExam.GetSelectedIndex()==-1) {
+				return;
+			}
+			try {
+				contrPerio.AutoSaveCurExam(_perioExam,isNewExamAllowed:true);
+			}
+			catch(ApiException ex) {
+				PatientNoteL.Tell(Lan.g(this,"The last readings of this exam were not saved:")+" "+SetupListsL.GetText(ex)+"\r\n\r\n"+GetExamOf());
+			}
 		}
 
 		private void TakeNote(string note) {

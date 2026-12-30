@@ -99,7 +99,7 @@ namespace OpenPmsDental {
 				_actionPopups=null;
 			}
 			else {
-				UpdateTreatmentNote();
+				UpdateTreatmentNote(_treatmentNoteShown?.IsRefused==true ? EnumNoteSave.Unasked : EnumNoteSave.BoxLeft);//said once: nobody left the box
 			}
 			bool isAsked=_isAfterAsked;
 			_isAfterAsked=true;

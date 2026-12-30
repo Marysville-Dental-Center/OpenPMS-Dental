@@ -4060,6 +4060,9 @@ namespace OpenPmsDental {
 			}
 			else if(isTreatmentNoteKept) {
 				textTreatmentNotes.Enabled=true;
+				if(!IsTreatmentNoteChanged) {//its save is under way, and what is drawn can be from before it
+					Pd.PatientNote.Treatment=textTreatmentNotes.Text;
+				}
 			}
 			else if(_isRedrawLight) {
 				ChartKeepTreatmentNote();

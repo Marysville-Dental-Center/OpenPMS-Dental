@@ -69,8 +69,7 @@ namespace OpenPmsDental {
 				return;//as after each save of this window
 			}
 			_perioChartDataWaiting=perioChartData;
-			bool isNoteTyped=_perioExam!=null && !textExamNotes.ReadOnly && textExamNotes.Text.Replace("\r","")!=_perioExam.Note.Replace("\r","");
-			if(contrPerio.HasUnsavedReadings || _isAddingExam || isNoteTyped || FuncIsUserBusy?.Invoke()==true) {
+			if(contrPerio.HasUnsavedReadings || _isAddingExam || IsNoteTyped() || FuncIsUserBusy?.Invoke()==true) {
 				return;//the next save or click takes it
 			}
 			RefreshExams();

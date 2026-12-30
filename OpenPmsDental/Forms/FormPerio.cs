@@ -577,7 +577,7 @@ namespace OpenPmsDental{
 		public override void ProcessSignalODs(List<Signalod> listSignals) {
 			//This signal comes in when another workstation edits this patient's perio exams.
 			if(_windowReads==null && _perioExam!=null && listSignals.Any(x=>x.FKeyType==KeyType.PatNum && x.FKey==_perioExam.PatNum && x.IType==InvalidType.PerioExams)) {
-				if(contrPerio.HasUnsavedReadings) {
+				if(contrPerio.HasUnsavedReadings || IsNoteTyped()) {
 					return;//Loading the exams again would drop them. The next save finds out whether this exam was changed.
 				}
 				RefreshListExams(false);
@@ -600,11 +600,16 @@ namespace OpenPmsDental{
 				return;
 			}
 			//There is no OK vs Cancel. It just always saves.
-			bool isNoteSaved=TrySaveNote(out _);//When no Exam is selected or ExamList is empty we don't want to save ExamNotes.
-			bool areReadingsSaved=gridODExam.GetSelectedIndex()==-1 || ClinicalL.TrySave(SaveExamShown);
-			if((!isNoteSaved || !areReadingsSaved) && !ClinicalL.IsClosedUnsaved()) {//MA-ROUTE-CHART: refused, or the API is away: the note and the readings stay on the screen
-				e.Cancel=true;
-				return;
+			if(PatientNoteL.IsLogOffForced) {
+				SaveAtForcedLogOff();
+			}
+			else {
+				bool isNoteSaved=TrySaveNote(out _);//When no Exam is selected or ExamList is empty we don't want to save ExamNotes.
+				bool areReadingsSaved=gridODExam.GetSelectedIndex()==-1 || ClinicalL.TrySave(SaveExamShown);
+				if((!isNoteSaved || !areReadingsSaved) && !ClinicalL.IsClosedUnsaved()) {//MA-ROUTE-CHART: refused, or the API is away: the note and the readings stay on the screen
+					e.Cancel=true;
+					return;
+				}
 			}
 			_voiceController?.Dispose();
 			if(_isLocalDefsChanged){
@@ -1225,6 +1230,7 @@ namespace OpenPmsDental{
 			}	
 			FillGrid();
 			if(gridODExam.ListGridRows.Count==0) {
+				_noteFilled="";
 				textExamNotes.Text="";
 			}
 			if(!ClinicalCalls.IsOn()) {//else the API writes it
@@ -1638,14 +1644,15 @@ namespace OpenPmsDental{
 				return;
 			}
 			//a PerioExam.Cur will always have been set through mousedown(or similar),then FillGrid
-			if(!ClinicalL.TrySave(SaveExamShown)) {
+			if(!TrySaveNote(out _) || !ClinicalL.TrySave(SaveExamShown)) {
+				gridODExam.SetSelected(contrPerio.IdxExamSelected,true);
 				return;
 			}
 			RefreshExams();
 			ShowExamEdit();
-			int index=gridODExam.GetSelectedIndex();
+			long perioExamNum=contrPerio.ListPerioExams[gridODExam.GetSelectedIndex()].PerioExamNum;
 			RefreshListExams();
-			gridODExam.SetSelected(index,true);
+			gridODExam.SetSelected(GetIdxExamOrLast(perioExamNum),true);//by its number: another date gives it another row
 			FillGrid();
 		}
 		#endregion Methods - Event Handlers grids
@@ -1962,7 +1969,7 @@ namespace OpenPmsDental{
 			if(!ClinicalL.TrySave(SaveExamShown)) {
 				return false;
 			}
-			int selectedExam=contrPerio.IdxExamSelected;
+			long perioExamNum=_perioExam.PerioExamNum;
 			List<int> listSkippedTeeth=contrPerio.GetSkippedTeeth();//int 1-32, of the exam shown
 			if(!listSkippedTeeth.Contains(toothNum)) {
 				listSkippedTeeth.Add(toothNum);
@@ -1971,7 +1978,7 @@ namespace OpenPmsDental{
 				return false;
 			}
 			RefreshListExams();
-			gridODExam.SetSelected(selectedExam,true);
+			gridODExam.SetSelected(GetIdxExamOrLast(perioExamNum),true);
 			FillGrid();
 			if(_perioCellCurLocation.ToothNum==toothNum) {//Go to the next tooth if the _perioCellCurLocation is on the tooth being skipped. 
 				ColRow colRowNextTooth=GetNextToothColRow(toothNum,_perioCellCurLocation.IsFacial);

@@ -528,6 +528,7 @@ namespace OpenPmsDental {
 			}
 			ProcNoteEditCheck check=ProcNoteEditing.CanEdit(procedure,checkAudit.Checked);
 			if(!check.CanEdit && !checkAudit.Checked && NoteRow_GiveUpDraft(procNum,check.Reason,procedure.Note)) {//signed or locked by somebody else since the draft was begun
+				FillProgNotes(retainToothSelection:true);
 				return false;
 			}
 			if(!check.CanEdit && !(check.State==ProcNoteEditState.Locked && check.CanAppend)) {
@@ -560,10 +561,7 @@ namespace OpenPmsDental {
 				if(_dictNoteDraftsBegun.TryGetValue(procNum,out NoteInRowState noteInRowBegun)) {//TYPED-TEXT: not from what somebody else saved meanwhile, which nobody has seen here
 					_noteInRow.ProcNoteAtLoad=noteInRowBegun.ProcNoteAtLoad;
 					_noteInRow.NoteSaved=noteInRowBegun.NoteSaved;
-					_noteInRow.UserNumLoaded=noteInRowBegun.UserNumLoaded;
-					_noteInRow.SignatureLoaded=noteInRowBegun.SignatureLoaded;
-					_noteInRow.UserNum2Loaded=noteInRowBegun.UserNum2Loaded;
-					_noteInRow.Signature2Loaded=noteInRowBegun.Signature2Loaded;
+					//The signers are those of now: the save would take away a signature that was made meanwhile, and asks first.
 				}
 			}
 			_isNoteRowSetting=true;

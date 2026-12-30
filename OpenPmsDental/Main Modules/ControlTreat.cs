@@ -1431,7 +1431,7 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Select a Treatment Plan to print.");
 				return;
 			}
-			if(!TryReadPaper()) {
+			if(!TrySaveTPNote() || !TryReadPaper()) {
 				return;
 			}
 			if(_listTreatPlans[gridPlans.SelectedIndices[0]].TPStatus==TreatPlanStatus.Saved
@@ -1491,7 +1491,7 @@ namespace OpenPmsDental{
 			if(!Security.IsAuthorized(EnumPermType.EmailSend)) {
 				return;
 			}
-			if(!TryReadPaper()) {
+			if(!TrySaveTPNote() || !TryReadPaper()) {
 				return;
 			}
 			if(!IsReadThroughApi || !DoPrintUsingSheets()) {//a sheet draws its own
@@ -2291,6 +2291,9 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"An Active or Inactive TP must be selected before saving a TP.  You can highlight some procedures in the TP to save a TP with only those procedures in it.");
 				return;
 			}
+			if(!TrySaveTPNote()) {//the saved plan gets the note
+				return;
+			}
 			//Check for duplicate procedures on the appointment before sending the DFT to eCW.
 			if(Programs.UsingEcwTightOrFullMode() && Bridges.ECW.AptNum!=0) {
 				List<Procedure> listProcedures=Procedures.GetProcsForSingle(Bridges.ECW.AptNum,false);
@@ -2406,8 +2409,7 @@ namespace OpenPmsDental{
 		}
 
 		private void ToolBarMainSign_Click() {
-			UpdateTPNoteIfNeeded();//first: the note is part of what is signed, and the toolbar does not take the focus from the note box
-			if(TreatPlanCalls.IsOn() && HasNoteChanged && !textNote.ReadOnly) {
+			if(!TrySaveTPNote()) {//first: the note is part of what is signed
 				return;//MA-ROUTE-TP: the note could not be saved now, so the plan is not signed without it
 			}
 			if(_listTreatPlans[gridPlans.SelectedIndices[0]].TPStatus!=TreatPlanStatus.Saved) {
@@ -3068,15 +3070,26 @@ namespace OpenPmsDental{
 				}
 			}
 			catch(OpenPmsDentalBusiness.Api.ApiException ex) {//MA-ROUTE-TP: the text stays in the box, and leaving it tries again; shown too, since another patient empties the box
-				PatientNoteL.Tell(TreatPlanCalls.GetUserText(ex)+"\r\n\r\n"+(ex.IsMaybeSaved ? Lan.g(this,"The note:") : Lan.g(this,"The note was not saved:"))+"\r\n"+note);
+				PatientNoteL.Tell(TreatPlanCalls.GetUserText(ex)+"\r\n\r\n"+GetPlanOf(treatPlan)+"\r\n"+(ex.IsMaybeSaved ? Lan.g(this,"The note:") : Lan.g(this,"The note was not saved:"))+"\r\n"+note);
 				HasNoteChanged=true;
 				return;
 			}
 			if(messageProblem!="") {
-				PatientNoteL.Tell(messageProblem+"\r\n\r\n"+Lan.g(this,"The note was not saved:")+"\r\n"+note);
+				PatientNoteL.Tell(messageProblem+"\r\n\r\n"+GetPlanOf(treatPlan)+"\r\n"+Lan.g(this,"The note was not saved:")+"\r\n"+note);
 				return;
 			}
 			treatPlan.Note=note;
+		}
+
+		///<summary>For a message that is read later: which plan of whom.</summary>
+		private string GetPlanOf(TreatPlan treatPlan) {
+			return PatientCur.GetNameLF()+", "+treatPlan.Heading;
+		}
+
+		///<summary>Before the plan is printed, sent, saved or signed: a click on the toolbar does not take the focus from the note's box. False when the note could not be saved now; it is still in its box.</summary>
+		private bool TrySaveTPNote() {
+			UpdateTPNoteIfNeeded();
+			return !TreatPlanCalls.IsOn() || !HasNoteChanged || textNote.ReadOnly;
 		}
 
 		///<summary>The user keeps the note that somebody else entered: read once more, it takes the place of what was typed, if the plan is still the one that is shown.</summary>
