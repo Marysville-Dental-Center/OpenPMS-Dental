@@ -70,14 +70,6 @@ namespace OpenPmsDental {
 			}
 		}
 
-		///<summary>As Save, for a box that always takes its note back.</summary>
-		public static void Save(Control control,EnumNoteSave noteSave,string text,Action actionSave,Action actionNotSaved) {
-			Save(control,noteSave,text,actionSave,() => {
-				actionNotSaved();
-				return true;
-			});
-		}
-
 		private static void SaveInBackground(Control control,EnumNoteSave noteSave,string text,Action actionSave,Func<bool> funcPutBack,string noteOf) {
 			long userNum=Security.CurUser?.UserNum??0;
 			long generationSignIn=ApiConnection.GetGenerationSignIn();
