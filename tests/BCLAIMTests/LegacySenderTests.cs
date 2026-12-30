@@ -213,6 +213,20 @@ namespace BCLAIMTests {
 			Assert.IsFalse(note.Contains("OF THE API"));
 		}
 
+		///<summary>The clearinghouse in memory does not know its Sender TIN then: a batch that the API made has its sender already, and one that the program makes still needs it.</summary>
+		[TestMethod]
+		public void ABatchOfTheApi_AsksForNoSender() {
+			Clearinghouse clearinghouse=_kit.NewClearinghouse(EclaimsCommBridge.ClaimConnect);
+			clearinghouse.Eformat=ElectronicClaimFormat.x837D_5010_dental;
+			clearinghouse.IsClaimExportAllowed=false;//no file, only the text
+			clearinghouse.SenderTIN="";
+			clearinghouse.SetColumnsNotKnown(new[] { nameof(Clearinghouse.SenderTIN) });
+			string Make(string? textMade) => x837Controller.SendBatch(clearinghouse,new List<ClaimSendQueueItem>(),41,EnumClaimMedType.Dental,true,new ClaimLaunchReport(),_listShown.Add,textMade);
+			Assert.AreEqual("ISA*OF THE API~\r\n",Make("ISA*OF THE API~\r\n"));
+			Assert.AreEqual(0,_listShown.Count);
+			Assert.ThrowsExactly<ColumnNotKnownException>(() => Make(null));
+		}
+
 		///<summary>The sign-in comes with the begin, goes to the connection before the file is made, and is in no note. An answer without it: nothing is made or handed over.</summary>
 		[TestMethod]
 		public void TheSignInOfTheApi_GoesToTheConnection() {

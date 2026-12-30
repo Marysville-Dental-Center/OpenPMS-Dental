@@ -57,6 +57,21 @@ namespace OpenPmsDentalBusiness.Eclaims
 			}
 		}
 
+		///<summary>Whether the OpenPMS API makes the batch's file, and so refuses one without a sender itself (beginLegacyClaimSend): the clearinghouse in memory does not know its Sender TIN then, nor a
+		///provider the TIN. When the API can't be asked, LegacySender says so and sends nothing.</summary>
+		private static bool IsSenderCheckedByApi(Api.ClaimsSender claimsSender) {
+			if(claimsSender!=Api.ClaimsSender.ProgramAskingApi) {
+				return false;
+			}
+			try {
+				return Api.ApiClaims.IsMakingTheFiles();
+			}
+			catch(Api.ApiException ex) {
+				Api.ApiLog.Write("LEGACY-SEND: whether the API makes the files is not known: "+ex.ToLogLine());
+				return true;
+			}
+		}
+
 		private static bool SendBatchHeld(Clearinghouse clearinghouseClin,List<ClaimSendQueueItem> queueItems,EnumClaimMedType medType,
 			IFormClaimFormItemEdit formClaimFormItemEdit,Renaissance.FillRenaissanceDelegate fillRenaissance,Action<string> actionShow,bool isAutomatic,
 			ClaimLaunchReport claimLaunchReport)
@@ -93,7 +108,7 @@ namespace OpenPmsDentalBusiness.Eclaims
 			//X12-SENDER: an X12 batch is refused before its batch number is taken when the practice is the sender and its TIN, name or telephone
 			//is missing. Open Dental Inc is never the sender.
 			if(clearinghouseClin.Eformat.In(ElectronicClaimFormat.x837D_4010,ElectronicClaimFormat.x837D_5010_dental,ElectronicClaimFormat.x837_5010_med_inst)
-				&& !x837Controller.CanMakeSender(clearinghouseClin,queueItems,isAutomatic))
+				&& !IsSenderCheckedByApi(claimsSender) && !x837Controller.CanMakeSender(clearinghouseClin,queueItems,isAutomatic))
 			{
 				return false;
 			}

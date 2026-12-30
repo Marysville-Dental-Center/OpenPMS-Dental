@@ -128,7 +128,7 @@ namespace OpenPmsDentalBusiness.VendorDirect.Glidewell {
 			request.VendorName=GetVendorName(scanner);
 			request.OrderId=labCase.LabCaseNum;
 			request.DoctorId=labCase.ProvNum;
-			request.LicenseNumber=(provider?.StateLicense??"").Trim();
+			request.LicenseNumber=GetLicenseNumber(provider).Trim();
 			request.PatientFirstName=(patient.FName??"").Trim();
 			request.PatientLastName=(patient.LName??"").Trim();
 			request.PatientId=patient.PatNum;
@@ -136,6 +136,14 @@ namespace OpenPmsDentalBusiness.VendorDirect.Glidewell {
 			request.PatientDateOfBirth=patient.Birthdate.Year>1880 ? patient.Birthdate.ToString("yyyy-MM-dd",CultureInfo.InvariantCulture) : null;
 			request.Notes=BuildNotes(labCase.Instructions,listLabCaseProducts);
 			return request;
+		}
+
+		///<summary>The provider's own; the list in memory from the OpenPMS API is without it, but the default stands in providerclinic too (Edit Provider saves both).</summary>
+		private static string GetLicenseNumber(Provider provider) {
+			if(provider==null) {
+				return "";
+			}
+			return (OpenPmsDentalBusiness.Api.Rows.ApiLeftOut.IsNotKnown(provider,nameof(Provider.StateLicense)) ? ProviderClinics.GetOneOrDefault(provider.ProvNum,0)?.StateLicense : provider.StateLicense)??"";
 		}
 
 		///<summary>"Male", "Female", "Other" or "Unknown" (INFERRED: Glidewell's gender values are not published).</summary>

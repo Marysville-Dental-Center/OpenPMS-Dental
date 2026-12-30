@@ -219,6 +219,13 @@ namespace OpenPmsApi.Tests {
 			B.ChartViews.SaveWithDisplayFields(chartView,chartView.Copy(),listNew,listOld);
 			CollectionAssert.AreEqual(new[] { "Th","Date" },Documents[path]["DisplayFields"]!.AsArray().Select(x => (string)x!["InternalName"]!).ToList());
 			Assert.AreEqual(listOld[1].DisplayFieldNum,(long)Documents[path]["DisplayFields"]![0]!["DisplayFieldNum"]!,"A column moved keeps its row.");
+			//A row of the list in memory from the API, which is without the flags that nobody uses any more
+			typeof(B.TableBase).GetMethod("SetColumnsNotKnown",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(chartView,new object[] { new[] { nameof(B.ChartView.OrionStatusFlags) } });
+			B.ChartView chartViewOld=chartView.Copy();
+			chartView.Description="Hygiene, all";
+			B.ChartViews.SaveWithDisplayFields(chartView,chartViewOld,listNew,Documents[path]["DisplayFields"]!.AsArray().Select(x => new B.DisplayField((string)x!["InternalName"]!,(int)x["ColumnWidth"]!,
+				B.DisplayFieldCategory.None) { DisplayFieldNum=(long)x["DisplayFieldNum"]!,Description=(string?)x["Description"]??"" }).ToList());
+			Assert.AreEqual("Hygiene, all",(string?)Documents[path]["Description"]);
 			_kit.TakeRequests();
 			AssertChangedElsewhere("chart view",() => B.ChartViews.SaveWithDisplayFields(chartView,chartView.Copy(),listDefault,listOld));
 			B.ChartViews.DeleteWithDisplayFields(chartView);

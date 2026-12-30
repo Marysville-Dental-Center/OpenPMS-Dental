@@ -301,9 +301,26 @@ A list in memory from the API is without passwords, keys and some numbers ([READ
 
 - **"(not shown)", not "(set)":** the API doesn't say whether there is one.
 - **The test of DoseSpot** takes the server's keys for those that are not shown, and asks for them when another environment is chosen. The test of NewCrop needs the password typed.
-- **The two values of DentalXChange:** `savePreferences` compares each setting with the value that was read, and this one was not told. When one is stored already, a change is refused until `ValueOld` may be left out.
+- **The two values of DentalXChange:** `savePreferences` compares each setting with the value that was read. These two were not told, so `ValueOld` is left out for them (null says that there was none). Only what somebody typed is sent.
 - **A report server or read-only server that is turned off,** or reached another way, loses its password with the save, as before.
 - A record that is only being added has the number 0, and is not asked for (the links of a new recall type).
+
+## 13. Program links, and the last readers
+
+| Place | Before | Now |
+|---|---|---|
+| Setup, Program Links | one `ensureProgramLinks` for each link and more for its settings, each with the lists read again: 64 requests, 3.2 seconds | one `ensureProgramLinks` for every link (`ProgramLinkSetupRegistry.EnsureAllPrograms`), and the lists once |
+| Edit Email Address; the setups of Clerri, Gmail, Global Payments, Glidewell, Microsoft 365, PostcardMania and USPS | the same for their own link, 6 requests | one for the link with its settings (`ProgramLinkSave.IsLinkEnsuredWhole`) |
+| Hide for Clinics on a link that is only being added | an error: it has no number yet | the choice is kept and saved right after the link |
+| A link without a description | "The request is not valid", "required" | the window asks for one. Any refusal that has one word for a field names the field |
+| Certifications | asked the database (`Certs.GetAll`) | `listCerts` |
+| Medical Labs with clinics | stopped: the list of clinics has no account numbers | `listMedLabOrders` names each order's clinic already |
+| Import of an 834 file; Trojan's report | stopped at an employer's telephone | `listEmployers` for the employers that are meant |
+| A batch of claims through the practice's own clearinghouse | stopped at the Sender TIN, before the API was asked | the API made the file and checked its sender |
+| A chart view that is changed | stopped at the flags of Orion, which nobody uses | compared only when they are known |
+| Electronic prescriptions (NewCrop); a lab case for Glidewell | stopped at the provider's DEA number and license | the clinic's or the default number of `listProviderClinics` |
+
+Every class that reads a left-out column has been looked at (`tests/OpenPmsApiTests/left-out-readers.tsv`). Open are the wiki, which is being replaced, Glidewell's accounts, and the check of a claim to EDS.
 
 ## A. What the trial of the reads takes as decided
 

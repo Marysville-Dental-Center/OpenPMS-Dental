@@ -274,13 +274,14 @@ namespace OpenPmsDentalBusiness{
 			return Crud.EmployerCrud.SelectOne(command);
 		}
 
-		///<summary>Returns all employers with matching name, case-insensitive.</summary>
+		///<summary>Returns all employers with matching name, case-insensitive, with their addresses and telephones. Throws ApiException.</summary>
 		public static List<Employer> GetAllByName(string empName) {
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Employer>>(MethodBase.GetCurrentMethod(),empName);
 			}
 			if(ApiRouting.IsReadInThisBuild(ApiArea.InsuranceSetup)) {//as GetByName
-				return _employerCache.GetWhere(x => DbText.IsSame(x.EmpName,empName)).OrderBy(x => x.EmployerNum).ToList();
+				List<Employer> listEmployers=_employerCache.GetWhere(x => DbText.IsSame(x.EmpName,empName)).OrderBy(x => x.EmployerNum).ToList();
+				return Api.Rows.ApiRows.GetMany<Employer>(listEmployers.Select(x => x.EmployerNum));//the list in memory knows only the name
 			}
 			string command="SELECT * FROM employer WHERE EmpName = '"+POut.String(empName)+"'";
 			return Crud.EmployerCrud.SelectMany(command);

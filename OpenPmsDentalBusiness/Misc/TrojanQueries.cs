@@ -76,11 +76,12 @@ namespace OpenPmsDentalBusiness {
 			HashSet<(long,long)> hashSetCovered=listInsSubs.Select(x => x.InsSubNum).Chunk(500).SelectMany(x => ApiRows.List(new PatPlanFilter { InsSubNums=x })).Select(x => (x.InsSubNum,x.PatNum)).ToHashSet();
 			listInsSubs.RemoveAll(x => !hashSetCovered.Contains((x.InsSubNum,x.Subscriber)));
 			Dictionary<long,Patient> dictPatients=ApiRows.GetMany<Patient>(listInsSubs.Select(x => x.Subscriber).Distinct().ToList()).ToDictionary(x => x.PatNum);
+			Dictionary<long,Employer> dictEmployers=ApiRows.GetMany<Employer>(listInsPlans.Select(x => x.EmployerNum).Where(x => x>0).Distinct().ToList()).ToDictionary(x => x.EmployerNum);//the list in memory has no telephone
 			List<string[]> listRows=new List<string[]>();
 			foreach(InsSub insSub in listInsSubs) {
 				InsPlan insPlan=listInsPlans.Find(x => x.PlanNum==insSub.PlanNum);
 				Carrier carrier=Carriers.GetCarrier(insPlan.CarrierNum);
-				Employer employer=insPlan.EmployerNum==0 ? new Employer() : Employers.GetEmployer(insPlan.EmployerNum);
+				Employer employer=dictEmployers.TryGetValue(insPlan.EmployerNum,out Employer employerFound) ? employerFound : new Employer();
 				if(!dictPatients.TryGetValue(insSub.Subscriber,out Patient patient) || carrier.CarrierNum==0) {
 					continue;//as from the database
 				}

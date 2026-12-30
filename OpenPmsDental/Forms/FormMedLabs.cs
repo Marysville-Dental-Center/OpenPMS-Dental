@@ -15,9 +15,6 @@ namespace OpenPmsDental {
 		///<summary>List of clinics the current user has permission to access.  Exactly matches the contents of the clinic drop-down combobox, including a
 		///Headquarters clinic with ClinicNum 0 if the user is unrestricted.</summary>
 		private List<Clinic> _listClinicsUser;
-		///<summary>Dictionary of lab account num key to clinic description value used to fill the grid.  Dictionary is filled on load with the
-		///lab account nums and clinic descriptions for all clinics for which the current user has permission to access.</summary>
-		private List<Clinic> _listClinicsLabAcct;
 
 		public FormMedLabs() {
 			InitializeComponent();
@@ -83,7 +80,6 @@ namespace OpenPmsDental {
 					DataValid.SetInvalid(InvalidType.Prefs);
 				}
 			}
-			_listClinicsLabAcct=new List<Clinic>();
 			_listClinicsUser=new List<Clinic>();
 			if(PrefC.HasClinicsEnabled) {
 				_listClinicsUser.Add(new Clinic() { ClinicNum=-1,Description=Lan.g(this,"All") });//ClinicNum will be -1 at index 0, "All" means all the user has access to
@@ -95,7 +91,6 @@ namespace OpenPmsDental {
 				for(int i = 0;i<_listClinicsUser.Count;i++) {
 					comboClinic.Items.Add(_listClinicsUser[i].Description);
 				}
-				_listClinicsLabAcct=_listClinicsUser.FindAll(x => !string.IsNullOrEmpty(x.MedLabAccountNum));
 				if(!Security.CurUser.ClinicIsRestricted && Clinics.ClinicNum==0) {//if unrestricted and the currently selected clinic is HQ
 					comboClinic.SelectedIndex=1;//all users will have the "All" clinic, unrestricted users will also have the "Unassigned" clinic, so index==1
 				}

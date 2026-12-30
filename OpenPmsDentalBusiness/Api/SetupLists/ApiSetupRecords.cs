@@ -210,7 +210,10 @@ namespace OpenPmsDentalBusiness.Api.SetupLists {
 		///<summary>Saves the chart view with its columns, in their order. chartViewOld is null for a new one, whose key and place (last) are put into it.
 		///listOld are the columns the window loaded: the chart's default ones, which have no key, for a view that has none.</summary>
 		public static void SaveChartView(ChartView chartView,ChartView? chartViewOld,List<DisplayField> listNew,List<DisplayField> listOld) {
-			if(chartView.OrionStatusFlags!=(chartViewOld?.OrionStatusFlags??OrionStatus.None)) {
+			//the list in memory from the API is without the flags: then nobody changed them
+			if(!Rows.ApiLeftOut.IsNotKnown(chartView,nameof(ChartView.OrionStatusFlags)) && (chartViewOld==null || !Rows.ApiLeftOut.IsNotKnown(chartViewOld,nameof(ChartView.OrionStatusFlags)))
+				&& chartView.OrionStatusFlags!=(chartViewOld?.OrionStatusFlags??OrionStatus.None))
+			{
 				throw new InvalidOperationException("ChartView: the OpenPMS API does not serve the changed OrionStatusFlags.");
 			}
 			ChartViewSave chartViewSave=ToSave(chartView,listNew);

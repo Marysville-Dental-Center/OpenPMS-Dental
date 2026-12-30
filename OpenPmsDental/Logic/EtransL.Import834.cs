@@ -70,7 +70,11 @@ namespace OpenPmsDental {
 			string phone=hx834_Employer!.MemberEmployerCommunicationsNumbers?.CommunicationNumber1??"";
 			string address=hx834_Employer.MemberEmployerStreetAddress?.AddressInformation1??"";
 			string ToDigits(string text) => Regex.Replace(text,"[^0-9]","");
-			Employer? employer=Employers.GetAllByName(name).Find(x => ToDigits(x.Phone)==ToDigits(phone) && x.Address==address);
+			if(!returnData.dictEmployers.TryGetValue(name,out List<Employer>? listEmployers)) {
+				listEmployers=Employers.GetAllByName(name);
+				returnData.dictEmployers[name]=listEmployers;
+			}
+			Employer? employer=listEmployers.Find(x => ToDigits(x.Phone)==ToDigits(phone) && x.Address==address);
 			if(employer!=null) {
 				return employer;
 			}
@@ -78,6 +82,7 @@ namespace OpenPmsDental {
 				State=hx834_Employer.MemberEmployerCityStateZipCode?.StateOrProvinceCode??"",Zip=hx834_Employer.MemberEmployerCityStateZipCode?.PostalCode??"" };
 			Employers.InsertFromImport834(employer);
 			Employers.RefreshCache();
+			listEmployers.Add(employer);
 			returnData.createdEmployerCount++;
 			return employer;
 		}

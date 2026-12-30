@@ -6,10 +6,10 @@ Account.BankNumber	CheckSheets	own	the accounting reads answer with the number; 
 Account.BankNumber	FormAccountPick	own	the accounting reads answer with the number; notes are masked with what is known
 Account.BankNumber	FrmAccountEdit	own	the accounting reads answer with the number; notes are masked with what is known
 Account.BankNumber	TypedNotes	own	the accounting reads answer with the number; notes are masked with what is known
-ChartView.OrionStatusFlags	ApiSetupRecords	unchecked	
-ChartView.OrionStatusFlags	ChartViews	unchecked	
+ChartView.OrionStatusFlags	ApiSetupRecords	own	compared only when it is known; no window changes it
+ChartView.OrionStatusFlags	ChartViews	database	the security log's line, which the API writes with the save
 Clearinghouse.ClientProgram	AOS	own	the sign-in of claims sending (LegacyRequests)
-Clearinghouse.ClientProgram	Canadian	unchecked	
+Clearinghouse.ClientProgram	Canadian	own	when it is not known, the folder of the answers, as when it is empty
 Clearinghouse.ClientProgram	ClaimX	own	the sign-in of claims sending (LegacyRequests)
 Clearinghouse.ClientProgram	ClearinghouseCalls	own	getClearinghouseEdit; what is not told stays not known
 Clearinghouse.ClientProgram	Clearinghouses	own	getClearinghouseEdit; what is not told stays not known
@@ -28,11 +28,11 @@ Clearinghouse.EnableXConnect	FormClearinghouseEdit	own	getClearinghouseEdit; wha
 Clearinghouse.EnableXConnect	XConnect	own	the sign-in of claims sending (LegacyRequests)
 Clearinghouse.ISA02	ClearinghouseCalls	own	getClearinghouseEdit; what is not told stays not known
 Clearinghouse.ISA02	FormClearinghouseEdit	own	getClearinghouseEdit; what is not told stays not known
-Clearinghouse.ISA02	X12Generator	unchecked	
-Clearinghouse.ISA02	X837_5010	unchecked	
+Clearinghouse.ISA02	X12Generator	own	the API checks the claims and makes the files that go out (validateClaims, beginLegacyClaimSend, beginLegacyRequest)
+Clearinghouse.ISA02	X837_5010	own	the API checks the claims and makes the files that go out (validateClaims, beginLegacyClaimSend, beginLegacyRequest)
 Clearinghouse.ISA04	ClearinghouseCalls	own	getClearinghouseEdit; what is not told stays not known
 Clearinghouse.ISA04	FormClearinghouseEdit	own	getClearinghouseEdit; what is not told stays not known
-Clearinghouse.ISA04	X12Generator	unchecked	
+Clearinghouse.ISA04	X12Generator	own	the API checks the claims and makes the files that go out (validateClaims, beginLegacyClaimSend, beginLegacyRequest)
 Clearinghouse.LoginID	ClaimConnect	own	the sign-in of claims sending (LegacyRequests)
 Clearinghouse.LoginID	ClearinghouseCalls	own	getClearinghouseEdit; what is not told stays not known
 Clearinghouse.LoginID	Clearinghouses	own	getClearinghouseEdit; what is not told stays not known
@@ -43,7 +43,7 @@ Clearinghouse.LoginID	EdsMedical	own	the sign-in of claims sending (LegacyReques
 Clearinghouse.LoginID	EmdeonMedical	own	the sign-in of claims sending (LegacyRequests)
 Clearinghouse.LoginID	FormClearinghouseEdit	own	getClearinghouseEdit; what is not told stays not known
 Clearinghouse.LoginID	FormInsPlan	own	the sign-in of claims sending (LegacyRequests)
-Clearinghouse.LoginID	FormPatienteBill	unchecked	
+Clearinghouse.LoginID	FormPatienteBill	own	nobody opens this window
 Clearinghouse.LoginID	MercuryDE	own	the sign-in of claims sending (LegacyRequests)
 Clearinghouse.LoginID	WebMD	own	the sign-in of claims sending (LegacyRequests)
 Clearinghouse.LoginID	X270	own	the sign-in of claims sending (LegacyRequests)
@@ -60,7 +60,7 @@ Clearinghouse.Password	EdsMedical	own	the sign-in of claims sending (LegacyReque
 Clearinghouse.Password	EmdeonMedical	own	the sign-in of claims sending (LegacyRequests)
 Clearinghouse.Password	FormClearinghouseEdit	own	getClearinghouseEdit; what is not told stays not known
 Clearinghouse.Password	FormInsPlan	own	the sign-in of claims sending (LegacyRequests)
-Clearinghouse.Password	FormPatienteBill	unchecked	
+Clearinghouse.Password	FormPatienteBill	own	nobody opens this window
 Clearinghouse.Password	MercuryDE	own	the sign-in of claims sending (LegacyRequests)
 Clearinghouse.Password	WebMD	own	the sign-in of claims sending (LegacyRequests)
 Clearinghouse.Password	X270	own	the sign-in of claims sending (LegacyRequests)
@@ -68,36 +68,36 @@ Clearinghouse.Password	XConnect	own	the sign-in of claims sending (LegacyRequest
 Clearinghouse.SenderTIN	ClearinghouseCalls	own	getClearinghouseEdit; what is not told stays not known
 Clearinghouse.SenderTIN	Clearinghouses	own	getClearinghouseEdit; what is not told stays not known
 Clearinghouse.SenderTIN	FormClearinghouseEdit	own	getClearinghouseEdit; what is not told stays not known
-Clearinghouse.SenderTIN	OpenPmsApiClearinghouse	unchecked	
-Clearinghouse.SenderTIN	Ramq	unchecked	
-Clearinghouse.SenderTIN	X12Sender	unchecked	
-Clearinghouse.SenderTIN	X12Validate	unchecked	
+Clearinghouse.SenderTIN	OpenPmsApiClearinghouse	own	what Edit Clearinghouse has in its boxes
+Clearinghouse.SenderTIN	Ramq	database	this format is not sent while the API keeps the claims
+Clearinghouse.SenderTIN	X12Sender	own	the API checks the claims and makes the files that go out (validateClaims, beginLegacyClaimSend, beginLegacyRequest)
+Clearinghouse.SenderTIN	X12Validate	own	the API checks the claims and makes the files that go out (validateClaims, beginLegacyClaimSend, beginLegacyRequest)
 Clinic.BankNumber	FormClinicEdit	own	getClinicWhole
 Clinic.BankNumber	FormDepositEdit	database	getNewDepositEdit else
 Clinic.BankNumber	FormDeposits	database	getNewDepositEdit else
 Clinic.BankNumber	TypedNotes	own	masks with what is known, asks for none
 Clinic.MedLabAccountNum	ClinicEdit	own	getClinicWhole
 Clinic.MedLabAccountNum	FormClinicEdit	own	getClinicWhole
-Clinic.MedLabAccountNum	FormMedLabs	open	the numbers of the clinics at the laboratory: with clinics, the window stops
-Clinic.MedLabAccountNum	MedLabs	unchecked	
-Ebill.ElectPassword	EHG_statements	unchecked	
+Clinic.MedLabAccountNum	FormMedLabs	database	listMedLabOrders else, which names the clinic of each order
+Clinic.MedLabAccountNum	MedLabs	database	listMedLabOrders else
+Ebill.ElectPassword	EHG_statements	database	the API sends the electronic statements
 Ebill.ElectPassword	FormEbillSetup	own	getEbillWhole or what is typed
-Ebill.ElectUserName	EHG_statements	unchecked	
+Ebill.ElectUserName	EHG_statements	database	the API sends the electronic statements
 Ebill.ElectUserName	FormEbillSetup	own	getEbillWhole or what is typed
-ElectID.Attributes	EdsClaimSnapshot	open	the check of a claim to EDS: no operation tells it yet
+ElectID.Attributes	EdsClaimSnapshot	open	the check of a claim to EDS: comes with the next client of the API
 ElectID.Attributes	FormElectIDEdit	own	shown without it: no operation tells it yet
-ElectID.CommBridge	EdsClaimSnapshot	open	the check of a claim to EDS: no operation tells it yet
+ElectID.CommBridge	EdsClaimSnapshot	open	the check of a claim to EDS: comes with the next client of the API
 ElectID.CommBridge	ElectIDs	database	upsertElectIDs else
 ElectID.CommBridge	FormElectIDEdit	own	shown without it: no operation tells it yet
 ElectID.CommBridge	FormElectIDs	own	shown without it: no operation tells it yet
-EmailAddress.AccessToken	EmailAddressMicrosoft365CacheStore	unchecked	
-EmailAddress.AccessToken	EmailMessages	unchecked	
-EmailAddress.AccessToken	Microsoft365Session	unchecked	
-EmailAddress.EmailPassword	EmailMessages	unchecked	
-EmailAddress.RefreshToken	EmailAddressMicrosoft365CacheStore	unchecked	
-EmailAddress.RefreshToken	EmailMessages	unchecked	
-EmailAddress.RefreshToken	GoogleTokenCache	unchecked	
-EmailAddress.RefreshToken	Microsoft365Session	unchecked	
+EmailAddress.AccessToken	EmailAddressMicrosoft365CacheStore	own	the API sends and receives
+EmailAddress.AccessToken	EmailMessages	own	the API sends and receives
+EmailAddress.AccessToken	Microsoft365Session	own	the API sends and receives
+EmailAddress.EmailPassword	EmailMessages	own	the API sends and receives
+EmailAddress.RefreshToken	EmailAddressMicrosoft365CacheStore	own	the API sends and receives
+EmailAddress.RefreshToken	EmailMessages	own	the API sends and receives
+EmailAddress.RefreshToken	GoogleTokenCache	own	the API sends and receives
+EmailAddress.RefreshToken	Microsoft365Session	own	the API sends and receives
 Employee.EmailPersonal	FormEmployeeEdit	own	listEmployees (Employees.GetWhole)
 Employee.EmailPersonal	FormEmployeeSelect	own	listEmployees (Employees.GetWhole)
 Employee.PayrollID	ClockEvents	database	the time clock reads else
@@ -105,113 +105,113 @@ Employee.PayrollID	FormEmployeeEdit	own	listEmployees (Employees.GetWhole)
 Employee.PayrollID	UserControlSetupWizEmployee	own	listEmployees (Employees.GetWhole)
 Employee.WirelessPhone	FormEmployeeEdit	own	listEmployees (Employees.GetWhole)
 Employee.WirelessPhone	FormEmployeeSelect	own	listEmployees (Employees.GetWhole)
-Employer.Address	Employers	unchecked	
-Employer.Address	EtransL	unchecked	
-Employer.Address	ReferralSaves	unchecked	
-Employer.Address2	ReferralSaves	unchecked	
-Employer.City	ReferralSaves	unchecked	
-Employer.Phone	Employers	unchecked	
-Employer.Phone	EtransL	unchecked	
-Employer.Phone	ReferralSaves	unchecked	
-Employer.Phone	TrojanQueries	unchecked	
-Employer.State	ReferralSaves	unchecked	
-Employer.Zip	ReferralSaves	unchecked	
+Employer.Address	Employers	database	the security log's line, which the API writes with the save
+Employer.Address	EtransL	own	listEmployers, once for each name in the file (Employers.GetAllByName)
+Employer.Address	ReferralSaves	own	the employer that the file names
+Employer.Address2	ReferralSaves	own	the employer that the file names
+Employer.City	ReferralSaves	own	the employer that the file names
+Employer.Phone	Employers	database	the security log's line, which the API writes with the save
+Employer.Phone	EtransL	own	listEmployers, once for each name in the file (Employers.GetAllByName)
+Employer.Phone	ReferralSaves	own	the employer that the file names
+Employer.Phone	TrojanQueries	own	listEmployers
+Employer.State	ReferralSaves	own	the employer that the file names
+Employer.Zip	ReferralSaves	own	the employer that the file names
 ForkSetting.ForkSettingNum	ForkSettings	database	the number of a row of the table
 GroupPermission.GroupPermNum	ForkGroupPermission	database	the number of a row of the table
 GroupPermission.GroupPermNum	GroupPermissions	database	the number of a row of the table
 HL7Def.SftpPassword	FormHL7DefEdit	own	not shown; kept unless one is typed
 HL7Def.SftpPassword	HL7DefEdit	own	not shown; kept unless one is typed
-PatFieldDef.PickList	PatFieldDefs	unchecked	
-ProcMultiVisit.PatNum	ProcMultiVisits	unchecked	
-Provider.Birthdate	DoseSpot	unchecked	
+PatFieldDef.PickList	PatFieldDefs	own	nobody calls it
+ProcMultiVisit.PatNum	ProcMultiVisits	database	updateMultiVisitClaims and the saves of procedures else
+Provider.Birthdate	DoseSpot	database	the server opens DoseSpot else (openErxPage)
 Provider.Birthdate	FormProvEdit	own	getProviderWhole
-Provider.DEANum	Erx	unchecked	
+Provider.DEANum	Erx	own	the number for the clinic or the default (listProviderClinics)
 Provider.DEANum	FormProvAdditional	own	getProviderWhole
 Provider.DEANum	FormProvEdit	own	getProviderWhole
-Provider.DEANum	SheetFiller	unchecked	
-Provider.EcwID	EcwDFT	unchecked	
-Provider.EcwID	FieldConstructor	unchecked	
+Provider.DEANum	SheetFiller	own	fillSheet fills a prescription
+Provider.EcwID	EcwDFT	database	the start does not go on with eClinicalWorks until the API makes its messages
+Provider.EcwID	FieldConstructor	database	the start does not go on with eClinicalWorks until the API makes its messages
 Provider.EcwID	FormProvEdit	own	getProviderWhole
-Provider.EcwID	Providers	unchecked	
+Provider.EcwID	Providers	database	the start does not go on with eClinicalWorks until the API makes its messages
 Provider.GlidewellAcctNum	FormGlidewellSetup	open	the accounts of the laboratory have no operation
 Provider.GlidewellAcctNum	GlidewellAccts	open	the accounts of the laboratory have no operation
 Provider.HourlyProdGoalAmt	FormProvEdit	own	getProviderWhole
-Provider.HourlyProdGoalAmt	Providers	unchecked	
-Provider.MedicaidID	Dutch	unchecked	
-Provider.MedicaidID	FormClaimPrint	unchecked	
+Provider.HourlyProdGoalAmt	Providers	own	the goal comes with the days of the schedule
+Provider.MedicaidID	Dutch	own	the API checks the claims and makes the files that go out (validateClaims, beginLegacyClaimSend, beginLegacyRequest)
+Provider.MedicaidID	FormClaimPrint	own	the API fills the claim form (ClaimFormFills)
 Provider.MedicaidID	FormProvEdit	own	getProviderWhole
-Provider.MedicaidID	FormRpStatement	unchecked	
-Provider.MedicaidID	MessageParserMedLab	unchecked	
-Provider.MedicaidID	Providers	unchecked	
-Provider.MedicaidID	SheetFiller	unchecked	
-Provider.MedicaidID	X837_4010	unchecked	
-Provider.MedicaidID	X837_5010	unchecked	
-Provider.MedicaidID	XConnectProvider	unchecked	
-Provider.SSN	ClaimConnect	unchecked	
-Provider.SSN	Dutch	unchecked	
-Provider.SSN	EDS	unchecked	
-Provider.SSN	FormClaimPrint	unchecked	
+Provider.MedicaidID	FormRpStatement	own	the API draws the statements (getStatementPdf)
+Provider.MedicaidID	MessageParserMedLab	database	the start does not go on with a laboratory's messages until the API imports them
+Provider.MedicaidID	Providers	database	the start does not go on with a laboratory's messages until the API imports them
+Provider.MedicaidID	SheetFiller	own	the API draws the statements (getStatementPdf)
+Provider.MedicaidID	X837_4010	own	the API checks the claims and makes the files that go out (validateClaims, beginLegacyClaimSend, beginLegacyRequest)
+Provider.MedicaidID	X837_5010	own	the API checks the claims and makes the files that go out (validateClaims, beginLegacyClaimSend, beginLegacyRequest)
+Provider.MedicaidID	XConnectProvider	own	the API checks the claims and makes the files that go out (validateClaims, beginLegacyClaimSend, beginLegacyRequest)
+Provider.SSN	ClaimConnect	own	the API checks the claims and makes the files that go out (validateClaims, beginLegacyClaimSend, beginLegacyRequest)
+Provider.SSN	Dutch	own	the API checks the claims and makes the files that go out (validateClaims, beginLegacyClaimSend, beginLegacyRequest)
+Provider.SSN	EDS	own	the API checks the claims and makes the files that go out (validateClaims, beginLegacyClaimSend, beginLegacyRequest)
+Provider.SSN	FormClaimPrint	own	the API fills the claim form (ClaimFormFills)
 Provider.SSN	FormProvEdit	own	getProviderWhole
-Provider.SSN	FormRpStatement	unchecked	
+Provider.SSN	FormRpStatement	own	the API draws the statements (getStatementPdf)
 Provider.SSN	SetupWizard	own	listProviders (Providers.GetWhole)
-Provider.SSN	SheetFiller	unchecked	
+Provider.SSN	SheetFiller	own	the API draws the statements (getStatementPdf)
 Provider.SSN	UserControlSetupWizProvider	own	listProviders (Providers.GetWhole)
-Provider.SSN	X12Sender	unchecked	
-Provider.SSN	X12Validate	unchecked	
-Provider.SSN	X270	unchecked	
-Provider.SSN	X837_4010	unchecked	
-Provider.SSN	X837_5010	unchecked	
-Provider.SSN	XConnect	unchecked	
-Provider.SSN	XConnectProvider	unchecked	
+Provider.SSN	X12Sender	own	the API checks the claims and makes the files that go out (validateClaims, beginLegacyClaimSend, beginLegacyRequest)
+Provider.SSN	X12Validate	own	the API checks the claims and makes the files that go out (validateClaims, beginLegacyClaimSend, beginLegacyRequest)
+Provider.SSN	X270	own	the API checks the claims and makes the files that go out (validateClaims, beginLegacyClaimSend, beginLegacyRequest)
+Provider.SSN	X837_4010	own	the API checks the claims and makes the files that go out (validateClaims, beginLegacyClaimSend, beginLegacyRequest)
+Provider.SSN	X837_5010	own	the API checks the claims and makes the files that go out (validateClaims, beginLegacyClaimSend, beginLegacyRequest)
+Provider.SSN	XConnect	own	the API checks the claims and makes the files that go out (validateClaims, beginLegacyClaimSend, beginLegacyRequest)
+Provider.SSN	XConnectProvider	own	the API checks the claims and makes the files that go out (validateClaims, beginLegacyClaimSend, beginLegacyRequest)
 Provider.StateLicense	FormProvAdditional	own	getProviderWhole
 Provider.StateLicense	FormProvEdit	own	getProviderWhole
-Provider.StateLicense	GlidewellLabCases	unchecked	
-Provider.StateLicense	XConnectProvider	unchecked	
+Provider.StateLicense	GlidewellLabCases	own	the default number (listProviderClinics)
+Provider.StateLicense	XConnectProvider	own	the API checks the claims and makes the files that go out (validateClaims, beginLegacyClaimSend, beginLegacyRequest)
 Provider.StateRxID	FormProvAdditional	own	getProviderWhole
 Provider.StateRxID	FormProvEdit	own	getProviderWhole
 Provider.StateWhereLicensed	FormProvAdditional	own	getProviderWhole
 Provider.StateWhereLicensed	FormProvEdit	own	getProviderWhole
-Provider.StateWhereLicensed	XConnectProvider	unchecked	
-ProviderErx.AccountId	ProviderErxs	unchecked	
-ProviderErx.IsSentToHq	ProviderErxs	unchecked	
-ProviderErx.PatNum	ProviderErxs	unchecked	
+Provider.StateWhereLicensed	XConnectProvider	own	the API checks the claims and makes the files that go out (validateClaims, beginLegacyClaimSend, beginLegacyRequest)
+ProviderErx.AccountId	ProviderErxs	database	only a distributor's own database (DistributorKey) has it
+ProviderErx.IsSentToHq	ProviderErxs	own	nobody calls it
+ProviderErx.PatNum	ProviderErxs	database	only a distributor's own database (DistributorKey) has it
 Referral.SSN	FrmReferralEdit	own	getReferral
-Referral.SSN	ReferralSaves	unchecked	
-Referral.SSN	Referrals	unchecked	
+Referral.SSN	ReferralSaves	own	getReferral, or as typed
+Referral.SSN	Referrals	own	getReferral, or the patient's
 UserGroup.UserGroupNumCEMT	UserGroup	own	IsFromCentralManager, which the list tells
 UserGroup.UserGroupNumCEMT	UserGroupAttaches	database	the Central Manager with a practice's own database
 Userod.BadgeId	FormUserEdit	own	getUserodWhole, getProviderWhole
 Userod.BadgeId	FrmBadgeEdit	own	not shown; kept unless one is typed
 Userod.BadgeId	UserEdit	own	getUserodWhole, getProviderWhole
-Userod.BadgeId	UserRules	unchecked	
-Userod.BadgeId	Userods	unchecked	
-Userod.DateTFail	Userods	unchecked	
-Userod.DateTLastLogin	Userods	unchecked	
-Userod.DomainUser	ApiConnection	unchecked	
+Userod.BadgeId	UserRules	own	a new user, as typed
+Userod.BadgeId	Userods	own	what is typed; findAuthDirectoryUsers says whose badge it is
+Userod.DateTFail	Userods	database	the sign-in from the database; else the API counts (recordAuthDirectoryAttempt)
+Userod.DateTLastLogin	Userods	database	the sign-in from the database
+Userod.DomainUser	ApiConnection	own	not asked while the lists are read: who signs somebody in notes how (NoteSignIn)
 Userod.DomainUser	FormUserEdit	own	getUserodWhole, getProviderWhole
 Userod.DomainUser	FormWindowsAccounts	own	listUserods (WindowsAccountList.GetUserods)
-Userod.DomainUser	SignInFromApi	unchecked	
-Userod.DomainUser	SignInFromDatabase	unchecked	
+Userod.DomainUser	SignInFromApi	own	findAuthDirectoryUsers
+Userod.DomainUser	SignInFromDatabase	database	SignInFromApi else
 Userod.DomainUser	UserEdit	own	getUserodWhole, getProviderWhole
-Userod.DomainUser	UserLogOn	unchecked	
-Userod.DomainUser	Userods	unchecked	
+Userod.DomainUser	UserLogOn	own	the user that findAuthDirectoryUsers named, with their account (SignInFromApi)
+Userod.DomainUser	Userods	database	the sign-in from the database, and the Central Manager with a practice's own database
 Userod.DomainUser	WindowsAccountList	own	listUserods (WindowsAccountList.GetUserods)
 Userod.DomainUser	WindowsAccountRow	own	listUserods (WindowsAccountList.GetUserods)
-Userod.FailedAttempts	Userods	unchecked	
+Userod.FailedAttempts	Userods	database	the sign-in from the database; else the API counts (recordAuthDirectoryAttempt)
 Userod.IsPasswordResetRequired	FormUserEdit	own	getUserodWhole, getProviderWhole
 Userod.IsPasswordResetRequired	ProviderEdit	own	getUserodWhole, getProviderWhole
 Userod.IsPasswordResetRequired	UserEdit	own	getUserodWhole, getProviderWhole
-Userod.IsPasswordResetRequired	UserLogOn	unchecked	
-Userod.IsPasswordResetRequired	Userods	unchecked	
-Userod.Password	Authentication	unchecked	
+Userod.IsPasswordResetRequired	UserLogOn	own	nobody has a password once people sign in with Windows accounts only (api-reads.md, 8.6)
+Userod.IsPasswordResetRequired	Userods	own	nobody has a password once people sign in with Windows accounts only (api-reads.md, 8.6)
+Userod.Password	Authentication	own	nobody has a password once people sign in with Windows accounts only (api-reads.md, 8.6)
 Userod.Password	FormUserEdit	own	getUserodWhole, getProviderWhole
-Userod.Password	PasswordSaves	unchecked	
+Userod.Password	PasswordSaves	own	nobody has a password once people sign in with Windows accounts only (api-reads.md, 8.6)
 Userod.Password	ProviderEdit	own	getUserodWhole, getProviderWhole
-Userod.Password	SecurityL	unchecked	
+Userod.Password	SecurityL	own	nobody has a password once people sign in with Windows accounts only (api-reads.md, 8.6)
 Userod.Password	UserEdit	own	getUserodWhole, getProviderWhole
-Userod.Password	UserLogOn	unchecked	
-Userod.Password	Userod	unchecked	
-Userod.Password	Userods	unchecked	
+Userod.Password	UserLogOn	own	nobody has a password once people sign in with Windows accounts only (api-reads.md, 8.6)
+Userod.Password	Userod	own	nobody has a password once people sign in with Windows accounts only (api-reads.md, 8.6)
+Userod.Password	Userods	own	nobody has a password once people sign in with Windows accounts only (api-reads.md, 8.6)
 Userod.PasswordIsStrong	ProviderEdit	own	getUserodWhole, getProviderWhole
 Userod.PasswordIsStrong	UserControlSecurityUserGroup	own	listUserods (Userods.GetPasswordStrengths)
 Userod.PasswordIsStrong	UserEdit	own	getUserodWhole, getProviderWhole

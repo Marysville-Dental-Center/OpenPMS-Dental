@@ -45,12 +45,13 @@ namespace OpenPmsDental {
 		///<summary>From the database.</summary>
 		private List<MedLabOrderShown> GetOrders(DateTime dateFrom,DateTime dateTo,List<Clinic> listClinics) {
 			List<MedLab> listMedLabs=MedLabs.GetOrdersForPatient(_patientSelected,checkIncludeNoPat.Checked,checkOnlyNoPat.Checked,dateFrom,dateTo,listClinics);
+			List<Clinic> listClinicsLabAcct=_listClinicsUser.FindAll(x => !string.IsNullOrEmpty(x.MedLabAccountNum));//only here: the API names each order's clinic itself, and its list of clinics is without these numbers
 			List<Patient> listPatients=Patients.GetLimForPats(listMedLabs.Select(x => x.PatNum).Where(x => x>0).Distinct().ToList());
 			return listMedLabs.Select(x => new MedLabOrderShown { MedLabNum=x.MedLabNum,PatNum=x.PatNum,DateTimeReported=x.DateTimeReported,DateTimeEntered=x.DateTimeEntered,
 				//whether the test or any of the most recent results for the test is marked as preliminary
 				Status=x.IsPreliminaryResult ? MedLabs.GetStatusDescript(ResultStatus.P) : x.IsStatusMissing ? "" : MedLabs.GetStatusDescript(x.ResultStatus),
 				PatientName=listPatients.Find(y => y.PatNum==x.PatNum)?.GetNameFLnoPref()??"",ProvNum=x.ProvNum,SpecimenID=x.SpecimenID,SpecimenIDFiller=x.SpecimenIDFiller,Tests=x.ObsTestDescript,
-				Clinic=_listClinicsLabAcct.Find(y => y.MedLabAccountNum==x.PatAccountNum)?.Description??"" }).ToList();
+				Clinic=listClinicsLabAcct.Find(y => y.MedLabAccountNum==x.PatAccountNum)?.Description??"" }).ToList();
 		}
 	}
 }

@@ -132,8 +132,8 @@ namespace OpenPmsDentalBusiness.Eclaims
 			}
 			//each batch is already guaranteed to be specific to one clearinghouse, one clinic, and one EnumClaimMedType
 			//Clearinghouse clearhouse=ClearinghouseL.GetClearinghouse(queueItems[0].ClearinghouseNum);
-			//X12-SENDER: refused before any folder or file is made when the practice is the sender and its TIN, name or telephone is missing.
-			if(!CanMakeSender(clearinghouseClin,queueItems,isAutomatic)) {
+			//X12-SENDER: refused before any folder or file is made when the practice is the sender and its TIN, name or telephone is missing. A batch that the API made has its sender.
+			if(textMade==null && !CanMakeSender(clearinghouseClin,queueItems,isAutomatic)) {
 				return "";
 			}
 			string saveFile="";

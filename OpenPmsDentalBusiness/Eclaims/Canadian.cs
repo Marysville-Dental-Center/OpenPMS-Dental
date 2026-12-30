@@ -1778,7 +1778,8 @@ namespace OpenPmsDentalBusiness.Eclaims {
 					errorMsg+="\r\n"+Lans.g("Canadian","Please see http://www.goitrans.com/itrans-support-error-codes/ for more details.")+"\r\n";
 					string dirClientProgram="";
 					//If clientProgram is empty, (it usually is for canadian customers,) use ResponsePath instead.
-					if(clearinghouseClin.ClientProgram.IsNullOrEmpty()) {
+					bool isClientProgramKnown=!Api.Rows.ApiLeftOut.IsNotKnown(clearinghouseClin,nameof(Clearinghouse.ClientProgram));//the list in memory from the OpenPMS API is without it
+					if(!isClientProgramKnown || clearinghouseClin.ClientProgram.IsNullOrEmpty()) {
 						ODException.SwallowAnyException(() => dirClientProgram=Path.GetDirectoryName(clearinghouseClin.ResponsePath));
 					}
 					else {

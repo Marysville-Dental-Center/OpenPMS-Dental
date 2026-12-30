@@ -1061,6 +1061,9 @@ namespace OpenPmsDental {
 			///<summary>A line for staff for each payer of the file without a name.</summary>
 			public List<string> listPayersRefused=new List<string>();
 
+			///<summary>The employers of each name in the file, looked up once: every member of a file can have the same.</summary>
+			public Dictionary<string,List<Employer>> dictEmployers=new Dictionary<string,List<Employer>>(StringComparer.OrdinalIgnoreCase);
+
 			public void AddPayerRefused(string taxId,int countMembers) {
 				string payer=string.IsNullOrWhiteSpace(taxId) ? Lan.g("FormEtrans834Preview","A payer without a tax ID") : Lan.g("FormEtrans834Preview","The payer with tax ID")+" "+taxId;
 				listPayersRefused.Add(payer+": "+countMembers+" "+Lan.g("FormEtrans834Preview","members"));

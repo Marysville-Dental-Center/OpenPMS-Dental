@@ -209,9 +209,12 @@ namespace OpenPmsDentalBusiness {
 				throw new ODException(Lans.g("Erx","Provider last name can only contain letters, dashes, apostrophes, or spaces.  Use the suffix box for I, II, III, Jr, or Sr")+": "+provider.Abbr);
 			}
 			//prov.Suffix is not validated here. In ErxXml.cs, the suffix is converted to the appropriate suffix enumeration value, or defaults to DDS if the suffix does not make sense.
-			string deaNum=provider.DEANum;
+			string deaNum;
 			if(providerClinic!=null) {
 				deaNum=providerClinic.DEANum;
+			}
+			else {//the list in memory from the OpenPMS API is without the provider's own; the default stands in providerclinic too
+				deaNum=Api.Rows.ApiLeftOut.IsNotKnown(provider,nameof(Provider.DEANum)) ? "" : provider.DEANum;
 			}
 			if(deaNum.ToLower()!="none" && !Regex.IsMatch(deaNum,"^[A-Za-z]{2}[0-9]{7}$")) {
 				throw new ODException(Lans.g("Erx","Provider DEA Number must be 2 letters followed by 7 digits.  If no DEA Number, enter NONE.")+": "+provider.Abbr);

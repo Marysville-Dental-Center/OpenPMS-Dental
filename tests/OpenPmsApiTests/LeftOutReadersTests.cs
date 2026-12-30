@@ -15,7 +15,7 @@ namespace OpenPmsApi.Tests {
 	[TestClass]
 	public class LeftOutReadersTests {
 		///<summary>The lines that are still open or unchecked. It only gets smaller: lower it with each that is done.</summary>
-		private const int COUNT_TO_DO=107;
+		private const int COUNT_TO_DO=15;
 		private const BindingFlags ALL=BindingFlags.Instance|BindingFlags.Static|BindingFlags.Public|BindingFlags.NonPublic|BindingFlags.DeclaredOnly;
 		private static readonly string[] _arrayStates=new[] { "own","database","open","unchecked" };
 
