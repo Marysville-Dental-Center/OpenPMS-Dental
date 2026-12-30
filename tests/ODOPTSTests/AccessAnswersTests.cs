@@ -219,13 +219,24 @@ namespace ODOPTSTests {
 			string userNameInstructor=AccessRig.NewName("instructor");
 			DomainLogin.FuncIsWindowsAccountsOnlyOverride=() => true;
 			try {
+				bool isShown=false;
+				AccessRig.Run(() => {//shown: before that a window's controls can't be moved
+					using FormUserEdit formUserEdit=new FormUserEdit(new Userod()) { IsNew=true };
+					formUserEdit.ShowDialog();
+				},actionWindow:form => {
+					if(form is FormUserEdit) {
+						isShown=true;
+						Assert.AreEqual(AccessRig.Get<Control>(form,"butPassword").Location,AccessRig.Get<Control>(form,"butUnlock").Location,"No gap is left.");
+						Assert.AreEqual(AccessRig.Get<Control>(form,"checkRequireReset").Location,AccessRig.Get<Control>(form,"checkIsHidden").Location);
+					}
+				});
+				Assert.IsTrue(isShown);
 				AssertNoPassword(userName,RunAndRead(() => {
 					using FormUserEdit formUserEdit=new FormUserEdit(new Userod()) { IsNew=true };
 					AccessRig.Call(formUserEdit,"FormUserEdit_Load");
 					Assert.IsFalse(IsShownItself(AccessRig.Get<Control>(formUserEdit,"butPassword")));
 					Assert.IsFalse(IsShownItself(AccessRig.Get<Control>(formUserEdit,"checkRequireReset")));
 					Assert.IsTrue(IsShownItself(AccessRig.Get<Control>(formUserEdit,"textDomainUser")),"The account is the way in.");
-					Assert.AreEqual(AccessRig.Get<Control>(formUserEdit,"butPassword").Location,AccessRig.Get<Control>(formUserEdit,"butUnlock").Location,"No gap is left.");
 					AccessRig.Get<Control>(formUserEdit,"textUserName").Text=userName;
 					AccessRig.Call(formUserEdit,"butSave_Click");
 					Assert.AreEqual(DialogResult.OK,formUserEdit.DialogResult);

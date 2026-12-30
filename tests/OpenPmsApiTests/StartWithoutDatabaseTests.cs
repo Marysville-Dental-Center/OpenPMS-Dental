@@ -237,7 +237,9 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(UpdateCheck.GetNoticeText("0.7"),GetNotice());
 			Assert.AreSame(systemProgramStatus,ApiConnection.ProgramGateCur!.StatusLast);
 			Assert.AreEqual("",GetNotice(isDebugBuild:true));
-			systemProgramStatus.UpdateServerName="SERVER-1";//this computer publishes, it is not updated
+			systemProgramStatus.UpdateServerName="SERVER-1";//this computer publishes: it takes a newer version all the same, and publishes over another build of its own version
+			Assert.AreEqual(UpdateCheck.GetNoticeText("0.7"),GetNotice());
+			systemProgramStatus.ReleaseVersion="0.6";
 			Assert.AreEqual("",GetNotice());
 			systemProgramStatus.ReleaseVersion=null;
 			systemProgramStatus.BuildId=null;

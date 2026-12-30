@@ -118,7 +118,9 @@ namespace BAPPTTests {
 		[TestMethod]
 		public void Tasks_OnlyOpenTasksCount() {
 			string edit=GetMethodBody(Read("OpenPmsDental","Forms","FormApptEdit.cs"),"private void butTask_Click(");
-			StringAssert.Contains(edit,"ApptTasks.GetTaskButtonAction(false,Tasks.GetMany(_appointment.AptNum),out Task taskOpen)");
+			StringAssert.Contains(edit,"if(!Reads_GetTasks(out List<Task> listTasks)) {");//READS-TASKS: from the database, or through the OpenPMS API
+			StringAssert.Contains(edit,"ApptTasks.GetTaskButtonAction(false,listTasks,out Task taskOpen)");
+			StringAssert.Contains(GetMethodBody(Read("OpenPmsDental","Forms","FormApptEdit.Reads.cs"),"private bool Reads_GetTasks("),"listTasks=Tasks.GetMany(_appointment.AptNum);");
 			string other=GetMethodBody(Read("OpenPmsDental","Forms","FormApptsOther.cs"),"public void RefreshData(");
 			StringAssert.Contains(other,"ApptTasks.GetApptNumsWithOpenTask(");
 			string tree=Read("OpenPmsDental","User Controls","UserControlTasks.cs");

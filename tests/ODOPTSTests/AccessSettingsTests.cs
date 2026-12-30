@@ -76,7 +76,15 @@ namespace ODOPTSTests {
 				(PrefName.DomainLoginEnabled,"0"),(PrefName.DomainLoginPath,"LDAP://DC=example,DC=local"));
 			DomainLogin.FuncIsWindowsAccountsOnlyOverride=() => true;
 			try {
-				SaveGlobalSecurity(form => {
+				bool isShown=false;
+				AccessRig.Run(() => {//shown: before that a window's controls can't be moved
+					using FormGlobalSecurity formGlobalSecurity=new FormGlobalSecurity();
+					formGlobalSecurity.ShowDialog();
+				},actionWindow:form => {
+					if(!(form is FormGlobalSecurity)) {
+						return;
+					}
+					isShown=true;
 					Control Find(string name) => AccessRig.Get<Control>(form,name);
 					Assert.AreEqual(Find("checkPasswordsMustBeStrong").Top,Find("checkUserNameManualEntry").Top,"What stands below moves up.");
 					Assert.AreEqual(Find("checkDomainLoginEnabled").Top,Find("textDomainLoginPath").Top);
@@ -84,6 +92,8 @@ namespace ODOPTSTests {
 					Assert.IsTrue(Find("groupBox2").Bottom<Find("checkAuditPatientSelected").Top);
 					Assert.IsFalse(AccessRig.Get<TextBox>(form,"textDomainLoginPath").ReadOnly);
 				});
+				Assert.IsTrue(isShown);
+				SaveGlobalSecurity();
 				Assert.IsTrue(DomainLogin.IsEnabled());
 			}
 			finally {
