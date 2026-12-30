@@ -35,8 +35,11 @@ takes them away, when the layout says all that the message says.
 
 ## To close
 
-- **An attachment recorded with a backslash in its name** (`Out\...`, as the program always stored it) is deleted and recorded again under a new number when the draft is saved, though nothing changed (`setEmailMessageAttachments`).
-- **The signing certificate's name in the message's window** (`listEmailAddressCertificates`) is shown only to who may change the setup.
+Both are closed (2026-12-29, read in the service's code):
+
+- **An attachment recorded with a backslash in its name** (`Out\...`, as the program always stored it) keeps its row and its number when the draft is saved and nothing changed: a name with `\` and one with `/` count as the same. A renamed one is a new
+  row (`setEmailMessageAttachments`).
+- **The signing certificate's name in the message's window** (`listEmailAddressCertificates`) is shown to who may change the setup and to who may send e-mail. Somebody who may only write a draft sees no "Signed by": accepted.
 
 ## Not run
 
