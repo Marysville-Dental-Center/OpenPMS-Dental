@@ -559,6 +559,9 @@ namespace OpenPmsDental {
 		///<summary>clinicerx.ClinicKey holds plain-text DoseSpot keys copied there by the previous vendor's servers. Nothing reads them any more, so they are
 		///blanked rather than left in the clear. A data update, not a schema change.</summary>
 		private void BlankPlainTextClinicErxKeys() {
+			if(OpenPmsDentalBusiness.Api.ApiLists.IsOn()) {//READS-SETUP: the server blanks them at the save of the link; it gives nobody the list, because of these keys
+				return;
+			}
 			bool isChanged=false;
 			List<ClinicErx> listClinicErxs=ClinicErxs.GetWhere(x => !string.IsNullOrEmpty(x.ClinicKey));
 			for(int i=0;i<listClinicErxs.Count;i++) {

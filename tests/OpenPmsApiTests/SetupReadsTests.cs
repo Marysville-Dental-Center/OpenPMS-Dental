@@ -969,6 +969,20 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("",string.Join(",",areaKit.TakeRequests()));
 		}
 
+		///<summary>eRx Setup, after its save: the old keys in plain text are blanked by the server, which gives nobody the list they are in.</summary>
+		[TestMethod]
+		public void OldKeysOfErx_AreNotLookedUp_ThroughTheApi() {
+			AreaKit areaKit=MakeKit();
+			ApiRouting.FuncIsReadRoutedOverride=x => true;
+			areaKit.TakeRequests();
+			object formErxSetup=System.Runtime.CompilerServices.RuntimeHelpers.GetUninitializedObject(typeof(OpenPmsDental.FormErxSetup));//its rows are not looked at
+			using(DatabaseGuard.Scope scope=DatabaseGuard.On()) {
+				typeof(OpenPmsDental.FormErxSetup).GetMethod("BlankPlainTextClinicErxKeys",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(formErxSetup,null);
+				Assert.AreEqual("",string.Join(",",scope.Refusals));
+			}
+			Assert.AreEqual("",string.Join(",",areaKit.TakeRequests()));
+		}
+
 		[TestMethod]
 		public void AnOperatorysFutureAppointments_AreCountedInEveryClinic() {
 			AreaKit areaKit=MakeKit();

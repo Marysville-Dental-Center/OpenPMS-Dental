@@ -65,7 +65,7 @@ namespace OpenPmsDental {
 				+"are good.");
 			_labelRestore.Bounds=Reading_Scale(8,240,760,36);
 			LayoutManager.Add(_labelRestore,tabPageBackup);
-			//Remove Old Data: the wiki has ended, and the server looks after its database itself.
+			//Remove Old Data: the wiki is being replaced, and the server looks after its database itself.
 			foreach(Control control in new Control[] { checkWikiListHist,checkWikiPageHist,checkArchiveDoBackupFirst,checkOptimize,groupBoxBackupConnection }) {
 				control.Visible=false;
 			}
