@@ -322,7 +322,6 @@ Where the two ways differ on purpose:
 - Somebody chosen in the module's own list is loaded first and then told to the main window, as a row of that list is not a whole patient.
 - What changes elsewhere arrives by itself and leaves a typed note, the selected rows and the place in the list as they are. While a dialog is open over the module nothing is drawn, so its command goes on with the rows it began with.
 - A refresh of what is shown costs no call when nothing changed; the Refresh buttons always ask. While an area whose saves the account shows is still saved past the API on this computer (`AccountModuleReads.IsSavedPastApi`), each refresh asks.
-- The warning about incomplete procedures names the tooth without the surfaces: the answer does not have them.
 - The insurance history that the procedure's window works with is read when that window opens, not with every account.
 
 ## 15. Edit Claim Procedure as built

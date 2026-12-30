@@ -271,7 +271,7 @@ namespace OpenPmsDentalBusiness.Api.AccountArea {
 
 		///<summary>Those that are not complete though a claim has them, as far as the warning names them.</summary>
 		public List<Procedure> GetProceduresNotComplete() {
-			return ProblemProcs.Select(x => new Procedure { ProcNum=x.ProcNum,CodeNum=x.CodeNum,ToothNum=x.ToothNum,ProcDate=ApiMaintenance.FromDate(x.ProcDate) }).ToList();
+			return ProblemProcs.Select(x => new Procedure { ProcNum=x.ProcNum,CodeNum=x.CodeNum,ToothNum=x.ToothNum,Surf=x.Surf,ProcDate=ApiMaintenance.FromDate(x.ProcDate) }).ToList();
 		}
 
 		///<summary>Only their numbers.</summary>

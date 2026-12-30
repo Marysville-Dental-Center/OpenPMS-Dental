@@ -395,6 +395,17 @@ namespace BACCTTests {
 			},"a page that does not go back");
 		}
 
+		///<summary>The warning about incomplete procedures that a claim has names the surfaces, as from the database: ToothNum only tells how a stored V is shown.</summary>
+		[TestMethod]
+		public void ProceduresNotComplete_HaveTheirSurfaces() {
+			Patient patient=SalesTaxData.CreatePatient("Surfaces");
+			JsonObject jsonObject=MakeSmallAnswer(patient,MakeAdjustment(patient,1,1));
+			long codeNum=ProcedureCodes.GetFirstOrDefault(x => x.TreatArea==TreatmentArea.Surf).CodeNum;
+			jsonObject["ProblemProcs"]=new JsonArray(new JsonObject { ["ClaimNum"]=5,["ProcNum"]=6,["CodeNum"]=codeNum,["ProcDate"]="2026-02-03",["ProcStatus"]="TP",["Surf"]="MOD",["ToothNum"]="3" });
+			OpenPmsDentalBusiness.Procedure procedure=new AccountModuleData(new AccountModuleQuestion(patient.PatNum),jsonObject).GetProceduresNotComplete().Single();
+			StringAssert.StartsWith(Procedures.ConvertProcToString(procedure.CodeNum,procedure.Surf,procedure.ToothNum,true),"MOD");
+		}
+
 		[TestMethod]
 		[DataRow("Family")]
 		[DataRow("MemberFacts")]
