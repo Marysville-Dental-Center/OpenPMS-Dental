@@ -279,6 +279,9 @@ namespace OpenPmsDentalBusiness{
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<Employer>>(MethodBase.GetCurrentMethod(),empName);
 			}
+			if(ApiRouting.IsReadInThisBuild(ApiArea.InsuranceSetup)) {//as GetByName
+				return _employerCache.GetWhere(x => DbText.IsSame(x.EmpName,empName)).OrderBy(x => x.EmployerNum).ToList();
+			}
 			string command="SELECT * FROM employer WHERE EmpName = '"+POut.String(empName)+"'";
 			return Crud.EmployerCrud.SelectMany(command);
 		}

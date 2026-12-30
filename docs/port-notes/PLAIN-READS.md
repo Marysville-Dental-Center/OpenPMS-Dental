@@ -87,6 +87,7 @@ The API's list has no deleted patients unless they are asked for. Whoever is mis
 | `Procedures.GetProcsForSingle` | `listProcedures` by appointment, or by planned appointment | in the order in which they were entered |
 | `Procedures.GetProcsMultApts`, and with it `Appointments.GetApptsGoingToBeEmpty` and `CheckRequiredProcForApptType` | `listProcedures` by appointments (`AptNums`: attached or planned) | in the order in which they were entered |
 | `ClaimProcs.GetHistList` | `listClaimProcs` by subscription and statuses, for the patient or, with a benefit of the family, for everybody; then `listProcedures` by numbers for codes and teeth | the renewal day and the claim that is left out are looked at here |
+| `Patients.GetGuarantorsForPatNums` | `listPatients` by numbers | each guarantor once, for aging after an insurance payment |
 | `ClaimProcs.GetClaimWriteOffTotal` | `listClaimProcs` of the claim | received and supplemental rows of the procedure; for a payment that is typed the claim's rows are read once (`ClaimPayEntry.GetRowsError`) |
 | `ClaimProcs.Refresh`, `GetPatientData`, `GetForProcs`, `RefreshForProcs`, `RefreshForClaims` | `listClaimProcs` by patients, by procedures and statuses, by claims | a patient's by the claim's lines, the others by number |
 | `Appointments.GetOneApt`, `GetMultApts`, `GetForPat`, `GetPatientData` | `getAppointment`, `listAppointments` | a patient's by time, without one on the unscheduled list that never had a time |

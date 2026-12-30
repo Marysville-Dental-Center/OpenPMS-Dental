@@ -99,6 +99,14 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(3,Patients.GetLimForPats(new List<long> { _patNumChild },doIncludeClinicNum:true)[0].ClinicNum);
 			Assert.AreEqual("Sample, Cal",Patients.GetNameLF(_patNumChild).Trim());
 		}
+
+		///<summary>For the aging of the families of a payment's patients: each guarantor once.</summary>
+		[TestMethod]
+		public void Guarantors_EachOnce() {
+			CollectionAssert.AreEqual(new[] { _patNumGuarantor },Patients.GetGuarantorsForPatNums(new List<long> { _patNumChild,_patNumGuarantor,_patNumChild }));
+			Assert.AreEqual(1,_server.GetRequests().Count);
+			Assert.AreEqual(0,Patients.GetGuarantorsForPatNums(new List<long>()).Count);
+		}
 		#endregion One patient
 
 		#region What the user may not see

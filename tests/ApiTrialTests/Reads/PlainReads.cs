@@ -60,6 +60,10 @@ namespace ApiTrialTests.Reads {
 					+(int)PatientLinkType.Merge+" ORDER BY PatNumTo DESC LIMIT 3) UNION (SELECT MIN(PatNum) FROM patient)").Select(y => new ReadCase("PatNum "+y,() => ShowMerges(y))) };
 			yield return new ReadTrial("Patients.GetMultPats") { Operations=new[] { ApiRowTables.Get<Patient>().List! },Rights=_arrayRightsPatient,
 				Cases=x => MakeForMany(x,true,y => Patients.GetMultPats(y)) };
+			yield return new ReadTrial("Patients.GetGuarantorsForPatNums") { Operations=new[] { ApiRowTables.Get<Patient>().List! },Rights=_arrayRightsPatient,Cases=x => {
+				List<long> listPatNums=x.GetNums("SELECT PatNum FROM patient ORDER BY PatNum DESC LIMIT 700").Append(NOBODY).ToList();
+				return new[] { MakeValueCase("the last ones",() => string.Join(",",Patients.GetGuarantorsForPatNums(listPatNums).OrderBy(y => y))) };
+			} };
 		}
 
 		///<summary>What the switch to the chart that was kept goes by: whether, and to whom.</summary>

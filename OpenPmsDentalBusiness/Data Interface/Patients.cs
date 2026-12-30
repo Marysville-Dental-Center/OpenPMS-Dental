@@ -527,6 +527,9 @@ namespace OpenPmsDentalBusiness {
 			if(listPatNums.IsNullOrEmpty()) {
 				return new List<long>();
 			}
+			if(PatientRows.IsOn()) {//PLAIN-READS
+				return PatientRows.GetMany(listPatNums).Select(x => x.Guarantor).Distinct().ToList();
+			}
 			if(RemotingClient.MiddleTierRole==MiddleTierRole.ClientMT) {
 				return Meth.GetObject<List<long>>(MethodBase.GetCurrentMethod(),listPatNums);
 			}

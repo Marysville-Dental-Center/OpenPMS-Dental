@@ -27,7 +27,7 @@ namespace OpenPmsApi.Tests {
 
 		[TestInitialize]
 		public void TestInitialize() {
-			_kit=new PlainRowsKit(ApiArea.Procedures,ApiArea.Claims,ApiArea.Appointments,ApiArea.Patients);
+			_kit=new PlainRowsKit(ApiArea.Procedures,ApiArea.Claims,ApiArea.Appointments,ApiArea.Patients,ApiArea.Images);
 		}
 
 		[TestCleanup]

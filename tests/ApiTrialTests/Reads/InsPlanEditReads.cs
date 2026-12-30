@@ -150,6 +150,7 @@ namespace ApiTrialTests.Reads {
 			foreach(long employerNum in readData.GetNums("SELECT MIN(EmployerNum) FROM employer WHERE EmpName!='' GROUP BY EmpName HAVING COUNT(*)=1 ORDER BY MIN(EmployerNum) LIMIT 5")) {
 				string name=Employers.GetName(employerNum);
 				yield return new ReadCase("the employer typed, EmployerNum "+employerNum,() => Employers.GetByName(name)?.EmployerNum);
+				yield return new ReadCase("every employer of the name typed, EmployerNum "+employerNum,() => string.Join(",",Employers.GetAllByName(name).Select(x => x.EmployerNum).OrderBy(x => x)));
 				yield return new ReadCase("the employer typed in capitals, EmployerNum "+employerNum,() => Employers.GetByName(name.ToUpperInvariant())?.EmployerNum);
 				yield return new ReadCase("an employer that is not there, by EmployerNum "+employerNum,() => Employers.GetByName(name+" 000")?.EmployerNum);
 			}
