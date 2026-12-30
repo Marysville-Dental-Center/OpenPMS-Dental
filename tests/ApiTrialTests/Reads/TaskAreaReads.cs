@@ -35,6 +35,12 @@ namespace ApiTrialTests.Reads {
 						Rules=new ReadRules { Keys={ [ReadResult.NAME]="Kind,Num" },TablesWithoutOrder=new[] { ReadResult.NAME } } }) };
 			//Not for a user who is limited to clinics: the API doesn't tell of others' patients
 			yield return new ReadTrial("Tasks.GetOne") { Operations=new[] { ApiOperations.GetTaskEdit },Cases=x => MakeByNumber(x,"task","TaskNum",Tasks.GetOne) };
+			yield return new ReadTrial("A task's notes and attachments, and whether it is new or gone") { Operations=new[] { ApiOperations.GetTaskEdit },
+				Covers=new[] { "TaskNotes.GetForTask","TaskAttachments.GetManyByTaskNum","TaskUnreads.IsUnread","Tasks.IsTaskDeleted" },Cases=x => GetTaskNums(x).SelectMany(taskNum => new[] {
+					new ReadCase("notes, TaskNum "+taskNum,() => TaskNotes.GetForTask(taskNum)) { Rules=new ReadRules { OrderColumns={ [ReadResult.NAME]="DateTimeNote" } } },
+					new ReadCase("attachments, TaskNum "+taskNum,() => TaskAttachments.GetManyByTaskNum(taskNum)) { Rules=new ReadRules { TablesWithoutOrder=new[] { ReadResult.NAME } } },
+					new ReadCase("new, TaskNum "+taskNum,() => TaskUnreads.IsUnread(x.User.UserNum,new Task { TaskNum=taskNum }).ToString()),
+					new ReadCase("gone, TaskNum "+taskNum,() => Tasks.IsTaskDeleted(taskNum).ToString()) }) };
 			yield return new ReadTrial("Commlogs.GetOne") { Operations=new[] { OpenPmsDentalBusiness.Api.Rows.ApiRowTables.Get<Commlog>().Get! },
 				Rights=new[] { EnumPermType.FamilyModule,EnumPermType.ChartModule,EnumPermType.AccountModule,EnumPermType.AppointmentsModule,EnumPermType.TPModule },
 				Cases=x => MakeByNumber(x,"commlog","CommlogNum",Commlogs.GetOne) };
@@ -73,6 +79,16 @@ namespace ApiTrialTests.Reads {
 			yield return new ReadTrial("E-mail, a template's attachments") { Covers=new[] { "EmailAttaches.GetForTemplate" },Operations=new[] { ApiOperations.ListEmailAttaches },Rights=new[] { EnumPermType.EmailSend,EnumPermType.ChartModule },
 				Cases=x => EmailTemplates.GetDeepCopy().Take(12).Select(y => new ReadCase("EmailTemplateNum "+y.EmailTemplateNum,() => EmailAttaches.GetForTemplate(y.EmailTemplateNum)) {
 					Rules=new ReadRules { TablesWithoutOrder=new[] { ReadResult.NAME } } }) };
+		}
+
+		///<summary>Those with the most notes, some with attachments, some that are new to the user, the last ones, and one that is not there. None for a user who is limited to clinics, as for Tasks.GetOne.</summary>
+		private static List<long> GetTaskNums(ReadData readData) {
+			if(readData.User.ClinicIsRestricted) {
+				return new List<long>();
+			}
+			return new[] { "SELECT TaskNum FROM tasknote GROUP BY TaskNum ORDER BY COUNT(*) DESC,TaskNum LIMIT 3","SELECT DISTINCT TaskNum FROM taskattachment ORDER BY TaskNum DESC LIMIT 3",
+				"SELECT DISTINCT TaskNum FROM taskunread WHERE UserNum="+readData.User.UserNum+" ORDER BY TaskNum DESC LIMIT 3","SELECT TaskNum FROM task ORDER BY TaskNum DESC LIMIT 2" }
+				.SelectMany(x => readData.GetNums(x)).Intersect(readData.GetNums("SELECT TaskNum FROM task")).Append(999999999).ToList();
 		}
 
 		///<summary>The first and the last ones, and one that is not there: every column.</summary>

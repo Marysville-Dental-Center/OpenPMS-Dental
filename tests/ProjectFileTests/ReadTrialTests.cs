@@ -22,10 +22,13 @@ namespace ProjectFileTests {
 				.Where(x => !x.Contains(Path.DirectorySeparatorChar+"obj"+Path.DirectorySeparatorChar) && !x.Contains(Path.DirectorySeparatorChar+"bin"+Path.DirectorySeparatorChar));
 		}
 
+		///<summary>#region and the like: from the name of a region with a bracket in it SourceMethods would take a word for the name of the method below.</summary>
+		private static readonly Regex _regexDirective=new Regex(@"^[ \t]*#[^\r\n]*",RegexOptions.Multiline);
+
 		///<summary>The methods of a source text that ask whether a read is routed. The switch itself is none of them.</summary>
 		private static IEnumerable<string> FindRouted(string text) {
 			return !_arrayRouted.Any(text.Contains) ? Enumerable.Empty<string>()
-				: SourceMethods.Read(text,false).Where(x => _arrayRouted.Any(x.Text.Contains) && x.Class!="ApiRouting").Select(x => x.FullName);
+				: SourceMethods.Read(_regexDirective.Replace(text,""),false).Where(x => _arrayRouted.Any(x.Text.Contains) && x.Class!="ApiRouting").Select(x => x.FullName);
 		}
 
 		private static List<string> FindMissing(IEnumerable<string> methodsRouted,string textReads) {
@@ -64,6 +67,8 @@ namespace ProjectFileTests {
 			CollectionAssert.AreEqual(new[] { "Samples.GetTable" },FindRouted(text.Replace("ApiRouting.IsReadRouted(","ApiRouting.IsReadInThisBuild(")).ToArray(),"a window's own switch");
 			CollectionAssert.AreEqual(new[] { "Samples.IsOn" },FindRouted("namespace OpenPmsDental {\r\n\tpublic class Samples {\r\n\t\tprivate static bool IsOn => ApiRouting.IsReadInThisBuild(ApiArea.Images);\r\n\t}\r\n}").ToArray(),"a property");
 			CollectionAssert.AreEqual(new[] { "Samples.GetTable" },FindRouted(text.Replace("static DataTable GetTable","static (List<string> listOne,(long num,string text) two) GetTable")).ToArray(),"an answer of several parts");
+			CollectionAssert.AreEqual(new[] { "Samples.GetTable" },FindRouted(text.Replace("\t\tpublic static DataTable","\t\t#region Rules (no database)\r\n\t\t#endregion Rules (no database)\r\n\t\tpublic static DataTable")).ToArray(),
+				"below a region with a bracket in its name");
 			CollectionAssert.AreEqual(new[] { "Samples.GetTable" },FindMissing(FindRouted(text),"Covers=new[] { \"Samples.GetTableOther\" }"));
 			Assert.AreEqual(0,FindMissing(FindRouted(text),"Covers=new[] { \"Samples.GetTable\" }").Count);
 		}

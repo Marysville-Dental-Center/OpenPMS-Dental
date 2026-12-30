@@ -78,6 +78,9 @@ namespace ApiTrialTests.Reads {
 			["FormMaintBoard.GiveFromBoard"]=WindowReads.BOARD,//hands on the day and the work days of that answer
 			["FormOperatoryEdit.ButUpdateProvs_Click"]=WindowReads.APPOINTMENTS,
 			["FormReqStudentEdit.FormReqStudentEdit_Load"]=WindowReads.APPOINTMENTS,
+			["FormRecallsPat.FillGrid"]="Recalls.GetList",
+			["FormUserEdit.FormUserEdit_Load"]="Setup, Edit User, the user",
+			["Userods.GetAll"]="List Userods",//the list in memory instead of the table
 			["TreatmentPlanModules.GetDateOfVersion17_1"]="Lists, all at once",//from the list of the updates
 		};
 
@@ -87,6 +90,9 @@ namespace ApiTrialTests.Reads {
 			["InsuranceCalls.CheckFirst"]="reads nothing: through the API the save checks it",
 			["FormProviderSetup.butReassign_Click"]="reads nothing: through the API the save finds the patients",
 			["FormStatementOptions.SaveToDb"]="a save",
+			["Carriers.Update"]="a save: through the API it is the service that refuses a changed number of a Canadian carrier, which the program looks up before it saves to the database",
+			["ForkSettings.UpdateValueIfUnchanged"]="a save",
+			["ErxServer.IsAlwaysByServer"]="reads nothing: says that the server asks DoseSpot, not this computer",
 			["FormReplicationSetup.IsOffered"]="reads nothing: whether the menu has the window",
 			["PracticeFiles.IsOn"]="files, not rows: what comes and what becomes of it is tried by PracticeFilesTests, LetterFilesTests and WikiFilesTests (OpenPmsApiTests)",
 			["PdmpCalls.IsOn"]="asks the prescription monitoring service, which the trial never calls",

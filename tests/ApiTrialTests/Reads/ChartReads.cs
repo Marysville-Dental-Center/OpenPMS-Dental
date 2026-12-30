@@ -54,9 +54,12 @@ namespace ApiTrialTests.Reads {
 					return formPat.PatNum+" "+formPat.FormDateTime.ToString("yyyy-MM-dd HH:mm:ss",System.Globalization.CultureInfo.InvariantCulture)+"\n"
 						+string.Join("\n",formPat.QuestionList.Select(y => y.QuestionNum+" "+y.ItemOrder+" "+y.Description+" "+y.Answer));
 				})) };
-			yield return new ReadTrial("The visits of a procedure button's codes") { Covers=new[] { "ProcButtonItemVisits.GetCodeVisitsForButton" },Operations=new[] { ApiOperations.GetProcButtonWhole },
-				Cases=x => x.GetNums("SELECT ProcButtonNum FROM procbutton ORDER BY ProcButtonNum LIMIT 4").Select(procButtonNum => new ReadCase("ProcButtonNum "+procButtonNum,
-					() => string.Join(",",ProcButtonItemVisits.GetCodeVisitsForButton(procButtonNum).Select(y => y.CodeNum+" "+y.Visit)))) };
+			//The rows are other ones (PatientDataReads): only that a procedure has such a thing, and what whoever asks for them reads of it
+			yield return new ReadTrial("What a patient's procedures are tied to") { Covers=new[] { "PatientDataReads.IsOn" },Operations=new[] { ApiOperations.GetChartModule },Rights=new[] { EnumPermType.ChartModule },
+				Cases=x => GetPatNums(x).Select(patNum => {
+					HashSet<long> hashSetProcNums=new HashSet<long>(x.GetNums("SELECT ProcNum FROM procedurelog WHERE PatNum="+patNum+" AND ProcStatus!="+(int)ProcStat.D));
+					return new ReadCase("PatNum "+patNum,() => ShowTies(patNum,hashSetProcNums)) { Rules=new ReadRules { Keys={ [ReadResult.NAME]="Kind,ProcNum,Group" },TablesWithoutOrder=new[] { ReadResult.NAME } } };
+				}) };
 			yield return new ReadTrial("What claims have of procedures that may need a preauthorization") { Covers=new[] { "CarrierPreAuths.GetClaimProcsForNeeds" },Operations=new[] { ApiRowTables.Get<DbClaimProc>().List! },
 				Rights=new[] { EnumPermType.ClaimView,EnumPermType.AccountModule,EnumPermType.TPModule },
 				Cases=x => new[] { new ReadCase("the newest",() => string.Join("\n",CarrierPreAuths.GetClaimProcsForNeeds(GetProcNumsThere(x)).Select(y => y.ProcNum+" "+y.PlanNum+" "+y.InsSubNum+" "+y.Status+" "+y.NoBillIns).Order(StringComparer.Ordinal))) } };
@@ -101,6 +104,27 @@ namespace ApiTrialTests.Reads {
 		private static DataTable MakeTable(string name,params string[] arrayColumns) {
 			DataTable table=new DataTable(name);
 			arrayColumns.ToList().ForEach(x => table.Columns.Add(x,typeof(object)));
+			return table;
+		}
+
+		///<summary>Of the patient's procedures that are not deleted. Group: the number of the group note, of the treatment of several visits or of the preauthorization.</summary>
+		private static DataTable ShowTies(long patNum,HashSet<long> hashSetProcNums) {
+			OpenPmsDentalBusiness.PatientData patientData=new OpenPmsDentalBusiness.PatientData { PatNum=patNum };
+			patientData.FillIfNeeded(EnumPdTable.Adjustment,EnumPdTable.ClaimProc,EnumPdTable.OrthoCase,EnumPdTable.PaySplit,EnumPdTable.ProcGroupItem,EnumPdTable.ProcMultiVisit);
+			List<(string kind,long procNum,long group)> listTies=new List<(string kind,long procNum,long group)>();
+			patientData.ListAdjustments.ForEach(x => listTies.Add(("adjustment",x.ProcNum,0)));
+			patientData.ListPaySplits.ForEach(x => listTies.Add(("payment",x.ProcNum,0)));
+			foreach(DbClaimProc claimProc in patientData.ListClaimProcs.Where(x => x.ClaimNum>0)) {
+				bool isPreauth=claimProc.Status==ClaimProcStatus.Preauth;
+				listTies.Add((isPreauth ? "preauthorization" : "claim",claimProc.ProcNum,isPreauth ? claimProc.ClaimNum : 0));
+			}
+			patientData.ListOrthoProcLinks.ForEach(x => listTies.Add(("ortho case",x.ProcNum,0)));
+			patientData.ListProcGroupItems.Where(x => hashSetProcNums.Contains(x.GroupNum)).ToList().ForEach(x => listTies.Add(("group note",x.ProcNum,x.GroupNum)));
+			patientData.ListProcMultiVisits.ForEach(x => listTies.Add(("several visits"+(x.IsInProcess ? ", in process" : ""),x.ProcNum,x.GroupProcMultiVisitNum)));
+			DataTable table=MakeTable("Ties","Kind","ProcNum","Group");
+			foreach((string kind,long procNum,long group) in listTies.Where(x => hashSetProcNums.Contains(x.procNum)).Distinct()) {
+				table.Rows.Add(kind,procNum,group);
+			}
 			return table;
 		}
 

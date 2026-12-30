@@ -192,6 +192,18 @@ namespace ApiTrialTests.Reads {
 			yield return MakeByKeys("Etranss.GetMany","etrans","EtransNum",ApiRowTables.Get<Etrans>().List!,new[] { EnumPermType.ClaimView },x => Etranss.GetMany(x.ToArray()));
 			yield return MakeByPatient("RefAttaches.RefreshFiltered","RefAttachNum",new[] { ApiRowTables.Get<RefAttach>().List! },new[] { EnumPermType.FamilyModule,EnumPermType.ChartModule },
 				x => RefAttaches.RefreshFiltered(x,true,0));
+			yield return MakeByPatient("Recalls.GetList","RecallNum",new[] { ApiRowTables.Get<OpenPmsDentalBusiness.Recall>().List! },new[] { EnumPermType.AppointmentsModule,EnumPermType.FamilyModule },
+				x => Recalls.GetList(x).OrderBy(y => y.RecallNum));
+			yield return new ReadTrial("When claims were sent, and of which ones nobody knows it") { Covers=new[] { "Etranss.GetClaimNumsSentWithin","UnconfirmedSends.GetForClaims" },
+				Operations=new[] { ApiRowTables.Get<Etrans>().List! },Rights=new[] { EnumPermType.ClaimView },Cases=x => {
+					const int SECONDS_SIXTY_YEARS=60*365*24*3600;
+					List<long> listClaimNums=x.GetNums("SELECT DISTINCT ClaimNum FROM etrans WHERE ClaimNum>0 ORDER BY ClaimNum DESC LIMIT 700").Append(NOBODY).ToList();
+					string ShowSent(int seconds,EtransType etransType) => string.Join(",",Etranss.GetClaimNumsSentWithin(listClaimNums.ToList(),seconds,etransType).OrderBy(y => y));
+					return new[] { MakeValueCase("sent, ever",() => ShowSent(SECONDS_SIXTY_YEARS,EtransType.ClaimSent)),MakeValueCase("printed, ever",() => ShowSent(SECONDS_SIXTY_YEARS,EtransType.ClaimPrinted)),
+						MakeValueCase("sent, in the last second",() => ShowSent(1,EtransType.ClaimSent)),
+						MakeValueCase("nobody knows whether they were sent",() => string.Join(",",OpenPmsDentalBusiness.Eclaims.UnconfirmedSends.GetForClaims(listClaimNums.ToList()).OrderBy(y => y.Key)
+							.Select(y => y.Key+" "+y.Value.ToString("s",System.Globalization.CultureInfo.InvariantCulture)))) };
+				} };
 		}
 
 		private static Procedure? OrNull(Procedure procedure) {

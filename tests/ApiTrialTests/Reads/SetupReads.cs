@@ -43,9 +43,11 @@ namespace ApiTrialTests.Reads {
 				.Concat(Each(x,"cdspermission","UserNum",y => CDSPermissions.GetForUser(y))));
 			yield return MakeRows<ComputerPref>("ComputerPrefs",new[] { "ComputerPrefs.GetRows" },"",x => EachText("SELECT ComputerName FROM computerpref GROUP BY ComputerName HAVING COUNT(*)=1 ORDER BY ComputerName",y => ComputerPrefs.GetForComputer(y)));//one without a row would get it
 			yield return MakeRows<Contact>("Contacts",new[] { "Contacts.Refresh" },nameof(Contact.LName),x => Each(x,"contact","Category",y => Contacts.Refresh(y)));
-			yield return MakeRows<County>("Counties",new[] { "Counties.Refresh","Counties.GetAll","Counties.GetListNames","Counties.GetNameProblem" },nameof(County.CountyName),x => new[] { Ask("all",() => Counties.GetAll()),
+			yield return MakeRows<County>("Counties",new[] { "Counties.Refresh","Counties.GetAll","Counties.GetListNames","Counties.GetNameProblem","Counties.DoesExist" },nameof(County.CountyName),x => new[] { Ask("all",() => Counties.GetAll()),
 				Ask("names",() => Counties.GetListNames()),Ask("by the start, 1",() => Counties.Refresh("S")),Ask("a new name",() => Counties.GetNameProblem("Sample county that is not there",0)) }
-				.Concat(EachText("SELECT CountyName FROM county ORDER BY CountyName",y => Counties.GetNameProblem(y,0))));
+				.Concat(EachText("SELECT CountyName FROM county ORDER BY CountyName",y => Counties.GetNameProblem(y,0)))
+				.Concat(EachText("SELECT CountyName FROM county ORDER BY CountyName",y => Counties.DoesExist(y)+", in capitals "+Counties.DoesExist(y.ToUpperInvariant()),"there"))
+				.Append(Ask("there, a new name",() => Counties.DoesExist("Sample county that is not there").ToString())));
 			yield return MakeRows<DefLink>("DefLinks",new[] { "DefLinks.GetDefLinksByType","DefLinks.GetDefLinksByTypeAndDefs","DefLinks.GetForPatsAndType","DefLinks.GetListByFKeys","DefLinks.GetOne" },"",x => Enum.GetValues<DefLinkType>()
 				.Where(y => y!=DefLinkType.Patient && y!=DefLinkType.User).Select(y => Ask("type "+(int)y,() => DefLinks.GetDefLinksByType(y)))
 				.Concat(Each(x,"deflink","DefNum",y => DefLinks.GetDefLinksByType(DefLinkType.ClinicSpecialty,y),"definition"))
@@ -191,6 +193,18 @@ namespace ApiTrialTests.Reads {
 				ShowTabs,"group").Append(Ask("a group that is not there",() => ShowTabs("No such group"))));
 			yield return Make("Codes of a procedure button",ApiOperations.GetProcButtonWhole,new[] { "ProcButtonItemVisits.GetCodeVisitsForButton" },x => EachThere(x,"procbutton","ProcButtonNum",y => ProcButtonItemVisits.GetCodeVisitsForButton(y)
 				.Select(z => z.CodeNum+" "+z.Visit).ToList()));
+			yield return Make("the program's own settings, by their keys",ApiOperations.GetReferenceData,new[] { "ForkSettings.GetRows" },_ => {
+				List<string> listKeys=GetSettingKeys();
+				return new[] { Ask("some, and one that is not there",() => ShowSettings(listKeys)) };
+			},key:"SettingKey");
+			//As the window opens with them: without the password and the numbers that are never shown
+			yield return Make("Edit User, the user",ApiOperations.GetUserodWhole,Array.Empty<string>(),x => GetNums(x,"userod","UserNum").Where(y => y!=NONE).Select(y => new ReadCase("UserNum "+y,() => {
+				Userod userod=Userods.GetAll().First(z => z.UserNum==y);
+				return ShowUser(userod,UserLogOn.GetBadgeCompared(userod.BadgeId)!="");
+			},() => {
+				Userod userod=OpenPmsDentalBusiness.Api.SecurityArea.UserEdit.GetForWindow(Userods.GetAll().First(z => z.UserNum==y),out bool hasBadge);
+				return ShowUser(userod,hasBadge);
+			})),key:"UserNum");
 			yield return For(() => Security.IsAuthorized(EnumPermType.SecurityAdmin,true),Make("Benefits of the code groups",ApiOperations.GetCodeGroupsReset,new[] { "CodeGroupResets.GetBenefitCounts" },x => new[] {
 				Ask("all",() => CodeGroupResets.GetBenefitCounts()) }));
 			yield return Make("Accounts, in use",ApiOperations.GetAccountRegister,new[] { "JournalEntries.IsInUse" },x => EachThere(x,"journalentry","AccountNum",y => JournalEntries.IsInUse(y).ToString()));
@@ -355,6 +369,34 @@ namespace ApiTrialTests.Reads {
 					}
 					return y;
 				}) };
+		}
+
+		///<summary>As many as one question takes, of those that the API serves, and one that no row has.</summary>
+		private static List<string> GetSettingKeys() {
+			IReadOnlyList<string> listLeftOut=ApiReferenceLists.Get(nameof(ForkSettings)).RowsLeftOut;
+			using DataTable table=new DataConnection().GetTable("SELECT SettingKey FROM forksetting ORDER BY SettingKey");
+			return table.Rows.Cast<DataRow>().Select(x => x[0].ToString()!).Where(x => !listLeftOut.Contains(x,StringComparer.OrdinalIgnoreCase) && ForkSettings.GetKeyProblem(x)=="")
+				.Take(ForkSettings.PAIRS_MAX-1).Append("SampleSettingThatIsNotThere").ToList();
+		}
+
+		private static DataTable ShowSettings(List<string> listKeys) {
+			DataTable table=new DataTable("Settings") { Columns={ "SettingKey","SettingValue" } };
+			foreach(ForkSetting forkSetting in ForkSettings.GetRows(listKeys)) {
+				table.Rows.Add(forkSetting.SettingKey,forkSetting.SettingValue);
+			}
+			return table;
+		}
+
+		private static DataTable ShowUser(Userod userod,bool hasBadge) {
+			(string name,object? value)[] arrayValues={ (nameof(Userod.UserNum),userod.UserNum),(nameof(Userod.UserName),userod.UserName),(nameof(Userod.EmployeeNum),userod.EmployeeNum),
+				(nameof(Userod.ClinicNum),userod.ClinicNum),(nameof(Userod.ProvNum),userod.ProvNum),(nameof(Userod.IsHidden),userod.IsHidden),(nameof(Userod.ClinicIsRestricted),userod.ClinicIsRestricted),
+				(nameof(Userod.TaskListInBox),userod.TaskListInBox),(nameof(Userod.DomainUser),userod.DomainUser),(nameof(Userod.IsPasswordResetRequired),userod.IsPasswordResetRequired),
+				(nameof(Userod.PasswordIsStrong),userod.PasswordIsStrong),(nameof(Userod.DateTFail),userod.DateTFail),(nameof(Userod.FailedAttempts),userod.FailedAttempts),
+				(nameof(Userod.DateTLastLogin),userod.DateTLastLogin),("HasBadge",hasBadge) };
+			DataTable table=new DataTable("User");
+			arrayValues.ToList().ForEach(x => table.Columns.Add(x.name,typeof(object)));
+			table.Rows.Add(arrayValues.Select(x => ApiLeftOut.IsNotKnown(userod,x.name) ? ReadTable.NOT_KNOWN : x.value??"").ToArray());
+			return table;
 		}
 
 		private static List<string> ShowTabs(string group) {
