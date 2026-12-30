@@ -18,7 +18,7 @@ using OpenPmsDentalBusiness.Api.ImagesArea;
 namespace OpenPmsDental {
 	public partial class ControlImages {
 		private void WatchDrawings() {
-			DrawingSaves.SetAsker(AskDrawing);
+			DrawingSaves.SetAsker(AskDrawing,() => _patient?.GetNameLF()??"");
 			DrawingSaves.Failed+=DrawingSaves_Failed;
 			Disposed+=(sender,e) => {
 				DrawingSaves.Failed-=DrawingSaves_Failed;
@@ -139,7 +139,19 @@ namespace OpenPmsDental {
 			}
 		}
 
+		///<summary>TYPED-TEXT: the user logs off, or the program closes, whatever module is shown: a drawing can come from a window of its own beside another module, and none is saved in the next user's session.</summary>
+		public void UserLeaves() {
+			SettleDrawings();
+		}
+
 		private void SettleDrawings() {
+			if(ImagesCalls.IsOn() && PatientNoteL.IsLogOffForced) {//a question would stand on the screen, unanswered, and the user would stay signed in
+				(int count,IReadOnlyList<string> listTexts)=DrawingSaves.GiveUp(PatientNoteL.TimeSpanLogOffMax);
+				if(count>0) {
+					PatientNoteL.Tell(Lan.g(this,"What was drawn last on an image may not be saved. Look at the image.")+GetTextTyped(listTexts));
+				}
+				return;
+			}
 			if(!ImagesCalls.IsOn() || !DrawingSaves.Settle()) {
 				return;
 			}
@@ -150,14 +162,28 @@ namespace OpenPmsDental {
 		}
 
 		///<summary>True to try again.</summary>
-		private bool AskDrawing(ApiException apiException,bool canTryAgain) {
+		private bool AskDrawing(ApiException apiException,bool canTryAgain,IReadOnlyList<string> listTexts) {
 			string text=Lan.g(this,"The drawing could not be saved")+": "+SetupListsL.GetText(apiException);
 			if(!canTryAgain) {
+				if(listTexts.Count>0) {
+					PatientNoteL.Tell(text+GetTextTyped(listTexts));//the drawing goes from the screen
+					return false;
+				}
 				MessageBox.Show(this,text);
 				return false;
 			}
-			return MessageBox.Show(this,text+"\r\n\r\n"+Lan.g(this,"Retry saves it again. Cancel gives up what was drawn and not saved yet."),"",
-				MessageBoxButtons.RetryCancel)==DialogResult.Retry;
+			if(MessageBox.Show(this,text+"\r\n\r\n"+Lan.g(this,"Retry saves it again. Cancel gives up what was drawn and not saved yet."),"",MessageBoxButtons.RetryCancel)==DialogResult.Retry) {
+				return true;
+			}
+			if(listTexts.Count>0) {
+				PatientNoteL.Tell(Lan.g(this,"What was drawn last on an image may not be saved. Look at the image.")+GetTextTyped(listTexts));
+			}
+			return false;
+		}
+
+		///<summary>"" for none.</summary>
+		private string GetTextTyped(IReadOnlyList<string> listTexts) {
+			return listTexts.Count==0 ? "" : "\r\n\r\n"+Lan.g(this,"What was typed on it:")+"\r\n"+string.Join("\r\n",listTexts);
 		}
 	}
 }

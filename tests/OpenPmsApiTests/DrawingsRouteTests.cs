@@ -16,6 +16,7 @@ namespace OpenPmsApi.Tests {
 	public class DrawingsRouteTests {
 		private FormsKit _kit=null!;
 		private readonly List<string> _listAsked=new List<string>();
+		private readonly List<string> _listTexts=new List<string>();
 		private readonly Queue<bool> _queueAnswers=new Queue<bool>();
 		private long _numDraw=500;
 
@@ -23,10 +24,11 @@ namespace OpenPmsApi.Tests {
 		public void TestInitialize() {
 			_kit=new FormsKit();
 			DrawingSaves.IsImmediate=true;
-			DrawingSaves.SetAsker((ex,canTryAgain) => {
+			DrawingSaves.SetAsker((ex,canTryAgain,listTexts) => {
 				_listAsked.Add(ex.Code+" "+canTryAgain);
+				_listTexts.AddRange(listTexts);
 				return canTryAgain && _queueAnswers.Dequeue();
-			});
+			},() => "Sampleton, Ann");
 			_kit.Api.Serve(ApiOperations.CreateImageDraw,call => {
 				long num=++_numDraw;
 				JsonObject row=new JsonObject { ["ImageDrawNum"]=num,["DocNum"]=81,["MountNum"]=null,["ColorDraw"]=0,["ColorBack"]=0,["DrawingSegment"]="",["DrawText"]="",
@@ -123,6 +125,39 @@ namespace OpenPmsApi.Tests {
 			Assert.IsTrue(DrawingSaves.Settle());
 			Assert.AreEqual("forbidden False",_listAsked.Single());
 			Assert.AreEqual(1,_kit.Api.Documents.Count(x => x.Key.StartsWith("/imagedraws/",StringComparison.Ordinal)));
+		}
+
+		private static B.ImageDraw Typed(string text) {
+			return new B.ImageDraw { DocNum=81,DrawType=B.ImageDrawType.Text,DrawText="10,20;"+text,FontSize=12 };
+		}
+
+		///<summary>TYPED-TEXT: the drawing goes from the screen, so what was typed is given with the question, as it was typed last.</summary>
+		[TestMethod]
+		public void ATextThatIsRefused_IsGivenToTheMessage() {
+			_kit.Api.RefusalNext=new FakeSetupListsApi.Refusal(403,"forbidden","Not authorized for Image Edit");
+			B.ImageDraws.Insert(Typed("Watch this one; again in May"));
+			Assert.IsTrue(DrawingSaves.Settle());
+			Assert.AreEqual("Sampleton, Ann: Watch this one; again in May",_listTexts.Single());
+		}
+
+		///<summary>TYPED-TEXT: at a log-off by the program nobody is asked, and nothing waits for the next user.</summary>
+		[TestMethod]
+		public void AtAForcedLogOff_NothingIsAsked_AndWhatWaitsIsGivenUp() {
+			_kit.Api.CountAnswersToLose=50;
+			B.ImageDraw imageDraw=Typed("First");
+			B.ImageDraws.Insert(imageDraw);
+			imageDraw.DrawText="10,20;First, and more";
+			B.ImageDraws.Update(imageDraw);
+			B.ImageDraws.Insert(Drawing());
+			_kit.TakeRequests();
+			(int count,IReadOnlyList<string> listTexts)=DrawingSaves.GiveUp(TimeSpan.FromSeconds(5));
+			Assert.AreEqual(2,count);
+			Assert.AreEqual("Sampleton, Ann: First, and more",listTexts.Single());
+			_kit.Api.CountAnswersToLose=0;
+			Assert.IsFalse(DrawingSaves.Settle());
+			_kit.AssertRequests();
+			Assert.AreEqual(0,_listAsked.Count);
+			Assert.AreEqual(0,DrawingSaves.GiveUp(TimeSpan.FromSeconds(5)).count);
 		}
 
 		///<summary>Its points, colour and place can be changed by hand; before, the program stopped with an error of its own and nothing was sent.</summary>

@@ -7552,6 +7552,7 @@ namespace OpenPmsDental{
 			StopDictation();//SCRIBE-1c: a recording under way is kept on this computer
 			EndApiEvents();//API-EVENTS: the main window's subscriptions end before the session (and with it the stream)
 			OpenPmsDentalBusiness.Api.PatientsArea.BackgroundSaves.Shared.WaitForClosing(PatientNoteL.TimeSpanLogOffMax);//TYPED-TEXT: a note that was just typed is on its way in this session
+			controlImages.UserLeaves();//TYPED-TEXT: what was drawn on an image, too
 			PatientNoteL.IsLogOffForced=true;//nobody's text shows at the log-on window
 			//API-0: the user's OpenPMS API session ends with the sign-in, when one was opened (docs/specs/openpms-api-mode.md, 3.5). Never throws.
 			OpenPmsDentalBusiness.Api.ApiConnection.EndSession();
@@ -7794,6 +7795,7 @@ namespace OpenPmsDental{
 			ODException.SwallowAnyException(ModuleWindows_PutBackAll);//FB-2c (5.10): notes saved, layout kept, windows closed
 			if((e.CloseReason==CloseReason.UserClosing || e.CloseReason==CloseReason.ApplicationExitCall) && timerSignals.Tag?.ToString()!="shutdown") {//somebody is there to answer
 				ODException.SwallowAnyException(controlChart.ProgramCloses);
+				ODException.SwallowAnyException(controlImages.UserLeaves);
 			}
 			try {
 				Programs.ScrubExportedPatientData();//Required for EHR module d.7.

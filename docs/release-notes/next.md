@@ -44,6 +44,7 @@ Releases are not code-signed yet: how to check this release's files is in the [c
 - **The note of a perio exam** is asked about in the same way when somebody else has saved another one. When it can't be saved, it stays in its box: the Perio Chart asks before it closes, and shows no other exam until then.
 - **An open e-mail that can't be saved when you log off or close the program** stays open with what you typed, and the log-off stops. Before, it closed after the message.
 - **The CRM's contact window** asks before it closes over a note that you typed and did not save. A task that somebody else changed says that Refresh replaces the description you typed.
+- **A text that you type on an image** and that can't be saved is shown to be copied. **Print, Email and Save TP** in Treatment Plan take the note as you have just typed it.
 - When another computer is saving the same record, the program says `Someone else is saving this right now. Nothing was saved. Please try again.` What you typed stays.
 - **What somebody else has deleted meanwhile** is said to be gone when you open it, and the list is read again. In many windows this was an error.
 

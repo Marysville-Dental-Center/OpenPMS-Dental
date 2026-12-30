@@ -15,6 +15,10 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			///<summary>The drawing's number as the display has it: its own, or a temporary one below 0.</summary>
 			public long ImageDrawNum;
 			public Action Action=() => { };
+			///<summary>TYPED-TEXT: what was typed on the image, for a text; "" for every other drawing, and for one that is erased.</summary>
+			public string Text="";
+			///<summary>Whose image it is, for a message that is read later.</summary>
+			public string PatientName="";
 			///<summary>READS-IMAGES: the open screens that show the drawing (ApiSaveScope), which ask for it again once it is saved.</summary>
 			public IReadOnlyList<IApiSavedScreen> ListScreens=Array.Empty<IApiSavedScreen>();
 		}
@@ -26,10 +30,11 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		private static long _numTemporary;
 		private static bool _isRunning;
 		private static ApiException? _apiExceptionHeld;
-		private static readonly List<ApiException> _listRefused=new List<ApiException>();
+		private static readonly List<(ApiException apiException,IReadOnlyList<string> listTexts)> _listRefused=new List<(ApiException,IReadOnlyList<string>)>();
 
-		///<summary>Asks the user about a save that failed: the exception, and whether it can be tried again. True to try again.</summary>
-		private static Func<ApiException,bool,bool>? _funcAskTryAgain;
+		///<summary>Asks the user about a save that failed: the exception, whether it can be tried again, and the texts typed on the image that are lost without it. True to try again.</summary>
+		private static Func<ApiException,bool,IReadOnlyList<string>,bool>? _funcAskTryAgain;
+		private static Func<string>? _funcGetPatientName;
 		///<summary>The windows' thread: the only one that asks.</summary>
 		private static int _threadIdWindows;
 		///<summary>A save failed: whoever shows the drawings calls Settle on its own thread, and reads them again when it says so.</summary>
@@ -46,9 +51,10 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		public static bool IsImmediate { get; set; }
 
 		///<summary>Whoever shows the drawings calls it on the windows' thread, and with null when it goes away: what failed is then given up, with a line in the log.</summary>
-		public static void SetAsker(Func<ApiException,bool,bool>? funcAskTryAgain) {
+		public static void SetAsker(Func<ApiException,bool,IReadOnlyList<string>,bool>? funcAskTryAgain,Func<string>? funcGetPatientName=null) {
 			_threadIdWindows=Environment.CurrentManagedThreadId;
 			_funcAskTryAgain=funcAskTryAgain;
+			_funcGetPatientName=funcGetPatientName;
 		}
 
 		#region From the display
@@ -69,7 +75,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 				if(imageDraw.ImageDrawNum==numTemporary) {
 					imageDraw.ImageDrawNum=imageDrawNum;
 				}
-			});
+			},GetText(imageDraw));
 		}
 
 		///<summary>Saves the drawing as it is now; the last of two who change it wins, as always. Also a finding of an analysis service: its points, colour and place can be changed by hand.</summary>
@@ -78,7 +84,7 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			Add(imageDraw.ImageDrawNum,() => {
 				imageDrawSent.ImageDrawNum=GetNumber(imageDrawSent.ImageDrawNum);
 				ApiRows.Update(imageDrawSent);
-			});
+			},GetText(imageDraw));
 		}
 
 		public static void Delete(long imageDrawNum) {
@@ -99,6 +105,15 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			}
 		}
 
+		private static string GetText(ImageDraw imageDraw) {
+			return imageDraw.DrawType==ImageDrawType.Text && imageDraw.DrawText!=null ? imageDraw.GetTextString() : "";
+		}
+
+		///<summary>What was typed last on each of these drawings, with whose image it is.</summary>
+		private static List<string> GetTexts(IEnumerable<DrawingSave> enumerableSaves) {
+			return enumerableSaves.GroupBy(x => GetNumber(x.ImageDrawNum)).Select(x => x.Last()).Where(x => x.Text!="").Select(x => x.PatientName=="" ? x.Text : x.PatientName+": "+x.Text).ToList();
+		}
+
 		private static long GetNumber(long imageDrawNum) {
 			lock(_lock) {
 				return _dictNumbers.TryGetValue(imageDrawNum,out long number) ? number : imageDrawNum;
@@ -107,9 +122,12 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		#endregion From the display
 
 		#region The saves, one after the other
-		private static void Add(long imageDrawNum,Action action) {
+		private static void Add(long imageDrawNum,Action action,string text="") {
+			long generationSignIn=ApiConnection.GetGenerationSignIn();//never in the session of whoever signs in next
+			string patientName=_funcGetPatientName?.Invoke()??"";
 			lock(_lock) {
-				_listWaiting.Add(new DrawingSave { ImageDrawNum=imageDrawNum,Action=action,ListScreens=ApiSaveScope.GetScreens() });
+				_listWaiting.Add(new DrawingSave { ImageDrawNum=imageDrawNum,Action=() => ApiConnection.RunInSignIn(generationSignIn,action),Text=text,PatientName=patientName,
+					ListScreens=ApiSaveScope.GetScreens() });
 			}
 			Start();
 		}
@@ -155,13 +173,16 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 						_listWaiting.Remove(drawingSave);
 						continue;
 					}
+					if(!_listWaiting.Contains(drawingSave)) {
+						continue;//given up at a log-off, which nobody waited for any longer
+					}
 					isFailed=true;
 					if(ImagesCalls.IsWithoutAnswer(apiException) && apiException.Code!="drawing_not_saved") {
 						_apiExceptionHeld=apiException;
 						continue;
 					}
-					_listRefused.Add(apiException);
 					long number=GetNumber(drawingSave.ImageDrawNum);
+					_listRefused.Add((apiException,GetTexts(_listWaiting.Where(x => GetNumber(x.ImageDrawNum)==number))));
 					_listWaiting.RemoveAll(x => x==drawingSave || GetNumber(x.ImageDrawNum)==number);//what was done to the same drawing since has no use without it
 				}
 			}
@@ -178,7 +199,8 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 			bool isAsking=_funcAskTryAgain==null || _threadIdWindows==Environment.CurrentManagedThreadId;
 			while(true) {
 				ApiException? apiExceptionHeld;
-				List<ApiException> listRefused;
+				List<(ApiException apiException,IReadOnlyList<string> listTexts)> listRefused;
+				List<string> listTextsWaiting;
 				lock(_lock) {
 					while(_isRunning) {
 						Monitor.Wait(_lock);
@@ -189,15 +211,16 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 					apiExceptionHeld=_apiExceptionHeld;
 					listRefused=_listRefused.ToList();
 					_listRefused.Clear();
+					listTextsWaiting=GetTexts(_listWaiting);
 				}
-				foreach(ApiException apiException in listRefused) {
+				foreach((ApiException apiException,IReadOnlyList<string> listTexts) in listRefused) {
 					isGivenUp=true;
-					_funcAskTryAgain?.Invoke(apiException,false);
+					_funcAskTryAgain?.Invoke(apiException,false,listTexts);
 				}
 				if(apiExceptionHeld==null) {
 					return isGivenUp;
 				}
-				bool isAgain=_funcAskTryAgain!=null && _funcAskTryAgain(apiExceptionHeld,true);
+				bool isAgain=_funcAskTryAgain!=null && _funcAskTryAgain(apiExceptionHeld,true,listTextsWaiting);
 				lock(_lock) {
 					_apiExceptionHeld=null;
 					if(!isAgain) {
@@ -207,6 +230,29 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 					}
 				}
 				Start();
+			}
+		}
+
+		///<summary>The program logs the user off by itself, so nobody can be asked: waits for the saves under way, at most this long, and gives up the rest. Returns how many drawings are not known to be saved, and
+		///what was typed among them.</summary>
+		public static (int count,IReadOnlyList<string> listTexts) GiveUp(TimeSpan timeSpanMax) {
+			DateTime dateTimeEnd=DateTime.UtcNow+timeSpanMax;
+			lock(_lock) {
+				while(_isRunning) {
+					TimeSpan timeSpanLeft=dateTimeEnd-DateTime.UtcNow;
+					if(timeSpanLeft<=TimeSpan.Zero || !Monitor.Wait(_lock,timeSpanLeft)) {
+						break;
+					}
+				}
+				int count=_listRefused.Count+_listWaiting.Select(x => GetNumber(x.ImageDrawNum)).Distinct().Count();
+				List<string> listTexts=_listRefused.SelectMany(x => x.listTexts).Concat(GetTexts(_listWaiting)).ToList();
+				_listRefused.Clear();
+				_listWaiting.Clear();
+				_apiExceptionHeld=null;
+				if(count>0) {
+					ApiLog.Write("MA-ROUTE-IMAGES: "+count+" drawings were given up at a log-off.");
+				}
+				return (count,listTexts);
 			}
 		}
 		#endregion The saves, one after the other
