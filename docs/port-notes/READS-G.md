@@ -152,7 +152,7 @@ What of [L5](../specs/api-reads.md#152-lists-in-memory-and-the-start-rd-1) does 
 | The session in the background | `ApiConnection.GetSessionAsync`, `ApiSignInSession.GetSessionAsync` |
 | What the stream is told, and whether it is open | `ApiStreamWatch.cs` |
 | The main window | `FormOpenDentalEvents.cs`, `FormOpenDentalVisits.cs` (Windows woke), `ODGlobalUserActiveHandler` (input), `FormOpenDentalWorkflow.cs` (the text in Alerts), `UI/NoticeLine.cs` (the line across the window) |
-| Tests | `OpenPmsApiTests`: `ApiSessionAsyncTests`, `ApiStreamWatchTests`; `UiRefreshTests`: `NoticeLineTests`; the pictures: `StreamLineGallery` (Alerts), `NoticeLineTests` with `OPMS_NOTICELINE_GALLERY` (the line) |
+| Tests | `OpenPmsApiTests`: `ApiSessionAsyncTests`, `ApiStreamWatchTests`; `UiRefreshTests`: `NoticeLineTests`; the pictures: `StreamLineGallery` (Alerts), `NoticeLineTests` with `OPMS_NOTICELINE_GALLERY` (the line), `WaitingWindowsGallery` (five modules and twelve windows without their answer), `NewMessagesGallery` (the new questions and messages; `TheTexts_AreThePrograms` compares its words with the program's) |
 
 - **No window waits for the session.** An open one is there at once; else it is opened in the background, once for all who ask meanwhile. When the API is down, all of them learn it from that one attempt, where `GetSession` lets each try in turn.
   Who gives up is free at once, and what was asked before a log-off never gets the next user's session. With the sign-in or a refresh held back for 2 seconds, a window that awaits it, by itself and through `ScreenLoader`, answers everything else within 50 milliseconds.
