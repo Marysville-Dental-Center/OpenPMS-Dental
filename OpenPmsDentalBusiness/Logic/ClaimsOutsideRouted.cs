@@ -300,11 +300,13 @@ namespace OpenPmsDentalBusiness {
 				throw Refused("transferClaimsPayAsTotal","patient "+Num(patNum),ex);
 			}
 			ClaimTransferResult claimTransferResult=new ClaimTransferResult();
-			claimTransferResult.ListClaimProcsInserted.AddRange(response.Inserted.Select(x => ReadClaimProc(x.ClaimProcNum??0)).Where(x => x!=null)
-				.Select(x => x!));
-			//CLAIMS-MOVE-13 (S24): the unearned splits the API made, read back as the program's result holds them (Family Balancer counts them).
-			claimTransferResult.ListPaySplitsInserted.AddRange((response.PaySplitNums??new List<long>()).Select(ReadPaySplit).Where(x => x!=null)
-				.Select(x => x!));
+			foreach(Api.ClaimProc claimProcMade in response.Inserted) {//the answer has them whole
+				ClaimProc claimProc=new ClaimProc();
+				ClaimEstimatesRouted.CopyByName(claimProcMade,claimProc);
+				claimTransferResult.ListClaimProcsInserted.Add(claimProc);
+			}
+			//CLAIMS-MOVE-13 (S24): the unearned splits the API made, by their numbers only: Income Transfer looks at neither list, and the Family Balancer, which told their amounts, runs in the API.
+			claimTransferResult.ListPaySplitsInserted.AddRange((response.PaySplitNums??new List<long>()).Select(x => new PaySplit { SplitNum=x }));
 			if((response.ProcNumsMade?.Count??0)>0 && FuncRefreshProcCodesOverride==null && !ProcedureCodes.GetContainsKey("ZZZFIX")) {
 				Cache.Refresh(InvalidType.ProcCodes);
 			}
@@ -351,26 +353,8 @@ namespace OpenPmsDentalBusiness {
 			}
 		}
 
-		///<summary>Tests only: reads a claimproc instead of the database.</summary>
-		public static Func<long,ClaimProc?>? FuncReadClaimProcOverride { get; set; }
-		///<summary>Tests only: reads a split instead of the database.</summary>
-		public static Func<long,PaySplit?>? FuncReadPaySplitOverride { get; set; }
 		///<summary>Tests only: called instead of refreshing the procedure codes' cache.</summary>
 		public static Action? FuncRefreshProcCodesOverride { get; set; }
-
-		private static ClaimProc? ReadClaimProc(long claimProcNum) {
-			if(claimProcNum<=0) {
-				return null;
-			}
-			return FuncReadClaimProcOverride!=null ? FuncReadClaimProcOverride(claimProcNum) : ClaimProcs.GetOneClaimProc(claimProcNum);
-		}
-
-		private static PaySplit? ReadPaySplit(long splitNum) {
-			if(splitNum<=0) {
-				return null;
-			}
-			return FuncReadPaySplitOverride!=null ? FuncReadPaySplitOverride(splitNum) : PaySplits.GetOne(splitNum);
-		}
 		#endregion Account and payment plans (G11)
 
 		#region Ortho Auto Claims and repeat charges (G5)

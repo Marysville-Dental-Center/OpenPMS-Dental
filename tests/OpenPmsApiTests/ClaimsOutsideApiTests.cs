@@ -21,7 +21,6 @@ namespace OpenPmsApi.Tests {
 		private ApiSession _session=null!;
 		private bool _isServed;
 		private Dictionary<long,B.Claim> _dictClaimsDb=null!;
-		private Dictionary<long,B.ClaimProc> _dictClaimProcsDb=null!;
 		private int _countProcCodeRefreshes;
 		private PrefsFilled _prefsFilled=null!;
 		private FakeClaimsApi Fake => _server.Claims!;
@@ -37,18 +36,14 @@ namespace OpenPmsApi.Tests {
 			_isServed=true;
 			ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Claims && _isServed;
 			_dictClaimsDb=new Dictionary<long,B.Claim>();
-			_dictClaimProcsDb=new Dictionary<long,B.ClaimProc>();
 			_countProcCodeRefreshes=0;
 			B.ClaimsAreaRouted.FuncReadClaimOverride=claimNum => _dictClaimsDb.TryGetValue(claimNum,out B.Claim? claim) ? claim : null;
-			B.ClaimsOutsideRouted.FuncReadClaimProcOverride=claimProcNum => _dictClaimProcsDb.TryGetValue(claimProcNum,out B.ClaimProc? claimProc)
-				? claimProc : null;
 			B.ClaimsOutsideRouted.FuncRefreshProcCodesOverride=() => _countProcCodeRefreshes++;
 		}
 
 		[TestCleanup]
 		public void TestCleanup() {
 			B.ClaimsOutsideRouted.FuncRefreshProcCodesOverride=null;
-			B.ClaimsOutsideRouted.FuncReadClaimProcOverride=null;
 			B.ClaimsAreaRouted.FuncReadClaimOverride=null;
 			ApiRouting.FuncIsRoutedOverride=null;
 			ApiClaims.FuncGetSessionOverride=null;
@@ -156,15 +151,15 @@ namespace OpenPmsApi.Tests {
 
 		#region Account and payment plans (G11)
 		[TestMethod]
-		public void TransferClaimsPayAsTotal_Served_TheRowsMadeReadBack_ProcCodesRefreshedWhenAPlaceholderWasMade() {
-			_dictClaimProcsDb[5]=new B.ClaimProc { ClaimProcNum=5,ClaimNum=81,IsTransfer=true };
+		public void TransferClaimsPayAsTotal_Served_TheRowsMadeAreTheAnswers_ProcCodesRefreshedWhenAPlaceholderWasMade() {
 			Fake.AnswerJson("transferClaimsPayAsTotal",new TransferClaimsPayAsTotalResponse {
-				Inserted=new List<ClaimProc> { new ClaimProc { ClaimProcNum=5 } },ProcNumsMade=new List<long> { 31 } });
+				Inserted=new List<ClaimProc> { new ClaimProc { ClaimProcNum=5,ClaimNum=81,IsTransfer=true,InsPayAmt=12.5m,Status="Supplemental" } },ProcNumsMade=new List<long> { 31 } });
 			B.ClaimTransferResult claimTransferResult=B.PaymentEdit.TransferClaimsPayAsTotal(7,new List<long> { 7,8 },"Automatic transfer of claims pay as total from income transfer.");
 			JsonNode body=Fake.Calls.Single().BodyJson!;
 			Assert.AreEqual(7L,(long)body["PatNum"]!);
 			Assert.AreEqual("Automatic transfer of claims pay as total from income transfer.",(string)body["LogText"]!);
-			Assert.AreEqual(5L,claimTransferResult.ListClaimProcsInserted.Single().ClaimProcNum);
+			B.ClaimProc claimProc=claimTransferResult.ListClaimProcsInserted.Single();
+			Assert.AreEqual("5 81 True 12.5 Supplemental",claimProc.ClaimProcNum+" "+claimProc.ClaimNum+" "+claimProc.IsTransfer+" "+claimProc.InsPayAmt.ToString(System.Globalization.CultureInfo.InvariantCulture)+" "+claimProc.Status);
 			Assert.AreEqual(1,_countProcCodeRefreshes);
 		}
 

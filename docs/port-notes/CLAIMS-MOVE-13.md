@@ -61,7 +61,7 @@ payment window):**
   passes them; the missing claims alone are made.
 - **S22:** a blank insurance adjustment date is sent as `0001-01-01` (no date) on Add and on an edit, as the program stores it.
 - **S24:** the Income Transfer window's pay-as-total transfer of a claim with no procedure rows sends the program's current clinic for the
-  unearned split and reads back the splits the API made (Family Balancer counts them). **A bug fix on both paths:** the program put the
+  unearned split and has the splits the API made by their numbers (the Family Balancer, which told their amounts, runs in the API since). **A bug fix on both paths:** the program put the
   claim's number into the unearned payment's `ClinicNum`; it now puts the claim's clinic there, as the API does (the owner accepted it, 2026-12-17).
 - **S26:** the plan repair (`InsSubs.ValidatePlanNum`) drops the subscriber's claim procedures with `Context` `PlanRepair` (no permission).
 - **Gap (b):** the skipped preauthorizations' detach at the ERA window's Batch (`EtransL.FinalizeBatchPayment`) and the ERA automation's

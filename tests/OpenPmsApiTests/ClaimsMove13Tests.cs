@@ -37,8 +37,6 @@ namespace OpenPmsApi.Tests {
 
 		[TestCleanup]
 		public void TestCleanup() {
-			B.ClaimsOutsideRouted.FuncReadClaimProcOverride=null;
-			B.ClaimsOutsideRouted.FuncReadPaySplitOverride=null;
 			B.ClaimsOutsideRouted.FuncRefreshProcCodesOverride=null;
 			ApiRouting.FuncIsRoutedOverride=null;
 			ApiClaims.FuncGetSessionOverride=null;
@@ -483,14 +481,12 @@ namespace OpenPmsApi.Tests {
 
 		#region S24, S26, gaps (b) and (c)
 		[TestMethod]
-		public void PayAsTotal_S24_TheCurrentClinicSent_TheSplitsReadBack() {
-			B.ClaimsOutsideRouted.FuncReadClaimProcOverride=x => null;
+		public void PayAsTotal_S24_TheCurrentClinicSent_TheSplitsByTheirNumbers() {
 			B.ClaimsOutsideRouted.FuncRefreshProcCodesOverride=() => { };
-			B.ClaimsOutsideRouted.FuncReadPaySplitOverride=x => new B.PaySplit { SplitNum=x,SplitAmt=25,UnearnedType=3 };
 			Fake.AnswerJson("transferClaimsPayAsTotal",new TransferClaimsPayAsTotalResponse { PaymentNums=new List<long> { 61 },PaySplitNums=new List<long> { 62 } });
 			B.ClaimTransferResult claimTransferResult=B.ClaimsOutsideRouted.TransferClaimsPayAsTotal(7,"text");
 			Assert.AreEqual(B.Clinics.ClinicNum,(long)Fake.Calls.Single().BodyJson!["ClinicNum"]!);
-			Assert.AreEqual(62L,claimTransferResult.ListPaySplitsInserted.Single().SplitNum,"As the program's result holds them (Family Balancer counts them).");
+			Assert.AreEqual(62L,claimTransferResult.ListPaySplitsInserted.Single().SplitNum,"Nothing is read for them.");
 			string body=ReadSource("OpenPmsDentalBusiness","Data Interface","ClaimProcs.cs");
 			StringAssert.Contains(body,"payment.ClinicNum=Claims.GetClaim(claimNum)?.ClinicNum??0;");
 			Assert.IsFalse(body.Contains("payment.ClinicNum=claimNum;"),"S24: the bug fixed on both paths.");
