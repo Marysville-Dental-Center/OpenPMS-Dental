@@ -2122,6 +2122,9 @@ namespace OpenPmsDentalBusiness{
 		///<summary>What the OpenPMS API's check of the claim found, each with its kind (validateClaims), when it was the one that checked; else null: MissingData and Warnings are the program's own.</summary>
 		[XmlIgnore]
 		public List<Api.ClaimFinding> ListFindings;
+		///<summary>CLICKS: what the check of the claim found, when it came with the row. ClaimsSendRouted.CheckOne takes it in place of asking, once.</summary>
+		[XmlIgnore]
+		public Api.ClaimValidation ClaimValidationOfRow;
 
 		[XmlIgnore]
 		public bool CanSendElect {

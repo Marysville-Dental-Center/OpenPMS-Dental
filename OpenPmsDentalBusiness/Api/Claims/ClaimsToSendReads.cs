@@ -62,6 +62,12 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 				}
 			}
 			ListItems=listItems;
+			foreach(JsonNode? jsonNodeItem in jsonObject["Items"]!.AsArray()) {//STAND-IN: until the API client's ClaimToSend has Validation
+				if(jsonNodeItem?["Validation"] is JsonObject jsonObjectValidation) {
+					ClaimValidation claimValidation=ReadFacts<ClaimValidation>(jsonObjectValidation,"Items.Validation");
+					listItems.FindAll(x => x.ClaimNum==claimValidation.ClaimNum).ForEach(x => x.ClaimValidationOfRow=claimValidation);
+				}
+			}
 		}
 
 		private ClaimSendQueueItem MakeItem(ClaimToSend claimToSend) {
@@ -104,6 +110,35 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 				item.Warnings=string.IsNullOrEmpty(item.Warnings) ? warnings : item.Warnings+(warnings=="" ? "" : ", "+warnings);
 				return item;
 			}).ToArray();
+		}
+	}
+
+	///<summary>CLICKS: what Edit Claim's Save of a claim that waits to be sent needs right after it, in the save's own answer: the claim's row and what the check found.</summary>
+	public sealed class ClaimToSendOfSave {
+		///<summary>Null: the save did not bring it, and it is asked for as before.</summary>
+		public ClaimSendQueueItem? Item { get; private set; }
+
+		///<summary>Null: the server cannot, or the program checks the claims itself. Throws ApiException.</summary>
+		internal ApiNamedScreen? GetNamed(long claimNum) {
+			Item=null;
+			if(!ApiOperations.SaveClaimEdit.Screens.Contains(ApiOperations.GetClaimsToSend.OperationId) || !ApiClaims.IsCheckingTheClaims() || !ApiClaims.IsToSendValidationServed()) {
+				return null;
+			}
+			return ApiNamedScreen.Of(new ApiCall(ApiOperations.GetClaimsToSend) { Query=new[] {//STAND-IN: the parameters are of our own until the API client has them
+				KeyValuePair.Create("ClaimNums",claimNum.ToString(CultureInfo.InvariantCulture)),KeyValuePair.Create("Parts","Validation") } },typeof(JsonObject));
+		}
+
+		///<summary>The save is done, whatever is wrong with this.</summary>
+		internal void Take(ApiNamedScreenAnswer? apiNamedScreenAnswer,long claimNum) {
+			if(apiNamedScreenAnswer==null || apiNamedScreenAnswer.Outcome!=ApiNamedScreenOutcome.There) {
+				return;
+			}
+			try {
+				Item=new ClaimsToSendData(apiNamedScreenAnswer.GetValue<JsonObject>()).ListItems.FirstOrDefault(x => x.ClaimNum==claimNum);
+			}
+			catch(ApiException ex) {
+				ApiLog.Write("CLICKS: the row of claim "+claimNum.ToString(CultureInfo.InvariantCulture)+" that came with its save cannot be read: "+ex.ToLogLine());
+			}
 		}
 	}
 	#endregion The claims that wait

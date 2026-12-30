@@ -85,9 +85,25 @@ namespace OpenPmsDental {
 
 		///<summary>A write of this window's own that may change the claim's rows: they are known afterwards by the times it left (ClaimProcsSeen), so that the API does not take it for somebody
 		///else's change when it refuses a payment.</summary>
-		private bool OwnRowsWrite(System.Func<bool> funcWrite) {
+		private bool OwnRowsWrite(System.Func<bool> funcWrite,System.Func<bool>? funcIsClosing=null) {
 			using(Reads_BeginSaves()) {
-				return ClaimProcsSeen.OwnWrite(GetClaimProcsShown().Union(_listClaimProcsForClaim),ReadRowsSeen,funcWrite);
+				return ClaimProcsSeen.OwnWrite(GetClaimProcsShown().Union(_listClaimProcsForClaim),ReadRowsSeen,funcWrite,funcIsClosing,x => _actionStaysOpen=x);
+			}
+		}
+
+		///<summary>CLICKS: Save of a claim that waits to be sent brought what is checked, and the claim was not read again after it, since the window closes. Null: nothing is open.</summary>
+		private System.Action? _actionStaysOpen;
+
+		///<summary>The window does not close after its Save: something is missing on the claim. What the window knows of the claim is brought up to date, for the next Save.</summary>
+		private void StayOpenAfterSave() {
+			System.Action? actionRows=_actionStaysOpen;
+			_actionStaysOpen=null;
+			if(actionRows==null) {
+				return;
+			}
+			using(Reads_BeginSaves()) {//one question for both
+				actionRows();
+				_claimSeen.AfterOwnWrite(ReadClaimSeen());
 			}
 		}
 
@@ -139,9 +155,12 @@ namespace OpenPmsDental {
 				dictClaimProcs[claimProc.ClaimProcNum].ClinicNum=_claim.ClinicNum;//ClaimProcs.UpdateClinicNumForClaim
 			}
 			string errorTextSave="";
+			bool isWaitingToSend=comboClaimStatus.SelectedIndex==_listClaimStatuses.IndexOf(ClaimStatus.WaitingToSend);
+			OpenPmsDentalBusiness.Api.ClaimsArea.ClaimToSendOfSave? claimToSendOfSave=_isOkSave && isWaitingToSend ? new OpenPmsDentalBusiness.Api.ClaimsArea.ClaimToSendOfSave() : null;
 			bool SaveClaim(System.Action? actionSaved) {
 				return ClaimsEditRouted.SaveClaim(_claim,_listClaimValCodeLogs,_claimCondCodeLog,dictClaimProcs.Values.ToList(),_dictImageTypesPending,
-					ClaimsApiQuestionL.Ask,out errorTextSave,out _eTagSaved,isNew:IsNew && _isOkSave,claimSeen:_claimSeen,actionSaved:actionSaved);
+					ClaimsApiQuestionL.Ask,out errorTextSave,out _eTagSaved,isNew:IsNew && _isOkSave,claimSeen:_claimSeen,actionSaved:actionSaved,
+					claimToSendOfSave:claimToSendOfSave);
 			}
 			bool isSaved=OwnRowsWrite(() => {
 				if(!OpenPmsDentalBusiness.Api.Procs.ProceduresArea.IsOn()) {//the place of service before the next insurance's claims are printed or sent
@@ -151,7 +170,7 @@ namespace OpenPmsDental {
 				ProceduresQuestionL.TrySave(this,() => isDone=OpenPmsDentalBusiness.Api.Procs.ProcedureSaves.SaveClaimWithPlace(listProceduresToUpdatePlaceOfService,
 					_claim.PlaceService,() => SaveClaim(null)));
 				return isDone;
-			});
+			},() => claimToSendOfSave?.Item!=null);
 			if(!isSaved) {
 				_isClaimSaveRefused=true;
 				ShowRefusal(errorTextSave);
@@ -160,8 +179,13 @@ namespace OpenPmsDental {
 			_listClaimProcsReceivedPending.Clear();
 			_dictImageTypesPending.Clear();
 			ClaimEdit.UpdateData updateData=new ClaimEdit.UpdateData();
-			if(_isOkSave && comboClaimStatus.SelectedIndex!=_listClaimStatuses.IndexOf(ClaimStatus.WaitingToSend)) {//CLICKS: Save looks only at a claim that waits to be sent
+			if(_isOkSave && !isWaitingToSend) {//CLICKS: Save looks only at a claim that waits to be sent
 				updateData.ListSendQueueItems=System.Array.Empty<ClaimSendQueueItem>();
+				return updateData;
+			}
+			ClaimSendQueueItem? claimSendQueueItem=claimToSendOfSave?.Item;
+			if(claimSendQueueItem!=null && (_claim.ClinicNum<=0 || claimSendQueueItem.ClinicNum==_claim.ClinicNum)) {//as Claims.GetQueueList
+				updateData.ListSendQueueItems=new[] { claimSendQueueItem };
 				return updateData;
 			}
 			updateData.ListSendQueueItems=Claims.GetQueueList(_claim.ClaimNum,_claim.ClinicNum,0);

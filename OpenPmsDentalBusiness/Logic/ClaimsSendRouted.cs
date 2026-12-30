@@ -316,6 +316,12 @@ namespace OpenPmsDentalBusiness {
 		///date, a procedure's attachments that its provider has not completed; the API looks at both again when the claim is sent).
 		///False: the program checks the claim itself (ApiClaims.IsCheckingTheClaims).</summary>
 		public static bool CheckOne(ClaimSendQueueItem claimSendQueueItem) {
+			if(claimSendQueueItem.ClaimValidationOfRow!=null) {//CLICKS: it came with the save
+				ClaimValidation claimValidation=claimSendQueueItem.ClaimValidationOfRow;
+				claimSendQueueItem.ClaimValidationOfRow=null;
+				TakeOver(claimSendQueueItem,claimValidation);
+				return true;
+			}
 			return CheckAll(new List<ClaimSendQueueItem> { claimSendQueueItem });
 		}
 

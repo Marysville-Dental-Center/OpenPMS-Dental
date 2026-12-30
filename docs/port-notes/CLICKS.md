@@ -45,7 +45,7 @@ Every area read and saved through the API, each answer after 5 ms. "One after an
 | Income Transfer Manager opened | 2 (before 3, and one for each row that was moved) | 2 | 1 | 1 | 0 | by code; the save that puts claim payments by total onto procedures brings the charges, the transfers are asked for beside it |
 | Edit Procedure saved | 1 (before 3; 4 with the claims' area) | 3 | 1 | 3 | 1 | by code |
 | Edit Claim: Save, a claim that does not wait to be sent | 1 (before 3) | 3 | 1 | 3 | 1 | by code; the hold on the claim is given back after it |
-| Edit Claim: Save, a claim that waits to be sent | 3 (before 4) | 4 | 3 | 4 | 3 | by code; the claim's row for sending and the check of what is missing come after the save |
+| Edit Claim: Save, a claim that waits to be sent | 1 (before 4) | 4 | 1 | 4 | 1 | by code; its row for sending and the check of what is missing come with the save when the server has `ClaimsToSendValidation`, else 3. One more when the window stays open because something is missing |
 | A payment saved, with its splits | 1 | 1 | 1 | 1 | 1 | by code |
 | A task saved | 1 (before 2) | 2 | 1 | 2 | 1 | by code; the user's own mark is taken off in the background |
 | A commlog opened; saved | 1; 1 | 1 | 1 | 1; 1 | 1; 1 | the save measured, the name by code |
@@ -65,7 +65,7 @@ Edit Procedure no longer looks for a newer note before each save: the save itsel
 More than one request is left where the window has more to do:
 
 - **Edit Procedure:** another provider for a procedure with payments or adjustments, a completed procedure set back, one set complete that is on an appointment, a changed lab fee (Canada), and a note signed on a pad or with a digital signature, which is signed when it is stored.
-- **Edit Claim:** a claim that waits to be sent (above), another place of service (its procedures first), and after a payment on a received claim the next insurance's claims and the transfer of the patient's payments.
+- **Edit Claim:** another place of service (its procedures first), and after a payment on a received claim the next insurance's claims and the transfer of the patient's payments.
 - **A payment without splits:** the family's balances, for the question whether part of it is for the others.
 
 **Not counted:** Manage.

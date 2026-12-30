@@ -376,6 +376,56 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(ex.ToLogLine().Contains("a key, or null"),"Never a field error's message.");
 		}
 
+		///<summary>CLICKS: the row and the check of a claim that waits to be sent come with its save, when the server can. What it left out is asked for as before.</summary>
+		[TestMethod]
+		public void SaveClaim_ThatWaitsToBeSent_BringsItsRowAndItsCheck() {
+			B.Claim claim=MakeClaim();
+			_dictClaimsDb[81]=claim.Copy();
+			Fake.AnswerJson("getClaim",new Claim { ClaimNum=81 },"\"6\"");
+			Fake.AnswerJson("saveClaimEdit",new Claim { ClaimNum=81 });
+			JsonNode? validation=JsonNode.Parse("{\"ClaimNum\":81,\"CanSend\":false,\"MissingData\":[\"Patient City\"],\"Warnings\":[],\"Findings\":[{\"Kind\":\"Other\",\"Text\":\"Patient City\",\"IsWarning\":false}]}");
+			string result="There";
+			List<string> listHeaders=new List<string>();
+			_server.FuncScreen=(header,recordedRequest,answer) => {
+				listHeaders.Add(Uri.UnescapeDataString(header));
+				JsonNode jsonNodeItem=System.Text.Json.JsonSerializer.SerializeToNode(new ClaimToSend { ClaimNum=81,PatNum=12,PatName="Sample, Anna",ClaimStatus="W",MedType="Dental",NoSendElect="SendElect",
+					CanSendElect=true,Ordinal=1,ClinicNum=2,SecDateTEdit=new DateTimeOffset(new DateTime(2026,11,5,9,0,0)) },ApiJson.Options)!;
+				jsonNodeItem["Validation"]=validation?.DeepClone();
+				return new JsonObject { ["Operation"]="getClaimsToSend",["Result"]=result,["AsOf"]="s1.5",["Body"]=result=="There" ? new JsonObject { ["Items"]=new JsonArray(jsonNodeItem) } : null }.ToJsonString();
+			};
+			ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Claims;
+			ApiClaims.FuncIsSendingTheApisOverride=() => true;
+			bool isServed=true;
+			ApiClaims.FuncIsToSendValidationServedOverride=() => isServed;
+			try {
+				OpenPmsDentalBusiness.Api.ClaimsArea.ClaimToSendOfSave Save() {
+					OpenPmsDentalBusiness.Api.ClaimsArea.ClaimToSendOfSave claimToSendOfSave=new OpenPmsDentalBusiness.Api.ClaimsArea.ClaimToSendOfSave();
+					Assert.IsTrue(B.ClaimsEditRouted.SaveClaim(claim,null,null,null,null,Ask,out string errorText,out _,claimToSendOfSave:claimToSendOfSave),errorText);
+					return claimToSendOfSave;
+				}
+				B.ClaimSendQueueItem item=Save().Item!;
+				Assert.AreEqual("getClaimsToSend?ClaimNums=81&Parts=Validation",listHeaders.Single());
+				Assert.AreEqual((81L,"W",2L,true),(item.ClaimNum,item.ClaimStatus,item.ClinicNum,item.CanSendElect));
+				int countCalls=Fake.Calls.Count;
+				Assert.IsTrue(B.ClaimsSendRouted.CheckOne(item));
+				Assert.AreEqual("Patient City",item.MissingData);
+				Assert.AreEqual(countCalls,Fake.Calls.Count,"The check came with the save.");
+				Assert.IsNull(item.ClaimValidationOfRow,"Taken once: the next check asks.");
+				validation=null;//not waiting, not allowed, or it took too long
+				Assert.IsNull(Save().Item!.ClaimValidationOfRow);
+				result="LeftOut";
+				Assert.IsNull(Save().Item);
+				isServed=false;//a server that knows the header and not Parts would refuse the save
+				int countHeaders=listHeaders.Count;
+				Assert.IsNull(Save().Item);
+				Assert.AreEqual(countHeaders,listHeaders.Count);
+			}
+			finally {
+				ApiClaims.FuncIsToSendValidationServedOverride=null;
+				ApiRouting.FuncIsReadRoutedOverride=null;
+			}
+		}
+
 		[TestMethod]
 		public void SaveClaim_AQuestion_AskedAndTheSameRequestSentAgainWithTheAnswer() {
 			B.Claim claim=MakeClaim();

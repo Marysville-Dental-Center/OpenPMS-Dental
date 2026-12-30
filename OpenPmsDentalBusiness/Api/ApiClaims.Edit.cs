@@ -31,9 +31,10 @@ namespace OpenPmsDentalBusiness.Api {
 
 		///<summary>SaveClaimEdit with the whole answer, its ETag among it (SEAT-DATE-2: Edit Claim's seat buttons make their call with the ETag the
 		///save answered, section 9). Null when staff cancelled a question. Throws ApiException.
-		///eTagRead: the ETag of the row the caller compared its own with (CLAIM-SEEN); null reads it now.</summary>
+		///eTagRead: the ETag of the row the caller compared its own with (CLAIM-SEEN); null reads it now. apiNamedScreen: what the save shall answer with (ApiResponse.Screen); null: as the
+		///open window says.</summary>
 		public static ApiResponse<Claim>? SaveClaimEditAnswered(long claimNum,JsonObject jsonObjectSave,Func<ApiQuestion,string?> funcAsk,string? context=null,
-			string? eTagRead=null)
+			string? eTagRead=null,ApiNamedScreen? apiNamedScreen=null)
 		{
 			string eTag=eTagRead??GetClaimETag(claimNum);
 			return SendAnswering(dictAnswers => {
@@ -46,7 +47,7 @@ namespace OpenPmsDentalBusiness.Api {
 					jsonObjectBody["Answers"]=jsonObjectAnswers;
 				}
 				return Send<Claim>(new ApiCall(ApiOperations.SaveClaimEdit) { PathValues=PathClaim(claimNum),IfMatch=eTag,Body=jsonObjectBody,
-					Query=QueryContext(context) });
+					Query=QueryContext(context),Screen=apiNamedScreen });
 			},funcAsk);
 		}
 

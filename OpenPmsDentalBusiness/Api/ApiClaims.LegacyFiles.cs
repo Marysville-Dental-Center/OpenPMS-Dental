@@ -24,6 +24,21 @@ namespace OpenPmsDentalBusiness.Api {
 			return ClaimsArea.ClaimReads.IsOn() && IsProgramSendingForApi() && (FuncIsLegacyFilesServedOverride?.Invoke()??IsLegacyFilesServed(ApiConnection.GetCapabilitiesOpening()));
 		}
 
+		///<summary>A save can answer with the claim's row of getClaimsToSend and what validateClaims finds on it. A server without it knows the header and not Parts, and refuses the save.</summary>
+		public const string FeatureToSendValidation="ClaimsToSendValidation";
+
+		///<summary>Tests only: whether the API has the feature.</summary>
+		public static Func<bool>? FuncIsToSendValidationServedOverride { get; set; }
+
+		///<summary>Throws ApiException when the API cannot be asked.</summary>
+		public static bool IsToSendValidationServed() {
+			if(FuncIsToSendValidationServedOverride!=null) {
+				return FuncIsToSendValidationServedOverride();
+			}
+			SystemCapabilities? systemCapabilities=ApiConnection.GetCapabilitiesOpening();
+			return systemCapabilities!=null && ApiRouting.IsFeatureServed(systemCapabilities,ResourcePath,FeatureToSendValidation);
+		}
+
 		///<summary>Whether validateClaims checks the claims that go out here, whoever sends them, in place of the program's own checks. Throws ApiException.</summary>
 		public static bool IsCheckingTheClaims() {
 			return ClaimsArea.ClaimReads.IsOn() && (IsSendingTheApis() || IsMakingTheFiles());

@@ -202,15 +202,15 @@ namespace OpenPmsDentalBusiness {
 		///make their call with it (docs/specs/seat-date-claims.md, section 9). claimSeen (CLAIM-SEEN): what the window knows of the row, so that a column
 		///other work changed meanwhile is kept (in claim too), or the save refused when the window changed it as well. A claim set to Sent that the API receives as no payment asks about the next
 		///insurance's claims first (next_insurance_claims, primary_claims): what a Print or Send answer names, the program prints or sends once the claim is saved (ClaimsNextInsurance), after
-		///actionSaved, what the window still writes itself.</summary>
+		///actionSaved, what the window still writes itself. claimToSendOfSave: for a claim that waits to be sent, whose row and check the save brings; claimSeen.AfterOwnWrite is then the caller's.</summary>
 		public static bool SaveClaim(Claim claim,List<ClaimValCodeLog>? listClaimValCodeLogs,ClaimCondCodeLog? claimCondCodeLog,List<ClaimProc>? listClaimProcs,
 			IReadOnlyDictionary<string,ImageType>? dictImageTypes,Func<ApiQuestion,string?> funcAsk,out string errorText,out string eTagSaved,bool isNew=false,
-			bool isRecalculate=false,string? context=null,ClaimSeen? claimSeen=null,Action? actionSaved=null)
+			bool isRecalculate=false,string? context=null,ClaimSeen? claimSeen=null,Action? actionSaved=null,Api.ClaimsArea.ClaimToSendOfSave? claimToSendOfSave=null)
 		{
 			string errorTextSave="";
 			string eTag="";
 			Claim? claimSaved=ClaimsNextInsurance.SendAsking(funcAskUsed => {
-				if(!SaveClaimAsking(claim,listClaimValCodeLogs,claimCondCodeLog,listClaimProcs,dictImageTypes,funcAskUsed,out errorTextSave,out eTag,isNew,isRecalculate,context,claimSeen)) {
+				if(!SaveClaimAsking(claim,listClaimValCodeLogs,claimCondCodeLog,listClaimProcs,dictImageTypes,funcAskUsed,out errorTextSave,out eTag,isNew,isRecalculate,context,claimSeen,claimToSendOfSave)) {
 					return null;
 				}
 				actionSaved?.Invoke();
@@ -223,7 +223,7 @@ namespace OpenPmsDentalBusiness {
 
 		private static bool SaveClaimAsking(Claim claim,List<ClaimValCodeLog>? listClaimValCodeLogs,ClaimCondCodeLog? claimCondCodeLog,List<ClaimProc>? listClaimProcs,
 			IReadOnlyDictionary<string,ImageType>? dictImageTypes,Func<ApiQuestion,string?> funcAsk,out string errorText,out string eTagSaved,bool isNew,
-			bool isRecalculate,string? context,ClaimSeen? claimSeen,bool isReadAgain=false)
+			bool isRecalculate,string? context,ClaimSeen? claimSeen,Api.ClaimsArea.ClaimToSendOfSave? claimToSendOfSave,bool isReadAgain=false)
 		{
 			errorText="";
 			eTagSaved="";
@@ -258,12 +258,14 @@ namespace OpenPmsDentalBusiness {
 				//The API refuses the whole save when the recalculation of the next insurance's claims brings anything beside it.
 				JsonObject jsonObjectSave=context==ApiClaims.ContextNextInsuranceRecalc ? new JsonObject { ["Recalculate"]=true }
 					: MakeClaimEditSaveJson(claim,listClaimValCodeLogs,claimCondCodeLog,listClaimProcs,dictImageTypes,isNew,isRecalculate);
-				ApiResponse<Api.Claim>? apiResponse=ApiClaims.SaveClaimEditAnswered(claim.ClaimNum,jsonObjectSave,funcAsk,context,eTagRead);
+				ApiResponse<Api.Claim>? apiResponse=ApiClaims.SaveClaimEditAnswered(claim.ClaimNum,jsonObjectSave,funcAsk,context,eTagRead,
+					claimToSendOfSave?.GetNamed(claim.ClaimNum));
 				claimApi=apiResponse==null ? null : (apiResponse.Value ?? new Api.Claim());
 				eTagSaved=apiResponse?.ETag??"";
+				claimToSendOfSave?.Take(apiResponse?.Screen,claim.ClaimNum);
 			}
 			catch(ApiPreconditionFailedException) when(isKept && !isReadAgain) {//CLICKS: it is not as shown any more. Nothing was saved, and now it is read: what is somebody else's is kept, or the save is refused
-				return SaveClaimAsking(claim,listClaimValCodeLogs,claimCondCodeLog,listClaimProcs,dictImageTypes,funcAsk,out errorText,out eTagSaved,isNew,isRecalculate,context,claimSeen,isReadAgain:true);
+				return SaveClaimAsking(claim,listClaimValCodeLogs,claimCondCodeLog,listClaimProcs,dictImageTypes,funcAsk,out errorText,out eTagSaved,isNew,isRecalculate,context,claimSeen,claimToSendOfSave,isReadAgain:true);
 			}
 			catch(ApiException ex) {
 				ApiLog.Write("CLAIMS-MOVE: saveClaimEdit for claim "+claim.ClaimNum.ToString(CultureInfo.InvariantCulture)+" refused: "+ex.ToLogLine());
@@ -275,7 +277,9 @@ namespace OpenPmsDentalBusiness {
 			}
 			if(claimSeen!=null) {
 				claimSeen.Saved(claimShown,claim);
-				claimSeen.AfterOwnWrite(ReadClaimAfterSave(claim.ClaimNum));
+				if(claimToSendOfSave?.Item==null) {//else the window closes now, and reads it (AfterOwnWrite) when it stays open after all
+					claimSeen.AfterOwnWrite(ReadClaimAfterSave(claim.ClaimNum));
+				}
 			}
 			foreach(ClaimAttach claimAttach in claim.Attachments??new List<ClaimAttach>()) {
 				claimAttach.ClaimNum=claim.ClaimNum;

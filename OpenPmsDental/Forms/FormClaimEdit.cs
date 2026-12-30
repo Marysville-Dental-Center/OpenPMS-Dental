@@ -4756,6 +4756,7 @@ namespace OpenPmsDental{
 				claimSendQueueItemsArray[0]=Eclaims.GetMissingData(clearinghouseClin,claimSendQueueItemsArray[0]);
 				if(!string.IsNullOrEmpty(claimSendQueueItemsArray[0].ErrorsPreventingSave)) {
 					MessageBox.Show(claimSendQueueItemsArray[0].ErrorsPreventingSave);
+					StayOpenAfterSave();
 					return;
 				}
 				else if(claimSendQueueItemsArray[0].MissingData!="") {
@@ -4763,7 +4764,9 @@ namespace OpenPmsDental{
 						"",MessageBoxButtons.OKCancel)==DialogResult.OK)
 					{
 						SaveCleanup();
+						return;
 					}
+					StayOpenAfterSave();
 					return;
 				}
 				if(XConnect.IsEnabled(clearinghouseClin)) {

@@ -621,6 +621,27 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual(_dateTimeRead.AddMinutes(10),listShown[0].SecDateTEdit,"Nothing changed.");
 		}
 
+		///<summary>CLICKS: a window that closes with its save does not read the rows again; one that stays open after all does.</summary>
+		[TestMethod]
+		public void OwnWrite_OfAWindowThatCloses_ReadsTheRowsOnlyWhenItStaysOpen() {
+			List<B.ClaimProc> listShown=MakeClaimProcsRead();
+			List<B.ClaimProc> listDb=MakeClaimProcsRead();
+			int countReads=0;
+			Action? actionStaysOpen=null;
+			Assert.IsTrue(B.ClaimProcsSeen.OwnWrite(listShown,() => {
+				countReads++;
+				return listDb.Select(x => x.Copy()).ToList();
+			},() => {
+				listDb[0].SecDateTEdit=_dateTimeRead.AddMinutes(10);
+				return true;
+			},() => true,x => actionStaysOpen=x));
+			Assert.AreEqual(1,countReads);
+			Assert.AreEqual(_dateTimeRead,listShown[0].SecDateTEdit);
+			actionStaysOpen!();
+			Assert.AreEqual(2,countReads);
+			Assert.AreEqual(_dateTimeRead.AddMinutes(10),listShown[0].SecDateTEdit);
+		}
+
 		[TestMethod]
 		public void OwnWrite_WhereTheWindowCannotTell_NoTime() {
 			List<B.ClaimProc> listShown=MakeClaimProcsRead();
