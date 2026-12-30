@@ -237,6 +237,7 @@ namespace OpenPmsApi.Tests {
 					foreach(string changed in new[] { "","Ack","Both","Refused" }) {
 						using EtransWindowRig etransWindowRig=new EtransWindowRig(isApi:true);
 						ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Claims;
+						ApiClaims.FuncGetSessionOverride=ApiRows.FuncGetSessionOverride;//the kit's; without it a save finds no API, and only a message says so
 						FormEtransEdit formEtransEdit=etransWindowRig.Open(new FormEtransEdit(),_etransNumSent,"textDateTimeTrans");
 						if(changed!="" && changed!="Ack") {
 							SetText(formEtransEdit,"textNote","Another note");
@@ -253,11 +254,12 @@ namespace OpenPmsApi.Tests {
 						if(changed=="Ack" || changed=="Both") {
 							ack=_etransNumAck+"|\"etrans-"+_etransNumAck+"\"|Another ack note";
 						}
+						Assert.AreEqual(changed=="Refused" ? DialogResult.None : DialogResult.OK,formEtransEdit.DialogResult,changed+": a message said why it was not saved.");
 						CollectionAssert.AreEqual(new[] { sent,ack }.Where(x => x!="").ToList(),etransWindowRig.Practice.ListNotes,changed+": "+string.Join(" ; ",etransWindowRig.Practice.ListNotes)+" / "+string.Join(" ; ",etransWindowRig.TakeCalls()));
-						Assert.AreEqual(changed=="Refused" ? DialogResult.None : DialogResult.OK,formEtransEdit.DialogResult,changed);
 					}
 				}
 				finally {
+					ApiClaims.FuncGetSessionOverride=null;
 					ApiRouting.FuncIsRoutedOverride=null;
 				}
 			});
