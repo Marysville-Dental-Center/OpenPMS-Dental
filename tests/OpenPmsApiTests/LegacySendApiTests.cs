@@ -240,6 +240,51 @@ namespace OpenPmsApi.Tests {
 			StringAssert.Contains(Assert.ThrowsExactly<CodeBase.ODException>(() => LegacyRequests.BeginValidation(3,81,isNumberNeeded:true,isWithFile:true)).Message,"does not make files in this format");
 		}
 
+		private sealed class XConnectStandIn:System.Net.Http.HttpMessageHandler {
+			public readonly List<string> ListBodies=new List<string>();
+			public bool IsAway;
+
+			protected override async System.Threading.Tasks.Task<System.Net.Http.HttpResponseMessage> SendAsync(System.Net.Http.HttpRequestMessage httpRequestMessage,System.Threading.CancellationToken cancellationToken) {
+				ListBodies.Add(string.Join(",",httpRequestMessage.Headers.GetValues("username"))+"|"+await httpRequestMessage.Content!.ReadAsStringAsync(cancellationToken).ConfigureAwait(false));
+				if(IsAway) {
+					throw new System.Net.Http.HttpRequestException("The line is down.");
+				}
+				return new System.Net.Http.HttpResponseMessage { Content=new System.Net.Http.StringContent("{\"status\":{\"code\":0},\"transactionId\":7}",System.Text.Encoding.UTF8,"application/json") };
+			}
+		}
+
+		///<summary>XConnect's check of a claim that the API writes: begun first, sent as it came with the sign-in, finished with the answer alone, or with none when it did not come.</summary>
+		[TestMethod]
+		public void XConnectsCheck_SendsTheApisText() {
+			const string TEXT="{\"claim\":{\"id\":\"SYNTHETIC\"}}";
+			FakeAnswer answer=FakeClaimsApi.Json(200,new { LegacyRequestNum=6,Kind="ClaimValidation",State="Waiting",DateTimeExpected="2026-12-25T18:15:00Z",Files=new[] { new { ClaimNum=81,Text=TEXT } } });
+			Fake.Answer("beginLegacyRequest",x => answer);
+			Fake.AnswerJson("finishLegacyRequest",new { LegacyRequestNum=6,Kind="ClaimValidation",State="Finished",DateTimeExpected="2026-12-25T18:15:00Z" });
+			XConnectStandIn xConnectStandIn=new XConnectStandIn();
+			XConnect.HttpHandlerForTests=xConnectStandIn;
+			try {
+				B.Clearinghouse clearinghouse=new B.Clearinghouse { ClearinghouseNum=3,LoginID="sample",Password="sample",LocationID="sample-key" };
+				Assert.AreEqual(7,XConnect.ValidateFileOfApi(clearinghouse,81,TimeSpan.FromSeconds(10)).transactionId);
+				Assert.AreEqual("sample|"+TEXT,xConnectStandIn.ListBodies.Single());
+				JsonObject begin=Fake.Calls.First(x => x.OperationId=="beginLegacyRequest").BodyJson!.AsObject();
+				Assert.AreEqual((true,false,3L),((bool)begin["WithFiles"]!,(bool)begin["NeedsBatchNumber"]!,(long)begin["ClearinghouseNum"]!));
+				JsonObject finish=Fake.Calls.Last(x => x.OperationId=="finishLegacyRequest").BodyJson!.AsObject();
+				Assert.AreEqual(("Answered","XConnect",false),((string)finish["Result"]!,(string)finish["RequestType"]!,finish["MessageText"]!=null));
+				StringAssert.Contains((string)finish["ResponseText"]!,"transactionId");
+				xConnectStandIn.IsAway=true;
+				Assert.Throws<Exception>(() => XConnect.ValidateFileOfApi(clearinghouse,81,TimeSpan.FromSeconds(10)));
+				finish=Fake.Calls.Last(x => x.OperationId=="finishLegacyRequest").BodyJson!.AsObject();
+				Assert.AreEqual(("Failed",false),((string)finish["Result"]!,finish["ResponseText"]!=null));
+				answer=FakeClaimsApi.Problem(422,"claims_invalid","These are gone from the database: the patient.",null);
+				int count=xConnectStandIn.ListBodies.Count;
+				StringAssert.Contains(Assert.ThrowsExactly<CodeBase.ODException>(() => XConnect.ValidateFileOfApi(clearinghouse,81,TimeSpan.FromSeconds(10))).Message,"the patient");
+				Assert.AreEqual(count,xConnectStandIn.ListBodies.Count,"Nothing is asked then.");
+			}
+			finally {
+				XConnect.HttpHandlerForTests=null;
+			}
+		}
+
 		///<summary>The check of one claim, as every window but Insurance Claims asks for it: the API's words, without a provider's term date, which holds no claim there.</summary>
 		[TestMethod]
 		public void OneClaim_IsCheckedByTheApi_WithoutTheDatabase() {

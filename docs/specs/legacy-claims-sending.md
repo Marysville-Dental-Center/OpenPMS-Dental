@@ -357,7 +357,7 @@ the program does (section 2.4). `Kind`:
 |---|---|---|
 | `ClaimReversal` (with `ClaimNum`) | `ClaimSend`; today none is checked (bug 17) | accepted: `CanadaTransRefNum` cleared, a log line |
 | `ClaimAttachments` (with `ClaimNum`) | `ClaimSend` (FormClaimEdit.cs:3176) | the log line of FormClaimEdit.cs:3208 |
-| `ClaimValidation` (with `ClaimNum`; for ClaimConnect `WithFiles` answers the claim's file) | any signed-in user, as today | ClaimConnect: one row; XConnect: two |
+| `ClaimValidation` (with `ClaimNum`; `WithFiles` answers the claim's file for ClaimConnect, and for XConnect, with `NeedsBatchNumber` false, the JSON that it checks) | any signed-in user, as today | ClaimConnect: one row; XConnect: two |
 | `Eligibility270`, `EligibilityCanada` | any signed-in user, as today | the 270's note as `ProcessResponse` writes it (x270Controller.cs:104-275); a failed 270 removed. Sent through the practice's own connection (section 11, 3) |
 | `OutstandingTransactions` | any signed-in user (section 11, 2) | the answer matched by its sequence number, then as section 7 |
 | `PaymentReconciliation`, `SummaryReconciliation` | `ClaimSend`, as the window that opens them | nothing |

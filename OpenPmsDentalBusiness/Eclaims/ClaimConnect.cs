@@ -1366,6 +1366,9 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///<summary>Throws Exceptions, including an ODException when the call times out. Validates the claim with XConnect, logs the request and the
 		///response as etrans rows (Claim_XConnect, ClaimAck_XConnect), and returns the response.</summary>
 		public static XConnectWebResponse ValidateClaim(Claim claim,TimeSpan timeout) {
+			if(LegacyRequests.IsFileOfApi()) {
+				return ValidateFileOfApi(ClaimConnect.GetClearingHouseForClaim(claim),claim.ClaimNum,timeout);
+			}
 			XConnectValidateClaim xConnectValidateClaim=new XConnectValidateClaim();
 			XConnect.SetData(claim);
 			if(!XConnect.ValidateData()) {
@@ -1389,6 +1392,21 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				throw;
 			}
 			LogValidation(claim,clearinghouseClin,requestJson,xConnectValidationCall.ResponseJson);
+			return xConnectValidationCall.Response;
+		}
+
+		///<summary>The claim as the OpenPMS API writes it for XConnect, which the program only sends, with the sign-in: nothing of the claim is read here. The API refuses, in the program's words, a claim of which something is gone or that XConnect doesn't
+		///take, and keeps both texts. Throws as ValidateClaim.</summary>
+		public static XConnectWebResponse ValidateFileOfApi(Clearinghouse clearinghouseClin,long claimNum,TimeSpan timeout) {
+			long hqClearinghouseNum=clearinghouseClin.HqClearinghouseNum!=0 ? clearinghouseClin.HqClearinghouseNum : clearinghouseClin.ClearinghouseNum;
+			Api.LegacyRequest legacyRequest=LegacyRequests.BeginValidation(hqClearinghouseNum,claimNum,isNumberNeeded:false,isWithFile:true);
+			XConnectValidationCall xConnectValidationCall=null;
+			try {
+				xConnectValidationCall=PostValidation(clearinghouseClin,legacyRequest.Files[0].Text,timeout);
+			}
+			finally {//without a text the API keeps its own; an answer that did not come is said
+				LegacyRequests.FinishValidation(legacyRequest.LegacyRequestNum,LegacyRequests.TypeXConnect,null,xConnectValidationCall?.ResponseJson);
+			}
 			return xConnectValidationCall.Response;
 		}
 
