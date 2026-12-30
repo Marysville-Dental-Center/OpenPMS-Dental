@@ -17,6 +17,8 @@ namespace OpenPmsDental {
 		public bool IsEditMobile;
 		public bool IsReadOnly;
 		private List<string> _listRadioButtonVals;
+		///<summary>The value clicked in the list, for when the list is filled again. Null: none yet. It goes into the field with Save.</summary>
+		private string _radioButtonValueClicked;
 		private List<AllergyDef> _listAllergyDefs;
 		private List<DiseaseDef> _listDiseaseDefs;
 
@@ -296,7 +298,7 @@ namespace OpenPmsDental {
 				listRadio.Items.Clear();
 				for(int i=0;i<_listRadioButtonVals.Count;i++) {
 					listRadio.Items.Add(_listRadioButtonVals[i]);
-					if(SheetFieldDefCur.RadioButtonValue==_listRadioButtonVals[i]) {
+					if((_radioButtonValueClicked??SheetFieldDefCur.RadioButtonValue)==_listRadioButtonVals[i]) {
 						listRadio.SelectedIndex=i;
 					}
 				}
@@ -314,7 +316,7 @@ namespace OpenPmsDental {
 			if(listRadio.SelectedIndex==-1){
 				return;
 			}
-			SheetFieldDefCur.RadioButtonValue=_listRadioButtonVals[listRadio.SelectedIndex];
+			_radioButtonValueClicked=_listRadioButtonVals[listRadio.SelectedIndex];
 		}
 
 		private void listFields_DoubleClick(object sender,EventArgs e) {

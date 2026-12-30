@@ -30,6 +30,7 @@ namespace OpenPmsDental {
 
 		private void FormEquipmentEdit_Load(object sender,EventArgs e) {
 			_equipmentOld=SetupListRefusal.CopyOf(EquipmentCur);
+			EquipmentCur=SetupListRefusal.CopyOf(EquipmentCur);//Cancel, and a serial number that is refused, leave the list's own object as it is stored
 			textDateEntry.Text=EquipmentCur.DateEntry.ToShortDateString();
 			textDescription.Text=EquipmentCur.Description;
 			textSerialNumber.Text=EquipmentCur.SerialNumber;

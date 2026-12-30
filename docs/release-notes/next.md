@@ -338,6 +338,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - Update Provs on Future Appts goes on after one that it can't change, and names it. For an operatory just added and opened again from the list, it says that the operatory is new, and no longer stops with an error.
 - Combining operatories moves completed patient notes too. A recall appointment refused for the specialty is no longer left in the unscheduled list.
 - An appointment from the Unscheduled List no longer keeps the "asked to arrive" time of its old day.
+- Edit Day: No to "Overlapping provider schedules detected" and then Cancel leave the times and operatories as they were. The refused ones were saved with the day.
 - Set Appointment Type no longer adds procedures the appointment already has.
 
 ### Patients, family and recall
@@ -491,6 +492,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - eForms: a form opens, can be filled, saved and closed also when a label or the layout of a medication list in it can't be read; the label shows as plain text. The window ended with an error and could not be closed. A label with the patient's address or a name that has "&" in it caused it.
 - Sheets: Print, PDF, E-mail and To Kiosk ask before writing over changes of another computer. A clinic's own picture shows on the screen.
 - Edit Points, letters that quote an exam sheet, lab slips of a deleted lab case, and layouts with a changed slot work as shown.
+- Sheet setup, a check box with a value such as Male or Female: Cancel leaves the value as it was. The one that was clicked last was saved with the sheet.
 
 ### E-mail, tasks and alerts
 
@@ -510,6 +512,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - The last day of a pay period that begins a new work week is no longer counted in the week before.
 - Export ADP: a comma in a name no longer moves the hours by a column.
 - Editing a rule of a hidden employee no longer makes it a rule for All Employees.
+- Employee: after "Must include either first name or last name", the next Save keeps everything that was typed. The changes were lost without a word.
 - Print All prints every page of a long time card. Clocking in at another place after a break works.
 - A transaction needs a date and at least two entries. The journal and Edit Reconcile keep the order of entry.
 - Edit Transaction opens when the reconcile, deposit, payment or invoice is gone.

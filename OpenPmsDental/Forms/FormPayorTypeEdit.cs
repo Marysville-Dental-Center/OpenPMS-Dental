@@ -91,16 +91,17 @@ namespace OpenPmsDental {
 					return;
 				}
 			}
+			PayorType payorTypeOld=_payorType.Clone();
 			_payorType.SopCode=_listSops[comboSopCode.SelectedIndex].SopCode;
 			_payorType.Note=textNote.Text;
 			_payorType.DateStart=PIn.Date(textDate.Text);
 			if(IsNew) {
-				if(!SetupListsL.TrySave(() => PayorTypes.Insert(_payorType))) {
+				if(!SetupListsL.TrySave(() => PayorTypes.Insert(_payorType),_payorType,payorTypeOld)) {
 					return;
 				}
 			}
 			else {
-				if(!SetupListsL.TrySave(() => PayorTypes.Update(_payorType))) {
+				if(!SetupListsL.TrySave(() => PayorTypes.Update(_payorType),_payorType,payorTypeOld)) {
 					return;
 				}
 			}

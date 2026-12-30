@@ -125,9 +125,10 @@ namespace OpenPmsDental{
 						listOperatoryNumsSelected.Add(_listOperatories[listBoxOps.SelectedIndices[i]-1].OperatoryNum);
 					}
 				}
-				ScheduleCur.Ops=listOperatoryNumsSelected.ToList();//deep copy of list. (because it is value type.)
-				ScheduleCur.StartTime=dateTStart.TimeOfDay;
-				ScheduleCur.StopTime=dateTStop.TimeOfDay;
+				Schedule scheduleTyped=ScheduleCur.Copy();//a copy: after No and Cancel the day has the schedule as it was
+				scheduleTyped.Ops=listOperatoryNumsSelected.ToList();//deep copy of list. (because it is value type.)
+				scheduleTyped.StartTime=dateTStart.TimeOfDay;
+				scheduleTyped.StopTime=dateTStop.TimeOfDay;
 				List<long> listProvNumsOverlap;
 				//====================Pre-Emptive Overlaps====================
 				//Because this window is explicitly designed for one start and one stop time we know that there will be overlapping if multiple providers are 
@@ -136,7 +137,7 @@ namespace OpenPmsDental{
 					listProvNumsOverlap=ListProvNums.Distinct().ToList();
 				}
 				else {//Go see if there is going to be overlapping issues with this new schedule.
-					listProvNumsOverlap=Schedules.GetOverlappingSchedProvNums(ListProvNums,ScheduleCur,listSchedulesProvOnly,listOperatoryNumsSelected);
+					listProvNumsOverlap=Schedules.GetOverlappingSchedProvNums(ListProvNums,scheduleTyped,listSchedulesProvOnly,listOperatoryNumsSelected);
 				}
 				if(listProvNumsOverlap.Count>0 && MessageBox.Show(Lan.g(this,"Overlapping provider schedules detected, would you like to continue anyway?")+"\r\n"+Lan.g(this,"Providers affected")+":\r\n  "
 					+string.Join("\r\n  ",listProvNumsOverlap.Select(x=>Providers.GetLongDesc(x))),"",MessageBoxButtons.YesNo)!=DialogResult.Yes) 
@@ -170,6 +171,10 @@ namespace OpenPmsDental{
 			}
 			#endregion Validation
 			#region Set Schedule Fields
+			if(!_isHolidayOrNote) {
+				ScheduleCur.StartTime=dateTStart.TimeOfDay;
+				ScheduleCur.StopTime=dateTStop.TimeOfDay;
+			}
 			ScheduleCur.Note=textNote.Text;
 			ScheduleCur.Ops=new List<long>();
 			if(listBoxOps.SelectedIndices.Count>0 && !listBoxOps.SelectedIndices.Contains(0)) {

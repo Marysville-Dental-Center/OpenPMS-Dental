@@ -79,6 +79,10 @@ namespace OpenPmsDental{
 			if(_textLimits.IsTooLong()) {
 				return;
 			}
+			if(textLName.Text.Trim()=="" && textFName.Text.Trim()=="") {//before anything is changed: the next Save compares with what is stored
+				MsgBox.Show(Lan.g(this,"Must include either first name or last name"));
+				return;
+			}
 			Employee employeeOld=EmployeeCur.Copy();
 			EmployeeCur.IsHidden=checkIsHidden.Checked;
 			EmployeeCur.LName=textLName.Text.Trim();//remove any leading/trailing whitespace
@@ -99,10 +103,6 @@ namespace OpenPmsDental{
 			EmployeeCur.ReportsTo=comboReportsTo.GetSelectedKey<Employee>(x=>x.EmployeeNum);
 			EmployeeCur.Title=comboTitle.GetSelectedDefNum();
 			if(TimeClockCalls.IsOn()) {//MA-ROUTE-ACCT
-				if(EmployeeCur.LName=="" && EmployeeCur.FName=="") {
-					MsgBox.Show(Lan.g(this,"Must include either first name or last name"));
-					return;
-				}
 				if(SetupListsL.TrySave(() => TimeClockCalls.Area.SaveRow(EmployeeCur,employeeOld,IsNew),EmployeeCur,employeeOld)) {
 					DialogResult=DialogResult.OK;
 				}

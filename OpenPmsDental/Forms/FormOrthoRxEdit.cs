@@ -148,21 +148,19 @@ namespace OpenPmsDental {
 				MsgBox.Show(this,"Please enter a description first.");
 				return;
 			}
-			OrthoRx orthoRxOld=OrthoRxCur.Copy();
-			OrthoRxCur.Description=textDescription.Text;
 			OrthoHardwareSpec orthoHardwareSpec=comboHardwareSpec.GetSelected<OrthoHardwareSpec>()??new OrthoHardwareSpec();
 			if(orthoHardwareSpec.OrthoHardwareSpecNum==0){
 				MsgBox.Show(this,"Please select a hardware spec first.");
 				return;
 			}
-			OrthoRxCur.OrthoHardwareSpecNum=orthoHardwareSpec.OrthoHardwareSpecNum;
+			string toothRange=OrthoRxCur.ToothRange;
 			ToothNumberingNomenclature toothNumberingNomenclature=(ToothNumberingNomenclature)PrefC.GetInt(PrefName.UseInternationalToothNumbers);
 			if(toothNumberingNomenclature==ToothNumberingNomenclature.Universal){
 				toothNumberingNomenclature=ToothNumberingNomenclature.Palmer;
 			}
 			if(orthoHardwareSpec.OrthoHardwareType.In(EnumOrthoHardwareType.Bracket,EnumOrthoHardwareType.Elastic)){
 				try{
-					OrthoRxCur.ToothRange=Tooth.ParseOrthoCommas(textToothRange.Text,toothNumberingNomenclature);
+					toothRange=Tooth.ParseOrthoCommas(textToothRange.Text,toothNumberingNomenclature);
 				}
 				catch(Exception ex){
 					MsgBox.Show(ex.Message);
@@ -171,13 +169,18 @@ namespace OpenPmsDental {
 			}
 			if(orthoHardwareSpec.OrthoHardwareType==EnumOrthoHardwareType.Wire){
 				try{
-					OrthoRxCur.ToothRange=Tooth.ParseOrthoDash(textToothRange.Text,toothNumberingNomenclature);
+					toothRange=Tooth.ParseOrthoDash(textToothRange.Text,toothNumberingNomenclature);
 				}
 				catch(Exception ex){
 					MsgBox.Show(ex.Message);
 					return;
 				}
 			}
+			//Only now, with every check behind it: the next Save compares with what is stored, and Cancel leaves the list's own object as it is.
+			OrthoRx orthoRxOld=OrthoRxCur.Copy();
+			OrthoRxCur.Description=textDescription.Text;
+			OrthoRxCur.OrthoHardwareSpecNum=orthoHardwareSpec.OrthoHardwareSpecNum;
+			OrthoRxCur.ToothRange=toothRange;
 			if(OpenPmsDentalBusiness.Api.Clinical.ClinicalCalls.IsOn()) {//MA-ROUTE-CHART
 				if(ClinicalL.TrySave(() => OpenPmsDentalBusiness.Api.Clinical.HealthSaves.SaveRow(OrthoRxCur,orthoRxOld,OrthoRxCur.IsNew),OrthoRxCur,orthoRxOld)) {
 					DialogResult=DialogResult.OK;

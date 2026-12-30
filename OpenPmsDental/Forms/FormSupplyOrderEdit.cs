@@ -27,6 +27,7 @@ namespace OpenPmsDental {
 
 		private void FormSupplyOrderEdit_Load(object sender,EventArgs e) {
 			_supplyOrderOld=SupplyOrderCur.Copy();
+			SupplyOrderCur=SupplyOrderCur.Copy();//Cancel, and a save that is refused, leave the list's own object as it is stored
 			textSupplier.Text=Suppliers.GetName(ListSuppliersAll,SupplyOrderCur.SupplierNum);
 			if(SupplyOrderCur.DatePlaced.Year>2200){
 				textDatePlaced.Text=DateTime.Today.ToShortDateString();

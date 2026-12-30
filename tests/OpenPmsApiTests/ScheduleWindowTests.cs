@@ -678,6 +678,31 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>No to the overlap, and then Cancel: the day in Edit Day keeps the schedule as it was; its OK saves the whole day.</summary>
+		[TestMethod]
+		public void EditSchedule_NoToTheOverlap_ChangesNothingInTheDay() {
+			using Rig rig=new Rig(false);
+			Schedule schedule=CopyWithOps(_listSchedules.First(x => x.SchedType==ScheduleType.Provider && x.Ops.Count>0 && x.StartTime!=TimeSpan.Zero));
+			(TimeSpan start,TimeSpan stop,string ops)=(schedule.StartTime,schedule.StopTime,string.Join(",",schedule.Ops));
+			List<string> listMessages=WindowRig.Run(() => {
+				using FormScheduleEdit formScheduleEdit=new FormScheduleEdit { ScheduleCur=schedule,ListSchedules=new List<Schedule>(),ListProvNums=new List<long> { _provNumDentist,_provNumHygienist } };
+				Assert.AreNotEqual(IntPtr.Zero,formScheduleEdit.Handle);
+				WindowRig.Call(formScheduleEdit,"FormScheduleEdit_Load");
+				WindowRig.Get<Control>(formScheduleEdit,"comboStart").Text="5:00 AM";
+				WindowRig.Get<Control>(formScheduleEdit,"comboStop").Text="11:00 PM";
+				WindowRig.Call(formScheduleEdit,"butSave_Click");
+				Assert.AreNotEqual(DialogResult.OK,formScheduleEdit.DialogResult);
+			},x => {
+				if(!string.Join(" ",x.Controls.Cast<Control>().Select(y => y.Text)).Contains("Overlapping provider schedules")) {
+					return false;
+				}
+				x.GetType().GetMethod("Answer",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.NonPublic)!.Invoke(x,new object[] { DialogResult.No });
+				return true;
+			});
+			Assert.AreEqual(1,listMessages.Count,string.Join("\n",listMessages));
+			Assert.AreEqual((start,stop,ops),(schedule.StartTime,schedule.StopTime,string.Join(",",schedule.Ops)));
+		}
+
 		///<summary>The day in the window is North's; the holiday goes to South, which has one. Only another clinic than the day's is asked for.</summary>
 		[TestMethod]
 		public void EditSchedule_ASecondHoliday_IsRefused_InAnotherClinicToo() {

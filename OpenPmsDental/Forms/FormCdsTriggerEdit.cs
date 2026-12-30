@@ -34,6 +34,7 @@ namespace OpenPmsDental {
 
 		private void FormEhrTriggerEdit_Load(object sender,EventArgs e) {
 			_ehrTriggerOld=EhrTriggerCur.Copy();
+			EhrTriggerCur=EhrTriggerCur.Copy();//the buttons write into it: Cancel, and a save that is refused, leave the list's own object as it is stored
 			if(PrefC.GetString(PrefName.SoftwareName)!="") {
 				this.Text+=" - "+PrefC.GetString(PrefName.SoftwareName);
 			}

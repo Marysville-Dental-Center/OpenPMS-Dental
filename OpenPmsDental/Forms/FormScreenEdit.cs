@@ -224,11 +224,11 @@ namespace OpenPmsDental{
 			if(!MsgBox.Show(this,MsgBoxButtons.OKCancel,"Are you sure you want to delete this screening?")){
 				return;
 			}
-			if(ScreenPatCur!=null) {
-				ScreenPatCur.PatScreenPerm=PatScreenPerm.Unknown;
-			}
 			if(!SetupListsL.TrySave(() => Screens.Delete(ScreenCur))) {
 				return;
+			}
+			if(ScreenPatCur!=null) {
+				ScreenPatCur.PatScreenPerm=PatScreenPerm.Unknown;
 			}
 			IsDeleted=true;
 			DialogResult=DialogResult.Cancel;
@@ -243,6 +243,7 @@ namespace OpenPmsDental{
 				DialogResult=DialogResult.Cancel;
 				return;
 			}
+			ScreenCur.ScreenPatNum=ScreenPatCur?.ScreenPatNum??0;
 			ScreenCur.ScreenGroupOrder=PIn.Int(textScreenGroupOrder.Text);
 			ScreenCur.ScreenGroupNum=ScreenGroupCur.ScreenGroupNum;
 			if(radioUnknown.Checked) {
@@ -282,7 +283,7 @@ namespace OpenPmsDental{
 				else {
 					Screens.Update(ScreenCur,_screenOpened);
 				}
-			}))
+			},ScreenCur,_screenOpened))//refused, the group's list has it as it is stored
 			{
 				return;
 			}
