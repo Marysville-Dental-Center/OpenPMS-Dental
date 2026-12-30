@@ -26,6 +26,8 @@ namespace OpenPmsDentalBusiness.Api.ImagesArea {
 		Task,
 		Claim,
 		Medications,
+		///<summary>Only by a server that lists the feature ProcedureImages on /patients (ClaimAttachPictureReads).</summary>
+		Procedure,
 	}
 
 	///<summary>The words with which a list to choose from (getImagesToChoose) and the images in it are opened by somebody who need not have the Images module. Two are equal when they say the same.</summary>

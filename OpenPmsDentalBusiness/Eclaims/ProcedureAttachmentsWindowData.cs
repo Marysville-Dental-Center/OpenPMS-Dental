@@ -153,7 +153,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 		///<summary>PROC-ATTACH-UX: Refresh (off the UI thread): the patient's pictures, mount positions, folders and images folder read again (a picture
 		///taken since in Imaging is shown); the choices are left as they are (ProcedureAttachmentsRows.Refresh).</summary>
 		public void ReadPicturesAgain() {
-			if(ClaimAttachPictureReads.IsOn) {//READS-IMAGES: each has its teeth in the list, so no mount is asked for. FALLBACK until getImagesToChoose.For Procedure: it needs the right to see claims, which a provider may lack
+			if(ClaimAttachPictureReads.IsOn) {//READS-IMAGES: each has its teeth in the list, so no mount is asked for.
 				ListDefsFolders=Defs.GetDefsForCategory(DefCat.ImageCats);
 				ListFolderNumsChosen=ClaimAttachImageCats.GetDefNums();
 				try {

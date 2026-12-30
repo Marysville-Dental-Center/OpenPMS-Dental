@@ -111,6 +111,13 @@ class RowTablesTests(unittest.TestCase):
         table = describe(bundle, "ColorList\nColorList+IsOurs whether it is one of ours").tables[0]
         self.assertEqual((table["computed"], [x[0] for x in table["columns"]]), (["IsOurs"], ["ColorListNum", "Name", "ItemOrder"]))
 
+    def test_a_column_that_the_api_gives_in_its_own_words_is_read_when_rows_txt_names_it(self):
+        bundle = make_bundle({"IsOurs": {"type": "boolean", "readOnly": True, "x-computed": True}}, lists=False)
+        table = describe(bundle, "ColorList\nColorList=IsOurs stored as a number").tables[0]
+        self.assertEqual([(x[0], x[4]) for x in table["columns"] if x[0] == "IsOurs"], [("IsOurs", [])])
+        self.assertEqual(table["computed"], ["IsOurs"])
+        self.assert_stops("ColorList=Name is not computed", lambda: describe(bundle, "ColorList\nColorList=Name a column like others"))
+
     def test_saved_txt_has_a_line_for_every_column_and_none_for_others(self):
         self.assert_stops("ColorList.ItemOrder has no line", lambda: self.saved_with_a_window("ColorList.Name Update"))
         self.assert_stops("ColorList.Gone is no column that is served", lambda: self.saved_with_a_window("ColorList.Name Update\nColorList.ItemOrder None\nColorList.Gone Update"))

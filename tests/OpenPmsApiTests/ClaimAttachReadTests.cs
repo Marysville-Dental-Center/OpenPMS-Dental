@@ -103,6 +103,8 @@ namespace OpenPmsApi.Tests {
 			public readonly Dictionary<long,byte[]> DictFiles=new Dictionary<long,byte[]>();
 			///<summary>Of the refusal in place of an upload's answer, "" for none.</summary>
 			public string CodeRefused="";
+			///<summary>What was asked, in its order.</summary>
+			public List<string> TakeRequests() => _kit!.TakeRequests();
 			public string NameAnswered="";
 
 			public AttachRig(ImagesDb imagesDb,bool isApi) {
@@ -399,6 +401,29 @@ namespace OpenPmsApi.Tests {
 				foreach(ClaimSendPicture claimSendPicture in new[] { photo,dicom,mount,mountDamaged }) {
 					claimSendPicture.Bitmap!.Dispose();
 				}
+			}
+		}
+
+		///<summary>The pictures of a procedure have no claim yet: whoever may only see the Chart is asked for as one who attaches to a procedure. A server that doesn't know the word is asked as for a claim.</summary>
+		[TestMethod]
+		public void PicturesOfAProcedure_AreAskedForByTheirOwnWord_WhereTheServerHasIt() {
+			using AttachRig attachRig=new AttachRig(_imagesDb,isApi:true);
+			try {
+				List<string> listAsked=new List<string>();
+				List<string> listRows=new List<string>();
+				foreach((bool isServed,long claimNum) in new[] { (false,0L),(true,0L),(true,CLAIM_NUM) }) {
+					ClaimAttachPictureReads.FuncIsForProcedureServedOverride=() => isServed;
+					attachRig.TakeRequests();
+					listRows.Add(string.Join(",",ClaimAttachPictureReads.GetRows(_imagesDb.Anna.PatNum,claimNum).Select(x => x.Document.DocNum)));
+					Assert.IsNotNull(ClaimAttachPictureReads.Read(_imagesDb.Anna.PatNum,claimNum,_imagesDb.Photo.DocNum).FileBytes);
+					listAsked.Add(string.Join(",",attachRig.TakeRequests().Where(x => x.Contains("For=")).Select(x => Uri.UnescapeDataString(x)).Select(x => x.Contains("For=Procedure") ? "Procedure" : x.Contains("ClaimNum="+CLAIM_NUM) ? "the claim" : "Claim").Distinct()));
+				}
+				CollectionAssert.AreEqual(new[] { "Claim","Procedure","the claim" },listAsked);
+				Assert.AreEqual(1,listRows.Distinct().Count());
+				Assert.AreNotEqual("",listRows[0]);
+			}
+			finally {
+				ClaimAttachPictureReads.FuncIsForProcedureServedOverride=null;
 			}
 		}
 		#endregion The picker for DentalXChange

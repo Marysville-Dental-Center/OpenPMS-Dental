@@ -188,18 +188,19 @@ def read_operations():
 def parse_rows(text, source="rows.txt"):
     """rows.txt: a table class name a line, and below it "Class.Column reason" for a column of the class the API does not serve, and "Class+Field what
     it is" for a field that its create or update takes beside the columns; "Class?Filter reason" for a filter that is made although no index serves it or
-    the specification describes it in words only; "Class!save why" for a table that is only read: none of its saves is described. Returns the classes in
-    order, each with its {column: reason}, {"+field": what}, {"?filter": reason} and {"!save": why}."""
+    the specification describes it in words only; "Class!save why" for a table that is only read: none of its saves is described; "Class=Column why" for a
+    column of the table that the API gives in its own words (x-computed): it is read, and no save sends it. Returns the classes in
+    order, each with its {column: reason}, {"+field": what}, {"?filter": reason}, {"=column": why} and {"!save": why}."""
     rows = {}
     for number, line in enumerate(text.splitlines(), 1):
         line = line.split("#", 1)[0].strip()
         if not line:
             continue
-        m = re.match(r"^([A-Za-z]\w*)(?:([.+?]|!(?=save\s))([A-Za-z]\w*)\s+(\S.*))?$", line)
+        m = re.match(r"^([A-Za-z]\w*)(?:([.+?=]|!(?=save\s))([A-Za-z]\w*)\s+(\S.*))?$", line)
         if not m:
-            sys.exit(source + ", line " + str(number) + ": neither a table class nor \"Class.Column reason\" nor \"Class+Field what\" nor \"Class?Filter reason\" nor \"Class!save why\": " + line)
+            sys.exit(source + ", line " + str(number) + ": neither a table class nor \"Class.Column reason\" nor \"Class+Field what\" nor \"Class?Filter reason\" nor \"Class=Column why\" nor \"Class!save why\": " + line)
         name, sign, column, reason = m.groups()
-        column = sign + column if sign in ("+", "?", "!") else column
+        column = sign + column if sign in ("+", "?", "!", "=") else column
         if column is None:
             if name in rows:
                 sys.exit(source + " names a table twice: " + name)
@@ -706,11 +707,15 @@ class RowTables:
 
     def table(self, name, lines):
         g = self.generator
-        not_served = {column: reason for column, reason in lines.items() if column[0] not in "+?!"}
+        not_served = {column: reason for column, reason in lines.items() if column[0] not in "+?!="}
         schema = self.schemas.get(name)
         # What the API computes and a list in memory has as a member of the class (Userod+IsFromCentralManager): no column of the row, and no save sends it.
         computed = [column[1:] for column in lines if column.startswith("+") and self.is_computed(schema, column[1:])]
         beside = [column[1:] for column in lines if column.startswith("+") and column[1:] not in computed]
+        worded = [column[1:] for column in lines if column.startswith("=")]
+        for column in worded:
+            if not self.is_computed(schema, column):
+                sys.exit("rows.txt: " + name + "=" + column + " is not computed by the API; take its line out.")
         if schema is None or not schema.get("x-table") or not schema.get("x-key"):
             sys.exit("rows.txt: the specification has no table schema " + name + " (x-table, x-key).")
         key = schema["x-key"]
@@ -784,10 +789,10 @@ class RowTables:
             where = name + "." + column
             if not RX_NAME.match(column):
                 sys.exit("rows.txt: " + where + " is not a column name.")
-            if g.resolve(column_schema).get("x-computed"):
+            if g.resolve(column_schema).get("x-computed") and column not in worded:
                 continue  # the API's own, no column of the table
             kind, enum_name, nullable = self.kind(column, column_schema, key, where)
-            uses = [u for u in ("Create", "Update", "Replace") if column in fields[u] and column != key]
+            uses = [u for u in ("Create", "Update", "Replace") if column in fields[u] and column != key and column not in worded]
             if saved is not None and column != key:
                 uses = self.saved_uses(saved, column, uses, ops, where)
             columns.append((column, kind, enum_name, nullable, uses))
@@ -808,7 +813,7 @@ class RowTables:
             if column in props:
                 sys.exit("rows.txt: " + name + "." + column + " is served; take its line out.")
         return {"name": name, "table": schema["x-table"], "collection": collection, "key": key, "ops": ops, "extra": extra, "item_extra": item_extra, "place": place, "columns": columns,
-                "not_served": not_served, "computed": computed, "page": page, "asked": {column[1:]: reason for column, reason in lines.items() if column.startswith("?")}}
+                "not_served": not_served, "computed": computed + worded, "page": page, "asked": {column[1:]: reason for column, reason in lines.items() if column.startswith("?")}}
 
     def saved_uses(self, saved, column, uses, ops, where):
         """The uses of a column of saved.txt. Where the specification still has the plain save, both must say the same."""

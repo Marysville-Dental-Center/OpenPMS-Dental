@@ -6,6 +6,7 @@
 # "Class!save why": a table that is only read through the adapter, as rows of the windows' answers and by its lists. None of its saves is described, so the adapter refuses them.
 # What a table's create or update takes beside the columns is named there too, "Class+Field what it is": the adapter never sends it, a save of its own does.
 # A field the specification marks x-beside (AutoNote.ProcCodes: rows of autonoteproccode) needs no line: it is no column, and a save of its own sends it too.
+# "Class=Column why": a column of the table that the API gives in its own words (x-computed): the adapter reads it, and no save sends it.
 # Setup lists (docs/specs/api-migration.md, section 5). ZipCode is routed.
 ZipCode
 Site
@@ -135,8 +136,7 @@ CovSpan
 InsFilingCode
 InsFilingCodeSubtype
 ElectID
-ElectID.CommBridge set by the payer lists of a connection (upsertElectIDs)
-ElectID.Attributes set by the payer lists of a connection (upsertElectIDs)
+ElectID=CommBridge the connection whose payer list the row came from; stored as its number
 InsPending
 InsPending+EFormNum the eForm that the insurance was typed in, for the line of the audit trail
 InsVerify

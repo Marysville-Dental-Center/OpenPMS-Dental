@@ -58,7 +58,7 @@ namespace OpenPmsApi.Tests {
 
 		public JsonObject? ToChoose(long patNum,string chosenFor,Func<string,string> funcGetSmallVersion) {
 			return new JsonObject { ["PatNum"]=patNum,["Covers"]=new JsonObject { ["PatNums"]=new JsonArray(patNum) },
-				["Images"]=ScreenPractice.ToArray(ToRows(patNum,funcGetSmallVersion,isAllDocuments:chosenFor=="Medications" || chosenFor=="Claim",isForClaim:chosenFor=="Claim").Select(ScreenPractice.ToNode)) };
+				["Images"]=ScreenPractice.ToArray(ToRows(patNum,funcGetSmallVersion,isAllDocuments:chosenFor=="Medications" || chosenFor=="Claim" || chosenFor=="Procedure",isForClaim:chosenFor=="Claim" || chosenFor=="Procedure").Select(ScreenPractice.ToNode)) };
 		}
 
 		private List<ImagesModuleRow> ToRows(long patNum,Func<string,string> funcGetSmallVersion,bool isAllDocuments=false,bool isForClaim=false) {

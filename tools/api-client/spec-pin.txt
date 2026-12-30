@@ -189,6 +189,6 @@
 # To the state with a claim's identifier as it was prepared, the health record of a program link, the names of a patient's races, the preferences by name and the tasks of a document.
 # Move the pin to the first tag's commit in a package of its own.
 repository=https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API
-commit=7c7dac55ca135ddbcb97668a9baf093e5bd28507
+commit=eae902631d13e64b79b2c00fa980051fecc52503
 version=1.0.0-draft
-bundle-sha256=092827a3e7e49b49f9db5f59313f8ac311a1acafa6f41e461905499382eb3aa0
+bundle-sha256=e993160ccaffb716ee4306c6288c2e93e5f6382e06cff2482d7df20705f7793c

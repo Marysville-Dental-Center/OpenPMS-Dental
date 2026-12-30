@@ -489,7 +489,7 @@ for "no pictures" (Family, Attach Images, Attachments for the Claim) and the mer
 | Which images kept on this computer are filed already: the patient's documents and their lines in the security log | `findCaptures`, up to 500 at once. Without an answer nothing is offered |
 | An analysis by its image | `getDocumentView` (`PearlRequests.GetOneByDocNum`) |
 | The practice's own presets of the filters | `listImageAdjustPresets` |
-| Attachments for the Claim: the patient's pictures, their teeth, small pictures and previews | the list of Attach Images (`getImagesToChoose` for a claim). It needs the right to see claims, which a provider in the Chart may lack: a word of its own in `For` is asked for |
+| Attachments for the Claim: the patient's pictures, their teeth, small pictures and previews | the list of Attach Images (`getImagesToChoose` for a claim); for the pictures of a procedure `For` is `Procedure`, which the Chart's right is enough for, where the server lists `ProcedureImages` |
 
 Two images copied within the program are told apart by the API's address in place of the database's name. The number of a subscription in a mount's text is asked for once for each mount, not with each drawing.
 Search for the tasks of an image asks `listTaskAttachments` for its document.

@@ -83,8 +83,17 @@ namespace OpenPmsDentalBusiness.Api.ClaimsArea {
 		private static readonly string[] _arrayExtensionsToSend={ ".bmp",".gif",".jpeg",".png",".tiff",".jpg",".tif" };
 		public static bool IsOn => ImageFiles.IsOn;
 
+		///<summary>Tests only: answers IsForProcedureServed instead of the server's features.</summary>
+		public static Func<bool>? FuncIsForProcedureServedOverride { get; set; }
+
+		///<summary>An earlier server refuses the word. Sends nothing.</summary>
+		private static bool IsForProcedureServed() {
+			return FuncIsForProcedureServedOverride?.Invoke()??(ApiConnection.GetCapabilities() is SystemCapabilities systemCapabilities && ApiRouting.IsFeatureServed(systemCapabilities,"/patients","ProcedureImages"));
+		}
+
+		///<summary>claimNum 0: for a procedure, whose claim there is not yet. The rows are the same, and the Chart's right is enough, which a provider has who may not see claims.</summary>
 		private static ImageAccess MakeAccess(long patNum,long claimNum) {
-			return new ImageAccess(ImageChosenFor.Claim,patNum,claimNum);
+			return claimNum==0 && IsForProcedureServed() ? new ImageAccess(ImageChosenFor.Procedure,patNum) : new ImageAccess(ImageChosenFor.Claim,patNum,claimNum);
 		}
 
 		///<summary>Until it is disposed, the small pictures are asked for as somebody who chooses for this claim.</summary>
