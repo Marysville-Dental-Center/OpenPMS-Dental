@@ -59,6 +59,16 @@ namespace ApiTrialTests {
 			CollectionAssert.AreEqual(new[] { "Delete" },allowedList.GetNotSeen(new[] { "Delete" },isPart:true).Select(x => x.Action).ToArray(),"a run of single actions: perhaps another action has it");
 		}
 
+		///<summary>Which part of the program sends a save: the names of the body's members and never a value, and a lambda under the name of its method.</summary>
+		[TestMethod]
+		public void WhoSends_HasNamesOnly() {
+			Assert.AreEqual("AdjAmt,PatNum",WhoSends.GetMembers(System.Text.Encoding.UTF8.GetBytes("{\"PatNum\":12,\"AdjAmt\":5.5}")));
+			Assert.AreEqual("(file)",WhoSends.GetMembers(System.Text.Encoding.UTF8.GetBytes("--boundary")));
+			Assert.AreEqual("",WhoSends.GetMembers(null));
+			Func<string> func=() => WhoSends.GetName(System.Reflection.MethodBase.GetCurrentMethod()!);
+			Assert.AreEqual("ListTests.WhoSends_HasNamesOnly",func());
+		}
+
 		///<summary>An action is run once more on databases that were just reset when it differs in a table that an allowed difference had left different.</summary>
 		[TestMethod]
 		public void ADifferenceInATableThatWasApartBefore_IsLookedAtOnceMore() {

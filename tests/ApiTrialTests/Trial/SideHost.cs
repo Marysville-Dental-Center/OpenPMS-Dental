@@ -117,7 +117,7 @@ namespace ApiTrialTests {
 					TrialRace? trialRace=Actions.ActionLists.Get(args[0]).Races.SingleOrDefault(x => x.Name==args[1]);
 					return (trialRace==null ? IsAllowed(Actions.ActionLists.Find(args[0],args[1])) : trialRace.Permission==EnumPermType.None || Security.IsAuthorized(trialRace.Permission,true)) ? "1" : "0";
 				case ACT:
-					_nameRunning=args[1];
+					NameRunning=args[1];
 					_collectionOpen=Actions.ActionLists.Find(args[0],args[1]).OpenToAnybody;
 					_permTypeOfAction=Actions.ActionLists.Find(args[0],args[1]).Permission;
 					return JsonSerializer.Serialize(Act(Actions.ActionLists.Find(args[0],args[1])));
@@ -142,7 +142,7 @@ namespace ApiTrialTests {
 				case RACE_FIRST:
 				case RACE_SECOND:
 				case RACE_SAY:
-					_nameRunning=args[1]+" ("+command+")";
+					NameRunning=args[1]+" ("+command+")";
 					TrialRace trialRaceRun=Actions.ActionLists.FindRace(args[0],args[1]);
 					string[] arrayMeetAt=trialRaceRun.MeetAt.Skip(command==RACE_FIRST ? 0 : 1).Take(command==RACE_SAY ? 0 : 1).ToArray();
 					if(trialRaceRun.SavedBefore!="" && command!=RACE_SAY) {
@@ -471,8 +471,8 @@ namespace ApiTrialTests {
 			return (GetGuiResources(process.Handle,0),GetGuiResources(process.Handle,1));
 		}
 
-		///<summary>What runs now, for handles-*.tsv.</summary>
-		private static string _nameRunning="";
+		///<summary>What runs now, for handles-*.tsv and who-sends-*.tsv.</summary>
+		public static string NameRunning { get; private set; }="";
 
 		///<summary>A process may have 10000 drawing handles, and a window that nobody disposed of keeps its own until it is collected. handles-*.tsv, beside the result, has a line for each
 		///action that kept some: how many there were before it, after it, and after a collection. What a collection does not free either is held by something that stays.</summary>
@@ -490,7 +490,7 @@ namespace ApiTrialTests {
 			if(!File.Exists(path)) {
 				File.WriteAllText(path,"action\tGDI before\tGDI after\tGDI after a collection\tUSER before\tUSER after\tUSER after a collection\r\n");
 			}
-			File.AppendAllText(path,_nameRunning+"\t"+string.Join("\t",new[] { gdi,gdiAfter,gdiCollected,user,userAfter,userCollected }.Select(x => x.ToString(CultureInfo.InvariantCulture)))+"\r\n");
+			File.AppendAllText(path,NameRunning+"\t"+string.Join("\t",new[] { gdi,gdiAfter,gdiCollected,user,userAfter,userCollected }.Select(x => x.ToString(CultureInfo.InvariantCulture)))+"\r\n");
 		}
 
 		///<summary>What the program saves in the background belongs to the action.</summary>

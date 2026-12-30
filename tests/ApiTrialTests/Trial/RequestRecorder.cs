@@ -106,6 +106,8 @@ namespace ApiTrialTests {
 			public HttpStatusCode Status;
 			public string RequestId="";
 			public string OperationId="";
+			///<summary>Of a save: which part of the program sent it (WhoSends).</summary>
+			public string Way="";
 			public string Answer="";
 			///<summary>As it came over the network, and as it is read: the same when it is not compressed.</summary>
 			public long BytesSent;
@@ -226,6 +228,9 @@ namespace ApiTrialTests {
 				httpRequestMessage.Headers.TryAddWithoutValidation(ApiTransport.HeaderBackground,"reread");
 			}
 			Exchange exchange=new Exchange { Method=httpRequestMessage.Method,Uri=httpRequestMessage.RequestUri!,ListHeaders=httpRequestMessage.Headers.ToList() };
+			if(IsRecording && exchange.Method!=HttpMethod.Get) {
+				exchange.Way=WhoSends.GetWay(new System.Diagnostics.StackTrace(false));
+			}
 			if(exchange.Has(HEADER_AUTHORIZATION)) {
 				_authorizationLast=exchange.ListHeaders.First(x => string.Equals(x.Key,HEADER_AUTHORIZATION,StringComparison.OrdinalIgnoreCase)).Value;
 			}
@@ -256,6 +261,9 @@ namespace ApiTrialTests {
 			exchange.OperationId=FindOperationId(exchange.Method.Method,exchange.Uri.AbsolutePath);
 			SetAnswer(exchange,httpResponseMessage);
 			_between?.SetAnswered(exchange.OperationId,exchange.IsSuccess);
+			if(exchange.Way!="") {
+				WhoSends.Note(exchange.OperationId,(int)exchange.Status,exchange.ArrayBody,exchange.Way,SideHost.NameRunning);
+			}
 			lock(_lock) {
 				if(IsRecording) {
 					_listExchanges.Add(exchange);
