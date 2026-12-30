@@ -1042,6 +1042,9 @@ Found by the trial on old rows ([port note](../port-notes/BUGS-INSURANCE-5.md)):
     **To be fixed in the API**: the same in `receiveClaimPayment` and `receiveEraClaim`. The 0.00 of a denied procedure is saved as before.
     A procedure of the claim for which the ERA has no line began in the ERA payment window with 0.00, which was saved too. **Fixed**: it begins blank (-1, `Etranss.TryImportEraClaimData`), and an amount of -1 is not added to the claim's
     allowed amounts when they are compared with the ERA's (`Hx835_Claim.IsProcessed`). **To be fixed in the API**: the same in `previewEraClaim` and in what counts as entered.
+76. **Another amount typed into the row of a supplemental transfer** in the ERA payment window (`Etranss.ReceiveEraPayment`): the claim's totals were added up first and the transfers removed after, so the claim's paid amount, write-off and deductible
+    kept the difference (6.00 typed over 5.00: 1.00 more than its rows). **Fixed**: the totals are those of the rows that stay. Edit Claim's payments remove the transfers first and add up what is left. **To be fixed in the API**: the same in
+    `receiveEraClaim`.
 
 ## 10. Questions for the owner
 

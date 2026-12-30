@@ -1528,15 +1528,20 @@ namespace OpenPmsDentalBusiness{
 					ClaimProcs.Update(claimProc);
 					continue;//SetInsEstTotalOverride() updates claimProc to database.
 				}
-				claim.InsPayAmt+=claimProc.InsPayAmt;
-				claim.DedApplied+=claimProc.DedApplied;
+				//The supplemental transfers are removed below, so the claim's totals are those of the other rows, whatever was typed into a transfer's row.
+				if(!claimProc.IsTransfer) {
+					claim.InsPayAmt+=claimProc.InsPayAmt;
+					claim.DedApplied+=claimProc.DedApplied;
+				}
 				//If pref is off, Category Percentage or Medicaid/FlatCopay do not include Writeoff.
 				if(!isIncludeWOPercCoPay && insPlanCur!=null && insPlanCur.PlanType.In("","f")) { 
 					//Do not include WriteOff in claim total.
 					//Also need to change the claimProc directly, this really only matters when automatically recieving the ERA payment.
 					claimProc.WriteOff=0;
 				}
-				claim.WriteOff+=claimProc.WriteOff;
+				if(!claimProc.IsTransfer) {
+					claim.WriteOff+=claimProc.WriteOff;
+				}
 				if(claimProc.ClaimProcNum==0) {//Total payment claimproc which was created in FormEtrans835Edit just before loading this window.
 					ClaimProcs.Insert(claimProc);
 				}

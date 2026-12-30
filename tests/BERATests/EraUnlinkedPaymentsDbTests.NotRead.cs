@@ -334,6 +334,34 @@ namespace BERATests {
 			Assert.IsTrue(IsEntered(twoEras,1,out _),GetRows(twoEras));
 		}
 
+		///<summary>5.00 of a total payment was spread to the first procedure. Another amount is typed into the transfer's row, which goes with the save: the claim's totals are those of the rows that stay.</summary>
+		[TestMethod]
+		[DataRow(5.0,0.0,0.0)]
+		[DataRow(6.0,0.0,0.0)]
+		[DataRow(6.0,2.0,3.0)]
+		public void Window_AnotherAmountInATransfersRow_IsNotInTheClaimsTotals(double paid,double writeOff,double deductible) {
+			TwoEras twoEras=EraSameTimeDbTests.Create(false,true,40,30);
+			AddRow(twoEras,ClaimProcStatus.Received,-1,5);
+			AddRow(twoEras,ClaimProcStatus.Supplemental,-1,-5);
+			AddRow(twoEras,ClaimProcStatus.Supplemental,0,5);
+			string claimNum=POut.Long(twoEras.Claim.ClaimNum);
+			DataCore.NonQ("UPDATE claimproc SET IsTransfer=1 WHERE ClaimNum="+claimNum+" AND Status="+POut.Enum(ClaimProcStatus.Supplemental));
+			X835 x835=twoEras.Load(1,out _);
+			Claim claim=Claims.GetClaim(twoEras.Claim.ClaimNum);
+			List<ClaimProc> listClaimProcs=ClaimProcs.RefreshForClaim(claim.ClaimNum);
+			Etranss.TryImportEraClaimData(x835,x835.ListClaimsPaid[0],claim,twoEras.Patient,false,listClaimProcs,0);
+			ClaimProc claimProcTransfer=listClaimProcs.Single(x => x.IsTransfer && x.ProcNum!=0);
+			claimProcTransfer.InsPayAmt=paid;
+			claimProcTransfer.WriteOff=writeOff;
+			claimProcTransfer.DedApplied=deductible;
+			Etranss.ReceiveEraPayment(claim,x835.ListClaimsPaid[0],listClaimProcs,true,false);
+			string sums="CONCAT_WS(' ',ROUND(SUM(InsPayAmt),2),ROUND(SUM(WriteOff),2),ROUND(SUM(DedApplied),2))";
+			Assert.AreEqual("0",DataCore.GetScalar("SELECT COUNT(*) FROM claimproc WHERE IsTransfer=1 AND ClaimNum="+claimNum));
+			string sumsOfRows=DataCore.GetScalar("SELECT "+sums+" FROM claimproc WHERE ClaimNum="+claimNum);
+			StringAssert.StartsWith(sumsOfRows,"75.00 ");
+			Assert.AreEqual(sumsOfRows,DataCore.GetScalar("SELECT "+sums+" FROM claim WHERE ClaimNum="+claimNum));
+		}
+
 		///<summary>What the ERA tells as 0.00, for a procedure that it denies, is the allowed amount.</summary>
 		[TestMethod]
 		public void Window_ProcedureThatIsDenied_HasTheAllowedAmountOf0() {

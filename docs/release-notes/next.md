@@ -407,6 +407,7 @@ Most of these were in Open Dental, too. What an administrator or staff should lo
 - An amount or a date that can't be read is empty and named, never 0.00. Such a payment is not posted by itself.
 - Nothing is lost behind a part of the file that Open PMS does not expect.
 - A payment typed by hand no longer makes an ERA with another amount count as entered. A second payment for a claim is a supplemental payment.
+- The claim's totals are right when another amount was typed into the row of a transfer: they kept the difference.
 - An older ERA whose payment was typed by hand can show as entered where it showed as open: a blank allowed amount had counted as -$1.00 in the comparison.
 - Lines for a claim that was split off are not posted to the first claim, and a claim that the payer split counts once all its parts are entered.
 - A claim is marked as matching only when its fee is equal to the ERA's.
