@@ -2480,7 +2480,7 @@ namespace OpenPmsDentalBusiness.Eclaims {
 				xconnectClaim.type=EnumXConnectClaimType.PB;
 			}
 			//xconnectClaim.dxcClaimId=//TODO: Claim.dxcClaimId is optional. Is when sending a claim that is a followup to a PreAuth?
-			xconnectClaim.providerClaimId=Claims.ConvertClaimId(claim,patient);
+			xconnectClaim.providerClaimId=Claims.GetClaimIdToSend(claim,patient);
 			if(!string.IsNullOrWhiteSpace(claim.AttachmentID) && !claim.AttachmentID.StartsWith("NEA#")) {
 				xconnectClaim.dxcAttachmentId=claim.AttachmentID;
 			}

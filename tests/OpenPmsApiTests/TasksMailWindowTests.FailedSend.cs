@@ -105,6 +105,36 @@ namespace OpenPmsApi.Tests {
 			Assert.AreEqual("Changed by the other one: See you soon.",_emailApi.DictMessages.Values.Single().Subject+": "+_emailApi.DictMessages.Values.Single().BodyText);
 		}
 
+		///<summary>A template's [Birthdate] and [SSN] are not filled in for a user who may not see them: neither Send nor Send Direct Message lets the text go so, whether the subject or the body names one. The
+		///window stays open, and nothing is stored.</summary>
+		[TestMethod]
+		[Timeout(300000)]
+		public void AFieldThatTheUserMayNotSee_IsSaidBeforeTheTextGoes() {
+			const string PROBLEM="This text names the birth date, which you may not see. Ask somebody who may, or take it out.";
+			List<string> listMessages=InEditEmail(100,(form,emailPreview) => {
+				try {
+					ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Patients;
+					B.GroupPermissions.FillCacheFromTable(B.Crud.GroupPermissionCrud.ListToTable(new List<B.GroupPermission>(),"GroupPermission"));
+					foreach((string subject,string bodyText) in new[] { ("Your visit","Born [Birthdate]?"),("[birthdate_yyyyMMdd]","See you soon.") }) {
+						emailPreview.Subject=subject;
+						emailPreview.BodyText=bodyText;
+						WindowRig.Call(form,"butSend_Click");
+						WindowRig.Call(form,"butDirectMessage_Click");
+						Assert.AreEqual((true,true,bodyText),(form.Visible,WindowRig.Get<Control>(form,"toolBarSend").Enabled,emailPreview.BodyText));
+					}
+					emailPreview.Subject="Your visit";
+					Assert.AreEqual("",form.GetType().GetMethod("GetHiddenFieldProblem",FLAGS)!.Invoke(form,null),"Without such a field there is nothing to say.");
+				}
+				finally {
+					B.GroupPermissions.ClearCache();
+					ApiRouting.FuncIsReadRoutedOverride=null;
+				}
+				form.Close();
+			});
+			Assert.AreEqual(4,listMessages.Count(x => x.Contains(PROBLEM,StringComparison.Ordinal)),string.Join(" | ",listMessages));
+			Assert.AreEqual((0,0),(_emailApi.CountSends,_emailApi.DictMessages.Count));
+		}
+
 		///<summary>The window's own save and send are no change of somebody else; what follows them is.</summary>
 		[TestMethod]
 		[Timeout(300000)]

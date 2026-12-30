@@ -738,6 +738,11 @@ namespace OpenPmsDental {
 				MessageBox.Show("Addresses not allowed to be blank.");
 				return;
 			}
+			string hiddenFieldProblem=GetHiddenFieldProblem();
+			if(hiddenFieldProblem!="") {
+				MessageBox.Show(this,hiddenFieldProblem);
+				return;
+			}
 			EmailAddress emailAddressFrom=GetOutgoingEmailForSending();
 			if(emailAddressFrom==null) {
 				return;
@@ -969,6 +974,11 @@ namespace OpenPmsDental {
 			return true;
 		}
 
+		///<summary>Of a template that names a field which this user may not see: it is still written as [SSN] or [Birthdate], and the patient would get it so. "" when there is none.</summary>
+		private string GetHiddenFieldProblem() {
+			return Patients.GetHiddenFieldProblem(emailPreview.Subject+"\r\n"+emailPreview.BodyText);
+		}
+
 		///<summary>Checks to make sure there's a value in the From and To address text boxes. If isSecureEmail is true, will also check if there's a value in the Subject line</summary>
 		private bool ValidateFieldsForSend(bool isSecureEmail=false) {
 			StringBuilder error=new StringBuilder();
@@ -984,6 +994,10 @@ namespace OpenPmsDental {
 			List<string> listShortUrlsNotAllowed=PrefC.GetListShortURLs(emailPreview.BodyText).Except(_listShortURLsAllowed).ToList();
 			if(listShortUrlsNotAllowed.Count>0) {
 				error.AppendLine(Lan.g(this,"Message cannot contain the URL")+" "+listShortUrlsNotAllowed[0]+" "+Lan.g(this,"as this is only allowed for eServices."));
+			}
+			string hiddenFieldProblem=GetHiddenFieldProblem();
+			if(hiddenFieldProblem!="") {
+				error.AppendLine(hiddenFieldProblem);
 			}
 			string errorMsg=error.ToString();
 			if(!string.IsNullOrWhiteSpace(errorMsg)) {

@@ -31,6 +31,7 @@ namespace OpenPmsApi.Tests {
 		[TestInitialize]
 		public void TestInitialize() {
 			_prefsFilled=new PrefsFilled();
+			Providers.FillCacheFromTable(OpenPmsDentalBusiness.Crud.ProviderCrud.ListToTable(new List<OpenPmsDentalBusiness.Provider>(),"Provider"));//a text that is filled in names the patient's provider: whatever a class before left
 			_server=ApiTestKit.StartServer();
 			_server.Rows=new FakeRowsApi(ApiRowTables.All.ToArray());
 			_transport=ApiTestKit.CreateTransport(_server.Address,new List<string>());
@@ -212,6 +213,7 @@ namespace OpenPmsApi.Tests {
 			Hide();
 			Assert.AreEqual("Dear Cal, born [Birthdate], [ssn]",Patients.ReplacePatient(TEXT,Patients.GetPat(_patNumChild)));
 			Userod userodWas=Security.CurUser;
+			Pref? prefIdBefore=null;
 			try {
 				Security.CurUser=new Userod { UserNum=7,UserName="Example" };//without any right
 				UserGroupAttaches.FillCacheFromTable(OpenPmsDentalBusiness.Crud.UserGroupAttachCrud.ListToTable(new List<UserGroupAttach> { new UserGroupAttach { UserGroupAttachNum=1,UserNum=7,UserGroupNum=1 } },"UserGroupAttach"));
@@ -219,11 +221,18 @@ namespace OpenPmsApi.Tests {
 				Assert.AreEqual("",Patients.GetHiddenFieldProblem("Dear [FName]"));
 				Assert.AreEqual("This text names the birth date, which you may not see. Ask somebody who may, or take it out.",Patients.GetHiddenFieldProblem("[birthdate_yyyymmdd]"));
 				Assert.AreEqual("the birth date and the Social Security number",Patients.GetHiddenFieldNamed(TEXT));
+				OpenPmsDentalBusiness.Claim claim=new OpenPmsDentalBusiness.Claim { ClaimNum=5,ClaimIdentifier="KEPT/5" };
+				prefIdBefore=Prefs.GetOne(nameof(PrefName.ClaimIdPrefix));
+				Prefs.UpdateValueForKey(new Pref { PrefNum=prefIdBefore.PrefNum,PrefName=prefIdBefore.PrefName,ValueString="[Birthdate]/" });
+				Assert.AreEqual(("","KEPT/5"),(Claims.ConvertClaimId(claim,Patients.GetPat(_patNumChild)),Claims.GetClaimIdToSend(claim,Patients.GetPat(_patNumChild))),"a clearinghouse is asked with the identifier that the claim has");
 				ApiRouting.FuncIsReadRoutedOverride=null;
 				Assert.AreEqual("",Patients.GetHiddenFieldNamed(TEXT),"read from the database, as before");
 			}
 			finally {
 				Security.CurUser=userodWas;
+				if(prefIdBefore!=null) {
+					Prefs.UpdateValueForKey(prefIdBefore);
+				}
 				GroupPermissions.ClearCache();
 				UserGroupAttaches.ClearCache();
 			}

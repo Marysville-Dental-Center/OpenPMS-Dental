@@ -1722,6 +1722,12 @@ namespace OpenPmsDentalBusiness{
 			return Patients.ReplacePatient(PrefC.GetString(PrefName.ClaimIdPrefix),patient)+claim.ClaimNum;
 		}
 
+		///<summary>ConvertClaimId for a service that is asked about the claim: where the prefix names a value that this user may not see, the identifier that the claim has, and never an empty one.</summary>
+		public static string GetClaimIdToSend(Claim claim,Patient patient) {
+			string claimIdentifier=ConvertClaimId(claim,patient);
+			return claimIdentifier=="" ? claim.ClaimIdentifier : claimIdentifier;
+		}
+
 		///<summary>Whether a procedure picked for a split has an insurance payment. Such a split is refused, in Edit Claim and in the ERA payment window: InsertSplitClaim takes the amounts of the
 		///picked rows off the claim, and a payment that was only typed is not in the claim's total yet, which would go below zero. A total payment is no procedure and has its own refusal.</summary>
 		public static bool HasPaymentToSplit(List<ClaimProc> listClaimProcsToSplit) {

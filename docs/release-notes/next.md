@@ -43,6 +43,7 @@ Releases are not code-signed yet: how to check this release's files is in the [c
 
 - **Birth dates and Social Security numbers are hidden on the screens** without the permission to see them (View Patient Birthdate, View Patient SSN). With it, click **View**; each look is in the Audit Trail. Ages stay. Letters, claims, printouts and the fixed reports have them as before ([the places](../specs/private-fields-on-screens.md#3-the-places)).
   The window of a clinical document (CCD) and the texts on X-ray mounts and images hide them too; printed, exported or sent they are complete.
+- **An e-mail template that names a birth date or Social Security number:** without the permission to see it, Open PMS says so and doesn't send the e-mail.
 - **"All" in a clinic box means the clinics that you may see,** in every list and report. What has no clinic is shown to everybody, and hidden clinics count as yours.
 - **Reports count everything.** What has no provider or clinic stands under "Unassigned". So some totals are higher than on the same report printed earlier ([which](#reports-with-other-totals)).
 - **Cancel really cancels,** also in windows that kept something all the same. A new procedure, task or accounting entry that you cancel leaves no trace.
