@@ -79,6 +79,27 @@ namespace OpenPmsApi.Tests {
 			Assert.IsFalse(Fake.ListBodies.Last().Item2.Contains("\"DocNum\"",StringComparison.Ordinal));
 		}
 
+		///<summary>"Since the balance was zero": the API works the first day out with the save, so no day is sent with it, and what it found comes back.</summary>
+		[TestMethod]
+		public void SinceBalZero_TheApiWorksOutTheFirstDay() {
+			B.Statement statement=NewStatement(5006);
+			ApiStatements.Create(statement,isSinceBalZero:true);
+			string body=Fake.ListBodies.Last().Item2;
+			Assert.IsTrue(body.Contains("\"IsSinceBalZero\":true",StringComparison.Ordinal));
+			Assert.IsFalse(body.Contains("DateRangeFrom",StringComparison.Ordinal),"The API refuses both.");
+			Fake.DictStatements[statement.StatementNum].DateRangeFrom=new DateOnly(2026,9,30);
+			foreach(DateTime dateFrom in new[] { new DateTime(2026,11,1),DateTime.MinValue }) {
+				statement.DateRangeFrom=dateFrom;
+				ApiStatements.Update(statement,isSinceBalZero:true);
+				body=Fake.ListBodies.Last().Item2;
+				Assert.IsTrue(body.Contains("\"IsSinceBalZero\":true",StringComparison.Ordinal));
+				Assert.IsFalse(body.Contains("DateRangeFrom",StringComparison.Ordinal));
+			}
+			statement.DateRangeFrom=new DateTime(2026,11,1);
+			ApiStatements.Update(statement);
+			Assert.IsFalse(Fake.ListBodies.Last().Item2.Contains("IsSinceBalZero",StringComparison.Ordinal));
+		}
+
 		[TestMethod]
 		public void Update_WithOld_NothingChanged_NoRequest() {
 			long statementNum=Fake.Add(5003).StatementNum!.Value;

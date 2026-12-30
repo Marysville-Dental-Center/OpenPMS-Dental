@@ -909,6 +909,7 @@ namespace OpenPmsDental {
 		private void gridRepeat_CellDoubleClick(object sender,ODGridClickEventArgs e) {
 			using ApiSaveScope apiSaveScope=SavesOfAccount();//READS-RD6
 			using FormRepeatChargeEdit formRepeatChargeEdit=new FormRepeatChargeEdit(_repeatChargeArray[e.Row]);
+			SetReads(formRepeatChargeEdit);
 			formRepeatChargeEdit.ShowDialog();
 			ModuleSelected(_patient.PatNum);
 		}
@@ -2221,6 +2222,7 @@ namespace OpenPmsDental {
 			}
 			//All printing and emailing will be done from within the form:
 			using FormStatementOptions formStatementOptions=new FormStatementOptions();
+			SetReads(formStatementOptions);
 			statement.IsNew=true;
 			ApplyServiceDateViewToNewStatement(statement);//M2-SDV
 			formStatementOptions.StatementCur=statement;
@@ -3099,6 +3101,7 @@ namespace OpenPmsDental {
 			repeatCharge.PatNum=_patient.PatNum;
 			repeatCharge.DateStart=DateTime.Today;
 			using FormRepeatChargeEdit formRepeatChargeEdit=new FormRepeatChargeEdit(repeatCharge);
+			SetReads(formRepeatChargeEdit);
 			formRepeatChargeEdit.IsNew=true;
 			formRepeatChargeEdit.ShowDialog();
 			ModuleSelected(_patient.PatNum);

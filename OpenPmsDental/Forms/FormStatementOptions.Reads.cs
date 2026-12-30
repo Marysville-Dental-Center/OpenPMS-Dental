@@ -8,20 +8,94 @@ using System.Linq;
 using System.Windows.Forms;
 using OpenPmsDentalBusiness;
 using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Rows;
 using OpenPmsDentalBusiness.Api.StatementsArea;
 
 namespace OpenPmsDental {
 	public partial class FormStatementOptions {
-		///<summary>Set by the Billing List when it read StatementCur through the API (getStatementEdit). Null: the database is asked.</summary>
+		///<summary>Set by the Billing List when it read StatementCur through the API (getStatementEdit). Null: the window reads it itself, or asks the database.</summary>
 		public StatementEditAnswer? StatementEditAnswerCur;
+		///<summary>Set by the Account when it is read through the API: the family of its patient, for a statement that is not stored yet.</summary>
+		public Family? FamilyOfAccount;
+
+		///<summary>With the statements read through the API nothing in this window asks the database, but for the text of the e-mail and the CSV file (docs/port-notes/READS-BILLING.md).</summary>
+		private static bool IsReadThroughApi => ApiRouting.IsReadInThisBuild(ApiArea.Statements) && StatementRunL.IsApiWay();
+
+		///<summary>What the API has beside the stored statement. It waits for the answer. Null, having said why, when there is none.</summary>
+		private StatementEditAnswer? ReadStatementEdit() {
+			if(StatementEditAnswerCur?.Statement.StatementNum==StatementCur.StatementNum && StatementEditAnswerCur.Statement.PatNum==StatementCur.PatNum) {
+				return StatementEditAnswerCur;
+			}
+			try {
+				StatementEditAnswerCur=BillingReads.GetStatementEdit(StatementCur.StatementNum);
+			}
+			catch(ApiException ex) {
+				Cursor=Cursors.Default;
+				MessageBox.Show(this,ex.Message);
+				return null;
+			}
+			if(StatementEditAnswerCur==null) {
+				Cursor=Cursors.Default;
+				MsgBox.Show(this,"The statement has been deleted");
+			}
+			return StatementEditAnswerCur;
+		}
 
 		///<summary>The guarantor and, null for none, who heads the super family.</summary>
 		private (OpenPmsDentalBusiness.Patient patientGuarantor,OpenPmsDentalBusiness.Patient? patientSuperHead) GetHeads() {
 			if(StatementEditAnswerCur!=null) {
 				return (StatementEditAnswerCur.Guarantor??new OpenPmsDentalBusiness.Patient(),StatementEditAnswerCur.SuperHead);//a record that is gone heads nothing
 			}
+			if(IsReadThroughApi && StatementCur.StatementNum!=0) {
+				StatementEditAnswer? statementEditAnswer=ReadStatementEdit();
+				return (statementEditAnswer?.Guarantor??new OpenPmsDentalBusiness.Patient(),statementEditAnswer?.SuperHead);
+			}
+			if(IsReadThroughApi && FamilyOfAccount!=null) {
+				return GetHeadsOfAccount(FamilyOfAccount);
+			}
 			OpenPmsDentalBusiness.Patient patientGuarantor=Patients.GetFamily(StatementCur.PatNum).ListPats[0];
 			return (patientGuarantor,Patients.GetPat(patientGuarantor.SuperFamily));
+		}
+
+		///<summary>The guarantor comes first in the Account's family. Only the head of a super family who is not in it is read.</summary>
+		private (OpenPmsDentalBusiness.Patient patientGuarantor,OpenPmsDentalBusiness.Patient? patientSuperHead) GetHeadsOfAccount(Family family) {
+			OpenPmsDentalBusiness.Patient patientGuarantor=family.ListPats[0];
+			if(patientGuarantor.SuperFamily==0) {
+				return (patientGuarantor,null);
+			}
+			OpenPmsDentalBusiness.Patient? patientSuperHead=family.ListPats.FirstOrDefault(x => x.PatNum==patientGuarantor.SuperFamily);
+			try {
+				return (patientGuarantor,patientSuperHead??ApiRows.Get<OpenPmsDentalBusiness.Patient>(patientGuarantor.SuperFamily));
+			}
+			catch(ApiException ex) {
+				MessageBox.Show(this,ex.Message);
+				return (patientGuarantor,null);//the box for the super family stays off
+			}
+		}
+
+		///<summary>The e-mail with the statement's document from the API attached. Its document is made already. True when it was sent.</summary>
+		private bool CreateEmailMessageFromApi(string attachPath,string fileName) {
+			OpenPmsDentalBusiness.Patient? patient=ReadStatementEdit()?.Patient;
+			if(patient==null) {
+				return false;
+			}
+			byte[]? pdf=GetPdfThroughApi(isFresh:false);
+			if(pdf==null) {
+				return false;
+			}
+			if(PrefC.AtoZfolderUsed==DataStorageType.LocalAtoZ) {
+				System.IO.File.WriteAllBytes(CodeBase.ODFileUtils.CombinePaths(attachPath,fileName),pdf);
+			}
+			else {
+				UI.ProgressWin progressWin=new UI.ProgressWin();
+				progressWin.StartingMessage="Uploading patient email...";
+				progressWin.ActionMain=() => CloudStorage.Upload(attachPath,fileName,pdf);
+				progressWin.ShowDialog();
+				if(progressWin.IsCancelled) {
+					return false;
+				}
+			}
+			return ShowEmailMessage(patient,attachPath,fileName);
 		}
 
 		///<summary>What was chosen for all; what differs between the statements, and was left so, is not in it.</summary>

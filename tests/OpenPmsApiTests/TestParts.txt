@@ -11,6 +11,7 @@
 1 OpenPmsApi.Tests.AppointmentsModuleTests
 1 OpenPmsApi.Tests.AppointmentsSaveTests
 1 OpenPmsApi.Tests.BillingListWindowTests
+1 OpenPmsApi.Tests.BillingWindowReadTests
 1 OpenPmsApi.Tests.ChartModuleTests
 1 OpenPmsApi.Tests.ClaimAttachReadTests
 1 OpenPmsApi.Tests.ClaimEditReadTests

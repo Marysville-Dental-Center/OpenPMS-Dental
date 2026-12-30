@@ -167,6 +167,20 @@ namespace OpenPmsDental {
 			return _accountModuleData!=null && patient!=null ? Patients.GetPat(patient.PatNum)??patient : patient!;
 		}
 
+		///<summary>READS-BILLING: a window that opens from here takes what this module has, when it was read through the API.</summary>
+		private void SetReads(FormRepeatChargeEdit formRepeatChargeEdit) {
+			if(_accountModuleData!=null) {
+				formRepeatChargeEdit.PatientOfAccount=_patient;
+				formRepeatChargeEdit.ListRepeatChargesOfAccount=_repeatChargeArray;
+			}
+		}
+
+		private void SetReads(FormStatementOptions formStatementOptions) {
+			if(_accountModuleData!=null) {
+				formStatementOptions.FamilyOfAccount=_family;
+			}
+		}
+
 		private Family GetFamilyWhole() {
 			return _accountModuleData!=null ? Patients.GetFamily(_patient.PatNum) : _family;
 		}

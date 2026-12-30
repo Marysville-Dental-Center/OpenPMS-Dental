@@ -472,7 +472,7 @@ namespace OpenPmsDental{
 
 		private void butPrint_Click(object sender,EventArgs e) {
 			//check if file is available to print if it was already created.  Does not affect first time printing.
-			if(StatementCur.DocNum!=0 && checkIsSent.Checked) {
+			if(StatementCur.DocNum!=0 && checkIsSent.Checked && !IsReadThroughApi) {//else the API has the file, and says so when it is not there
 				Patient patient=Patients.GetPat(StatementCur.PatNum);
 				string filePathPatImg=ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath());
 				string pathStatement=StoredFiles.TryGetPath(filePathPatImg,Documents.GetByNum(StatementCur.DocNum));
@@ -490,12 +490,11 @@ namespace OpenPmsDental{
 
 		private void butPrintSheets() {
 			_isStatementNew=false;//At this point, the statment will no longer be new. 
-			Patient patient = Patients.GetPat(StatementCur.PatNum);
 			if(StatementCur.DocNum!=0 && checkIsSent.Checked 
 				&& !StatementCur.IsInvoice)//Invoices are always recreated on the fly in order to show "Copy" when needed.
 			{
 				//launch existing archive pdf. User can click print from within Acrobat.
-				LaunchArchivedPdf(patient);
+				LaunchArchivedPdf();
 				DialogResult=DialogResult.OK;
 				return;
 			}
@@ -620,7 +619,6 @@ namespace OpenPmsDental{
 		private bool CreatePdfForSheet() {
 			_isStatementNew=false;//At this point, the statment will no longer be new. 
 			Cursor=Cursors.WaitCursor;
-			Patient patient=Patients.GetPat(StatementCur.PatNum);
 			SetBalancesAged();
 			if(!SaveToDb()) {
 				return false;
@@ -704,6 +702,9 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Could not create email because no AtoZ folder.");
 				return false;
 			}
+			if(IsReadThroughApi) {
+				return CreateEmailMessageFromApi(attachPath,fileName);
+			}
 			Patient patient=Patients.GetPat(StatementCur.PatNum);
 			string oldPath=StoredFiles.TryGetPath(ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath()),Documents.GetByNum(StatementCur.DocNum));
 			if(oldPath==null) {
@@ -736,13 +737,18 @@ namespace OpenPmsDental{
 				//Upload was successful
 			}
 			//Process.Start(filePathAndName);
+			return ShowEmailMessage(patient,attachPath,fileName);
+		}
+
+		///<summary>The e-mail with the statement attached, which is in the folder of attachments already. True when it was sent.</summary>
+		private bool ShowEmailMessage(Patient patient,string attachPath,string fileName) {
 			EmailMessage emailMessage=Statements.GetEmailMessageForStatement(StatementCur,patient,isExcludeTransfers:checkExcludeTxfr.Checked);
 			EmailAttach emailAttach=new EmailAttach();
 			emailAttach.DisplayedFileName=Statements.GetEmailPdfDisplayName(patient);//25.3: "Statement_LastName.pdf"
 			emailAttach.ActualFileName=fileName;
 			emailMessage.Attachments.Add(emailAttach);
 			if(checkExportCSV.Checked) {
-				rnd=new Random();
+				Random rnd=new Random();
 				string csvFileName=DateTime.Now.ToString("yyyyMMdd")+"_"+DateTime.Now.TimeOfDay.Ticks.ToString()+rnd.Next(1000).ToString()+".csv";
 				string csvPathAndName=ODFileUtils.CombinePaths(attachPath,csvFileName);
 				string csvFilePath=Statements.SaveStatementAsCSV(StatementCur,checkExcludeTxfr.Checked);
@@ -780,7 +786,6 @@ namespace OpenPmsDental{
 		}
 
 		private void butPreviewSheets() {
-			Patient patient = Patients.GetPat(StatementCur.PatNum);
 			if(StatementCur.DocNum!=0 && checkIsSent.Checked) {//initiallySent && checkIsSent.Checked){
 				BillingUseElectronicEnum electronicBillingType=PrefC.GetEnum<BillingUseElectronicEnum>(PrefName.BillingUseElectronic);
 				if(StatementCur.Mode_==StatementMode.Electronic && electronicBillingType.In(BillingUseElectronicEnum.EHG,BillingUseElectronicEnum.ClaimX) && !PrefC.GetBool(PrefName.BillingElectCreatePDF)) {
@@ -788,7 +793,7 @@ namespace OpenPmsDental{
 					return;
 				}
 				else {
-					LaunchArchivedPdf(patient);
+					LaunchArchivedPdf();
 				}
 				return;
 			}
@@ -942,7 +947,7 @@ namespace OpenPmsDental{
 		}
 
 		///<summary>Opens the saved PDF for the document.</summary>
-		private void LaunchArchivedPdf(Patient patient) {
+		private void LaunchArchivedPdf() {
 			if(StatementRunL.IsApiWay()) {
 				//SP-STMT: the statement's document from the OpenPMS API (getStatementPdf), in the program's PDF preview.
 				byte[] pdf=GetPdfThroughApi(isFresh:false);
@@ -951,7 +956,7 @@ namespace OpenPmsDental{
 				}
 				return;
 			}
-			string filePathPatFolder=ImageStore.GetPatientFolder(patient,ImageStore.GetPreferredAtoZpath());
+			string filePathPatFolder=ImageStore.GetPatientFolder(Patients.GetPat(StatementCur.PatNum),ImageStore.GetPreferredAtoZpath());
 			Document document=Documents.GetByNum(StatementCur.DocNum);
 			string fileName=StoredFiles.TryGetPath(filePathPatFolder,document);
 			if(fileName==null || !FileAtoZ.Exists(fileName)) {
@@ -1429,7 +1434,11 @@ namespace OpenPmsDental{
 				Statements.SetServiceDateView(StatementCur,checkServiceDateView.Checked);//Open Dental 26.1 (M2-SDV). Off for types that cannot use it.
 				StatementCur.DateRangeFrom=PIn.Date(textDateStart.Text);//handles blank
 				StatementCur.ShowTransSinceBalZero=checkBoxBillShowTransSinceZero.Checked;//Remembered per statement since Open Dental 25.2.
-				Statements.ApplyShowTransSinceBalZero(StatementCur,checkSuperStatement.Checked);//Only when the statement's own setting is on.
+				//Only when the statement's own setting is on.
+				bool isSinceBalZero=IsReadThroughApi && StatementCur.ShowTransSinceBalZero;//the API works out the first day, with the save
+				if(!isSinceBalZero) {
+					Statements.ApplyShowTransSinceBalZero(StatementCur,checkSuperStatement.Checked);
+				}
 				if(textDateEnd.Text==""){
 					StatementCur.DateRangeTo=new DateTime(2200,1,1);//max val
 				}
@@ -1440,14 +1449,21 @@ namespace OpenPmsDental{
 				StatementCur.NoteBold=textNoteBold.Text;
 				StatementCur.IsInvoiceCopy=checkIsInvoiceCopy.Checked;
 				//Since Open Dental 25.1 an invoice stores its adjustment total in InsEst. Insert and Update store it too; this keeps StatementCur in step.
-				Statements.SetInvoiceAdjustmentTotal(StatementCur);
+				if(!IsReadThroughApi) {//the API's answer to the save has it
+					Statements.SetInvoiceAdjustmentTotal(StatementCur);
+				}
 				try {
 					if(StatementCur.IsInvoice || !StatementCur.IsNew) {
-						Statements.Update(StatementCur);
+						if(isSinceBalZero) {
+							OpenPmsDentalBusiness.Api.ApiStatements.Update(StatementCur,isSinceBalZero:true);
+						}
+						else {
+							Statements.Update(StatementCur);
+						}
 						StatementCur.IsNew=false;
 					}
 					else {//not an invoice and IsNew so insert
-						StatementCur.StatementNum=Statements.Insert(StatementCur);
+						StatementCur.StatementNum=isSinceBalZero ? OpenPmsDentalBusiness.Api.ApiStatements.Create(StatementCur,isSinceBalZero:true) : Statements.Insert(StatementCur);
 						textInvoiceNum.Text=StatementCur.StatementNum.ToString();
 						StatementCur.IsNew=false;//so that if we run this again, it will not do a second insert.
 					}

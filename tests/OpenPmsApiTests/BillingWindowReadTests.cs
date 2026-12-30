@@ -1,0 +1,219 @@
+﻿// READS-BILLING (docs/port-notes/READS-BILLING.md): the window of a repeating charge and the Statement window, from a scratch database and through the stand-in of the OpenPMS
+// API over the same rows: the same texts and picture, and no question to the database. Synthetic data only.
+// Licensed under the GNU Affero General Public License, version 3 or later. See LICENSE in the repository root.
+#nullable enable
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.IO;
+using System.Linq;
+using System.Text.Json.Nodes;
+using System.Windows.Forms;
+using BPROCTests;
+using GroupNoteTests;
+using Microsoft.VisualStudio.TestTools.UnitTesting;
+using OpenPmsDental;
+using OpenPmsDentalBusiness.Api;
+using OpenPmsDentalBusiness.Api.Rows;
+using B=OpenPmsDentalBusiness;
+using Crud=OpenPmsDentalBusiness.Crud;
+
+namespace OpenPmsApi.Tests {
+	[TestClass]
+	public class BillingWindowReadTests {
+		private static readonly string _dbName=ScratchDb.NewName();
+		private static string? _skipReason;
+		private static string _folderTemp="";
+		///<summary>Heads the super family, in a family of their own.</summary>
+		private static B.Patient _patientSuperHead=null!;
+		private static B.Patient _patientGuarantor=null!;
+		private static B.Patient _patient=null!;
+		private static B.RepeatCharge _repeatChargeOver=null!;
+		private static B.RepeatCharge _repeatChargeActive=null!;
+		private static B.Statement _statement=null!;
+
+		#region The practice
+		[ClassInitialize]
+		public static void ClassInitialize(TestContext testContext) {
+			_skipReason=ScratchDb.GetSkipReason();
+			if(_skipReason!=null) {
+				return;
+			}
+			if(!B.Prefs.DictIsNull()) {
+				B.Prefs.ClearCache();//the tests without a database may have filled it with a few values
+			}
+			_folderTemp=Directory.CreateTempSubdirectory("OpmsBillingWindows").FullName;
+			B.LocalWindowSizes.PathOverride=Path.Combine(_folderTemp,"WindowSizes.txt");//not this computer's own
+			ScratchDb.Create(_dbName);
+			B.Cache.Refresh(B.InvalidType.AllLocal);
+			B.Prefs.UpdateBoolNoCache(B.PrefName.ShowFeatureSuperfamilies,true);
+			B.Prefs.UpdateBoolNoCache(B.PrefName.BillingUseBillingCycleDay,true);
+			_patientSuperHead=AddPatient("Hanna",0,0,1);
+			_patientSuperHead.SuperFamily=_patientSuperHead.PatNum;
+			Crud.PatientCrud.Update(_patientSuperHead);
+			_patientGuarantor=AddPatient("Anna",0,_patientSuperHead.PatNum,17);
+			_patient=AddPatient("Ben",_patientGuarantor.PatNum,_patientSuperHead.PatNum,12);
+			_repeatChargeOver=AddRepeatCharge(DateTime.Today.AddYears(-2),DateTime.Today.AddYears(-1));
+			_repeatChargeActive=AddRepeatCharge(DateTime.Today.AddYears(-1),DateTime.MinValue);
+			_statement=new B.Statement { PatNum=_patientGuarantor.PatNum,DateSent=DateTime.Today,DateRangeFrom=new DateTime(2026,1,1),DateRangeTo=new DateTime(2200,1,1),Note="Thank you",NoteBold="",
+				Mode_=B.StatementMode.Mail,Intermingled=true,SuperFamily=_patientSuperHead.PatNum,StatementType=B.StmtType.NotSet };
+			_statement.StatementNum=Crud.StatementCrud.Insert(_statement);
+			B.Cache.Refresh(B.InvalidType.AllLocal);
+		}
+
+		[ClassCleanup]
+		public static void ClassCleanup() {
+			PracticeClock.FuncGetPracticeTimeOverride=null;
+			if(_skipReason==null) {
+				ScratchDb.Drop(_dbName);
+				B.LocalWindowSizes.PathOverride=null;
+				Directory.Delete(_folderTemp,recursive:true);
+			}
+			B.Prefs.ClearCache();//the other tests of this assembly have no database
+			B.Security.CurUser=null;
+		}
+
+		[TestInitialize]
+		public void TestInitialize() {
+			if(_skipReason!=null) {
+				Assert.Inconclusive(_skipReason);
+			}
+			ClaimWindowRig.UsePracticeTime();
+			ApiStatements.FuncGetSessionOverride=() => ApiRows.FuncGetSessionOverride!();//the kit's
+		}
+
+		[TestCleanup]
+		public void TestCleanup() {
+			ApiStatements.FuncGetSessionOverride=null;
+		}
+
+		private static B.Patient AddPatient(string fName,long guarantor,long superFamily,int billingCycleDay) {
+			B.Patient patient=new B.Patient { LName="Sampleton",FName=fName,PatStatus=B.PatientStatus.Patient,PriProv=B.Providers.GetFirstOrDefault(x => !x.IsHidden).ProvNum,HasSuperBilling=true,
+				SuperFamily=superFamily,BillingCycleDay=billingCycleDay,BillingType=B.Defs.GetDefsForCategory(B.DefCat.BillingTypes,true)[0].DefNum };
+			patient.PatNum=Crud.PatientCrud.Insert(patient);
+			patient.Guarantor=guarantor==0 ? patient.PatNum : guarantor;
+			Crud.PatientCrud.Update(patient);
+			return patient;
+		}
+
+		private static B.RepeatCharge AddRepeatCharge(DateTime dateStart,DateTime dateStop) {
+			B.RepeatCharge repeatCharge=new B.RepeatCharge { PatNum=_patient.PatNum,ProcCode=B.ProcedureCodes.GetWhere(x => x.Descript!="").First().ProcCode,ChargeAmt=42.5,DateStart=dateStart,DateStop=dateStop,
+				Note="Sample note",IsEnabled=true };
+			repeatCharge.RepeatChargeNum=Crud.RepeatChargeCrud.Insert(repeatCharge);
+			return repeatCharge;
+		}
+		#endregion The practice
+
+		#region The stand-in
+		///<summary>getStatementEdit, and the rows of patients one by one, as the database had them.</summary>
+		private sealed class BillingPractice:ScreenPractice {
+			private readonly List<B.Patient> _listPatients;
+
+			public BillingPractice(FakeApiServer fakeApiServer):base(fakeApiServer) {
+				_listPatients=Crud.PatientCrud.SelectMany("SELECT * FROM patient ORDER BY PatNum");
+			}
+
+			protected override bool IsOfScreen(string path) {
+				return path.StartsWith("/api/v1/statements/",StringComparison.Ordinal) || path.StartsWith("/api/v1/patients/",StringComparison.Ordinal);
+			}
+
+			protected override JsonObject? Make(string path,Dictionary<string,string> dictQuery,JsonObject? jsonObjectSaved) {
+				string[] arrayParts=path.Split('/');
+				if(arrayParts[3]=="patients") {
+					B.Patient? patient=_listPatients.Find(x => x.PatNum.ToString()==arrayParts[4]);
+					return patient==null ? null : ApiRowValues.ToJson(ApiRowTables.Get<B.Patient>(),patient);
+				}
+				if(arrayParts[4]!=_statement.StatementNum.ToString()) {
+					return null;
+				}
+				B.Patient patientStatement=_listPatients.Find(x => x.PatNum==_statement.PatNum)!;
+				B.Patient patientGuarantor=_listPatients.Find(x => x.PatNum==patientStatement.Guarantor)!;
+				JsonObject? toHead(B.Patient? patient) => patient==null ? null : new JsonObject { ["PatNum"]=patient.PatNum,["SuperFamily"]=patient.SuperFamily,["HasSuperBilling"]=patient.HasSuperBilling };
+				return new JsonObject {
+					["Statement"]=new JsonObject { ["StatementNum"]=_statement.StatementNum,["PatNum"]=_statement.PatNum,["ETag"]="\"s1\"",["DateSent"]=_statement.DateSent.ToString("yyyy-MM-dd"),["DateRangeFrom"]="2026-01-01",
+						["DateRangeTo"]=null,["Note"]=_statement.Note,["Mode_"]="Mail",["IsSent"]=false,["SuperFamily"]=_statement.SuperFamily,["DocNum"]=null,["StatementType"]="NotSet" },
+					["Patient"]=new JsonObject { ["PatNum"]=patientStatement.PatNum,["LName"]=patientStatement.LName,["FName"]=patientStatement.FName,["MiddleI"]="",["Preferred"]="",["Salutation"]="",["Email"]="",
+						["ClinicNum"]=null,["PriProv"]=patientStatement.PriProv,["BillingType"]=patientStatement.BillingType,["Guarantor"]=patientStatement.Guarantor },
+					["Guarantor"]=toHead(patientGuarantor),["SuperHead"]=toHead(_listPatients.Find(x => x.PatNum==patientGuarantor.SuperFamily)),["Document"]=null,
+					["Covers"]=new JsonObject { ["PatNums"]=new JsonArray(patientStatement.PatNum) } };
+			}
+		}
+
+		private sealed class Rig:ClaimWindowRig {
+			public Rig(bool isApi):base(_dbName,isApi) {
+				if(isApi) {
+					Route(x => new BillingPractice(x));
+					ApiRouting.FuncIsReadRoutedOverride=x => x==ApiArea.Statements || x==ApiArea.Ledger;
+				}
+				ApiRouting.FuncIsRoutedOverride=x => x==ApiArea.Statements;//as in the program, where the statements are always the API's
+				SignIn();
+			}
+
+			///<summary>Shows the window. Returns what it asked the database meanwhile.</summary>
+			public List<string> Show(Form form) {
+				return Listen(() => {
+					ShowAway(form);
+					Pump(100);
+				});
+			}
+		}
+		#endregion The stand-in
+
+		private static void AssertSame(Func<bool,Form> funcMake,string what,string[] arrayCalls,params string[] arrayTexts) {
+			List<(string text,Bitmap bitmap)> listShown=new List<(string,Bitmap)>();
+			foreach(bool isApi in new[] { false,true }) {
+				using Rig rig=new Rig(isApi);
+				List<string> listCommands=rig.Show(funcMake(isApi));
+				if(isApi) {
+					Assert.AreEqual("",string.Join("\n",listCommands),what);
+					Assert.AreEqual(string.Join(" | ",arrayCalls),string.Join(" | ",rig.TakeCalls()),what);
+				}
+				rig.Draw().Dispose();//the first picture of a process can differ from its own second one
+				listShown.Add((rig.GetText(),rig.Draw()));
+			}
+			Assert.AreEqual(listShown[0].text,listShown[1].text,what);
+			Assert.AreEqual("",ClaimWindowRig.Compare(listShown[0].bitmap,listShown[1].bitmap),what);
+			foreach(string text in arrayTexts) {
+				StringAssert.Contains(listShown[1].text,text,what);
+			}
+			listShown.ForEach(x => x.bitmap.Dispose());
+		}
+
+		///<summary>The patient and their charges are the Account's: nothing is asked.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void ARepeatingCharge_TakesWhatTheAccountHas() {
+			WindowRig.Run(() => {
+				Form make(bool isApi) => new FormRepeatChargeEdit(_repeatChargeActive.Copy()) { PatientOfAccount=isApi ? _patient : null,
+					ListRepeatChargesOfAccount=isApi ? new[] { _repeatChargeOver,_repeatChargeActive } : new B.RepeatCharge[0] };
+				AssertSame(make,"a charge",new string[0],"textBillingDay: 12","textChargeAmt: 42.50");
+				foreach(bool isApi in new[] { false,true }) {
+					using Rig rig=new Rig(isApi);
+					foreach((B.RepeatCharge[] arrayCharges,bool isActive) in new[] { (new[] { _repeatChargeOver,_repeatChargeActive },true),(new[] { _repeatChargeOver },false) }) {
+						if(!isApi && !isActive) {
+							continue;//the database has both
+						}
+						using FormRepeatChargeEdit formRepeatChargeEdit=new FormRepeatChargeEdit(new B.RepeatCharge { PatNum=_patient.PatNum }) { PatientOfAccount=isApi ? _patient : null,ListRepeatChargesOfAccount=arrayCharges };
+						Assert.AreEqual(isActive,(bool)typeof(FormRepeatChargeEdit).GetMethod("HasActiveCharge",System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(formRepeatChargeEdit,null)!);
+					}
+				}
+			});
+		}
+
+		///<summary>A stored one brings who heads the family and the super family in one answer. For one that is not stored yet the family is the Account's, and only a head from another family is read.</summary>
+		[TestMethod]
+		[Timeout(180000)]
+		public void AStatement_BringsItsHeads() {
+			List<string> listMessages=WindowRig.Run(() => {
+				AssertSame(_ => new FormStatementOptions { StatementCur=_statement.Copy() },"stored",new[] { "GET /statements/"+_statement.StatementNum+"/Edit" },"checkSuperStatement: Send to super family True");
+				B.Family family=new B.Family(new List<B.Patient> { _patientGuarantor,_patient });
+				B.Statement makeNew() => new B.Statement { PatNum=_patientGuarantor.PatNum,DateSent=DateTime.Today,DateRangeTo=new DateTime(2200,1,1),Note="",NoteBold="",IsNew=true };
+				AssertSame(isApi => new FormStatementOptions { StatementCur=makeNew(),FamilyOfAccount=isApi ? family : null },"new",new[] { "GET /patients/"+_patientSuperHead.PatNum });
+				B.Family familyOfHead=new B.Family(new List<B.Patient> { _patientSuperHead });
+				AssertSame(isApi => new FormStatementOptions { StatementCur=new B.Statement { PatNum=_patientSuperHead.PatNum,DateSent=DateTime.Today,DateRangeTo=new DateTime(2200,1,1),Note="",NoteBold="",IsNew=true },
+					FamilyOfAccount=isApi ? familyOfHead : null },"new, of the head",new string[0]);
+			});
+			Assert.AreEqual("",string.Join(" | ",listMessages));
+		}
+	}
+}

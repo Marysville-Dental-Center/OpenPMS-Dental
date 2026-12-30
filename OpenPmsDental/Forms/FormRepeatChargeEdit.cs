@@ -137,9 +137,9 @@ namespace OpenPmsDental{
 				checkCreatesClaim.Enabled=false;
 				checkIsEnabled.Enabled=false;
 			}
-			Patient patient=Patients.GetPat(_repeatCharge.PatNum);//pat should never be null. If it is, this will fail.
+			Patient patient=GetPatient();//pat should never be null. If it is, this will fail.
 			//If this is a new repeat charge and no other active repeat charges exist, set the billing cycle day to today
-			if(IsNew && !RepeatCharges.ActiveRepeatChargeExists(_repeatCharge.PatNum)) {
+			if(IsNew && !HasActiveCharge()) {
 				textBillingDay.Text=DateTime.Today.Day.ToString();
 			}
 			else {
@@ -196,7 +196,7 @@ namespace OpenPmsDental{
 
 		private void SetPatient() {
 			//Set the title bar to show the patient's name much like the main screen does.
-			Text+=" - "+Patients.GetLim(_repeatCharge.PatNum).GetNameLF();
+			Text+=" - "+(PatientOfAccount?.PatNum==_repeatCharge.PatNum ? PatientOfAccount : Patients.GetLim(_repeatCharge.PatNum)).GetNameLF();
 			textPatNum.Text=_repeatCharge.PatNum.ToString();
 		}
 
@@ -448,7 +448,7 @@ namespace OpenPmsDental{
 				MsgBox.Show(this,"Repeating charges are not backdated (Preferences, Account, Rec and Rep Charges).  No charge will be posted for a billing "
 					+"date before today; the first charge is posted on the next billing date.");
 			}
-			Patient patientOldChange=Patients.GetPat(_repeatCharge.PatNum);
+			Patient patientOldChange=GetPatient();
 			Patient patientNewChange=patientOldChange.Copy();
 			if(patientNewChange.PatStatus==PatientStatus.Deleted) {
 				MsgBox.Show("Patient has been deleted by another user.");

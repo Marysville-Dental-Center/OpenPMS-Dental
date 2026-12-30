@@ -120,8 +120,8 @@ namespace OpenPmsDentalBusiness.Api {
 
 		#region Statements
 		///<summary>createStatement: the statement as the program built it; the API sets what it computes (the balances, the invoice's adjustment total).
-		///Sets and returns its StatementNum.</summary>
-		public static long Create(DbStatement statement) {
+		///Sets and returns its StatementNum. isSinceBalZero: the API works out the first day (since when the account owes something), and it comes back into statement.</summary>
+		public static long Create(DbStatement statement,bool isSinceBalZero=false) {
 			StatementNew statementNew=new StatementNew {
 				PatNum=statement.PatNum,
 				SuperFamily=statement.SuperFamily,
@@ -146,8 +146,12 @@ namespace OpenPmsDentalBusiness.Api {
 				ShowTransSinceBalZero=statement.ShowTransSinceBalZero,
 				IsServiceDateView=statement.IsServiceDateView,
 			};
+			if(isSinceBalZero) {
+				statementNew.IsSinceBalZero=true;
+				statementNew.DateRangeFrom=null;
+			}
 			Statement statementApi=Send<Statement>(new ApiCall(ApiOperations.CreateStatement) { Body=statementNew }).Value!;
-			CopyComputed(statementApi,statement);
+			CopyComputed(statementApi,statement,isSinceBalZero);
 			statement.StatementNum=statementApi.StatementNum??0;
 			return statement.StatementNum;
 		}
@@ -158,14 +162,19 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		///<summary>updateStatement with every field the program edits (never DocNum: a document is filed or removed by its own operations). Read first
-		///for its ETag. The values the API computes come back into statement.</summary>
-		public static void Update(DbStatement statement) {
+		///for its ETag. The values the API computes come back into statement; with isSinceBalZero the first day too.</summary>
+		public static void Update(DbStatement statement,bool isSinceBalZero=false) {
 			ApiResponse<Statement> apiResponseRead=Send<Statement>(new ApiCall(ApiOperations.GetStatement) { PathValues=PathStatement(statement.StatementNum) });
 			StatementChange statementChange=ToUpdate(statement,out List<string> listNullFields);
+			if(isSinceBalZero) {
+				statementChange.IsSinceBalZero=true;
+				statementChange.DateRangeFrom=null;
+				listNullFields.Remove(nameof(StatementChange.DateRangeFrom));//left out: the API takes one or the other
+			}
 			try {
 				Statement statementApi=Send<Statement>(new ApiCall(ApiOperations.UpdateStatement) { PathValues=PathStatement(statement.StatementNum),
 					Body=statementChange,NullFields=listNullFields,IfMatch=apiResponseRead.ETag }).Value!;
-				CopyComputed(statementApi,statement);
+				CopyComputed(statementApi,statement,isSinceBalZero);
 			}
 			catch(ApiPreconditionFailedException ex) {
 				throw new ApiPreconditionFailedException(ex.OperationId,ex.Code,ex.RequestId,"statement");
@@ -651,7 +660,10 @@ namespace OpenPmsDentalBusiness.Api {
 		}
 
 		///<summary>The values the API computes (balances, the invoice's adjustment total) into the program's statement.</summary>
-		private static void CopyComputed(Statement statement,DbStatement statementDb) {
+		private static void CopyComputed(Statement statement,DbStatement statementDb,bool isSinceBalZero=false) {
+			if(isSinceBalZero) {
+				statementDb.DateRangeFrom=statement.DateRangeFrom?.ToDateTime(TimeOnly.MinValue)??statementDb.DateRangeFrom;
+			}
 			statementDb.IsBalValid=statement.IsBalValid??statementDb.IsBalValid;
 			statementDb.InsEst=statement.InsEst==null ? statementDb.InsEst : (double)statement.InsEst.Value;
 			statementDb.BalTotal=statement.BalTotal==null ? statementDb.BalTotal : (double)statement.BalTotal.Value;
