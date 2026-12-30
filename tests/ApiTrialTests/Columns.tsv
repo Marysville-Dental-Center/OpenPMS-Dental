@@ -105,6 +105,9 @@ signalod	FKey	Reference	IType=90	tasklist	InvalidType.TaskList
 securitylog	FKey	Reference	PermType=TaskEdit	task	the key named by the permission
 securitylog	FKey	Reference	PermType=TaskDelete	task	the key named by the permission
 securitylog	FKey	Reference	PermType=TaskReminderPopup	task	the key named by the permission
+forkrecordlock	DateTimeSeen	TimeBefore			now, or as long ago as the action needs
+forkrecordlock	DateTimeTaken	TimeBefore			now, or as long ago as the action needs
+forkrecordlock	RecordNum	Reference		claim	the claim that somebody has open in Edit Claim
 task	KeyNum	Reference	ObjectType=1	patient	TaskObjectType
 task	KeyNum	Reference	ObjectType=2	appointment	TaskObjectType
 taskhist	KeyNum	Reference	ObjectType=1	patient	TaskObjectType

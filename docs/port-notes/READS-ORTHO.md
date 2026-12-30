@@ -151,6 +151,8 @@ Every column of FOA has its field, and so has what a claim is made from. Differe
 
 OB1 and OB2 are fixed in the reads from the database: `OrthoAutoClaimListDbTests`. OB3: `OrthoCaseWindowTests`.
 
+**A case whose schedule row is gone** (old data): through the API Edit Ortho Case opens with empty amounts, and Save makes a new schedule with what was typed. From the database the window can't be opened for such a case; that is left as it is, since this way of reading ends with the release that routes the area.
+
 # Part 7. Not read
 
 How the claims are made from the list; the medical and vaccine windows ([api-reads, section 11](../specs/api-reads.md#11-order-and-packages)); the printed Ortho Chart and its sheets; `orthochartlog`, which is a log for the program's makers. No size is written here before a measure: a chart of several years with 20 columns is the one to measure.

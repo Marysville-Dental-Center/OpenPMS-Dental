@@ -87,7 +87,7 @@ namespace ApiTrialTests.Reads {
 				return ShowCase(null,null,Array.Empty<(OrthoProcLink,DbProcedure)>(),0,false);
 			}
 			OrthoPlanLink? orthoPlanLinkSchedule=OrthoPlanLinks.GetOneForOrthoCaseByType(orthoCaseNum,OrthoPlanLinkType.OrthoSchedule);
-			return ShowCase(orthoCase,orthoPlanLinkSchedule==null ? new DbOrthoSchedule() : OrthoSchedules.GetOne(orthoPlanLinkSchedule.FKey),
+			return ShowCase(orthoCase,orthoPlanLinkSchedule==null ? new DbOrthoSchedule() : OrthoSchedules.GetOne(orthoPlanLinkSchedule.FKey)??new DbOrthoSchedule(),//gone: the window has an empty one
 				OrthoProcLinks.GetManyByOrthoCase(orthoCaseNum).OrderBy(x => x.OrthoProcLinkNum).Select(x => (x,Procedures.GetOneProc(x.ProcNum,false))).Where(x => x.Item2.ProcNum!=0),
 				OrthoPlanLinks.GetOneForOrthoCaseByType(orthoCaseNum,OrthoPlanLinkType.PatPayPlan)?.FKey??0,PatPlans.GetPatPlansForPat(orthoCase.PatNum).Count>1);
 		}

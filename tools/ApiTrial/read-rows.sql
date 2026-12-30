@@ -96,3 +96,11 @@ INSERT INTO carecreditwebresponse (CareCreditWebResponseNum,PatNum,PayNum,RefNum
   (8000086,8000084,0,'sample-12',0,'ErrorAcknowledged',@readday-INTERVAL 20 DAY,@readday-INTERVAL 19 DAY,'0001-01-01',@readday-INTERVAL 20 DAY,6000002,'Batch','None','',1);
 -- READS-TP: two procedures with a lingual surface that is a Class V
 INSERT IGNORE INTO proclingualclassv (ProcNum) SELECT ProcNum FROM procedurelog WHERE Surf='L' AND ProcStatus!=6 ORDER BY ProcNum DESC LIMIT 2;
+/* Two group notes whose procedures are all there: one with an earlier and a signed note, one that is locked. */
+SET @readgroup=(SELECT MIN(CodeNum) FROM procedurecode WHERE ProcCode='~GRP~');
+INSERT INTO procedurelog (ProcNum,PatNum,ProcDate,ProcFee,ProcStatus,ProvNum,ClinicNum,CodeNum,ToothNum,Surf,UnitQty,DateEntryC,IsLocked) VALUES
+  (8000087,8000081,@readday-INTERVAL 40 DAY,40,2,1,6000001,@readcode,'14','MO',1,@readday-INTERVAL 40 DAY,0),(8000088,8000081,@readday-INTERVAL 40 DAY,0,3,1,6000001,@readgroup,'','',1,@readday-INTERVAL 40 DAY,0),
+  (8000089,8000083,@readday-INTERVAL 38 DAY,0,3,1,6000002,@readgroup,'','',1,@readday-INTERVAL 38 DAY,1);
+INSERT INTO procgroupitem (ProcGroupItemNum,ProcNum,GroupNum) VALUES (8000081,8000081,8000088),(8000082,8000087,8000088),(8000083,8000083,8000089);
+INSERT INTO procnote (ProcNoteNum,PatNum,ProcNum,EntryDateTime,UserNum,Note,SigIsTopaz,Signature) VALUES (8000081,8000081,8000088,@readday-INTERVAL 40 DAY+INTERVAL 600 MINUTE,6000001,'Sample note, first',0,''),
+  (8000082,8000081,8000088,@readday-INTERVAL 40 DAY+INTERVAL 620 MINUTE,6000001,'Sample note, changed',0,'Sample signature'),(8000083,8000083,8000089,@readday-INTERVAL 38 DAY+INTERVAL 600 MINUTE,6000001,'Sample note of a locked group',0,'');

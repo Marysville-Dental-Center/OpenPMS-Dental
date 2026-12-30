@@ -126,7 +126,7 @@ namespace ApiTrialTests.Reads {
 		}
 
 		private static DataSet ShowMedicalDirect(long patNum) {
-			SecurityLogs.MakeLogEntry(EnumPermType.MedicalInfoViewed,patNum,"");
+			SecurityLogs.MakeLogEntry(EnumPermType.MedicalInfoViewed,patNum,"Patient medical information viewed");//as FormMedical
 			Patient patient=Patients.GetPat(patNum);
 			PatientNote patientNote=PatientNotes.Refresh(patNum,patient.Guarantor);
 			(EhrMeasureEvent? ehrMeasureEvent,long ehrNotPerformedNum)=MedicalHistoryDirect.GetDocumentedToday(patNum);
