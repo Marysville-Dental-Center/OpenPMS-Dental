@@ -7,6 +7,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Reflection;
+using System.Reflection.Emit;
 using Microsoft.VisualStudio.TestTools.UnitTesting;
 using OpenPmsDentalBusiness.Api.Rows;
 using B=OpenPmsDentalBusiness;
@@ -54,6 +55,33 @@ namespace OpenPmsApi.Tests {
 			}
 		}
 
+		///<summary>The instructions by their number; those of two bytes begin with 0xFE.</summary>
+		private static readonly Dictionary<int,OpCode> _dictOpCodes=typeof(OpCodes).GetFields(BindingFlags.Public|BindingFlags.Static).Select(x => x.GetValue(null)).OfType<OpCode>()
+			.ToDictionary(x => x.Value&0xFFFF);
+
+		///<summary>The numbers of the methods that the code calls. One instruction after the other: the bytes of a number or a jump can look like a call.</summary>
+		private static IEnumerable<int> GetCalled(byte[] arrayIL) {
+			int i=0;
+			while(i<arrayIL.Length) {
+				OpCode opCode=_dictOpCodes[arrayIL[i]==0xFE ? 0xFE00|arrayIL[i+1] : arrayIL[i]];
+				i+=opCode.Size;
+				if(opCode==OpCodes.Call || opCode==OpCodes.Callvirt) {
+					yield return BitConverter.ToInt32(arrayIL,i);
+				}
+				i+=opCode.OperandType switch {
+					OperandType.InlineNone => 0,
+					OperandType.ShortInlineBrTarget => 1,
+					OperandType.ShortInlineI => 1,
+					OperandType.ShortInlineVar => 1,
+					OperandType.InlineVar => 2,
+					OperandType.InlineI8 => 8,
+					OperandType.InlineR => 8,
+					OperandType.InlineSwitch => 4+4*BitConverter.ToInt32(arrayIL,i),
+					_ => 4
+				};
+			}
+		}
+
 		private static IEnumerable<Type> GetTypes(Assembly assembly) {
 			try {
 				return assembly.GetTypes();
@@ -76,8 +104,8 @@ namespace OpenPmsApi.Tests {
 					}
 					foreach(MethodBase methodBase in type.GetMethods(ALL).Cast<MethodBase>().Concat(type.GetConstructors(ALL))) {
 						byte[]? arrayIL=methodBase.GetMethodBody()?.GetILAsByteArray();
-						for(int i=0;arrayIL!=null && i+4<arrayIL.Length;i++) {
-							if((arrayIL[i]==0x28 || arrayIL[i]==0x6F) && dictTokens.TryGetValue(BitConverter.ToInt32(arrayIL,i+1),out string? column)) {//call, callvirt
+						foreach(int token in arrayIL==null ? Enumerable.Empty<int>() : GetCalled(arrayIL)) {
+							if(dictTokens.TryGetValue(token,out string? column)) {
 								sortedSetReaders.Add(column+"\t"+typeOutermost.Name);
 							}
 						}

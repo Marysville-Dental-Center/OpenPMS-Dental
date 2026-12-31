@@ -442,7 +442,7 @@ namespace OpenPmsApi.Tests {
 			rig.Practice.DictLists[ListsPractice.LABCASES]=x => MakeLabCases(x,"K4","K1");
 			rig.Practice.DictLists[ListsPractice.CONFIRMATIONS]=x => MakeConfirmations(x,"C1","C2");
 			rig.AssertWaitsForItsList(() => new FormUnsched(),"FormUnsched_Load",x => { },"_apiList","FillGrid","butPrint_Click");
-			rig.AssertWaitsForItsList(() => new FormTrackNext(),"FormTrackNext_Load",x => { },"_apiList","FillGrid","butPrint_Click");
+			rig.AssertWaitsForItsList(() => new FormTrackNext(),"FormTrackNext_Load",x => { },"_apiList","RefreshAptList","butPrint_Click");
 			rig.AssertWaitsForItsList(() => new FormASAP(),"FormASAP_Load",x => { },"_apiListAppts","FillGridAppts","butPrint_Click");
 			rig.AssertWaitsForItsList(() => new FormLabCases(),"FormLabCases_Load",x => SetDays(x),"_apiList","FillGrid","butPrint_Click");
 			rig.AssertWaitsForItsList(() => new FormConfirmList(),"FormConfirmList_Load",x => SetDays(x),"_apiList","FillMain","butReport_Click","butLabels_Click","butPostcards_Click","butEmail_Click","butText_Click",

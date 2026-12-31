@@ -42,7 +42,8 @@ namespace BPROCTests {
 						}
 						if(!hashSetFormsLeft.Contains(form)) {
 							form.Close();
-							if(!form.IsDisposed && form.Visible) {//a box with Yes and No has nothing that its close box would mean, as Windows' own: the answer is No
+							//A box with Yes and No has nothing that its close box would mean, as Windows' own: the answer is No. One that took the Close is still visible here, with its result.
+							if(!form.IsDisposed && form.Visible && form.DialogResult==DialogResult.None) {
 								GetControls(form).OfType<Button>().FirstOrDefault(x => x.Text=="&No")?.PerformClick();
 							}
 						}
