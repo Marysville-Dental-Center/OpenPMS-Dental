@@ -31,8 +31,9 @@ Rules for every session in this repository. They override defaults. Owner decisi
 - **Few API operations, well organized** (owner, 2026-12-29): a small question never gets an operation of its own. In this order: the plain
   table operations (one pattern for every table), a part or filter of an operation that exists, one read for a whole screen, one action for a
   whole save; a new operation only when none of these can do it, with the reason in the design.
-- **An area moved to the API switches with its release** (owner, 2026-12-05): the release that routes an area through the OpenPMS API routes
-  it on every computer, with no setting or switch; the area then needs the API (no direct database mode at a practice). Claims alone have
+- **Every area goes through the OpenPMS API** (owner, 2026-12-05 and 2026-12-31), on every computer: no setting, no switch, no direct
+  database mode. The program never asks whether an API is there; what still does, and the old database paths behind it, is removed area by
+  area, each compared before it goes. Claims alone have
   one setting, Legacy Open Dental claims (owner, 2026-12-16 and 2026-12-22): on, the program sends claims through its own connections; all
   other claims work, and every other area, is the API's whatever the setting ([legacy-claims-sending.md](docs/specs/legacy-claims-sending.md)).
 - **Periodic work runs in the OpenPMS API** (owner, 2026-12-12): a task that runs on a schedule (a sync, a batch, statements, an export) is a
@@ -48,8 +49,8 @@ Rules for every session in this repository. They override defaults. Owner decisi
   Open Dental's reference schema (`SchemaVerifier`).
 - Every schema change is a fork migration step ([README](OpenPmsDentalBusiness/Misc/ForkMigrations/README.md)); regenerate
   `db/init/new-database.sql` with it.
-- **The OpenPMS API applies the schema steps at deploy** (owner, 2026-12-05), from a pinned commit, recording them as the runner does;
-  the program's runner stays the fallback until every area is routed. Every SQL step runs in a plain client and is safe to run twice.
+- **Only the OpenPMS API applies the schema steps** (owner, 2026-12-05 and 2026-12-31), at deploy and from a pinned commit; the program
+  never does at a practice (its runner serves tests and development). Every SQL step runs in a plain client and is safe to run twice.
 - **One exception to Open Dental's tables** (owner, 2026-12-05): `patient._portal_active_email` and its unique key
   `portal_active_email_uniq` (no two patients share an e-mail address; Non-patient, Archived and Deleted charts exempt), set by a fork step
   ([unique-patient-email.md](docs/specs/unique-patient-email.md)).
