@@ -13,7 +13,7 @@ step 0.6 (with the owner's agreement) or in the optional check of step 0.7, othe
 Background: [release-process.md](../develop/release-process.md) (version guard and adoption tool), [decoupling-plan.md](../specs/decoupling-plan.md) (ground rules),
 risks R1 and R2 in the backlog.
 
-> **Not for the public server yet.** The program works only with the practice's own OpenPMS API server, and the first version of that server ([OpenPMS-Dental-API-Service](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service)) is for practices that begin with Open PMS: it can't take over an adopted database yet. Until its guide says so, this page is for preparing and for a rehearsal on a copy.
+> **Not for use yet.** Open PMS uses Open Dental's database, so a practice's own fits. The tool that moves an existing database to the new server isn't finished yet: please wait for it, and don't try it with your practice's data. This page is the procedure as it stands today, for reading.
 
 This is the procedure for the day an office switches. It is written for the office administrator, with a second person checking each
 step. Every step says what to run, where, what to expect, and what to do when the result is different. Names in angle brackets, such as

@@ -25,7 +25,7 @@ Also here: the [roadmap](roadmap.md), [how Open PMS - Dental differs from Open D
 | [move-to-the-openpms-api.md](admin/move-to-the-openpms-api.md) | From an earlier version to the one that works through the OpenPMS API: before, on the evening, after, and going back |
 | [when-a-computer-does-not-connect.md](admin/when-a-computer-does-not-connect.md) | What a computer says when the server's address, its certificate or the office CA is missing, and the one line that cures it; where the connection's log and the crash reports are |
 | [db-connection-security.md](admin/db-connection-security.md) | The certificates, where the server's own package doesn't make them; the exit codes of the setup and the settings tool; encrypted database connections of the versions before |
-| [adoption-runbook.md](admin/adoption-runbook.md) | Moving an office from Open Dental, step by step, with checks and rollback; for preparing, until the public server takes over an existing practice |
+| [adoption-runbook.md](admin/adoption-runbook.md) | Moving an office from Open Dental, step by step, with checks and rollback; for reading, while the tool that moves a database to the new server isn't finished |
 | [intraoral-capture-setup.md](admin/intraoral-capture-setup.md) | Setting up intraoral X-ray capture in a clinic, and what its notices mean |
 
 ## develop: building and releasing

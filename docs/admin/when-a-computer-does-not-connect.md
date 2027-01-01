@@ -19,6 +19,23 @@ type C:\Temp\check.log
 
 0: the address, the certificate and the office CA are all there. 5: the log names each one that is missing. This looks only at the computer; **Test API** also asks the server.
 
+## What connect.cmd says
+
+It says each result in a sentence; the exit code is for scripts. It can be run again at any time.
+
+| It says | Exit code | What to do |
+|---|---|---|
+| **CONNECTED** | 0 | nothing. Take the folder away again |
+| **This needs an administrator** | 1 | right-click `connect.cmd`, **Run as administrator** |
+| **The folder is not complete,** or a file in it is too large or not what it should be | 2 | have the server make the folder again |
+| **Open PMS is not installed on this computer,** or **The setup did not finish** | 3 | put one setup, `OpenPmsDental-<version>-Setup.exe`, into the folder; or run the setup by hand to see why |
+| a version is installed that **cannot be connected** this way | 4 | update Open PMS first |
+| **NOT CONNECTED,** with the server's answer | 5 | the sentence below it says what: the server is off, the address is wrong, a certificate was refused ([below](#what-the-program-says-and-the-line-that-cures-it)) |
+| **NOT READY** | 6 | the line below it is the program's own ([below](#what-the-program-says-and-the-line-that-cures-it)). **For everybody:** ordinary users can't read the certificate's key; the line says why |
+| **this computer is connected with another server** | 7 | nothing was changed. Only if it is to change over: `connect.cmd /other` |
+| **Open PMS needs Microsoft Visual C++ 2015-2022 Redistributable (x64), version 14.44 or later** | 8 | no internet, or Microsoft's installer failed: download [its file](https://aka.ms/vs/17/release/vc_redist.x64.exe) on another computer, put it into the folder and run `connect.cmd` again |
+| **This could not be finished** | 9 | read the reason, and run it again |
+
 ## What the program says, and the line that cures it
 
 The words in brackets are where the setting stands in `FreeDentalConfig.xml`. Write your server's name and port for `pms.example.com:8090`, and close Open PMS before; it reads the settings when it starts.

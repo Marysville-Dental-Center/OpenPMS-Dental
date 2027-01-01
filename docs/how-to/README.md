@@ -8,7 +8,7 @@ reference when you need more. The screenshots show fictional data only.
 | Guide | What you get |
 |---|---|
 | [Set up a new practice](set-up-a-new-database.md) | From nothing to the first sign-in: the OpenPMS API server with an empty practice, the first administrator, the computers, and what is off until you turn it on |
-| [Move from Open Dental](move-from-open-dental.md) | What can come over, what a practice should look at first, and why it has to wait for the server |
+| [Move from Open Dental](move-from-open-dental.md) | Your database fits; what a practice can look at while the tool that moves it isn't finished |
 | [Installing in an office](../admin/installing.md) (reference) | The database server settings, the workstations and updates |
 | [Link users to their Windows accounts](link-users-to-windows-accounts.md) | Every user with their Windows account in one window, those with the same name linked together, and whose account is switched off |
 | [The schedule while the server does not answer](schedule-copy.md) | Today and the next open day with phone numbers and medical alerts, for reading only, from the copy on your computer |

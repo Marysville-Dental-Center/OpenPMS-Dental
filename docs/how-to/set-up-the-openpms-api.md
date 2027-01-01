@@ -6,7 +6,7 @@ Tell a computer where the practice's OpenPMS API server is, give it its certific
 
 ![The connection settings tool after a successful Test API](../screenshots/howto-openpms-api-connection-settings.png)
 
-> **The program works only with the practice's own OpenPMS API server:** [OpenPMS-Dental-API-Service](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service), whose guide is `packaging/INSTALL.md` there. Its first version is for practices that begin with Open PMS ([set up a new practice](set-up-a-new-database.md)).
+> **The program works only with the practice's own OpenPMS API server:** [OpenPMS-Dental-API-Service](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service), whose guide is `packaging/INSTALL.md` there. Today it is ready for practices that begin with Open PMS ([set up a new practice](set-up-a-new-database.md)).
 
 ## Before you start
 
@@ -51,7 +51,7 @@ Exit code 10 means that the files are installed and something of the settings is
 
 ## With the folder that the server makes
 
-The server's command `openpms-api-setup workstations <folder>` writes it. Put the setup, `OpenPmsDental-<version>-Setup.exe`, into it: then Open PMS is installed too where it is missing. So is Microsoft's Visual C++ runtime, which is downloaded from Microsoft. For computers without internet put [its file](https://aka.ms/vs/17/release/vc_redist.x64.exe) into the folder too.
+The server's command `openpms-api-setup workstations <folder>` writes it. Put the setup, `OpenPmsDental-<version>-Setup.exe`, into it: then Open PMS is installed too where it is missing. So is Microsoft's Visual C++ runtime where it is missing or too old: it is downloaded from Microsoft. For computers without internet put [its file](https://aka.ms/vs/17/release/vc_redist.x64.exe) into the folder too.
 
 Right-click `connect.cmd` in the folder and choose **Run as administrator** ([what it does](../specs/public-install.md#3-a-computer-is-connected)). **The folder is a master key:** whoever has it can speak to the server as Open PMS does. Keep it on no share, take it away afterwards, and delete it when all computers are connected.
 It has to say CONNECTED. If it says that the computer is connected with another server, and it is meant to change over, run `connect.cmd /other`. Carry it on a USB stick or copy it to the computer: an administrator's window doesn't have your drive letters.

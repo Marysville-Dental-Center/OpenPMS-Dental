@@ -3,8 +3,8 @@
 Your Open Dental database becomes an Open PMS - Dental database: patients, appointments, charts, accounts, insurance and images stay. This
 is called **adoption**. It runs once, on a copy, never on the live database, and the original stays untouched as your way back.
 
-> **Not yet with this version.** The program works only with the practice's own OpenPMS API server, and the first version of that server ([OpenPMS-Dental-API-Service](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service)) is for practices that begin with Open PMS. It can't take over an adopted database yet. Until its guide says so, stay with Open Dental. What can be
-> done now is the list below and a rehearsal on a copy. The tool that adopts is in no release; it is [built from the source](../../tools/AdoptionValidation/README.md).
+> **Not yet.** Open PMS uses Open Dental's database, so yours fits. The tool that moves an existing database to the new server isn't finished yet: please wait for it, go on with Open Dental, and don't try it with your practice's data.
+> The steps below show how the move will go. What you can do today is look at [the list](#look-at-these-first).
 
 ## Which Open Dental versions
 

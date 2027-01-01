@@ -5,8 +5,8 @@ be ready, what happens on the evening, and until when the practice can go back. 
 
 A practice that comes from Open Dental follows the [adoption runbook](adoption-runbook.md) instead; the preparation below holds for it too.
 
-> **Ask the server's guide first whether it takes over an existing practice.** The program works only with the practice's own OpenPMS API server, and the first public version of that server ([OpenPMS-Dental-API-Service](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service)) is for practices that begin with Open PMS. Until its guide says otherwise, a practice stays on the version before, and can do the
-> preparations below that need no server: Windows accounts, permissions, badges, clearinghouses, and the list of computers.
+> **Not yet, unless your server's guide has the steps for it.** Your database fits. The tool that moves an existing database to the public server ([OpenPMS-Dental-API-Service](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service)) isn't finished yet: please wait for it, go on with the version that you have, and don't try it with your practice's data.
+> The preparations below that need no server can be done today: Windows accounts, permissions, badges, clearinghouses, and the list of computers.
 
 Two people do the work. This page calls them **the administrator** (of Open PMS, with the permission Security Admin) and **the server's administrator** (who looks after the server, the Windows accounts and the backups). They can be the same person.
 

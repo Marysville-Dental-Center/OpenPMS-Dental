@@ -322,9 +322,9 @@ API keeps the releases and sends the messages; the program is where providers an
   every covering rule set, a release by hand taking the provider's latest date, and "any time" for one release (specification `a42e536`).
   The API's service has built `AnyTime` (OpenPMS-Dental-API-Service `8ac7f5d`); until it is deployed the choice is not offered.
 
-## In 1.0.4
+## Released in 1.0.4
 
-What it changes since 1.0.2 is in [release-notes/v1.0.4.md](release-notes/v1.0.4.md): a lingual Class V (L5) that is seen on every tooth, a tooth chart that can be turned with the mouse, larger marks in the Perio Chart, plain names for what Open Dental's hosted services were called, and a shorter list of alert types. 1.0.3 was not published and has no notes of its own.
+Released on January 1, 2027. What it changes since 1.0.2 is in [release-notes/v1.0.4.md](release-notes/v1.0.4.md): a lingual Class V (L5) that is seen on every tooth, a tooth chart that can be turned with the mouse, larger marks in the Perio Chart, plain names for what Open Dental's hosted services were called, and a shorter list of alert types. 1.0.3 was not published and has no notes of its own. It is for practices that begin with Open PMS: the [server](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service) is ready for those. A database of Open Dental or of 0.5.3 fits too, but the tool that moves one to the server isn't finished yet.
 
 ## In 1.0.2, which comes with 1.0.4
 
