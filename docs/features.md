@@ -11,7 +11,7 @@
 - **New in this fork:** inventory tracking and routine maintenance tracking; a CRM for leads and callers with calls and texts, a softphone with click to call; through the OpenPMS API, the practice's scheduled work, claims, workflow and alerts, and the shared front desk devices; updates from the practice's own update server.
 - **Under the hood:** .NET 10, 64-bit and self-contained (the program carries its own runtime); MariaDB; everything through the practice's own OpenPMS API server ([how it runs](how-it-runs.md)).
 
-What this program has that Open Dental doesn't, one by one: [How Open PMS - Dental differs from Open Dental](differences.md). What it doesn't do yet: [Is it for your practice?](../README.md#is-it-for-your-practice)
+What this program has that Open Dental doesn't, one by one: [How Open PMS - Dental differs from Open Dental](differences.md). What the server can't do yet: [its own list](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service/blob/main/docs/what-it-cant-do-yet.md)
 
 ## Screenshots
 

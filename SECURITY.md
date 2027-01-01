@@ -16,8 +16,7 @@ give us a reasonable time to release a fix before you publish the details.
 ## Supported versions
 
 Fixes go into the next release from `main`. An older release gets a fix only on a `release/<version>` branch made from its tag, when
-practices still run it ([release process](docs/develop/release-process.md)). Use the newest release that is
-[for your practice](README.md#is-it-for-your-practice).
+practices still run it ([release process](docs/develop/release-process.md)). Use the newest release.
 
 ## Scope
 

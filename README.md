@@ -10,22 +10,6 @@
 
 [What it does, with more pictures](docs/features.md), and [how it differs from Open Dental](docs/differences.md).
 
-## Is it for your practice?
-
-| Your practice | |
-|---|---|
-| **begins with Open PMS** | Yes, with what stands below. It begins empty: there is no tool that brings the patients of another program over. Start with [Set up a new practice](docs/how-to/set-up-a-new-database.md) |
-| **has Open Dental** | Not yet. Open PMS uses Open Dental's database, so yours fits. The tool that moves an existing database to the new server isn't finished yet: please wait for it, and don't try it with your practice's data. [What you can look at meanwhile](docs/how-to/move-from-open-dental.md) |
-| **is in Canada, or exchanges HL7 messages** with other programs or a medical lab | No, not with this version |
-
-**It needs** a server of its own in the practice, with Ubuntu Server 26.04 or Debian 13, for [the OpenPMS API](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service); it can be a virtual computer. It needs a Windows domain, because everybody signs in with a Windows account of their own; and Windows 11, 64-bit, on every computer. **Somebody has to look after it:** the practice, or its computer company, runs the server, and takes a copy of the nightly backup out of the building.
-
-**Electronic claims** go out through the clearinghouse connections that Open PMS took over from Open Dental, such as EDS and Vyne Dental. You need an account of your own there; ask before you sign up whether they take claims from Open PMS. Then set it up as the guide says. DentalXChange is built in too, but it needs an ID that DentalXChange gives to the programs it works with: ask them first whether your practice can have one. Without it nothing is sent ([which clearinghouses, and how](docs/how-to/send-claims-through-your-own-clearinghouse.md#which-clearinghouses)). Try it with a few claims first. Or print them.
-
-**It doesn't do yet:** send claims from the server, without the program, through a clearinghouse of our own; keep the phone system's calls and voicemails in the CRM (the softphone places and takes calls; texts need an account at the service that the server's README names); calculate the EHR quality measures; show the texts of the procedure codes (CDT), which belong to the American Dental Association: you type in those that you have a license for. The server's own README has its list.
-
-**Releases aren't code-signed yet,** so Windows may warn about them: [how to check a download](docs/code-signing-policy.md).
-
 ## How it runs
 
 <picture>
