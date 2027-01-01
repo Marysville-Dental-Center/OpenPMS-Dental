@@ -40,7 +40,7 @@ Not with this version: a practice in Canada, and messages with other programs by
 
 | | Where |
 |---|---|
-| **Claims** | Without a clearinghouse in the server, claims go on paper or through a clearinghouse that the practice has a contract with: turn on **Legacy Open Dental claims** and make your clearinghouse the default ([how](send-claims-through-your-own-clearinghouse.md)) |
+| **Claims** | They go out electronically through a clearinghouse that Open PMS has a connection to, such as EDS or Vyne Dental: open an account of your own there (ask before you sign up whether they take claims from Open PMS), turn on **Legacy Open Dental claims**, and make the clearinghouse the default. DentalXChange is built in too, but it needs an ID that DentalXChange gives to the programs it works with: ask them first whether your practice can have one. Without it nothing is sent ([which clearinghouses, and how](send-claims-through-your-own-clearinghouse.md#which-clearinghouses)). Or print them |
 | **E-mail** | add the practice's address ([how](set-up-email-through-the-openpms-api.md)) |
 | **Reminders, statements and the other work by the clock** | look at each job in **Setup** > **Manage** > **Workflow**, and use **Preview** before you turn one on ([how](use-the-workflow-window.md#turn-a-job-on-or-off-or-change-it)) |
 | **The recall sync** | on the first day an alert says that it has no time. Set one in **Setup** > **Advanced Setup** > **Scheduled Processes** |

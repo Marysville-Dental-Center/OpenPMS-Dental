@@ -5,7 +5,7 @@
 - **Clinical:** a 3D tooth chart (rebuilt in WPF), the perio chart, procedures and progress notes, treatment plans, prescriptions.
 - **Imaging:** the Imaging module with open-source TWAIN scanning, native sensor capture and an in-house DICOM reader.
 - **Billing:** accounts, payments, payment plans, adjustments and statements.
-- **Insurance:** plans and benefits, estimates, printed and electronic claims (X12), electronic remittances; frequency limits, with the payer's history where the server can ask for it.
+- **Insurance:** plans and benefits, estimates, claims on paper, or electronically (X12) through your own account with a clearinghouse ([which ones](how-to/send-claims-through-your-own-clearinghouse.md#which-clearinghouses)), electronic remittances; frequency limits, with the payer's history where the server can ask for it.
 - **Reports:** standard reports for any period, and dashboards.
 - **Running the practice:** multiple clinics, users and permissions with an audit trail, task lists, email.
 - **New in this fork:** inventory tracking and routine maintenance tracking; a CRM for leads and callers with calls and texts, a softphone with click to call; through the OpenPMS API, the practice's scheduled work, claims, workflow and alerts, and the shared front desk devices; updates from the practice's own update server.

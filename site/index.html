@@ -412,13 +412,12 @@ footer { padding-block: 56px 40px; font-size: 14px; color: var(--fg-muted); bord
         <h2>Is it for your practice?</h2>
         <p>The program works through a server in the practice. Today that server is ready for a practice that begins with Open PMS.</p>
       </div>
-      <div class="diffs">
+      <div class="diffs three">
         <div class="diff"><h3>A new practice: yes</h3><p>With a server of its own (Ubuntu Server 26.04 or Debian 13; a virtual computer will do), a Windows domain, and Windows 11 on every computer. It begins empty: there is no tool that brings the patients of another program over. <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/how-to/set-up-a-new-database.md">Set up a new practice</a></p></div>
         <div class="diff"><h3>With Open Dental: not yet</h3><p>Open PMS uses Open Dental's database, so yours fits. The tool that moves an existing database to the new server isn't finished yet: please wait for it, and don't try it with your practice's data. <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/how-to/move-from-open-dental.md">What to look at meanwhile</a></p></div>
-        <div class="diff"><h3>With 0.5.3: not yet</h3><p>Your database fits. The tool that moves it to the new server isn't finished yet: please wait for it. Until then Open PMS 0.5.3 goes on working as it does, without the server.</p></div>
         <div class="diff"><h3>Canada or HL7: no</h3><p>Canadian claims, and messages with other programs or medical labs, are not in this version.</p></div>
       </div>
-      <div class="callout"><svg class="icon"><use href="#i-alert"/></svg><p><strong>Know before you begin.</strong> The server has no clearinghouse of its own: claims go on paper, or through one that the practice has a contract with. The texts of the procedure codes (CDT) are not included. <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental#is-it-for-your-practice">The whole list</a></p></div>
+      <div class="callout"><svg class="icon"><use href="#i-alert"/></svg><p><strong>Know before you begin.</strong> Electronic claims go out through the clearinghouse connections that Open PMS took over from Open Dental, such as EDS and Vyne Dental. You need an account of your own there; ask before you sign up whether they take claims from Open PMS. Then set it up as the guide says. DentalXChange is built in too, but it needs an ID that DentalXChange gives to the programs it works with: ask them first whether your practice can have one. Without it nothing is sent. <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/how-to/send-claims-through-your-own-clearinghouse.md#which-clearinghouses">Which clearinghouses, and how</a>. Try it with a few claims first. The texts of the procedure codes (CDT) are not included. What isn't there yet: a clearinghouse of our own in the server, which sends claims without the program. <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental#is-it-for-your-practice">The whole list</a></p></div>
     </div>
   </section>
 
@@ -678,7 +677,7 @@ footer { padding-block: 56px 40px; font-size: 14px; color: var(--fg-muted); bord
         <div class="feature"><span class="ico"><svg class="icon"><use href="#i-tooth"/></svg></span><h3>Clinical</h3><p>A 3D tooth chart, the perio chart, procedures and progress notes, treatment plans, prescriptions.</p></div>
         <div class="feature"><span class="ico"><svg class="icon"><use href="#i-image"/></svg></span><h3>Imaging</h3><p>Open-source TWAIN scanning, native sensor and intraoral camera capture, an in-house DICOM reader.</p></div>
         <div class="feature"><span class="ico"><svg class="icon"><use href="#i-wallet"/></svg></span><h3>Billing</h3><p>Accounts, payments, payment plans, adjustments and statements.</p></div>
-        <div class="feature"><span class="ico"><svg class="icon"><use href="#i-shield"/></svg></span><h3>Insurance</h3><p>Plans and benefits, estimates, printed and electronic claims (X12) and remittances, frequency limits.</p></div>
+        <div class="feature"><span class="ico"><svg class="icon"><use href="#i-shield"/></svg></span><h3>Insurance</h3><p>Plans and benefits, estimates, frequency limits. Claims on paper, or electronically (X12) through your own <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/how-to/send-claims-through-your-own-clearinghouse.md#which-clearinghouses">clearinghouse account</a>, and remittances.</p></div>
         <div class="feature"><span class="ico"><svg class="icon"><use href="#i-phone"/></svg></span><h3>Calls and texts</h3><p>A CRM for leads and callers, a softphone at each workstation, click to call and who is calling.</p></div>
         <div class="feature"><span class="ico"><svg class="icon"><use href="#i-chart"/></svg></span><h3>Reports</h3><p>Standard reports for any period, and dashboards.</p></div>
         <div class="feature"><span class="ico"><svg class="icon"><use href="#i-building"/></svg></span><h3>Running the practice</h3><p>Clinics, users and permissions with an audit trail, task lists, one list of alerts, inventory and maintenance tracking.</p></div>
@@ -737,7 +736,7 @@ footer { padding-block: 56px 40px; font-size: 14px; color: var(--fg-muted); bord
           <div class="text">
             <span class="eyebrow">Treatment and insurance</span>
             <h3>Plans patients understand</h3>
-            <p>Treatment plans with insurance estimates and the patient's portion, and claims on paper or through the practice's clearinghouse.</p>
+            <p>Treatment plans with insurance estimates and the patient's portion, and claims on paper or through your own clearinghouse account.</p>
             <ul class="ticks">
               <li>Printed and electronic claims (X12) and remittances</li>
               <li>Predeterminations decided by the provider</li>
@@ -770,7 +769,7 @@ footer { padding-block: 56px 40px; font-size: 14px; color: var(--fg-muted); bord
           <div class="ver"><strong>1.0.4</strong><span>January 1, 2027</span></div>
           <h3>Your practice's own server, and your Windows account</h3>
           <ul>
-            <li><strong>For new practices, with a Linux server and a Windows domain.</strong> Databases of Open Dental and of 0.5.3 fit, but the tool that moves one over isn't finished yet</li>
+            <li><strong>For new practices, with a Linux server and a Windows domain.</strong> An Open Dental database fits, but the tool that moves one over isn't finished yet</li>
             <li>Everything is read and saved through that server; no computer has a connection to the database any more</li>
             <li>You sign in with your Windows account</li>
             <li>What a colleague saved while your window was open is not replaced without a word</li>
@@ -784,7 +783,7 @@ footer { padding-block: 56px 40px; font-size: 14px; color: var(--fg-muted); bord
         </div>
         <ol class="timeline">
           <li class="next"><span class="when">Next</span><a class="v" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/roadmap.md">After 1.0.4</a><p>What comes next is in the <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/roadmap.md">roadmap</a>.</p></li>
-          <li><span class="when">December 21, 2026</span><a class="v" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/release-notes/v0.5.3.md">0.5.3</a><p>The last version that works directly with the database, without the server. Its database fits 1.0.4, but the tool that moves it to the new server isn't finished yet. New in it: Send Later and Send Now on a failed claim; PDF, Word and text files attached to a claim; resizable columns in every list (<a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/releases/tag/v0.5.3">download</a>).</p></li>
+          <li><span class="when">December 21, 2026</span><a class="v" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/release-notes/v0.5.3.md">0.5.3</a><p>The last version that works directly with the database, without the server. New in it: Send Later and Send Now on a failed claim; PDF, Word and text files attached to a claim; resizable columns in every list (<a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/releases/tag/v0.5.3">download</a>).</p></li>
           <li><span class="when">December 20, 2026</span><a class="v" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/release-notes/v0.5.2.md">0.5.2</a><p>What the payer allows before a visit; crown, bridge and denture claims dated on the seat; records named in tasks and messages.</p></li>
           <li><span class="when">December 19, 2026</span><a class="v" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/release-notes/v0.5.1.md">0.5.1</a><p>Records named the way staff know them; alerts that open the setting or record to fix; a secondary claim's primary EOB; pictures and narrative per tooth.</p></li>
           <li><span class="when">December 19, 2026</span><a class="v" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/release-notes/v0.5.md">0.5</a><p>Claims through the OpenPMS API, with the setting Legacy Open Dental claims; every message box in the program's theme; X-rays in their slots; any period on every report.</p></li>

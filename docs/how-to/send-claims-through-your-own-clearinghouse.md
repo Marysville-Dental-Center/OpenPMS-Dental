@@ -3,10 +3,31 @@
 Keep sending claims from Open PMS through the clearinghouse the practice has a contract with, while the OpenPMS API makes and keeps the claims. You send as you always did. What is new: when nobody
 knows whether a claim went out, Open PMS says so, holds the claim back, and lets you settle it, so that no payer gets a claim twice.
 
+## Which clearinghouses
+
+Open PMS took these connections over from Open Dental. Each needs **an account of your own** there.
+
+| Clearinghouse | How the claims get there | What else it needs |
+|---|---|---|
+| **EDS** (Electronic Dental Services) | Open PMS sends them itself, and fetches the reports | In its window set **Comm Bridge** to **EDS**, and enter your login |
+| **Vyne Dental** | Its own program on the computer takes them from a folder | That program, set up with Vyne Dental |
+| **Lantek**, **Inmediata** (for Puerto Rico) | The same way | Their program |
+| **DentalXChange** (ClaimConnect) | Open PMS sends them itself | Besides your login, a **Client** name and a **Service ID**, which DentalXChange gives to the programs it works with. Ask them first whether your practice can have them. Without both nothing is sent |
+| **Medi-Cal Dental** (Denti-Cal, California) | Open PMS sends them itself | Your enrollment for electronic claims there, with their test |
+| **Another one** that takes 837 files | Open PMS writes a file into a folder. You upload it, or the clearinghouse's program does | **Comm Bridge** on **None**, and **Use Claim Export Path** on. The claims count as sent as soon as the file is there, so don't forget the upload |
+
+The list in Clearinghouses has more entries than these. Some can't be used with this version: **MercuryDE** is set to a test server, **Emdeon** needs a login number that came from Open Dental, and **BCBS GA** was a dial-up connection that is gone. Ask the others whether they still take claims this way.
+
+**Ask before you sign up** whether they take claims from Open PMS, and whether they want a test first.
+
+**Begin with a few claims.** We have tested these connections with made-up answers, not with an account at each clearinghouse. Look there whether your first claims arrived, before you send a whole day's.
+
+**What isn't there yet:** a clearinghouse of our own in the practice's server, which sends claims without the program.
+
 ## Set it up
 
-1. **Setup** > **Family / Insurance** > **Clearinghouses**: the clearinghouse is in the list, with its login and folders, and is the default for dental claims (**Set Default** > **Dental**).
-2. Open it and look at its format: **5010**. The old format 4010 is no longer sent; a connection that is still set to it is refused until you choose 5010.
+1. **Setup** > **Family / Insurance** > **Clearinghouses**: the clearinghouse is in the list, with its login and folders, and your practice's tax ID, name and telephone as the sender. It is the default for dental claims (**Set Default** > **Dental**).
+2. Open it and look at its format: **5010**. Many entries of a new practice still have the old format 4010, which is no longer sent; a connection that is still set to it is refused until you choose 5010.
 3. In the **Claims** group, turn **Legacy Open Dental claims** on and click **Save**. The window says if it cannot be changed yet, for example while claims are being sent.
 4. Restart Open PMS on every computer.
 

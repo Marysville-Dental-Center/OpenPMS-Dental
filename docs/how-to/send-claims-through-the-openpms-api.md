@@ -9,7 +9,7 @@ Manage. There is no login or password to set: each computer uses its own connect
 ## Before you start
 
 - The API offers the clearinghouse. If it does not, Send Claims says so and sends nothing. The [public server](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service) has no clearinghouse of its own; its README says what can be connected. Until one is, send claims on paper or
-  [through your own clearinghouse](send-claims-through-your-own-clearinghouse.md): a new practice has **OpenPMS API** as its default, so choose yours first.
+  [through your own clearinghouse](send-claims-through-your-own-clearinghouse.md#which-clearinghouses): a new practice has **OpenPMS API** as its default, so choose yours first.
 
 ## Set it up
 

@@ -1,7 +1,7 @@
 # PUBLIC-INSTALL: what the program does so that any practice can install it
 
 The program works only through the practice's own OpenPMS API server. The server gets an installer of its own, in its own repository. This is the program's side of it: the setup, three scripts, and one switch.
-**Version 0.5.3 is the last published one,** and it works without a server. The first public version after it is for practices that begin with it, and comes when its server is public too, with the number that the program has then. A practice that works with a version before 1.0 stays there until its own server is set up for the change.
+The first public version that works this way is 1.0.4, for practices that begin with it.
 "Version 1.0 or later" below means every version that works through the server, whatever number is the first public one. The scripts and `/check-start` need a program of version 1.0.2 or later.
 
 | | For | File |

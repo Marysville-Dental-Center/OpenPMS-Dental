@@ -73,8 +73,8 @@ What a practice does to run it: [Set up a new practice](how-to/set-up-a-new-data
   ([openpms-api-mode.md](specs/openpms-api-mode.md), [api-reads.md](specs/api-reads.md)):
   - **Scheduled work runs there, not on a workstation** (0.4): statements and aging, billing charges, recalls, e-mail, claim snapshots,
     the HIE export and the outside vendors' jobs ([scheduled-processes-api.md](specs/scheduled-processes-api.md)).
-  - **Claims** (0.5): the server makes each day's claims and posts the remittances. It has no clearinghouse of its own: with the setting Legacy Open Dental claims, the program sends the claims through
-    the clearinghouse that the practice has a contract with, or a connector that is added to the server sends them
+  - **Claims** (0.5): the server makes each day's claims and posts the remittances. Electronic claims go out through the clearinghouse connections taken over from Open Dental, with
+    the practice's own account there and the setting Legacy Open Dental claims ([which ones](how-to/send-claims-through-your-own-clearinghouse.md#which-clearinghouses)). A clearinghouse of our own in the server, which sends them without the program, isn't there yet; a connector can be added
     ([clearinghouse-openpms-api.md](specs/clearinghouse-openpms-api.md), [claims-move-program.md](specs/claims-move-program.md)).
   - **One work list:** the Alerts window, in tabs, holds what the API and the program need from a person; each alert names the record it
     is about and opens the setting or record to fix ([alert-open-targets.md](specs/alert-open-targets.md),
