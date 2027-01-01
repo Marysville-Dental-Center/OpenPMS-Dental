@@ -183,6 +183,22 @@ h2 { font-size: clamp(28px, 3.4vw, 38px); line-height: 1.15; letter-spacing: -0.
 .feature h3 { margin: 0 0 6px; font-size: 18px; }
 .feature p { margin: 0; color: var(--fg-muted); font-size: 15px; line-height: 1.55; }
 
+/* How it runs */
+.runs { margin: 0 0 40px; }
+.runs svg { display: block; width: 100%; height: auto; }
+.runs .phone { display: none; max-width: 480px; margin: 0 auto; }
+.runs figcaption { margin-top: 14px; text-align: center; font-size: 14px; color: var(--fg-muted); }
+.diffs.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.repo { display: flex; flex-direction: column; }
+.repo .job { display: inline-block; align-self: flex-start; margin-bottom: 10px; padding: 3px 10px; border-radius: 999px; background: var(--chip); color: var(--brand-ink); font-size: 13px; font-weight: 600; }
+.repo h3 { font-size: 15.5px; overflow-wrap: anywhere; }
+.repo p + p { margin-top: 10px; }
+.together { max-width: 760px; margin: 32px auto 0; text-align: center; font-size: 17px; color: var(--fg-muted); }
+.together b { color: var(--fg); }
+h3.sub { margin: 48px 0 20px; font-size: 22px; text-align: center; }
+.links { margin: 28px 0 0; text-align: center; font-size: 15px; }
+.stats + .stats { margin-top: -20px; }
+
 /* Product tour */
 .tour { display: grid; gap: 96px; }
 .row { display: grid; grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr); gap: 64px; align-items: center; }
@@ -282,9 +298,13 @@ footer { padding-block: 56px 40px; font-size: 14px; color: var(--fg-muted); bord
   .hero .wrap { grid-template-columns: minmax(0, 1fr); padding-block: 64px 80px; }
   .hero-visual { max-width: 680px; }
   .values .wrap, .stats, .diffs, .steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .features, .gallery, .principles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .features, .gallery, .principles, .diffs.three { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .release { grid-template-columns: minmax(0, 1fr); }
   .foot { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 800px) {
+  .runs .wide { display: none; }
+  .runs .phone { display: block; }
 }
 @media (max-width: 860px) {
   nav.top a:not(.btn) { display: none; }
@@ -294,7 +314,12 @@ footer { padding-block: 56px 40px; font-size: 14px; color: var(--fg-muted); bord
 }
 @media (max-width: 600px) {
   section { padding-block: 64px; }
-  .values .wrap, .features, .gallery, .principles, .stats, .diffs, .steps, .foot { grid-template-columns: minmax(0, 1fr); }
+  .values .wrap, .features, .gallery, .principles, .stats, .diffs, .diffs.three, .steps, .foot { grid-template-columns: minmax(0, 1fr); }
+  .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .stats + .stats { margin-top: -28px; }
+  .stat { padding: 18px 10px; }
+  .stat .num { font-size: 29px; }
+  .stat .what { font-size: 13px; }
   .hero-visual .float { display: none; }
   .release-card { padding: 26px; }
   .feature { display: grid; grid-template-columns: 46px minmax(0, 1fr); column-gap: 16px; padding: 20px; }
@@ -333,12 +358,13 @@ footer { padding-block: 56px 40px; font-size: 14px; color: var(--fg-muted); bord
   <div class="wrap">
     <a class="brand" href="./"><img src="logo.svg" alt="" width="30" height="30">Open PMS - Dental</a>
     <nav class="top" aria-label="Sections">
+      <a href="#how-it-runs">How it runs</a>
+      <a href="#repositories">Repositories</a>
       <a href="#features">Features</a>
       <a href="#tour">Tour</a>
       <a href="#whats-new">What's new</a>
       <a href="#differences">Why Open PMS</a>
       <a href="#get-started">Get started</a>
-      <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental">GitHub</a>
       <a class="btn primary small" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/releases/tag/v1.0.4">Download</a>
     </nav>
   </div>
@@ -387,12 +413,255 @@ footer { padding-block: 56px 40px; font-size: 14px; color: var(--fg-muted); bord
         <p>The program works through a server in the practice. Today that server is ready for a practice that begins with Open PMS.</p>
       </div>
       <div class="diffs">
-        <div class="diff"><h3>A new practice: yes</h3><p>With a server that runs Linux (a virtual computer will do), a Windows domain, and Windows 11 on every computer. <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/how-to/set-up-a-new-database.md">Set up a new practice</a></p></div>
+        <div class="diff"><h3>A new practice: yes</h3><p>With a server of its own (Ubuntu Server 26.04 or Debian 13; a virtual computer will do), a Windows domain, and Windows 11 on every computer. It begins empty: there is no tool that brings the patients of another program over. <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/how-to/set-up-a-new-database.md">Set up a new practice</a></p></div>
         <div class="diff"><h3>With Open Dental: not yet</h3><p>Open PMS uses Open Dental's database, so yours fits. The tool that moves an existing database to the new server isn't finished yet: please wait for it, and don't try it with your practice's data. <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/how-to/move-from-open-dental.md">What to look at meanwhile</a></p></div>
         <div class="diff"><h3>With 0.5.3: not yet</h3><p>Your database fits. The tool that moves it to the new server isn't finished yet: please wait for it. Until then Open PMS 0.5.3 goes on working as it does, without the server.</p></div>
         <div class="diff"><h3>Canada or HL7: no</h3><p>Canadian claims, and messages with other programs or medical labs, are not in this version.</p></div>
       </div>
       <div class="callout"><svg class="icon"><use href="#i-alert"/></svg><p><strong>Know before you begin.</strong> The server has no clearinghouse of its own: claims go on paper, or through one that the practice has a contract with. The texts of the procedure codes (CDT) are not included. <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental#is-it-for-your-practice">The whole list</a></p></div>
+    </div>
+  </section>
+
+  <section id="how-it-runs">
+    <div class="wrap">
+      <div class="head">
+        <span class="eyebrow">How it runs</span>
+        <h2>One server, and it is yours</h2>
+        <p>The program on each computer reads and saves everything through one server in the practice, the OpenPMS API. The database and the images are there too.</p>
+      </div>
+      <figure class="runs">
+<div class="wide"><svg class="arch" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1120 760" role="img" aria-labelledby="arch-t arch-d">
+<title id="arch-t">How Open PMS - Dental runs in a practice</title>
+<desc id="arch-d">In the practice: Windows 11 computers run Open PMS - Dental. People sign in with their Windows account at the practice's Active Directory; the password goes no further. The program reads and saves everything through the OpenPMS API on the practice's own Linux server, over TLS 1.3 with a certificate on both sides. Only the API reaches the MariaDB databases and the files with images and documents. Every night both databases and the files are backed up. Shared folders of a Windows server are used by the computers and the API where a practice wants them: recordings to transcribe, files to import, exports. A web app with its own web server is being built; it asks the same API. Outside: clearinghouse, texts, faxes, e-mail and other services, each off until the practice turns it on with its own account. Releases are downloaded from GitHub, with a proof that GitHub built them. Nothing goes to the makers of Open PMS.</desc>
+<style>
+.arch{--a-bg:#F5F7FB;--a-line:#C9D2E3;--a-card:#FFFFFF;--a-fg:#151A23;--a-mut:#4D5566;--a-brand:#3C5A96;--a-api:#E6EDFB;--a-out:#FBF7EF;--a-outl:#DCCFB2;--a-link:#3C5A96;--a-group:#ECF1F9;font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif}
+@media (prefers-color-scheme:dark){.arch{--a-bg:#161C26;--a-line:#36415A;--a-card:#1A212D;--a-fg:#E8ECF3;--a-mut:#B4BCCB;--a-brand:#A9C0EB;--a-api:#22325A;--a-out:#211E18;--a-outl:#554A34;--a-link:#8FB0F0;--a-group:#1D2533}}
+.arch .zone{fill:var(--a-bg);stroke:var(--a-line);stroke-width:1.5}.arch .out{fill:var(--a-out);stroke:var(--a-outl);stroke-width:1.5}
+.arch .group{fill:var(--a-group);stroke:var(--a-line)}.arch .card,.arch .ext{fill:var(--a-card);stroke:var(--a-line)}.arch .ext{stroke:var(--a-outl)}
+.arch .api{fill:var(--a-api);stroke:var(--a-brand);stroke-width:2}.arch .soon{fill:var(--a-card);stroke:var(--a-mut);stroke-dasharray:6 5}
+.arch text{fill:var(--a-mut);font-size:14px}.arch .h{fill:var(--a-fg);font-size:16px;font-weight:650}.arch .g{fill:var(--a-fg);font-size:14px;font-weight:600}
+.arch .z{fill:var(--a-brand);font-size:16px;font-weight:650}.arch .l{fill:var(--a-fg);font-size:13px}.arch .tag{fill:var(--a-brand);font-size:12.5px;font-weight:600}
+.arch .link,.arch .dash{fill:none;stroke:var(--a-link);stroke-width:2}.arch .dash{stroke:var(--a-mut);stroke-dasharray:6 5}.arch .head{fill:var(--a-link)}.arch .headd{fill:var(--a-mut)}
+</style>
+<defs><marker id="arch-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head" d="M0 0 10 5 0 10z"/></marker><marker id="arch-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0 10 5 0 10z"/></marker><marker id="arch-ad" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="headd" d="M0 0 10 5 0 10z"/></marker></defs>
+<rect class="zone" x="12" y="12" width="836" height="736" rx="18"/>
+<text class="z" x="32" y="42" text-anchor="start">In the practice, on its own network</text>
+<rect class="out" x="872" y="12" width="236" height="736" rx="18"/>
+<text class="z" x="892" y="42" text-anchor="start">Outside</text>
+<rect class="card" x="32" y="64" width="278" height="172" rx="12"/>
+<text class="h" x="48" y="91" text-anchor="start">Windows 11 computers</text>
+<text class="p" x="48" y="113" text-anchor="start">Open PMS - Dental, the program</text>
+<text class="p" x="48" y="132" text-anchor="start">for the front desk and the chairs</text>
+<text class="p" x="48" y="151" text-anchor="start"></text>
+<text class="p" x="48" y="170" text-anchor="start">X-ray sensors, scanners, cameras</text>
+<text class="p" x="48" y="189" text-anchor="start">and printers are connected here</text>
+<rect class="group" x="32" y="300" width="278" height="266" rx="14"/>
+<text class="g" x="48" y="326" text-anchor="start">Windows server</text>
+<rect class="card" x="46" y="340" width="250" height="92" rx="12"/>
+<text class="h" x="62" y="367" text-anchor="start">Active Directory</text>
+<text class="p" x="62" y="389" text-anchor="start">Who somebody is: everybody</text>
+<text class="p" x="62" y="408" text-anchor="start">signs in with a Windows account</text>
+<rect class="card" x="46" y="448" width="250" height="104" rx="12"/>
+<text class="h" x="62" y="475" text-anchor="start">File share</text>
+<text class="p" x="62" y="497" text-anchor="start">Shared folders, where a practice</text>
+<text class="p" x="62" y="516" text-anchor="start">uses them: recordings to</text>
+<text class="p" x="62" y="535" text-anchor="start">transcribe, files to import, exports</text>
+<rect class="group" x="470" y="64" width="358" height="502" rx="14"/>
+<text class="g" x="486" y="90" text-anchor="start">The practice's Linux server</text>
+<rect class="api" x="486" y="104" width="326" height="162" rx="12"/>
+<text class="h" x="502" y="131" text-anchor="start">OpenPMS API</text>
+<text class="p" x="502" y="153" text-anchor="start">The one way to the practice's data</text>
+<text class="p" x="502" y="172" text-anchor="start">Checks each request and permission</text>
+<text class="p" x="502" y="191" text-anchor="start">Keeps the audit trail</text>
+<text class="p" x="502" y="210" text-anchor="start">Does the scheduled work: statements,</text>
+<text class="p" x="502" y="229" text-anchor="start">recalls, reminders, e-mail</text>
+<rect class="card" x="486" y="318" width="156" height="112" rx="12"/>
+<text class="h" x="502" y="345" text-anchor="start">MariaDB</text>
+<text class="p" x="502" y="367" text-anchor="start">The practice's</text>
+<text class="p" x="502" y="386" text-anchor="start">database, and the</text>
+<text class="p" x="502" y="405" text-anchor="start">server's own</text>
+<rect class="card" x="656" y="318" width="156" height="112" rx="12"/>
+<text class="h" x="672" y="345" text-anchor="start">Files</text>
+<text class="p" x="672" y="367" text-anchor="start">Images, X-rays,</text>
+<text class="p" x="672" y="386" text-anchor="start">documents</text>
+<text class="p" x="672" y="405" text-anchor="start"></text>
+<rect class="card" x="486" y="458" width="326" height="92" rx="12"/>
+<text class="h" x="502" y="485" text-anchor="start">Backups</text>
+<text class="p" x="502" y="507" text-anchor="start">Every night: both databases and the files,</text>
+<text class="p" x="502" y="526" text-anchor="start">on a disk of their own</text>
+<rect class="soon" x="32" y="612" width="278" height="116" rx="12"/>
+<text class="h" x="48" y="639" text-anchor="start">Browsers and tablets</text>
+<text class="p" x="48" y="661" text-anchor="start">Open PMS for the web: the same</text>
+<text class="p" x="48" y="680" text-anchor="start">work in a browser</text>
+<text class="tag" x="296" y="639" text-anchor="end">being built</text>
+<rect class="soon" x="486" y="612" width="326" height="116" rx="12"/>
+<text class="h" x="502" y="639" text-anchor="start">Web server</text>
+<text class="p" x="502" y="661" text-anchor="start">Shows the web app's pages. Will run on</text>
+<text class="p" x="502" y="680" text-anchor="start">the same Linux server and ask the API</text>
+<text class="p" x="502" y="699" text-anchor="start">like every other program</text>
+<text class="tag" x="798" y="639" text-anchor="end">being built</text>
+<rect class="ext" x="888" y="64" width="204" height="128" rx="12"/>
+<text class="h" x="904" y="91" text-anchor="start">Claims</text>
+<text class="p" x="904" y="113" text-anchor="start">The practice's own</text>
+<text class="p" x="904" y="132" text-anchor="start">clearinghouse: claims out,</text>
+<text class="p" x="904" y="151" text-anchor="start">remittances in</text>
+<rect class="ext" x="888" y="208" width="204" height="108" rx="12"/>
+<text class="h" x="904" y="235" text-anchor="start">Messages</text>
+<text class="p" x="904" y="257" text-anchor="start">Texts and faxes,</text>
+<text class="p" x="904" y="276" text-anchor="start">e-mail</text>
+<rect class="ext" x="888" y="332" width="204" height="128" rx="12"/>
+<text class="h" x="904" y="359" text-anchor="start">Other services</text>
+<text class="p" x="904" y="381" text-anchor="start">Prescriptions, cards,</text>
+<text class="p" x="904" y="400" text-anchor="start">statements by mail,</text>
+<text class="p" x="904" y="419" text-anchor="start">labs: each by choice</text>
+<rect class="ext" x="888" y="476" width="204" height="104" rx="12"/>
+<text class="h" x="904" y="503" text-anchor="start">GitHub</text>
+<text class="p" x="904" y="525" text-anchor="start">Releases to download,</text>
+<text class="p" x="904" y="544" text-anchor="start">with a proof that GitHub</text>
+<text class="p" x="904" y="563" text-anchor="start">built them</text>
+<text class="p" x="892" y="612" text-anchor="start">Each connection is off until</text>
+<text class="p" x="892" y="631" text-anchor="start">the practice turns it on, with</text>
+<text class="p" x="892" y="650" text-anchor="start">its own account.</text>
+<text class="p" x="892" y="682" text-anchor="start">Nothing goes to the makers</text>
+<text class="p" x="892" y="701" text-anchor="start">of Open PMS.</text>
+<path class="link" d="M310 150 H480" marker-end="url(#arch-a)" marker-start="url(#arch-b)"/>
+<text class="l" x="395" y="120" text-anchor="middle">TLS 1.3, with a</text>
+<text class="l" x="395" y="137" text-anchor="middle">certificate on both sides</text>
+<text class="l" x="395" y="172" text-anchor="middle">reads and saves</text>
+<text class="l" x="395" y="189" text-anchor="middle">everything</text>
+<path class="link" d="M171 236 V334" marker-end="url(#arch-a)"/>
+<text class="l" x="180" y="262" text-anchor="start">Windows sign-in:</text>
+<text class="l" x="180" y="279" text-anchor="start">the password goes no further</text>
+<path class="link" d="M39 236 V500 H42" marker-end="url(#arch-a)"/>
+<path class="link" d="M564 266 V312" marker-end="url(#arch-a)" marker-start="url(#arch-b)"/>
+<path class="link" d="M734 266 V312" marker-end="url(#arch-a)" marker-start="url(#arch-b)"/>
+<text class="l" x="649" y="296" text-anchor="middle">only from here</text>
+<path class="link" d="M564 430 V452" marker-end="url(#arch-a)"/>
+<path class="link" d="M734 430 V452" marker-end="url(#arch-a)"/>
+<path class="link" d="M486 226 H440 V500 H302" marker-end="url(#arch-a)" marker-start="url(#arch-b)"/>
+<text class="l" x="392" y="520" text-anchor="middle">only where a practice</text>
+<text class="l" x="392" y="537" text-anchor="middle">uses shared folders</text>
+<path class="link" d="M840 400 H880" marker-end="url(#arch-a)" marker-start="url(#arch-b)"/>
+<path class="dash" d="M310 670 H480" marker-end="url(#arch-ad)" marker-start="url(#arch-b)"/>
+<text class="l" x="395" y="660" text-anchor="middle">HTTPS</text>
+<path class="dash" d="M649 612 V572" marker-end="url(#arch-ad)"/>
+</svg></div>
+<div class="phone"><svg class="arch" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 1254" role="img" aria-labelledby="archp-t archp-d">
+<title id="archp-t">How Open PMS - Dental runs in a practice</title>
+<desc id="archp-d">In the practice: Windows 11 computers run Open PMS - Dental. People sign in with their Windows account at the practice's Active Directory; the password goes no further. The program reads and saves everything through the OpenPMS API on the practice's own Linux server, over TLS 1.3 with a certificate on both sides. Only the API reaches the MariaDB databases and the files with images and documents. Every night both databases and the files are backed up. Shared folders of a Windows server are used by the computers and the API where a practice wants them: recordings to transcribe, files to import, exports. A web app with its own web server is being built; it asks the same API. Outside: clearinghouse, texts, faxes, e-mail and other services, each off until the practice turns it on with its own account. Releases are downloaded from GitHub, with a proof that GitHub built them. Nothing goes to the makers of Open PMS.</desc>
+<style>
+.arch{--a-bg:#F5F7FB;--a-line:#C9D2E3;--a-card:#FFFFFF;--a-fg:#151A23;--a-mut:#4D5566;--a-brand:#3C5A96;--a-api:#E6EDFB;--a-out:#FBF7EF;--a-outl:#DCCFB2;--a-link:#3C5A96;--a-group:#ECF1F9;font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif}
+@media (prefers-color-scheme:dark){.arch{--a-bg:#161C26;--a-line:#36415A;--a-card:#1A212D;--a-fg:#E8ECF3;--a-mut:#B4BCCB;--a-brand:#A9C0EB;--a-api:#22325A;--a-out:#211E18;--a-outl:#554A34;--a-link:#8FB0F0;--a-group:#1D2533}}
+.arch .zone{fill:var(--a-bg);stroke:var(--a-line);stroke-width:1.5}.arch .out{fill:var(--a-out);stroke:var(--a-outl);stroke-width:1.5}
+.arch .group{fill:var(--a-group);stroke:var(--a-line)}.arch .card,.arch .ext{fill:var(--a-card);stroke:var(--a-line)}.arch .ext{stroke:var(--a-outl)}
+.arch .api{fill:var(--a-api);stroke:var(--a-brand);stroke-width:2}.arch .soon{fill:var(--a-card);stroke:var(--a-mut);stroke-dasharray:6 5}
+.arch text{fill:var(--a-mut);font-size:14px}.arch .h{fill:var(--a-fg);font-size:16px;font-weight:650}.arch .g{fill:var(--a-fg);font-size:14px;font-weight:600}
+.arch .z{fill:var(--a-brand);font-size:16px;font-weight:650}.arch .l{fill:var(--a-fg);font-size:13px}.arch .tag{fill:var(--a-brand);font-size:12.5px;font-weight:600}
+.arch .link,.arch .dash{fill:none;stroke:var(--a-link);stroke-width:2}.arch .dash{stroke:var(--a-mut);stroke-dasharray:6 5}.arch .head{fill:var(--a-link)}.arch .headd{fill:var(--a-mut)}
+</style>
+<defs><marker id="archp-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head" d="M0 0 10 5 0 10z"/></marker><marker id="archp-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0 10 5 0 10z"/></marker><marker id="archp-ad" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="headd" d="M0 0 10 5 0 10z"/></marker></defs>
+<rect class="zone" x="6" y="6" width="378" height="1012" rx="16"/>
+<text class="z" x="20" y="32" text-anchor="start">In the practice, on its own network</text>
+<rect class="card" x="20" y="46" width="350" height="110" rx="12"/>
+<text class="h" x="36" y="73" text-anchor="start">Windows 11 computers</text>
+<text class="p" x="36" y="95" text-anchor="start">Open PMS - Dental, the program. X-ray</text>
+<text class="p" x="36" y="114" text-anchor="start">sensors, scanners, cameras and printers</text>
+<text class="p" x="36" y="133" text-anchor="start">are connected here</text>
+<path class="link" d="M70 156 V198" marker-end="url(#archp-a)"/>
+<text class="l" x="84" y="174" text-anchor="start">Windows sign-in: the password</text>
+<text class="l" x="84" y="191" text-anchor="start">goes no further</text>
+<rect class="card" x="20" y="206" width="284" height="70" rx="12"/>
+<text class="h" x="36" y="233" text-anchor="start">Active Directory</text>
+<text class="p" x="36" y="255" text-anchor="start">Who somebody is: the Windows domain</text>
+<path class="link" d="M338 156 V300" marker-end="url(#archp-a)" marker-start="url(#archp-b)"/>
+<rect class="group" x="20" y="308" width="350" height="400" rx="14"/>
+<text class="g" x="34" y="332" text-anchor="start">The practice's Linux server</text>
+<text class="l" x="34" y="352" text-anchor="start">reached over TLS 1.3, with a certificate on both sides</text>
+<rect class="api" x="34" y="364" width="322" height="96" rx="12"/>
+<text class="h" x="50" y="391" text-anchor="start">OpenPMS API</text>
+<text class="p" x="50" y="413" text-anchor="start">The one way to the practice's data: checks</text>
+<text class="p" x="50" y="432" text-anchor="start">each request, keeps the audit trail,</text>
+<text class="p" x="50" y="451" text-anchor="start">does the scheduled work</text>
+<path class="link" d="M110 464 V498" marker-end="url(#archp-a)" marker-start="url(#archp-b)"/>
+<path class="link" d="M280 464 V498" marker-end="url(#archp-a)" marker-start="url(#archp-b)"/>
+<rect class="card" x="34" y="506" width="154" height="86" rx="12"/>
+<text class="h" x="50" y="533" text-anchor="start">MariaDB</text>
+<text class="p" x="50" y="555" text-anchor="start">The databases:</text>
+<text class="p" x="50" y="574" text-anchor="start">only from the API</text>
+<rect class="card" x="202" y="506" width="154" height="86" rx="12"/>
+<text class="h" x="218" y="533" text-anchor="start">Files</text>
+<text class="p" x="218" y="555" text-anchor="start">Images, X-rays,</text>
+<text class="p" x="218" y="574" text-anchor="start">documents</text>
+<rect class="card" x="34" y="610" width="322" height="84" rx="12"/>
+<text class="h" x="50" y="637" text-anchor="start">Backups</text>
+<text class="p" x="50" y="659" text-anchor="start">Every night: databases and files,</text>
+<text class="p" x="50" y="678" text-anchor="start">on a disk of their own</text>
+<path class="link" d="M110 592 V604" marker-end="url(#archp-a)"/>
+<path class="link" d="M280 592 V604" marker-end="url(#archp-a)"/>
+<path class="link" d="M195 712 V740" marker-end="url(#archp-a)" marker-start="url(#archp-b)"/>
+<text class="l" x="209" y="729" text-anchor="start">only if a practice uses one</text>
+<rect class="card" x="20" y="746" width="350" height="106" rx="12"/>
+<text class="h" x="36" y="773" text-anchor="start">File share</text>
+<text class="p" x="36" y="795" text-anchor="start">Shared folders on a Windows server: recordings</text>
+<text class="p" x="36" y="814" text-anchor="start">to transcribe, files to import, exports. The</text>
+<text class="p" x="36" y="833" text-anchor="start">computers use them too</text>
+<rect class="soon" x="20" y="866" width="350" height="140" rx="12"/>
+<text class="h" x="36" y="893" text-anchor="start">Web app</text>
+<text class="p" x="36" y="915" text-anchor="start">Browsers and tablets, over HTTPS, and a web</text>
+<text class="p" x="36" y="934" text-anchor="start">server on the same Linux server. It asks the API</text>
+<text class="p" x="36" y="953" text-anchor="start">like every other program.</text>
+<text class="p" x="36" y="972" text-anchor="start"></text>
+<text class="p" x="36" y="991" text-anchor="start">Not for a practice yet.</text>
+<text class="tag" x="356" y="893" text-anchor="end">being built</text>
+<path class="link" d="M195 1018 V1052" marker-end="url(#archp-a)" marker-start="url(#archp-b)"/>
+<rect class="out" x="6" y="1060" width="378" height="188" rx="16"/>
+<text class="z" x="20" y="1086" text-anchor="start">Outside</text>
+<text class="p" x="20" y="1110" text-anchor="start">The practice's own clearinghouse, texts, faxes,</text>
+<text class="p" x="20" y="1130" text-anchor="start">e-mail, prescriptions, cards, mail, labs.</text>
+<text class="p" x="20" y="1150" text-anchor="start">Each is off until the practice turns it on.</text>
+<text class="p" x="20" y="1170" text-anchor="start"></text>
+<text class="p" x="20" y="1190" text-anchor="start">Releases to download, with a proof that</text>
+<text class="p" x="20" y="1210" text-anchor="start">GitHub built them.</text>
+<text class="p" x="20" y="1230" text-anchor="start">Nothing goes to the makers of Open PMS.</text>
+</svg></div>
+      </figure>
+      <div class="diffs">
+        <div class="diff"><h3>Your Windows account</h3><p>Everybody signs in with their own Windows account. No computer has the address of the database, or a password for it.</p></div>
+        <div class="diff"><h3>Known computers only</h3><p>The connection is encrypted (TLS 1.3). The server shows a certificate of the practice's own authority, and so does each computer. A computer without one gets no answer.</p></div>
+        <div class="diff"><h3>Work by the clock</h3><p>Statements, recalls, billing charges and e-mail are the server's work. No workstation has to be on for that.</p></div>
+        <div class="diff"><h3>Without the internet</h3><p>The practice goes on; what needs somebody outside waits. Nothing from the internet has to reach the server, and it asks outside only what the practice turned on.</p></div>
+      </div>
+      <h3 class="sub">What a practice does to run it</h3>
+      <div class="diffs">
+        <div class="diff"><h3>One package, one command</h3><p>For Ubuntu 26.04 or Debian 13, with MariaDB. <code>openpms-api-setup new</code> asks for the practice's name, address and network, and makes an empty practice.</p></div>
+        <div class="diff"><h3>One folder for the computers</h3><p>The server writes it. Its <code>connect.cmd</code> installs the program on a Windows computer and connects it.</p></div>
+        <div class="diff"><h3>A backup every night</h3><p>The database, the images and the settings. The program shows when the last good one was. Take a copy out of the building.</p></div>
+        <div class="diff"><h3>Updates that are checked</h3><p>The server checks that this project built the package, makes a backup, and changes over. If the new version doesn't start, the one before comes back.</p></div>
+      </div>
+      <p class="links"><a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/how-to/set-up-a-new-database.md">Set up a new practice</a> &middot; <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service">About the server</a> &middot; <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service/blob/main/packaging/INSTALL.md">Its installation guide</a></p>
+    </div>
+  </section>
+
+  <section id="repositories" class="soft">
+    <div class="wrap">
+      <div class="head">
+        <span class="eyebrow">In the open</span>
+        <h2>Four repositories, one system</h2>
+        <p>Open PMS is developed in public, on GitHub, in four parts. Each has one job.</p>
+      </div>
+      <div class="diffs">
+        <div class="diff repo"><span class="job">The program</span><h3><a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental">OpenPMS-Dental</a></h3><p>The program for Windows that staff work with: appointments, charts, billing, insurance, imaging. It also has the steps that build the database's tables.</p><p><b>For</b> practices, to download it, and developers in C#.</p></div>
+        <div class="diff repo"><span class="job">The server</span><h3><a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service">OpenPMS-Dental-API-Service</a></h3><p>The server in the practice. It alone reaches the database, checks every request and does the work by the clock.</p><p><b>For</b> whoever looks after the practice's server, and developers in Rust.</p></div>
+        <div class="diff repo"><span class="job">The specification</span><h3><a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API">OpenPMS-Dental-API</a></h3><p>What can be asked and what is answered: every operation, field and rule of the API, as OpenAPI 3.1. No program, only the description.</p><p><b>For</b> whoever wants to connect a program of their own.</p></div>
+        <div class="diff repo"><span class="job">The web app, being built</span><h3><a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-Web">OpenPMS-Dental-Web</a></h3><p>The same work in a browser. It can't be used in a practice yet (January 1, 2027).</p><p><b>For</b> whoever wants to follow or help.</p></div>
+      </div>
+      <p class="together">The <b>specification</b> says what can be asked. The <b>server</b> answers it, from the practice's database. The <b>Windows program</b>, and later the <b>web app</b>, ask it, and so can a program of your own.</p>
+      <h3 class="sub">What do I need?</h3>
+      <div class="diffs three">
+        <div class="diff"><h3>I run a practice</h3><p>Two of the four, for a practice that begins with Open PMS: the server's package and the Windows program. Begin with <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/how-to/set-up-a-new-database.md">Set up a new practice</a>.</p></div>
+        <div class="diff"><h3>I want to connect something</h3><p>The <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API">specification</a>, and the <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service">server</a> to try it against, with made-up patients.</p></div>
+        <div class="diff"><h3>I want to change something</h3><p>The repository whose part it is. A new kind of question begins in the specification; then comes the server, then the programs.</p></div>
+      </div>
     </div>
   </section>
 
@@ -431,12 +700,12 @@ footer { padding-block: 56px 40px; font-size: 14px; color: var(--fg-muted); bord
             <h3>A new 3D tooth chart</h3>
             <p>Drawn in WPF in place of the DirectX and OpenGL engines, with free text and orthodontic hardware.</p>
             <ul class="ticks">
-              <li>Crowns, fillings, sealants, extractions and root canals at a glance</li>
+              <li>Crowns, fillings, sealants, extractions and root canals at a glance, and the teeth tilted and turned with the mouse</li>
               <li>The perio chart of a full exam: depths, bleeding, suppuration, furcations</li>
               <li>Progress notes typed in place, with auto notes that list the visit's completed procedures, and the visit's note started with its auto notes when the patient arrives</li>
             </ul>
           </div>
-          <figure class="shot tall"><a href="screenshots/tooth-chart.png"><img src="screenshots/tooth-chart.png" width="926" height="858" loading="lazy" alt="The 3D tooth chart with a crown, a filling, a sealant, an extraction and a root canal"></a></figure>
+          <figure class="shot tall"><a href="screenshots/tooth-chart.png"><img src="screenshots/tooth-chart.png" width="926" height="858" loading="lazy" alt="The 3D tooth chart with crowns, a filling, a sealant, a root canal, a tooth to be extracted, and lingual Class V restorations (L5) on an upper and a lower molar"></a></figure>
         </div>
         <div class="row flip">
           <div class="text">
@@ -475,16 +744,16 @@ footer { padding-block: 56px 40px; font-size: 14px; color: var(--fg-muted); bord
               <li>Declined treatment options kept with the plan</li>
             </ul>
           </div>
-          <figure class="shot"><a href="screenshots/treatment-plan.png"><img src="screenshots/treatment-plan.png" width="1440" height="865" loading="lazy" alt="The Treatment Plan module: four planned procedures with insurance estimates and the patient's portion"></a></figure>
+          <figure class="shot"><a href="screenshots/treatment-plan.png"><img src="screenshots/treatment-plan.png" width="1440" height="865" loading="lazy" alt="The Treatment Plan module: four planned procedures with insurance estimates and the patient's portion, and a predetermination that was sent"></a></figure>
         </div>
       </div>
       <div class="gallery">
         <figure class="tile"><a href="screenshots/family.png"><img src="screenshots/family.png" width="1440" height="865" loading="lazy" alt="The Family module: a family of three with their recall and dental plan"></a><figcaption><b>Family</b>Members, recall and insurance.</figcaption></figure>
-        <figure class="tile"><a href="screenshots/account.png"><img src="screenshots/account.png" width="1440" height="865" loading="lazy" alt="The Account module: a patient's charges, insurance portions and payments with their running balance, and the family's balances"></a><figcaption><b>Account</b>Charges, payments and balances.</figcaption></figure>
-        <figure class="tile"><a href="screenshots/crm-inbox.png"><img src="screenshots/crm-inbox.png" width="1440" height="380" loading="lazy" alt="The CRM module's follow-up inbox, Needs attention: five contacts with why each needs someone and how long it has waited, the rows waiting longest in amber and red marked Overdue"></a><figcaption><b>CRM inbox</b>Coloured by how long each contact has waited.</figcaption></figure>
+        <figure class="tile"><a href="screenshots/chart.png"><img src="screenshots/chart.png" width="1440" height="865" loading="lazy" alt="The Chart module: the 3D tooth chart with fillings in blue and planned work in red, the buttons that enter treatment, and the progress notes with a visit's group note"></a><figcaption><b>Chart</b>The teeth, and what was done and planned.</figcaption></figure>
+        <figure class="tile"><a href="screenshots/account.png"><img src="screenshots/account.png" width="1440" height="865" loading="lazy" alt="The Account module: a patient's charges, portions and payments with their running balance, and the family's balances"></a><figcaption><b>Account</b>Charges, payments and balances.</figcaption></figure>
+        <figure class="tile"><a href="screenshots/crm.png"><img src="screenshots/crm.png" width="1440" height="865" loading="lazy" alt="The CRM module's Inbox with five made-up contacts that wait for a call, a text or a note, the overdue ones in red"></a><figcaption><b>CRM</b>Who waits for a call, a text or a note.</figcaption></figure>
         <figure class="tile"><a href="screenshots/perio-chart.png"><img src="screenshots/perio-chart.png" width="649" height="696" loading="lazy" alt="The perio chart of a full exam: probing depths, gingival margin, bleeding, suppuration and furcations"></a><figcaption><b>Perio chart</b>A full exam, charted.</figcaption></figure>
-        <figure class="tile"><a href="screenshots/dialog-appointment-edit.png"><img src="screenshots/dialog-appointment-edit.png" width="1332" height="773" loading="lazy" alt="The Edit Appointment window: the patient's details, the appointment's settings, its four procedures with their fees and the communications log"></a><figcaption><b>Edit Appointment</b>Its procedures and fees.</figcaption></figure>
-        <figure class="tile"><a href="screenshots/dialog-patient-edit.png"><img src="screenshots/dialog-patient-edit.png" width="998" height="956" loading="lazy" alt="The Edit Patient Information window in the new look"></a><figcaption><b>Edit Patient Information</b>In the new look.</figcaption></figure>
+        <figure class="tile"><a href="screenshots/tooth-chart-turned.png"><img src="screenshots/tooth-chart-turned.png" width="926" height="858" loading="lazy" alt="The same tooth chart, tilted and turned with the right mouse button: the chewing surfaces show in the front rows"></a><figcaption><b>The tooth chart, turned</b>Seen from another side.</figcaption></figure>
       </div>
     </div>
   </section>
@@ -536,21 +805,37 @@ footer { padding-block: 56px 40px; font-size: 14px; color: var(--fg-muted); bord
       <div class="head">
         <span class="eyebrow">Why Open PMS</span>
         <h2>Derived from Open Dental, heavily extended</h2>
-        <p>Most of the program is still Open Dental's code; around it is a large body of new and rewritten work.</p>
+        <p>More than half of the program is still Open Dental's code. The server it works through, its open specification and most of the tests were made for Open PMS.</p>
       </div>
       <div class="stats">
-        <div class="stat"><span class="num">~73%</span><span class="what">of the program's lines unchanged from Open Dental</span></div>
-        <div class="stat"><span class="num">246,000</span><span class="what">lines of the program new or rewritten</span></div>
-        <div class="stat"><span class="num">438,000</span><span class="what">lines of tests, tools and native imaging, almost all new</span></div>
-        <div class="stat"><span class="num">13,700</span><span class="what">test methods, where Open Dental's public source had about 2,000</span></div>
+        <div class="stat"><span class="num">~55%</span><span class="what">of the program's lines unchanged from Open Dental</span></div>
+        <div class="stat"><span class="num">508,000</span><span class="what">lines of the program new or rewritten</span></div>
+        <div class="stat"><span class="num">732,000</span><span class="what">lines of tests, tools and native imaging, almost all new</span></div>
+        <div class="stat"><span class="num">22,800</span><span class="what">test methods, where Open Dental's public source had about 2,000</span></div>
       </div>
+      <div class="stats">
+        <div class="stat"><span class="num">25,131</span><span class="what">tests passed, none failed: the last complete run, January 1, 2027</span></div>
+        <div class="stat"><span class="num">7,113</span><span class="what">tests of the server, and 258 more that cut a save off at each of its steps</span></div>
+        <div class="stat"><span class="num">2,543</span><span class="what">operations in the open specification of the API</span></div>
+        <div class="stat"><span class="num">953,000</span><span class="what">lines of the server, with its tests and generated files</span></div>
+      </div>
+      <h3 class="sub">How it works, since 1.0</h3>
+      <div class="diffs three">
+        <div class="diff"><h3>Checked on the server</h3><p>Who may do what is asked on the server for each request, not only in the window. So it holds for every program that works with the practice's data.</p></div>
+        <div class="diff"><h3>A payment counts once</h3><p>When the answer gets lost on the way, press the same button in the same window again: the server knows the payment, and nothing is stored twice.</p></div>
+        <div class="diff"><h3>Two people, one record</h3><p>When two people changed the same thing, the second one is told and asked, or the save is refused. Only for a single choice, such as a status or a color, does the last one count.</p></div>
+        <div class="diff"><h3>Other programs at the same door</h3><p>They ask the server, not the database, with a certificate that the administrator registered and only the permissions they were given.</p></div>
+        <div class="diff"><h3>Looks are written down</h3><p>Who looked at a patient's health history, a signed form or a call recording is written down by the server.</p></div>
+        <div class="diff"><h3>An open specification</h3><p>Anybody can build on the <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API">OpenPMS API</a> (OpenAPI 3.1). A <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-Web">web app</a> is being built in the open; it can't be used in a practice yet (January 1, 2027).</p></div>
+      </div>
+      <h3 class="sub">Also different</h3>
       <div class="diffs">
         <div class="diff"><h3>No Open Dental HQ</h3><p>No eServices, registration keys, update servers or help browser; a test checks on every run that nothing calls Open Dental's servers.</p></div>
         <div class="diff"><h3>Open code for the closed parts</h3><p>The EHR, encryption, vendor links, 3D chart engine and imaging device manager rebuilt in the open, or removed. Nothing decompiled.</p></div>
         <div class="diff"><h3>Features through 26.2</h3><p>Open Dental's later features written again from its public documents, on the Open Dental 26.2 database schema.</p></div>
         <div class="diff"><h3>.NET 10, 64-bit</h3><p>Moved from .NET Framework 4.8 (32-bit) to .NET 10 x64, self-contained.</p></div>
         <div class="diff"><h3>A new look</h3><p>Segoe UI, Fluent icons, the program's own window frame, every window on one spacing grid, every message box in the same theme.</p></div>
-        <div class="diff"><h3>Secure by default</h3><p>The practice's server knows its computers by a certificate of the practice's own authority, and no computer holds a password of the database; updates signed with the practice's own key.</p></div>
+        <div class="diff"><h3>Updates you control</h3><p>The computers take a new version from the practice's own update server, signed with the practice's own key where it has one. Nothing updates itself from outside.</p></div>
         <div class="diff"><h3>Work runs on the practice's server</h3><p>Billing charges, statements, recalls and e-mail run on the practice's own server, not on a workstation; the Alerts window is one work list.</p></div>
         <div class="diff"><h3>Know before the visit</h3><p>Frequency limits looked at before a visit, with the payer's history where the server can ask for it, and the appointment marked where the patient will owe.</p></div>
         <div class="diff"><h3>Two modules at once</h3><p>A second module beside the first, or a module in a window of its own beside the program.</p></div>
@@ -560,7 +845,7 @@ footer { padding-block: 56px 40px; font-size: 14px; color: var(--fg-muted); bord
       </div>
       <details class="method">
         <summary>What stayed, and how the lines were measured</summary>
-        <p>What stayed: the database schema (Open Dental's, of its version 26.2), the modules and workflows staff know, and Open Dental's GPL with every Open Dental copyright notice. Measured on December 20, 2026 (commit 980c33f9f) against the fork point, Open Dental 24.3.63.0: in code files, a line counts as Open Dental's when the paired Open Dental file holds the same line, with whitespace and the product rename folded; 1,571,973 hand-written lines in all, 53.9% of them unchanged. About 73% of the program's lines are unchanged (70% counting only lines of 25 characters or more), and 1,240 Open Dental files were removed or rewritten past recognition, many of them its services and internal tools. The method, the full table and the command to measure again are in <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/differences.md">How Open PMS - Dental differs from Open Dental</a> and <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/tree/main/tools/ForkMeasure">tools/ForkMeasure</a>.</p>
+        <p>What stayed: the database schema (Open Dental's, of its version 26.2), the modules and workflows staff know, and Open Dental's GPL with every Open Dental copyright notice. Measured on January 1, 2027 (version 1.0.4, commit 87620d5e0) against the fork point, Open Dental 24.3.63.0: in code files, a line counts as Open Dental's when the paired Open Dental file holds the same line, with whitespace and the product rename folded; 2,084,643 hand-written lines in all, 38.4% of them unchanged. About 55% of the program's lines are unchanged (51% counting only lines of 25 characters or more), and 1,421 Open Dental files were removed or rewritten past recognition, many of them its services and internal tools. The server (its version 1.0.0) is counted by itself: every line of its files, without the database driver that it brings along; parts of its rules are ported from Open Dental's GPL source, and its NOTICE names them. The method, the full table and the command to measure again are in <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/differences.md">How Open PMS - Dental differs from Open Dental</a> and <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/tree/main/tools/ForkMeasure">tools/ForkMeasure</a>.</p>
       </details>
     </div>
   </section>
@@ -592,7 +877,7 @@ footer { padding-block: 56px 40px; font-size: 14px; color: var(--fg-muted); bord
       </div>
       <div class="steps">
         <div class="step"><h3>Set up a new practice</h3><p>First the <a href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service">server</a> on Linux, which brings its database along, then the first administrator of the Windows domain, then each Windows 11 computer.</p><a class="more" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/how-to/set-up-a-new-database.md">The steps, one by one</a></div>
-        <div class="step"><h3>Learn the workflows</h3><p>Sixty short how-to guides with screenshots, from a new practice's first day to X-rays, the CRM, claims and reports.</p><a class="more" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/how-to/README.md">How-to guides</a></div>
+        <div class="step"><h3>Learn the workflows</h3><p>More than seventy short how-to guides with screenshots, from a new practice's first day to X-rays, the CRM, claims and reports.</p><a class="more" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/how-to/README.md">How-to guides</a></div>
         <div class="step"><h3>Build from source</h3><p>Build Tools for Visual Studio 2026 and the pinned .NET SDK; clone with <code>--recurse-submodules</code>.</p><a class="more" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/blob/main/docs/develop/building.md">Building</a></div>
         <div class="step"><h3>Report a problem</h3><p>Open an issue with the version (Help &gt; About), what you did and what happened. Never attach patient data.</p><a class="more" href="https://github.com/Marysville-Dental-Center/OpenPMS-Dental/issues">Issues</a></div>
       </div>

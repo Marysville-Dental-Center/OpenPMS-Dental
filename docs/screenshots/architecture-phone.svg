@@ -1,0 +1,78 @@
+<svg class="arch" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 1254" role="img" aria-labelledby="archp-t archp-d">
+<title id="archp-t">How Open PMS - Dental runs in a practice</title>
+<desc id="archp-d">In the practice: Windows 11 computers run Open PMS - Dental. People sign in with their Windows account at the practice's Active Directory; the password goes no further. The program reads and saves everything through the OpenPMS API on the practice's own Linux server, over TLS 1.3 with a certificate on both sides. Only the API reaches the MariaDB databases and the files with images and documents. Every night both databases and the files are backed up. Shared folders of a Windows server are used by the computers and the API where a practice wants them: recordings to transcribe, files to import, exports. A web app with its own web server is being built; it asks the same API. Outside: clearinghouse, texts, faxes, e-mail and other services, each off until the practice turns it on with its own account. Releases are downloaded from GitHub, with a proof that GitHub built them. Nothing goes to the makers of Open PMS.</desc>
+<style>
+.arch{--a-bg:#F5F7FB;--a-line:#C9D2E3;--a-card:#FFFFFF;--a-fg:#151A23;--a-mut:#4D5566;--a-brand:#3C5A96;--a-api:#E6EDFB;--a-out:#FBF7EF;--a-outl:#DCCFB2;--a-link:#3C5A96;--a-group:#ECF1F9;font-family:"Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif}
+@media (prefers-color-scheme:dark){.arch{--a-bg:#161C26;--a-line:#36415A;--a-card:#1A212D;--a-fg:#E8ECF3;--a-mut:#B4BCCB;--a-brand:#A9C0EB;--a-api:#22325A;--a-out:#211E18;--a-outl:#554A34;--a-link:#8FB0F0;--a-group:#1D2533}}
+.arch .zone{fill:var(--a-bg);stroke:var(--a-line);stroke-width:1.5}.arch .out{fill:var(--a-out);stroke:var(--a-outl);stroke-width:1.5}
+.arch .group{fill:var(--a-group);stroke:var(--a-line)}.arch .card,.arch .ext{fill:var(--a-card);stroke:var(--a-line)}.arch .ext{stroke:var(--a-outl)}
+.arch .api{fill:var(--a-api);stroke:var(--a-brand);stroke-width:2}.arch .soon{fill:var(--a-card);stroke:var(--a-mut);stroke-dasharray:6 5}
+.arch text{fill:var(--a-mut);font-size:14px}.arch .h{fill:var(--a-fg);font-size:16px;font-weight:650}.arch .g{fill:var(--a-fg);font-size:14px;font-weight:600}
+.arch .z{fill:var(--a-brand);font-size:16px;font-weight:650}.arch .l{fill:var(--a-fg);font-size:13px}.arch .tag{fill:var(--a-brand);font-size:12.5px;font-weight:600}
+.arch .link,.arch .dash{fill:none;stroke:var(--a-link);stroke-width:2}.arch .dash{stroke:var(--a-mut);stroke-dasharray:6 5}.arch .head{fill:var(--a-link)}.arch .headd{fill:var(--a-mut)}
+</style>
+<defs><marker id="archp-a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="head" d="M0 0 10 5 0 10z"/></marker><marker id="archp-b" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="head" d="M0 0 10 5 0 10z"/></marker><marker id="archp-ad" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path class="headd" d="M0 0 10 5 0 10z"/></marker></defs>
+<rect class="zone" x="6" y="6" width="378" height="1012" rx="16"/>
+<text class="z" x="20" y="32" text-anchor="start">In the practice, on its own network</text>
+<rect class="card" x="20" y="46" width="350" height="110" rx="12"/>
+<text class="h" x="36" y="73" text-anchor="start">Windows 11 computers</text>
+<text class="p" x="36" y="95" text-anchor="start">Open PMS - Dental, the program. X-ray</text>
+<text class="p" x="36" y="114" text-anchor="start">sensors, scanners, cameras and printers</text>
+<text class="p" x="36" y="133" text-anchor="start">are connected here</text>
+<path class="link" d="M70 156 V198" marker-end="url(#archp-a)"/>
+<text class="l" x="84" y="174" text-anchor="start">Windows sign-in: the password</text>
+<text class="l" x="84" y="191" text-anchor="start">goes no further</text>
+<rect class="card" x="20" y="206" width="284" height="70" rx="12"/>
+<text class="h" x="36" y="233" text-anchor="start">Active Directory</text>
+<text class="p" x="36" y="255" text-anchor="start">Who somebody is: the Windows domain</text>
+<path class="link" d="M338 156 V300" marker-end="url(#archp-a)" marker-start="url(#archp-b)"/>
+<rect class="group" x="20" y="308" width="350" height="400" rx="14"/>
+<text class="g" x="34" y="332" text-anchor="start">The practice's Linux server</text>
+<text class="l" x="34" y="352" text-anchor="start">reached over TLS 1.3, with a certificate on both sides</text>
+<rect class="api" x="34" y="364" width="322" height="96" rx="12"/>
+<text class="h" x="50" y="391" text-anchor="start">OpenPMS API</text>
+<text class="p" x="50" y="413" text-anchor="start">The one way to the practice's data: checks</text>
+<text class="p" x="50" y="432" text-anchor="start">each request, keeps the audit trail,</text>
+<text class="p" x="50" y="451" text-anchor="start">does the scheduled work</text>
+<path class="link" d="M110 464 V498" marker-end="url(#archp-a)" marker-start="url(#archp-b)"/>
+<path class="link" d="M280 464 V498" marker-end="url(#archp-a)" marker-start="url(#archp-b)"/>
+<rect class="card" x="34" y="506" width="154" height="86" rx="12"/>
+<text class="h" x="50" y="533" text-anchor="start">MariaDB</text>
+<text class="p" x="50" y="555" text-anchor="start">The databases:</text>
+<text class="p" x="50" y="574" text-anchor="start">only from the API</text>
+<rect class="card" x="202" y="506" width="154" height="86" rx="12"/>
+<text class="h" x="218" y="533" text-anchor="start">Files</text>
+<text class="p" x="218" y="555" text-anchor="start">Images, X-rays,</text>
+<text class="p" x="218" y="574" text-anchor="start">documents</text>
+<rect class="card" x="34" y="610" width="322" height="84" rx="12"/>
+<text class="h" x="50" y="637" text-anchor="start">Backups</text>
+<text class="p" x="50" y="659" text-anchor="start">Every night: databases and files,</text>
+<text class="p" x="50" y="678" text-anchor="start">on a disk of their own</text>
+<path class="link" d="M110 592 V604" marker-end="url(#archp-a)"/>
+<path class="link" d="M280 592 V604" marker-end="url(#archp-a)"/>
+<path class="link" d="M195 712 V740" marker-end="url(#archp-a)" marker-start="url(#archp-b)"/>
+<text class="l" x="209" y="729" text-anchor="start">only if a practice uses one</text>
+<rect class="card" x="20" y="746" width="350" height="106" rx="12"/>
+<text class="h" x="36" y="773" text-anchor="start">File share</text>
+<text class="p" x="36" y="795" text-anchor="start">Shared folders on a Windows server: recordings</text>
+<text class="p" x="36" y="814" text-anchor="start">to transcribe, files to import, exports. The</text>
+<text class="p" x="36" y="833" text-anchor="start">computers use them too</text>
+<rect class="soon" x="20" y="866" width="350" height="140" rx="12"/>
+<text class="h" x="36" y="893" text-anchor="start">Web app</text>
+<text class="p" x="36" y="915" text-anchor="start">Browsers and tablets, over HTTPS, and a web</text>
+<text class="p" x="36" y="934" text-anchor="start">server on the same Linux server. It asks the API</text>
+<text class="p" x="36" y="953" text-anchor="start">like every other program.</text>
+<text class="p" x="36" y="972" text-anchor="start"></text>
+<text class="p" x="36" y="991" text-anchor="start">Not for a practice yet.</text>
+<text class="tag" x="356" y="893" text-anchor="end">being built</text>
+<path class="link" d="M195 1018 V1052" marker-end="url(#archp-a)" marker-start="url(#archp-b)"/>
+<rect class="out" x="6" y="1060" width="378" height="188" rx="16"/>
+<text class="z" x="20" y="1086" text-anchor="start">Outside</text>
+<text class="p" x="20" y="1110" text-anchor="start">The practice's own clearinghouse, texts, faxes,</text>
+<text class="p" x="20" y="1130" text-anchor="start">e-mail, prescriptions, cards, mail, labs.</text>
+<text class="p" x="20" y="1150" text-anchor="start">Each is off until the practice turns it on.</text>
+<text class="p" x="20" y="1170" text-anchor="start"></text>
+<text class="p" x="20" y="1190" text-anchor="start">Releases to download, with a proof that</text>
+<text class="p" x="20" y="1210" text-anchor="start">GitHub built them.</text>
+<text class="p" x="20" y="1230" text-anchor="start">Nothing goes to the makers of Open PMS.</text>
+</svg>

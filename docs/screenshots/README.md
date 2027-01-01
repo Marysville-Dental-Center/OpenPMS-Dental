@@ -1,6 +1,6 @@
 # Screenshots
 
-Pictures of the program for the [README](../../README.md), [How Open PMS - Dental differs from Open Dental](../differences.md), the
+Pictures of the program for the [README](../../README.md), [What Open PMS does](../features.md), [How Open PMS - Dental differs from Open Dental](../differences.md), the
 [how-to guides](../how-to/README.md) and the project site (`site/screenshots/` holds the ones the site shows). Every picture shows fictional data only: made-up patients, providers,
 staff and an insurance carrier, phone numbers in the 555-01xx range kept for fiction and e-mail addresses at example.com.
 
@@ -8,12 +8,15 @@ staff and an insurance carrier, phone numbers in the 555-01xx range kept for fic
 |---|---|---|
 | `appointments.png` | The Appointments module: a day with three operatories | DocScreenshots |
 | `family.png` | The Family module: a family of three, recall and a dental plan | DocScreenshots |
-| `treatment-plan.png` | The Treatment Plan module with insurance estimates | DocScreenshots |
+| `treatment-plan.png` | The Treatment Plan module with insurance estimates and a predetermination that was sent | DocScreenshots, with the stand-in for the OpenPMS API that PredetGallery uses |
+| `chart.png` | The Chart module: the tooth chart, Enter Treatment and the progress notes of a fictional patient | DocScreenshots' practice, with the tooth chart as the program draws it |
 | `account.png` | The Account module: a patient's charges and payments, the family's balances | DocScreenshots |
 | `manage.png` | The Manage module: the time clock and messaging | DocScreenshots |
+| `architecture.svg`, `architecture-phone.svg` | A drawing, no screenshot: what an Open PMS practice consists of and what speaks to what, wide and for a phone, light and dark. The project site has the same one inside its page | By hand |
 | `dialog-patient-edit.png` | The Edit Patient Information window | DocScreenshots |
 | `dialog-appointment-edit.png` | The Edit Appointment window with its procedures and fees | DocScreenshots |
-| `tooth-chart.png` | The 3D tooth chart (WPF) with a crown, a filling, a sealant, an extraction and a root canal | ToothChartImageTests, gallery G5 of TC-6 |
+| `tooth-chart.png`, `tooth-chart-turned.png` | The 3D tooth chart with crowns, a filling, a sealant, a root canal, a tooth to be extracted, and lingual Class V restorations (L5) on an upper and a lower molar; the same one tilted and turned | The WPF chart's renderer, without a window |
+| `crm.png` | The CRM module's Inbox with five made-up contacts that wait for a call, a text or a note, the overdue ones in red | Put together from two drawings of the program: the main window's frame, and the Inbox of CrmWindowGallery |
 | `perio-chart.png` | The perio chart of a full exam | ToothChartImageTests, gallery G5 of TC-6 |
 | `camera-capture.png` | Intraoral camera capture with a synthetic camera picture | The imaging gallery G-IMG10 |
 | `howto-db-settings.png` | The connection settings tool with a fictional address of the OpenPMS API | HowToScreenshots |
@@ -114,9 +117,7 @@ staff and an insurance carrier, phone numbers in the 555-01xx range kept for fic
 | `howto-update-the-program.png`, `howto-update-alert.png` | Help > Update with a fictional newer release published by a fictional update server, and the Alerts window with this computer's row "A new version is available" (galleries G-UPDATE-CHECK and G-UPDATE-SVC) | FitGallery (`FormUpdate#upd-update`, `FormAlerts#upd-notice`, UpdateCheckGallery) |
 | `howto-update-release-key.png` | Update Setup on a fictional update server with a fictional release key (gallery G-UPDATE-SVC) | FitGallery (`FormUpdateSetup#upd-key`, UpdateCheckGallery) |
 
-The project site shows the module and window pictures above (`site/screenshots/`, the same files) and three of the new features that have
-no copy here: `crm-inbox.png` (the CRM inbox's Needs attention, drawn by CrmWindowGallery's `Gallery_Crm_At100And150` with
-`OPMS_CRM1_STATE=inbox` and `OPMS_CRM1_MODULE_SIZE=1440x380`, the 100% picture), `crm-contact-text.png` (`howto-crm-text.png`) and
+The project site shows the module and window pictures above (`site/screenshots/`, the same files) and two more under names of their own: `crm-contact-text.png` (`howto-crm-text.png`) and
 `incoming-call.png` (`howto-softphone-caller.png`).
 
 ## How they are made

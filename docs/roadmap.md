@@ -4,7 +4,22 @@ Planned work, as agreed with the owner. Each item is scoped with the owner and s
 [specs/](specs/) before any code (CLAUDE.md, "Design before code"). The owner's decisions are in
 [decisions/owner-questions.md](decisions/owner-questions.md).
 
-Status on 2026-12-31.
+Status on January 1, 2027.
+
+## Where it stands
+
+- **Independent of Open Dental Software, Inc.:** no eServices, registration keys, update servers or help browser; `NoHqTests` checks on every run that nothing calls Open Dental's servers.
+- **Open Dental features through 26.2** (of 26.2 a choice of the changes) on Open Dental's 26.2.0 schema. A database of Open Dental 24.3.63, 25.3.48 or 26.2 fits; the tool that moves one to the new server isn't finished yet.
+- **Version 1.0.4 is the current release** (January 1, 2027; [download](https://github.com/Marysville-Dental-Center/OpenPMS-Dental/releases/tag/v1.0.4), [release notes](release-notes/v1.0.4.md)): the program works through the practice's own OpenPMS API server, you sign in with your Windows account, and what a colleague saved meanwhile is not replaced without a word.
+  **It is for new practices, and needs that server, on Linux, and a Windows domain** ([set up a new practice](how-to/set-up-a-new-database.md)).
+- **Version 0.5.3, the one before,** works directly with the practice's database, without the server. It stays there for a practice that has it or has no such server. Its limit: the tool that moves its database to the server of 1.0.4 isn't finished yet. What 0.5.3 brought: Send Later and Send Now on a failed claim; PDF, Word and text files attached to a claim; previews that no longer close the program over a printer; the tooth chart's resize frame without lag; and resizable columns in every list ([download](https://github.com/Marysville-Dental-Center/OpenPMS-Dental/releases/tag/v0.5.3), [release notes](release-notes/v0.5.3.md)).
+- **A web app is being built** in the open ([OpenPMS-Dental-Web](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-Web)), for a browser on any computer or tablet of the practice, through the same server. It can't be used in a practice yet (January 1, 2027).
+- **Not code-signed yet:** releases are unsigned, so Windows SmartScreen may warn about them and Smart App Control may block them. How to
+  check a download: the [code signing policy](code-signing-policy.md); what the program sends and when: the
+  [privacy statement](privacy.md); how to report a security problem: the [security policy](../SECURITY.md).
+- **The UI refresh is done** ([plan](specs/ui-refresh-plan.md), 2026-11-24): new colours, controls, window frame, Fluent icons, Segoe UI 9 pt, every window laid out on one spacing grid, calendars in the new style and a progress ring.
+
+What `main` has since 1.0.4 is in [the next version's release notes](release-notes/next.md).
 
 ## Planned
 

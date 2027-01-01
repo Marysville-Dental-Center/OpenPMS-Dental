@@ -31,7 +31,7 @@ click.
   first.
 - **Dial prefix:** when the phone system needs digits before an outside number (such as 9), set them in **Setup** > **Manage** > **Softphone**,
   **Dial prefix** (kept for the workstation in the OpenPMS API, so it needs the API; changing it needs the Setup or Phone Extension
-  permission; for a workstation the API has no softphone record for yet, saving the prefix creates it). Numbers starting with + and internal extensions are dialled without it. Without the API, numbers are dialled as stored.
+  permission; for a workstation the API has no softphone record for yet, saving the prefix creates it). Numbers starting with + and internal extensions are dialled without it. While the API can't be reached, numbers are dialled as stored.
 - A number that is not a phone number ("call after 5", two numbers in one field) gets no call: the control says "There is no number to
   call."
 - Nothing is written to the commlog; the call log is the phone system's.

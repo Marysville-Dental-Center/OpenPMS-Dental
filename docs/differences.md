@@ -2,11 +2,30 @@
 
 Open PMS - Dental is **derived from Open Dental, heavily extended**. It started from Open Dental's public source code at version
 24.3.63 (commit `d804c1954`, the last commit of that source) and keeps its database schema, its modules and the way staff work in them.
-Most of the program's code is still Open Dental's; what this project adds is a large body of new and rewritten code around it: the
-features of later Open Dental versions written again from public documents, a new platform, a new look, new imaging and new tools, and the
+More than half of the program's code is still Open Dental's; what this project adds is a large body of new and rewritten code around it: a
+server of the practice's own that every computer works through, the features of later Open Dental versions written again from public documents, a new platform, a new look, new imaging and new tools, and the
 tests for all of it. Open PMS - Dental is not affiliated with or endorsed by Open Dental Software, Inc.
 
-![The Appointments module with a fictional day of appointments](screenshots/appointments.png)
+## How it runs
+
+Open Dental 24.3.63, the version this project began with, normally works on the practice's database from each workstation. Since version 1.0, Open PMS has a server of the practice's own in between:
+
+All its parts are drawn in [How Open PMS runs in a practice](how-it-runs.md).
+
+- **The server checks every request.** Who may do what is asked on the practice's server each time, not only in the window, so it holds for every program that works with the practice's data. The permissions are Open Dental's own
+  model, set in the program as before.
+- **A payment counts once.** When the answer to a payment, an adjustment or a payment plan gets lost on the way, the same button in the same window sends the same save again, and the server knows it: nothing is stored twice. What it had begun, it finishes by itself
+  ([what staff do](how-to/when-a-window-cannot-show-its-data.md#a-payment-an-adjustment-or-a-payment-plan-got-no-answer)).
+- **A colleague's change is not replaced without a word.** When two people changed the same thing, the second one is told and asked, or the save is refused; what only one of them changed is kept
+  ([LOST-CHANGES](port-notes/LOST-CHANGES.md)). Only for a single choice, such as a status or a color, does the last one count.
+- **Other programs ask the server, not the database.** Each has a certificate that the administrator registered, and only the permissions it was given. A look at a patient's health history, a signed form or a call recording is
+  written down by the server.
+- **An open specification.** The [OpenPMS API](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API) is published as OpenAPI 3.1: 2,543 operations at 1,893 paths, and about 1,000 kinds of events (January 1, 2027). Anybody can build on it. A running server lists
+  what it serves; 119 operations it doesn't serve by itself, each with its reason in the server's repository.
+- **In the practice, on its own.** The server runs on a Linux computer of the practice, with the database and the images. It asks outside parties only where the practice turned that on, and without the internet the practice goes on.
+- **A web app is being built** in the open ([OpenPMS-Dental-Web](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-Web)), on the same server. It can't be used in a practice yet (January 1, 2027).
+
+What a practice does to run it: [Set up a new practice](how-to/set-up-a-new-database.md), and the server's own [installation guide](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service/blob/main/packaging/INSTALL.md).
 
 ## What is different
 
@@ -54,8 +73,8 @@ tests for all of it. Open PMS - Dental is not affiliated with or endorsed by Ope
   ([openpms-api-mode.md](specs/openpms-api-mode.md), [api-reads.md](specs/api-reads.md)):
   - **Scheduled work runs there, not on a workstation** (0.4): statements and aging, billing charges, recalls, e-mail, claim snapshots,
     the HIE export and the outside vendors' jobs ([scheduled-processes-api.md](specs/scheduled-processes-api.md)).
-  - **Claims** (0.5): the API is the practice's clearinghouse and makes each day's claims, sends them, imports the reports and posts the
-    remittances. With the setting Legacy Open Dental claims, the program sends the claims through the practice's own clearinghouse
+  - **Claims** (0.5): the server makes each day's claims and posts the remittances. It has no clearinghouse of its own: with the setting Legacy Open Dental claims, the program sends the claims through
+    the clearinghouse that the practice has a contract with, or a connector that is added to the server sends them
     ([clearinghouse-openpms-api.md](specs/clearinghouse-openpms-api.md), [claims-move-program.md](specs/claims-move-program.md)).
   - **One work list:** the Alerts window, in tabs, holds what the API and the program need from a person; each alert names the record it
     is about and opens the setting or record to fix ([alert-open-targets.md](specs/alert-open-targets.md),
@@ -81,9 +100,10 @@ tests for all of it. Open PMS - Dental is not affiliated with or endorsed by Ope
 - **Open all the way down.** Every file the setup installs has published source: PDFsharp/MigraDoc and the spell checker are built from
   their source, closed libraries are rebuilt in the open or removed ([third-party-source-builds.md](develop/third-party-source-builds.md),
   [third-party-binaries-audit.md](reports/third-party-binaries-audit.md)).
-- **Tests.** 134 test projects under `tests/`, about 339,000 lines, all new, run on scratch databases with synthetic data; next to Open
+- **Tests.** 139 test projects under `tests/`, about 620,000 lines, all new, run on scratch databases with synthetic data; next to Open
   Dental's own `UnitTests` and `UnitTestsCore` (about 2,000 test methods at the fork point), which are kept and run on every full check.
-  Together about 13,700 test methods (all counted on 2026-12-20; [testing.md](develop/testing.md)).
+  Together about 22,800 test methods (all counted on 2027-01-01, version 1.0.4). The last complete run, on January 1, 2027, on the code that follows 1.0.4: 141 suites, 25,131 tests passed, none failed; 407 were skipped
+  ([testing.md](develop/testing.md)).
 
 ## What stayed
 
@@ -99,7 +119,7 @@ tests for all of it. Open PMS - Dental is not affiliated with or endorsed by Ope
 
 ## What was removed
 
-1,240 of Open Dental's code files have no counterpart any more (about 184,000 hand-written lines). Most of them are Open Dental
+1,421 of Open Dental's code files have no counterpart any more (about 210,000 hand-written lines). Most of them are Open Dental
 Software's own services and internal tools: the eServices and web service clients (Web Sched, mass e-mail, e-mail hosting, the mobile web),
 registration keys and resellers, the update servers, bug submission, the job manager and the company's internal tools. A file rewritten
 so far that less than half of it is left also counts here, with its new version counted as new.
@@ -115,25 +135,31 @@ program shows them. [What takes their place](admin/move-to-the-openpms-api.md#wh
 
 ## The numbers
 
-Measured at commit `980c33f9f` (December 20, 2026) against the fork point `d804c1954` (Open Dental 24.3.63.0) with
+Measured at version 1.0.4 (commit `87620d5e0`, January 1, 2027) against the fork point `d804c1954` (Open Dental 24.3.63.0) with
 [tools/ForkMeasure/measure_fork.py](../tools/ForkMeasure/measure_fork.py):
 
 | Part | Lines | Unchanged from Open Dental | Strict (lines of 25+ characters) | New or rewritten lines |
 |---|---:|---:|---:|---:|
-| Hand-written code, all projects | 1,571,973 | 53.9% | 49.5% | 725,421 |
-| The program (`OpenPmsDental`, `OpenPmsDentalBusiness`, `WpfControlsOD`) | 902,508 | 72.7% | 69.6% | 246,093 |
-| Tests (`tests/`) | 338,654 | 0.6% | 0.6% | 336,609 |
-| Tools (`tools/`) | 59,523 | 0% | 0% | 59,523 |
-| Native imaging (`ImagingCapture`, `ImagingDeviceManager`, `OpenPmsDentalHelper32`) | 41,950 | 0% | 0% | 41,950 |
-| Generated files (designer files, `Crud/`, the init SQL, `AssemblyInfo.cs`) | 357,667 | 79.0% | 76.4% | 75,266 |
+| Hand-written code, all projects | 2,084,643 | 38.4% | 34.1% | 1,283,891 |
+| The program (`OpenPmsDental`, `OpenPmsDentalBusiness`, `WpfControlsOD`) | 1,118,983 | 54.6% | 50.6% | 507,724 |
+| Tests (`tests/`) | 620,284 | 0.3% | 0.3% | 618,254 |
+| Tools (`tools/`) | 67,802 | 0% | 0% | 67,802 |
+| Native imaging (`ImagingCapture`, `ImagingDeviceManager`, `OpenPmsDentalHelper32`) | 43,627 | 0% | 0% | 43,627 |
+| Generated files (designer files, `Crud/`, the init SQL, `AssemblyInfo.cs`) | 355,849 | 78.2% | 75.7% | 77,465 |
 
-- **New files:** 4,112 hand-written code files (4,393 counting generated ones). **Removed:** 1,240 Open Dental code files, 246,485 lines
-  (184,091 hand-written).
+- **New files:** 6,521 hand-written code files (6,814 counting generated ones). **Removed:** 1,421 Open Dental code files, 276,916 lines
+  (210,083 hand-written).
 - **For comparison:** Open Dental at the fork point has 6,187 code files and 1,449,417 lines (1,071,221 hand-written).
-- **In short:** about 73% of the program itself is Open Dental's code, unchanged apart from the product name; about 246,000 lines of the
-  program are new or rewritten; the tests, tools and native imaging (about 438,000 lines) are almost entirely new.
+- **In short:** about 55% of the program itself is Open Dental's code, unchanged apart from the product name; about 508,000 lines of the
+  program are new or rewritten; the tests, tools and native imaging (about 732,000 lines) are almost entirely new.
 - **Over time:** on November 24, 2026 (commit `1616a3683`, before 0.1) the program was 80.8% Open Dental's, with about 158,000 lines new
-  or rewritten, and the tests, tools and native imaging about 360,000 lines.
+  or rewritten; on December 20, 2026 (commit `980c33f9f`) 72.7%, with about 246,000. Since then it has moved to the practice's own server.
+
+**The server and the specification** are in repositories of their own and not in this table (both measured on January 1, 2027):
+
+- **[The server](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service)**, version 1.0.0, in Rust: 1,876 files with about 953,000 lines, generated files and tests included, about 270,000 of them in the test folders; the database driver that it brings along is not counted. It has 7,113 everyday tests,
+  and 258 that cut a save off at each of its statements and look whether the same request finishes it. It was made for Open PMS; parts of its rules are ported from Open Dental's GPL source, and its NOTICE names them.
+- **[The specification](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API)**, version 1.0: 2,543 operations at 1,893 paths, 3,154 schemas.
 
 **How it is measured.** Code files only (`.cs .xaml .sql .ps1 .psm1 .py .js .cpp .h .vb .cshtml .css .html`). A line counts when it has a
 letter or a digit; whitespace is removed and the product rename is folded (`OpenPmsDental*` and `OpenDent*` names become one token), so a
@@ -145,7 +171,7 @@ reported apart. The measure is line based: a moved line counts as unchanged, a l
 **Run it again** from the repository root (Python 3 and git, about a minute):
 
 ```
-python tools/ForkMeasure/measure_fork.py d804c1954 980c33f9f
+python tools/ForkMeasure/measure_fork.py d804c1954 87620d5e0
 python tools/ForkMeasure/measure_fork.py d804c1954 HEAD
 ```
 

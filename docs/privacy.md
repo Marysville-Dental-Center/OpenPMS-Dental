@@ -5,7 +5,7 @@ installing or operating it.** What that means in practice:
 
 ## Nothing phones home
 
-- Patient data, images and documents stay in the practice's own database and image folder, on its own network.
+- Patient data, images and documents stay on the practice's own server, in its own network.
 - The program sends no usage statistics, telemetry, licence checks or update checks to the project, to Open Dental Software or to anyone
   else. The project runs no server the program talks to. Tests check on every run that nothing calls Open Dental's servers
   ([NoHqTests](../NoHqTests/)).
@@ -16,7 +16,7 @@ installing or operating it.** What that means in practice:
 
 The program connects to the systems the practice sets up and names: the OpenPMS API on the practice's own server
 ([Set up the OpenPMS API](how-to/set-up-the-openpms-api.md)), its Windows domain when somebody signs in, its update server (one of its own computers;
-updates never come from the internet), and its phone system for the softphone.
+updates never come from the internet), the shared folders that it names, and its phone system for the softphone.
 
 ## Integrations, only when the practice turns them on
 

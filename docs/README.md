@@ -5,7 +5,7 @@ Every document of Open PMS - Dental, by who reads it. Start with the [how-to gui
 | Folder | For | What is there |
 |---|---|---|
 | [how-to/](how-to/README.md) | Office staff and the administrator | Short task guides with screenshots |
-| [admin/](#admin-running-an-office) | The office's administrator | Installing, the database server, moving from Open Dental, capture setup |
+| [admin/](#admin-running-an-office) | The office's administrator | Installing, the practice's server, moving from Open Dental, capture setup |
 | [develop/](#develop-building-and-releasing) | Contributors | Building, testing, releasing, the repository |
 | [specs/](#specs-designs-and-plans) | Contributors | What each feature does and why, and the plans of the big moves |
 | [decisions/](#decisions-the-owners-answers) | Everyone | The owner's decisions, with dates and the owner's words |
@@ -14,7 +14,7 @@ Every document of Open PMS - Dental, by who reads it. Start with the [how-to gui
 | [port-notes/](port-notes/) | Contributors | One note per package: what changed, the tests, the review |
 | [screenshots/](screenshots/README.md) | Contributors | The pictures in these documents and how they are made |
 
-Also here: the [roadmap](roadmap.md), [how Open PMS - Dental differs from Open Dental](differences.md), the
+Also here: [how it runs in a practice](how-it-runs.md), with a drawing of all its parts and the four repositories, [what it does, with pictures](features.md), [what we hold to and how we work](how-we-work.md), the [licenses](licensing.md), the [roadmap](roadmap.md) with where it stands, [how Open PMS - Dental differs from Open Dental](differences.md), the
 [code signing policy](code-signing-policy.md) (how to check a download) and the [privacy statement](privacy.md).
 
 ## admin: running an office

@@ -106,7 +106,8 @@ namespace PdfLibraryTests {
 			string notice=Unwrap(ReadRepoFile("NOTICE"));
 			StringAssert.Contains(notice,"apply to the combination as such, that is, to the program as a whole.");
 			StringAssert.Contains(notice,"must prominently offer those users the Corresponding Source of the whole program they interact with");
-			StringAssert.Contains(ReadRepoFile("README.md"),"apply to the combination as a whole");
+			StringAssert.Contains(ReadRepoFile("docs","licensing.md"),"apply to the combination as a whole");
+			StringAssert.Contains(ReadRepoFile("README.md"),"(docs/licensing.md)","The README leads to it.");
 		}
 
 		[TestMethod]
@@ -119,8 +120,8 @@ namespace PdfLibraryTests {
 			StringAssert.Contains(notice,"(a hosted Middle Tier or a hosted service built on the program, for example, even one without local changes) must "
 				+"prominently offer those users the Corresponding Source of the whole program they interact with, from a network server at no charge");
 			StringAssert.Contains(notice,"a link to that release's source archive OpenPmsDental-<version>-source.zip");
-			string readme=Unwrap(ReadRepoFile("README.md"));
-			StringAssert.Contains(readme,"whoever lets users reach a modified version of the program over a network, such as a hosted service or Middle Tier, "
+			string licensing=Unwrap(ReadRepoFile("docs","licensing.md"));//the README's long part until 2027-01-01
+			StringAssert.Contains(licensing,"whoever lets users reach a modified version of the program over a network, such as a hosted service or Middle Tier, "
 				+"must prominently offer those users the Corresponding Source of the whole program. The PDFsharp built here is itself a modified version (one "
 				+"file replaced, see below), so this covers the program as released too, even without local changes");
 			string ownerQuestions=ReadRepoFile("docs","decisions","owner-questions.md");
@@ -156,7 +157,8 @@ namespace PdfLibraryTests {
 			}
 			//The old wording, by which only a version that someone else modified was affected, is gone everywhere.
 			dictTexts.Add("NOTICE",notice);
-			dictTexts.Add("README.md",readme);
+			dictTexts.Add("README.md",Unwrap(ReadRepoFile("README.md")));
+			dictTexts.Add("docs/licensing.md",licensing);
 			dictTexts.Add("docs/decisions/owner-questions.md",Unwrap(ownerQuestions));
 			foreach(KeyValuePair<string,string> pair in dictTexts) {
 				foreach(string old in new[] { "surely applies","Running the unmodified program","That is certain when PDFsharp or MigraDoc are modified",

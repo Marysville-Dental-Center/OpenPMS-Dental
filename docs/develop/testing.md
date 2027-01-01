@@ -1,29 +1,32 @@
 # Testing
 
 Open PMS - Dental is tested far more than the code it started from. At the fork point (Open Dental 24.3.63) Open Dental's public source
-had about 2,000 test methods, nearly all in `UnitTests`. Today there are 136 more test projects under `tests/`,
-plus `NoHqTests`, about 339,000 lines and about 13,700 test methods in all (counted on 2026-12-20, the projects on 2026-12-25). Open Dental's own `UnitTests` are kept and run with them.
+had about 2,000 test methods, nearly all in `UnitTests`. Today there are 139 more test projects under `tests/`, plus `NoHqTests`: about 620,000 lines, and about 22,800 test methods together with Open Dental's own `UnitTests`, which are kept
+and run with them.
 
-Counts are `[TestMethod]`/`[DataTestMethod]` attributes in the repository on 2026-11-24; data-driven tests run more cases than that.
+The last complete run was on January 1, 2027, on the code that follows 1.0.4: 141 suites, 25,131 tests passed, none failed, 407 skipped.
+
+Counts of test methods are `[TestMethod]`/`[DataTestMethod]` attributes in the repository at version 1.0.4 (January 1, 2027); data-driven tests run more cases than that.
 
 ## What the tests cover
 
 | Area | Test projects | About |
 |---|---|---|
 | Open Dental's own unit tests | `UnitTests` (with `UnitTestsCore`) | 1,700 test methods, kept from the fork point |
-| Features re-implemented from Open Dental 24.4 to 26.1 | `B*Tests` (appointments, claims, payments, perio, treatment plans, ...), `M2*Tests` (estimates, insurance plans, eClaims, sheets, ...), `M201Tests`, `M202Tests` | 2,200 |
-| The chosen Open Dental 26.2 changes | `P262*Tests` (appointments, billing, claims, Glidewell lab cases, program links, perio, reports, tools, schema) | 430 |
-| EHR, rebuilt in place of Open Dental's closed `EHR.dll` | `EhrTests` | 330 |
-| Imaging and capture | `ImagingCaptureTests`, `ImagingDeviceManagerTests`, `ImagingTests`, `Helper32Tests`, `DicomReaderTests`, `CLAIMDCMTests`, `M2IMGTests` | 1,900 |
-| Vendor links (bridges) | `VendorDirectTests`, `VBRIDGE*`, `VDXC2`, `VEDS`, `VGP`, `VPEARL*` | 1,350 |
-| The tooth chart | `ToothChartImageTests` (pictures compared with approved ones), `ToothChartHostTests` | 300 |
-| Independence from Open Dental Software, Inc. | `NoHqTests`: nothing calls Open Dental's servers, no registration keys, the brand texts | 140 |
-| Security | `DbConnectionSecurityTests`, `DbGrantsTests`, `CryptoTests`, `SshHostKeyTests`, `PrintGuardTests` | 380 |
-| The database | `ForkMigrationTests`, `InitSqlTests`, `P262SchemaTests`, `MaintenanceTests`, `InventoryTests` | 300 |
-| The program against the OpenPMS API, which it needs at a practice | `ApiTrialTests`: each action run twice from the same start and the two databases compared ([how it works](../../tests/ApiTrialTests/README.md)); without the API's trial service, the program against itself. `ApiTrialReadsTests`, `ApiTrialReportsTests`, `ApiTrialReportListsTests`: what the windows and reports read, both ways compared | 260 |
+| The modules, with the features re-implemented from Open Dental 24.4 to 26.1 | `B*Tests` (appointments, claims, payments, perio, treatment plans, ...), `M2*Tests` (estimates, insurance plans, eClaims, sheets, ...), `M201Tests`, `M202Tests` | 4,500 |
+| The program through the OpenPMS API: what each window asks, shows and saves, lost answers, a colleague's change | `OpenPmsApiTests`, against a stand-in for the server | 5,700 |
+| The chosen Open Dental 26.2 changes | `P262*Tests` (appointments, billing, claims, Glidewell lab cases, program links, perio, reports, tools, schema) | 420 |
+| EHR, rebuilt in place of Open Dental's closed `EHR.dll` | `EhrTests` | 360 |
+| Imaging and capture | `ImagingCaptureTests`, `ImagingDeviceManagerTests`, `ImagingTests`, `Helper32Tests`, `DicomReaderTests`, `CLAIMDCMTests`, `M2IMGTests` | 2,400 |
+| Vendor links (bridges) | `VendorDirectTests`, `VBRIDGE*`, `VDXC2`, `VEDS`, `VGP`, `VPEARL*` | 1,300 |
+| The tooth chart | `ToothChartImageTests` (pictures compared with approved ones), `ToothChartHostTests` | 330 |
+| Independence from Open Dental Software, Inc. | `NoHqTests`: nothing calls Open Dental's servers, no registration keys, the brand texts | 150 |
+| Security | `DbConnectionSecurityTests`, `DbGrantsTests`, `CryptoTests`, `SshHostKeyTests`, `PrintGuardTests` | 440 |
+| The database | `ForkMigrationTests`, `InitSqlTests`, `P262SchemaTests`, `MaintenanceTests`, `InventoryTests` | 500 |
+| The program against the OpenPMS API, which it needs at a practice | `ApiTrialTests`: each action run twice from the same start and the two databases compared ([how it works](../../tests/ApiTrialTests/README.md)); without the API's trial service, the program against itself. `ApiTrialReadsTests`, `ApiTrialReportsTests`, `ApiTrialReportListsTests`: what the windows and reports read, both ways compared | 240 |
 | What the program still asks the database with reading through the OpenPMS API on | [`tools/NoDatabaseWatch`](../../tools/NoDatabaseWatch/README.md): no suite of its own, it watches any suite and lists each question with its window | - |
-| The look and the layout | `UiRefreshTests` (every window on the layout grid, fonts and colours from the theme, calendars), `WindowChecksTests` (the program started and its windows checked) | 500 |
-| Build, libraries and release | `ReleaseFlowTests`, `ProjectFileTests`, `LibraryUpdateTests`, `LibraryBindingTests`, `NativeFirstTests`, `AttributionTests` | 700 |
+| The look and the layout | `UiRefreshTests` (every window on the layout grid, fonts and colours from the theme, calendars), `WindowChecksTests` (the program started and its windows checked) | 770 |
+| Build, libraries and release | `ReleaseFlowTests`, `ProjectFileTests`, `LibraryUpdateTests`, `LibraryBindingTests`, `NativeFirstTests`, `AttributionTests` | 800 |
 
 ## How they run
 
@@ -75,7 +78,7 @@ Counts are `[TestMethod]`/`[DataTestMethod]` attributes in the repository on 202
   (`tests/GroupNoteTests/ScratchDb.cs`; `OpenPmsApiTests` does) makes it once in each process: `Create` gives a class the database of the class before,
   with every table that is not as at the start made anew. A connection of a test's own takes the database's name from `ScratchDb.GetDatabase`.
 
-Run them with `tools/run-tests.ps1` (MariaDB 10.11 on `127.0.0.1:3306`, user `root`, blank password; see the [README](../../README.md)):
+Run them with `tools/run-tests.ps1` (MariaDB 10.11 on `127.0.0.1:3306`, user `root`, blank password):
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File tools\run-tests.ps1 -Mode Core -Platform x64 -RequireBuildOutput

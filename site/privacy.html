@@ -43,16 +43,17 @@ footer { border-top: 1px solid var(--line); padding-block: 24px 40px; font-size:
 
     <h2>Nothing phones home</h2>
     <ul>
-      <li>Patient data, images and documents stay in the practice's own database and image folder, on its own network.</li>
+      <li>Patient data, images and documents stay on the practice's own server, in its own network.</li>
       <li>The program sends no usage statistics, telemetry, licence checks or update checks to the project, to Open Dental Software or to anyone else. The project runs no server the program talks to. Tests check on every run that nothing calls Open Dental's servers.</li>
-      <li>Crash reports are text files on the computer (<code>%LOCALAPPDATA%\OpenPMS-Dental\CrashReports</code>); nothing uploads them.</li>
+      <li>Crash reports and the program's logs are text files on the computer (<code>%LOCALAPPDATA%\OpenPMS-Dental</code>); nothing uploads them. A practice can name a folder of its own for copies of the crash reports, which leave out what could name a patient (<a href="__REPO_URL__/blob/main/docs/how-to/collect-crash-reports.md">how</a>); none is set as shipped.</li>
     </ul>
 
     <h2>The practice's own systems</h2>
-    <p>The program connects to the systems the practice sets up and names: its database server, its update server (one of its own computers; updates never come from the internet), the Middle Tier when used, the OpenPMS API on the practice's own server when an address is set, and its phone system for the softphone.</p>
+    <p>The program connects to the systems the practice sets up and names: the OpenPMS API on the practice's own server, its Windows domain when somebody signs in, its update server (one of its own computers; updates never come from the internet), the shared folders that it names, and its phone system for the softphone.</p>
 
     <h2>Integrations, only when the practice turns them on</h2>
-    <p>Every link to an outside service ships turned off: clearinghouses and payers' services, e-prescribing, card and payment processors, patient financing, e-mail providers, address checks, postcards and other vendors' services. Its buttons, menus and background work appear only after the practice turns it on with its own account. Then the program sends that service what the task needs, straight from the practice's computers to the vendor, and the vendor's own privacy policy applies. Which services to use, and the agreements with them, are the practice's decision.</p>
+    <p>Every link to an outside service ships turned off: clearinghouses and payers' services, e-prescribing, card and payment processors, patient financing, e-mail providers, address checks, postcards and other vendors' services. Its buttons, menus and background work appear only after the practice turns it on with its own account. Then the program, or the practice's OpenPMS API server, sends that service what the task needs, straight from the practice's computers to the vendor, and the vendor's own privacy policy applies. Which services to use, and the agreements with them, are the practice's decision.</p>
+    <p>Drafts of dictated notes are one of these: once the practice has turned them on, the server sends the text of a dictation, without the patient's name, birth date, numbers and address, to its language model provider. A recording never leaves the practice. <a href="__REPO_URL__/blob/main/docs/privacy.md#integrations-only-when-the-practice-turns-them-on">All of it</a>.</p>
 
     <h2>Third-party components</h2>
     <ul>

@@ -1,6 +1,6 @@
 # Building Open PMS - Dental
 
-The full build reference: prerequisites, the source, the build, the solution layout, and a development copy with its own database. The short version is in the [README](../../README.md#building). Setting up a new computer step by step: [new-computer.md](new-computer.md).
+The full build reference: prerequisites, the source, the build, the solution layout, and a development copy with its own database. The three commands alone are in the [README](../../README.md#for-developers). Setting up a new computer step by step: [new-computer.md](new-computer.md).
 
 
 The source builds and its tests run without the OpenPMS API server: the tests use a stand-in. **To sign in to the program you need a server,** which has an installer of its own.

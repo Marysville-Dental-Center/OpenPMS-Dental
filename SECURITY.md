@@ -16,10 +16,11 @@ give us a reasonable time to release a fix before you publish the details.
 ## Supported versions
 
 Fixes go into the next release from `main`. An older release gets a fix only on a `release/<version>` branch made from its tag, when
-practices still run it ([release process](docs/develop/release-process.md)). Use the newest release.
+practices still run it ([release process](docs/develop/release-process.md)). Use the newest release that is
+[for your practice](README.md#is-it-for-your-practice).
 
 ## Scope
 
 This repository: the program, its setup, its update mechanism and its database steps. The OpenPMS API, which runs on the practice's own
-server, has its own repository and policy. How the releases are checked: the [code signing policy](docs/code-signing-policy.md). What the
+server, has [its own repository](https://github.com/Marysville-Dental-Center/OpenPMS-Dental-API-Service) and policy. How the releases are checked: the [code signing policy](docs/code-signing-policy.md). What the
 program sends and when: the [privacy statement](docs/privacy.md).
